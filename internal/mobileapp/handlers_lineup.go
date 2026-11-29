@@ -830,7 +830,11 @@ func RegisterLineupHandlers(r *gin.RouterGroup, store TeamLineupStore, comps Com
 		// one included) would otherwise land on a match it no longer plays
 		// (bc-drev FR6). An organiser's save for a match the draw does not
 		// hold, or one with a side that carries no id yet (matchHoldsTeam),
-		// keeps the rule it had: it is stored.
+		// keeps the rule it had: it is stored. If reading the match snapshot
+		// fails, an organiser's save logs the error and skips the
+		// team_not_in_match check so the save still lands (returning 5xx here
+		// would make the outbox retry forever and wedge later writes), while an
+		// anonymous self-run caller fails closed with 500.
 		//
 		// An anonymous self-run caller writes from the public score sheet,
 		// so the score path's rule holds beyond that: the match must exist,
@@ -843,6 +847,9 @@ func RegisterLineupHandlers(r *gin.RouterGroup, store TeamLineupStore, comps Com
 			snap, found, err := matchSnapshotOrErr(stx, compID, matchID, "lineup")
 			if err != nil {
 				log.Printf("mobileapp: PUT %s: %v", c.Request.URL.Path, err)
+				if !anonymous {
+					return nil
+				}
 				return &txResponse{status: http.StatusInternalServerError, body: gin.H{"error": "internal error"}}
 			}
 			if !found {

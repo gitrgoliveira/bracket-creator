@@ -411,6 +411,7 @@ export function useCourtStart({
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
             if (fresh) await latest.pickMatch(fresh, asked);
+            else if (showToast) showToast("That bout is no longer on this court, so nothing was started.", "error");
             return;
         }
         // A pick that puts another match in the editor asks first over its
@@ -424,6 +425,7 @@ export function useCourtStart({
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
             if (fresh) await latest.pickMatch(fresh, true);
+            else if (showToast) showToast("That bout is no longer on this court, so nothing was started or changed.", "error");
             return;
         }
         setRefusedTap(null);

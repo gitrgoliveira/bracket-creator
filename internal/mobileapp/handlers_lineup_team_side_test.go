@@ -2,10 +2,12 @@ package mobileapp
 
 import (
 	"bytes"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -87,4 +89,80 @@ func TestLineupTeamSide_MatchHoldsTeam(t *testing.T) {
 	feeder := pairingOf("a", "")
 	assert.False(t, matchHoldsTeam(feeder, "c", true), "a participant takes no lineup on a side with no id")
 	assert.True(t, matchHoldsTeam(feeder, "c", false), "the organiser's save on an unresolved side is kept")
+}
+
+// failFirstBracketTx fails the first LoadBracket call inside each transaction
+// (the match-lineup PUT guard's matchSnapshotOrErr read) while leaving later
+// reads in the same transaction intact, so the test isolates the guard's
+// error handling without changing landPartial.
+type failFirstBracketTx struct {
+	*state.Store
+}
+
+type failFirstBracketStoreTx struct {
+	state.StoreTx
+	failed bool
+}
+
+func (t *failFirstBracketStoreTx) LoadBracket(compID string) (*state.Bracket, error) {
+	if !t.failed {
+		t.failed = true
+		return nil, errors.New("bracket.json: corrupt")
+	}
+	return t.StoreTx.LoadBracket(compID)
+}
+
+func (tx failFirstBracketTx) WithTransaction(compID string, fn func(state.StoreTx) error) error {
+	return tx.Store.WithTransaction(compID, func(stx state.StoreTx) error {
+		return fn(&failFirstBracketStoreTx{StoreTx: stx})
+	})
+}
+
+func TestLineupTeamSide_SnapshotReadError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	store, err := state.NewStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.SaveTournament(&state.Tournament{
+		Name: "T", Password: "secret", Mode: state.TournamentModeSelfRun,
+	}))
+	require.NoError(t, store.SaveCompetition(&state.Competition{ID: "c1", TeamSize: 5}))
+	require.NoError(t, store.SaveBracket("c1", &state.Bracket{Rounds: [][]state.BracketMatch{
+		{{ID: "R1-0", SideA: "Team A", SideB: "Team B", SideAID: "teamA", SideBID: "teamB", Status: state.MatchStatusScheduled}},
+	}}))
+
+	r := gin.New()
+	verifier := NewFileVerifier(store)
+	admin := r.Group("/api")
+	admin.Use(AuthMiddleware(verifier, store))
+	RegisterLineupHandlers(admin, store, store, failFirstBracketTx{store}, stubBroadcaster{}, store, verifier)
+
+	put := func(team, password string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPut,
+			"/api/competitions/c1/teams/"+team+"/match-lineups/R1-0", bytes.NewReader(validPositionsBody()))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Tournament-Password", password)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	t.Run("organiser save skips the guard and lands when the match snapshot fails to read", func(t *testing.T) {
+		w := put("teamA", "secret")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		lineups, err := store.LoadTeamLineups("c1")
+		require.NoError(t, err)
+		got, found := findMatchLineup(lineups, "teamA", "R1-0")
+		require.True(t, found, "organiser lineup must be stored")
+		assert.NotEmpty(t, got.Positions)
+	})
+
+	t.Run("anonymous self-run caller keeps getting 500 when the match snapshot fails to read", func(t *testing.T) {
+		w := put("teamB", "")
+		require.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+		lineups, err := store.LoadTeamLineups("c1")
+		require.NoError(t, err)
+		_, found := findMatchLineup(lineups, "teamB", "R1-0")
+		assert.False(t, found, "anonymous save must not write on read error")
+	})
 }

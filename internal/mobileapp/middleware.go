@@ -267,7 +267,7 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodPost + " /api/competitions/:id/invalidate",                              // bc-cmpw: invalidating a competition, organiser, irreversible
 		http.MethodDelete + " /api/competitions/:id/draw",                                  // bc-cmpw: discarding a draw, organiser, destructive
 		http.MethodPost + " /api/competitions/:id/draw/swap",                               // bc-drev: two competitors trade draw places, organiser review before the start
-		http.MethodGet + " /api/competitions/:id/draw/swap-candidates",                     // bc-drev: takes the competition lock and can rebuild the knockout once per competitor
+		http.MethodGet + " /api/competitions/:id/draw/swap-candidates",                     // bc-drev: takes the competition lock and reads the draw to score every competitor against the pick
 		http.MethodGet + " /api/competitions/:id/draw/swap-suggestions",                    // bc-drev: the organiser's draw review before the start, as its OpenAPI entry says
 		http.MethodGet + " /api/competitions/:id/dojo-separation",                          // bc-drev: the organiser's draw review before the start, as its OpenAPI entry says
 		http.MethodPost + " /api/competitions/:id/publish-draw",                            // bc-drpb: showing a draft's draw on the public pages, organiser (a self-run caller who signs in gets the route's own 409)

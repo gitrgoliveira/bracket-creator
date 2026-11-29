@@ -75,9 +75,9 @@ function renderConsole(list, competitions) {
   const onEditScore = vi.fn().mockResolvedValue({ applied: true, status: 'running' });
   const showToast = vi.fn();
   const handlers = { onBack: vi.fn(), onMoveCourt: vi.fn(), onLogout: vi.fn(), onViewerMode: vi.fn(), onSwitchCourt: vi.fn() };
-  render(
+  const element = (nextComps) => (
     <AdminShiaijoPage
-      tournament={{ name: 'Test Tournament', courts: ['A', 'B'], competitions }}
+      tournament={{ name: 'Test Tournament', courts: ['A', 'B'], competitions: nextComps }}
       court="A"
       onEditScore={onEditScore}
       password="pw"
@@ -86,7 +86,12 @@ function renderConsole(list, competitions) {
       {...handlers}
     />
   );
-  return { onEditScore, showToast };
+  const view = render(element(competitions));
+  const rerenderConsole = (nextList, nextComps) => {
+    window.tournamentMatches = () => nextList;
+    view.rerender(element(nextComps));
+  };
+  return { onEditScore, showToast, rerenderConsole };
 }
 
 const starts = (onEditScore) => onEditScore.mock.calls.filter((c) => c[2] && c[2].status === 'running').map((c) => c[1]);
@@ -152,5 +157,30 @@ describe('the court console asks before the first result of a drawn competition 
     await settle();
     expect(window.confirmDialog).not.toHaveBeenCalled();
     expect(starts(onEditScore)).toEqual(['m2']);
+  });
+
+  it('tells the operator and starts nothing when the bout leaves the court while the dialog is open', async () => {
+    const list = drawnMatches();
+    let answerDialog;
+    window.confirmDialog = vi.fn(() => new Promise((resolve) => { answerDialog = resolve; }));
+    const { onEditScore, showToast, rerenderConsole } = renderConsole(list, [competition('c2', 'Women', 'draw-ready', list)]);
+
+    await pointerTap(upNextStart());
+    await settle();
+    expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+
+    // The bout leaves this court's feed before the operator answers Start.
+    const remaining = [list[1]];
+    rerenderConsole(remaining, [competition('c2', 'Women', 'draw-ready', remaining)]);
+
+    answerDialog(true);
+    await settle();
+
+    expect(starts(onEditScore)).toEqual([]);
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith(
+      'That bout is no longer on this court, so nothing was started.',
+      'error'
+    );
   });
 });

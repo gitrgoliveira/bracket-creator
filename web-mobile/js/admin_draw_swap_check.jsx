@@ -196,8 +196,10 @@ export function compareLateness(a, b) {
 }
 
 const pairKey = (row) => [row.a && row.a.id, row.b && row.b.id].sort().join('\u001f');
-// dojoKey: one dojo however its name is spaced or cased, as the server groups
-// dojo-mates (helper.DojoKey).
+// dojoKey: merges case and whitespace spelling variants of one dojo name within
+// the dry run's rows. The server already groups dojo-mates by helper.DojoKey
+// (NormalizeParticipantName, which also strips diacritics), so each server group
+// carries one spelling; this helper is not a copy of helper.DojoKey.
 const dojoKey = (name) => String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
 
 // dojoShift: how one dojo fares in a swap, judged as a whole (the server's

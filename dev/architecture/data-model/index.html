@@ -2266,6 +2266,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-court-controljson-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The court-control.json file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#archive-format-and-manifest" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2556,6 +2567,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The .restore/ staging folder and recovery journal
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-court-controljson-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The court-control.json file
       </span>
     </span>
   </a>
@@ -3077,6 +3099,7 @@ its bracket, so nothing in this section exists outside a competition.</p>
         +int ScoreVersion
         +map EventSeqs
         +map TurnedAway
+        +ReplacedResult ReplacedResult
     }
 
     class CompetitorSide {
@@ -3175,6 +3198,7 @@ overtime as a pool match.</p>
         +int ScoreVersion
         +map EventSeqs
         +map TurnedAway
+        +ReplacedResult ReplacedResult
     }
 
     class SubMatchResult
@@ -3197,10 +3221,17 @@ overtime as a pool match.</p>
   taps the log holds, so a device does not apply one of its own taps a second time.</li>
 <li><code>TurnedAway</code> lists, by event id, the device taps the log holds that the server does not
   apply, with the reason, so the device that made a tap learns that it was turned away.</li>
+<li><code>ReplacedResult</code> names the newest result that the court's result replaced: a finish or a
+  decision another device recorded, which a later result from the court console of the tablet
+  running the match's shiai-jo displaced without having seen it. It holds that result's write
+  id and stamp, and no name, so the device that recorded it recognises its own write on the
+  next copy of the match it receives and tells its operator once.</li>
 <li><code>Recorded</code> is set on a kachinuki bout when the operator closes it with Record bout.</li>
 </ul>
-<p><code>MarkIDs</code>, <code>ScoreVersion</code>, <code>EventSeqs</code> and <code>TurnedAway</code> are derived by replaying the match's
-score event log, and are stored beside the match so that a reader need not replay it.</p>
+<p><code>MarkIDs</code>, <code>ScoreVersion</code>, <code>EventSeqs</code>, <code>TurnedAway</code> and <code>ReplacedResult</code> are derived by
+replaying the match's score event log, and are stored beside the match so that a reader need
+not replay it. A score write's body can set none of them: the server drops them as it reads
+the body.</p>
 <p><strong><code>CompetitorSide</code> is a value object that the storage flattens.</strong> The name is this page's
 own, chosen for clarity: no such type exists in the code, and nor does <code>Outcome</code>, which
 groups the winner's name and participant id. A score write may also carry the winning side
@@ -3312,7 +3343,8 @@ in: the write ahead log, the backup archives and the restore staging area.</p>
         wal[".wal/&lt;br/&gt;committed, not yet applied&lt;br/&gt;transactions, replayed on startup"]
         backups_dir["backups/&lt;br/&gt;zip archives: scheduled&lt;br/&gt;backups, safety copies"]
         restore_dir[".restore/&lt;br/&gt;#lt;token#gt;/journal.json&lt;br/&gt;#lt;token#gt;/new/ staged&lt;br/&gt;#lt;token#gt;/old/ moved out&lt;br/&gt;prefixes-pending.json&lt;br/&gt;requeue-pending.json"]
-        wal ~~~ backups_dir ~~~ restore_dir
+        court_control["court-control.json&lt;br/&gt;which tablet runs&lt;br/&gt;each shiai-jo"]
+        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control
     end
 
     root --&gt; top
@@ -3441,6 +3473,20 @@ a file without the dojo or the id column is completed from the roster on first l
 <li><strong>Pending requeues (<code>.restore/requeue-pending.json</code>)</strong>: a restore brings no match back running. The ids of the matches the archive holds as running, keyed by the competition id as restored, are written here before the journal. Once the store releases its locks, the server (or the <code>mobile-app restore</code> command) sends each one back to the queue with its score, as the operator's send back does, writing the match's history line, and removes the file.</li>
 <li><strong>Crash recovery</strong>: when the store initializes (<code>Store.init</code>), it inspects <code>.restore/</code>. If a staging directory contains a complete journal, the store rolls forward all steps in order, skips steps already done, syncs the directories, and removes the journal and token folder. A staging folder left without a journal (meaning the process died before the live rename phase) is deleted. If <code>prefixes-pending.json</code> or <code>requeue-pending.json</code> remains after a crash, the server reassigns the prefixes and requeues the matches at startup.</li>
 </ul>
+<h3 id="the-court-controljson-file">The court-control.json file</h3>
+<p><code>court-control.json</code> sits at the root of the data folder and records which tablet runs each shiai-jo, and from which of its court console tabs, so that one console writes for a shiai-jo at a time and the server can tell which results are the court's (refer to <a href="#5-write-guarantees">Write guarantees</a>). It is not a tournament record. It is written as a temporary file and a rename like every other file, and a missing, unreadable or unparseable file reads as every shiai-jo free.</p>
+<p>The file holds one object, <code>courts</code>, keyed by the shiai-jo letter. A shiai-jo with no entry is free and remembers nobody. An entry with an empty <code>holderKey</code> is free too, and is kept only while one of its displaced lists names a tab or a tablet. Each entry carries:</p>
+<ul>
+<li><code>holderKey</code>: a one-way key (the first 16 hex characters of the SHA-256) of the holding tab's id. The raw id is never stored, so the file grants nothing.</li>
+<li><code>deviceKey</code>: the same kind of key for the holding tablet's id. A result has the court's standing when it comes from a court console tab of this tablet, so a take between two tabs of one tablet keeps it.</li>
+<li><code>device</code>: the holder's device word (<code>ipad</code>, <code>android-tablet</code>, <code>iphone</code>, <code>android-phone</code>, <code>mac</code>, <code>windows</code> or <code>device</code>), which the bar on the other consoles shows. Anything else reads as <code>device</code>, which the bar calls "another device".</li>
+<li><code>since</code>: when the holder took the shiai-jo, in unix milliseconds on the server's clock.</li>
+<li><code>standingFrom</code>: the earliest write stamp of the holding tablet that has the court's standing. It is 0 for a free shiai-jo taken at once, and the take's own stamp when a tablet took it from another tablet (or took back a free shiai-jo it had lost to another tablet), so results the old tablet recorded before the take never gain the standing. A take between two tabs of one tablet leaves it as it was.</li>
+<li><code>pageId</code>: the holding tab's page load, so a late release from a reloaded page never frees the new page's claim.</li>
+<li><code>displaced</code> and <code>displacedDevices</code>: the keys of the tabs and of the tablets that lost the shiai-jo to a take, oldest first, at most 8 of each.</li>
+</ul>
+<p>A court console's finish or decision on a shiai-jo nobody holds claims it, with <code>standingFrom</code> 0, as opening the console would, unless its tab or tablet is on a displaced list or its tab already holds another shiai-jo. That is how a console opened with no connection comes to run its shiai-jo. A holder's last activity is kept in memory only and is not in the file.</p>
+<p>When the holding tab gives the shiai-jo back (its page closes or reloads), the file has it free at once, but the server keeps the hold that was given back in memory for a grace of 10 seconds, so that a reload over a slow venue network gets it back before any other console. During the grace, a claim or a court console's finish or decision from a tab of that tablet takes it back with its <code>since</code> (for the same tab) and its <code>standingFrom</code> as they were; a claim from another tablet is answered as a shiai-jo that tablet runs and takes nothing, a finish or decision from another tablet is an ordinary one, and Take control takes it at once, as from a running holder. When the grace ends with no claim from that tablet, the shiai-jo is announced free. Replacing the whole tournament ends every grace at once. The grace is not in the file, so a server restart during one ends it: the shiai-jo is free after the restart, and the first court console to claim it takes it. The file is not part of any backup archive, so a restore never brings an old holder back. Every whole-tournament replacement clears it, because shiai-jo letters repeat from one tournament to the next: a full restore, live or from the command line, and the creation of a first tournament. An import only adds competitions and leaves the file as it is.</p>
 <h3 id="archive-format-and-manifest">Archive format and manifest</h3>
 <p>Backup archives are standard zip files whose internal layout mirrors the data folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>manifest.json
@@ -3452,7 +3498,7 @@ a file without the dojo or the id column is completed from the roster on first l
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>                                     lineups.yaml, team-members.yaml, overrides.json,
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
 </code></pre></div>
-<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>) and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
+<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
 <p>The <code>manifest.json</code> file contains:</p>
 <ul>
 <li><code>format</code>: integer format version (currently <code>1</code>).</li>
@@ -3659,6 +3705,23 @@ to the queue are never rivals. The same applies to a
 knockout match whose next match has been played or has started: a rival that would replace
 the stored result is not applied, and the history says that the next round was already
 fought, or has already started.</p>
+<p><strong>The court's result counts.</strong> One writer is the exception to the rule above: the court console
+of the tablet that runs the match's shiai-jo, as <code>court-control.json</code> records it. The server
+judges each finish or decision on arrival: it has the court's standing when its tablet runs the
+shiai-jo the match is on at that moment, through any of its court console tabs, and it was made
+at or after that tablet's <code>standingFrom</code>. In a self-run tournament, no result has the standing.
+Neither the tab's id nor the tablet's is kept with the write; its baseline line in
+the score log carries <code>court: true</code> instead, and a line written before the field existed reads
+false, which is how it was recorded. A result with the court's standing is no rival of a result
+another device recorded that it never saw: it replaces it in either arrival order. The replaced
+result is kept in the history as replaced by the court's result, and the court's own taps made
+after the replaced result count. Two results from devices without the standing, and two results
+that both had it, keep the first recorded result. Other matches may already be built on the
+result the court's would replace: a later Swiss round paired from it, a tie-break or
+representative match added from the standings it decided, or the competition finished. The
+court's result is then held instead, as a late result is held once the next knockout match was
+played, and the history says that other matches were already built on it. That wait is the
+court's alone: a late result from any other screen keeps the rules above.</p>
 <p>A finish that would leave a knockout match without a winner is refused as invalid, and the
 match keeps the result it had. The operator resolves the tie first: in a team match with a
 representative bout, or with overtime on the final kachinuki bout; in an individual match with
@@ -3685,8 +3748,9 @@ saying so. A held group that says exactly what is already stored (for example "n
 over a match with none) is no loss, so it is recorded as unchanged and its value is not kept.
 When a rule held changes rather than their times, the line also says why: an older revision
 of the same running board, the match was already finished, an engi result whose flags and
-winner are kept together, a representative bout that was removed, or a next round that was
-already fought or has already started. The history is written in the same
+winner are kept together, a representative bout that was removed, a next round that was
+already fought or has already started, a result the court's result replaced, or a court result
+that other matches were already built on. The history is written in the same
 transaction as the match, so the two land together or not at all, and a write refused
 outright (an invalid payload, the wrong competitors) leaves no line. Reopening, requeueing,
 overriding a winner and the other server actions that change a result write their own line.
@@ -3738,7 +3802,12 @@ can be turned away when a finish that never saw it arrives after it, and the dev
 reads that from the next copy of the match it receives and tells its operator. The list keeps
 each device session's latest, at most 128 of a session and 512 on the match; when the sessions
 together hold more, each keeps the same share, the largest that fits, so a device with fewer
-taps listed keeps all of its own and no device's taps are pushed out by another's.</p>
+taps listed keeps all of its own and no device's taps are pushed out by another's. Beside it,
+<code>ReplacedResult</code> names the newest result the court's result replaced, by the write id its device
+sent with it and the stamp it was recorded at: that result was answered as applied, so its
+device learns from the next copy of the match it receives that the court's result stands
+instead. A result sent without a write id cannot be named and is left out. A result that
+arrives after the court's and is replaced on arrival is told on its own answer instead.</p>
 <p>The score event log is the source of truth for match scoring, while the match result stored in
 <code>pool-matches.csv</code> or <code>bracket.json</code> acts as a materialized cache derived by the replay. This
 differs from the match history in <code>history/</code>: the score log records the raw events and baselines
@@ -3751,7 +3820,7 @@ truth and an unrecognized line is never skipped or guessed at.</p>
 <p>The merge needs the time of each stored change to compare against, so it only works where
 those times are saved. They are saved for every match, in both files (<code>GroupStamps</code> in the
 results file at column index 29, followed by <code>MarkIDs</code> at index 30, <code>ScoreVersion</code> at index 31,
-<code>EventSeqs</code> at index 32 and <code>TurnedAway</code> at index 33, and in the bracket file), which is what makes the rule the same wherever a match happens to be
+<code>EventSeqs</code> at index 32, <code>TurnedAway</code> at index 33 and <code>ReplacedResult</code> at index 34, and in the bracket file), which is what makes the rule the same wherever a match happens to be
 in the competition. A match saved before the per group times existed has only
 one time for the whole result, and every group reads as changed then, so it is compared exactly
 as before. A running save from a client that does not send a time counts as unstamped and
@@ -3873,8 +3942,10 @@ never inflate a result.</p>
 <li>Column position is the contract. New fields are appended, and a file written by an older
   version stays readable because the reader leaves each missing trailing column at its
   documented default, empty for most (including <code>MarkIDs</code> at column index 30, <code>ScoreVersion</code>
-  at index 31, <code>EventSeqs</code> at index 32 and <code>TurnedAway</code> at index 33, defaulting to empty, 0,
-  empty and empty) and <code>-1</code> for the round number, which means unknown.</li>
+  at index 31, <code>EventSeqs</code> at index 32, <code>TurnedAway</code> at index 33 and <code>ReplacedResult</code> at
+  index 34, defaulting to empty, 0, empty, empty and empty) and <code>-1</code> for the round number,
+  which means unknown. A file written before <code>ReplacedResult</code> existed reads it empty, which is
+  what it was, so it needs no migration.</li>
 <li>Some fields are useful only in flight and are not written at all. Transient client revision
   markers used to discard out of order writes within a single session are one example, as are
   a write's own id, what its writer had in view, the groups it names and the endpoint it came

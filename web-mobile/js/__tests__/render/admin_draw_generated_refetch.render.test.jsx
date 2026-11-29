@@ -7,6 +7,7 @@ import React from 'react';
 import { render, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 
 let listener = null;
 const detail = () => ({
@@ -61,7 +62,9 @@ async function mount() {
   expect(window.API.fetchCompetitionDetails).toHaveBeenCalledTimes(1);
 }
 
-const emit = (event, waitMs = 20) => act(async () => {
+// The default wait is past the shortest delay the refetch gate draws before it
+// reads again (the start of its window, HELD_PUSH_WAIT_MS, refetch_gate.jsx).
+const emit = (event, waitMs = HELD_PUSH_WAIT_MS + 20) => act(async () => {
   listener(event);
   await new Promise((resolve) => { setTimeout(resolve, waitMs); });
 });

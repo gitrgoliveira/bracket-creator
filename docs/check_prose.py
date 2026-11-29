@@ -405,13 +405,14 @@ def _one_word(m: re.Match[str]) -> str:
     return "Q." if WORD_ENDS_RE.search(m.group(0)) else "Q"
 
 
-def _sentence_words(line: str) -> list[str]:
+def _sentence_words(line: str, markdown: bool) -> list[str]:
     """The words one prose line contributes to its sentence."""
-    line = ITEM_START_RE.sub("", line)
-    line = IMAGE_RE.sub(" ", line)
-    line = LINK_RE.sub(r"\1", line)
-    line = ATTR_LIST_RE.sub(" ", line)
-    line = _paragraph_prose(line)
+    if markdown:
+        line = ITEM_START_RE.sub("", line)
+        line = IMAGE_RE.sub(" ", line)
+        line = LINK_RE.sub(r"\1", line)
+        line = ATTR_LIST_RE.sub(" ", line)
+        line = _paragraph_prose(line)
     line = QUOTATION_RE.sub(_one_word, line)
     return line.split()
 
@@ -427,7 +428,7 @@ def iter_sentences(numbered_lines, markdown: bool):
             words = []
         if skip:
             continue
-        for word in _sentence_words(line):
+        for word in _sentence_words(line, markdown):
             last = words[-1][1] if words else ""
             if last and (COLON_ENDS_RE.search(last) or (WORD_ENDS_RE.search(last) and WORD_STARTS_RE.match(word))):
                 yield words
@@ -498,6 +499,9 @@ JINJA_RE = re.compile(r"\{#.*?#\}|\{\{.*?\}\}|\{%.*?%\}", re.DOTALL)
 # elements too (below): a skipped span leaves the sentence around it whole.
 HTML_CODE_TAGS = {"code", "kbd", "samp"}
 HTML_SKIP_TAGS = {"style", "script", "pre", "template"} | HTML_CODE_TAGS
+# Private-use placeholder emitted for each inline code element so check_html
+# can drop it for word rules and count it as one word ("X") for sentence length.
+HTML_CODE_MARK = "\ue000"
 
 # Phrasing elements that sit inside a run of prose without ending it, so
 # "a <strong>default</strong> <em>win</em>" still reads as one phrase, and so
@@ -624,6 +628,8 @@ class _ProseHTMLParser(HTMLParser):
                 self._add(self._attr_line(lineno, name), value)
                 self._flush()
                 self._start, self._lines = saved
+        if tag in HTML_CODE_TAGS:
+            self._add(lineno, HTML_CODE_MARK)
         if tag in HTML_SKIP_TAGS:
             self._skip_depth += 1
 
@@ -653,13 +659,14 @@ def check_html(text: str) -> list[tuple[int, str, str]]:
     hits = list(parser.hits)
     sentence_lines: list[tuple[int, str]] = []
     for start, block in parser.blocks:
-        lines = block.split("\n")
+        lines = block.replace(HTML_CODE_MARK, "").split("\n")
         hits.extend(_block_hits(enumerate(lines, start), line_rules))
         # The parser already decoded entities, so an "&lt;mat&gt;" is visible
         # text here and no tag is left to strip.
         hits.extend(_paragraph_hits(start, "\n".join(EMPHASIS_RE.sub("", line) for line in lines)))
         # A block ends its sentence, as a blank line does in Markdown.
-        sentence_lines += [*enumerate(lines, start), (start + len(lines), "")]
+        sent_lines = block.replace(HTML_CODE_MARK, "X").split("\n")
+        sentence_lines += [*enumerate(sent_lines, start), (start + len(sent_lines), "")]
     hits.extend(check_sentence_length(text, sentence_lines, markdown=False))
     return hits
 

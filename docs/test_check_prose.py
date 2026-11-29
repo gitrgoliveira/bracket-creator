@@ -296,6 +296,21 @@ class SentenceLengthTest(unittest.TestCase):
         html = f"<p>{words(41)}</p>\n<p>{words(40)}</p>\n"
         self.assertEqual(rules_by_line(check_prose.check_html(html)), [(1, "long-sentence")])
 
+    def test_html_inline_code_counts_as_one_word(self):
+        for tag in ("code", "kbd", "samp"):
+            over = f"<p>{words(39)[:-1]} <{tag}>a b c d e f</{tag}> word.</p>"
+            ok = f"<p>{words(38)[:-1]} <{tag}>a b c d e f</{tag}> word.</p>"
+            self.assertEqual(rules_by_line(check_prose.check_html(over)), [(1, "long-sentence")], tag)
+            self.assertEqual(rules_by_line(check_prose.check_html(ok)), [], tag)
+
+    def test_html_code_span_starting_a_sentence_splits_it(self):
+        html = f"<p>{words(30)} <code>x</code> {words(30).lower()}</p>"
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [])
+
+    def test_html_decoded_angle_brackets_and_list_markers_count_as_words(self):
+        html = f"<p>- {words(38)[:-1]} &lt;shiaijo&gt; word.</p>"
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [(1, "long-sentence")])
+
 
 class MainTest(unittest.TestCase):
     def setUp(self):

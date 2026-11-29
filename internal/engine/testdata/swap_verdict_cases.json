@@ -1,0 +1,353 @@
+{
+  "about": "Shared golden cases pinning the per-dojo swap verdict between Go (judgeDojos, rankMeeting, dojoTally in internal/engine/draw_swap_suggestions.go) and JS (separationChanges, swapVerdict, meetingLateness in web-mobile/js/admin_draw_swap_check.jsx).",
+  "cases": [
+    {
+      "name": "pair meets later",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "pair meets earlier",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Hizen",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Hizen",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "worse",
+      "dojos": ["Hizen"]
+    },
+    {
+      "name": "shared pool after",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "samePool": "Pool A"
+          }
+        ]
+      },
+      "verdict": "worse",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "same round different match",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Kenyu",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Kenyu",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-3", "round": 0, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "same",
+      "dojos": []
+    },
+    {
+      "name": "one dojo better off while another is worse off",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Kenyu",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          },
+          {
+            "dojo": "Hizen",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p5", "name": "E" },
+            "b": { "id": "p6", "name": "F" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Kenyu",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          },
+          {
+            "dojo": "Hizen",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p5", "name": "E" },
+            "b": { "id": "p6", "name": "F" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "worse",
+      "dojos": ["Fudo", "Hizen"]
+    },
+    {
+      "name": "two dojo-mates trading places",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p3", "name": "C" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p2", "name": "B" },
+            "b": { "id": "p3", "name": "C" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p3", "name": "C" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p2", "name": "B" },
+            "b": { "id": "p3", "name": "C" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "same",
+      "dojos": []
+    },
+    {
+      "name": "dojo list gets later though one pair meets earlier",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "samePool": "Pool A"
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          },
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "unmeetable pair becomes meetable",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "worse",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "meetable pair becomes unmeetable",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "ifBothWin breaks a tie on earliest",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 },
+            "ifBothWin": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-1", "round": 0, "rounds": 3 },
+            "ifBothWin": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "displayRound used when set",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "displayRound": 3, "round": 0, "rounds": 2 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-1", "displayRound": 2, "round": 0, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo"]
+    },
+    {
+      "name": "dojo names differing only by case and spacing grouped as one dojo",
+      "separation": {
+        "before": [
+          {
+            "dojo": "Fudo Kai",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "samePool": "Pool A"
+          },
+          {
+            "dojo": "  fudo   kai  ",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R3-0", "round": 2, "rounds": 3 }
+          }
+        ],
+        "after": [
+          {
+            "dojo": "Fudo Kai",
+            "a": { "id": "p1", "name": "A" },
+            "b": { "id": "p2", "name": "B" },
+            "earliest": { "matchId": "R1-0", "round": 0, "rounds": 3 }
+          },
+          {
+            "dojo": "  fudo   kai  ",
+            "a": { "id": "p3", "name": "C" },
+            "b": { "id": "p4", "name": "D" },
+            "earliest": { "matchId": "R2-0", "round": 1, "rounds": 3 }
+          }
+        ]
+      },
+      "verdict": "better",
+      "dojos": ["Fudo Kai"]
+    }
+  ]
+}

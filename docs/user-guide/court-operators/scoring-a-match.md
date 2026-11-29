@@ -144,6 +144,10 @@ The **Scores** tab and page, the pools and the bracket never start the next matc
 
 To take back a strike, tap the scored mark itself in the centre of the board. The editor says so while any mark is scored: under the marks on an individual match, and once above the first bout on a team match. Taking one back frees a cell, and the next strike you award fills it. Take both back and the next two strikes fill the cells in the order you award them, from the outside in.
 
+### The first match of a competition
+
+While a competition's draw is still ready and nothing has been recorded, the app asks whether to start the competition before it records the first result, for example "Start Men's Individual?", and names the match. The first result is whichever comes first: a match started on a shiai-jo, a finished match or a decision. **Start the competition** goes ahead and fixes the draw, so competitors can no longer be swapped. **Not yet** sends nothing: the match stays as it was, still waiting in the shiai-jo's queue. In a score editor of the admin console the app also says "Not recorded: the competition was not started." If the organiser asked you to wait, choose **Not yet**. Once you have answered **Start the competition** for a competition, the app does not ask again for it, unless its draw is swapped, discarded or generated again first. The question is described in [Before the first result](../organisers/run-tournament.md#before-the-first-result).
+
 ### Match history
 
 Every score editor has a **History** button under the board. It is closed until you open it, and opening it changes nothing on the match. It lists every save and every tap that reached the match, oldest first, in the order the changes were made. Each line shows:

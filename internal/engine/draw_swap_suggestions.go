@@ -73,8 +73,8 @@ type SwapSuggestions struct {
 // or a pool whose winner the first round does not hold) breaks no tie:
 // winners is its depth. This is the browser's meetingLateness
 // (admin_draw_swap_check.jsx) exactly, so the two sort a dojo's meetings
-// alike, and it reads every meeting on its own bracket's rounds, so a swap
-// that rebuilds the bracket compares meetings in two brackets fairly.
+// alike, and it reads every meeting on its own bracket's rounds, so the draw
+// before a swap and the draw after it are ranked on the same terms.
 type meetingRank struct {
 	depth, winners int
 }

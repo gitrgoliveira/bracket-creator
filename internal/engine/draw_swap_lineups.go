@@ -90,7 +90,7 @@ func seatedMatches(matches []state.TeamMatch, teamID string) []string {
 
 // moveLineups fills the plan's lineup part for a swap of the teams a and b,
 // from the draw before (snap) and after (the plan's own pools, pool matches
-// and bracket, so it runs after a seeded swap's rebuild). It is pure, like
+// and bracket, so it runs after exchangePlaces). It is pure, like
 // the rest of the plan: the dry run answers the same counts. Nothing for an
 // individual competition.
 func (p *swapPlan) moveLineups(snap swapSnapshot, a, b string) {

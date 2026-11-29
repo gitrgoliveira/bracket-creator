@@ -31,10 +31,12 @@ Seven rules are enforced, each of which the public docs must never contain:
   "win" next to each other.
 
 A last rule, ``long-sentence``, refuses a sentence over 40 words (house style
-is one idea per sentence), unless the sentence carries an exception comment
-with its reason: ``<!-- long-sentence: the reason -->``. An exception with no
-reason, or with no long sentence to cover, is ``long-sentence-exception``.
-A colon ends a sentence for this count, as a full stop does. Refer to
+is one idea per sentence), unless the sentence is followed right after by an
+exception comment with its reason: ``<!-- long-sentence: the reason -->``.
+Exception comments are read only from real prose (not from inline code spans,
+fenced blocks, ``<pre>``, ``<script>`` or Jinja). An exception with no reason,
+or with no long sentence to cover, is ``long-sentence-exception``. A colon ends
+a sentence for this count, as a full stop does. Refer to
 ``check_sentence_length``.
 
 ``docs/dev-guide/code_of_conduct.md`` is skipped because it is third-party
@@ -230,10 +232,13 @@ def _fence_marker(stripped: str) -> tuple[str | None, int]:
     return ch, run
 
 
-def iter_prose_lines(text: str, code: str = ""):
+def iter_prose_lines(text: str, code: str = "", exceptions: dict[int, str] | None = None):
     """Yield (lineno, line) for prose text, with fenced code blocks, HTML
     comments, and inline code spans stripped out. ``code`` replaces each
     inline code span: nothing for the word rules, one word for sentence length.
+    When ``exceptions`` is provided, a complete comment matching
+    ``EXCEPTION_RE`` is recorded in ``exceptions[lineno]`` and replaced by
+    ``EXCEPTION_MARK`` surrounded by single spaces instead of being removed.
 
     Fence handling mirrors CommonMark: a line whose stripped form starts with
     three or more backticks or tildes opens a fence, recording the character
@@ -285,7 +290,17 @@ def iter_prose_lines(text: str, code: str = ""):
             line = line[idx + 3 :]
 
         line = CODE_SPAN_RE.sub(code, line)
-        line = COMPLETE_COMMENT_RE.sub("", line)
+        if exceptions is None:
+            line = COMPLETE_COMMENT_RE.sub("", line)
+        else:
+            def _take_comment(m: re.Match[str]) -> str:
+                exc = EXCEPTION_RE.fullmatch(m.group(0))
+                if exc is None:
+                    return ""
+                exceptions[lineno] = exc.group(1).strip()
+                return f" {EXCEPTION_MARK} "
+
+            line = COMPLETE_COMMENT_RE.sub(_take_comment, line)
 
         if "<!--" in line:
             prose_before, _, _ = line.partition("<!--")
@@ -367,19 +382,26 @@ def _block_hits(numbered_lines, rules) -> list[tuple[int, str, str]]:
 # sentence over MAX_SENTENCE_WORDS words almost always joins two or more, so
 # the gate refuses it. Reviews aim lower, at about 25 words, by reading.
 #
-# The rare sentence that must stay long carries an exception on one of its
-# lines, with the reason after the colon:
+# The rare sentence that must stay long carries an exception right after it,
+# with the reason after the colon:
 #
 #     ... and the last clause. <!-- long-sentence: a legal notice, quoted whole -->
 #
-# An exception with no reason, or one on a line where no sentence is too long,
+# An exception with no reason, or one that covers no sentence over the limit,
 # is a violation too, so an exception cannot outlive the sentence it covers.
 MAX_SENTENCE_WORDS = 40
 EXCEPTION_RE = re.compile(r"<!--\s*long-sentence:(.*?)-->")
+EXCEPTION_MARK = "\ue001"
 # A Markdown line that is not part of a sentence and ends the one before it:
 # a heading, a table row, an admonition or content-tab marker (Zensical's
-# "!!! note", "??? tip" and '=== "Tab"').
-NOT_A_SENTENCE_RE = re.compile(r"^\s*(#{1,6}\s|\||!!!|\?\?\?|===)")
+# "!!! note", "??? tip" and '=== "Tab"'), a setext underline ("===" or "---")
+# or a thematic break ("---", "***", "___", spaced or unspaced).
+NOT_A_SENTENCE_RE = re.compile(
+    r"^\s*(?:#{1,6}\s|\||!!!|\?\?\?|===|(?:=+|-+)\s*$|([-*_])(?:\s*\1){2,}\s*$)"
+)
+# Leading Markdown blockquote markers, stripped before the boundary checks so
+# ">" is never counted as a word and quoted headings/items still match.
+BLOCKQUOTE_RE = re.compile(r"^\s*(>\s*)+")
 # A Markdown line that starts a new list item or definition, ending the
 # sentence before it. The marker itself is not a word.
 ITEM_START_RE = re.compile(r"^\s*([-*+]|\d+\.|:)\s+")
@@ -390,10 +412,13 @@ ATTR_LIST_RE = re.compile(r"\{\s*[:.#][^}]*\}")
 # another source's wording, not a sentence of the page's own. A quotation that
 # ends a sentence of its own ("... the password.") still ends the sentence.
 QUOTATION_RE = re.compile(r'"[^"\n]*"|\u201c[^\u201d\n]*\u201d')
-# A word that can end a sentence, and a word that can start the next one, so
-# "e.g. the" and "v2.6.0" never split a sentence.
+# Abbreviations that end in a full stop without ending a sentence.
+ABBREVIATIONS = {"e.g.", "i.e.", "vs.", "cf."}
+# A word that can end a sentence, and a word that can start the next one
+# (including a lowercase start such as "iOS" or "npm"). Full stops inside a
+# word ("v2.6.0") never match WORD_ENDS_RE, and ABBREVIATIONS never split.
 WORD_ENDS_RE = re.compile(r"[.!?][\"')\]\u201d]*$")
-WORD_STARTS_RE = re.compile(r"[A-Z0-9\"'(\[\u201c]")
+WORD_STARTS_RE = re.compile(r"[\w\"'(\[\u201c]")
 # A colon ends a sentence whatever follows it ("two kinds: pools and a
 # knockout" counts as two), since no abbreviation ends in one. A colon inside
 # a word ("10:30", "https://") is not at its end and splits nothing.
@@ -417,49 +442,81 @@ def _sentence_words(line: str, markdown: bool) -> list[str]:
     return line.split()
 
 
+def _ends_sentence(last: str, word: str) -> bool:
+    """Whether ``last`` ends the current sentence before ``word``."""
+    if COLON_ENDS_RE.search(last):
+        return True
+    return bool(
+        WORD_ENDS_RE.search(last)
+        and last.lstrip("(\"'[\u201c").lower() not in ABBREVIATIONS
+        and WORD_STARTS_RE.match(word)
+    )
+
+
+def _frontmatter_lines(text: str) -> int:
+    """Return how many leading lines YAML front matter spans, or 0 if none."""
+    lines = text.splitlines()
+    if not lines or lines[0].rstrip() != "---":
+        return 0
+    for i, line in enumerate(lines[1:], start=2):
+        if line.rstrip() in ("---", "..."):
+            return i
+    return 0
+
+
 def iter_sentences(numbered_lines, markdown: bool):
-    """Yield each sentence as a list of (lineno, word). A blank line ends a
-    sentence; in Markdown so do a list item, a heading and a table row."""
+    """Yield each sentence as a (words, marks) pair: words is a list of
+    (lineno, word) and marks is the list of line numbers of exception markers
+    that followed that sentence. A blank line ends a sentence; in Markdown so
+    do a list item, a heading, a table row, a thematic break and a setext
+    underline."""
     words: list[tuple[int, str]] = []
+    marks: list[int] = []
     for lineno, line in numbered_lines:
-        skip = not line.strip() or (markdown and NOT_A_SENTENCE_RE.match(line))
-        if words and (skip or (markdown and ITEM_START_RE.match(line))):
-            yield words
-            words = []
+        if markdown:
+            line = BLOCKQUOTE_RE.sub("", line)
+        skip = not line.strip() or (markdown and bool(NOT_A_SENTENCE_RE.match(line)))
+        if words and (skip or (markdown and bool(ITEM_START_RE.match(line)))):
+            yield words, marks
+            words, marks = [], []
         if skip:
             continue
         for word in _sentence_words(line, markdown):
+            if word == EXCEPTION_MARK:
+                if words:
+                    marks.append(lineno)
+                continue
             last = words[-1][1] if words else ""
-            if last and (COLON_ENDS_RE.search(last) or (WORD_ENDS_RE.search(last) and WORD_STARTS_RE.match(word))):
-                yield words
-                words = []
+            if last and _ends_sentence(last, word):
+                yield words, marks
+                words, marks = [], []
             words.append((lineno, word))
     if words:
-        yield words
+        yield words, marks
 
 
-def check_sentence_length(text: str, numbered_lines, markdown: bool = True) -> list[tuple[int, str, str]]:
+def check_sentence_length(
+    exceptions: dict[int, str], numbered_lines, markdown: bool = True
+) -> list[tuple[int, str, str]]:
     """Return (lineno, rule, excerpt) for every sentence that is too long and
-    carries no exception, and for every exception that has no reason or covers
-    no long sentence. numbered_lines is the prose, with inline code as one word."""
-    # Keyed by line number in file order, so the first match below is the
-    # earliest unused exception inside the sentence.
-    exceptions = {
-        lineno: m.group(1).strip()
-        for lineno, line in enumerate(text.splitlines(), start=1)
-        if (m := EXCEPTION_RE.search(line))
-    }
+    carries no exception right after it, and for every exception that has no
+    reason or covers no long sentence. numbered_lines is the prose, with inline
+    code as one word and real prose exceptions as EXCEPTION_MARK."""
     hits, used = [], set()
-    for sentence in iter_sentences(numbered_lines, markdown):
+    for sentence, marks in iter_sentences(numbered_lines, markdown):
         if len(sentence) <= MAX_SENTENCE_WORDS:
             continue
-        start, end = sentence[0][0], sentence[-1][0]
-        covering = next((n for n in exceptions if start <= n <= end and n not in used), None)
-        if covering is not None:
-            used.add(covering)
+        if marks:
+            used.update(marks)
             continue
+        start = sentence[0][0]
         excerpt = " ".join(w for _, w in sentence[:8]) + " ..."
-        hits.append((start, "long-sentence", f"{len(sentence)} words, over {MAX_SENTENCE_WORDS}: {excerpt}"))
+        hits.append((
+            start,
+            "long-sentence",
+            f"{len(sentence)} words, over {MAX_SENTENCE_WORDS}; split it, or end it with <!-- long-sentence: reason -->. "
+            f"It starts: {excerpt} (inline code shows as X, a quotation as Q)",
+        ))
     for lineno, reason in exceptions.items():
         if not reason:
             hits.append((lineno, "long-sentence-exception", "an exception needs its reason after the colon"))
@@ -473,7 +530,13 @@ def check_markdown(text: str) -> list[tuple[int, str, str]]:
     prose_lines = list(iter_prose_lines(text))
     hits = _block_hits(prose_lines, check_line)
     hits.extend(check_paragraphs(prose_lines))
-    hits.extend(check_sentence_length(text, iter_prose_lines(text, code="X")))
+    exceptions: dict[int, str] = {}
+    sentence_lines = list(iter_prose_lines(text, code="X", exceptions=exceptions))
+    fm = _frontmatter_lines(text)
+    if fm:
+        sentence_lines = [(lineno, "" if lineno <= fm else line) for lineno, line in sentence_lines]
+        exceptions = {lineno: reason for lineno, reason in exceptions.items() if lineno > fm}
+    hits.extend(check_sentence_length(exceptions, sentence_lines))
     return hits
 
 
@@ -577,6 +640,7 @@ class _ProseHTMLParser(HTMLParser):
         self._lines: list[str] = []
         # Hits the parser finds itself, which the text of a block cannot show.
         self.hits: list[tuple[int, str, str]] = []
+        self.exceptions: dict[int, str] = {}
 
     def _attr_line(self, tag_line: int, name: str) -> int:
         """The source line an attribute's value starts on: the tag may wrap, so
@@ -643,6 +707,15 @@ class _ProseHTMLParser(HTMLParser):
         if not self._skip_depth:
             self._add(self.getpos()[0], data)
 
+    def handle_comment(self, data):
+        if self._skip_depth:
+            return
+        m = EXCEPTION_RE.fullmatch(f"<!--{data}-->")
+        if m:
+            lineno = self.getpos()[0]
+            self.exceptions[lineno] = m.group(1).strip()
+            self._add(lineno, f" {EXCEPTION_MARK} ")
+
     def close(self) -> None:
         super().close()
         self._flush()
@@ -659,7 +732,7 @@ def check_html(text: str) -> list[tuple[int, str, str]]:
     hits = list(parser.hits)
     sentence_lines: list[tuple[int, str]] = []
     for start, block in parser.blocks:
-        lines = block.replace(HTML_CODE_MARK, "").split("\n")
+        lines = block.replace(HTML_CODE_MARK, "").replace(EXCEPTION_MARK, "").split("\n")
         hits.extend(_block_hits(enumerate(lines, start), line_rules))
         # The parser already decoded entities, so an "&lt;mat&gt;" is visible
         # text here and no tag is left to strip.
@@ -667,7 +740,7 @@ def check_html(text: str) -> list[tuple[int, str, str]]:
         # A block ends its sentence, as a blank line does in Markdown.
         sent_lines = block.replace(HTML_CODE_MARK, "X").split("\n")
         sentence_lines += [*enumerate(sent_lines, start), (start + len(sent_lines), "")]
-    hits.extend(check_sentence_length(text, sentence_lines, markdown=False))
+    hits.extend(check_sentence_length(parser.exceptions, sentence_lines, markdown=False))
     return hits
 
 

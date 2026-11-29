@@ -126,6 +126,19 @@ The harness's own guide, [`scripts/screenshots/README.md`](https://github.com/gi
 - how a capture must be seeded;
 - how to add one.
 
+## Write the documentation
+
+Run `make docs/build` before you open a pull request that changes the documentation. That target runs the prose check, builds the site in strict mode, and checks every internal link. Run `make docs/prose` to run the prose check on its own.
+
+The prose check enforces the site's house style:
+
+- Write short sentences with one idea each. Keep every sentence at 40 words or fewer, and aim for about 25.
+- Avoid em dashes. Split the thought into two sentences instead.
+- Name the decision that ended a match (kiken, fusenpai, fusensho or hantei). Never describe a finished match as decided without a recorded result.
+- Introduce links with "Refer to", not "See".
+
+When a sentence genuinely must stay over 40 words, place `<!-- long-sentence: the reason -->` right after that sentence. Always give a reason after the colon. The check refuses an exception with a blank reason, and it refuses an exception whose sentence is no longer over the limit.
+
 ## How the documentation is published
 
 The site keeps one version of the docs for each minor release, starting with 2.5. A version picker in the header switches between them. A patch release replaces its minor release's version, so 2.5.1 updates `2.5`. Readers land on `latest`, the newest release, so what they read matches what they downloaded. Every merge to `main` updates the `dev` version, which describes the next release while it is being built. A docs fix you merge therefore shows in `dev` at once and in `latest` with the next release. A link from before the docs had versions still works: it opens the same page under `latest`.

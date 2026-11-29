@@ -311,6 +311,77 @@ class SentenceLengthTest(unittest.TestCase):
         html = f"<p>- {words(38)[:-1]} &lt;shiaijo&gt; word.</p>"
         self.assertEqual(rules_by_line(check_prose.check_html(html)), [(1, "long-sentence")])
 
+    def test_exception_comments_only_count_in_real_prose(self):
+        self.assertEqual(self.rules(f"{words(10)} `<!-- long-sentence: example -->`\n"), [])
+        self.assertEqual(self.rules(f"{words(41)} `<!-- long-sentence: example -->`\n"), [(1, "long-sentence")])
+        self.assertEqual(self.rules("```markdown\n<!-- long-sentence: example -->\n```\n"), [])
+        html = (
+            "{# <!-- long-sentence: jinja --> #}\n"
+            "<script>const x = '<!-- long-sentence: script -->';</script>\n"
+            "<pre><!-- long-sentence: pre --></pre>\n"
+            f"<p>{words(10)} <code><!-- long-sentence: code --></code></p>\n"
+            f"<p>{words(41)} <code><!-- long-sentence: code --></code></p>\n"
+            f"<p>{words(41)} <!-- long-sentence: real --></p>\n"
+        )
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [(5, "long-sentence")])
+
+    def test_exception_covers_only_the_sentence_it_follows(self):
+        self.assertEqual(
+            self.rules(f"{words(10)} <!-- long-sentence: stale --> {words(41)}\n"),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+        self.assertEqual(
+            self.rules(f"<!-- long-sentence: before --> {words(41)}\n"),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+        self.assertEqual(
+            self.rules(f"{words(41)} <!-- long-sentence: first --> {words(41)}\n"),
+            [(1, "long-sentence")],
+        )
+        html = f"<p>{words(10)} <!-- long-sentence: stale --> {words(41)}</p>\n"
+        self.assertEqual(
+            rules_by_line(check_prose.check_html(html)),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+
+    def test_abbreviation_before_code_or_capital_stays_one_sentence(self):
+        self.assertEqual(self.rules(words(20)[:-1] + " e.g. `foo` " + words(21).lower()), [(1, "long-sentence")])
+        self.assertEqual(self.rules(words(20)[:-1] + " e.g. Foo " + words(21).lower()), [(1, "long-sentence")])
+
+    def test_lowercase_sentence_start_splits_sentences(self):
+        self.assertEqual(self.rules(words(30) + " iOS " + words(29).lower()), [])
+        self.assertEqual(self.rules(words(30) + " npm " + words(29).lower()), [])
+
+    def test_frontmatter_is_not_counted_and_keeps_line_numbers(self):
+        text = f"---\ndescription: {words(50)}\n---\n\n{words(10)}\n\n{words(41)}\n"
+        self.assertEqual(self.rules(text), [(7, "long-sentence")])
+        self.assertEqual(self.rules(f"---\ndescription: {words(50)}\n...\n\n{words(10)}\n"), [])
+
+    def test_thematic_breaks_and_setext_underlines_end_a_sentence(self):
+        half = words(30)[:-1]
+        for sep in ("---", "- - -", "***", "___", "==="):
+            self.assertEqual(self.rules(f"{half}\n{sep}\n{half}.\n"), [], sep)
+
+    def test_blockquote_markers_do_not_count_as_words(self):
+        quoted = "> " + words(38).replace(" word", "\n> word", 2)
+        self.assertEqual(self.rules(quoted + "\n"), [])
+        over = "> " + words(41).replace(" word", "\n> word", 2)
+        self.assertEqual(self.rules(over + "\n"), [(1, "long-sentence")])
+        half = words(30)[:-1]
+        self.assertEqual(self.rules(f"> {half}\n>\n> {half}.\n"), [])
+        self.assertEqual(self.rules(f"> - {half}\n> - {half}.\n"), [])
+        self.assertEqual(self.rules(f"> {half}\n> ## Heading\n> {half}.\n"), [])
+
+    def test_long_sentence_hit_message_explains_fix_and_placeholders(self):
+        hits = check_prose.check_markdown(f"{words(41)}\n")
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0][:2], (1, "long-sentence"))
+        self.assertEqual(
+            hits[0][2],
+            "41 words, over 40; split it, or end it with <!-- long-sentence: reason -->. "
+            "It starts: Word word word word word word word word ... (inline code shows as X, a quotation as Q)",
+        )
+
 
 class MainTest(unittest.TestCase):
     def setUp(self):

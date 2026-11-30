@@ -1862,13 +1862,23 @@ paths:
         '200':
           description: >
             The answers of the parts that ran, in order. Fewer answers than
-            parts means the sequence stopped at the last one.
+            parts means the sequence stopped: at the last answer when that
+            part was refused (a non-2xx, or a refusal for the clock), or
+            after it when the rate limiter refused the next part, which is
+            not run and not in `answers`, and `rateLimited` is then true.
           content:
             application/json:
               schema:
                 type: object
                 required: [answers]
                 properties:
+                  rateLimited:
+                    type: boolean
+                    description: >
+                      Present and true only when the rate limiter refused a
+                      part (429). The parts left out wait and are sent again
+                      later. Without it, fewer answers than parts means the
+                      sequence stopped on a refusal in its last answer.
                   answers:
                     type: array
                     items:
@@ -1896,13 +1906,33 @@ paths:
                   part:
                     type: integer
         '401':
-          description: Missing or invalid X-Tournament-Password.
+          description: >
+            Missing or invalid X-Tournament-Password. The door is for the
+            organiser only, so a self-run tournament's public page, which sends
+            no password, is refused too.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: >
+            The tournament has no password set, so no request is authorised.
+            Nothing ran.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '413':
           description: Request body too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: >
+            The rate limiter refused the request itself, before any part ran.
+            A part the limiter refuses later is not this answer: it is left
+            out of a 200's `answers` and `rateLimited` is true.
           content:
             application/json:
               schema:

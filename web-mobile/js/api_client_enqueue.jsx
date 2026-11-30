@@ -19,7 +19,7 @@ import {
     _revKey, LEGACY_QUEUE_STORAGE_KEY, _isAllowedTerminalRequest, _persistQueue, _writeQueue, _queueSet,
     _settled, _markSettled, _wasSettledHere, _dequeue, _openDequeueBatch, _closeDequeueBatch, _parseStoredQueue,
     _enqueuedAfter, QUEUE_ENTRY_SEP, _baseOf, _newEntryKey, _entryStamp, _entriesFor, _openSettlement,
-    _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _lineupKey,
+    _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _lineupKey, _kachinukiComps,
 } from './api_client_queue.jsx';
 import {
     _eventSession, BASIS_OWN_MAX, _tapSeq, _tapEntriesFor, _publishPendingTaps, _noteOwnTapSeq,
@@ -315,9 +315,6 @@ function _courtControlProblem(descriptor) {
     return typeof descriptor.courtControlCourt !== 'string' || descriptor.courtControlCourt === '';
 }
 
-// _kachinukiComps: the competitions this page has seen a kachinuki write of
-// (bc-cdrn R2: no entry of a kachinuki encounter goes in a court chain).
-const _kachinukiComps = new Set();
 const _KACHINUKI_MARKED_KINDS = new Set(['score', 'decision', 'evt']);
 
 // Shared post-enqueue tail for every queue path: place the write in its
@@ -376,8 +373,7 @@ export function _commitEnqueue(base, descriptor, beforeFlush, { nextTick = false
     if (_baseIsOut(base) || (placedOver && placedOver.waited)) descriptor.waited = true;
     // A competition seen as kachinuki marks every later score, decision and
     // tap of it, whichever caller made it (one whose match says nothing).
-    if (descriptor.kachinuki) _kachinukiComps.add(descriptor.compID);
-    else if (_KACHINUKI_MARKED_KINDS.has(descriptor.kind) && _kachinukiComps.has(descriptor.compID)) descriptor.kachinuki = true;
+    if (!descriptor.kachinuki && _KACHINUKI_MARKED_KINDS.has(descriptor.kind) && _kachinukiComps.has(descriptor.compID)) descriptor.kachinuki = true;
     _queueSet(key, descriptor);
     // Read BEFORE the flush is kicked: the flush's synchronous part can
     // persist again, and it is THIS write's persist the answer reports.

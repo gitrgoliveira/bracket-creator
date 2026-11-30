@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -27,6 +28,7 @@ import (
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
 	"github.com/gitrgoliveira/bracket-creator/internal/resources"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
+	bctest "github.com/gitrgoliveira/bracket-creator/internal/test"
 )
 
 const (
@@ -688,6 +690,14 @@ func fakeSequenceRouter(status func(i int) int) (*gin.Engine, func() []seenPart)
 
 func postSequence(t *testing.T, h http.Handler, ctx context.Context, parts ...map[string]any) (int, []wsAnswer) {
 	t.Helper()
+	code, answers, _ := postSequenceLimited(t, h, ctx, parts...)
+	return code, answers
+}
+
+// postSequenceLimited is postSequence that also reports the answer's
+// rateLimited flag.
+func postSequenceLimited(t *testing.T, h http.Handler, ctx context.Context, parts ...map[string]any) (int, []wsAnswer, bool) {
+	t.Helper()
 	raw, err := json.Marshal(map[string]any{"parts": parts})
 	require.NoError(t, err)
 	req := httptest.NewRequest(http.MethodPost, "/api/write-sequence", bytes.NewReader(raw)).WithContext(ctx)
@@ -701,12 +711,13 @@ func postSequence(t *testing.T, h http.Handler, ctx context.Context, parts ...ma
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	var out struct {
-		Answers []wsAnswer `json:"answers"`
+		Answers     []wsAnswer `json:"answers"`
+		RateLimited bool       `json:"rateLimited"`
 	}
 	if rec.Code == http.StatusOK {
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &out), rec.Body.String())
 	}
-	return rec.Code, out.Answers
+	return rec.Code, out.Answers, out.RateLimited
 }
 
 // AC4.4: each part carries the caller's password, body type and address,
@@ -772,9 +783,10 @@ func TestWriteSequence_RateLimitedPartIsNotRun(t *testing.T) {
 		}
 		return http.StatusOK
 	})
-	code, answers := postSequence(t, e, context.Background(), parts...)
+	code, answers, rateLimited := postSequenceLimited(t, e, context.Background(), parts...)
 	assert.Equal(t, http.StatusOK, code)
 	assert.Len(t, answers, 1, "the rate limited part is left out")
+	assert.True(t, rateLimited, "the answer says the limiter stopped it")
 	assert.Len(t, seen(), 2)
 
 	e, seen = fakeSequenceRouter(func(i int) int {
@@ -783,11 +795,28 @@ func TestWriteSequence_RateLimitedPartIsNotRun(t *testing.T) {
 		}
 		return http.StatusOK
 	})
-	code, answers = postSequence(t, e, context.Background(), parts...)
+	code, answers, rateLimited = postSequenceLimited(t, e, context.Background(), parts...)
 	assert.Equal(t, http.StatusOK, code)
 	require.Len(t, answers, 2)
 	assert.Equal(t, http.StatusInternalServerError, answers[1].Status)
+	assert.False(t, rateLimited, "a refusal of the door is no limiter stop")
 	assert.Len(t, seen(), 2)
+}
+
+// The client's caps on a chain are copies of the server's, pinned by one
+// shared table (web-mobile/js/__tests__/write_sequence_limits_table.test.jsx
+// is the JS half): a server that lowers its cap would answer every chain 400.
+func TestWriteSequence_SharedLimitsTable(t *testing.T) {
+	raw, err := bctest.ReadFile(filepath.Join("testdata", "write_sequence_limits.json"))
+	require.NoError(t, err, "shared Go/JS limits table is missing")
+	var table struct {
+		MaxParts     int   `json:"maxParts"`
+		BodyCapBytes int64 `json:"bodyCapBytes"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &table))
+	require.NotZero(t, table.MaxParts, "table parsed to no limits: it would assert nothing")
+	assert.Equal(t, WriteSequenceMaxParts, table.MaxParts)
+	assert.Equal(t, DefaultMaxBodyBytes, table.BodyCapBytes)
 }
 
 func TestStopsSequenceAndAnswerBody(t *testing.T) {

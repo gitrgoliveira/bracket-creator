@@ -1122,6 +1122,10 @@ function _staleDocumentSaves(key, d, err) {
 // settles it alone (_settleEntry, _settleTapBatch).
 export const WRITE_SEQUENCE_URL = '/api/write-sequence';
 export const WRITE_SEQUENCE_MAX_MATCHES = 4;
+// The caps below are copies of the server's, pinned by the shared table
+// internal/mobileapp/testdata/write_sequence_limits.json (a Go and a JS test):
+// 64 parts is the door's `WriteSequenceMaxParts`, and the byte budget stays
+// well under the admin body cap.
 export const WRITE_SEQUENCE_MAX_PARTS = 64;
 export const WRITE_SEQUENCE_MAX_BYTES = 256 * 1024;
 // Up to 6 events parts of TAP_BATCH_MAX taps each per match (Q2 (a)).
@@ -1357,9 +1361,10 @@ async function _sendChain(planned, pass, gen, ended) {
     }
     const answers = Array.isArray(body && body.answers) ? body.answers : [];
     const okStatus = (a) => !!a && a.status >= 200 && a.status < 300;
-    // Parts the server left unrun though every part before answered 2xx were
-    // refused by the rate limiter (R5): they wait for the backoff, not held.
-    const rateLimited = answers.length < parts.length && (answers.length === 0 || okStatus(answers[answers.length - 1]));
+    // Parts the server left unrun because the rate limiter refused one (R5):
+    // the answer says so (`rateLimited`), since a clock refusal also ends on a
+    // 200. They wait for the backoff, not held.
+    const rateLimited = !!(body && body.rateLimited === true);
     let stop = '';
     for (let i = 0; i < parts.length; i++) {
         const p = parts[i];

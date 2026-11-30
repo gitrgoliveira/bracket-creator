@@ -303,6 +303,27 @@ describe('R2: kachinuki encounters stay out', () => {
     });
 });
 
+describe('R2: a reloaded page still knows its kachinuki competitions', () => {
+    it('a write that names no format, made after a reload, is marked kachinuki from the entry stored before it', async () => {
+        await mountConsole();
+        mode = 'offline';
+        quiet(await API.recordScore('c1', 'm1', startPatch, 'pw', { ...matchOf('m1'), teamMatchType: 'kachinuki' }));
+        await tick(0);
+        for (const off of offs.splice(0)) off();
+        vi.clearAllTimers();
+        vi.resetModules();
+        mod = await import('../api_client.jsx');
+        API = mod.API;
+        cc = await import('../court_control.jsx');
+        await mountConsole();
+        // The page knows of the competition only through the entry it loaded.
+        tap('m1');
+        await tick(0);
+        const stored = JSON.parse(localStorage.getItem('bc_write_queue_v2'));
+        expect(stored.map(([, d]) => d.kachinuki)).toEqual([true, true]);
+    });
+});
+
 describe('R2: what ends the chain', () => {
     it('a start that follows a queued court move goes after the move, out of the chain', async () => {
         await mountConsole();
@@ -512,7 +533,7 @@ describe('each entry settles from its own part', () => {
         await mountConsole();
         let first = true;
         seqAnswer = (parts) => {
-            if (first) { first = false; return json(200, { answers: [partAnswer(parts[0])] }); }
+            if (first) { first = false; return json(200, { answers: [partAnswer(parts[0])], rateLimited: true }); }
             return json(200, { answers: parts.map(partAnswer) });
         };
         await offlineThenOnline(() => courtMatches(1));
@@ -521,6 +542,19 @@ describe('each entry settles from its own part', () => {
         await tick(2000);
         expect(queued()).toBe(0);
         expect(doorsOf(chains()[1])).toEqual(['events', 'score']);
+    });
+
+    it('fewer answers than parts without rateLimited is no limiter stop: the parts after it go again at once, not on the backoff', async () => {
+        await mountConsole();
+        let first = true;
+        seqAnswer = (parts) => {
+            // What a stop on a clock refusal ends on: a 200 that is not the last part's.
+            if (first) { first = false; return json(200, { answers: [partAnswer(parts[0])] }); }
+            return json(200, { answers: parts.map(partAnswer) });
+        };
+        await offlineThenOnline(() => courtMatches(1));
+        expect(chains().length, 'the rest went again within the same pass').toBeGreaterThanOrEqual(2);
+        expect(queued()).toBe(0);
     });
 });
 

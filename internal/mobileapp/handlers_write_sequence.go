@@ -9,7 +9,9 @@ package mobileapp
 // the same request sent alone would. The door adds no rule of its own beyond
 // the parts' shape: it stops at the first part that is refused (a non-2xx, or
 // a clock refusal), and a part answered 429 stops it and is not answered,
-// since the limiter refused it before anything ran.
+// since the limiter refused it before anything ran. The answer says so with
+// rateLimited, because fewer answers than parts alone cannot tell a limiter's
+// refusal from a stop on a clock refusal, which also ends on a 200.
 
 import (
 	"bytes"
@@ -27,9 +29,11 @@ import (
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
-// WriteSequenceMaxParts caps the parts of one sequence: a court's 4 matches
-// at most, each a start, up to 6 tap batches, a finish or decision, within
-// it. Each part spends a token of the caller's per-IP rate limit.
+// WriteSequenceMaxParts caps the parts of one sequence. A court's chain holds
+// 4 matches at most, each a start, up to 6 tap batches and a finish or
+// decision: 32 parts, and the cap leaves room to double that. Each part spends
+// a token of the caller's per-IP rate limit. The client's copy of this number
+// is pinned to it by testdata/write_sequence_limits.json.
 const WriteSequenceMaxParts = 64
 
 // The doors a part may name.
@@ -210,6 +214,7 @@ func registerWriteSequenceHandler(g *gin.RouterGroup, router http.Handler) {
 		}
 		ctx := context.WithoutCancel(c.Request.Context())
 		answers := make([]writeSequenceAnswer, 0, len(req.Parts))
+		rateLimited := false
 		for _, p := range req.Parts {
 			w, err := runWriteSequencePart(ctx, c.Request, router, p)
 			if err != nil {
@@ -219,6 +224,7 @@ func registerWriteSequenceHandler(g *gin.RouterGroup, router http.Handler) {
 			body := w.Body.Bytes()
 			stop, notRun := stopsSequence(p.Door, w.Code, body)
 			if notRun {
+				rateLimited = true
 				break
 			}
 			answers = append(answers, writeSequenceAnswer{Status: w.Code, Body: answerBody(body)})
@@ -226,6 +232,10 @@ func registerWriteSequenceHandler(g *gin.RouterGroup, router http.Handler) {
 				break
 			}
 		}
-		c.JSON(http.StatusOK, gin.H{"answers": answers})
+		out := gin.H{"answers": answers}
+		if rateLimited {
+			out["rateLimited"] = true
+		}
+		c.JSON(http.StatusOK, out)
 	})
 }

@@ -440,10 +440,18 @@ export let _queueShapeGen = 0;
 function _shapesStatusIndex(d) {
     return !d || d.kind !== 'evt';
 }
+// _kachinukiComps: the competitions this page has seen a kachinuki write of
+// (bc-cdrn R2: no entry of a kachinuki encounter goes in a court chain). Filled
+// by _queueSet, so the entries a reload or another tab brings back count too.
+export const _kachinukiComps = new Set();
+
 // _queueSet: an entry enters, or replaces one in, _writeQueue.
 export function _queueSet(key, d) {
     const prev = _writeQueue.get(key);
     _writeQueue.set(key, d);
+    // An entry that is a kachinuki write marks its competition, whichever way
+    // it came: made here, loaded from storage or taken from another tab.
+    if (d && d.kachinuki) _kachinukiComps.add(d.compID);
     if ((prev && _shapesStatusIndex(prev)) || _shapesStatusIndex(d)) _queueShapeGen++;
 }
 

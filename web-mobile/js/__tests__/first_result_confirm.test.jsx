@@ -59,6 +59,24 @@ describe('the question', () => {
             .toContain('Recording a result for Pool A · Match 1 starts it.');
     });
 
+    // bc-ofln: the console's question says what the dashboard's Start says
+    // about a hidden draw; a published one, or any draw in a self-run
+    // tournament (always public), adds nothing.
+    it('says a hidden draw becomes public, as the dashboard Start does', async () => {
+        const hidden = 'The draw for "Men individual" is still hidden from the public. Starting the competition makes it public at once.';
+        const ask = async (comp, tournament) => {
+            resetFirstResultConfirm();
+            noteFirstResultCompetitions([comp], tournament);
+            const confirmDialog = vi.fn().mockResolvedValue(true);
+            await confirmFirstResult({ confirmDialog, compId: 'c1', label: 'Pool A · Match 1', starts: true });
+            return confirmDialog.mock.calls[0][0].message;
+        };
+        expect(await ask(drawn({ drawHidden: true }), { mode: 'officiated' })).toMatch(/discarded\. The draw for "Men individual" is still hidden/);
+        expect(await ask(drawn({ drawHidden: true }), { mode: 'officiated' })).toContain(hidden);
+        expect(await ask(drawn(), { mode: 'officiated' })).not.toContain('hidden');
+        expect(await ask(drawn({ drawHidden: true }), { mode: 'self-run' })).not.toContain('hidden');
+    });
+
     it('is asked only about a competition noted as drawn with nothing recorded', async () => {
         const confirmDialog = vi.fn().mockResolvedValue(true);
         expect(await confirmFirstResult({ confirmDialog, compId: 'c1' })).toBe(true);

@@ -417,7 +417,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // What the court shows is what the first-result question judges (bc-drev
     // D4 b, first_result_confirm.jsx): a Start of a drawn competition's first
     // match here asks whether to start the competition.
-    useEffect(() => { noteFirstResultCompetitions(courtCompetitions); }, [courtCompetitions]);
+    useEffect(() => { noteFirstResultCompetitions(courtCompetitions, tournament); }, [courtCompetitions, tournament]);
 
     const paceLookup = useCourtPaceLookup(courtCompetitions);
 

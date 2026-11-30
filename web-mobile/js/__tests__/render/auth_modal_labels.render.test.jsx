@@ -44,4 +44,26 @@ describe('the sign-in dialog', () => {
     expect(input.id).toBe('admin-password');
     expect(input.type).toBe('password');
   });
+
+  // bc-ofln: on a network that hangs (no answer, no refusal) the check used
+  // to stay on "Checking…" until the browser gave up on the connection. It
+  // now gives up at the request deadline and says the server was not reached.
+  it('gives up on a check that is never answered and says so', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn((_url, opts) => new Promise((_resolve, reject) => {
+      opts.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+    }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+      await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(12000); });
+      expect(screen.getByText('Could not reach server. Please try again.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      globalThis.fetch = realFetch;
+    }
+  });
 });

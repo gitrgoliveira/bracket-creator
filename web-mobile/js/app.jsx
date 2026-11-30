@@ -24,7 +24,7 @@ import { isWithheldMatchEvent } from './draw_visibility.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
-import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused } from './api_client_requests.jsx';
+import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, fetchWithTimeout } from './api_client_requests.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
@@ -2205,7 +2205,9 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     setChecking(true);
     setErr("");
     try {
-      const res = await fetch('/api/tournament', {
+      // Bounded (bc-ofln): on a network that hangs, a bare fetch left the
+      // button on "Checking…" until the browser gave up on the connection.
+      const res = await fetchWithTimeout('/api/tournament', {
         headers: { 'X-Tournament-Password': pw }
       });
       if (!mountedRef.current) return;

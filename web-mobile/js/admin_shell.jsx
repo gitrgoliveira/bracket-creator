@@ -857,9 +857,19 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
   // Start on a hidden draft asks first (the same confirm as the draw preview
   // header's, confirmStartHiddenDraw); Cancel leaves it hidden and not
   // started. Any other start goes at once, in the same tap.
+  //
+  // Busy while the start is out (bc-ofln): the start has no deadline (a draw
+  // can take long), so on a network that hangs a second tap sent a second
+  // start. Busy is aria-disabled, as the visibility button below is.
+  const [starting, setStarting] = useState(false);
+  const runStart = () => {
+    setStarting(true);
+    Promise.resolve(onStart()).finally(() => setStarting(false));
+  };
   const start = () => {
-    if (!drawHidden) { onStart(); return; }
-    confirmStartHiddenDraw(tournament, c).then((ok) => { if (ok) onStart(); });
+    if (starting) return;
+    if (!drawHidden) { runStart(); return; }
+    confirmStartHiddenDraw(tournament, c).then((ok) => { if (ok) runStart(); });
   };
 
   // Publish draw / Unpublish from the card (bc-drpb), a quiet action under
@@ -930,7 +940,8 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
               className="btn btn--primary btn--sm btn--full"
               onClick={(e) => { e.stopPropagation(); start(); }}
               disabled={!!startBlocker}
-            >Start competition</button>
+              aria-disabled={starting ? "true" : undefined}
+            >{starting ? "Starting…" : "Start competition"}</button>
           )}
           {showDrawVisibility && (
             <button

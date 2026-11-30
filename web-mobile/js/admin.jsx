@@ -290,11 +290,14 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   // competition's detail, when loaded, is noted after them, as it is the
   // fresher copy of that one competition.
   const tournamentCompetitions = t && t.competitions;
-  useEffect(() => { noteFirstResultCompetitions(tournamentCompetitions); }, [tournamentCompetitions]);
+  // tRef (advanced by the effect above, which runs first) tells a self-run
+  // tournament's always-public draws; the notes still follow the competitions
+  // alone, so a settings change never re-notes over the fresher detail below.
+  useEffect(() => { noteFirstResultCompetitions(tournamentCompetitions, tRef.current); }, [tournamentCompetitions]);
   useEffect(() => {
     const cfg = adminCompData && adminCompData.config;
     if (!cfg || !cfg.id) return;
-    noteFirstResultCompetitions([{ ...cfg, poolMatches: adminCompData.poolMatches, bracket: adminCompData.bracket }]);
+    noteFirstResultCompetitions([{ ...cfg, poolMatches: adminCompData.poolMatches, bracket: adminCompData.bracket }], tRef.current);
   }, [adminCompData]);
   // Advance tRef alongside onUpdate so two updates in the same tick (before
   // the post-render effect runs) both stand instead of the second spreading a

@@ -46,9 +46,11 @@
 // Import-only (never script-tagged), like the leaves it reads.
 
 import { competitionHasRecordedResult } from './recorded_result.jsx';
+import { drawHiddenFromPublic, startHiddenDrawMessage } from './draw_visibility.jsx';
 
-// The competitions noted, by id: { name, awaits } where `awaits` is true while
-// the competition is drawn and nothing is recorded in it yet.
+// The competitions noted, by id: { name, awaits, hiddenDraw } where `awaits` is
+// true while the competition is drawn and nothing is recorded in it yet, and
+// `hiddenDraw` while its draw is hidden from the public (drawHiddenFromPublic).
 const noted = new Map();
 // The competitions whose first result the operator has agreed to record.
 const agreed = new Set();
@@ -64,11 +66,15 @@ export function competitionAwaitsFirstResult(comp) {
 // noteFirstResultCompetitions: remember what `comps` say about each
 // competition's first result. Called with every list a surface renders, so the
 // latest list read wins. A competition seen in setup has no draw: an agreement
-// given for its earlier draw is forgotten.
-export function noteFirstResultCompetitions(comps) {
+// given for its earlier draw is forgotten. `tournament` decides, with each
+// competition, whether its draw is hidden from the public.
+export function noteFirstResultCompetitions(comps, tournament) {
     for (const c of comps || []) {
         if (!c || !c.id) continue;
-        noted.set(c.id, { name: c.name || '', awaits: competitionAwaitsFirstResult(c) });
+        noted.set(c.id, {
+            name: c.name || '', awaits: competitionAwaitsFirstResult(c),
+            hiddenDraw: drawHiddenFromPublic(tournament, c),
+        });
         if (!c.status || c.status === 'setup') agreed.delete(c.id);
     }
 }
@@ -97,14 +103,17 @@ export function firstResultAsks(compId) {
 }
 
 // What the question says. `name` is the competition's, `label` the match's as
-// the operator's rows name it, and `starts` tells a Start from a result.
-export function firstResultConfirm({ name, label, starts }) {
+// the operator's rows name it, and `starts` tells a Start from a result. A
+// hidden draw adds the dashboard's own sentence (startHiddenDrawMessage):
+// starting makes it public at once (bc-ofln).
+export function firstResultConfirm({ name, label, starts, hiddenDraw = false }) {
     const comp = name || 'This competition';
     const match = label || 'this match';
     const what = starts ? `Starting ${match}` : `Recording a result for ${match}`;
     return {
         title: `Start ${name || 'the competition'}?`,
-        message: `${comp} has not started yet. ${what} starts it. After that the draw is fixed: competitors can no longer be swapped, and the draw can no longer be discarded.`,
+        message: `${comp} has not started yet. ${what} starts it. After that the draw is fixed: competitors can no longer be swapped, and the draw can no longer be discarded.`
+            + (hiddenDraw ? ` ${startHiddenDrawMessage(name || comp)}` : ''),
         confirmLabel: 'Start the competition',
         cancelLabel: 'Not yet',
     };
@@ -123,7 +132,7 @@ export async function confirmFirstResult({ confirmDialog, compId, label = '', st
     let ok = false;
     try {
         ok = typeof confirmDialog === 'function'
-            && !!(await confirmDialog(firstResultConfirm({ name: noted.get(compId).name, label, starts })));
+            && !!(await confirmDialog(firstResultConfirm({ name: noted.get(compId).name, label, starts, hiddenDraw: noted.get(compId).hiddenDraw })));
     } catch {
         ok = false;
     }

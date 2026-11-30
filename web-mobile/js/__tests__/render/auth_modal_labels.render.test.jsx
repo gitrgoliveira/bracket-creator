@@ -66,4 +66,28 @@ describe('the sign-in dialog', () => {
       globalThis.fetch = realFetch;
     }
   });
+
+  // bc-ofln: a 5xx whose headers arrive but whose body never settles shares
+  // the same deadline, so the check gives up instead of hanging on "Checking…".
+  it('gives up on an error answer whose body never arrives and says so', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(() => Promise.resolve({
+      ok: false,
+      status: 503,
+      headers: { get: () => null },
+      json: () => new Promise(() => {}),
+    }));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+      await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(12000); });
+      expect(screen.getByText('Could not reach server. Please try again.')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+      globalThis.fetch = realFetch;
+    }
+  });
 });

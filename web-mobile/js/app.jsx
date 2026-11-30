@@ -24,7 +24,7 @@ import { isWithheldMatchEvent } from './draw_visibility.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
-import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, fetchWithTimeout } from './api_client_requests.jsx';
+import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson } from './api_client_requests.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
@@ -2205,9 +2205,10 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     setChecking(true);
     setErr("");
     try {
-      // Bounded (bc-ofln): on a network that hangs, a bare fetch left the
-      // button on "Checking…" until the browser gave up on the connection.
-      const res = await fetchWithTimeout('/api/tournament', {
+      // Bounded (bc-ofln): the status check and the body read share one
+      // deadline, so a hung connection or a 5xx whose body stalls cannot
+      // leave the button on "Checking…" until the browser gives up.
+      const { res, body } = await _fetchJson('/api/tournament', {
         headers: { 'X-Tournament-Password': pw }
       });
       if (!mountedRef.current) return;
@@ -2216,8 +2217,6 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
       } else if (res.status === 401) {
         setErr("Invalid password. Please try again.");
       } else {
-        const body = await res.json().catch(() => ({}));
-        if (!mountedRef.current) return;
         setErr(body.error || "Authentication failed. Please try again.");
       }
     } catch {

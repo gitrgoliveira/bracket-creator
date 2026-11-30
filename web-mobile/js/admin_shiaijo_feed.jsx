@@ -174,6 +174,47 @@ export function propagateBracketWinnerLocal(rounds, matchId, winnerName) {
     return next;
 }
 
+// withOwnBracketAdvances: the competitions `comps` with every knockout
+// result this device recorded that the feed does not show yet (a finish or a
+// decision read from the outbox's ONE owner through `ownMoveOf`, exactly as
+// withOwnStatusMove reads it for the match itself) advanced into the next
+// round, and a semifinal's loser into the 3rd-place match (bc-kadv). Derived
+// on every read, never kept in the page's state: a court read answered before
+// the queued result reached the server carries the next round's "Winner of"
+// placeholder, and laid over a one-off local advance it took the winner away
+// again, so the operator could not start the next match until the queue
+// drained. Rounds are walked in order, so a winner this device advanced and
+// then also finished moves on again. Returns `comps` itself when nothing
+// moves.
+export function withOwnBracketAdvances(comps, ownMoveOf) {
+    let changed = false;
+    const out = comps.map((c) => {
+        const b = c && c.bracket;
+        if (!b || !Array.isArray(b.rounds)) return c;
+        let rounds = b.rounds;
+        let third = b.thirdPlaceMatch || null;
+        let moved = false;
+        for (let r = 0; r < rounds.length; r++) {
+            for (let i = 0; i < (rounds[r] || []).length; i++) {
+                const m = rounds[r][i];
+                if (!m || !m.id || m.status === "completed") continue;
+                const row = { ...m, compId: c.id };
+                const shown = withOwnStatusMove(row, ownMoveOf(row));
+                const name = shown.status === "completed" ? bracketSideName(shown.winner) : "";
+                if (!name) continue;
+                const bronze = applyBronzeLoserLocal(rounds, m.id, name, third);
+                rounds = propagateBracketWinnerLocal(rounds, m.id, name);
+                if (bronze) third = bronze;
+                moved = true;
+            }
+        }
+        if (!moved) return c;
+        changed = true;
+        return { ...c, bracket: { ...b, rounds, ...(third && b.thirdPlaceMatch ? { thirdPlaceMatch: third } : {}) } };
+    });
+    return changed ? out : comps;
+}
+
 // applyBronzeLoserLocal places the LOSER of a completed semifinal into the
 // client-side thirdPlaceMatch, mirroring the Go engine's bronze-seeding rule
 // (naginata only). Only acts when the scored match is in the SEMIFINAL round

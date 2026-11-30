@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, act } from '@testing-library/react';
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 
 // bc-lww1 regression. The shiaijo console optimistically advances its LOCAL
@@ -195,6 +195,32 @@ describe('AdminShiaijo optimistic bracket advance vs a superseded write (bc-lww1
 
     expect(lastLocalSemi().status).toBe('completed');
     expect(lastLocalFinal().status).toBe('scheduled');
+  });
+});
+
+// bc-kadv: on a slow link a court read answered before the queued finish
+// reached the server still carries the next round's "Winner of" placeholder.
+// The advance is derived from the outbox's own record of the finish on every
+// render, so that read never takes the next match away from the court.
+describe('AdminShiaijo keeps the advance of a queued finish over a court read that predates it (bc-kadv)', () => {
+  afterEach(() => { delete window.API.ownStatusMove; });
+
+  it('shows the winner in the next round while the finish is still queued', () => {
+    const queuedFinish = { kind: 'score', status: 'completed', payload: finishPatch, landed: false };
+    window.API.ownStatusMove = vi.fn((compId, matchId) => (compId === 'c1' && matchId === 'r1-m0' ? queuedFinish : null));
+    // The tournament handed in is the stale read: the semi running, the final
+    // still waiting on its placeholder.
+    renderPage(vi.fn());
+
+    const final = lastLocalFinal();
+    expect(final.sideA).toMatchObject({ id: 'p1', name: 'Yamada' });
+    expect(final.status).toBe('scheduled');
+  });
+
+  it('leaves the bracket as the feed holds it when no result is queued', () => {
+    window.API.ownStatusMove = vi.fn(() => null);
+    renderPage(vi.fn());
+    expect(lastLocalFinal().sideA.name).toBe('Winner of r1-m0');
   });
 });
 

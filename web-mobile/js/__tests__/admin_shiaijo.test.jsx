@@ -3,7 +3,7 @@ import { makeReactive } from './helpers/reactive_react.js';
 import { parsePath, pathFromState } from '../app.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, shiaijoScoreCell, isTeamMatch, groupQueueMatches } from '../admin_shiaijo_queue.jsx';
 import { shiaijoStandingsKind } from '../admin_shiaijo_context.jsx';
-import { makeReconnectRefetcher, propagateBracketWinnerLocal, applyBronzeLoserLocal } from '../admin_shiaijo_feed.jsx';
+import { makeReconnectRefetcher, propagateBracketWinnerLocal, applyBronzeLoserLocal, withOwnBracketAdvances } from '../admin_shiaijo_feed.jsx';
 import { swissRoundLabel } from '../pool_ids.jsx';
 
 // A team encounter's score must never be shown as a bare number; it always
@@ -794,6 +794,50 @@ describe('propagateBracketWinnerLocal; offline bracket advancement', () => {
     expect(propagateBracketWinnerLocal(r, 'nope', 'X')).toBe(r);
     expect(propagateBracketWinnerLocal(null, 'm-r2-0', 'Alice')).toBe(null);
   });
+});
+
+describe('withOwnBracketAdvances; a queued knockout result keeps its advance (bc-kadv)', () => {
+    // A court read answered before the queued finish reached the server: M1 still
+    // running, Match 3 still waiting on "Winner of r0-m0".
+    const feed = () => [{
+        id: 'ko', bracket: { rounds: [
+            [
+                { id: 'r0-m0', status: 'running', sideA: { id: 'p1', name: 'P1' }, sideB: { id: 'p2', name: 'P2' }, modifiedAt: 10 },
+                { id: 'r0-m1', status: 'running', sideA: { id: 'p3', name: 'P3' }, sideB: { id: 'p4', name: 'P4' }, modifiedAt: 10 },
+            ],
+            [{ id: 'r1-m0', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' }],
+        ] },
+    }];
+    const finish = (winner) => ({ status: 'completed', kind: 'score', payload: { status: 'completed', winner }, landed: false });
+
+    it('advances the winner of a finish still queued over a court read that does not show it', () => {
+        const moves = { 'ko/r0-m0': finish('P2'), 'ko/r0-m1': finish('P3') };
+        const out = withOwnBracketAdvances(feed(), (m) => moves[`${m.compId}/${m.id}`] || null);
+        const next = out[0].bracket.rounds[1][0];
+        expect(next.sideA).toEqual({ id: 'p2', name: 'P2' });
+        expect(next.sideB).toEqual({ id: 'p3', name: 'P3' });
+        expect(next.status).toBe('scheduled');
+    });
+
+    it('advances again a winner this device advanced and then also finished', () => {
+        const moves = { 'ko/r0-m0': finish('P1'), 'ko/r0-m1': finish('P4'), 'ko/r1-m0': finish('P4') };
+        const comps = feed();
+        comps[0].bracket.rounds.push([{ id: 'r2-m0', status: 'pending', sideA: 'Winner of r1-m0', sideB: 'Winner of r1-m1' }]);
+        const out = withOwnBracketAdvances(comps, (m) => moves[`${m.compId}/${m.id}`] || null);
+        expect(out[0].bracket.rounds[2][0].sideA).toEqual({ id: 'p4', name: 'P4' });
+    });
+
+    it('returns the same competitions when this device holds no knockout result', () => {
+        const comps = feed();
+        expect(withOwnBracketAdvances(comps, () => null)).toBe(comps);
+    });
+
+    it('leaves a result the feed already shows to the feed', () => {
+        const comps = feed();
+        comps[0].bracket.rounds[0][0] = { ...comps[0].bracket.rounds[0][0], status: 'completed', winner: { id: 'p1', name: 'P1' } };
+        const out = withOwnBracketAdvances(comps, () => finish('P2'));
+        expect(out[0].bracket.rounds[1][0].sideA).toBe('Winner of r0-m0');
+    });
 });
 
 describe('groupQueueMatches; Upcoming queue grouping', () => {

@@ -37,7 +37,7 @@ import {
 // one component that renders the note plus that action across every surface.
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
-import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, applyBronzeLoserLocal, makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
+import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal, makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
@@ -429,7 +429,29 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // Court-scoped competitions: the live feed once loaded, else the prop
     // aggregate as a transient fallback. All competition/match derivations below
     // read from this so the page operates only on THIS court's competitions.
-    const courtCompetitions = courtComps || tournament.competitions || NO_COMPETITIONS;
+    // The status moves this device made (a send back, a finish, a decision)
+    // show at once over the court's feed, offline included, until the feed
+    // shows them (withOwnStatusMove): the panel moves on, a bout sent back
+    // leaves the live slot and the editor. They are read from the outbox
+    // through ONE owner (API.ownStatusMove, stage 6 review 8, M4), never kept
+    // in this page's state, so a reload or the console mounted again shows
+    // what the operator did; a refused or discarded move leaves the outbox,
+    // and the match shows as the server holds it. Re-read whenever a move
+    // changes: each change gives a new reader, so what reads it is worked out
+    // again.
+    const [ownMoveOf, setOwnMoveOf] = useState(() => readOwnMove);
+    useEffect(() => {
+        if (!window.API || typeof window.API.subscribeOwnStatusMoves !== "function") return undefined;
+        return window.API.subscribeOwnStatusMoves(() => setOwnMoveOf(() => (m) => readOwnMove(m)));
+    }, []);
+    // A knockout result this device recorded and the feed does not show yet
+    // also advances its winner into the next round here (withOwnBracketAdvances,
+    // bc-kadv), from the same outbox owner, so a court read answered before
+    // the result reached the server never takes the next match away.
+    const courtCompetitions = useMemo(
+        () => withOwnBracketAdvances(courtComps || tournament.competitions || NO_COMPETITIONS, ownMoveOf),
+        [courtComps, tournament.competitions, ownMoveOf]
+    );
     // What the court shows is what the first-result question judges (bc-drev
     // D4 b, first_result_confirm.jsx): a Start of a drawn competition's first
     // match here asks whether to start the competition.
@@ -499,21 +521,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // The match pickMatch started, and the scheduled snapshot it started
     // from: see ScoreEditorModal's `started` (bc-strt).
     const [startedFrom, setStartedFrom] = useState(null);
-    // The status moves this device made (a send back, a finish, a decision)
-    // show at once over the court's feed, offline included, until the feed
-    // shows them (withOwnStatusMove): the panel moves on, a bout sent back
-    // leaves the live slot and the editor. They are read from the outbox
-    // through ONE owner (API.ownStatusMove, stage 6 review 8, M4), never kept
-    // in this page's state, so a reload or the console mounted again shows
-    // what the operator did; a refused or discarded move leaves the outbox,
-    // and the match shows as the server holds it. Re-read whenever a move
-    // changes: each change gives a new reader, so what reads it is worked out
-    // again.
-    const [ownMoveOf, setOwnMoveOf] = useState(() => readOwnMove);
-    useEffect(() => {
-        if (!window.API || typeof window.API.subscribeOwnStatusMoves !== "function") return undefined;
-        return window.API.subscribeOwnStatusMoves(() => setOwnMoveOf(() => (m) => readOwnMove(m)));
-    }, []);
     // The COMPLETED match the operator has opened to correct in place (parity
     // with the Scores page's "Correct" button). Kept separate from pickedKey so
     // it takes priority over the running bout WITHOUT disturbing it, and so it

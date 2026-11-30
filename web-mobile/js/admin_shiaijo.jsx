@@ -54,6 +54,22 @@ import { useShiaijoControl, ShiaijoControlBar, ShiaijoViewOnlyReason, courtContr
 
 const { useState, useMemo, useEffect, useRef, useCallback } = React;
 
+// bc-cdon: how many of `matches` this tab's outbox still holds a write for
+// (API.queuedWritesOfMatches, the one owner, asked a match at a time so a match
+// with several queued entries counts once: it is one result waiting).
+function unsentMatchCount(matches) {
+    const api = typeof window !== 'undefined' ? window.API : null;
+    if (!api || typeof api.queuedWritesOfMatches !== 'function') return 0;
+    let n = 0;
+    for (const m of matches) if ((Number(api.queuedWritesOfMatches([m])) || 0) > 0) n++;
+    return n;
+}
+
+// What the done state says instead while results of this court are unsent.
+function unsentResultsText(n) {
+    return `${n} ${n === 1 ? "result" : "results"} from this court ${n === 1 ? "is" : "are"} still waiting to be sent. The next matches appear here once they reach the server.`;
+}
+
 const AdminTopbar = window.AdminTopbar;
 const Breadcrumbs = window.Breadcrumbs;
 const ScoreEditorModal = window.ScoreEditorModal;
@@ -1040,6 +1056,21 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // A match this console just started (liveBout: the started snapshot, which
     // has left the scheduled list) is not done either.
     const allDone = courtKnown && allMatches.length > 0 && running.length === 0 && !liveBout && filteredScheduled.length === 0 && filteredPending.length === 0;
+    // bc-cdon: the court's list alone cannot say the competition is complete
+    // while this device still holds writes for its matches here: the server
+    // has not got those results, so it has not built what follows them (a
+    // mixed competition's knockout). How many of the selected competition's
+    // matches on this court still have something to send, from the outbox's
+    // one owner (API.queuedWritesOfMatches), re-read on every change of the
+    // unsent writes while the done state shows.
+    const [, bumpUnsent] = useState(0);
+    useEffect(() => {
+        if (!allDone) return undefined;
+        const subscribe = typeof window !== 'undefined' && window.subscribeUnsentWrites;
+        if (typeof subscribe !== 'function') return undefined;
+        return subscribe(() => { if (mountedRef.current) bumpUnsent((x) => x + 1); });
+    }, [allDone]);
+    const unsentResults = allDone ? unsentMatchCount(courtMatchesRaw.filter((m) => m.compId === effectiveCompId)) : 0;
     const selectedCompName = (courtsComps.find((c) => c.id === effectiveCompId) || {}).name || "";
 
     return (
@@ -1340,7 +1371,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     </button>
                                 );
                             })}
-                            {allDone && !correctingMatch && (
+                            {allDone && !correctingMatch && unsentResults > 0 && (
+                                <div className="empty" data-testid="court-done-unsent">
+                                    <h3>Results still to send</h3>
+                                    <p style={{ fontSize: 13, color: "var(--ink-3)" }}>{unsentResultsText(unsentResults)}</p>
+                                </div>
+                            )}
+                            {allDone && !correctingMatch && unsentResults === 0 && (
                                 <div className="empty">
                                     <h3>{selectedCompName ? `${selectedCompName} is complete on Shiaijo ${court}` : `All matches complete on Shiaijo ${court}`}</h3>
                                     <p style={{ fontSize: 13, color: "var(--ink-3)" }}>

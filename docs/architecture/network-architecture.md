@@ -103,8 +103,10 @@ flowchart TB
     since taking control means nothing offline:
 
     - `GET` reads who runs the shiai-jo.
-    - A `PUT` claims the shiai-jo, takes it with **Take control**, or renews the claim every
-      30 s while the console is shown.
+    - A `PUT` claims the shiai-jo when a console opens it, or takes it from another device with
+      **Take control**.
+    - While the console is shown, it sends the same `PUT` every 30 s to renew its claim. A
+      shiai-jo whose console closed or reloaded is freed by the 10 s grace below, not by this renewal.
     - A `DELETE` gives it back.
 
     A shiai-jo given back stays with its tablet for 10 s on the server, so a reload over a slow

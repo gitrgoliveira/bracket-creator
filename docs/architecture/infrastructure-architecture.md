@@ -283,9 +283,10 @@ flowchart TB
 
 This local hub needs no internet, no secure context, and no extra software. It works in every topology (cloud-hosted, on-prem, or bare-IP HTTP). It **complements** the network fixes in [Venue connectivity](#venue-connectivity-a-four-court-event) rather than replacing them. The operator's scoring taps and writes are still held in the browser's outbox and synced to the server once the link returns. The authoritative record therefore stays correct. It is per machine
 and per court. Reloading the **display** tab during an outage is fine. It cold-starts from the operator tab's snapshot over the same channel, as long as an operator tab is still open on that
-machine to answer (it only stays blank if none is). The genuine gap is reloading the **operator**
-tab itself mid-outage. That tab holds the court's working data while offline, and would have
-nothing to fetch from the down server.
+machine to answer (it only stays blank if none is). Reloading the **operator** tab during an
+outage behaves as any page load does: it loads the court's matches from the server, so it shows
+them again once the link returns. The results it was holding stay saved on the device and are
+sent then, unless the browser's storage was full and they were held in that page alone.
 
 ## 4. Persistence model
 

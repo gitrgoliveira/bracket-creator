@@ -77,6 +77,17 @@ describe('the question', () => {
         expect(await ask(drawn({ drawHidden: true }), { mode: 'self-run' })).not.toContain('hidden');
     });
 
+    it('does not quote the placeholder when a hidden-draw competition has no name', () => {
+        const expected = 'This competition has not started yet. Starting Pool A · Match 1 starts it. After that the draw is fixed: competitors can no longer be swapped, and the draw can no longer be discarded. The draw is still hidden from the public. Starting the competition makes it public at once.';
+        const unnamed = firstResultConfirm({ label: 'Pool A · Match 1', starts: true, hiddenDraw: true });
+        expect(unnamed.message).not.toContain('"');
+        expect(unnamed.message.endsWith('The draw is still hidden from the public. Starting the competition makes it public at once.')).toBe(true);
+        expect(unnamed.message).toBe(expected);
+        expect(firstResultConfirm({ name: '', label: 'Pool A · Match 1', starts: true, hiddenDraw: true }).message).toBe(expected);
+        const named = firstResultConfirm({ name: 'Men individual', label: 'Pool A · Match 1', starts: true, hiddenDraw: true });
+        expect(named.message).toContain('The draw for "Men individual"');
+    });
+
     it('is asked only about a competition noted as drawn with nothing recorded', async () => {
         const confirmDialog = vi.fn().mockResolvedValue(true);
         expect(await confirmFirstResult({ confirmDialog, compId: 'c1' })).toBe(true);

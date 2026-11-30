@@ -98,6 +98,11 @@ describe('the words', () => {
     expect(callHiddenDrawMessage('Kyu A')).toBe('The draw for Kyu A is still hidden from the public. Calling this match shows its competitors on the public screens.');
   });
 
+  it('words the hidden-draw confirm without empty quotes when the name is missing', () => {
+    expect(startHiddenDrawMessage('')).toBe('The draw is still hidden from the public. Starting the competition makes it public at once.');
+    expect(startHiddenDrawMessage()).toBe('The draw is still hidden from the public. Starting the competition makes it public at once.');
+  });
+
   it('names the hidden draws Start all makes public, and nothing when there are none', () => {
     const other = { ...hidden, id: 'd', name: 'Kyu D' };
     expect(startAllHiddenDrawsNote(officiated, [hidden, published, other])).toBe('Starting makes these draws visible to the public: Kyu A, Kyu D.');

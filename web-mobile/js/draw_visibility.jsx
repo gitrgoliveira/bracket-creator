@@ -113,7 +113,8 @@ export function startHiddenDrawTitle(name) {
   return `Start ${name || ""}?`;
 }
 export function startHiddenDrawMessage(name) {
-  return `The draw for "${name || ""}" is still hidden from the public. Starting the competition makes it public at once.`;
+  const subject = name ? `The draw for "${name}"` : "The draw";
+  return `${subject} is still hidden from the public. Starting the competition makes it public at once.`;
 }
 
 // Both Discard confirms' title, on a hidden draft and a published one.

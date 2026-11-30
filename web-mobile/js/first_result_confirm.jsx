@@ -113,7 +113,7 @@ export function firstResultConfirm({ name, label, starts, hiddenDraw = false }) 
     return {
         title: `Start ${name || 'the competition'}?`,
         message: `${comp} has not started yet. ${what} starts it. After that the draw is fixed: competitors can no longer be swapped, and the draw can no longer be discarded.`
-            + (hiddenDraw ? ` ${startHiddenDrawMessage(name || comp)}` : ''),
+            + (hiddenDraw ? ` ${startHiddenDrawMessage(name)}` : ''),
         confirmLabel: 'Start the competition',
         cancelLabel: 'Not yet',
     };

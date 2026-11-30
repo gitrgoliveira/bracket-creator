@@ -29,6 +29,9 @@ const STUBBED_GLOBALS = {
   },
 };
 
+const SLOW = 'The connection is slow. Still checking, for up to 2 minutes.';
+const TIMED_OUT = 'The server did not answer within 2 minutes: the connection is too slow. Please try again.';
+
 let unmount;
 
 beforeAll(async () => {
@@ -47,7 +50,8 @@ describe('the sign-in dialog', () => {
 
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used
   // to stay on "Checking…" until the browser gave up on the connection. It
-  // now gives up at the request deadline and says the server was not reached.
+  // now gives up at the longest request deadline and says the link was too
+  // slow (bc-sgnl).
   it('gives up on a check that is never answered and says so', async () => {
     const realFetch = globalThis.fetch;
     globalThis.fetch = vi.fn((_url, opts) => new Promise((_resolve, reject) => {
@@ -58,8 +62,16 @@ describe('the sign-in dialog', () => {
       fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
       await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
       expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      // bc-sgnl: past the usual 12 s it says the link is slow and keeps
+      // waiting, up to the longest wait any request gets (2 minutes).
       await act(async () => { vi.advanceTimersByTime(12000); });
-      expect(screen.getByText('Could not reach server. Please try again.')).toBeTruthy();
+      expect(screen.getByText(SLOW)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(120000 - 12000 - 1); });
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.getByText(TIMED_OUT)).toBeTruthy();
+      expect(screen.queryByText(SLOW)).toBeNull();
       expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
@@ -82,11 +94,33 @@ describe('the sign-in dialog', () => {
       fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
       await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
       expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      // bc-sgnl: past the usual 12 s it says the link is slow and keeps
+      // waiting, up to the longest wait any request gets (2 minutes).
       await act(async () => { vi.advanceTimersByTime(12000); });
-      expect(screen.getByText('Could not reach server. Please try again.')).toBeTruthy();
+      expect(screen.getByText(SLOW)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(120000 - 12000 - 1); });
+      expect(screen.getByRole('button', { name: 'Checking…' })).toBeTruthy();
+      await act(async () => { vi.advanceTimersByTime(1); });
+      expect(screen.getByText(TIMED_OUT)).toBeTruthy();
+      expect(screen.queryByText(SLOW)).toBeNull();
       expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     } finally {
       vi.useRealTimers();
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  // bc-sgnl: a request that fails outright (no answer at all, not a slow
+  // one) still says the server was not reached.
+  it('says the server was not reached when the request fails outright', async () => {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    try {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+      await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
+      expect(screen.getByText('Could not reach server. Please try again.')).toBeTruthy();
+    } finally {
       globalThis.fetch = realFetch;
     }
   });

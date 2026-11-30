@@ -25,6 +25,8 @@ import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
 import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson } from './api_client_requests.jsx';
+import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
+import { FETCH_TIMEOUT_MS } from './write_result.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
@@ -2183,10 +2185,18 @@ function App() {
   );
 }
 
+// What sign-in says on a slow link (bc-sgnl): while it waits past the usual
+// deadline, and when the server has not answered within the longest wait.
+export const SIGN_IN_SLOW_MESSAGE = "The connection is slow. Still checking, for up to 2 minutes.";
+export const SIGN_IN_TIMED_OUT_MESSAGE = "The server did not answer within 2 minutes: the connection is too slow. Please try again.";
+
 function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth }) {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [checking, setChecking] = useState(false);
+  // A sign-in still unanswered past the usual deadline says the connection is
+  // slow while it keeps waiting (bc-sgnl).
+  const [slow, setSlow] = useState(false);
   window.useEscapeToClose(onClose);
   // AuthModal can be dismissed by backdrop click / Escape during the
   // in-flight fetch (the input/submit are disabled while checking but
@@ -2203,14 +2213,20 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     e.preventDefault();
     if (pw === "") { setErr("Enter a password."); return; }
     setChecking(true);
+    setSlow(false);
     setErr("");
+    const slowTimer = setTimeout(() => { if (mountedRef.current) setSlow(true); }, FETCH_TIMEOUT_MS);
     try {
       // Bounded (bc-ofln): the status check and the body read share one
       // deadline, so a hung connection or a 5xx whose body stalls cannot
-      // leave the button on "Checking…" until the browser gives up.
+      // leave the button on "Checking…" until the browser gives up. The
+      // deadline is the longest any request is waited on, never the page's
+      // learned one (bc-sgnl, operator decision 2026-11-30): sign-in is one
+      // deliberate tap, and a page that learned a fast link gave up on a
+      // slow one after 12 s while the server was only slow to answer.
       const { res, body } = await _fetchJson('/api/tournament', {
         headers: { 'X-Tournament-Password': pw }
-      });
+      }, REQUEST_DEADLINE_MAX_MS);
       if (!mountedRef.current) return;
       if (res.ok) {
         onSuccess(pw);
@@ -2219,10 +2235,11 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
       } else {
         setErr(body.error || "Authentication failed. Please try again.");
       }
-    } catch {
-      if (mountedRef.current) setErr("Could not reach server. Please try again.");
+    } catch (e) {
+      if (mountedRef.current) setErr(e && e.timedOut ? SIGN_IN_TIMED_OUT_MESSAGE : "Could not reach server. Please try again.");
     } finally {
-      if (mountedRef.current) setChecking(false);
+      clearTimeout(slowTimer);
+      if (mountedRef.current) { setChecking(false); setSlow(false); }
     }
   };
   return (
@@ -2254,6 +2271,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
               disabled={checking}
             />
             {err && <div className="auth__error">{err}</div>}
+            {checking && slow && <div className="auth__sub" role="status">{SIGN_IN_SLOW_MESSAGE}</div>}
           </div>
           <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={checking}>{checking ? "Checking…" : "Sign in"}</button>
         </form>

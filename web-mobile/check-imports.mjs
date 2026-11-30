@@ -233,6 +233,7 @@ const CHECK_MODULES = [
   'refetch_gate.jsx',
   'recorded_result.jsx',
   'registration.jsx',
+  'request_deadline.jsx',
   'reset.jsx',
   'result_recency.jsx',
   'result_slot.jsx',

@@ -13,7 +13,7 @@
 //   lower one calls it as `late.name(...)`. A call before its module loaded throws
 //   and names the function; the list below is the whole of them.
 import { createMintedMembers } from './minted_members.jsx';
-import { FETCH_TIMEOUT_MS } from './write_result.jsx';
+import { requestDeadlineMs } from './request_deadline.jsx';
 import { _randomId } from './api_client_ids.jsx';
 
 // Scalars the owner writes and others read, so a read is never stale.
@@ -59,7 +59,8 @@ export const _minted = createMintedMembers({
         set: (k, v) => localStorage.setItem(k, v),
         remove: (k) => localStorage.removeItem(k),
     },
-    timeoutMs: FETCH_TIMEOUT_MS,
+    // The learned request deadline (bc-slwl), read as each judgment is made.
+    timeoutMs: requestDeadlineMs,
     tab: _randomId(),
 });
 

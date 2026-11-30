@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import './vitest.setup.storage.js';
+import './vitest.setup.deadline.js';
 // The console.warn/console.error guard lives in one module, shared with the node project.
 import './vitest.setup.console.js';
 

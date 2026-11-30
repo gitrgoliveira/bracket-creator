@@ -68,7 +68,7 @@ async function _downloadWorkbook(path, password, fallback) {
 }
 
 export const competitionsApi = {
-    // `bounded` gives up after FETCH_TIMEOUT_MS, the body read included
+    // `bounded` gives up at the request deadline, the body read included
     // (_fetchJson), instead of waiting on a connection that never answers.
     // The organiser's refresh after a write asks for it (admin.jsx
     // refreshCompsBestEffort): the score editor that made the write waits on

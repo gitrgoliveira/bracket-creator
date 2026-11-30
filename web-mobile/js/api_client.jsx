@@ -24,7 +24,8 @@
 // See __tests__/api.test.jsx for the regression coverage.
 //
 // Wifi-hardening additions (mp-gpra):
-//   F1: fetchWithTimeout: per-request AbortController, 12 s default.
+//   F1: fetchWithTimeout: per-request AbortController, the deadline learned
+//       by request_deadline.jsx (12 s at the least, bc-slwl).
 //   F2: SSE silence watchdog: reconnects if no message for 35 s (>2× heartbeat).
 //   F3: SSE reconnect exponential backoff + jitter (1–30 s, reset on open).
 //   F4: Write queue persisted to localStorage (no age limit, try/catch safe).

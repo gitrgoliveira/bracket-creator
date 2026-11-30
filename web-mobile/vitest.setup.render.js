@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { vi, beforeEach, afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import './vitest.setup.storage.js';
+import './vitest.setup.deadline.js';
 
 // Provide real React 19 as the window/global that component files destructure:
 //   const { useState, useEffect, ... } = React;   ← evaluated at module load

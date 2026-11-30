@@ -2376,7 +2376,12 @@
 <p>Once the app is running, open <code>http://localhost:8080</code> on that computer. Courts and phones on the same network open <code>http://&lt;laptop address&gt;:8080</code> instead, as <a href="../../start-here/first-tournament/">Your first tournament</a> explains.</p>
 <h2 id="any-computer-with-docker">Any computer with Docker</h2>
 <p>Docker runs the same app on macOS, Windows and Linux. Install <a href="https://www.docker.com/products/docker-desktop/">Docker Desktop</a> (or Docker Engine on Linux). The tournament is stored in a <code>tournament-data</code> folder that you create once.</p>
-<p>On Linux, make that folder writable by the container's user before the first run, or the app cannot save the tournament: create it with <code>mkdir -p tournament-data</code>, then run <code>sudo chown 65534 tournament-data</code>. Docker Desktop on macOS and Windows handles that for you. <a href="../install/#docker">Install</a> explains why, and lists the other images.</p>
+<p>On Linux, make that folder writable by the container's user before the first run, or the app cannot save the tournament:</p>
+<ol>
+<li>Create it with <code>mkdir -p tournament-data</code>.</li>
+<li>Run <code>sudo chown 65534 tournament-data</code>.</li>
+</ol>
+<p>Docker Desktop on macOS and Windows handles that for you. <a href="../install/#docker">Install</a> explains why, and lists the other images.</p>
 <p>Then run the tournament app image:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>tournament-data
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>docker<span class="w"> </span>run<span class="w"> </span>-p<span class="w"> </span><span class="m">8080</span>:8080<span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/tournament-data:/tournament-data"</span><span class="w"> </span><span class="se">\</span>
@@ -2443,8 +2448,13 @@
 <p>When Windows asks whether to allow the app on networks, allow it on private networks, so the courts and phones can reach it.</p>
 </li>
 </ol>
-<p>The release files are not code-signed. If Windows blocks <code>bracket-creator.exe</code>, right-click the zip, choose <strong>Properties</strong>, tick <strong>Unblock</strong>, select <strong>OK</strong>, and extract it again.</p>
 <p>To start it again on another day, repeat steps 3 and 4 in the same folder: the app finds the tournament where it left it.</p>
+<p>The release files are not code-signed. If Windows blocks <code>bracket-creator.exe</code>, unblock the zip:</p>
+<ol>
+<li>Right-click the zip and choose <strong>Properties</strong>.</li>
+<li>Tick <strong>Unblock</strong> and select <strong>OK</strong>.</li>
+<li>Extract it again.</li>
+</ol>
 
 
 

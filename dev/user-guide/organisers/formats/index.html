@@ -2472,7 +2472,7 @@
 
 
 <h1 id="tournament-formats">Tournament formats</h1>
-<p>bracket-creator supports four competition formats. The format determines how competitors are paired and how the final standings are reached. The choice between individual and team play is separate, made at competition creation; all four formats support both. Refer to <a href="../team-tournaments/">Team tournaments</a> for team-specific behaviour.</p>
+<p>bracket-creator supports four competition formats. The format determines how competitors are paired and how the final standings are reached. The choice between individual and team play is separate, made at competition creation. All four formats support both. Refer to <a href="../team-tournaments/">Team tournaments</a> for team-specific behaviour.</p>
 <h2 id="choosing-a-format">Choosing a format</h2>
 <p>The following table summarises when each format fits best.</p>
 <table>
@@ -2507,10 +2507,18 @@
 </div>
 <h2 id="knockout">Knockout</h2>
 <p>Knockout is a direct single-elimination format. Each match eliminates one competitor; the winner advances until one remains. There are no pools and no preliminary phase.</p>
-<p>Use knockout when the field is small, or when you are running a dedicated knockout stage after a separate qualifying event.</p>
-<p>A knockout competition splits its bracket across shiai-jo just as a mixed one does, so it must be assigned <strong>1, 2, 4, 8 or 16 shiai-jo (courts)</strong>. Refer to <a href="#mixed">Mixed</a> for the reason, or <a href="../knockout-draw/#how-many-shiai-jo-a-competition-can-use">How many shiai-jo a competition can use</a> for the full explanation.</p>
+<p>Use knockout in either of these cases:</p>
+<ul>
+<li>The field is small.</li>
+<li>You are running a dedicated knockout stage after a separate qualifying event.</li>
+</ul>
+<p>A knockout competition splits its bracket across shiai-jo just as a mixed one does. It must therefore be assigned <strong>1, 2, 4, 8 or 16 shiai-jo (courts)</strong>. Refer to <a href="#mixed">Mixed</a> for the reason, or <a href="../knockout-draw/#how-many-shiai-jo-a-competition-can-use">How many shiai-jo a competition can use</a> for the full explanation.</p>
 <h2 id="mixed">Mixed</h2>
-<p>Mixed runs two phases. First, competitors are divided into pools and play a round-robin within each pool. Then the top finishers from each pool advance to a knockout bracket.</p>
+<p>Mixed runs two phases:</p>
+<ol>
+<li>Competitors are divided into pools and play a round-robin within each pool.</li>
+<li>The top finishers from each pool advance to a knockout bracket.</li>
+</ol>
 <p>Use mixed for most events. Pools give every competitor several matches before the knockout begins. Refer to <a href="../pool-draw/">The pool draw</a> for how competitors are placed into pools, including how members of the same dojo are kept apart.</p>
 <p><strong>Who fights whom</strong> sets how many matches each pool holds. Either way, every competitor in a pool fights the same number of times:</p>
 <ul>
@@ -2518,13 +2526,22 @@
 <li><strong>Each fights two</strong>: competitors sit in a ring and each meets the two beside them. A pool of 4 has 4 matches, two for each competitor. In a pool of 2 or 3 this is the same as everyone fights everyone.</li>
 </ul>
 <p>The knockout half is not a fresh random draw. Each shiai-jo gets its own block of the bracket. A pool's winner stays in that block, and its other qualifiers cross into a partner shiai-jo's block. This keeps two competitors from the same pool apart for as long as the bracket allows. Byes are worked out within each block, and the seeds you set decide which quarter of the draw the top competitors land in. Refer to <a href="../knockout-draw/">The knockout draw</a> for the full rules and worked examples.</p>
-<p>Because those blocks merge in pairs, a mixed competition must be assigned <strong>1, 2, 4, 8 or 16 shiai-jo (courts)</strong>. Two blocks produce one survivor, those survivors pair off again, and so on, so the count has to halve cleanly all the way down to a single final. Being even is not enough on its own: six blocks pair off into three, and three cannot pair off again, so 6 and 10 are refused just as 3, 5 and 7 are. A single shiai-jo is always allowed. Where each pool sends up two or more qualifiers, its block splits into two halves that act as partner shiai-jo. Where each pool sends up one, nothing crosses and the block is left whole.</p>
-<p>This applies to the competition's own allocation, not to the venue. A hall with three shiai-jo is normal and stays as it is: it runs each of its competitions on 1 or 2 of the three, and can run two competitions side by side to keep all three busy. Knockout competitions follow the same rule, because they also split their bracket across shiai-jo. League and Swiss competitions produce no bracket and can use any number the tournament has. Refer to <a href="../knockout-draw/#how-many-shiai-jo-a-competition-can-use">How many shiai-jo a competition can use</a>.</p>
-<p>By default every pool sends the same number of qualifiers, set by <strong>Winners per pool</strong>, which can be at most <strong>Players per pool</strong> (one more when pool size is a minimum). With pool size set to a minimum, two further options let oversized pools send an extra qualifier instead of leaving the difference as byes, or let you choose pool sizes so the qualifiers fill the bracket exactly. Refer to <a href="../knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a>.</p>
+<p>Because those blocks merge in pairs, a mixed competition must be assigned <strong>1, 2, 4, 8 or 16 shiai-jo (courts)</strong>. Two blocks produce one survivor, those survivors pair off again, and so on. The count therefore has to halve cleanly all the way down to a single final. Being even is not enough on its own. Six blocks pair off into three, and three cannot pair off again. So 6 and 10 are refused just as 3, 5 and 7 are. A single shiai-jo is always allowed. Its block depends on how many qualifiers each pool sends up:</p>
+<ul>
+<li>Where each pool sends up two or more qualifiers, its block splits into two halves that act as partner shiai-jo.</li>
+<li>Where each pool sends up one, nothing crosses and the block is left whole.</li>
+</ul>
+<p>This applies to the competition's own allocation, not to the venue. A hall with three shiai-jo is normal and stays as it is. It runs each of its competitions on 1 or 2 of the three. It can run two competitions side by side to keep all three busy. Knockout competitions follow the same rule, because they also split their bracket across shiai-jo. League and Swiss competitions produce no bracket and can use any number the tournament has. Refer to <a href="../knockout-draw/#how-many-shiai-jo-a-competition-can-use">How many shiai-jo a competition can use</a>.</p>
+<p>By default every pool sends the same number of qualifiers, set by <strong>Winners per pool</strong>. That number can be at most <strong>Players per pool</strong> (one more when pool size is a minimum). With pool size set to a minimum, two further options are available:</p>
+<ul>
+<li>One lets oversized pools send an extra qualifier instead of leaving the difference as byes.</li>
+<li>The other has the app choose pool sizes so the qualifiers fill the bracket exactly.</li>
+</ul>
+<p>Refer to <a href="../knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a>.</p>
 <h2 id="league">League</h2>
 <p>League is a full round-robin: every competitor meets every other competitor. Final standings come from the accumulated results across all matches; there is no knockout stage.</p>
 <p>Use league for small fields (typically eight or fewer competitors) where you want standings that reflect the complete head-to-head record rather than a single bracket run.</p>
-<p>Of the podium places in a league, only 3rd can be shared: a tie for 1st or 2nd place is always settled by a tie-breaker with a winner. Refer to <a href="../team-tournaments/#ties-in-a-league">Ties in a league</a> for 3rd place, lower places and lots.</p>
+<p>Of the podium places in a league, only 3rd can be shared. A tie for 1st or 2nd place is always settled by a tie-breaker with a winner. Refer to <a href="../team-tournaments/#ties-in-a-league">Ties in a league</a> for 3rd place, lower places and lots.</p>
 <h2 id="swiss">Swiss</h2>
 <div class="admonition warning">
 <p class="admonition-title">Work in progress</p>
@@ -2534,31 +2551,31 @@
 <p>Use Swiss for large individual fields where a full round-robin would require too many rounds, but you still want every competitor to play multiple well-matched bouts.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Swiss is a format, not a status. A Swiss competition runs through the same lifecycle as mixed and league, but its rounds are generated one at a time rather than all at once.</p>
+<p>Swiss is a format, not a status. A Swiss competition runs through the same lifecycle as mixed and league. Its rounds, though, are generated one at a time rather than all at once.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>A Swiss competition cannot hide competitor names from the public yet, because a Swiss draw gives competitors no numbers to show instead. The <strong>Competitor names on public pages</strong> field is not offered for it, and a tournament-wide choice leaves Swiss competitions as they are. The other three formats can hide names. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
 </div>
 <h3 id="swiss-round-flow">Swiss round flow</h3>
-<p>Before play begins, set the number of rounds in the competition settings. You can change this number later, including after rounds have started; the next round you generate uses the updated number. Then follow these steps for each round:</p>
+<p>Before play begins, set the number of rounds in the competition settings. You can change this number later, including after rounds have started. The next round you generate uses the updated number. Then follow these steps for each round:</p>
 <ol>
 <li>
-<p><strong>Start the competition.</strong> Round 1 pairings are generated automatically. If seeds are set, round 1 uses fold pairing (1 vs N, 2 vs N-1, and so on). Without seeds, the pairing is deterministic-random. From round 2 onward, players with similar win records face each other. With an odd number of active competitors, one receives a bye each round: the lowest-ranked competitor who has not had one yet, recorded as a win with no points scored.</p>
+<p><strong>Start the competition.</strong> Round 1 pairings are generated automatically. If seeds are set, round 1 uses fold pairing (1 vs N, 2 vs N-1, and so on). Without seeds, the pairing is deterministic-random. From round 2 onward, players with similar win records face each other. With an odd number of active competitors, one receives a bye each round. It goes to the lowest-ranked competitor who has not had one yet, and is recorded as a win with no points scored.</p>
 </li>
 <li>
 <p><strong>Record match results.</strong> Scorers enter results in the tournament app. All matches in the current round must be completed before you can advance.</p>
 </li>
 <li>
-<p><strong>Review the standings.</strong> Standings update in real time and are ranked by wins, then the scoring detail for the competition kind (points scored for individual, the full <a href="../team-tournaments/#team-standings-and-tie-breaks">team tie-break chain</a> for teams, accumulated flags for <a href="../engi/#standings">Engi</a>), then head-to-head, then name order. Swiss does not follow the league tie rule: it never schedules a tie-break bout. The standings page is public and visible to competitors and spectators.</p>
+<p><strong>Review the standings.</strong> Standings update in real time. They are ranked by wins, then the scoring detail for the competition kind, then head-to-head, then name order. The scoring detail is points scored for individual, the full <a href="../team-tournaments/#team-standings-and-tie-breaks">team tie-break chain</a> for teams, and accumulated flags for <a href="../engi/#standings">Engi</a>. Swiss does not follow the league tie rule: it never schedules a tie-break bout. The standings page is public and visible to competitors and spectators.</p>
 </li>
 <li>
-<p><strong>Generate the next round.</strong> Once all matches in the current round are complete, use the admin panel to generate the next round's pairings. The app refuses to generate a round while any match in the current round is unfinished, and it stops after the last round you set.</p>
+<p><strong>Generate the next round.</strong> Once all matches in the current round are complete, use the admin panel to generate the next round's pairings. The app refuses to generate a round while any match in the current round is unfinished. It stops after the last round you set.</p>
 </li>
 </ol>
 <p>Repeat steps 2 through 4 until all rounds are done.</p>
 <h2 id="showing-numbers-instead-of-names">Showing numbers instead of names</h2>
-<p>Knockout, Mixed and League competitions can show competitor numbers instead of names on the public pages, for events that do not want every name read off a phone or a court display. The numbers come from the draw, so each of these formats has them. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
+<p>Knockout, Mixed and League competitions can show competitor numbers instead of names on the public pages. This suits events that do not want every name read off a phone or a court display. The numbers come from the draw, so each of these formats has them. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
 <h2 id="competition-lifecycle">Competition lifecycle</h2>
 <p>All formats share the same competition lifecycle: setup, draw preview, and match play. Refer to <a href="../run-tournament/">Running a tournament</a> for the full setup and draw-preview steps.</p>
 

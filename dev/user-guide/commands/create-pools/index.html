@@ -2570,11 +2570,16 @@
 <h2 id="shiai-jo-count">Shiai-jo count</h2>
 <p><code>--courts</code> takes <strong>1, 2, 4, 8 or 16</strong>. The elimination tree gives each shiai-jo its own block of the bracket. The blocks then merge in pairs, so the count has to halve cleanly all the way down. Any other value stops the command with an error naming the counts to use instead, and the error always offers 1.</p>
 <p>Being even is not enough on its own. With <code>-c 6</code> the six blocks pair off into three, but three cannot pair off again. One of them would then reach the final having fought a round fewer than the other two. <code>-c 6</code> and <code>-c 10</code> are therefore refused, just as <code>-c 3</code>, <code>-c 5</code> and <code>-c 7</code> are.</p>
-<p>A single shiai-jo is always allowed. With two or more qualifiers per pool (<code>-w 2</code> and above), <code>-c 1</code> splits its block into two halves that act as partner shiai-jo, producing the same bracket shape as a <code>-c 2</code> run. With <code>-w 1</code>, nothing crosses between shiai-jo: the block stays whole, and each bye is chosen from every pool winner on it. 16 is the highest. It is also the most shiai-jo a tournament can have, so 32 is out of reach.</p>
+<p>A single shiai-jo is always allowed. What <code>-c 1</code> does depends on the qualifiers per pool:</p>
+<ul>
+<li>With two or more qualifiers per pool (<code>-w 2</code> and above), <code>-c 1</code> splits its block into two halves that act as partner shiai-jo. The result is the same bracket shape as a <code>-c 2</code> run.</li>
+<li>With <code>-w 1</code>, nothing crosses between shiai-jo: the block stays whole, and each bye is chosen from every pool winner on it.</li>
+</ul>
+<p>16 is the highest. It is also the most shiai-jo a tournament can have, so 32 is out of reach.</p>
 <p>The draw also never uses more shiai-jo than there are pools, because a shiai-jo with no pools of its own would own an empty block. When you ask for more, the count steps down to the largest allowed value that fits. The file is generated without an error: with 7 pools, <code>-c 8</code> produces a draw on 4 shiai-jo.</p>
 <p>This is a per-tournament-file rule, not a rule about your venue. A hall with three shiai-jo generates one file for two shiai-jo and another for one, and runs both at the same time. Refer to <a href="../../organisers/knockout-draw/#how-many-shiai-jo-a-competition-can-use">How many shiai-jo a competition can use</a> for the full explanation.</p>
 <h2 id="qualifiers-per-pool">Qualifiers per pool</h2>
-<p><code>--pool-winners</code> sets how many players advance from each pool into the elimination tree. It also changes the shape of the draw, because each shiai-jo gets its own block of the bracket and shiai-jo are paired up into opposite halves:</p>
+<p><code>--pool-winners</code> sets how many players advance from each pool into the elimination tree. It also changes the shape of the draw. Each shiai-jo gets its own block of the bracket, and shiai-jo are paired up into opposite halves:</p>
 <table>
 <thead>
 <tr>
@@ -2598,7 +2603,12 @@
 </tbody>
 </table>
 <p>Higher values continue the same rotation, but a bracket has only four quarters. From the fifth qualifier per pool onward, two of a pool's qualifiers must share one.</p>
-<p>Byes follow from the size of each block, not the total field. A block with an even number of competitors gets none. A block with an odd number gets exactly one, awarded first to a seeded pool's winner. Refer to <a href="../../organisers/knockout-draw/">The knockout draw</a> for the full rules and worked examples.</p>
+<p>Byes follow from the size of each block, not the total field:</p>
+<ul>
+<li>A block with an even number of competitors gets none.</li>
+<li>A block with an odd number gets exactly one, awarded first to a seeded pool's winner.</li>
+</ul>
+<p>Refer to <a href="../../organisers/knockout-draw/">The knockout draw</a> for the full rules and worked examples.</p>
 <h2 id="extra-qualifiers">Extra qualifiers</h2>
 <p><code>--extra-qualifiers</code> changes how many finishers each pool sends up, instead of every pool sending the same number:</p>
 <table>
@@ -2623,7 +2633,7 @@
 </tr>
 </tbody>
 </table>
-<p>Both <code>larger-pools</code> and <code>fill-bracket</code> require <code>-p</code> (minimum pool size, not <code>-m</code>) and <code>-w 1</code>; the command refuses any other combination. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a> for the full explanation and worked examples, including when each mode can and cannot build a draw for a given entrant count and shiai-jo count.</p>
+<p>Both <code>larger-pools</code> and <code>fill-bracket</code> require <code>-p</code> (minimum pool size, not <code>-m</code>) and <code>-w 1</code>; the command refuses any other combination. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a> for the full explanation and worked examples. It also covers when each mode can and cannot build a draw for a given entrant count and shiai-jo count.</p>
 <p>Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviour:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>bracket-creator<span class="w"> </span>create-pools<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-f<span class="w"> </span>participants.csv<span class="w"> </span>-o<span class="w"> </span>tournament.xlsx<span class="w"> </span><span class="se">\</span>

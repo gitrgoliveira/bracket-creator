@@ -2423,7 +2423,7 @@
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Luke Rodriguez, Team Beta
 <a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>Michael Lewis, Team Gamma
 </code></pre></div>
-<p>The first column is the participant name. The second column is the dojo or team affiliation. <strong>Both are required</strong>: a competitor is identified by name and dojo together, and two competitors who share a name can only be told apart by it. A row with no dojo is rejected on every path: the command line, the Legacy Web UI, archive import, and the tournament app. Further columns are accepted and kept as metadata, such as a dan grade; they do not affect the draw.</p>
+<p>The first column is the participant name. The second column is the dojo or team affiliation. <strong>Both are required</strong>. A competitor is identified by name and dojo together, and two competitors who share a name can only be told apart by it. A row with no dojo is rejected on every path: the command line, the Legacy Web UI, archive import, and the tournament app. Further columns are accepted and kept as metadata, such as a dan grade; they do not affect the draw.</p>
 <h2 id="zekken-display-name">Zekken display name</h2>
 <p>When using <code>--with-zekken-name</code> (<code>-z</code>), the second column provides the name printed on the zekken (name tag), and the third column provides the dojo/team affiliation. If the second column is empty the participant name is used instead. A zekken name is stored in capitals, so <code>stark</code> is stored as <code>STARK</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Cersei Lannister, LANNISTER, Team Gamma
@@ -2433,15 +2433,24 @@
 <h2 id="team-matches">Team matches</h2>
 <p>For team tournaments (<code>--team-matches N</code>), each row is one team: the name column holds the team's name and the dojo column its affiliation. <code>N</code> is the number of fighters per team. It sets how many bout rows print under each team encounter in the spreadsheet, so you can fill in the fighters' names by hand. The dojo column keeps teams from the same dojo apart across pools, the same rule individual mode uses.</p>
 <h2 id="how-names-are-stored">How names are stored</h2>
-<p>Names and dojos are stored title-cased: the first letter of each word is upper-cased and nothing is lower-cased, so <code>kenshinkan</code> is stored as <code>Kenshinkan</code> and <code>BKA</code> stays <code>BKA</code>. A word that starts with a digit is kept exactly as typed, so <code>2nd dojo</code> is stored as <code>2nd Dojo</code> and <code>3RD</code> stays <code>3RD</code>. The rule applies on the command line, in the generated spreadsheet and in the tournament app, where it also covers team members' names, a fighter typed into a lineup, and the fighting-spirit award's recipient.</p>
-<p>Names saved by an earlier release are title-cased the same way when they are loaded. Since nothing is lower-cased, a dojo saved as <code>2Nd Dojo</code> keeps that spelling. A name an earlier release kept as pasted, such as <code>kenshinkan 2nd</code> (shown then as <code>Kenshinkan 2Nd</code>), is spelled <code>Kenshinkan 2nd</code> in the participant list, the pools, the seeds and every match not yet fought.</p>
-<p>A match keeps the names it was recorded with once it has been fought, is under way, or was sent back to the queue with points, fouls, flags or overtime already recorded.</p>
+<p>Names and dojos are stored title-cased. The first letter of each word is upper-cased and nothing is lower-cased, so <code>kenshinkan</code> is stored as <code>Kenshinkan</code> and <code>BKA</code> stays <code>BKA</code>. A word that starts with a digit is kept exactly as typed, so <code>2nd dojo</code> is stored as <code>2nd Dojo</code> and <code>3RD</code> stays <code>3RD</code>. The rule applies on the command line, in the generated spreadsheet and in the tournament app. In the app it also covers:</p>
+<ul>
+<li>Team members' names.</li>
+<li>A fighter typed into a lineup.</li>
+<li>The fighting-spirit award's recipient.</li>
+</ul>
+<p>Names saved by an earlier release are title-cased the same way when they are loaded. Since nothing is lower-cased, a dojo saved as <code>2Nd Dojo</code> keeps that spelling. A name an earlier release kept as pasted, such as <code>kenshinkan 2nd</code>, was shown then as <code>Kenshinkan 2Nd</code>. It is now spelled <code>Kenshinkan 2nd</code> in the participant list, the pools, the seeds and every match not yet fought.</p>
+<p>A match keeps the names it was recorded with in either of these cases:</p>
+<ul>
+<li>It has been fought or is under way.</li>
+<li>It was sent back to the queue with points, fouls, flags or overtime already recorded.</li>
+</ul>
 <h2 id="constraints">Constraints</h2>
 <ul>
 <li>Two people who share a name are accepted as long as their dojos differ, which is common with widespread surnames. The same name at the same dojo is one person entered twice and is rejected before any bracket is generated. The tournament app compares names and dojos ignoring case and accents, so <code>José Ruiz</code> and <code>jose ruiz</code> at the same dojo are one person.</li>
 <li>The dojo must not be blank. A roster stored before this rule existed, or edited by hand, still loads so it can be repaired. Until you fix the blank dojo, the app refuses every change to that roster (check-ins included) and refuses to generate a draw from it. Each refusal names the participant to fix. Importing a saved tournament is refused the same way: correct the dojo in the archive's participant file and import again.</li>
 <li>The name must not be blank either. The command line, the Legacy Web UI, and archive import refuse a row with no name and quote it. The tournament app refuses it when you save the roster, and a roster with a blank name cannot be drawn.</li>
-<li><strong>Team names are the exception</strong>: two teams may not share a name even at different dojos, because a team's name is what identifies it in results.</li>
+<li><strong>Team names are the exception</strong>: two teams may not share a name even at different dojos. A team's name is what identifies it in results.</li>
 <li>Names in a <a href="../../commands/create-pools/#seeding">seeds file</a> must match the participant name exactly, accents included. The seeds file is title-cased the same way (refer to <a href="#how-names-are-stored">How names are stored</a>), so <code>alice adams</code> matches <code>Alice Adams</code> but <code>ALICE ADAMS</code> does not. The same applies to the dojo column of a seeds file.</li>
 </ul>
 <h2 id="seeds-file">Seeds file</h2>

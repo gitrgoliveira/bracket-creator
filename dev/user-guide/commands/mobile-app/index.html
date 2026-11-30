@@ -2681,7 +2681,7 @@
 <h3 id="file-mode-default">File mode (default)</h3>
 <p>The admin password is stored plaintext in <code>tournament-data/tournament.md</code> and compared by exact-string match. Set the password during the in-app <strong>Create tournament</strong> flow, or edit <code>tournament.md</code> directly.</p>
 <ul>
-<li><code>POST /api/tournament/reset</code> needs no password but answers only a request from the machine running the server (a loopback address) that is addressed to a loopback name: <code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>. Any other request, from another machine or addressed by another name, gets <code>403</code> with the code <code>reset_local_only</code>. If you've forgotten the current password, browse to <code>http://localhost:&lt;port&gt;/reset</code> on the machine running the server to set a new one. In a Docker container run with <code>-p</code>, a browser on the host reaches the server through the container network, not loopback, so the reset is refused there too; edit <code>tournament.md</code> in the mounted data folder instead.</li>
+<li><code>POST /api/tournament/reset</code> needs no password. It answers only a request from the machine running the server (a loopback address) that is addressed to a loopback name: <code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>. Any other request, from another machine or addressed by another name, gets <code>403</code> with the code <code>reset_local_only</code>. If you've forgotten the current password, browse to <code>http://localhost:&lt;port&gt;/reset</code> on the machine running the server to set a new one. In a Docker container run with <code>-p</code>, a browser on the host reaches the server through the container network, not loopback. The reset is refused there too, so edit <code>tournament.md</code> in the mounted data folder instead.</li>
 <li><code>GET /api/auth-config</code> returns <code>{"mode": "file", "resetEnabled": true}</code>.</li>
 </ul>
 <h3 id="locked-mode-lock-password">Locked mode (<code>--lock-password</code>)</h3>
@@ -2702,7 +2702,7 @@
 <p>Recommended for any deployment reachable over the internet. The plaintext-in-file pattern of file mode is intended for trusted-network use only.</p>
 <h4 id="operational-caveats">Operational caveats</h4>
 <ul>
-<li><strong><code>POST /api/tournament/reset</code> is limited to the machine running the server, judged on the connection's peer address and on the request's <code>Host</code>, which must be a loopback name.</strong> <code>X-Forwarded-For</code> and similar headers are not consulted. The <code>Host</code> rule means a web page whose domain was rebound to <code>127.0.0.1</code> in a browser on the server machine is refused. Behind a reverse proxy on the same machine, every request arrives from the proxy's loopback address, so the reset is reachable by whoever the proxy exposes it to; block that path at the proxy or run with <code>--lock-password</code> (which 404s <code>POST /api/tournament/reset</code>).</li>
+<li><strong><code>POST /api/tournament/reset</code> is limited to the machine running the server.</strong> It is judged on the connection's peer address and on the request's <code>Host</code>, which must be a loopback name. <code>X-Forwarded-For</code> and similar headers are not consulted. The <code>Host</code> rule means a web page whose domain was rebound to <code>127.0.0.1</code> in a browser on the server machine is refused. Behind a reverse proxy on the same machine, every request arrives from the proxy's loopback address. The reset is then reachable by whoever the proxy exposes it to. Block that path at the proxy, or run with <code>--lock-password</code> (which 404s <code>POST /api/tournament/reset</code>).</li>
 <li><strong>Locked mode has no bcrypt brute-force protection.</strong> The server runs a full bcrypt comparison (<code>bcrypt.DefaultCost</code> approx 50-100 ms) on every <code>X-Tournament-Password</code> header, but does not throttle repeated failed attempts. For internet-exposed locked-mode deployments, add a reverse proxy that rate-limits authenticated routes (for example, nginx's <code>limit_req</code>).</li>
 <li><strong>Mode switching preserves the stored password.</strong> Switching from file mode to locked mode does NOT erase <code>tournament.md</code>'s <code>password</code> field; auth stops consulting it. A later switch back to file mode resurrects the original password. This is a deliberate rollback feature, but anyone with filesystem access can still read the value. To fully retire a file-mode credential before going locked, <code>POST /api/tournament/reset</code> it to a one-time throwaway first.</li>
 </ul>
@@ -2732,7 +2732,7 @@
 <p>The <code>mobile-app</code> command provides subcommands for offline maintenance and disaster recovery when the web server is stopped.</p>
 <div class="admonition warning">
 <p class="admonition-title">Stop the server first</p>
-<p>Always stop the running <code>mobile-app</code> server before invoking <code>backup</code> or <code>restore</code>. The command-line tool operates directly on tournament files on disk and cannot detect or coordinate with a live server process. If a competition has a pending write in the transaction log (<code>.wal/</code>) that cannot be finished, the command refuses: free disk space or fix the data folder's permissions, then run the command again. Restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app: restore that folder, or set aside the log the lines the command prints above the refusal name by renaming it so it no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains.</p>
+<p>Always stop the running <code>mobile-app</code> server before invoking <code>backup</code> or <code>restore</code>. The command-line tool operates directly on tournament files on disk and cannot detect or coordinate with a live server process. If a competition has a pending write in the transaction log (<code>.wal/</code>) that cannot be finished, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. Restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the log named in the lines the command prints above the refusal. Set it aside by renaming it so it no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains.</p>
 </div>
 <h3 id="mobile-app-backup">mobile-app backup</h3>
 <p>Creates a zip archive backup of tournament data or a single competition.</p>
@@ -2768,7 +2768,12 @@
 </tr>
 </tbody>
 </table>
-<p>The backup command reads all competition files and tournament settings, strips the admin password from <code>tournament.md</code>, and writes the zip archive to <code>--out</code>.</p>
+<p>The backup command works in three steps:</p>
+<ol>
+<li>It reads all competition files and tournament settings.</li>
+<li>It strips the admin password from <code>tournament.md</code>.</li>
+<li>It writes the zip archive to <code>--out</code>.</li>
+</ol>
 <h3 id="mobile-app-restore">mobile-app restore</h3>
 <p>Restores tournament data from a backup zip archive.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>bracket-creator mobile-app restore FILE [flags]
@@ -2845,10 +2850,26 @@
 </tr>
 </tbody>
 </table>
-<p>In file mode, a whole-tournament restore needs <code>--password</code> when the folder has no <code>tournament.md</code> yet, or its <code>tournament.md</code> has no admin password, so you can sign in to the restored tournament. <code>--lock-password</code> waives that requirement: the server you then start with <code>--lock-password</code> takes its password from <code>TOURNAMENT_PASSWORD_HASH</code>, which the restore command itself never reads. A folder with no <code>tournament.md</code> accepts only a whole-tournament archive: a competition archive, or <code>--only</code>, is refused until a tournament exists.</p>
-<p>The command refuses a backup made by a later version of the app than the one running, by one it cannot be compared with, or by one older than it can bring up to date, and changes nothing: a backup is restored only with the version that made it or a later one, safety copies included. Refer to <a href="../../organisers/backup-and-restore/#which-version-can-restore-a-backup">Which version can restore a backup</a>.</p>
+<p>In file mode, a whole-tournament restore needs <code>--password</code> in either of these cases:</p>
+<ul>
+<li>The folder has no <code>tournament.md</code> yet.</li>
+<li>The folder's <code>tournament.md</code> has no admin password.</li>
+</ul>
+<p>The password lets you sign in to the restored tournament. <code>--lock-password</code> waives that requirement: the server you then start with <code>--lock-password</code> takes its password from <code>TOURNAMENT_PASSWORD_HASH</code>, which the restore command itself never reads. A folder with no <code>tournament.md</code> accepts only a whole-tournament archive: a competition archive, or <code>--only</code>, is refused until a tournament exists.</p>
+<p>The command refuses a backup in each of these cases, and changes nothing:</p>
+<ul>
+<li>It was made by a later version of the app than the one running.</li>
+<li>It was made by a version the command cannot be compared with.</li>
+<li>It was made by a version older than the command can bring up to date.</li>
+</ul>
+<p>A backup is restored only with the version that made it or a later one, safety copies included. Refer to <a href="../../organisers/backup-and-restore/#which-version-can-restore-a-backup">Which version can restore a backup</a>.</p>
 <p>Each competition ID may appear in only one of <code>--replace</code>, <code>--copy</code>, <code>--keep</code>, and <code>--remove</code>. <code>--undo</code> cannot be combined with <code>--only</code> or with any of those four flags, and it refuses an archive that is not a <code>before-restore</code> safety copy.</p>
-<p>Before applying changes, the command evaluates a dry run plan. If any competition requires a decision (such as replacing, copying or keeping an existing competition, or keeping or removing a competition missing from the backup), the command refuses and prints the choices for each, for example <code>mens-individual ("Mens Individual"): choose replace, copy or keep</code>. A competition only the backup holds needs no flag: it is added unless you pass <code>--keep</code> for it. With <code>--only</code>, or for a competition archive, <code>--keep</code> is not a choice for the competition restored, since keeping it would restore nothing.</p>
+<p>Before applying changes, the command evaluates a dry run plan. A competition may require a decision:</p>
+<ul>
+<li>An existing competition can be replaced, copied or kept.</li>
+<li>A competition missing from the backup can be kept or removed.</li>
+</ul>
+<p>If any competition does, the command refuses and prints the choices for each, for example <code>mens-individual ("Mens Individual"): choose replace, copy or keep</code>. A competition only the backup holds needs no flag: it is added unless you pass <code>--keep</code> for it. With <code>--only</code>, or for a competition archive, <code>--keep</code> is not a choice for the competition restored, since keeping it would restore nothing.</p>
 <p>After a restore, the command lists what it did with each competition: <code>Created:</code>, <code>Replaced:</code>, <code>Copied:</code>, <code>Kept:</code>, <code>Left out:</code> (a competition only the backup held, not added) and <code>Removed:</code>.</p>
 <p>Just before swapping files on disk, the restore command automatically saves a <code>before-restore</code> safety copy in the <code>backups/</code> folder. You can reverse a restore by passing the safety copy file with the <code>--undo</code> flag.</p>
 <p>Refer to the <a href="../../organisers/backup-and-restore/">Backup and restore guide</a> for detailed workflows, safety copy rules, and offline device synchronization.</p>

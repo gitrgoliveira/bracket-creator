@@ -2526,13 +2526,18 @@ Preact frontend compiled into the binary.</p>
     mobile --&gt; state
     mobile --&gt; excel
     mobile --&gt; pdfs</code></pre>
-<p>The CLI commands are <code>create-pools</code>, <code>create-knockout</code> and <code>print</code>; the Excel output is the
-formula-linked bracket workbook, and from the tournament app also a results workbook; the PDF
-exports are tags, names and trees; <code>tournament-data/</code> holds the live state as Markdown and CSV
-files. Operators are organisers and shiaijo operators on a tablet or desktop; spectators
+<p>The CLI commands are <code>create-pools</code>, <code>create-knockout</code> and <code>print</code>. The Excel output is the
+formula-linked bracket workbook, and from the tournament app also a results workbook. The PDF
+exports are tags, names and trees. <code>tournament-data/</code> holds the live state as Markdown and CSV
+files. Operators are organisers and shiaijo operators on a tablet or desktop. Spectators
 include the competitors, on their phones.</p>
-<p>The same binary ships the CLI, the legacy one-shot Excel web form (<code>serve</code>), and the
-real-time tournament app (<code>mobile-app</code>). All web assets are embedded at build time, so there is
+<p>The same binary ships three things:</p>
+<ul>
+<li>the CLI;</li>
+<li>the legacy one-shot Excel web form (<code>serve</code>);</li>
+<li>the real-time tournament app (<code>mobile-app</code>).</li>
+</ul>
+<p>All web assets are embedded at build time, so there is
 nothing to install beyond the binary itself. Besides its live state, the tournament app exports
 a competition's results as an Excel workbook and prints PDFs on demand.</p>
 <p>The binary serves plain HTTP ("HTTP(S)" in the diagram). When the app is reachable beyond a trusted venue network, HTTPS
@@ -2552,7 +2557,7 @@ comes from a reverse proxy in front of it (refer to
     ma --&gt; mab["backup&lt;br/&gt;(archive the data folder)"]
     ma --&gt; mar["restore&lt;br/&gt;(restore an archive)"]</code></pre>
 <p>Most commands (<code>create-pools</code>, <code>create-knockout</code>, <code>print</code>, <code>serve</code>, <code>mobile-app</code> and its
-<code>backup</code> and <code>restore</code> subcommands) are an options struct with a <code>run()</code> method (<code>cmd/*.go</code>);
+<code>backup</code> and <code>restore</code> subcommands) are an options struct with a <code>run()</code> method (<code>cmd/*.go</code>).
 <code>version</code>, <code>man</code> and <code>hash-password</code> are plain Cobra commands. <code>man</code> generates the manual
 pages and is hidden from the help output. <code>backup</code> and <code>restore</code> work on the data folder
 directly, with the server stopped. <code>create-pools</code> and <code>create-knockout</code> share
@@ -2582,14 +2587,25 @@ directly, with the server stopped. <code>create-pools</code> and <code>create-kn
     excel --&gt; helper
     pdf --&gt; helper
     helper --&gt; domain</code></pre>
-<p>Each arrow is an import. The packages form these layers, top to bottom: entry (<code>main.go</code>, <code>cmd</code>,
-<code>resources</code>), presentation (<code>mobileapp</code>), orchestration (<code>export</code>, <code>engine</code>),
-persistence and output (<code>state</code>, <code>backup</code>, <code>excel</code>, <code>pdf</code>), and the core logic and models
-(<code>helper</code>, <code>domain</code>). Every package except <code>main.go</code> and <code>cmd</code> lives under <code>internal/</code>. The
-diagram shows the main imports; besides these, <code>cmd</code> also imports <code>helper</code>, <code>excel</code>, <code>pdf</code> and <code>resources</code>,
-<code>mobileapp</code> imports <code>pdf</code> and <code>resources</code>, <code>export</code> imports <code>state</code> and <code>helper</code>, <code>main.go</code> imports <code>helper</code> and <code>resources</code>, <code>internal/cmd/version</code> (the build's version stamp)
-is imported by <code>cmd</code>, <code>mobileapp</code> and <code>backup</code>, and every
-package that works with competitors imports <code>domain</code>. Every arrow points down a layer:
+<p>Each arrow is an import. The packages form these layers, top to bottom:</p>
+<ol>
+<li>entry (<code>main.go</code>, <code>cmd</code>, <code>resources</code>);</li>
+<li>presentation (<code>mobileapp</code>);</li>
+<li>orchestration (<code>export</code>, <code>engine</code>);</li>
+<li>persistence and output (<code>state</code>, <code>backup</code>, <code>excel</code>, <code>pdf</code>);</li>
+<li>the core logic and models (<code>helper</code>, <code>domain</code>).</li>
+</ol>
+<p>Every package except <code>main.go</code> and <code>cmd</code> lives under <code>internal/</code>. The
+diagram shows the main imports. Besides these:</p>
+<ul>
+<li><code>cmd</code> also imports <code>helper</code>, <code>excel</code>, <code>pdf</code> and <code>resources</code>;</li>
+<li><code>mobileapp</code> imports <code>pdf</code> and <code>resources</code>;</li>
+<li><code>export</code> imports <code>state</code> and <code>helper</code>;</li>
+<li><code>main.go</code> imports <code>helper</code> and <code>resources</code>;</li>
+<li><code>internal/cmd/version</code> (the build's version stamp) is imported by <code>cmd</code>, <code>mobileapp</code> and <code>backup</code>;</li>
+<li>every package that works with competitors imports <code>domain</code>.</li>
+</ul>
+<p>Every arrow points down a layer.
 <code>internal/helper</code> sits below persistence because <code>state</code>, <code>excel</code> and <code>pdf</code> all import it,
 and it imports only <code>domain</code>.</p>
 <p><code>main.go</code> embeds <code>web/{index.html, images, css, js}</code> (the <code>serve</code> form) and
@@ -2733,27 +2749,30 @@ embedded in the binary (<code>internal/resources</code>). Every goroutine a hand
 <li><strong>Public surfaces:</strong> viewer, display, time, version, auth config.</li>
 <li><strong>Tournament and files:</strong> tournament, announcements, backup and restore, export, print, import, branding, sponsors, reset.</li>
 </ul>
-<p>Handlers call the engine for anything rule-bound, and also use the store directly: the viewer
+<p>Handlers call the engine for anything rule-bound, and also use the store directly. The viewer
 endpoints read from it, and the score handlers open the transaction themselves (<a href="#5-write-path-recording-a-score-acid-broadcast">Write path</a>).
-A single match's <code>match_updated</code> pushes pass through the broadcast coalescer, which sends a
-running match's at most once every 250 ms and always sends the latest stored match; a finish, a
+A single match's <code>match_updated</code> pushes pass through the broadcast coalescer. It sends a
+running match's at most once every 250 ms, and always sends the latest stored match. A finish, a
 decision or any other change to the match is sent at once. Competition-wide refreshes and the
 other events go to the hub directly. The scheduled backup job runs beside the
-handlers: it checks on startup and then every hour, and writes a copy to the data folder's
+handlers. It checks on startup and then every hour. It writes a copy to the data folder's
 <code>backups/</code> directory when the newest one is at least a day old and the tournament has changed.
 A clean shutdown takes one more copy when the tournament has changed since the newest one,
 however recent that is.</p>
-<p>Server hardening (constants in <code>cmd/mobile_app.go</code>): <code>ReadHeaderTimeout 10s</code>, <code>ReadTimeout 30s</code>,
-<code>IdleTimeout 120s</code>, <code>MaxHeaderBytes 1 MB</code>, <strong><code>WriteTimeout 0</code></strong> (SSE streams are infinite;
-per-request cancellation runs through the request context). Graceful shutdown 30s with
-<code>Hub.Close</code> wired through <code>RegisterOnShutdown</code>. Every handler-spawned goroutine uses <code>safeGo</code>
-(Gin Recovery only catches the request goroutine).</p>
+<p>Server hardening (constants in <code>cmd/mobile_app.go</code>):</p>
+<ul>
+<li><code>ReadHeaderTimeout 10s</code>, <code>ReadTimeout 30s</code> and <code>IdleTimeout 120s</code>;</li>
+<li><code>MaxHeaderBytes 1 MB</code>;</li>
+<li><strong><code>WriteTimeout 0</code></strong> (SSE streams are infinite, so per-request cancellation runs through the request context);</li>
+<li>graceful shutdown 30s, with <code>Hub.Close</code> wired through <code>RegisterOnShutdown</code>;</li>
+<li><code>safeGo</code> for every handler-spawned goroutine (Gin Recovery only catches the request goroutine).</li>
+</ul>
 <h2 id="5-write-path-recording-a-score-acid-broadcast">5. Write path: recording a score (ACID + broadcast)</h2>
 <p>A scoring tap and a finishing write take different doors into the same engine. A tap is an
 event: the browser stores it in its outbox at once, and the outbox sends it to the match's
-score events endpoint. The handler opens one transaction on the store; inside it the engine
-appends the taps to the match's event log, replays the log in the order the taps were made,
-and stages the match the replay produces and a history line. The store then commits all of it
+score events endpoint. The handler opens one transaction on the store. Inside it the engine
+appends the taps to the match's event log and replays the log in the order the taps were made.
+It stages the match the replay produces and a history line. The store then commits all of it
 at once.</p>
 <pre class="mermaid"><code>%%{init: {"sequence": {"width": 110, "actorMargin": 30}}}%%
 sequenceDiagram
@@ -2796,8 +2815,8 @@ sequenceDiagram
 </ol>
 <p>A finish, a correction and the other whole writes use their own routes, such as the one below
 (a decision and a reopen have theirs, <code>POST /decision</code> and <code>POST /reopen</code>).
-They are outbox entries too, and they enter the same event log as a baseline, so a tap and a
-whole write are ordered against each other by the time each was made.</p>
+They are outbox entries too, and they enter the same event log as a baseline. A tap and a
+whole write are therefore ordered against each other by the time each was made.</p>
 <pre class="mermaid"><code>%%{init: {"sequence": {"width": 110, "actorMargin": 30}}}%%
 sequenceDiagram
     autonumber
@@ -2822,7 +2841,7 @@ sequenceDiagram
     HUB-&gt;&gt;HUB: send to all
     H--&gt;&gt;B: 200 result</code></pre>
 <ol>
-<li>The write is stored in the outbox and answered pending at once; it is sent after the match's earlier entries.</li>
+<li>The write is stored in the outbox and answered pending at once. It is sent after the match's earlier entries.</li>
 <li>The outbox sends <code>PUT /api/competitions/:id/matches/:mid/score</code>.</li>
 <li>The auth middleware verifies <code>X-Tournament-Password</code> before the handler (<code>handlers_match_score.go</code>) runs.</li>
 <li>The handler opens <code>WithTransaction</code> on the competition.</li>
@@ -2841,22 +2860,28 @@ fan-out. Scoring is ACID. A legitimate operator change is never dropped.</p>
 <h3 id="the-outbox">The outbox</h3>
 <p>Every scoring tap and every rule-bound write is stored in the browser's <code>localStorage</code> before
 anything is sent, so a score never lives only in the memory of a page. The stored outbox is
-shared by every tab of the app on the device: each tab merges its own entries into it and takes
+shared by every tab of the app on the device. Each tab merges its own entries into it and takes
 up the entries another tab stored. Entries are sent per owner (a match, a team, a competitor, a
-competition, a court call or the tournament settings) strictly in the order they were made, and
-retried until they land; consecutive taps go as one batch.</p>
-<p>The outbox lives in the <code>api_client_*.jsx</code> modules, which <code>api_client.jsx</code> loads and starts:
-the queue and its storage (<code>api_client_queue.jsx</code>), building and committing a write
-(<code>api_client_enqueue.jsx</code>), sending it (<code>api_client_flush.jsx</code>), the scoring taps
-(<code>api_client_taps.jsx</code>), the team members the device made (<code>api_client_members.jsx</code>), the stamp
-clock (<code>api_client_clock.jsx</code>), what the screen shows before the server answers
-(<code>api_client_overlays.jsx</code>) and the held-writes status (<code>api_client_status.jsx</code>). The state they
-share lives in one leaf module (<code>api_client_store.jsx</code>), which imports no other outbox module
-except the id helper <code>api_client_ids.jsx</code>, so the modules do not import one another in a cycle;
-where a lower module must call a higher one, the higher one registers the function there at load.
-When one device has several tabs open, only one tab sends each match's writes at a time: the tab
-holds a lease for that match (a Web Lock, or a short timed note in browser storage in a browser
-that lacks them), so a write goes once and a closed tab hands its writes over. The writes that go through the outbox are:</p>
+competition, a court call or the tournament settings) strictly in the order they were made. They
+are retried until they land, and consecutive taps go as one batch.</p>
+<p>The outbox lives in the <code>api_client_*.jsx</code> modules, which <code>api_client.jsx</code> loads and starts:</p>
+<ul>
+<li>the queue and its storage (<code>api_client_queue.jsx</code>);</li>
+<li>building and committing a write (<code>api_client_enqueue.jsx</code>);</li>
+<li>sending it (<code>api_client_flush.jsx</code>);</li>
+<li>the scoring taps (<code>api_client_taps.jsx</code>);</li>
+<li>the team members the device made (<code>api_client_members.jsx</code>);</li>
+<li>the stamp clock (<code>api_client_clock.jsx</code>);</li>
+<li>what the screen shows before the server answers (<code>api_client_overlays.jsx</code>);</li>
+<li>the held-writes status (<code>api_client_status.jsx</code>).</li>
+</ul>
+<p>The state they share lives in one leaf module (<code>api_client_store.jsx</code>). It imports no other
+outbox module except the id helper <code>api_client_ids.jsx</code>, so the modules do not import one
+another in a cycle. Where a lower module must call a higher one, the higher one registers the
+function there at load.
+When one device has several tabs open, only one tab sends each match's writes at a time. The tab
+holds a lease for that match: a Web Lock, or a short timed note in browser storage in a browser
+that lacks them. So a write goes once, and a closed tab hands its writes over. The writes that go through the outbox are:</p>
 <ul>
 <li>scoring taps (points, fouls, overtime, flags and the other score events);</li>
 <li>score writes (start, record bout, finish, correction), decisions, reopen, send back to the queue, queue it and reopen;</li>
@@ -2891,16 +2916,18 @@ for how entries are ordered, retried, parked and reported.</p>
     preview --&gt; store
     swiss --&gt; store
     store --&gt; out["Excel / PDF export&lt;br/&gt;(on demand)"]</code></pre>
-<p>The draw can be made two ways: <code>POST /api/competitions/:id/generate-draw</code> makes it and leaves
-the competition draw-ready for review, and <code>POST /api/competitions/:id/start</code> on a competition
-still in setup makes it and starts at once. A start on a draw-ready competition keeps the draw
-it has. Both draws run <code>runDrawPipeline</code> (<code>internal/engine/competition.go</code>), which picks one
+<p>The draw can be made two ways:</p>
+<ul>
+<li><code>POST /api/competitions/:id/generate-draw</code> makes it and leaves the competition draw-ready for review.</li>
+<li><code>POST /api/competitions/:id/start</code> on a competition still in setup makes it and starts at once. A start on a draw-ready competition keeps the draw it has.</li>
+</ul>
+<p>Both draws run <code>runDrawPipeline</code> (<code>internal/engine/competition.go</code>), which picks one
 of four paths by format:</p>
 <ul>
-<li><strong>Knockout:</strong> direct elimination. <code>generateKnockout</code> (<code>internal/engine/bracket.go</code>) calls three <code>internal/helper</code> steps: <code>StandardSeeding</code> (<code>seed.go</code>) places the competitors, <code>CreateBalancedTree</code> (<code>tree.go</code>) builds the binary tree and <code>NewKnockoutDraw</code> (<code>draw.go</code>) cuts it into per-shiaijo regions and pages, aiming for at most <code>MaxPlayersPerTree</code> (16) competitors on each tree page.</li>
-<li><strong>Mixed (pools + knockout):</strong> tree-aware pool descent (<code>BuildPoolPhaseTreeAwareWithMode</code>) places seeds first, then spreads dojos across the bracket's nodes; the fill-bracket sizing uses its own builder. A preview bracket with pool-origin placeholders is written as well (<code>generatePoolPreviewBracket</code>), so the elimination stage is visible at draw time.</li>
+<li><strong>Knockout:</strong> direct elimination. <code>generateKnockout</code> (<code>internal/engine/bracket.go</code>) calls three <code>internal/helper</code> steps. <code>StandardSeeding</code> (<code>seed.go</code>) places the competitors, and <code>CreateBalancedTree</code> (<code>tree.go</code>) builds the binary tree. <code>NewKnockoutDraw</code> (<code>draw.go</code>) cuts it into per-shiaijo regions and pages, aiming for at most <code>MaxPlayersPerTree</code> (16) competitors on each tree page.</li>
+<li><strong>Mixed (pools + knockout):</strong> tree-aware pool descent (<code>BuildPoolPhaseTreeAwareWithMode</code>) places seeds first, then spreads dojos across the bracket's nodes. The fill-bracket sizing uses its own builder. A preview bracket with pool-origin placeholders is written as well (<code>generatePoolPreviewBracket</code>), so the elimination stage is visible at draw time.</li>
 <li><strong>League:</strong> a single pool, everyone fights everyone, through the same pool generation.</li>
-<li><strong>Swiss:</strong> only round 1 is paired at the draw (<code>GenerateSwissRound</code>); later rounds are generated as the event goes on, and there is no tree.</li>
+<li><strong>Swiss:</strong> only round 1 is paired at the draw (<code>GenerateSwissRound</code>). Later rounds are generated as the event goes on, and there is no tree.</li>
 </ul>
 <h2 id="7-frontend-preact-spa">7. Frontend (Preact SPA)</h2>
 <pre class="mermaid"><code>flowchart TB
@@ -2935,22 +2962,26 @@ of four paths by format:</p>
         api --&gt; stores
     end
     binemb ~~~ appc</code></pre>
-<p><code>app.jsx</code> is the root shell: it reads the route and switches between the public viewer, the
+<p><code>app.jsx</code> is the root shell. It reads the route and switches between the public viewer, the
 operator console and the display surface. Every surface talks to the server through
 <code>api_client.jsx</code> (the <code>API</code> object, which it assembles from the member pieces
 <code>api_client_tournament.jsx</code>, <code>api_client_competitions.jsx</code>, <code>api_client_matches.jsx</code>,
 <code>api_client_teams.jsx</code>, <code>api_client_outbox.jsx</code> and the two event members in <code>api_client_events.jsx</code>).
-Its <code>api_client_*.jsx</code> modules make the requests
-(<code>api_client_requests.jsx</code>), consume the SSE stream (<code>api_client_events.jsx</code>) and hold the outbox
-(refer to <a href="#the-outbox">The outbox</a>). The root shell and the operator console apply each SSE patch to the
-competition data they hold through <code>patch.jsx</code> (<code>applyPatch</code>), which also detects a gap in the
+Its <code>api_client_*.jsx</code> modules do three jobs:</p>
+<ul>
+<li>make the requests (<code>api_client_requests.jsx</code>);</li>
+<li>consume the SSE stream (<code>api_client_events.jsx</code>);</li>
+<li>hold the outbox (refer to <a href="#the-outbox">The outbox</a>).</li>
+</ul>
+<p>The root shell and the operator console apply each SSE patch to the
+competition data they hold through <code>patch.jsx</code> (<code>applyPatch</code>). It also detects a gap in the
 event sequence (<code>checkSeqGap</code>) and triggers a resync. The modules around the outbox:</p>
 <ul>
-<li><code>score_events.jsx</code>: the score event kinds and the replay that puts a device's pending taps on top of the server's match, the browser twin of the server's fold and replay.</li>
+<li><code>score_events.jsx</code>: the score event kinds, and the replay that puts a device's pending taps on top of the server's match. It is the browser twin of the server's fold and replay.</li>
 <li><code>write_result.jsx</code>: decides whether a score write landed, and if not, whether the state on screen can still become true.</li>
 <li><code>draft_taps.jsx</code> (used by the score editors): turns a draft held in an editor into the taps that would have made it, when another device starts the match.</li>
 <li><code>queued_writes_wait.jsx</code> (used by the draw and move screens): waits for a competition's queued writes of a kind (check-ins before a draw, a time change before a move) before going on.</li>
-<li><code>landed_taps.jsx</code>, <code>told_taps.jsx</code> and <code>minted_members.jsx</code> (used by the outbox modules): what the device knows of its own taps that landed, of the taps it already told the operator were not applied, and of the team member ids it made. <code>base_sender_lease.jsx</code> (used by the flush) keeps one tab of the device sending each match's writes at a time, so two open tabs send a write once.</li>
+<li><code>landed_taps.jsx</code>, <code>told_taps.jsx</code> and <code>minted_members.jsx</code> (used by the outbox modules): what the device knows of its own taps that landed, and of the taps it already told the operator were not applied. They also hold the team member ids it made. <code>base_sender_lease.jsx</code> (used by the flush) keeps one tab of the device sending each match's writes at a time, so two open tabs send a write once.</li>
 </ul>
 <p>The operator console is a tablet/desktop surface; the viewer is mobile-first. Refer to
 <a href="../network-architecture/">Network architecture</a> for the client's <strong>outbox, SSE resume, and

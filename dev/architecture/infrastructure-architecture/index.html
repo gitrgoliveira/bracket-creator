@@ -2676,10 +2676,12 @@
   vendor-frontend, esbuild) and adds shell completions and man pages. It publishes archives for
   Linux, macOS, and Windows (zip on Windows), one universal macOS binary in place of the two
   per-architecture ones, and deb, rpm, and apk packages.</li>
-<li>Two jobs follow the release: <strong>Smoke test Linux packages</strong> installs the amd64 deb, rpm, and apk
-  and runs the binary, and <strong>Bump Homebrew formula</strong> points the formula in the
-  <code>gitrgoliveira/homebrew-tap</code> repository at the new tag's source archive (the formula builds
-  from source).</li>
+<li>Two jobs follow the release:<ul>
+<li><strong>Smoke test Linux packages</strong> installs the amd64 deb, rpm, and apk and runs the binary.</li>
+<li><strong>Bump Homebrew formula</strong> points the formula in the <code>gitrgoliveira/homebrew-tap</code>
+  repository at the new tag's source archive (the formula builds from source).</li>
+</ul>
+</li>
 </ul>
 <h2 id="2-runtime-composition-container-proxy-disk">2. Runtime composition (container + proxy + disk)</h2>
 <pre class="mermaid"><code>flowchart TB
@@ -2698,8 +2700,8 @@
     app --&gt; vol
     caddy --&gt; cvol</code></pre>
 <ul>
-<li>The Compose file (<code>deploy/docker/docker-compose.yaml</code>) runs <code>ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf:latest</code> by default; change its <code>image:</code> line to <code>bracket-creator-mobile</code> for the lean image without PDF export.</li>
-<li>App runs as <strong>non-root (uid 65534)</strong>. The data volume must be owned by that uid, or the app refuses to start: at startup it tries a write in the data folder, the transaction log (<code>.wal/</code>), every competition folder, its match history, its score event logs (<code>events/</code>), and, when present, the <code>branding/</code>, <code>sponsors/</code>, <code>backups/</code> and <code>.restore/</code> folders, and names every one it cannot write to. App port 8080 is <code>expose</code>d to the proxy only, never published to the host.</li>
+<li>The Compose file (<code>deploy/docker/docker-compose.yaml</code>) runs <code>ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf:latest</code> by default. Change its <code>image:</code> line to <code>bracket-creator-mobile</code> for the lean image without PDF export.</li>
+<li>App runs as <strong>non-root (uid 65534)</strong>. The data volume must be owned by that uid, or the app refuses to start. At startup it tries a write in the data folder, the transaction log (<code>.wal/</code>), every competition folder, its match history and its score event logs (<code>events/</code>). When present, it also tries the <code>branding/</code>, <code>sponsors/</code>, <code>backups/</code> and <code>.restore/</code> folders. It names every one it cannot write to. App port 8080 is <code>expose</code>d to the proxy only, never published to the host.</li>
 <li><code>restart: unless-stopped</code> (compose) / auto-restart (cloud) brings the app back after reboots.</li>
 </ul>
 <h2 id="3-deployment-options">3. Deployment options</h2>
@@ -2754,14 +2756,18 @@
 </tbody>
 </table>
 <ul>
-<li><strong>Getting the binary.</strong> Install it from the Homebrew tap (<code>gitrgoliveira/tap</code>, built from
-  source), from the deb, rpm, or apk package, or from a release archive, or build it with
-  <code>make go/build</code>.</li>
+<li><strong>Getting the binary.</strong> There are four ways to get it:<ul>
+<li>install it from the Homebrew tap (<code>gitrgoliveira/tap</code>, built from source);</li>
+<li>install it from the deb, rpm, or apk package;</li>
+<li>install it from a release archive;</li>
+<li>build it with <code>make go/build</code>.</li>
+</ul>
+</li>
 <li><strong>Bare binary binding.</strong> <code>mobile-app</code> listens on <code>localhost:8080</code> by default, which suits a
   TLS proxy on the same host. A proxy on another host, or devices on the venue LAN reaching the
   app directly, need <code>--bind 0.0.0.0</code> (or <code>BIND_ADDRESS</code>).</li>
 <li><strong>Which image each target runs.</strong> Compose and Oracle default to <code>bracket-creator-mobile-pdf:latest</code>
-  (Oracle's 12 GB of RAM leaves room for LibreOffice); GCP defaults to the lean
+  (Oracle's 12 GB of RAM leaves room for LibreOffice). GCP defaults to the lean
   <code>bracket-creator-mobile:latest</code>, which matters on a 1 GB <code>e2-micro</code>. The Terraform modules take
   the image as <code>image_ref</code>, and the Compose file names it on its <code>image:</code> line. Oracle's Ampere
   instance is arm64, which the multi-arch images cover.</li>
@@ -2782,8 +2788,15 @@
 HTTP challenge needs port 80. SSH (22) is limited to <code>operator_cidrs</code> when you set it, and open to
 all otherwise. Caddy answers on port 80 for the certificate challenge and redirects every other
 request to HTTPS.</p>
-<p>Terraform provisions the instance, network, and firewall, then installs Docker, prepares the
-data dir, writes the app + Caddy config, and starts the app. Reachable over HTTPS within minutes
+<p>Terraform sets up the host in this order:</p>
+<ol>
+<li>It provisions the instance, network, and firewall.</li>
+<li>It installs Docker.</li>
+<li>It prepares the data dir.</li>
+<li>It writes the app + Caddy config.</li>
+<li>It starts the app.</li>
+</ol>
+<p>Reachable over HTTPS within minutes
 of <code>terraform apply</code>. <code>terraform destroy</code> removes everything (run it after the event).</p>
 <h3 id="venue-connectivity-a-four-court-event">Venue connectivity: a four-court event</h3>
 <p>The cloud and host setup is only half the picture. On the venue floor, every operator console,
@@ -2848,14 +2861,20 @@ clients, comfortably within <code>SSE_MAX_CLIENTS</code>. Every real-time update
   all</strong>. Put a local TLS proxy in front for secure-context features, or serve plain HTTP on the LAN.</li>
 </ul>
 <p><strong>The network is the real fix.</strong> Client resilience (offline write queue, SSE resync, silence
-watchdog) keeps the app usable across blips. For a smooth event, <strong>wire the operator consoles</strong> where you can. Put operators on a <strong>dedicated AP</strong> separate from spectator guest Wi-Fi. Prefer the <strong>on-prem</strong> pattern when the venue's internet is unreliable. <strong>Drive each court's display from the operator's own machine over HDMI</strong> so the scoreboard keeps moving even when the network does not (next section).</p>
+watchdog) keeps the app usable across blips. For a smooth event:</p>
+<ul>
+<li><strong>Wire the operator consoles</strong> where you can.</li>
+<li>Put operators on a <strong>dedicated AP</strong> separate from spectator guest Wi-Fi.</li>
+<li>Prefer the <strong>on-prem</strong> pattern when the venue's internet is unreliable.</li>
+<li><strong>Drive each court's display from the operator's own machine over HDMI</strong> so the scoreboard keeps moving even when the network does not (next section).</li>
+</ul>
 <h3 id="keep-the-court-scoreboard-alive-on-the-same-machine-hdmi">Keep the court scoreboard alive on the same machine (HDMI)</h3>
 <p>Each court's display screen can be rendered two ways, and the choice decides whether the
 scoreboard freezes during a Wi-Fi outage:</p>
 <ul>
 <li><strong>Same machine as the operator console (recommended).</strong> Connect a TV or monitor to the
-  operator's laptop or mini-PC with an <strong>HDMI cable</strong>, extend the desktop, and open the court's
-  display URL in a second browser window on that same machine. The operator console and the display board are then two tabs in the same browser on the same computer (the display takes no control of the shiai-jo, so it never stops the console from scoring). They share a private same-origin channel, so every score the operator records reaches the board <strong>directly, on the machine, with no network hop</strong>. If the venue Wi-Fi drops mid-match, that court's
+  operator's laptop or mini-PC with an <strong>HDMI cable</strong> and extend the desktop. Then open the
+  court's display URL in a second browser window on that same machine. The operator console and the display board are then two tabs in the same browser on the same computer. The display takes no control of the shiai-jo, so it never stops the console from scoring. They share a private same-origin channel, so every score the operator records reaches the board <strong>directly, on the machine, with no network hop</strong>. If the venue Wi-Fi drops mid-match, that court's
   scoreboard keeps updating from the operator's entries for as long as the scoring tab stays
   open. The board shows a small amber dot while it is running on this local feed (refer to
   <a href="../../user-guide/spectators/following/#scoreboards-and-court-displays">the scoreboard status dot</a>).</li>
@@ -2869,11 +2888,12 @@ scoreboard freezes during a Wi-Fi outage:</p>
     end
     disp == HDMI cable ==&gt; tv["Court TV / monitor"]
     op --&gt;|"writes, queued + synced&lt;br/&gt;when the link returns"| net["Venue network /&lt;br/&gt;app server"]</code></pre>
-<p>This local hub needs no internet, no secure context, and no extra software. It works in every topology (cloud-hosted, on-prem, or bare-IP HTTP). It <strong>complements</strong> the network fixes in <a href="#venue-connectivity-a-four-court-event">Venue connectivity</a> rather than replacing them. The operator's scoring taps and writes are still held in the browser's outbox and synced to the server once the link returns, so the authoritative record stays correct. It is per machine
+<p>This local hub needs no internet, no secure context, and no extra software. It works in every topology (cloud-hosted, on-prem, or bare-IP HTTP). It <strong>complements</strong> the network fixes in <a href="#venue-connectivity-a-four-court-event">Venue connectivity</a> rather than replacing them. The operator's scoring taps and writes are still held in the browser's outbox and synced to the server once the link returns. The authoritative record therefore stays correct. It is per machine
 and per court. Reloading the <strong>display</strong> tab during an outage is fine. It cold-starts from the operator tab's snapshot over the same channel, as long as an operator tab is still open on that
-machine to answer (it only stays blank if none is). The genuine gap is reloading the <strong>operator</strong>
-tab itself mid-outage, since it holds the court's working data while offline and would have
-nothing to fetch from the down server.</p>
+machine to answer (it only stays blank if none is). Reloading the <strong>operator</strong> tab during an
+outage behaves as any page load does: it loads the court's matches from the server, so it shows
+them again once the link returns. The results it was holding stay saved on the device and are
+sent then, unless the browser's storage was full and they were held in that page alone.</p>
 <h2 id="4-persistence-model">4. Persistence model</h2>
 <pre class="mermaid"><code>flowchart TB
     app["mobile-app"] --&gt;|durable write| files
@@ -2900,11 +2920,11 @@ nothing to fetch from the down server.</p>
 <p>The diagram shows the main files; <a href="../data-model/#4-on-disk-layout">On disk layout</a> in the data
 model lists every file and what its columns mean.</p>
 <ul>
-<li><strong>Files, not a database.</strong> State is human-readable Markdown + CSV on disk, and each match keeps an
+<li><strong>Files, not a database.</strong> State is human-readable Markdown + CSV on disk. Each match keeps an
   append-only log of its scoring taps and its writes (JSON lines) beside its audit history. Every write made
   inside a transaction is made durable through a write-ahead log replayed on startup. The disk survives reboots and stop/start.</li>
-<li><strong>Backups.</strong> The app takes a daily copy of the whole tournament into <code>tournament-data/backups/</code> when the data changed, and another at a normal shutdown if anything changed since the newest daily copy. The admin console also downloads a backup on demand. Those copies sit on the same disk, so keep a downloaded archive or a disk snapshot off the VM as well. A plain copy of <code>tournament-data/</code> taken while the server runs can catch a multi-file write half done; stop the server first. Refer to <a href="../../user-guide/organisers/backup-and-restore/">Backup and restore</a>.</li>
-<li><strong>Who runs each shiai-jo is on disk too.</strong> <code>court-control.json</code> at the root of <code>tournament-data/</code> records which tablet runs each shiai-jo, so a server restart changes nothing for the court consoles, except that a shiai-jo given back in the 10 seconds before it (the grace a reloading tablet has to claim it back, kept in memory only) is free after it. It is not part of any backup, and replacing the whole tournament clears it (refer to <a href="../data-model/#the-court-controljson-file">The court-control.json file</a>).</li>
+<li><strong>Backups.</strong> The app takes a daily copy of the whole tournament into <code>tournament-data/backups/</code> when the data changed. It takes another at a normal shutdown if anything changed since the newest daily copy. The admin console also downloads a backup on demand. Those copies sit on the same disk, so keep a downloaded archive or a disk snapshot off the VM as well. A plain copy of <code>tournament-data/</code> taken while the server runs can catch a multi-file write half done, so stop the server first. Refer to <a href="../../user-guide/organisers/backup-and-restore/">Backup and restore</a>.</li>
+<li><strong>Who runs each shiai-jo is on disk too.</strong> <code>court-control.json</code> at the root of <code>tournament-data/</code> records which tablet runs each shiai-jo. So a server restart changes nothing for the court consoles, with one exception. A shiai-jo given back in the 10 seconds before the restart is free after it. Those 10 seconds are the grace a reloading tablet has to claim it back, and they are kept in memory only. The file is not part of any backup, and replacing the whole tournament clears it (refer to <a href="../data-model/#the-court-controljson-file">The court-control.json file</a>).</li>
 <li><strong>Disk sizing is not about data volume.</strong> Tournament state is tiny (KB–MB). The cloud disks
   (30 GB on GCP, 50 GB on Oracle) are the free-tier <strong>boot-disk</strong> allowances (they hold the OS,
   Docker, and the app image, with <code>tournament-data/</code> alongside). The module uses the free
@@ -3002,7 +3022,7 @@ are written to a protected, root-owned file on the instance, never baked into th
 <li><strong>Zero-dependency runtime</strong>: no DB, no cache, no message broker. Only the binary, a TLS proxy,
   and a disk.</li>
 <li><strong>Graceful shutdown</strong> (30 s): lets in-flight writes finish and SSE streams close cleanly before
-  a container restart, then takes the closing backup copy if the data changed since the newest
+  a container restart. It then takes the closing backup copy if the data changed since the newest
   daily copy.</li>
 <li><strong>Teardown is one command</strong> (<code>terraform destroy</code>), so no stray paid resources linger.</li>
 </ul>

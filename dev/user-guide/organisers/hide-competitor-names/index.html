@@ -2394,7 +2394,7 @@
 
 
 <h1 id="hide-competitor-names-from-the-public">Hide competitor names from the public</h1>
-<p>Some events do not want spectators to read every competitor's name on a phone or a court display. The <strong>Competitor names on public pages</strong> setting replaces each name with the competitor's number on everything the public sees, and lets you hand out links that show the names to the people who should see them.</p>
+<p>Some events do not want spectators to read every competitor's name on a phone or a court display. The <strong>Competitor names on public pages</strong> setting replaces each name with the competitor's number on everything the public sees. It also lets you hand out links that show the names to the people who should see them.</p>
 <h2 id="what-the-public-sees">What the public sees</h2>
 <p>Public pages are the spectator view, the court displays, the stream overlay and the live updates behind them. With names hidden:</p>
 <ul>
@@ -2406,7 +2406,7 @@
 <p>Anything you type in the announcement box or the awards note is shown exactly as typed. Do not put competitor names in them.</p>
 <p><img alt="A competition page on a phone with names hidden: each competitor reads as their number above their dojo" src="../../../screenshots/public-names-viewer-masked.png" /></p>
 <h2 id="choose-what-the-public-sees">Choose what the public sees</h2>
-<p>Set the choice for one competition in its <strong>Settings</strong>, or for the whole tournament in the tournament details, where it is the starting choice for new competitions.</p>
+<p>Set the choice for one competition in its <strong>Settings</strong>, or for the whole tournament in the tournament details. The tournament's choice is the starting choice for new competitions.</p>
 <table>
 <thead>
 <tr>
@@ -2447,12 +2447,23 @@
 <li><strong>A link per person.</strong> Each competitor's link is the QR code on their printed tag (from <strong>Export</strong>). You can also open the <strong>Participants</strong> tab and press <strong>Reveal link</strong> next to a name. The link shows as a QR code on your screen: turn the screen towards the competitor so they can scan it. The app's log records each time a competitor's link is shown, with the competition and the device's address.</li>
 <li><strong>One competition link.</strong> Open the competition's <strong>Settings</strong>. Under <strong>Competition link</strong>, press <strong>Copy link</strong>, or <strong>Show QR code to print</strong> to put the code on a sheet at the venue.</li>
 </ul>
-<p>A person's link belongs to their place in the competition, not to their name. If you replace a competitor with a substitute in the <strong>Participants</strong> tab, the substitute takes over the same link, so the link already given to the first competitor now shows the substitute's name. Hand the substitute their own copy and tell the first competitor their link has changed hands.</p>
-<p>Set a <strong>Public URL</strong> in the tournament details first. Without it, the printed tags carry no QR code and the competition's <strong>Settings</strong> do not offer one, and a link you show or copy points at the address of the device you are using, which other phones may not be able to open. The app warns you when it shows or copies a link without one.</p>
+<p>A person's link belongs to their place in the competition, not to their name. If you replace a competitor with a substitute in the <strong>Participants</strong> tab, the substitute takes over the same link. The link already given to the first competitor now shows the substitute's name. Hand the substitute their own copy and tell the first competitor their link has changed hands.</p>
+<p>Set a <strong>Public URL</strong> in the tournament details first. Without it:</p>
+<ul>
+<li>The printed tags carry no QR code.</li>
+<li>The competition's <strong>Settings</strong> do not offer one.</li>
+<li>A link you show or copy points at the address of the device you are using, which other phones may not be able to open.</li>
+</ul>
+<p>The app warns you when it shows or copies a link without one.</p>
 <p>A competitor who opens their link sees the competition with their own name shown. The phone keeps the link, so the name stays shown on that phone. A link that has stopped working, or one for a competition whose links you switched off, says so and offers the competition by numbers.</p>
 <p><img alt="The same competition page after the competition link was opened: every name is shown" src="../../../screenshots/public-names-viewer-revealed.png" /></p>
 <h2 id="when-the-links-stop-working">When the links stop working</h2>
-<p>Links stop revealing names at the time in <strong>Links stop working at</strong>. Leave it empty and they stop one hour after the tournament's closing time on its last day, or at 01:00 the next morning when no closing time is set. That default needs the tournament's date: if the date has been cleared, the links reveal no names until you set the date or fill in <strong>Links stop working at</strong>. Moving the time later makes the same links work again, so a link you printed is never lost. Switching the links off and on again brings back the links you switched off, but not a link that has already expired; for that, move the time later.</p>
+<p>Links stop revealing names at the time in <strong>Links stop working at</strong>. Leave it empty and they stop at one of two times:</p>
+<ul>
+<li>With a closing time set, they stop one hour after the tournament's closing time on its last day.</li>
+<li>With no closing time set, they stop at 01:00 the next morning.</li>
+</ul>
+<p>That default needs the tournament's date. If the date has been cleared, the links reveal no names until you set the date or fill in <strong>Links stop working at</strong>. Moving the time later makes the same links work again, so a link you printed is never lost. Switching the links off and on again brings back the links you switched off, but not a link that has already expired. For that, move the time later.</p>
 <h2 id="what-this-does-not-cover">What this does not cover</h2>
 <ul>
 <li><strong>Self-run tournaments.</strong> The competitors run their own matches from the public pages, so a self-run tournament always shows names whatever a competition says. The setting is not offered there.</li>

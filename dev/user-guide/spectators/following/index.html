@@ -2572,7 +2572,7 @@
 
 
 <h1 id="follow-the-tournament">Follow the tournament</h1>
-<p>The public viewer needs no password. It is the shared screen for competitors, coaches, and spectators. Open the tournament URL on any device on the same network and you see results as they happen, the standings, and the bracket as the day unfolds.</p>
+<p>The public viewer needs no password. It is the shared screen for competitors, coaches, and spectators. Open the tournament URL on any device on the same network. You then see results as they happen, the standings, and the bracket as the day unfolds.</p>
 <p>If you are not sure which role fits you, refer to <a href="../../start-here/choosing-your-setup/">Choosing your setup</a> for a full guide.</p>
 <h2 id="what-the-public-viewer-shows">What the public viewer shows</h2>
 <p>The viewer brings together everything you need to follow the day in one place:</p>
@@ -2599,7 +2599,14 @@
 <figcaption>The Bracket tab: results fill in the tree as matches are completed. Scroll sideways for the later rounds.</figcaption>
 </figure>
 <h3 id="next-up-on-each-shiai-jo">Next up on each shiai-jo</h3>
-<p>A shiai-jo has one queue, shared by every competition on it. The bout running now comes first, then the waiting bouts in the order of their printed start times, whichever competition they belong to. If two bouts show the same time, the competition that starts earlier goes first, then the draw order. A bout with no printed time comes after the timed ones. If a competitor withdrew or is barred from a bout, that bout takes no place in the queue.</p>
+<p>A shiai-jo has one queue, shared by every competition on it. Its order follows these rules:</p>
+<ul>
+<li>The bout running now comes first.</li>
+<li>The waiting bouts follow in the order of their printed start times, whichever competition they belong to.</li>
+<li>If two bouts show the same time, the competition that starts earlier goes first, then the draw order.</li>
+<li>A bout with no printed time comes after the timed ones.</li>
+<li>If a competitor withdrew or is barred from a bout, that bout takes no place in the queue.</li>
+</ul>
 <p>So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere:</p>
 <ul>
 <li><strong>The competition page</strong>: shows the next bout on that shiai-jo.</li>
@@ -2609,7 +2616,7 @@
 </ul>
 <p>The queue updates live; if another competition on the same shiai-jo finishes or starts a bout, your position moves without you reloading.</p>
 <h3 id="projected-start-times">Projected start times</h3>
-<p>Each bout has a planned start time. When a shiai-jo runs behind or ahead of its plan, the viewer shows a projected start time instead, written with a tilde, for example "~10:52" (screen readers announce "about 10:52"). It replaces the planned time. The planned time is not shown beside it.</p>
+<p>Each bout has a planned start time. When a shiai-jo runs behind or ahead of its plan, the viewer shows a projected start time instead. It is written with a tilde, for example "~10:52" (screen readers announce "about 10:52"). It replaces the planned time. The planned time is not shown beside it.</p>
 <p>The projected time is the app's estimate of when the bout will really start. It appears only when the estimate differs from the plan by 5 minutes or more. When a shiai-jo is within 5 minutes of its schedule, the planned time shows as usual.</p>
 <p>The app works out the drift for each shiai-jo across every competition sharing it:</p>
 <ul>
@@ -2617,8 +2624,24 @@
 <li>When no bout is running, from how long the first waiting bout is already past its planned start.</li>
 <li>If neither applies, there is no drift.</li>
 </ul>
-<p>You see the projected time wherever upcoming bouts appear: in the home page's <strong>Up next</strong> list, on the schedule, on match cards, on your watchlist, on the lobby screen, on the competition match list, and on court scoreboards. Every public screen shows the same time for a bout.</p>
-<p>The estimate refreshes every minute and as results arrive. It takes the time from the tournament server, not from your device's clock, and shows it in your device's time zone. A projected start is never earlier than now, never earlier than when the running bout is expected to end, and at least one match slot after the previous waiting bout. If a bout runs long, the next bout shows the current time (for example ~10:52 at 10:52), moving on minute by minute.</p>
+<p>You see the projected time wherever upcoming bouts appear:</p>
+<ul>
+<li>The home page's <strong>Up next</strong> list.</li>
+<li>The schedule.</li>
+<li>Match cards.</li>
+<li>Your watchlist.</li>
+<li>The lobby screen.</li>
+<li>The competition match list.</li>
+<li>Court scoreboards.</li>
+</ul>
+<p>Every public screen shows the same time for a bout.</p>
+<p>The estimate refreshes every minute and as results arrive. It takes the time from the tournament server, not from your device's clock, and shows it in your device's time zone. A projected start keeps to three limits:</p>
+<ul>
+<li>It is never earlier than now.</li>
+<li>It is never earlier than when the running bout is expected to end.</li>
+<li>It is at least one match slot after the previous waiting bout.</li>
+</ul>
+<p>If a bout runs long, the next bout shows the current time (for example ~10:52 at 10:52), moving on minute by minute.</p>
 <p>Keep a few limits in mind:</p>
 <ul>
 <li>It is an estimate, not a promise.</li>
@@ -2629,36 +2652,50 @@
 </ul>
 <h3 id="searching-by-competitor-number">Searching by competitor number</h3>
 <p>Once the draw for a competition has run, its competitors are numbered. The number starts with a short prefix that belongs to that competition, so "K12" and "M12" are two different people in two different draws. Swiss competitions are the exception and use no numbers at all.</p>
-<p>The same number identifies that competitor everywhere it appears: on their tag, on the pool or draw sheet, on the Names to Print cards, at the desk, and beside their name on screen in the viewer and on the venue's display boards. Type it the way it is printed, prefix included:</p>
+<p>The same number identifies that competitor everywhere it appears:</p>
 <ul>
-<li><strong>The prefix on its own</strong> brings up that whole draw. Type "K" and every K number is listed, along with anyone whose name or dojo happens to contain a "k". A prefix can carry digits of its own when the plain letter was already taken by another competition: "K02" is then a prefix like any other, so typing "K02" lists that whole draw and "K" lists both.</li>
+<li>On their tag.</li>
+<li>On the pool or draw sheet.</li>
+<li>On the Names to Print cards.</li>
+<li>At the desk.</li>
+<li>Beside their name on screen, in the viewer and on the venue's display boards.</li>
+</ul>
+<p>Type it the way it is printed, prefix included:</p>
+<ul>
+<li><strong>The prefix on its own</strong> brings up that whole draw. Type "K" and every K number is listed, along with anyone whose name or dojo happens to contain a "k". A prefix can carry digits of its own when the plain letter was already taken by another competition. "K02" is then a prefix like any other. Typing "K02" lists that whole draw, and "K" lists both.</li>
 <li><strong>The prefix and the digits</strong> finds that one competitor. "K12" finds K12, and not K120.</li>
 <li><strong>Digits on their own</strong> find nobody by number. "12" is not a competitor number, because it does not say which competition it belongs to. As with the prefix on its own, anyone whose name or dojo happens to contain "12" is still listed.</li>
 </ul>
 <p>Names and dojos still match on any part of what you type, so a surname fragment is enough for those. Only the number needs to be typed in full.</p>
-<p>Refer to <a href="#qr-codes-on-competitor-tags">QR codes on competitor tags</a>: if you have the tag in your hand, scanning it adds that competitor to your watchlist, with no typing at all.</p>
+<p>If you have the tag in your hand, scanning it adds that competitor to your watchlist, with no typing at all. Refer to <a href="#qr-codes-on-competitor-tags">QR codes on competitor tags</a>.</p>
 <p>If someone is entered in more than one competition, they have a separate number in each one, and the filter lists them once per competition. Searching either number finds them, and each result tells you which competition it belongs to.</p>
 <h3 id="when-the-draw-is-being-prepared">When the draw is being prepared</h3>
-<p>The organiser makes the draw and checks it before anyone else sees it. Until they publish it or start the competition, the competition reads <strong>Preparing draw</strong> on the home list. Its page shows only the Overview (and the Standings, for a Swiss competition, with nobody scored yet), with a <strong>Draw being prepared</strong> card that says when it starts, if a start time is set, and how many competitors or teams are entered. There are no pools, bracket, matches or competitor numbers to see yet, and the court displays show none of its matches.</p>
+<p>The organiser makes the draw and checks it before anyone else sees it. Until they publish it or start the competition, the competition reads <strong>Preparing draw</strong> on the home list. Its page shows only the Overview (and the Standings, for a Swiss competition, with nobody scored yet). The page also has a <strong>Draw being prepared</strong> card that says when it starts, if a start time is set, and how many competitors or teams are entered. There are no pools, bracket, matches or competitor numbers to see yet, and the court displays show none of its matches.</p>
 <p><img alt="A competition page on a phone while the draw is being prepared: the name, the start time and the number of competitors, with no pools or bracket." src="../../../screenshots/draw-preparing-public.png" /></p>
 <p>A watched competitor or dojo in that competition shows "Draw being prepared" beside the competition's name on your watchlist, alongside whatever their other competitions show.</p>
 <p>Once the draw is published, the page fills in by itself, with no reload: its <strong>Pools</strong>, <strong>League</strong> or <strong>Bracket</strong> tab appears, and its matches show on the schedule and the court displays. If the organiser hides the draw again, for example to correct it, the page goes back to <strong>Draw being prepared</strong> and any tab that was open returns to the Overview. What you read before that may change, so check the page again once the draw is back.</p>
 <h3 id="when-the-organiser-hides-names">When the organiser hides names</h3>
 <p>An organiser can choose to show competitor numbers instead of names on the public pages. In that competition every competitor reads as their number, such as K12, on the schedule, the standings, the bracket, the court displays and the live updates. Dojo names and team names stay visible, and the members of a team read as a label built from the team's number. The competitor-number search above is then the way to find someone: type the number, prefix included, as printed on their tag. A name typed into the search finds nobody in that competition, though a dojo still matches.</p>
-<p>If you hold a link from the organiser, open it to see names. A link on a competitor's tag shows that competitor's name, and a team's link shows the names of that team's members. A competition link, shown at the venue as a QR code, shows every name in the competition. Your phone keeps the link, so the names stay shown on that phone until the link stops working: the organiser sets when that happens, and a link that has stopped says so and offers the competition by numbers. Open the link on a phone you trust, because it shows names to whoever uses that phone. Some competitions give no link at all, and show numbers only.</p>
+<p>If you hold a link from the organiser, open it to see names:</p>
+<ul>
+<li>A link on a competitor's tag shows that competitor's name.</li>
+<li>A team's link shows the names of that team's members.</li>
+<li>A competition link, shown at the venue as a QR code, shows every name in the competition.</li>
+</ul>
+<p>Your phone keeps the link, so the names stay shown on that phone until the link stops working. The organiser sets when that happens. A link that has stopped says so and offers the competition by numbers. Open the link on a phone you trust, because it shows names to whoever uses that phone. Some competitions give no link at all, and show numbers only.</p>
 <p>Refer to <a href="../../organisers/hide-competitor-names/">Hide competitor names from the public</a> for the organiser's side.</p>
 <h3 id="share-your-watchlist">Share your watchlist</h3>
 <p>Your watchlist is kept on the device you built it on. It is not tied to an account, so it does not follow you to a second phone or survive clearing your browser data. To move it, or to hand it to someone else, use <strong>Share</strong> at the top of the watchlist card.</p>
 <p>The share sheet gives you a link, and a QR code when the list is short enough to fit in one. Anyone who opens the link gets those competitors <strong>added</strong> to their own watchlist. It never replaces what they are already watching, so a coach can send the same link to every parent without anyone losing their own list.</p>
-<p>Share the link on the day of the tournament. Competitors are identified by their number where they have one, and numbers come from the draw, so a link created before a draw is regenerated can point at a different competitor afterwards.</p>
-<p>On the home screen, the address bar carries your watchlist too, and it updates as you add or remove someone. A bookmark of the home screen, or its address copied into another browser, therefore works like a shared link: opening it adds those competitors. Because opening a link only ever adds, an older copy brings back anyone you have removed since. To send your list to someone else, use <strong>Share</strong> rather than the address bar: on the venue network the address bar can show the venue's local address, which works only on that network, while Share uses the tournament's public address when the organiser has set one.</p>
+<p>Share the link on the day of the tournament. Competitors are identified by their number where they have one, and numbers come from the draw. A link created before a draw is regenerated can therefore point at a different competitor afterwards.</p>
+<p>On the home screen, the address bar carries your watchlist too, and it updates as you add or remove someone. A bookmark of the home screen, or its address copied into another browser, therefore works like a shared link: opening it adds those competitors. Because opening a link only ever adds, an older copy brings back anyone you have removed since. To send your list to someone else, use <strong>Share</strong> rather than the address bar. On the venue network, the address bar can show the venue's local address, which works only on that network. Share uses the tournament's public address when the organiser has set one.</p>
 <h2 id="scoreboards-and-court-displays">Scoreboards and court displays</h2>
 <p>Each shiai-jo runs one digital scoreboard on a TV or projector: a court-scoped display with no password showing the score for the bout in progress. Referees, the two competitors, the scoring operator, and spectators at that court all read from the same screen.</p>
 <p>The app provides three display URLs:</p>
 <ul>
 <li><code>/display?court=A</code> shows a single court's current match, upcoming queue, and recent results.</li>
 <li><code>/display?court=all</code> shows every court at once, for a lobby or overview screen.</li>
-<li>Add <code>&amp;overlay=true</code> to a single-court URL (for example, <code>/display?court=A&amp;overlay=true</code>) for a transparent variant you key into a video stream as a browser source (for example, OBS or vMix), so online viewers see competitor names and the current score over the video.</li>
+<li>Add <code>&amp;overlay=true</code> to a single-court URL (for example, <code>/display?court=A&amp;overlay=true</code>) for a transparent variant. You key it into a video stream as a browser source (for example, OBS or vMix), so online viewers see competitor names and the current score over the video.</li>
 </ul>
 <p><img alt="Single-court scoreboard for shiai-jo A: the current pool's bouts with the running one highlighted, Shiro on the left and Aka in red on the right, and the next pool's bouts listed below." src="../../../screenshots/display-scoreboard.png" /></p>
 <h3 id="connection-status">Connection status</h3>
@@ -2687,7 +2724,7 @@
 <p>When the organiser sets the tournament public URL, each printed competitor tag includes a personal QR code. Scanning it opens the viewer and adds that competitor to your watchlist, so their next match and results appear on the home screen. The code is a shared watchlist link with one competitor in it: it adds to whatever you already watch and never removes anyone. If that competitor's competition is still loading when you scan, they are added as soon as it loads.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
-<p>If the competition hides names and gives a link per person, the code on the tag is that competitor's own link: scanning it follows the competitor and shows their name on your phone. A competition that hides names with no per-person link keeps the watchlist code on its tags. The code only works once the organiser has configured a public URL for the tournament. If scanning your tag does not open anything, ask the organiser for the tournament URL and add yourself to the watchlist by name or number instead.</p>
+<p>If the competition hides names and gives a link per person, the code on the tag is that competitor's own link. Scanning it follows the competitor and shows their name on your phone. A competition that hides names with no per-person link keeps the watchlist code on its tags. The code only works once the organiser has configured a public URL for the tournament. If scanning your tag does not open anything, ask the organiser for the tournament URL and add yourself to the watchlist by name or number instead.</p>
 </div>
 
 

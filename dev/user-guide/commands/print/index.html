@@ -2448,8 +2448,9 @@ the whole booklet, when it has nothing renderable:</p>
   competition on the day, use the live standings view in the tournament
   app instead.</li>
 <li>A competition with no draw yet and fewer than two places to print (no
-  expected number of participants and fewer than two registered), or
-  whose settings cannot form a draw for the places it would print. The
+  expected number of participants and fewer than two registered). The
+  same applies to a competition with no draw yet whose settings cannot form a draw for
+  the places it would print. The
   warning names the fix, for example setting its expected number of
   participants. A competition with no draw that can be sized prints as
   empty places instead, with no names, seeds or numbers.</li>
@@ -2535,7 +2536,11 @@ other competition still prints as usual. By default the command still exits succ
 </tr>
 </tbody>
 </table>
-<p>An output target is always required. For a single <code>--type</code>, provide exactly one of <code>--output</code> or <code>--output-dir</code>. <code>--type=all</code> requires <code>--output-dir</code> and rejects <code>--output</code>.</p>
+<p>An output target is always required:</p>
+<ul>
+<li>For a single <code>--type</code>, provide exactly one of <code>--output</code> or <code>--output-dir</code>.</li>
+<li><code>--type=all</code> requires <code>--output-dir</code> and rejects <code>--output</code>.</li>
+</ul>
 <h2 id="usage">Usage</h2>
 <p>Generate every PDF group from a folder of bracket workbooks:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>all<span class="w"> </span>--input<span class="o">=</span>./xlsx/<span class="w"> </span>--output-dir<span class="o">=</span>./pdfs
@@ -2554,7 +2559,12 @@ other competition still prints as usual. By default the command still exits succ
 <li><strong>Batch or scripted</strong> PDF generation.</li>
 </ul>
 <h2 id="libreoffice-requirement">LibreOffice requirement</h2>
-<p><code>print</code> renders through <strong>LibreOffice</strong> (<code>soffice</code>). Install it with your platform's package manager (ensuring <code>soffice</code> is on <code>PATH</code>), or set <code>$LIBREOFFICE_PATH</code> to the <code>soffice</code> binary. If LibreOffice is not found, the command exits with installation instructions. The published <a href="../../install/hosting/"><code>bracket-creator-mobile-pdf</code></a> image bundles it.</p>
+<p><code>print</code> renders through <strong>LibreOffice</strong> (<code>soffice</code>). Provide it in one of two ways:</p>
+<ul>
+<li>Install it with your platform's package manager, ensuring <code>soffice</code> is on <code>PATH</code>.</li>
+<li>Set <code>$LIBREOFFICE_PATH</code> to the <code>soffice</code> binary.</li>
+</ul>
+<p>If LibreOffice is not found, the command exits with installation instructions. The published <a href="../../install/hosting/"><code>bracket-creator-mobile-pdf</code></a> image bundles it.</p>
 
 
 

@@ -2640,7 +2640,7 @@
 <h1 id="backup-and-restore">Backup and restore</h1>
 <p>A backup is a zip archive of the whole tournament or of one competition. Restoring one puts that data back, after a mistake, a failed computer, or an accidental change, and a restore can itself be undone. Taking a backup does not interrupt running matches.</p>
 <h2 id="the-backup-routine">The backup routine</h2>
-<p>The app saves every change to disk as it happens, but a backup archive is a copy you can carry to another computer or return to after a wrong correction. Take one at these points:</p>
+<p>The app saves every change to disk as it happens. A backup archive is a copy you can carry to another computer or return to after a wrong correction. Take one at these points:</p>
 <ol>
 <li><strong>Before the event begins</strong>: take a full backup once your rosters, pools, and brackets are set up.</li>
 <li><strong>After each round completes</strong>: take a backup when pool play finishes, and after major knockout rounds.</li>
@@ -2648,20 +2648,33 @@
 </ol>
 <p>You can back up the entire tournament at once, or back up any single competition on its own.</p>
 <h2 id="which-version-can-restore-a-backup">Which version can restore a backup</h2>
-<p>A backup can be restored with the version of the app that made it or any later version, which brings the restored data up to date as it does a data folder after an upgrade. A backup that a later version made is refused, since an earlier version cannot read what a later one may have written. A build whose version has no place in the release order, such as one built from a source branch, restores only backups that carry exactly its version, and its own backups restore only on a build with that same version. A Docker image built with uncommitted changes restores as the version it was built from, so it restores that version's backups and earlier ones, but its own backups restore only on a build with exactly its version. A backup made with a version older than this app can bring up to date (before 2.3.0, for this version) is refused too. The same holds for daily copies and safety copies.</p>
-<h2 id="automatic-daily-copies">Automatic daily copies</h2>
-<p>While it runs, the server checks when it starts and then once an hour, and takes a backup of the entire tournament when the newest daily copy is at least 24 hours old, there is none yet, or this version of the app cannot restore it:</p>
+<p>A backup can be restored with the version of the app that made it or any later version. A later version brings the restored data up to date, as it does a data folder after an upgrade. Other backups and builds follow these rules:</p>
 <ul>
-<li>A daily copy is created only if something has changed since the newest daily copy. Backups you download and safety copies do not count, and a newest daily copy that this version cannot restore counts as none: after you go back to an earlier version, its first check takes a copy even when nothing has changed. A save that changes nothing, such as the same score sent twice, does not count as a change.</li>
+<li>A backup that a later version made is refused, since an earlier version cannot read what a later one may have written.</li>
+<li>Some builds have a version with no place in the release order, such as one built from a source branch. Such a build restores only backups that carry exactly its version. Its own backups restore only on a build with that same version.</li>
+<li>A Docker image built with uncommitted changes restores as the version it was built from. It restores that version's backups and earlier ones. Its own backups, however, restore only on a build with exactly its version.</li>
+<li>A backup made with a version older than this app can bring up to date (before 2.3.0, for this version) is refused too.</li>
+</ul>
+<p>The same holds for daily copies and safety copies.</p>
+<h2 id="automatic-daily-copies">Automatic daily copies</h2>
+<p>While it runs, the server checks when it starts and then once an hour. It takes a backup of the entire tournament in any of these cases:</p>
+<ul>
+<li>The newest daily copy is at least 24 hours old.</li>
+<li>There is no daily copy yet.</li>
+<li>This version of the app cannot restore the newest daily copy.</li>
+</ul>
+<p>These rules also apply:</p>
+<ul>
+<li>A daily copy is created only if something has changed since the newest daily copy. Backups you download and safety copies do not count. A newest daily copy that this version cannot restore counts as none. So after you go back to an earlier version, its first check takes a copy even when nothing has changed. A save that changes nothing, such as the same score sent twice, does not count as a change.</li>
 <li>A copy is also taken when the app is closed normally, if something changed since the newest daily copy, or this version cannot restore that copy. A crash, a pulled plug, or a shutdown that runs past its time limit takes none.</li>
 <li>The app takes no daily copy while the tournament has no competitions.</li>
 <li>Daily copies are saved inside the <code>backups/</code> folder within your tournament data directory, on the computer that runs the app (the server), not on the device whose browser you use.</li>
 <li>The app never deletes backup files automatically. Every copy remains on disk until you choose to delete it.</li>
 </ul>
 <h2 id="privacy-of-backup-files">Privacy of backup files</h2>
-<p>A backup archive does not contain the admin password, so a tournament restore keeps the admin password you already have. In file mode, a whole-tournament restore into a data folder that has no tournament or no admin password yet needs one: on the command line you pass <code>--password</code>.</p>
+<p>A backup archive does not contain the admin password, so a tournament restore keeps the admin password you already have. In file mode, a whole-tournament restore needs one when the data folder has no tournament or no admin password yet. On the command line, you pass <code>--password</code>.</p>
 <p>A backup file does contain every competitor's full name, dojo, match record, and tournament results. Keep your backup files private and do not share them on public channels.</p>
-<p>A competition that has links to reveal hidden names also carries, in its backup, the secret those links are worked out from. Anyone who holds the archive can work out the links and so read every name, even when the public pages show numbers, so keep the archive as private as the admin password. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
+<p>A competition that has links to reveal hidden names also carries, in its backup, the secret those links are worked out from. Anyone who holds the archive can work out the links and so read every name, even when the public pages show numbers. Keep the archive as private as the admin password. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
 <h2 id="how-to-create-a-backup">How to create a backup</h2>
 <ol>
 <li>In the admin console, click <strong>Backup and restore</strong> on the dashboard.</li>
@@ -2669,7 +2682,7 @@
 <li>To save a single competition, scroll to <strong>Back up individual competitions</strong> and click <strong>Back up</strong> next to that competition. Your browser downloads a zip file containing only that competition.</li>
 </ol>
 <p>The file is named after the tournament, then the competition ID for a single competition, then the time in UTC, for example <code>london-cup-mens-individual-20261104T031552Z.zip</code>. Downloading needs no second password. In self-run mode, every action on this page is for organisers only and needs the admin password.</p>
-<p>If a competition has a change that could not be written to disk, the backup is refused and says so: free disk space or fix the data folder's permissions, then take the backup again. If that does not clear it, refer to the same refusal under <a href="#when-a-restore-is-refused">When a restore is refused</a>.</p>
+<p>If a competition has a change that could not be written to disk, the backup is refused and says so. Free disk space or fix the data folder's permissions, then take the backup again. If that does not clear it, refer to the same refusal under <a href="#when-a-restore-is-refused">When a restore is refused</a>.</p>
 <h2 id="restoring-from-a-file">Restoring from a file</h2>
 <p>You can restore data from a file on your computer, or from one of the copies kept on the server machine:</p>
 <ol>
@@ -2679,7 +2692,7 @@
 <li>Click <strong>Restore</strong>. To leave the plan without restoring anything, click <strong>Cancel</strong> beside it.</li>
 <li>The app checks your choices once more, so a name that is already used is shown on its competition before you are asked for the password. The confirmation dialog then sums up what the restore will do, for example <code>This restore replaces 5 competitions, adds 1 copy and leaves out 1 competition. 42 recorded results will be lost or changed.</code> Enter the admin password to proceed.</li>
 </ol>
-<p>An uploaded file can be at most 64 MB. A downloaded file larger than that restores from the command line; a daily or safety copy of any size restores from <strong>Copies kept on this computer</strong>.</p>
+<p>An uploaded file can be at most 64 MB. A downloaded file larger than that restores from the command line. A daily or safety copy of any size restores from <strong>Copies kept on this computer</strong>.</p>
 <p><img alt="Previewing a tournament restore plan with choices for existing and missing competitions" src="../../../screenshots/backup-restore-plan.png" /></p>
 <h3 id="restoring-one-competition-from-a-tournament-backup">Restoring one competition from a tournament backup</h3>
 <p>If you have a whole-tournament backup file but only want to restore one competition from it, you do not need to restore everything else.</p>
@@ -2687,7 +2700,7 @@
 <h3 id="the-choices-you-must-make">The choices you must make</h3>
 <p>When restoring, the plan presents you with decisions depending on what is currently in your data folder:</p>
 <ul>
-<li><strong>For a competition that already exists in the folder</strong>: the plan lists it under its name in the backup. If you renamed it after the backup was made, a line below gives the name it has now: <strong>Replace it</strong> brings back the backup's name, and <strong>Keep the one I have</strong> keeps the new one. The command line shows the same, for example <code>("Men up to 2D", called "Men Kyu to 2D" now)</code>.<ul>
+<li><strong>For a competition that already exists in the folder</strong>: the plan lists it under its name in the backup. If you renamed it after the backup was made, a line below gives the name it has now. <strong>Replace it</strong> brings back the backup's name, and <strong>Keep the one I have</strong> keeps the new one. The command line shows the same, for example <code>("Men up to 2D", called "Men Kyu to 2D" now)</code>.<ul>
 <li><strong>Replace it</strong>: overwrites the current competition with the one from the backup.</li>
 <li><strong>Restore as a copy named:</strong> keeps your current competition intact and restores the backup copy under a new name. You must type a name for the new copy in the box.</li>
 <li><strong>Keep the one I have (don't restore it)</strong>: leaves your current competition exactly as it is, and the backup's version of it is not restored. Offered when restoring a whole tournament.</li>
@@ -2700,9 +2713,9 @@
 </ul>
 </li>
 </ul>
-<p>When you restore <strong>Only</strong> one competition, or a competition backup, there is no choice to keep your current competition or to leave the competition out: that would restore nothing, so click <strong>Cancel</strong> under the plan instead. A competition you keep, or do not add, keeps its own name and number prefix, so the plan's name and prefix checks treat it as staying in place.</p>
-<p>Nothing is preselected. <strong>Replace all existing</strong> answers <strong>Replace it</strong> for every competition that already exists; you can still change any of them. Until you make a choice for every competition that requires one, the button stays disabled and names the next open choice, for example <code>Choose what to do with "Mens Individual"</code> or <code>Enter name for copy of "Mens Individual"</code>. Tapping it takes you to that choice.</p>
-<p>As you choose and type, the app checks your choices against the data folder. A name for a copy that is already used shows <strong>That name is already used.</strong> under its box, and the button reads, for example, <code>Pick another name for the copy of "Mens Individual"</code>. A competition from the backup whose name another competition staying in place already has shows <strong>Another competition already has this name.</strong>, and the button names it until you choose something else for it, such as a copy with a new name.</p>
+<p>When you restore <strong>Only</strong> one competition, or a competition backup, there is no choice to keep your current competition or to leave the competition out. That would restore nothing, so click <strong>Cancel</strong> under the plan instead. A competition you keep, or do not add, keeps its own name and number prefix. The plan's name and prefix checks treat it as staying in place.</p>
+<p>Nothing is preselected. <strong>Replace all existing</strong> answers <strong>Replace it</strong> for every competition that already exists. You can still change any of them. Until you make a choice for every competition that requires one, the button stays disabled and names the next open choice, for example <code>Choose what to do with "Mens Individual"</code> or <code>Enter name for copy of "Mens Individual"</code>. Tapping it takes you to that choice.</p>
+<p>As you choose and type, the app checks your choices against the data folder. A name for a copy that is already used shows <strong>That name is already used.</strong> under its box. The button then reads, for example, <code>Pick another name for the copy of "Mens Individual"</code>. If a competition from the backup has the name of another competition that stays in place, it shows <strong>Another competition already has this name.</strong> The button then names it until you choose something else for it, such as a copy with a new name.</p>
 <h3 id="what-is-restored-and-what-is-not">What is restored and what is not</h3>
 <p>When you restore a backup:</p>
 <ul>
@@ -2714,31 +2727,31 @@
 <li>If the restored tournament no longer holds that match (for example, if the competition was removed or was not yet drawn in the backup), the late change is refused.</li>
 </ul>
 </li>
-<li><strong>Tournament mode change warning</strong>: If a tournament restore changes the operating mode (for example, from officiated mode to self-run mode), the plan displays a warning because the mode changes what the public page can do, such as whether anyone can enter scores.</li>
-<li><strong>Hidden names in a self-run tournament</strong>: Only an officiated tournament may hide competitor names. A competition restored into a self-run tournament with its names hidden is restored like any other, with no warning, and its public pages show the names, because the competitors score their own matches there. The competition keeps its option, which applies again if you restore that competition into an officiated tournament.</li>
-<li><strong>Reveal links after a restore</strong>: A restore keeps the links that <a href="../hide-competitor-names/">reveal hidden names</a> as the backup held them. A competition you restore in place (a plain restore, or <strong>Replace it</strong>) comes back with its own secret, so a link or tag you printed before the backup still works, as long as the backup was made after the competition's links were first switched on; a backup made before that holds no secret, and the competition's earlier links stop working. The expiry time, <strong>Links stop working at</strong>, comes back with the competition too. A competition restored <strong>as a copy</strong> gets new links of its own: the original's printed links never reveal the copy's names, and the copy's links, once shown in its <strong>Settings</strong> or printed on its tags, are different from the original's. After a restore that changes a competition's links, print the tags and the competition QR code again.</li>
+<li><strong>Tournament mode change warning</strong>: If a tournament restore changes the operating mode (for example, from officiated mode to self-run mode), the plan displays a warning. The mode changes what the public page can do, such as whether anyone can enter scores.</li>
+<li><strong>Hidden names in a self-run tournament</strong>: Only an officiated tournament may hide competitor names. A competition restored into a self-run tournament with its names hidden is restored like any other, with no warning. Its public pages show the names, because the competitors score their own matches there. The competition keeps its option, which applies again if you restore that competition into an officiated tournament.</li>
+<li><strong>Reveal links after a restore</strong>: A restore keeps the links that <a href="../hide-competitor-names/">reveal hidden names</a> as the backup held them. A competition you restore in place (a plain restore, or <strong>Replace it</strong>) comes back with its own secret. A link or tag you printed before the backup then still works, as long as the backup was made after the competition's links were first switched on. A backup made before that holds no secret, and the competition's earlier links stop working. The expiry time, <strong>Links stop working at</strong>, comes back with the competition too. A competition restored <strong>as a copy</strong> gets new links of its own. The original's printed links never reveal the copy's names. The copy's links, once shown in its <strong>Settings</strong> or printed on its tags, are different from the original's. After a restore that changes a competition's links, print the tags and the competition QR code again.</li>
 <li><strong>Missing shiaijo warning</strong>: If a competition, restored or staying in place, uses a shiaijo that the restored tournament settings do not have, the plan warns you. Its matches there cannot be called until you add the shiaijo back in the tournament settings or move those matches to another shiaijo.</li>
-<li><strong>Matches that were running in the backup</strong>: A match the backup holds as running comes back in the queue with its score, as if you had sent it back to the queue, and the plan lists how many for each competition before you choose. Start it again from the court when its shiaijo is free. If the app cannot finish this step, or the number prefix check (refer to <strong>Number prefix collisions</strong>), the restore card says so: restart the app and it finishes them as it starts.</li>
+<li><strong>Matches that were running in the backup</strong>: A match the backup holds as running comes back in the queue with its score, as if you had sent it back to the queue. The plan lists how many for each competition before you choose. Start it again from the court when its shiaijo is free. If the app cannot finish this step, or the number prefix check (refer to <strong>Number prefix collisions</strong>), the restore card says so. Restart the app and it finishes them as it starts.</li>
 <li><strong>Number prefix collisions</strong>: If a restored competition uses a competitor number prefix that a competition staying in place, or another competition in the same restore, already uses, the app assigns a new prefix automatically. A warning tells you to reprint tags for that competition.</li>
-<li><strong>Running matches</strong>: If a competition you could replace or remove has matches in progress on court, the plan warns you before you choose, and names the choice that would replace or remove them. The page lets the restore go ahead, and the restore replaces those matches with the backup's version. On the command line, the same restore is refused unless you pass <code>--allow-running</code>.</li>
+<li><strong>Running matches</strong>: If a competition you could replace or remove has matches in progress on court, the plan warns you before you choose. It names the choice that would replace or remove them. The page lets the restore go ahead, and the restore replaces those matches with the backup's version. On the command line, the same restore is refused unless you pass <code>--allow-running</code>.</li>
 <li><strong>Do not upload images during a restore</strong>: Do not upload tournament logos or sponsor images while a restore is running. Branding and sponsor folders are swapped as part of the restore process, so an upload in progress could fail or be overwritten.</li>
 </ul>
 <h3 id="when-a-restore-is-refused">When a restore is refused</h3>
 <p>A refused restore changes nothing. The page tells you why, and the common reasons are:</p>
 <ul>
-<li><strong>That name is already used</strong>: the name you typed for a copy is taken. The plan normally shows this before you are asked for the password; the restore still refuses it if another competition took the name in the meantime. Pick another name.</li>
+<li><strong>That name is already used</strong>: the name you typed for a copy is taken. The plan normally shows this before you are asked for the password. The restore still refuses it if another competition took the name in the meantime. Pick another name.</li>
 <li><strong>Another competition already has that name</strong>: a competition from the backup has the same name as one that stays in place. The plan shows this on the competition before you are asked for the password, and the restore refuses it if it still holds. Rename one of them, restore it as a copy with a new name, or keep the one you have.</li>
 <li><strong>Matches are running</strong>: after the plan was made, a match started in a competition the restore replaces or removes. The plan is checked again; click <strong>Restore</strong> again to go ahead.</li>
 <li><strong>The competitions changed since the restore was checked</strong>: someone added or removed a competition after the plan was made. Check the plan again, then restore.</li>
 <li><strong>A competition folder in the app has no settings file</strong>: that competition cannot be copied before the restore replaces or removes it. Keep it, or restore the backup's competition as a copy.</li>
-<li><strong>A competition has a change that could not be written to disk</strong>: free disk space or fix the data folder's permissions, then try again. The restore writes that change first, so it goes ahead once the disk accepts writes; restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app: restore that folder, or check the server log, which names the change's log file. <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains what to do with it.</li>
+<li><strong>A competition has a change that could not be written to disk</strong>: free disk space or fix the data folder's permissions, then try again. The restore writes that change first, so it goes ahead once the disk accepts writes; restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or check the server log, which names the change's log file. <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains what to do with it.</li>
 <li><strong>The backup file could not be read from the upload</strong>: the upload failed. Choose the file again.</li>
 <li><strong>The backup file is over 64 MB</strong>: the page cannot take an upload that large. Restore it from the command line, or, for a daily or safety copy, from <strong>Copies kept on this computer</strong>.</li>
 <li><strong>A file in the backup cannot be read</strong>: the backup is damaged. Try another copy.</li>
 <li><strong>That backup is not there any more</strong>: the kept copy was deleted, for example from another browser tab. Reload the list.</li>
 <li><strong>Wrong password. Nothing was restored.</strong>: the password typed in the confirmation dialog was wrong. Type it again.</li>
 <li><strong>This file is not a backup this app can restore</strong>: the file is damaged, was changed after it was made, is not a backup archive, or was made by a newer version of the app that stores backups differently.</li>
-<li><strong>This backup was made with version ... and this app is version ...</strong> (or <strong>This backup does not say which version made it</strong>): a later version of the app made the backup, or a build this version cannot be compared with (the message then adds <strong>These two versions cannot be compared</strong>), as <a href="#which-version-can-restore-a-backup">Which version can restore a backup</a> explains. The plan says so before anything changes. Restore it with the version that made it or a later one.</li>
+<li><strong>This backup was made with version ... and this app is version ...</strong> (or <strong>This backup does not say which version made it</strong>): a later version of the app made the backup, or a build this version cannot be compared with. In that second case the message adds <strong>These two versions cannot be compared</strong>. <a href="#which-version-can-restore-a-backup">Which version can restore a backup</a> explains the rule. The plan says so before anything changes. Restore it with the version that made it or a later one.</li>
 <li><strong>This app can bring a backup up to date only from version ... on</strong>: the backup is older than the oldest version this app can upgrade from. Restore it with a version between the two, then take a new backup there.</li>
 </ul>
 <p>If the page says <strong>The restore could not be completed</strong>, something failed partway through. Restart the app: it finishes a restore that was under way as it starts.</p>
@@ -2746,7 +2759,7 @@
 <p>Before a restore changes anything, the app takes a safety copy of the data that is about to change. This safety copy is saved in the <code>backups/</code> folder with a filename that contains <code>before-restore</code>, for example <code>20261104T031552Z-before-restore-tournament.zip</code>.</p>
 <p>When the restore completes, the page displays a confirmation card with an <strong>Undo this restore</strong> button:</p>
 <p><img alt="Restore completed card showing safety copy name, prefix reprint warning, and Undo button" src="../../../screenshots/backup-restore-done.png" /></p>
-<p>Clicking <strong>Undo this restore</strong> shows the undo's plan, with a line on each competition saying what the undo does with it, and prompts for the admin password. The dialog sums up the undo, and confirming it puts back the data from the safety copy:</p>
+<p>Clicking <strong>Undo this restore</strong> shows the undo's plan, with a line on each competition saying what the undo does with it. It then prompts for the admin password. The dialog sums up the undo, and confirming it puts back the data from the safety copy:</p>
 <ul>
 <li>Competitions that were replaced return to their pre-restore state.</li>
 <li>Competitions that were removed are brought back.</li>
@@ -2763,7 +2776,7 @@
 <li><strong>Daily</strong>: automatic copies, taken once a day when the data changed, and when the app is closed normally after a change.</li>
 <li><strong>Before restore</strong>: safety copies taken immediately before a restore operation.</li>
 </ul>
-<p>A copy this version cannot restore, such as one a later version made, stays listed, but restoring it is refused, as <a href="#which-version-can-restore-a-backup">Which version can restore a backup</a> explains.</p>
+<p>A copy this version cannot restore, such as one a later version made, stays listed. Restoring it is refused, as <a href="#which-version-can-restore-a-backup">Which version can restore a backup</a> explains.</p>
 <p>A file you copy into <code>backups/</code> yourself, such as a downloaded backup, is not listed: the list shows only files with the app's own names. Restore such a file with <strong>Restore from a file</strong>.</p>
 <p>Each copy shows its kind and the local time it was taken first, then its file name and size, and provides three actions:</p>
 <ul>
@@ -2772,8 +2785,12 @@
 <li><strong>Delete</strong>: prompts for the admin password and permanently removes the backup file from the server disk.</li>
 </ul>
 <h2 id="using-the-command-line-when-the-server-is-stopped">Using the command line when the server is stopped</h2>
-<p>If the app will not start, or you need to restore data onto a new computer before starting the app there, use the command line.</p>
-<p>Always stop the <code>mobile-app</code> server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk and cannot coordinate with a running server. If a competition has a change that could not be written to disk, the command refuses: free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app: restore that folder, or set aside the change's log file by renaming it so its name no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains. The lines the command prints above the refusal name that file.</p>
+<p>Use the command line in either of these cases:</p>
+<ul>
+<li>The app will not start.</li>
+<li>You need to restore data onto a new computer before starting the app there.</li>
+</ul>
+<p>Always stop the <code>mobile-app</code> server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk and cannot coordinate with a running server. If a competition has a change that could not be written to disk, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the change's log file by renaming it so its name no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains. The lines the command prints above the refusal name that file.</p>
 <h3 id="command-line-backup">Command-line backup</h3>
 <p>To back up an entire tournament folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bracket-creator<span class="w"> </span>mobile-app<span class="w"> </span>backup<span class="w"> </span>--folder<span class="w"> </span>./tournament-data<span class="w"> </span>--out<span class="w"> </span>./backup-2026.zip
@@ -2789,9 +2806,15 @@
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span>--copy<span class="w"> </span>juniors-individual<span class="o">=</span><span class="s2">"Juniors Individual (Copy)"</span><span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span>--keep<span class="w"> </span>open-championship
 </code></pre></div>
-<p>In a whole-tournament restore, <code>--keep ID</code> leaves the folder as it is for that competition: one you already have is not replaced, and one only the backup holds is not added (without the flag, a competition only the backup holds is added). The command prints <code>Kept:</code> and <code>Left out:</code> lines for them. With <code>--only</code>, <code>--keep</code> is not a choice.</p>
-<p>Add <code>--only ID</code> to restore one competition from a tournament archive, <code>--remove ID</code> to remove a competition that the backup does not hold, and <code>--undo</code> with a <code>before-restore</code> file to undo a restore. The <a href="../../commands/mobile-app/#mobile-app-restore">mobile-app command reference</a> lists every flag.</p>
-<p>Into a folder with no tournament yet, only a whole-tournament archive can be restored, and you must pass <code>--password</code> to set the admin password, unless you pass <code>--lock-password</code> because you will start the server in locked mode.</p>
+<p>In a whole-tournament restore, <code>--keep ID</code> leaves the folder as it is for that competition. One you already have is not replaced, and one only the backup holds is not added. Without the flag, a competition only the backup holds is added. The command prints <code>Kept:</code> and <code>Left out:</code> lines for them. With <code>--only</code>, <code>--keep</code> is not a choice.</p>
+<p>Three more flags change what a restore does:</p>
+<ul>
+<li>Add <code>--only ID</code> to restore one competition from a tournament archive.</li>
+<li>Add <code>--remove ID</code> to remove a competition that the backup does not hold.</li>
+<li>Add <code>--undo</code> with a <code>before-restore</code> file to undo a restore.</li>
+</ul>
+<p>The <a href="../../commands/mobile-app/#mobile-app-restore">mobile-app command reference</a> lists every flag.</p>
+<p>Into a folder with no tournament yet, only a whole-tournament archive can be restored. You must also pass <code>--password</code> to set the admin password, unless you pass <code>--lock-password</code> because you will start the server in locked mode.</p>
 <p>If you run <code>mobile-app restore</code> without specifying decisions for competitions that require them, the command does not make any changes. Instead, it prints the required choices so you can re-run with the appropriate <code>--replace</code>, <code>--copy</code>, <code>--keep</code>, or <code>--remove</code> flags, for example <code>mens-individual ("Mens Individual"): choose replace, copy or keep</code>.</p>
 
 

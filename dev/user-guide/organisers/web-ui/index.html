@@ -2374,7 +2374,7 @@
 <h1 id="legacy-web-ui">Legacy Web UI</h1>
 <div class="admonition note">
 <p class="admonition-title">Legacy</p>
-<p>The Legacy Web UI is kept for compatibility. For a new tournament, use the <a href="../../start-here/first-tournament/">tournament app</a>: its <strong>Download blank template (.xlsx)</strong> gives the same Excel bracket for the draw you generated (empty places before the draw), and <strong>Export PDFs</strong> prints it. Refer to <a href="../run-tournament/#export-and-print">Export and print</a>.</p>
+<p>The Legacy Web UI is kept for compatibility. For a new tournament, use the <a href="../../start-here/first-tournament/">tournament app</a>. Its <strong>Download blank template (.xlsx)</strong> gives the same Excel bracket for the draw you generated (empty places before the draw), and <strong>Export PDFs</strong> prints it. Refer to <a href="../run-tournament/#export-and-print">Export and print</a>.</p>
 </div>
 <p>The Legacy Web UI is a standalone one-shot bracket generator. It turns a roster into a print-ready Excel bracket from your browser, with no CSV editing.</p>
 <p>You run one command to start the local server, then do everything else in the browser. Start it with the <a href="../../commands/serve/"><code>serve</code> command</a>:</p>
@@ -2386,7 +2386,12 @@
 <p>Both formats build a knockout bracket, so the number of courts must be 1, 2, 4, 8 or 16. The bracket is split into one block per shiai-jo, and those blocks merge in pairs, so the count must halve cleanly all the way down. The app refuses any other count and lists the counts to use instead. Refer to <a href="../../commands/create-pools/#shiai-jo-count">Shiai-jo count</a>.</p>
 <p><img alt="Web UI main screen" src="../../../screenshots/webui-main.png" /></p>
 <h2 id="participant-list">Participant list</h2>
-<p>After you upload a CSV, the participant list appears for review before you generate the bracket. A banner under the list reads <strong>Participant list format looks good</strong> and gives the number of participants read. If the list has problems, the banner reads <strong>Participant list needs attention</strong> and lists them. Seeding and creating the tournament both refuse until you fix the rows it names. Warnings alone give <strong>Participant list looks usable, with a few caveats</strong>, and you can carry on.</p>
+<p>After you upload a CSV, the participant list appears for review before you generate the bracket. A banner under the list says how the list reads:</p>
+<ul>
+<li><strong>Participant list format looks good</strong> gives the number of participants read.</li>
+<li><strong>Participant list needs attention</strong> means the list has problems, and the banner lists them. Seeding and creating the tournament both refuse until you fix the rows it names.</li>
+<li><strong>Participant list looks usable, with a few caveats</strong> means there are warnings alone, and you can carry on.</li>
+</ul>
 <p><img alt="Participant list" src="../../../screenshots/webui-player-list.png" /></p>
 <h2 id="seeding">Seeding</h2>
 <p>Click <strong>Seed Participants</strong> to open the seeding modal. Type a seed number into each participant's rank field. Seeds control which competitors are kept apart in the early rounds.</p>

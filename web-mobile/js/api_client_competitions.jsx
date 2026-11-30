@@ -114,8 +114,10 @@ export const competitionsApi = {
         if (!res.ok) {
             throw readFailure(res.status, data.error || `Failed to fetch court matches (Status ${res.status})`);
         }
-        const comps = Array.isArray(data.competitions) ? data.competitions : [];
-        return noteReadSeq(comps.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
+        // _fetchJson reads an unreadable body as {}: never hand that on as a
+        // court with no matches, which would empty the console's feed.
+        if (!Array.isArray(data.competitions)) throw new Error('Failed to fetch court matches (unreadable answer)');
+        return noteReadSeq(data.competitions.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
     },
     async fetchCompetitionDetails(id) {
         const res = await fetch(`/api/viewer/competitions/${id}`, { headers: readHeaders() });

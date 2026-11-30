@@ -29,4 +29,18 @@ describe('the court feed read', () => {
     const comps = await API.fetchCourtMatches('A');
     expect(comps.map((c) => c.id)).toEqual(['c1']);
   });
+
+  it('reads an empty court as no competitions', async () => {
+    global.fetch = vi.fn(() => Promise.resolve({
+      ok: true, status: 200, json: () => Promise.resolve({ court: 'A', competitions: [] }),
+    }));
+    expect(await API.fetchCourtMatches('A')).toEqual([]);
+  });
+
+  it('throws on an unreadable 200 body instead of reading it as an empty court', async () => {
+    global.fetch = vi.fn(() => Promise.resolve({
+      ok: true, status: 200, json: () => Promise.reject(new SyntaxError('bad json')),
+    }));
+    await expect(API.fetchCourtMatches('A')).rejects.toThrow(/unreadable answer/);
+  });
 });

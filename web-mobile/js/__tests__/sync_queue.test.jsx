@@ -93,8 +93,9 @@ async function flushMicrotasks() {
     // the one 2xx that means the write did NOT land). A fixed three turns used
     // to be exactly enough, so adding one await anywhere in the loop made
     // unrelated tests report a drained queue as still offline. Matches the
-    // helper in clock_offset.test.jsx.
-    for (let i = 0; i < 12; i++) await Promise.resolve();
+    // helper in clock_offset.test.jsx. bc-cdrn's turn wrapper (a court chain
+    // and a single base share one) added two turns.
+    for (let i = 0; i < 20; i++) await Promise.resolve();
 }
 
 /** Advance timers by the given ms, then flush microtasks. */

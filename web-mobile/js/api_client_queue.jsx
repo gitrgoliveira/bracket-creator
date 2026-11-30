@@ -132,6 +132,12 @@ export function _revKey(compID, matchID) { return `${compID}:${matchID}`; }
  *                     tab still holds one (court_control.jsx courtReleasable).
  *                     A write that takes a queued one's place keeps its own
  *                     stamp, never the replaced one's (_placeWrite).
+ *   waited          : SESSION-LOCAL, never persisted (bc-cdrn R0): the outbox
+ *                     left this entry unsent once (a turn of its base ended
+ *                     without it, or it was queued while its base was out), so
+ *                     it may go in a court chain (api_client_flush.jsx
+ *                     _buildChain). A rehydrated entry is `held`, which counts
+ *                     the same.
  *
  * Running score descriptors set terminal=false and do not use method/url
  * (they are always PUT to the score endpoint: _flushQueue hard-codes that
@@ -388,7 +394,7 @@ export function _persistQueue() {
         // reload or another tab never replays a confirmation nobody gave.
         const entries = [...merged.entries()].map(
             ([k, d]) => [k, {
-                ...d, perfAtEnqueue: undefined,
+                ...d, perfAtEnqueue: undefined, waited: undefined,
                 ...(d.payload && d.payload.forceDownstreamReopen ? { payload: late._withoutDownstreamConfirmation(d.payload) } : {}),
             }]
         );

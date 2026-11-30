@@ -27,7 +27,7 @@ import {
 } from './api_client_taps.jsx';
 import { COURT_NOT_HELD, courtNotHeldAnswer, courtNotHeldError } from './write_result.jsx';
 import { _whereOf, _recomputeSyncStatus } from './api_client_status.jsx';
-import { _resetFlushBackoff, _flushQueue, _flushAdoptedSoon } from './api_client_flush.jsx';
+import { _resetFlushBackoff, _flushQueue, _flushAdoptedSoon, _baseIsOut } from './api_client_flush.jsx';
 import { _followMintedMembers } from './api_client_members.jsx';
 import { _inFlight, _minted, store, provide, late } from './api_client_store.jsx';
 import { consoleWriteRefusal, courtOfControlStamp } from './court_control.jsx';
@@ -85,7 +85,7 @@ function _tagWrite(payload, base, seen) {
 // _outboxWrite: the ONE way a rule-bound door hands a write over. Builds the
 // descriptor synchronously, tags it (writeId, basis, session), stamps its
 // place in the match's order, enqueues it durably and kicks the flush.
-export function _outboxWrite({ kind, compID, matchID, method, url, payload, password, seen, onRefusal, terminal = true, after, base: ownBase, holds, was, label }) {
+export function _outboxWrite({ kind, compID, matchID, method, url, payload, password, seen, onRefusal, terminal = true, after, base: ownBase, holds, was, label, kachinuki }) {
     // `base`: the queue base when it is not the match's own (a team's starting
     // lineup, `lineup:…`).
     const base = ownBase || _revKey(compID, matchID);
@@ -110,6 +110,10 @@ export function _outboxWrite({ kind, compID, matchID, method, url, payload, pass
     // `label`: where the write is, named by the door when no match or team
     // names it (a check-in, a court call, a document; _whereOf). Persisted.
     if (typeof label === 'string' && label) descriptor.label = label;
+    // `kachinuki`: a write of a kachinuki encounter (the caller's match or
+    // competition says so). Persisted, never sent: a court chain never
+    // carries one (api_client_flush.jsx _chainable).
+    if (kachinuki) descriptor.kachinuki = true;
     const stamped = Number(payload.modifiedAt);
     if (Number.isFinite(stamped) && stamped > 0) payload.modifiedAt = _afterOwnStamp(base, stamped);
     else descriptor.sortStamp = _afterOwnStamp(base, _serverNowMs());
@@ -311,6 +315,11 @@ function _courtControlProblem(descriptor) {
     return typeof descriptor.courtControlCourt !== 'string' || descriptor.courtControlCourt === '';
 }
 
+// _kachinukiComps: the competitions this page has seen a kachinuki write of
+// (bc-cdrn R2: no entry of a kachinuki encounter goes in a court chain).
+const _kachinukiComps = new Set();
+const _KACHINUKI_MARKED_KINDS = new Set(['score', 'decision', 'evt']);
+
 // Shared post-enqueue tail for every queue path: place the write in its
 // match's list (_placeWrite: coalesced into the last running score write, or
 // an entry of its own), persist, republish sync status, reset the backoff
@@ -361,6 +370,14 @@ export function _commitEnqueue(base, descriptor, beforeFlush, { nextTick = false
     // An add's id is known to the owner before the add is stored, so a tab
     // that takes the add up already finds it queued.
     if (mintedAddId(descriptor)) _minted.minted(descriptor);
+    // bc-cdrn R0: queued while its base is out, or in the place of a write
+    // that waited, it waits too: it may go in a court chain (api_client_flush.jsx).
+    const placedOver = _writeQueue.get(key);
+    if (_baseIsOut(base) || (placedOver && placedOver.waited)) descriptor.waited = true;
+    // A competition seen as kachinuki marks every later score, decision and
+    // tap of it, whichever caller made it (one whose match says nothing).
+    if (descriptor.kachinuki) _kachinukiComps.add(descriptor.compID);
+    else if (_KACHINUKI_MARKED_KINDS.has(descriptor.kind) && _kachinukiComps.has(descriptor.compID)) descriptor.kachinuki = true;
     _queueSet(key, descriptor);
     // Read BEFORE the flush is kicked: the flush's synchronous part can
     // persist again, and it is THIS write's persist the answer reports.

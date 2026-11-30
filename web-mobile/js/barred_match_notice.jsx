@@ -102,6 +102,7 @@ export function BarredMatchNotice({ match, password, onDone, unsaved = false, on
         // bc-sseq FR8: from the court console that runs the match's shiaijo,
         // the decision carries its court control (recordDecision).
         court: match.court,
+        teamMatchType: match.teamMatchType,
         onRefusal: (e) => {
           if (!mountedRef.current) return false;
           setLanded(false);

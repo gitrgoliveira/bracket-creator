@@ -200,6 +200,8 @@ export const outboxApi = {
             method: 'POST', url: `/api/competitions/${compID}/matches/${matchID}/score-events`,
             enqueuedAt: Date.now(),
             ...(seen > 0 ? { seenModifiedAt: seen } : {}),
+            // A tap of a kachinuki encounter never goes in a court chain (bc-cdrn).
+            ...(match && match.teamMatchType === 'kachinuki' ? { kachinuki: true } : {}),
         };
         // Through the one enqueue (_commitEnqueue), the flush kicked in a
         // microtask so the taps of one tick go in one batch.

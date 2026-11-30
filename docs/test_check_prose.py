@@ -238,6 +238,151 @@ class MarkdownUnchangedTest(unittest.TestCase):
         self.assertEqual(check_prose.check_markdown("```\nthe mat\n```\n"), [])
 
 
+def words(n: int) -> str:
+    """A sentence of exactly n words."""
+    return " ".join(["Word"] + ["word"] * (n - 1)) + "."
+
+
+class SentenceLengthTest(unittest.TestCase):
+    def rules(self, text):
+        return rules_by_line(check_prose.check_markdown(text))
+
+    def test_a_sentence_over_the_limit_is_refused_at_its_first_line(self):
+        self.assertEqual(self.rules(f"{words(40)}\n\n{words(41)}\n"), [(3, "long-sentence")])
+
+    def test_a_sentence_wrapped_over_lines_is_one_sentence(self):
+        wrapped = words(41).replace(" word", "\nword", 1)
+        self.assertEqual(self.rules(wrapped), [(1, "long-sentence")])
+
+    def test_list_items_headings_and_tables_end_a_sentence(self):
+        half = words(30)[:-1]
+        text = f"- {half}\n- {half}.\n\n## {half}\n{half}.\n\n{half}\n| {half} |\n{half}.\n"
+        self.assertEqual(self.rules(text), [])
+
+    def test_code_quotations_and_link_targets_are_one_word_or_none(self):
+        quoted = '"' + " ".join(["q"] * 20) + '"'
+        text = words(35)[:-1] + f" `a b c d e f` {quoted} [a link](https://example.com/a/b/c).\n"
+        self.assertEqual(self.rules(text), [])
+
+    def test_a_quotation_that_ends_a_sentence_ends_it(self):
+        text = words(30)[:-1] + ' reads "Reset the password." ' + words(30)
+        self.assertEqual(self.rules(text), [])
+
+    def test_a_colon_ends_a_sentence_but_not_inside_a_word(self):
+        text = words(30)[:-1] + ": " + words(30).lower()
+        self.assertEqual(self.rules(text), [])
+        text = words(30)[:-1] + " at 10:30 on https://example.com " + words(11).lower()
+        self.assertEqual(self.rules(text), [(1, "long-sentence")])
+
+    def test_an_abbreviation_does_not_end_a_sentence(self):
+        text = words(20)[:-1] + " e.g. " + words(21).lower()
+        self.assertEqual(self.rules(text), [(1, "long-sentence")])
+
+    def test_fenced_code_is_not_a_sentence(self):
+        self.assertEqual(self.rules(f"```\n{words(60)}\n```\n"), [])
+
+    def test_an_exception_with_a_reason_lets_the_sentence_stand(self):
+        long = words(41).replace(" word", "\nword", 1)
+        self.assertEqual(self.rules(f"{long} <!-- long-sentence: quoted from the FIK rules -->\n"), [])
+
+    def test_an_exception_needs_a_reason(self):
+        self.assertEqual(self.rules(f"{words(41)} <!-- long-sentence: -->\n"), [(1, "long-sentence-exception")])
+
+    def test_an_exception_with_no_long_sentence_is_refused(self):
+        text = f"{words(10)} <!-- long-sentence: stale -->\n"
+        self.assertEqual(self.rules(text), [(1, "long-sentence-exception")])
+
+    def test_html_text_is_checked_too(self):
+        html = f"<p>{words(41)}</p>\n<p>{words(40)}</p>\n"
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [(1, "long-sentence")])
+
+    def test_html_inline_code_counts_as_one_word(self):
+        for tag in ("code", "kbd", "samp"):
+            over = f"<p>{words(39)[:-1]} <{tag}>a b c d e f</{tag}> word.</p>"
+            ok = f"<p>{words(38)[:-1]} <{tag}>a b c d e f</{tag}> word.</p>"
+            self.assertEqual(rules_by_line(check_prose.check_html(over)), [(1, "long-sentence")], tag)
+            self.assertEqual(rules_by_line(check_prose.check_html(ok)), [], tag)
+
+    def test_html_code_span_starting_a_sentence_splits_it(self):
+        html = f"<p>{words(30)} <code>x</code> {words(30).lower()}</p>"
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [])
+
+    def test_html_decoded_angle_brackets_and_list_markers_count_as_words(self):
+        html = f"<p>- {words(38)[:-1]} &lt;shiaijo&gt; word.</p>"
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [(1, "long-sentence")])
+
+    def test_exception_comments_only_count_in_real_prose(self):
+        self.assertEqual(self.rules(f"{words(10)} `<!-- long-sentence: example -->`\n"), [])
+        self.assertEqual(self.rules(f"{words(41)} `<!-- long-sentence: example -->`\n"), [(1, "long-sentence")])
+        self.assertEqual(self.rules("```markdown\n<!-- long-sentence: example -->\n```\n"), [])
+        html = (
+            "{# <!-- long-sentence: jinja --> #}\n"
+            "<script>const x = '<!-- long-sentence: script -->';</script>\n"
+            "<pre><!-- long-sentence: pre --></pre>\n"
+            f"<p>{words(10)} <code><!-- long-sentence: code --></code></p>\n"
+            f"<p>{words(41)} <code><!-- long-sentence: code --></code></p>\n"
+            f"<p>{words(41)} <!-- long-sentence: real --></p>\n"
+        )
+        self.assertEqual(rules_by_line(check_prose.check_html(html)), [(5, "long-sentence")])
+
+    def test_exception_covers_only_the_sentence_it_follows(self):
+        self.assertEqual(
+            self.rules(f"{words(10)} <!-- long-sentence: stale --> {words(41)}\n"),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+        self.assertEqual(
+            self.rules(f"<!-- long-sentence: before --> {words(41)}\n"),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+        self.assertEqual(
+            self.rules(f"{words(41)} <!-- long-sentence: first --> {words(41)}\n"),
+            [(1, "long-sentence")],
+        )
+        html = f"<p>{words(10)} <!-- long-sentence: stale --> {words(41)}</p>\n"
+        self.assertEqual(
+            rules_by_line(check_prose.check_html(html)),
+            [(1, "long-sentence"), (1, "long-sentence-exception")],
+        )
+
+    def test_abbreviation_before_code_or_capital_stays_one_sentence(self):
+        self.assertEqual(self.rules(words(20)[:-1] + " e.g. `foo` " + words(21).lower()), [(1, "long-sentence")])
+        self.assertEqual(self.rules(words(20)[:-1] + " e.g. Foo " + words(21).lower()), [(1, "long-sentence")])
+
+    def test_lowercase_sentence_start_splits_sentences(self):
+        self.assertEqual(self.rules(words(30) + " iOS " + words(29).lower()), [])
+        self.assertEqual(self.rules(words(30) + " npm " + words(29).lower()), [])
+
+    def test_frontmatter_is_not_counted_and_keeps_line_numbers(self):
+        text = f"---\ndescription: {words(50)}\n---\n\n{words(10)}\n\n{words(41)}\n"
+        self.assertEqual(self.rules(text), [(7, "long-sentence")])
+        self.assertEqual(self.rules(f"---\ndescription: {words(50)}\n...\n\n{words(10)}\n"), [])
+
+    def test_thematic_breaks_and_setext_underlines_end_a_sentence(self):
+        half = words(30)[:-1]
+        for sep in ("---", "- - -", "***", "___", "==="):
+            self.assertEqual(self.rules(f"{half}\n{sep}\n{half}.\n"), [], sep)
+
+    def test_blockquote_markers_do_not_count_as_words(self):
+        quoted = "> " + words(38).replace(" word", "\n> word", 2)
+        self.assertEqual(self.rules(quoted + "\n"), [])
+        over = "> " + words(41).replace(" word", "\n> word", 2)
+        self.assertEqual(self.rules(over + "\n"), [(1, "long-sentence")])
+        half = words(30)[:-1]
+        self.assertEqual(self.rules(f"> {half}\n>\n> {half}.\n"), [])
+        self.assertEqual(self.rules(f"> - {half}\n> - {half}.\n"), [])
+        self.assertEqual(self.rules(f"> {half}\n> ## Heading\n> {half}.\n"), [])
+
+    def test_long_sentence_hit_message_explains_fix_and_placeholders(self):
+        hits = check_prose.check_markdown(f"{words(41)}\n")
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0][:2], (1, "long-sentence"))
+        self.assertEqual(
+            hits[0][2],
+            "41 words, over 40; split it, or end it with <!-- long-sentence: reason -->. "
+            "It starts: Word word word word word word word word ... (inline code shows as X, a quotation as Q)",
+        )
+
+
 class MainTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

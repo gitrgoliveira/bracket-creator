@@ -21,7 +21,7 @@ import {
     _parkStoredEntries,
 } from './api_client_queue.jsx';
 import {
-    _ownStatusMove, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
+    _ownStatusMove, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
     subscribeLocalParticipantPatch, _checkInBase, _checkInsOf,
 } from './api_client_overlays.jsx';
@@ -120,6 +120,11 @@ function heldWriteBlocker(compID, matchID) {
 export const outboxApi = {
     queuedWritesOf,
     queuedWritesOfMatches,
+    // bc-sord: the queue key every court console start follows
+    // (_lastCourtStatusMoveKey, api_client_overlays.jsx), or ''.
+    lastCourtStatusMoveKey(matches, court) {
+        return _lastCourtStatusMoveKey(matches, court);
+    },
     // bc-obox C1: what this device's queued check-ins for `compID` found on
     // their rows, per participant id: the `was` of the EARLIEST queued entry
     // naming the id, what the row showed before this device touched it (the

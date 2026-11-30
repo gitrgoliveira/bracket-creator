@@ -134,6 +134,35 @@ function _statusMoveOf(d) {
     }
 }
 
+// _lastCourtStatusMoveKey: the queue key of this tab's newest queued write that
+// moves a match of the court along, or '' (bc-sord). `matches` are the court's
+// matches (the console's shape, `{compId, id}`); a move counts when it is a
+// status move of one of them (_statusMoveOf: a start, a finish, a decision, a
+// send back, a reopen) or a court move onto or off `court`, whichever match it
+// belongs to. "Newest" is the one replay order (_byEntryOrder). The court
+// console queues every start `after` it, so the court's writes reach the server
+// in the order they were made: each match is its own base and bases go side by
+// side, and a start that overtook the earlier finish of the court's running
+// bout was refused court_busy, and the finish behind it then found its feeder
+// not finished (bc-sord).
+export function _lastCourtStatusMoveKey(matches, court) {
+    const bases = new Set();
+    for (const m of Array.isArray(matches) ? matches : []) {
+        if (m && m.compId && m.id) bases.add(_revKey(m.compId, m.id));
+    }
+    const here = (c) => !!court && c === court;
+    let best = null;
+    for (const [k, d] of _writeQueue) {
+        if (!d || d.kind === 'evt') continue;
+        const counts = d.kind === 'court'
+            ? (bases.has(_baseOf(k)) || here(d.payload && d.payload.court) || here(d.was && d.was.court))
+            : (bases.has(_baseOf(k)) && !!_statusMoveOf(d));
+        if (!counts) continue;
+        if (!best || _byEntryOrder(best, [k, d]) < 0) best = [k, d];
+    }
+    return best ? best[0] : '';
+}
+
 // _ownStatusMove: what the court console shows for match (compID, matchID)
 // over the server's copy: { status, kind, payload, landed, stamp }, or null.
 // `stamp` is the move's own (the server's answer when it named one): a feed

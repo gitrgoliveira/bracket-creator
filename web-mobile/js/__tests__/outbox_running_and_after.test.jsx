@@ -334,3 +334,45 @@ describe('`after` on a write held for the clock', () => {
         spy.mockRestore();
     });
 });
+
+// bc-sord: the court console queues every start after the court's newest
+// queued status move, asked of ONE owner (API.lastCourtStatusMoveKey).
+describe('lastCourtStatusMoveKey: what a court console start follows', () => {
+    const court = [{ compId: 'c1', id: 'm1' }, { compId: 'c1', id: 'm2' }];
+
+    it('names the queued finish of the court\'s last bout, and a start queued after it goes second', async () => {
+        const held = heldFetches();
+        const fin = await API.recordScore('c1', 'm1', finish, 'pw', { id: 'm1', modifiedAt: 0 });
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(fin.key);
+        const start = await API.recordScore('c1', 'm2', { status: 'running', startOnly: true, ipponsA: [], ipponsB: [], changed: ['result'], after: API.lastCourtStatusMoveKey(court, 'A') }, 'pw', { id: 'm2', modifiedAt: 0 });
+        expect(start.pending).toBe(true);
+        await flushMicrotasks();
+        // Only the finish is out: the start waits on it, though it is another match.
+        expect(writes().length).toBe(1);
+        expect(String(writes()[0][0])).toContain('/m1/score');
+        // The start is now the court's newest move, so the next start follows it.
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(start.key);
+        answer(held[0], { applied: true, result: { id: 'm1', status: 'completed' } });
+        await flushMicrotasks();
+        expect(writes().length).toBe(2);
+        expect(String(writes()[1][0])).toContain('/m2/score');
+    });
+
+    it('ignores taps, running score writes and matches of other courts', async () => {
+        heldFetches();
+        await API.recordScore('c1', 'm1', running(['M']), 'pw', { id: 'm1', modifiedAt: 0 });
+        API.recordTap('c1', 'm2', { type: 'ippon.add', side: 'A', letter: 'M' }, 'pw', { id: 'm2', modifiedAt: 0 });
+        await API.recordScore('c1', 'm9', finish, 'pw', { id: 'm9', modifiedAt: 0 });
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe('');
+    });
+
+    it('counts a send back, a decision and a court move off the court', async () => {
+        heldFetches();
+        const back = await API.revertMatchToQueue('c1', 'm1', 'pw');
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(back.key);
+        const dec = await API.recordDecision('c1', 'm2', { decision: 'fusensho', decisionBy: 'A' }, 'pw');
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(dec.key);
+        const moved = await API.moveMatchCourt('c1', 'm7', 'B', 'pw', { was: { court: 'A' } });
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(moved.key);
+    });
+});

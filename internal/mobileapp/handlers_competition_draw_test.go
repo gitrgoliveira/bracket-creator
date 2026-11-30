@@ -257,7 +257,7 @@ func TestPOSTStartAndGenerateDraw_LegacyEmptyPrefix_AssignBeforeDrawing(t *testi
 	// anyway (already running/in-progress) must be left untouched by
 	// ensureNumberPrefix -- both its NumberPrefix and its config.md file --
 	// and the rejection must come from the engine's own status switch
-	// (StartCompetition's default case: "<name> has already started.",
+	// (StartCompetition's default case: "This competition has already started.",
 	// mapped to 400 by the handler), not from this pre-flight guard minting
 	// and persisting a prefix for an action that was always going to fail.
 	t.Run("POST /start on a running competition with an empty prefix is rejected and config.md is untouched", func(t *testing.T) {
@@ -281,8 +281,9 @@ func TestPOSTStartAndGenerateDraw_LegacyEmptyPrefix_AssignBeforeDrawing(t *testi
 		r.ServeHTTP(w, req)
 		require.Equalf(t, http.StatusBadRequest, w.Code,
 			"an already-started competition must be rejected with the engine's usual status code: %s", w.Body.String())
-		// A person reads it (the dashboard's toast): the name, never the id.
-		assert.Contains(t, w.Body.String(), "Running Empty Prefix has already started.")
+		// A person reads it (the dashboard's toast, Start all's failure list
+		// beside the name): it names neither the competition nor its id.
+		assert.Contains(t, w.Body.String(), "This competition has already started.")
 		assert.NotContains(t, w.Body.String(), cid)
 
 		after, err := os.ReadFile(configPath)

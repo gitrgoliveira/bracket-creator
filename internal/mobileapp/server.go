@@ -243,6 +243,10 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	RegisterMatchHandlers(adminSmallBody, eng, store, store, hub, verifier, store)
 	RegisterMatchHistoryHandler(adminSmallBody, store)
 	RegisterDecisionHandlers(adminSmallBody, eng, store, store, hub)
+	// A court's waiting writes in one request (bc-cdrn): each part is
+	// replayed through r, so it passes every middleware above as a request
+	// of its own.
+	registerWriteSequenceHandler(adminSmallBody, r)
 	RegisterEligibilityHandlers(adminSmallBody, store, eng, hub)
 	RegisterReinstateHandler(adminSmallBody, eng, hub)
 	RegisterLineupHandlers(adminSmallBody, store, store, store, hub, store, verifier, eng)

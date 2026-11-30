@@ -765,80 +765,111 @@ function _answersMatchWrite(d) {
 // the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
 // wrote nothing, and the entry is re-stamped and sent again (_resendForClock).
 const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear']);
-async function _sendEntry(key, descriptor, pass) {
-    // Out of the queue AND out of storage at once, not at the end of the
-    // pass: a page that goes away while a later entry is still out (a reload,
-    // the tab closed) would leave this one stored, and the next load would
-    // send it again. The door's promise settles with it (outcome).
-    const leaveQueue = (outcome) => {
-        if (!_dequeue(key, descriptor, outcome)) return false;
-        // Stored for the other tabs, before the entry leaves storage.
-        _shareAnswer(key, descriptor, outcome);
-        _persistQueue();
-        return true;
+// _leaveQueue: the entry out of the queue AND out of storage at once, not at
+// the end of the pass: a page that goes away while a later entry is still out
+// (a reload, the tab closed) would leave this one stored, and the next load
+// would send it again. The door's promise settles with it (outcome). False
+// when the entry was no longer the one queued under its key.
+function _leaveQueue(key, descriptor, outcome) {
+    if (!_dequeue(key, descriptor, outcome)) return false;
+    // Stored for the other tabs, before the entry leaves storage.
+    _shareAnswer(key, descriptor, outcome);
+    _persistQueue();
+    return true;
+}
+
+// _buildEntryRequest: the request one queued write (not a tap) is sent as,
+// {method, url, headers, body}. Running score writes (terminal=false) don't
+// store method/url and always PUT to the score endpoint; terminal entries
+// carry their own, which _sendEntry has checked against the allowlist first.
+// The body is sent as the entry holds it: a downstream confirmation rides only
+// on the in-memory copy of a write confirmed on this page (_persistQueue never
+// stores one). A tournament settings save never carries a password
+// (_replayBody).
+function _buildEntryRequest(descriptor) {
+    const { compID, matchID, payload, password, terminal, method, url } = descriptor;
+    const effectiveMethod = terminal ? method : 'PUT';
+    const effectiveUrl = terminal ? url : `/api/competitions/${compID}/matches/${matchID}/score`;
+    return {
+        method: effectiveMethod,
+        url: effectiveUrl,
+        headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+        body: _replayBody(effectiveMethod, effectiveUrl, payload),
     };
-    const { compID, matchID, payload, password, terminal, kind, method, url } = descriptor;
-    // Running score writes (terminal=false) don't store method/url and
-    // always PUT to the score endpoint. Terminal entries carry their own
-    // method+url, which may have been rehydrated from (tamperable)
-    // localStorage: validate against the allowlist and DROP anything outside
-    // it rather than flush to an unexpected route or method.
-    let effectiveMethod, effectiveUrl;
-    if (terminal) {
-        if (!_isAllowedTerminalRequest(method, url)) {
-            console.warn(`[sync] dropping terminal ${kind || ''} write with disallowed method/url:`, method, url);
-            // Undeliverable by construction: said by the editor open on this
-            // match, else announced globally (_tellRefusal).
-            _tellRefusal(
-                { compID, matchID, kind, status: 0, reason: 'corrupted queue entry' },
-                { kind: 'unreadable', count: 1, terminalCount: isFinishedResultWrite(descriptor) ? 1 : 0, compID, matchID },
-            );
-            leaveQueue({ error: new Error('corrupted queue entry') });
-            return 'settled';
-        }
-        effectiveMethod = method;
-        effectiveUrl = url;
-    } else {
-        effectiveMethod = 'PUT';
-        effectiveUrl = `/api/competitions/${compID}/matches/${matchID}/score`;
-    }
-    let res, body;
-    // A member add that goes out may be one the server keeps, whatever comes
-    // of the request: the owner holds it out from this tab until its answer
-    // (minted_members.jsx), every tab reading it so.
+}
+
+// _entryGoesOut: marks a queued write as out (_inFlight, so nothing coalesces
+// into it) and answers the function that marks it back once its request has
+// ended, answered or not. A member add that goes out may be one the server
+// keeps, whatever comes of the request: the owner holds it out from this tab
+// until its answer (minted_members.jsx), every tab reading it so.
+function _entryGoesOut(descriptor) {
     const mintsId = mintedAddId(descriptor);
     if (mintsId) {
         _noteMintedOutHere(mintsId);
         _minted.sent(descriptor);
     }
     _inFlight.add(descriptor);
+    return () => {
+        _inFlight.delete(descriptor);
+        if (mintsId) _endMintedOutHere(mintsId);
+    };
+}
+
+// _entryUnanswered: a queued write whose request had no answer (fetch
+// rejected, the network down, or the request or its body given up at the
+// deadline, `err.timedOut`, _fetchJson). It stays queued ('kept'); the pass
+// backs off.
+function _entryUnanswered(key, descriptor, pass, err) {
+    pass.anyFailed = true;
+    pass.networkFailed = true;
+    _mintedAddAnswered(key, descriptor, null, null, !!(err && err.timedOut));
+    _endDiscardWhileOut(descriptor, null, null);
+    return 'kept';
+}
+
+async function _sendEntry(key, descriptor, pass) {
+    const { compID, matchID, terminal, kind, method, url } = descriptor;
+    // Terminal entries carry their own method+url, which may have been
+    // rehydrated from (tamperable) localStorage: validate against the
+    // allowlist and DROP anything outside it rather than flush to an
+    // unexpected route or method.
+    if (terminal && !_isAllowedTerminalRequest(method, url)) {
+        console.warn(`[sync] dropping terminal ${kind || ''} write with disallowed method/url:`, method, url);
+        // Undeliverable by construction: said by the editor open on this
+        // match, else announced globally (_tellRefusal).
+        _tellRefusal(
+            { compID, matchID, kind, status: 0, reason: 'corrupted queue entry' },
+            { kind: 'unreadable', count: 1, terminalCount: isFinishedResultWrite(descriptor) ? 1 : 0, compID, matchID },
+        );
+        _leaveQueue(key, descriptor, { error: new Error('corrupted queue entry') });
+        return 'settled';
+    }
+    const req = _buildEntryRequest(descriptor);
+    const endOut = _entryGoesOut(descriptor);
+    let res, body;
     try {
         // Bounded, the body read included (_fetchJson): this loop is
         // single-flight, so one replay whose body never completed would stop
         // every later flush. Past the deadline it is a network failure.
-        ({ res, body } = await _fetchJson(effectiveUrl, {
-            method: effectiveMethod,
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
-            // Sent as the entry holds it: a downstream confirmation rides only
-            // on the in-memory copy of a write confirmed on this page
-            // (_persistQueue never stores one). A tournament settings save
-            // never carries a password (_replayBody).
-            body: _replayBody(effectiveMethod, effectiveUrl, payload),
-        }));
+        ({ res, body } = await _fetchJson(req.url, { method: req.method, headers: req.headers, body: req.body }));
     } catch (err) {
-        // fetch rejected (network down), or the request or its body was given
-        // up at the deadline (_fetchJson).
-        pass.anyFailed = true;
-        pass.networkFailed = true;
-        _inFlight.delete(descriptor);
-        if (mintsId) _endMintedOutHere(mintsId);
-        _mintedAddAnswered(key, descriptor, null, null, !!(err && err.timedOut));
-        _endDiscardWhileOut(descriptor, null, null);
-        return 'kept';
-    } finally {
-        _inFlight.delete(descriptor);
-        if (mintsId) _endMintedOutHere(mintsId);
+        endOut();
+        return _entryUnanswered(key, descriptor, pass, err);
     }
+    endOut();
+    return _settleEntry(key, descriptor, pass, res, body);
+}
+
+// _settleEntry: everything that follows the answer to one queued write (not a
+// tap), whether it came alone (_sendEntry) or as one part of a combined answer.
+// `res` needs only `ok` and `status`; `body` is the parsed answer (null when it
+// had none). The entry's request must already have ended (_entryGoesOut's
+// end), so a write queued behind it may take its place again. Answers
+// 'settled', 'reclocked', 'restamped' or 'kept' (above _answersMatchWrite).
+function _settleEntry(key, descriptor, pass, res, body) {
+    const leaveQueue = (outcome) => _leaveQueue(key, descriptor, outcome);
+    const { compID, matchID, payload, terminal, kind } = descriptor;
     _mintedAddAnswered(key, descriptor, res, body || {});
     // Discarded while it was out (L1): the answer settles only what the
     // discard left waiting.

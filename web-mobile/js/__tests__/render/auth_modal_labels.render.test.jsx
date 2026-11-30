@@ -90,4 +90,27 @@ describe('the sign-in dialog', () => {
       globalThis.fetch = realFetch;
     }
   });
+
+  // bc-ofln: an error answer that does settle still shows the server's own
+  // sentence, or the generic one when its body is not JSON.
+  async function signInAgainst(answer) {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(() => Promise.resolve({ ok: false, status: 500, headers: { get: () => null }, ...answer }));
+    try {
+      fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'pw' } });
+      await act(async () => { fireEvent.submit(screen.getByLabelText('Password').closest('form')); });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  }
+
+  it("shows the server's own sentence when an error answer carries one", async () => {
+    await signInAgainst({ json: async () => ({ error: 'Sign-in is locked for now.' }) });
+    expect(screen.getByText('Sign-in is locked for now.')).toBeTruthy();
+  });
+
+  it('falls back to the generic sentence when an error answer is not JSON', async () => {
+    await signInAgainst({ json: async () => { throw new SyntaxError('Unexpected token <'); } });
+    expect(screen.getByText('Authentication failed. Please try again.')).toBeTruthy();
+  });
 });

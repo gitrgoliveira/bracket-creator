@@ -610,8 +610,7 @@ function keepConsoleBoards(held, fetched, now, keepMs) {
         const byId = cid && following.get(cid);
         if (!byId || heldComps.get(cid) === comp) return comp;
         let compChanged = false;
-        const queueChanges = [];
-        let next = mapMatches(comp, (row) => {
+        const next = mapMatches(comp, (row) => {
             const h = row && byId.get(row.id);
             if (!h || row === h || !heldFromConsole(h, row, now, keepMs)) return row;
             // Never let a match carrying console marks become its own consoleBase.
@@ -619,16 +618,12 @@ function keepConsoleBoards(held, fetched, now, keepMs) {
                 ? h : { ...h, consoleBase: row };
             if (kept !== row) {
                 compChanged = true;
-                if (isScheduleAffecting(row, kept)) queueChanges.push({ before: row, after: kept });
+                if (isScheduleAffecting(row, kept)) queueMoved = true;
             }
             return kept;
         });
         if (!compChanged) return comp;
         changed = true;
-        if (queueChanges.length > 0) {
-            queueMoved = true;
-            next = shiftQueuePositions(next, queueChanges);
-        }
         return next;
     });
     if (!changed) return fetched;
@@ -649,22 +644,17 @@ function releaseConsoleBoards(tournament, now, keepMs, askedAt) {
     const competitions = tournament.competitions.map((comp) => {
         if (!comp) return comp;
         let compChanged = false;
-        const queueChanges = [];
-        let next = mapMatches(comp, (m) => {
+        const next = mapMatches(comp, (m) => {
             if (!m) return m;
             const released = releaseConsoleBoard(m, now, keepMs, askedAt);
             if (released !== m) {
                 compChanged = true;
-                if (isScheduleAffecting(m, released)) queueChanges.push({ before: m, after: released });
+                if (isScheduleAffecting(m, released)) queueMoved = true;
             }
             return released;
         });
         if (!compChanged) return comp;
         changed = true;
-        if (queueChanges.length > 0) {
-            queueMoved = true;
-            next = shiftQueuePositions(next, queueChanges);
-        }
         return next;
     });
     if (!changed) return tournament;

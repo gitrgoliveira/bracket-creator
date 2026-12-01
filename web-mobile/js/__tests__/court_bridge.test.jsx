@@ -1281,6 +1281,66 @@ describe('kept boards', () => {
         expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M', 'M'] });
     });
 
+    it('an editor that keeps its board before the court console registers has it kept when the console does, and sent at once', () => {
+        // A child effect (the editor's) runs before its parent's (useCourtControl's
+        // mount), so the editor hands over its board while no console answers.
+        mod.setCourtAnswerer(null);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+        MockBroadcastChannel._lastSent = null;
+        mod.setCourtAnswerer((court) => court === 'A');
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        expect(outbox.listeners.size).toBe(1);
+        expect(sent()).toMatchObject({ unsent: true });
+        // And a later tap change rebuilds it, as for any kept board.
+        MockBroadcastChannel._lastSent = null;
+        outbox.setPending([]);
+        expect(MockBroadcastChannel._lastSent).not.toBeNull();
+    });
+
+    it('a console that takes the shiaijo later keeps the boards it declined, through keepDeclinedBoards', () => {
+        let runs = false;
+        mod.setCourtAnswerer((court) => runs && court === 'A');
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        mod.keepDeclinedBoards();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        runs = true;
+        mod.keepDeclinedBoards();
+        expect(mod._keptBoardCountForTests()).toBe(1);
+    });
+
+    it('a declined board is forgotten when the editor drops it, follows a court move, and a settled one is not kept', () => {
+        mod.setCourtAnswerer(null);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
+        mod.dropKeptBoardOverlay('c1', 'Pool A-1');
+        mod.setCourtAnswerer((court) => court === 'A');
+        expect(mod._keptBoardCountForTests()).toBe(0);
+
+        // The match moved to B while it waited: the court is learned again.
+        mod.setCourtAnswerer(null);
+        let court = 'A';
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ court }), unsent: true }));
+        court = 'B';
+        mod.setCourtAnswerer((c) => c === 'A');
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        mod.setCourtAnswerer((c) => c === 'B');
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        mod.dropKeptBoardOverlay('c1', 'Pool A-1');
+
+        // Its taps settled while it waited: the final board clears the mark and nothing stays.
+        mod.setCourtAnswerer(null);
+        let unsent = true;
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent }));
+        unsent = false;
+        MockBroadcastChannel._lastSent = null;
+        mod.setCourtAnswerer((c) => c === 'A');
+        expect('unsent' in sent()).toBe(false);
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+    });
+
     it('an ask that finds a finish queued drops the board, telling the display only to stop following, and the reset clears the answerer', () => {
         outbox.setPending([tap('t1', 1)]);
         editorPublishes(running());

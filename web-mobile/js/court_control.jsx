@@ -47,7 +47,7 @@ import { _directFetch } from './api_client_requests.jsx';
 import { _storedQueue, _writeQueue } from './api_client_queue.jsx';
 import { _subscribeToEvents } from './api_client_events.jsx';
 import { courtNotHeldAnswer } from './write_result.jsx';
-import { setCourtAnswerer } from './court_bridge.jsx';
+import { setCourtAnswerer, keepDeclinedBoards } from './court_bridge.jsx';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const COURT_TAB_KEY = 'bc_court_tab_v1';
@@ -246,6 +246,9 @@ function _cachedAnswer(court) {
 function _notify(court) {
     const r = _courts.get(court);
     if (!r) return;
+    // A console that takes the shiaijo now answers for it: keep the boards an
+    // editor handed over while it did not (court_bridge.jsx keepDeclinedBoards).
+    keepDeclinedBoards();
     for (const fn of r.listeners) {
         try { fn(); } catch (e) { console.error('[court control] a listener threw:', e); }
     }

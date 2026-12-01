@@ -649,6 +649,7 @@ let _courtAnswerer = null;
 
 export function setCourtAnswerer(fn) {
     _courtAnswerer = typeof fn === 'function' ? fn : null;
+    keepDeclinedBoards();
 }
 
 // answersCourt: whether this tab runs `court`'s console now, by the answerer.
@@ -675,6 +676,7 @@ export function _resetModuleStateForTests() {
     _snapshotCompetitions = null;
     _courtAnswerer = null;
     for (const key of _keptBoards.keys()) dropKeptBoard(key);
+    _declinedKeeps.clear();
 }
 
 // -----------------------------------------------------------------------
@@ -944,6 +946,12 @@ export function boardLowersVersion(tournament, msg) {
 // -----------------------------------------------------------------------
 const _keptBoards = new Map();
 
+// The keeps declined while this tab did not answer for the board's court,
+// by the same key: no listener, replaced by the editor's next keep, forgotten
+// with dropKeptBoardOverlay, and kept once the court is answered
+// (keepDeclinedBoards).
+const _declinedKeeps = new Map();
+
 function keptBoardKey(compId, matchId) {
     return `${compId || ''}\u0000${matchId}`;
 }
@@ -1043,13 +1051,43 @@ export function keepBoardOverlay(compId, matchId, build) {
     // the entry: it would sit here with its tap listener for the life of the
     // tab. The editor keeps it again, with the court, the next time it hands
     // over a board.
-    if (!entry.court || !answersCourt(entry.court)) return;
+    if (!entry.court) return;
+    if (!answersCourt(entry.court)) {
+        // The court console may simply not have registered yet: a child effect
+        // (this editor's) runs before its parent's (useCourtControl's mount),
+        // and a View only console that takes the shiaijo later changes nothing
+        // the editor's effect depends on. The entry waits, with no listener,
+        // and keepDeclinedBoards keeps it once this tab answers for the court.
+        _declinedKeeps.set(key, entry);
+        return;
+    }
+    _declinedKeeps.delete(key);
+    storeKeptBoard(key, entry);
+}
+
+// storeKeptBoard keeps an entry and follows its match's pending taps.
+function storeKeptBoard(key, entry) {
     _keptBoards.set(key, entry);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {
-        const off = api.subscribePendingTaps(compId, matchId, () => republishKeptBoard(key));
+        const off = api.subscribePendingTaps(entry.compId, entry.matchId, () => republishKeptBoard(key));
         if (_keptBoards.get(key) === entry) entry.off = off;
         else if (typeof off === 'function') off();
+    }
+}
+
+// keepDeclinedBoards keeps the boards keepBoardOverlay declined while this tab
+// did not answer for their court, now that it does (setCourtAnswerer, and the
+// court control's answer changing). The court is learned again, since the
+// match may have moved meanwhile, and each kept board is rebuilt and published
+// at once: its taps may have settled while it waited, and then it drops.
+export function keepDeclinedBoards() {
+    for (const [key, entry] of [..._declinedKeeps]) {
+        learnKeptCourt(entry);
+        if (!entry.court || !answersCourt(entry.court)) continue;
+        _declinedKeeps.delete(key);
+        storeKeptBoard(key, entry);
+        republishKeptBoard(key);
     }
 }
 
@@ -1058,7 +1096,9 @@ export function keepBoardOverlay(compId, matchId, build) {
 // behind to republish a stale copy on the next alive-req.
 export function dropKeptBoardOverlay(compId, matchId) {
     if (matchId == null || matchId === '') return;
-    dropKeptBoard(keptBoardKey(compId, matchId));
+    const key = keptBoardKey(compId, matchId);
+    _declinedKeeps.delete(key);
+    dropKeptBoard(key);
 }
 
 // _keptBoardCountForTests: how many boards the bridge keeps (tests only).

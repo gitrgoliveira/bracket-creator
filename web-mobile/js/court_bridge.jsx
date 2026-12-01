@@ -41,6 +41,22 @@
 // beating: a browser slows a covered or background tab's timers (the console,
 // on a one-computer court) but not its message handling.
 //
+// ## Boards with unsent taps (bc-dfol)
+//
+// A board that carries taps the server has not answered is marked `unsent`
+// (boardOverlayResult, only while this tab answers for the court). A display
+// applies it over a running or scheduled copy whatever its version and then
+// follows the console (mergeMatchPatch's board rule, data.jsx), keeping it
+// over a refetch no newer (keepConsoleBoards, patch.jsx). An editor closed
+// with a tap still unsent hands its board here (keepBoardOverlay): the board
+// is rebuilt and published again as the outbox's pending taps change and on
+// every alive-req for its court, and dropped once nothing is unsent or its
+// console goes. The console's page keeps the taps, so the display releases
+// the match to the server copy only once the console is gone: no board for
+// freshnessMs and an ask since then unanswered (consoleBoardExpired, on the
+// display's tick); a refetch replaces it once no board has come for
+// freshnessMs.
+//
 // ## Graceful degrade
 //
 // When BroadcastChannel is unavailable (very old browser) openBridge()
@@ -58,8 +74,10 @@ import { squadMemberLabel } from './squad_member_label.jsx';
 // display's ask every 5 s (alive-req, above), so the dot stays amber while
 // the console is open, however quiet its operator, and turns red within
 // about 20 to 25 s of it closing, leaving the court console page or losing
-// control of the shiaijo. The same window releases a match that follows the
-// console's unsent taps (releaseConsoleBoards). Exported as a named constant
+// control of the shiaijo. The same window, with an ask since then unanswered,
+// releases a match that follows the console's unsent taps
+// (consoleBoardExpired, data.jsx, through releaseConsoleBoards on the
+// display's ticker). Exported as a named constant
 // so tests and callers share one value.
 export const freshnessMs = 20000;
 
@@ -842,7 +860,9 @@ export const bridge = openBridge();
 // board is marked `unsent` (bc-dfol): its taps are newer than any server copy
 // the display holds, so it applies, and the display keeps it over a refetch
 // no newer (keepConsoleBoards, patch.jsx) until its taps are answered or the
-// console stops sending it for freshnessMs (releaseConsoleBoards). A display on
+// console's mark expires (consoleBoardExpired, data.jsx: no board for
+// freshnessMs, and for the release on the display's tick also an ask since
+// then unanswered, releaseConsoleBoards). A display on
 // ANOTHER device shows a tap once the server has it (its push), one round
 // trip later: the known limit of a board kept by the server.
 // -----------------------------------------------------------------------

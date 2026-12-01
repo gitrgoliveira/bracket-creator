@@ -403,10 +403,12 @@ desks check competitors in and add them. Two rules keep each desk's change:
 
 ```mermaid
 flowchart TB
-    arm["Watchdog armed<br/>on connect"] --> silent{"Silent<br/>for 35 s?"}
+    opn["Open limit<br/>(learned round trip)"] -->|"onopen"| arm["Silence watchdog<br/>starts"]
+    opn -->|"no onopen in time"| reconnect
+    arm --> silent{"Silent<br/>for 35 s?"}
     silent -->|no| arm
     silent -->|yes| reconnect["Close + reconnect<br/>backoff + jitter"]
-    back["browser 'online'<br/>event"] --> rco["reconnectEvents()"]
+    back["browser 'online' event<br/>or an answered request"] --> rco["reconnectEvents()<br/>backoff reset"]
     vis["Tab visible<br/>again"] --> rc["reconnectEvents()<br/>+ refetch"]
     reconnect --> reopen["Stream reopens<br/>after a loss"]
     rco --> reopen
@@ -415,9 +417,14 @@ flowchart TB
 
 The stream has these liveness checks:
 
-- A watchdog armed when the stream connects (not only on `onopen`) closes and reopens a stream
-  that has carried no message or heartbeat for 35 s.
-- The browser's `online` event and a `visibilitychange` to visible both force a reconnect.
+- An open has its own limit, the learned request deadline. A stream that has not opened by then
+  is closed, the slow open is fed back to the deadline learner, and the stream is retried.
+- The silence watchdog starts at `onopen`. It closes and reopens a stream that has carried no
+  message or heartbeat for 35 s.
+- The browser's `online` event, a request answered while the stream is down, and a
+  `visibilitychange` to visible each force a reconnect now. The backoff is reset, a ticket request
+  or open still pending from the outage is abandoned, and the stream connects at once instead of
+  waiting for the next backoff timer.
 - A tab shown again also refetches at once.
 - Any stream that reopens after a loss refetches, jittered.
 
@@ -425,7 +432,7 @@ Key client mechanisms (all in `web-mobile/js/api_client.jsx` and its `api_client
 
 | Concern | Mechanism |
 |---|---|
-| Half-open / stalled sockets | 12s write timeouts, 35s SSE silence watchdog (armed at connect, not only `onopen`) |
+| Half-open / stalled sockets | 12s write timeouts, a learned limit on opening the SSE stream, 35s SSE silence watchdog (starts at `onopen`) |
 | Reconnect storms | exponential backoff + jitter (vs. a fixed delay) |
 | Lost writes | durable outbox in `localStorage`, retried with no age limit, each owner's writes sent strictly in order; refer to [The outbox](#the-outbox) |
 | Order of writes | nothing is thrown away; taps and score writes apply in the order they were made, group by group, writes with no stamp in the order they arrive, and what loses is kept in the match's history; refer to [Order of writes](#order-of-writes) |
@@ -435,7 +442,7 @@ Key client mechanisms (all in `web-mobile/js/api_client.jsx` and its `api_client
 | Invalid credential (401) | the one 4xx a retry can fix: the write is parked, not discarded, stops retrying, and shows "Sign in to save"; signing in again re-sends it with the new credential, together with every other queued write still carrying the refused password (one queued after it, before its own 401 came back), so one sign-in is enough. A write queued without a password (a competitor's in a self-run event) is never given one |
 | Other non-retryable 4xx (400 validation, 413, generic 409) | a whole write is discarded (it can never succeed on retry), and the operator always gets a visible notice naming the match and the server's reason. A batch of taps the server refuses with a 4xx other than 401 (a 400, say) is not discarded: it is parked, stays out of the board and the display, and holds back that match's later entries until the operator discards it from the editor or the held-writes list, with one alert |
 | Missed events | replay from the last event id the client saw (`?lastEventId=`), `checkSeqGap` on every event → scoped refetch; `resync_required`. A stream that reopens after it was lost also refetches everything, jittered over 2s so a venue's devices do not all ask at once: replay does not resend an event the page received whose refetch then failed because the device could not fetch |
-| Back online | the browser's `online` event forces a reconnect, and the reopened stream refetches as above (the stream can outlive the outage, so it is not left to report a loss itself) |
+| Back online | the browser's `online` event, or any request answered while the stream is down, forces a reconnect at once with the backoff reset, and the reopened stream refetches as above (the stream can outlive the outage, so it is not left to report a loss itself) |
 | Tab resume | `visibilitychange` → force reconnect + refetch |
 | False success | terminal writes show pending / parked / still-retrying / failure state, never a false "saved"; a write dropped because the stored entry was corrupt also raises a visible notice at page load, never a silent loss. The admin topbar counts this tab's held writes after the connection status ("Offline: 1 result not sent", "Sending 1 result…", "Not saving: 1 result"), and the public page shows the count in its bottom-left corner while a write is held, so a held result stays visible after the editor that held it closes, and the connection status reads "Reconnecting…" while held writes fail for network reasons. When held finished results land, one success toast per flush says so ("1 finished result sent."). Every write passes through the outbox, so a result that lands at once raises none of these (the success toast appears only for results that had been held) |
 | Storage full | if the browser can't persist the queue (storage quota exhausted), that is surfaced to the operator rather than swallowed: an alert, and the queued write answers `persisted: false`, so its score editor says "Not sent yet: keep this page open until the connection returns." instead of "saved on this device" |

@@ -233,6 +233,10 @@ function _ensureConnected() {
     _ticketPending = true;
     _ticketStartedAt = Date.now();
     _credentialRefused = false;
+    // The ticket request is bounded by the learned deadline, requestDeadlineMs()
+    // (_fetchJson's default; bc-srec), never by the silence watchdog; this
+    // abort is only for a ticket nothing will use any more (_cancelTicket:
+    // _linkBack, _reconnectEvents, the last unsubscribe).
     const ticketAbort = new AbortController();
     _ticketAbort = ticketAbort;
     _fetchJson('/api/events/ticket', { method: 'POST', headers, signal: ticketAbort.signal }).then(({ res, body }) => {

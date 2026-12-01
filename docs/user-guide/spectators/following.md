@@ -161,12 +161,14 @@ The app provides three display URLs:
 
 ### Connection status
 
-If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the scoring tab for that court stays open on the same computer. The operator's entries reach the board directly over the local connection.
+If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the court's scoring page stays open on the same computer. The operator's entries reach the board directly over the local connection.
+
+The board also keeps points the operator has entered that the server has not confirmed yet. They stay on the screen while the scoring page is open, and each one changes only when the server answers it. A point the server refuses leaves the board, and one it accepts stays.
 
 A small status dot appears only when the connection is degraded:
 
-- **Amber**: the board is fed by the court's own scoring computer while the link to the server is down.
-- **Red**: no updates are getting through, so the board may be out of date until the connection returns.
+- **Amber**: the link to the server is down, and the board is kept up to date by the court's scoring page on this computer. It stays amber for as long as that page is open, even when nobody is entering scores.
+- **Red**: the link to the server is down and nothing on this computer is updating the board, so it may be out of date until the connection returns. It turns red within about 25 seconds of the scoring page closing, or of it giving up the court.
 
 When everything is healthy, no dot appears.
 

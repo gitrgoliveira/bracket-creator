@@ -1024,8 +1024,10 @@ function App() {
     // A display takes the fetch whole (no score editor reads it, and a reload
     // must discard its optimistic broadcast overlay, see below), except a
     // match that follows the court console's unsent taps: it is kept over a
-    // running or scheduled copy no newer until its taps are answered or the console is
-    // gone (keepConsoleBoards, patch.jsx; bc-dfol).
+    // running or scheduled copy no newer until its taps are answered or the
+    // console's mark expires: no board for freshnessMs (consoleBoardExpired,
+    // data.jsx, asked through keepConsoleBoards, patch.jsx; bc-dfol). The
+    // release itself waits as well for an unanswered ask (the ticker below).
     if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
     applyTheme(t.theme); // mp-scf: apply custom colors
@@ -1110,8 +1112,9 @@ function App() {
   // optimistic broadcast overlay is discarded, except a match that follows the
   // court console's unsent taps, kept over a running or scheduled copy no newer
   // (keepConsoleBoards, bc-dfol). The tick below releases such a match back
-  // to the server copy it held before (its consoleBase) once no board has come
-  // for freshnessMs, and asks for a refetch; so does a board that takes a
+  // to the server copy it held before (its consoleBase) once the console is
+  // gone, no board for freshnessMs and an ask since then unanswered
+  // (consoleBoardExpired), and asks for a refetch; so does a board that takes a
   // match back to a lower scoreVersion (boardLowersVersion).
   //
   // Snapshot fallback: the standard load() above already runs on mount

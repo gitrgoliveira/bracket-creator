@@ -237,6 +237,28 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect(applyPatchToTree(t, boardMsg())).toBe(t);
     });
 
+    it('never flips a finished match back to running for a board of version 0, a bout started offline whose console has not heard of the finish', () => {
+        const t = tree({ ...held, status: 'completed', scoreVersion: 4 });
+        expect(applyPatchToTree(t, boardMsg({ scoreVersion: undefined }))).toBe(t);
+        expect(applyPatchToTree(t, boardMsg({ scoreVersion: 0 }))).toBe(t);
+        // A board of a newer server copy (a reopen) still shows.
+        const reopened = applyPatchToTree(t, boardMsg({ scoreVersion: 5 })).competitions[0].poolMatches[0];
+        expect(reopened.status).toBe('running');
+    });
+
+    it('an unsent board applies over a match held not started at the board\'s version or later, a bout sent back with its score kept and started again', () => {
+        const t = tree({ ...held, status: 'scheduled', scoreVersion: 5 });
+        const m = applyPatchToTree(t, boardMsg({ scoreVersion: 5 })).competitions[0].poolMatches[0];
+        expect(m.status).toBe('running');
+        expect(m.ipponsA).toEqual(['M']);
+        expect(m.followsConsole).toBe(true);
+        expect(m.consoleBase).toMatchObject({ status: 'scheduled', scoreVersion: 5 });
+        // A board with nothing unsent is still held back by the same copy.
+        const answered = boardMsg({ scoreVersion: 5 });
+        delete answered.payload.result.unsent;
+        expect(applyPatchToTree(t, answered)).toBe(t);
+    });
+
     it('a later board with nothing unsent clears the marks; one that lowers the version asks for a refetch', () => {
         const following = applyPatchToTree(tree(held), boardMsg());
         const landed = boardMsg({ unsent: undefined, ipponsA: ['M'], scoreVersion: 2 });
@@ -1086,15 +1108,36 @@ describe('kept boards', () => {
         expect(ind.individualBoardFor(running()).unsent).toBe(false);
     });
 
-    it('drops the entry, publishing nothing, once a finished result of the match is queued', () => {
+    it('drops the entry once a finished result of the match is queued, telling the display only to stop following', () => {
         const m = running();
         outbox.setPending([tap('t1', 1)]);
         editorPublishes(m);
+        const displayTree = (fields) => ({
+            name: 'T',
+            competitions: [{
+                id: 'c1', config: { id: 'c1' },
+                poolMatches: [{ id: 'Pool A-1', court: 'A', status: 'running', ipponsA: ['M'], ipponsB: [], ...fields }],
+                bracket: { rounds: [] },
+            }],
+        });
         MockBroadcastChannel._lastSent = null;
         outbox.queueFinish();
         outbox.setPending([tap('t1', 1), tap('t2', 2)]);
-        expect(MockBroadcastChannel._lastSent).toBeNull();
+        // No taps, no score, no version: only the match and the court's channel.
+        expect(sent()).toEqual({ id: 'Pool A-1' });
+        expect(MockBroadcastChannel._lastSent.payload.board).toBe(true);
+        expect(MockBroadcastChannel._lastSent.court).toBe('A');
         expect(mod._keptBoardCountForTests()).toBe(0);
+        // A display following the console keeps the taps it shows as an
+        // ordinary copy, with the marks off, until the server's push.
+        const following = displayTree({ followsConsole: true, followsConsoleAt: 1000, consoleBase: { id: 'Pool A-1', status: 'running', ipponsA: [] } });
+        const released = mod.applyPatchToTree(following, MockBroadcastChannel._lastSent).competitions[0].poolMatches[0];
+        expect(released).toMatchObject({ status: 'running', ipponsA: ['M'] });
+        expect('followsConsole' in released).toBe(false);
+        expect('consoleBase' in released).toBe(false);
+        // One that does not follow it (a send back already put it back) is left as it is.
+        const sentBack = displayTree({ status: 'scheduled', ipponsA: ['K'] });
+        expect(mod.applyPatchToTree(sentBack, MockBroadcastChannel._lastSent)).toBe(sentBack);
     });
 
     it('publishes a board whose match is no longer running once, then drops it', () => {
@@ -1170,7 +1213,7 @@ describe('kept boards', () => {
             MockBroadcastChannel._lastSent = null;
             outbox.queueFinish();
             vi.advanceTimersByTime(mod.keptBoardBeatMs);
-            expect(MockBroadcastChannel._lastSent).toBeNull();
+            expect(sent()).toEqual({ id: 'Pool A-1' });
             expect(mod._keptBoardCountForTests()).toBe(0);
             expect(vi.getTimerCount()).toBe(0);
             mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
@@ -1277,14 +1320,15 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         expect(engi.engiBoardFor({ ...m, compEngi: true })).toBeNull();
         expect(team.teamBoardFor(m, { team: true, kachinuki: false, teamSize: 3 })).toBeNull();
 
-        // The write's own local broadcast is already out; the beat adds none.
+        // The write's own local broadcast is already out; the beat adds only
+        // the note that the display stops following the console.
         MockBroadcastChannel._lastSent = null;
         vi.advanceTimersByTime(mod.keptBoardBeatMs);
-        expect(MockBroadcastChannel._lastSent).toBeNull();
+        expect(MockBroadcastChannel._lastSent.payload).toEqual({ result: { id: 'Pool A-1' }, board: true });
         expect(mod._keptBoardCountForTests()).toBe(0);
     });
 
-    it('a queued court move (running or plain) stops the kept board builder and its beat', () => {
+    it('a queued court move that stops the running match stops the kept board builder and its beat; a plain move does not', () => {
         const m = runningMatch();
         API.recordTap('c1', 'Pool A-1', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M' }), 'pw', m);
         mod.keepBoardOverlay('c1', 'Pool A-1', () => ind.individualBoardFor(m));
@@ -1292,17 +1336,20 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
         expect(ind.individualBoardFor(m)).toBeNull();
-        // The write's own local broadcast is already out; the beat adds none.
+        // The write's own local broadcast is already out; the beat adds only
+        // the note that the display stops following the console.
         MockBroadcastChannel._lastSent = null;
         vi.advanceTimersByTime(mod.keptBoardBeatMs);
-        expect(MockBroadcastChannel._lastSent).toBeNull();
+        expect(MockBroadcastChannel._lastSent.payload).toEqual({ result: { id: 'Pool A-1' }, board: true });
         expect(mod._keptBoardCountForTests()).toBe(0);
 
+        // A plain move (a waiting match, or onto the court the match now runs
+        // on) leaves the board of the running match alone.
         API.clearQueue();
         API.recordTap('c1', 'Pool A-2', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'K' }), 'pw', runningMatch({ id: 'Pool A-2' }));
-        API.moveMatchCourt('c1', 'Pool A-2', 'B', 'pw', { was: { court: 'A' } });
-        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-2')).toBe(true);
-        expect(ind.individualBoardFor(runningMatch({ id: 'Pool A-2' }))).toBeNull();
+        API.moveMatchCourt('c1', 'Pool A-2', 'A', 'pw', { was: { court: 'B' } });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-2')).toBe(false);
+        expect(ind.individualBoardFor(runningMatch({ id: 'Pool A-2' }))).not.toBeNull();
     });
 
     it('a queued finish, decision, or requeue targeting this match stops the builder, while a time change or a later start after a send back does not', () => {
@@ -1328,8 +1375,30 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, status: 'scheduled' });
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(false);
 
-        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { was: { court: 'A' } });
+        // A move that stops the running match ends the old court's board even
+        // when a start follows it: the start is on the new court.
+        API.clearQueue();
+        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
         API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, court: 'B', status: 'scheduled' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+    });
+
+    it('an editor\'s own Start match, not start-only, ends a queued send back; after a finish a running write does not', () => {
+        const m = runningMatch();
+        API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        API.recordScore('c1', 'Pool A-1', { status: 'running' }, 'pw', { ...m, status: 'scheduled' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(false);
+        expect(ind.individualBoardFor(m)).not.toBeNull();
+        // Sent back once more: the board stops again.
+        API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+
+        // The server holds a running write over a finished match (match_closed),
+        // so it does not start the match again.
+        API.clearQueue();
+        API.recordScore('c1', 'Pool A-1', { status: 'completed', winner: m.sideA, ipponsA: ['M', 'K'], ipponsB: [] }, 'pw', m);
+        API.recordScore('c1', 'Pool A-1', { status: 'running' }, 'pw', m);
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
     });
 });

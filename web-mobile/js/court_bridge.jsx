@@ -107,12 +107,20 @@ export function resolveCompId(c) {
 // keeps publishing its running board until it closes, and a board answered
 // after the finish landed would otherwise show the match running again. A
 // newer server copy (a reopen) still shows; a copy or a patch with no version
-// cannot be weighed and the patch applies as it always did.
+// cannot be weighed and the patch applies as it always did. Two boards are
+// weighed differently (bc-dfol). One marked `unsent` over a copy not yet
+// started applies whatever the versions: the console holds taps (a bout sent
+// back with its score kept, then started again) that mergeMatchPatch's board
+// rule keeps. One over a FINISHED copy never outranks it, version 0 included:
+// a bout started offline has no server answer yet (version 0), and a kept
+// board's builder reads the editor's last render, so another device's finish
+// must not flip the display back to running.
 export function staleRunningOverlay(existing, result) {
     if (!existing || !result || result.status !== 'running' || existing.status === 'running') return false;
+    if (result.unsent === true && existing.status !== 'completed') return false;
     const held = Number(existing.scoreVersion) || 0;
     const board = Number(result.scoreVersion) || 0;
-    return held > 0 && board > 0 && held >= board;
+    return held > 0 && (board > 0 || existing.status === 'completed') && held >= board;
 }
 
 export function applyPatchToTree(tournament, msg) {
@@ -810,13 +818,13 @@ export function boardOverlayResult(match, { unsent = false } = {}) {
     return result;
 }
 
-// finishQueued: whether a write leaving running or this court is queued for
-// the match on this device (a finish, a decision, a send back to queue, a
-// requeue targeting it, or a court move). The board is then no longer the
-// match, and its running copy would show the bout running again on the
-// display (stage 3 review 11, Y1; bc-dfol); each editor's board builder
-// answers null for it.
-export function finishQueued(m) {
+// runningExitQueued: whether a write leaving running or this court is queued
+// for the match on this device (a finish, a decision, a send back to queue, a
+// requeue targeting it, or a court move that stops it), not yet superseded by
+// a start. The board is then no longer the match, and its running copy would
+// show the bout running again on the display (stage 3 review 11, Y1; bc-dfol);
+// each editor's board builder answers null for it.
+export function runningExitQueued(m) {
     const api = (typeof window !== 'undefined' && window.API) || {};
     return typeof api.hasPendingRunningExitWrite === 'function' && !!api.hasPendingRunningExitWrite(m.compId, m.id);
 }
@@ -860,7 +868,9 @@ export function boardLowersVersion(tournament, msg) {
 // replacing the one before; the editor's unmount does not drop it.
 //
 // `build()` answers `{ match, unsent }`, or null once the board is no longer
-// the match (a finish, a decision, a send back or a court move is queued). Each kept board is rebuilt
+// the match (a finish, a decision, a send back or a court move is queued):
+// the entry is then dropped and the display told to stop following the
+// console (releaseKeptBoard). Each kept board is rebuilt
 // and published when the match's pending taps change
 // (API.subscribePendingTaps, subscribed when the entry is kept and dropped
 // with it): one still marked `unsent` is published and kept; one with nothing
@@ -903,6 +913,17 @@ function beatKeptBoards() {
     for (const key of [..._keptBoards.keys()]) republishKeptBoard(key);
 }
 
+// releaseKeptBoard tells the display of a kept board's court to stop following
+// the console for that match: a board naming only the match (no score, no
+// version), so a display that follows the console keeps what it shows as an
+// ordinary copy until the server's next push, and one that does not is left
+// as it is (mergeMatchPatch's status-less board rule). Nothing is sent for an
+// entry whose court was never learned.
+function releaseKeptBoard(entry) {
+    if (!entry.court) return;
+    bridge.publish('patch', entry.court, entry.compId, { result: { id: entry.matchId }, board: true });
+}
+
 // republishKeptBoard rebuilds one kept board and publishes it, then keeps or
 // drops the entry by what the rebuilt board says. When nothing is unsent
 // the final broadcast clears the display's console mark without asserting
@@ -919,9 +940,16 @@ function republishKeptBoard(key) {
         return;
     }
     if (!built || !built.match) {
+        // The board is no longer the match: a write leaving running is queued.
+        // Most of those tell the display themselves (a finish, a send back, a
+        // court move publish their own patch), but a requeue's blocker does
+        // not, so the display is told to stop following the console now and
+        // not left to release it to an old running copy when the beats stop.
+        releaseKeptBoard(entry);
         dropKeptBoard(key);
         return;
     }
+    if (built.match.court) entry.court = built.match.court;
     const unsent = !!built.unsent;
     const match = unsent ? built.match : { ...built.match, status: undefined };
     publishBoardOverlay(match, { unsent });
@@ -939,7 +967,15 @@ export function keepBoardOverlay(compId, matchId, build) {
         held.build = build;
         return;
     }
-    const entry = { compId: compId || '', matchId, build, off: null };
+    const entry = { compId: compId || '', matchId, build, off: null, court: '' };
+    // The court the board is for, so a release can reach its display after the
+    // editor that drew it has gone (republishKeptBoard keeps it current).
+    try {
+        const first = build();
+        if (first && first.match && first.match.court) entry.court = first.match.court;
+    } catch (err) {
+        console.error('court_bridge: kept board first build failed:', err);
+    }
     _keptBoards.set(key, entry);
     if (_keptBoardBeat === null) _keptBoardBeat = setInterval(beatKeptBoards, keptBoardBeatMs);
     const api = (typeof window !== 'undefined' && window.API) || {};

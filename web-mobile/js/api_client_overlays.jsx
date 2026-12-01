@@ -134,6 +134,18 @@ export function _statusMoveOf(d) {
     }
 }
 
+// _scoreSaysRunning: whether a queued entry is a score write that names its
+// match running (an editor's own Start match, a kachinuki Record bout that
+// starts the bout). It is no status move of _statusMoveOf's (only a start-only
+// write is), but over a match sent back to the queue it starts the match again.
+export function _scoreSaysRunning(d) {
+    if (!d) return false;
+    switch (d.kind) {
+        case 'score': case undefined: case null: case '': return (d.payload || {}).status === 'running';
+        default: return false;
+    }
+}
+
 // _lastCourtStatusMoveKey: the queue key of this tab's newest queued write that
 // moves a match of the court along, or '' (bc-sord). `matches` are the court's
 // matches (the console's shape, `{compId, id}`); a move counts when it is a

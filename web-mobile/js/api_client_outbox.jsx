@@ -21,7 +21,7 @@ import {
     _parkStoredEntries,
 } from './api_client_queue.jsx';
 import {
-    _ownStatusMove, _statusMoveOf, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
+    _ownStatusMove, _statusMoveOf, _scoreSaysRunning, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
     subscribeLocalParticipantPatch, _checkInBase, _checkInsOf,
 } from './api_client_overlays.jsx';
@@ -170,26 +170,36 @@ export const outboxApi = {
     // off its court (bc-dfol). The kept board's builder asks this so a beat
     // cannot send a RUNNING board back to a display once the match has left
     // running or its court. A later queued start or reopen on the same court
-    // supersedes an earlier send back or finish; a court move always ends the
-    // old court's board. A representative bout write leaves the match running.
+    // supersedes an earlier send back (an editor's own Start match is such a
+    // start) or finish; a court move that stops the running match
+    // (`stopsRunning`) always ends the old court's board, while a plain move
+    // (of a waiting match, or onto the court it now runs on) leaves the board
+    // alone. A representative bout write leaves the match running. The
+    // editors' held-result banner asks hasPendingTerminalWrite instead:
+    // finished results only.
     hasPendingRunningExitWrite(compID, matchID) {
         const base = _revKey(compID, matchID);
         const own = _entriesFor(base);
-        let exited = false;
+        let leftTo = null; // 'scheduled' (sent back) or 'completed' while a queued write leaves running
         let lastRestart = null;
         for (const entry of own) {
             const [, d] = entry;
             if (!d) continue;
-            if (d.kind === 'court') return true;
+            if (d.kind === 'court' && d.payload && d.payload.stopsRunning === true) return true;
             const to = _statusMoveOf(d);
             if (to === 'running') {
-                exited = false;
+                leftTo = null;
                 lastRestart = entry;
             } else if (to !== null || (isFinishedResultWrite(d) && d.kind !== 'daihyosen')) {
-                exited = true;
+                leftTo = to || 'completed';
+            } else if (leftTo === 'scheduled' && _scoreSaysRunning(d)) {
+                // A running score write over a match sent back starts it again;
+                // over a finished one the server holds it (match_closed).
+                leftTo = null;
+                lastRestart = entry;
             }
         }
-        if (exited) return true;
+        if (leftTo !== null) return true;
         for (const entry of _writeQueue.entries()) {
             const [, d] = entry;
             if (!d || d.kind !== 'requeue' || !Array.isArray(d.holds) || !d.holds.includes(base)) continue;

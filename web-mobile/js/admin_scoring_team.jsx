@@ -68,7 +68,7 @@ import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE,
   BOUT_DECISION, BOUT_FIGHTER, REP_PICK, DAIHYOSEN_VERDICT,
 } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay, finishQueued } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 // bc-cse: a SCHEDULED match a competitor is barred from must never offer a
 // Start the server would refuse; isBarredMatch (ineligible_match.jsx) is the
 // one owner of that question.
@@ -594,7 +594,7 @@ function teamBoardOf(board) {
 // and its running copy would show it running again on the display (stage 3
 // review 11, Y1; bc-dfol).
 export function teamBoardFor(m, fold) {
-  if (finishQueued(m)) return null;
+  if (runningExitQueued(m)) return null;
   return teamBoardOf(tapBoardOf(m, fold));
 }
 

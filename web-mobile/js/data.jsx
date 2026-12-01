@@ -118,8 +118,10 @@ function mergeMatchFields(existing, patch) {
 function mergeConsoleBoard(existing, patch, now) {
   const merged = mergeMatchFields(existing, patch);
   if (patch.unsent !== true) {
-    // The console's taps were answered: its copy is the server's word now.
-    if (patch.scoreVersion === undefined) delete merged.scoreVersion;
+    // The console's taps were answered: its copy is the server's word now. A
+    // board naming only the match (the release, releaseKeptBoard) asserts no
+    // copy, so the version the display holds stays for the guards that weigh it.
+    if (patch.scoreVersion === undefined && patch.status !== undefined) delete merged.scoreVersion;
     return withoutConsoleMarks(merged);
   }
   delete merged.unsent;

@@ -87,6 +87,27 @@ describe('console board rules (bc-dfol)', () => {
     expect(releaseConsoleBoard(out, 1001 + KEEP, KEEP)).toEqual({ ...base, ipponsA: ['M', 'K'], scoreVersion: 4 });
   });
 
+  it('a release board naming only the match unmarks the copy and keeps its scoreVersion', () => {
+    const base = { id: 'm1', status: 'running', court: 'A', ipponsA: ['M'], ipponsB: [], scoreVersion: 3 };
+    const held = {
+      ...base,
+      ipponsA: ['M', 'K'],
+      followsConsole: true,
+      followsConsoleAt: 1000,
+      consoleBase: base,
+    };
+    const out = mergeMatchPatch(held, { id: 'm1' }, { board: true, now: 2000 });
+    expect(out).toEqual({ ...base, ipponsA: ['M', 'K'] });
+    // A later older running push is still weighed against the held version.
+    expect(mergeMatchPatch(out, { id: 'm1', status: 'running', ipponsA: [], scoreVersion: 2 })).toBe(out);
+  });
+
+  it('a board that names a copy without a version still takes the console copy\'s lack of one', () => {
+    const held = { id: 'm1', status: 'running', court: 'A', ipponsA: ['M'], scoreVersion: 3, followsConsole: true, followsConsoleAt: 1000, consoleBase: { id: 'm1', status: 'running', scoreVersion: 3 } };
+    const out = mergeMatchPatch(held, { id: 'm1', status: 'running', ipponsA: ['M'] }, { board: true, now: 2000 });
+    expect('scoreVersion' in out).toBe(false);
+  });
+
   it('still drops a non-board running push older by scoreVersion without changing consoleBase', () => {
     const base = { id: 'm1', status: 'running', ipponsA: [], scoreVersion: 3 };
     const held = {

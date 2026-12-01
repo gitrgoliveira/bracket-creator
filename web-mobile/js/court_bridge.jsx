@@ -1029,11 +1029,14 @@ export function keepBoardOverlay(compId, matchId, build) {
     } catch (err) {
         console.error('court_bridge: kept board first build failed:', err);
     }
-    // A board for no court (an unassigned match, or a first build that threw)
-    // reaches no display, and answersCourt('') never lets a republish learn the
-    // court, so it would sit here unreachable; the editor keeps it again, with
-    // the court, the next time it hands over a board.
-    if (!entry.court) return;
+    // A board is kept only where this tab answers for its court (answersCourt:
+    // the court console). A board for no court (an unassigned match, or a first
+    // build that threw) reaches no display, and an admin view (Scores, Pools,
+    // Bracket) never runs a shiaijo, so no alive-req would ever rebuild or drop
+    // the entry: it would sit here with its tap listener for the life of the
+    // tab. The editor keeps it again, with the court, the next time it hands
+    // over a board.
+    if (!entry.court || !answersCourt(entry.court)) return;
     _keptBoards.set(key, entry);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {

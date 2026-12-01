@@ -1443,6 +1443,22 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         expect(mod._keptBoardCountForTests()).toBe(1);
     });
 
+    it('a board is kept only where this tab runs the court: an admin view\'s editor leaves nothing behind', () => {
+        // The Scores tab and page, Pools and Bracket never answer for a shiaijo,
+        // so no ask would rebuild or drop a board they kept.
+        mod.setCourtAnswerer(null);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: runningMatch(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        // A tab running another shiaijo does not keep it either.
+        mod.setCourtAnswerer((court) => court === 'B');
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: runningMatch(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        // The court console of A does.
+        mod.setCourtAnswerer((court) => court === 'A');
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: runningMatch(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+    });
+
     it('an editor\'s own Start match, not start-only, ends a queued send back; after a finish a running write does not', () => {
         const m = runningMatch();
         API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });

@@ -180,7 +180,8 @@ describe('keep-alive by ask and answer (bc-dkal)', () => {
         const patches = () => sentOf('patch').map((m) => m.payload.result);
 
         it('are rebuilt and sent again on an accepted ask, after the alive answer, only for their court', () => {
-            mod.setCourtAnswerer((court) => court === 'A');
+            // This tab runs both shiaijo: a board is kept only where it answers.
+            mod.setCourtAnswerer((court) => court === 'A' || court === 'B');
             let built = { match: running(), unsent: true };
             mod.keepBoardOverlay('c1', 'Pool A-1', () => built);
             mod.keepBoardOverlay('c1', 'Pool B-1', () => ({ match: running({ id: 'Pool B-1', court: 'B' }), unsent: true }));
@@ -204,13 +205,15 @@ describe('keep-alive by ask and answer (bc-dkal)', () => {
         });
 
         it('are neither rebuilt nor dropped while the answerer says no, by an ask or a pending-tap change, and resume when it says yes', () => {
-            let accept = false;
+            let accept = true;
             mod.setCourtAnswerer((court) => accept && court === 'A');
             let built = { match: running(), unsent: true };
             const build = vi.fn(() => built);
             mod.keepBoardOverlay('c1', 'Pool A-1', build);
             build.mockClear();
             MockBroadcastChannel.sent = [];
+            // Control is lost after the board was kept.
+            accept = false;
 
             MockBroadcastChannel.injectFrom(ask('A'));
             pendingChanged();

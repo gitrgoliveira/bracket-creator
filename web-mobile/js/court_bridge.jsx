@@ -149,9 +149,14 @@ export function applyPatchToTree(tournament, msg) {
     }
     // Wrap the broadcast payload in a synthetic SSE match_updated envelope
     // so applyPatch (which expects {type, data}) can process it directly.
+    // A board (publishBoardOverlay) takes mergeMatchPatch's board rule (bc-dfol):
+    // marked `unsent`, it applies over a running copy whatever its version, and
+    // the match then follows the console until a board with nothing unsent,
+    // another patch, or the release (releaseConsoleBoards, patch.jsx).
     const syntheticEvent = {
         type: 'match_updated',
         data: msg.payload,
+        ...(msg.payload.board === true ? { board: true } : {}),
     };
     // patch.jsx's applyPatch filters null/id-less result entries before
     // building its lookup Map, so a payload like results:[null] no longer
@@ -612,6 +617,7 @@ export function _resetModuleStateForTests() {
     _snapshotProvider = null;
     _snapshotTournament = null;
     _snapshotCompetitions = null;
+    for (const key of _keptBoards.keys()) dropKeptBoard(key);
 }
 
 // -----------------------------------------------------------------------
@@ -764,7 +770,11 @@ export const bridge = openBridge();
 // pending taps included: the editor publishes its board, the server's last
 // copy with this device's taps folded on, as a patch on every tap and every
 // outcome. It carries the server copy's scoreVersion, so a display already
-// holding a newer server copy keeps that one (mergeMatchPatch). A display on
+// holding a newer server copy keeps that one (mergeMatchPatch), unless the
+// board is marked `unsent` (bc-dfol): its taps are newer than any server copy
+// the display holds, so it applies, and the display keeps it over a refetch
+// no newer (keepConsoleBoards, patch.jsx) until its taps are answered or the
+// console stops sending it for freshnessMs (releaseConsoleBoards). A display on
 // ANOTHER device shows a tap once the server has it (its push), one round
 // trip later: the known limit of a board kept by the server.
 // -----------------------------------------------------------------------
@@ -776,8 +786,12 @@ export const bridge = openBridge();
 const OVERLAY_FIELDS = ['status', 'ipponsA', 'ipponsB', 'hansokuA', 'hansokuB', 'flagsA', 'flagsB', 'markIds', 'scoreVersion', 'modifiedAt', 'repPlayerA', 'repPlayerB', 'subResults', 'teamResult'];
 
 // boardOverlayResult: the match_updated `result` a board publishes, or null
-// for a match no display can place (no id or no court).
-export function boardOverlayResult(match) {
+// for a match no display can place (no id or no court). `unsent` (bc-dfol):
+// the board carries taps of this device the server has not answered yet, so a
+// display of the court keeps it over a server copy no newer than it. It is
+// stated only when true, belongs to the court channel alone (never in
+// OVERLAY_FIELDS, never sent to the server) and passes the name mask as it is.
+export function boardOverlayResult(match, { unsent = false } = {}) {
     if (!match || match.id == null || !match.court) return null;
     const result = { id: match.id };
     if (match.sideA && match.sideA.id) result.sideAId = match.sideA.id;
@@ -787,12 +801,117 @@ export function boardOverlayResult(match) {
     }
     // No overtime is said, not left out, so a period taken back clears it.
     result.encho = match.encho && match.encho.periodCount > 0 ? { periodCount: match.encho.periodCount } : null;
+    if (unsent) result.unsent = true;
     return result;
 }
 
-// publishBoardOverlay sends the board to this device's displays of its court.
-export function publishBoardOverlay(match) {
-    const result = boardOverlayResult(match);
+// publishBoardOverlay sends the board to this device's displays of its court,
+// marked `unsent` while it carries taps the server has not answered.
+// The payload says `board: true`, so a display tells it from any other patch
+// of the court (a write's push, a send back), which clears the console marks.
+export function publishBoardOverlay(match, { unsent = false } = {}) {
+    const result = boardOverlayResult(match, { unsent });
     if (!result) return;
-    bridge.publish('patch', match.court, match.compId || '', { result });
+    bridge.publish('patch', match.court, match.compId || '', { result, board: true });
+}
+
+// boardLowersVersion: whether the patch `msg` is a board with nothing unsent
+// for a match `tournament` holds following the console at a higher
+// scoreVersion than the board's own (bc-dfol). Applied, the board takes the
+// match back to that lower version (the console's taps were answered, so its
+// copy is a server copy), and the display asks for a refetch, so a newer
+// server copy comes back within a round trip when the link is up.
+export function boardLowersVersion(tournament, msg) {
+    if (!tournament || !msg || msg.type !== 'patch' || !msg.payload || msg.payload.board !== true) return false;
+    const comp = (tournament.competitions || []).find((c) => resolveCompId(c) === msg.compId);
+    if (!comp) return false;
+    const results = Array.isArray(msg.payload.results) ? msg.payload.results : [msg.payload.result];
+    return results.some((r) => {
+        if (!r || r.id == null || r.unsent === true) return false;
+        const held = _matchInComp(comp, r.id);
+        return !!held && held.followsConsole === true
+            && (Number(held.scoreVersion) || 0) > (Number(r.scoreVersion) || 0);
+    });
+}
+
+// -----------------------------------------------------------------------
+// Kept boards (bc-dfol, decision ship-disp-1 D2 (c): "keep them while the
+// console still holds them"). A board with unsent taps outlives the score
+// editor that drew it: the taps are in this tab's outbox, not in the editor,
+// and the editor's ONE board builder reads them, and the newest score-events
+// answer, through window.API, so the closure it hands here gives the right
+// board after the editor has gone. One entry per match, the latest closure
+// replacing the one before; the editor's unmount does not drop it.
+//
+// `build()` answers `{ match, unsent }`, or null once the board is no longer
+// the match (a finished result of it is queued). Each kept board is rebuilt
+// and published when the match's pending taps change
+// (API.subscribePendingTaps, subscribed when the entry is kept and dropped
+// with it): one still marked `unsent` is published and kept; one with nothing
+// unsent (every tap landed, was refused or discarded, or is parked) is
+// published ONCE without the mark and dropped, and so is one whose match is no
+// longer running. So the display changes only when the server answers a tap.
+// -----------------------------------------------------------------------
+const _keptBoards = new Map();
+
+function keptBoardKey(compId, matchId) {
+    return `${compId || ''}\u0000${matchId}`;
+}
+
+function dropKeptBoard(key) {
+    const entry = _keptBoards.get(key);
+    if (!entry) return;
+    _keptBoards.delete(key);
+    if (typeof entry.off === 'function') {
+        try { entry.off(); } catch (err) { console.error('court_bridge: kept board unsubscribe failed:', err); }
+    }
+}
+
+// republishKeptBoard rebuilds one kept board and publishes it, then keeps or
+// drops the entry by what the rebuilt board says.
+function republishKeptBoard(key) {
+    const entry = _keptBoards.get(key);
+    if (!entry) return;
+    let built;
+    try {
+        built = entry.build();
+    } catch (err) {
+        console.error('court_bridge: kept board rebuild failed:', err);
+        dropKeptBoard(key);
+        return;
+    }
+    if (!built || !built.match) {
+        dropKeptBoard(key);
+        return;
+    }
+    const unsent = !!built.unsent;
+    publishBoardOverlay(built.match, { unsent });
+    if (!unsent || built.match.status !== 'running') dropKeptBoard(key);
+}
+
+// keepBoardOverlay: an editor's board marked `unsent`, kept past the editor
+// (above). `build` is the editor's board builder closed over the match it last
+// rendered; `court` is the shiaijo whose displays the board is for.
+export function keepBoardOverlay(compId, matchId, court, build) {
+    if (matchId == null || matchId === '' || typeof build !== 'function') return;
+    const key = keptBoardKey(compId, matchId);
+    const held = _keptBoards.get(key);
+    if (held) {
+        held.build = build;
+        held.court = court || '';
+        return;
+    }
+    const entry = { compId: compId || '', matchId, court: court || '', build, off: null };
+    _keptBoards.set(key, entry);
+    const api = (typeof window !== 'undefined' && window.API) || {};
+    if (typeof api.subscribePendingTaps === 'function') {
+        const off = api.subscribePendingTaps(compId, matchId, () => republishKeptBoard(key));
+        if (_keptBoards.get(key) === entry) entry.off = off;
+        else if (typeof off === 'function') off();
+    }
+}
+
+// _keptBoardCountForTests: how many boards the bridge keeps (tests only).
+export function _keptBoardCountForTests() {
+    return _keptBoards.size;
 }

@@ -25,7 +25,7 @@ import { useArmedConfirm, useOpenedTapGuard, acceptTap, clearTap } from './tap_g
 import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE, POOL_REP,
 } from './score_events.jsx';
-import { publishBoardOverlay } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay } from './court_bridge.jsx';
 
 import {
   MAX_IPPONS_PER_SIDE,
@@ -150,6 +150,33 @@ function pendingRepPick(pending, side) {
   let name;
   for (const e of pending) if (e.kind === POOL_REP && e.side === side) name = e.name || "";
   return name;
+}
+
+// individualBoardOf: the board a display of the court is handed, from a
+// tapBoardOf result for running match `m`: the board, with this device's
+// pending rep picks when the representative is a team member (pool.rep taps
+// replay as not allowed, so they are not in `moving`), and `unsent` while any
+// tap the board shows is still waiting for the server (bc-dfol).
+function individualBoardOf(m, board) {
+  const pickA = pendingRepPick(board.pending, "a");
+  const pickB = pendingRepPick(board.pending, "b");
+  const match = m.repIsTeam
+    ? { ...board.match, repPlayerA: pickA ?? (board.base.repPlayerA || ""), repPlayerB: pickB ?? (board.base.repPlayerB || "") }
+    : board.match;
+  const unsent = board.moving.length > 0 || (!!m.repIsTeam && (pickA !== undefined || pickB !== undefined));
+  return { match, unsent };
+}
+
+// individualBoardFor: the individual editor's ONE board builder (bc-dfol,
+// decision ship-disp-1 D2 (c)), used by its overlay effect and by the board
+// the court bridge keeps past the editor (keepBoardOverlay), so the two can
+// never differ. Null once a finished result of the match is queued: the board
+// is no longer the match, and its running copy would show a finish as running
+// again on the display (stage 3 review 11, Y1).
+export function individualBoardFor(m) {
+  const api = window.API || {};
+  if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(m.compId, m.id)) return null;
+  return individualBoardOf(m, tapBoardOf(m));
 }
 
 
@@ -1103,22 +1130,23 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
   }, [own.resetSeq, takeServerDraftRef]);
   // Operator S1 a: a display of this court on the SAME device (another tab,
   // the HDMI output) shows exactly this board, pending taps included; it is
-  // published on every tap and every outcome (each moves the board).
+  // published on every tap and every outcome (each moves the board). While it
+  // carries unsent taps it is marked so (the display keeps it over a server
+  // copy no newer) and kept by the bridge past this editor, which rebuilds it
+  // from the outbox until the server has answered every tap (bc-dfol, D2 (c)).
   const overlaySig = tapMode ? JSON.stringify([
     tapBoard.match.ipponsA, tapBoard.match.ipponsB, tapBoard.match.hansokuA, tapBoard.match.hansokuB,
     tapBoard.match.encho, tapBoard.match.markIds, tapBoard.match.scoreVersion, repShownA, repShownB,
+    individualBoardOf(m, tapBoard).unsent,
   ]) : "";
-  const overlayRef = useLatestRef({ m, tapBoard, repShownA, repShownB });
+  const overlayRef = useLatestRef(m);
   useEffect(() => {
     if (!overlaySig) return;
-    const { m, tapBoard, repShownA, repShownB } = overlayRef.current;
-    const board = tapBoard.match;
-    // Once a finished result of the match is queued the board is no longer
-    // the match: its running copy would show a finish as running again on the
-    // display (stage 3 review 11, Y1).
-    const api = window.API || {};
-    if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(m.compId, m.id)) return;
-    publishBoardOverlay({ ...board, ...(m.repIsTeam ? { repPlayerA: repShownA, repPlayerB: repShownB } : {}) });
+    const m = overlayRef.current;
+    const built = individualBoardFor(m);
+    if (!built) return;
+    publishBoardOverlay(built.match, { unsent: built.unsent });
+    if (built.unsent) keepBoardOverlay(m.compId, m.id, m.court, () => individualBoardFor(m));
   }, [overlaySig, overlayRef]);
   // The local board re-seeds, unsaved edits or not, when the RULING moves
   // under it (lockedKey changes): a

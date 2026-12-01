@@ -163,6 +163,13 @@ describe('boardOverlayResult', () => {
         expect(JSON.stringify(r)).not.toContain('Tanaka');
         expect(JSON.stringify(r)).not.toContain('Suzuki');
     });
+
+    it('marks a board with unsent taps, and says nothing of it otherwise (bc-dfol)', () => {
+        const m = { id: 'M1', court: 'A', status: 'running' };
+        expect(boardOverlayResult(m, { unsent: true }).unsent).toBe(true);
+        expect('unsent' in boardOverlayResult(m)).toBe(false);
+        expect('unsent' in boardOverlayResult(m, { unsent: false })).toBe(false);
+    });
 });
 
 describe('maskSnapshotForBridge, a competitor the draw has not numbered', () => {
@@ -244,6 +251,16 @@ describe('maskPatchForBridge', () => {
         expect(maskPatchForBridge(p, individual('hidden'), { mode: 'self-run' })).toBe(p);
     });
 
+    it('carries a board\'s unsent mark for a competition that hides its names and one that shows them (bc-dfol)', () => {
+        const hidden = maskPatchForBridge(patch({ id: 'M1', status: 'running', winner: 'Tanaka Kenji', winnerId: 'p1', unsent: true }), individual('hidden'));
+        expect(hidden.result.unsent).toBe(true);
+        expect(hidden.result.winner).toBe('K1');
+        const shown = maskPatchForBridge(patch({ id: 'M1', status: 'running', unsent: true }), individual(''));
+        expect(shown.result.unsent).toBe(true);
+        const team = maskPatchForBridge(patch({ id: 'Pool A-1', sideAId: 't1', status: 'running', subResults: [], unsent: true }), teamComp('hidden'));
+        expect(team.result.unsent).toBe(true);
+    });
+
     it('does not change the patch it was handed', () => {
         const p = patch({ id: 'M1', winner: 'Tanaka Kenji', winnerId: 'p1' });
         maskPatchForBridge(p, individual('hidden'));
@@ -303,6 +320,12 @@ describe('a patch published on the court channel', () => {
     it('is not sent for a competition the tab cannot place', () => {
         const sent = publishWith([individual('hidden')], 'other', { result: { id: 'M1', winner: 'Tanaka Kenji' } });
         expect(sent).toBe(null);
+    });
+
+    it('keeps a board\'s unsent mark through the mask of a hiding competition (bc-dfol)', () => {
+        const sent = publishWith([individual('competition')], 'c1', { result: { id: 'M1', status: 'running', winner: 'Tanaka Kenji', unsent: true } });
+        expect(sent.payload.result.unsent).toBe(true);
+        expect(sent.payload.result.winner).toBe('K1');
     });
 
     it('is sent as it is by a tab holding no tournament', () => {

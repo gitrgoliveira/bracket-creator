@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
     deriveLinkState,
     applyPatchToTree,
+    boardLowersVersion,
     mergeSnapshotIntoTree,
     resolveCompId,
     freshnessMs,
@@ -203,6 +204,67 @@ describe('applyPatchToTree', () => {
 // -------------------------------------------------------------------------
 // 2b. resolveCompId: shape-tolerant competition id reader
 // -------------------------------------------------------------------------
+describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
+    const tree = (m) => ({
+        name: 'T',
+        competitions: [{ id: 'comp-A', config: { id: 'comp-A' }, poolMatches: [m], bracket: { rounds: [] } }],
+    });
+    const held = { id: 'p1', status: 'running', court: 'A', ipponsA: [], ipponsB: [], scoreVersion: 3, modifiedAt: 100 };
+    const boardMsg = (over, board = true) => ({
+        type: 'patch', court: 'A', compId: 'comp-A',
+        payload: { result: { id: 'p1', status: 'running', ipponsA: ['M'], ipponsB: [], scoreVersion: 2, unsent: true, ...over }, ...(board ? { board: true } : {}) },
+    });
+
+    it('a board v2 with unsent taps applies over a held running v3, which it keeps as the base', () => {
+        const t = tree(held);
+        const next = applyPatchToTree(t, boardMsg());
+        const m = next.competitions[0].poolMatches[0];
+        expect(m.ipponsA).toEqual(['M']);
+        expect(m.scoreVersion).toBe(3);
+        expect(m.followsConsole).toBe(true);
+        expect(typeof m.followsConsoleAt).toBe('number');
+        expect(m.consoleBase).toMatchObject({ ipponsA: [], scoreVersion: 3 });
+        expect('unsent' in m).toBe(false);
+    });
+
+    it('the same result not sent as a board is dropped, as a push older by version is', () => {
+        const t = tree(held);
+        expect(applyPatchToTree(t, boardMsg({}, false))).toBe(t);
+    });
+
+    it('never puts back to running a match held finished at the board\'s version or later (FR4)', () => {
+        const t = tree({ ...held, status: 'completed' });
+        expect(applyPatchToTree(t, boardMsg())).toBe(t);
+    });
+
+    it('a later board with nothing unsent clears the marks; one that lowers the version asks for a refetch', () => {
+        const following = applyPatchToTree(tree(held), boardMsg());
+        const landed = boardMsg({ unsent: undefined, ipponsA: ['M'], scoreVersion: 2 });
+        delete landed.payload.result.unsent;
+        expect(boardLowersVersion(following, landed)).toBe(true);
+        const m = applyPatchToTree(following, landed).competitions[0].poolMatches[0];
+        expect(m.scoreVersion).toBe(2);
+        expect('followsConsole' in m).toBe(false);
+        expect('consoleBase' in m).toBe(false);
+        // A board still marked, a board at the held version, or a match not
+        // following the console asks nothing.
+        expect(boardLowersVersion(following, boardMsg())).toBe(false);
+        const atHeld = boardMsg({ scoreVersion: 3 });
+        delete atHeld.payload.result.unsent;
+        expect(boardLowersVersion(following, atHeld)).toBe(false);
+        expect(boardLowersVersion(tree(held), landed)).toBe(false);
+        expect(boardLowersVersion(following, boardMsg({}, false))).toBe(false);
+    });
+
+    it('any other patch of the match clears the marks', () => {
+        const following = applyPatchToTree(tree(held), boardMsg());
+        const push = { type: 'patch', court: 'A', compId: 'comp-A', payload: { result: { id: 'p1', status: 'running', ipponsA: ['K'], scoreVersion: 4 } } };
+        const m = applyPatchToTree(following, push).competitions[0].poolMatches[0];
+        expect(m.ipponsA).toEqual(['K']);
+        expect('followsConsole' in m).toBe(false);
+    });
+});
+
 describe('resolveCompId', () => {
     it('reads the top-level id when present', () => {
         expect(resolveCompId({ id: 'top', config: { id: 'nested' } })).toBe('top');
@@ -706,5 +768,207 @@ describe('setDisplayCourt inbound recency scoping', () => {
         // Re-asserting the same court is a no-op for the recency clock.
         setDisplayCourt('A');
         expect(getLastBroadcastAt()).toBe(before);
+    });
+});
+
+// -------------------------------------------------------------------------
+// 4. Kept boards (bc-dfol, decision ship-disp-1 D2 (c)): a board with unsent
+//    taps outlives the score editor that drew it, rebuilt from the tab's
+//    outbox until the server has answered every tap.
+// -------------------------------------------------------------------------
+describe('kept boards', () => {
+    // A stand-in for window.API: the outbox's pending taps for one match, the
+    // newest score-events answer, and the pending-tap subscription.
+    function fakeOutbox() {
+        let pending = [];
+        let derived = null;
+        let terminal = false;
+        const listeners = new Set();
+        const emit = () => { for (const fn of listeners) fn(pending); };
+        return {
+            api: {
+                pendingTaps: () => pending.map((e) => ({ ...e })),
+                latestDerivedMatch: () => derived,
+                subscribePendingTaps: (_c, _m, fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+                hasPendingTerminalWrite: () => terminal,
+            },
+            listeners,
+            // The outbox's taps change (a tap made, or one that left).
+            setPending(list) { pending = list; emit(); },
+            // The server answered: its copy first, then the taps that left.
+            answer(match, remaining) { derived = match; pending = remaining; emit(); },
+            queueFinish() { terminal = true; },
+        };
+    }
+
+    const running = (over = {}) => ({
+        id: 'Pool A-1', compId: 'c1', court: 'A', status: 'running',
+        sideA: { id: 'p1' }, sideB: { id: 'p2' },
+        ipponsA: [], ipponsB: [], hansokuA: 0, hansokuB: 0,
+        scoreVersion: 3, modifiedAt: 1000,
+        ...over,
+    });
+
+    let mod;
+    let ind;
+    let ev;
+    let outbox;
+    let origBC;
+    let origAPI;
+
+    beforeEach(async () => {
+        origBC = global.BroadcastChannel;
+        origAPI = window.API;
+        global.BroadcastChannel = MockBroadcastChannel;
+        MockBroadcastChannel.reset();
+        // The module's singleton bridge is made at import: load it again so it
+        // posts on the mock channel.
+        vi.resetModules();
+        mod = await import('../court_bridge.jsx');
+        ind = await import('../admin_scoring_individual.jsx');
+        ev = await import('../score_events.jsx');
+        outbox = fakeOutbox();
+        window.API = outbox.api;
+    });
+
+    afterEach(() => {
+        mod._resetModuleStateForTests();
+        global.BroadcastChannel = origBC;
+        window.API = origAPI;
+        MockBroadcastChannel.reset();
+    });
+
+    const tap = (id, seq, over) => ({ ...ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M', ...over }), id, session: 's1', seq });
+    const sent = () => MockBroadcastChannel._lastSent && MockBroadcastChannel._lastSent.payload.result;
+
+    // What the individual editor's overlay effect does on a board with unsent
+    // taps: publish it marked, and hand the bridge its builder.
+    function editorPublishes(m) {
+        const built = ind.individualBoardFor(m);
+        mod.publishBoardOverlay(built.match, { unsent: built.unsent });
+        if (built.unsent) mod.keepBoardOverlay(m.compId, m.id, m.court, () => ind.individualBoardFor(m));
+        return built;
+    }
+
+    it('a board says it is a board, so a display tells it from any other patch (bc-dfol)', () => {
+        mod.publishBoardOverlay(running());
+        expect(MockBroadcastChannel._lastSent.payload.board).toBe(true);
+    });
+
+    it('rebuilds and publishes a board whose taps are still pending after the editor has gone', () => {
+        const m = running();
+        outbox.setPending([tap('t1', 1)]);
+        const built = editorPublishes(m);
+        expect(built.unsent).toBe(true);
+        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M'] });
+        // The editor unmounts: nothing of it is called again. A second tap
+        // reaches the outbox (another tab of this device) and the bridge
+        // rebuilds the board from it.
+        MockBroadcastChannel._lastSent = null;
+        outbox.setPending([tap('t1', 1), tap('t2', 2, { letter: 'K' })]);
+        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M', 'K'], scoreVersion: 3 });
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        // The first tap lands: the board takes the server's answer and keeps
+        // the second, still marked.
+        outbox.answer(running({ ipponsA: ['M'], scoreVersion: 4, eventSeqs: { s1: 1 } }), [tap('t2', 2, { letter: 'K' })]);
+        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M', 'K'], scoreVersion: 4 });
+        expect(mod._keptBoardCountForTests()).toBe(1);
+    });
+
+    it('publishes once without the mark and drops the entry when every tap has landed', () => {
+        const m = running();
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(m);
+        MockBroadcastChannel._lastSent = null;
+        outbox.answer(running({ ipponsA: ['M'], scoreVersion: 4, eventSeqs: { s1: 1 } }), []);
+        const r = sent();
+        expect(r).toMatchObject({ ipponsA: ['M'], scoreVersion: 4 });
+        expect('unsent' in r).toBe(false);
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+        // Dropped: a later change of the outbox publishes nothing.
+        MockBroadcastChannel._lastSent = null;
+        outbox.setPending([]);
+        expect(MockBroadcastChannel._lastSent).toBeNull();
+    });
+
+    it('takes a refused tap off the rebuilt board', () => {
+        const m = running();
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(m);
+        MockBroadcastChannel._lastSent = null;
+        // Refused: the tap leaves the outbox and the server's copy holds no M.
+        outbox.setPending([]);
+        const r = sent();
+        expect(r.ipponsA).toEqual([]);
+        expect('unsent' in r).toBe(false);
+        expect(mod._keptBoardCountForTests()).toBe(0);
+    });
+
+    it('marks a pending rep pick of a team-member representative, and publishes it', () => {
+        const m = running({ repIsTeam: true });
+        outbox.setPending([{ ...ev.makeEvent({ kind: ev.POOL_REP, side: 'a', name: 'Sato Ryo' }), id: 'r1', session: 's1', seq: 1 }]);
+        const built = editorPublishes(m);
+        expect(built.unsent).toBe(true);
+        expect(built.match.repPlayerA).toBe('Sato Ryo');
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        // The same pick on a match whose representative is not a team member
+        // is not on the board, so nothing is unsent.
+        expect(ind.individualBoardFor(running()).unsent).toBe(false);
+    });
+
+    it('drops the entry, publishing nothing, once a finished result of the match is queued', () => {
+        const m = running();
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(m);
+        MockBroadcastChannel._lastSent = null;
+        outbox.queueFinish();
+        outbox.setPending([tap('t1', 1), tap('t2', 2)]);
+        expect(MockBroadcastChannel._lastSent).toBeNull();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+    });
+
+    it('publishes a board whose match is no longer running once, then drops it', () => {
+        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ status: 'completed' }), unsent: true }));
+        outbox.setPending([]);
+        expect(sent()).toMatchObject({ status: 'completed', unsent: true });
+        expect(mod._keptBoardCountForTests()).toBe(0);
+    });
+
+    it('keeps one entry per match, the latest builder replacing the one before', () => {
+        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ ipponsA: ['M'] }), unsent: true }));
+        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ ipponsA: ['K'] }), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        expect(outbox.listeners.size).toBe(1);
+        outbox.setPending([]);
+        expect(sent()).toMatchObject({ ipponsA: ['K'], unsent: true });
+    });
+
+    it('marks the engi and team editors\' boards by their pending taps, through their one builders', async () => {
+        const engi = await import('../admin_scoring_engi.jsx');
+        const team = await import('../admin_scoring_team.jsx');
+        const m = running({ compEngi: true });
+        outbox.setPending([{ ...ev.makeEvent({ kind: ev.FLAG_ADD, side: 'a' }), id: 'f1', session: 's1', seq: 1 }]);
+        const e = engi.engiBoardFor(m);
+        expect(e).toMatchObject({ unsent: true, match: { flagsA: 1, flagsB: 0 } });
+        outbox.setPending([]);
+        expect(engi.engiBoardFor(m)).toMatchObject({ unsent: false, match: { flagsA: 0, flagsB: 0 } });
+        const tm = running({ subResults: [{ position: 1, ipponsA: [], ipponsB: [], hansokuA: 0, hansokuB: 0 }] });
+        const fold = { team: true, kachinuki: false, teamSize: 3 };
+        outbox.setPending([tap('b1', 1, { pos: 1 })]);
+        const t = team.teamBoardFor(tm, fold);
+        expect(t.unsent).toBe(true);
+        expect(t.match.teamResult).toBeNull();
+        expect(t.match.subResults[0].ipponsA).toEqual(['M']);
+        outbox.queueFinish();
+        expect(team.teamBoardFor(tm, fold)).toBeNull();
+        expect(engi.engiBoardFor(m)).toBeNull();
+    });
+
+    it('is cleared, subscriptions included, by the reset for tests', () => {
+        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running(), unsent: true }));
+        mod._resetModuleStateForTests();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
     });
 });

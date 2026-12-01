@@ -46,11 +46,37 @@ function assignCourt(matchIdx, courts) {
   return courts[matchIdx % courts.length];
 }
 
-function mergeMatchPatch(existing, patch) {
+// mergeMatchPatch: `patch` merged onto the held match `existing`.
+//
+// `board` (bc-dfol, decision bc-disp-1 Q1 (a)): the patch is the court
+// console's board, sent over this device's court channel (publishBoardOverlay,
+// court_bridge.jsx). A board marked `unsent` carries taps the server has not
+// answered yet, so over a match held running it applies whatever the held
+// scoreVersion (the console's taps are newer than any server copy the display
+// holds), and the match it leaves follows the console: it carries the higher
+// of the two versions, `followsConsole`, `followsConsoleAt` (when, for the
+// release, consoleBoardExpired) and `consoleBase`, the server copy held before
+// the first such board, which the release puts back. While a match follows
+// the console every later board applies; one with nothing unsent (its taps
+// landed, or were refused or discarded) clears the marks and takes the board's
+// own scoreVersion, since the console's copy is then a server copy. Any other
+// patch (a write's push, a send back, a snapshot) clears them too. The marks
+// are the display's alone: no write or store reads them. `now` defaults to the
+// clock.
+function mergeMatchPatch(existing, patch, { board = false, now } = {}) {
+  if (board && existing && patch && (existing.followsConsole === true
+      || (patch.unsent === true && existing.status === "running" && patch.status === "running"))) {
+    return mergeConsoleBoard(existing, patch, now === undefined ? Date.now() : now);
+  }
   // bc-evts S5: a RUNNING push older by the server's scoreVersion than the
   // running match held (two pushes answered out of order) changes nothing.
   if (existing && patch && existing.status === "running" && patch.status === "running"
       && olderByScoreVersion(patch, existing) === true) return existing;
+  return withoutConsoleMarks(mergeMatchFields(existing, patch));
+}
+
+// mergeMatchFields: the field-by-field merge every patch takes.
+function mergeMatchFields(existing, patch) {
   const merged = { ...existing, ...patch };
   if (patch.court === "" || patch.court == null) merged.court = existing.court;
   if (patch.scheduledAt === "" || patch.scheduledAt == null) merged.scheduledAt = existing.scheduledAt;
@@ -64,6 +90,67 @@ function mergeMatchPatch(existing, patch) {
     merged.flagsB = patch.flagsB ?? 0;
   }
   return merged;
+}
+
+// mergeConsoleBoard: a board taken over the held match (mergeMatchPatch).
+function mergeConsoleBoard(existing, patch, now) {
+  const merged = mergeMatchFields(existing, patch);
+  if (patch.unsent !== true) {
+    // The console's taps were answered: its copy is the server's word now.
+    if (patch.scoreVersion === undefined) delete merged.scoreVersion;
+    return withoutConsoleMarks(merged);
+  }
+  delete merged.unsent;
+  const held = Number(existing.scoreVersion) || 0;
+  const shown = Number(patch.scoreVersion) || 0;
+  if (held > shown) merged.scoreVersion = existing.scoreVersion;
+  merged.followsConsole = true;
+  merged.followsConsoleAt = now;
+  merged.consoleBase = existing.followsConsole === true ? existing.consoleBase : withoutConsoleMarks(existing);
+  return merged;
+}
+
+// withoutConsoleMarks: the match with the display's console marks taken off
+// (and a board's `unsent`, which no held copy keeps). Answers the match itself
+// when it carries none.
+function withoutConsoleMarks(m) {
+  if (!m || (m.followsConsole === undefined && m.followsConsoleAt === undefined
+      && m.consoleBase === undefined && m.unsent === undefined)) return m;
+  const out = { ...m };
+  delete out.followsConsole;
+  delete out.followsConsoleAt;
+  delete out.consoleBase;
+  delete out.unsent;
+  return out;
+}
+
+// consoleBoardExpired: whether a match that follows the console has heard no
+// board for longer than `keepMs` (the court display's freshnessMs,
+// court_bridge.jsx, so the taps leave at the moment the dot turns red). Boards
+// keep coming while the court console page that runs the shiaijo is open and
+// its outbox holds the taps; an expired mark means the console is gone (P7,
+// decision ship-disp-1 D2 (c)). The ONE expiry test: heldFromConsole and the
+// release ask it.
+function consoleBoardExpired(match, now, keepMs) {
+  return !!match && match.followsConsole === true
+    && now - (Number(match.followsConsoleAt) || 0) > keepMs;
+}
+
+// heldFromConsole: whether a display keeps the match it holds over the copy a
+// refetch answered: the held copy follows the console (unexpired), and the
+// fetched copy is running and no newer by the server's scoreVersion. A newer
+// or a copy that is not running replaces it, unmarked.
+function heldFromConsole(held, fetched, now, keepMs) {
+  if (!held || !fetched || held.followsConsole !== true || fetched.status !== "running") return false;
+  if (consoleBoardExpired(held, now, keepMs)) return false;
+  return !((Number(fetched.scoreVersion) || 0) > (Number(held.scoreVersion) || 0));
+}
+
+// releaseConsoleBoard: an expired match put back to the server copy held
+// before the console's first board, unmarked; any other match as it is.
+function releaseConsoleBoard(match, now, keepMs) {
+  if (!consoleBoardExpired(match, now, keepMs)) return match;
+  return withoutConsoleMarks(match.consoleBase || match);
 }
 
 // olderByScoreVersion: whether copy `a` is older than copy `b` by the server's
@@ -506,7 +593,8 @@ export {
   buildPools, poolLetterName, simulatePools, computeStandings, poolWinners,
   buildEmptyCompetition, applyFormat, buildCompetition,
   buildTournament, competitionStatus, SAMPLE_TOURNAMENTS, parseParticipantLines,
-  assignCourt, arraysEqual, mergeMatchPatch, olderByScoreVersion, normalizeParticipantName, checkinPid, checkinApiPid,
+  assignCourt, arraysEqual, mergeMatchPatch, olderByScoreVersion, consoleBoardExpired, heldFromConsole, releaseConsoleBoard,
+  normalizeParticipantName, checkinPid, checkinApiPid,
 };
 
 if (typeof window !== 'undefined') {

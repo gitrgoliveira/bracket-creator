@@ -1,12 +1,12 @@
 // Main App: single tournament per app/url. Tournament has multiple Competitions
 // (Men's Individual, Women's Individual, Teams, etc.). Auth gates admin mode.
 
-import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament } from './patch.jsx';
+import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
 import { holdReadSeq, readSeqOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 import { LS_NOTIFICATIONS_ENABLED } from './notification_keys.jsx';
-import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
+import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, boardLowersVersion, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
 import { BRANDING_DEFAULTS } from './admin_branding.jsx';
 import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
@@ -1021,9 +1021,12 @@ function App() {
       setTournament(null);
       return true;
     }
-    // A display takes the fetch whole: no score editor reads it, and a
-    // reload must discard its optimistic broadcast overlay (see below).
-    if (mode === "display") setTournament(t);
+    // A display takes the fetch whole (no score editor reads it, and a reload
+    // must discard its optimistic broadcast overlay, see below), except a
+    // match that follows the court console's unsent taps: it is kept over a
+    // running copy no newer until its taps are answered or the console is
+    // gone (keepConsoleBoards, patch.jsx; bc-dfol).
+    if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
     applyTheme(t.theme); // mp-scf: apply custom colors
     return t;
@@ -1081,6 +1084,10 @@ function App() {
   const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? tournament?.competitions : null);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
 
+  // The tournament the snapshot's name mask asks about self-run
+  // (court_bridge.jsx), and the display's console boards (below) are read from.
+  const tournamentRef = useLatestRef(tournament);
+
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.
   //
   // When mode === "display" this effect:
@@ -1095,8 +1102,13 @@ function App() {
   //      + the bridge's last-broadcast recency.
   //
   // On reconnect the SSE event effect fires maybeLoad() (a stream reopened
-  // after a loss), which wholesale replaces the in-memory tree with server
-  // truth: the optimistic broadcast overlay is discarded by construction.
+  // after a loss), which replaces the in-memory tree with server truth: the
+  // optimistic broadcast overlay is discarded, except a match that follows the
+  // court console's unsent taps, kept over a running copy no newer
+  // (keepConsoleBoards, bc-dfol). The tick below releases such a match back
+  // to the server copy it held before (its consoleBase) once no board has come
+  // for freshnessMs, and asks for a refetch; so does a board that takes a
+  // match back to a lower scoreVersion (boardLowersVersion).
   //
   // Snapshot fallback: the standard load() above already runs on mount
   // and populates tournament. If the server is unreachable on first load,
@@ -1129,12 +1141,23 @@ function App() {
     // Post snapshot-req so any open operator tab can reply with court data.
     bridge.publish('snapshot-req', court, '', null);
 
+    // A refetch of the list through the SSE effect's gate (or a plain load
+    // before that effect runs): the server's word on a match the console's
+    // board took back to a lower version, or released.
+    const askListRefetch = () => {
+      const gate = listGateRef.current;
+      if (gate) gate.now();
+      else Promise.resolve(loadRef.current()).catch((err) => console.error('Tournament refresh failed:', err));
+    };
+
     const unsub = bridge.onMessage((msg) => {
       if (msg.type === 'patch') {
         // Strict court match: a message with no court (unscoped) or a
         // different court is dropped, never applied to this court's board.
         if (msg.court !== court) return;
+        const lowers = boardLowersVersion(tournamentRef.current, msg);
         setTournament(prev => applyPatchToTree(prev, msg));
+        if (lowers) askListRefetch();
         return;
       }
       if (msg.type === 'snapshot' && msg.payload) {
@@ -1165,8 +1188,17 @@ function App() {
     // dedicated effect) so the interval closure is never stale. sseConnected
     // is intentionally left OUT of this effect's deps so re-opening the bridge
     // does not drop in-flight snapshot replies.
+    // The same tick releases a match whose console board stopped coming for
+    // freshnessMs (the court console is gone: the dot turns red at the same
+    // moment) back to its consoleBase, and asks the server for the match.
     const ticker = setInterval(() => {
       refreshLinkState(sseConnectedRef.current);
+      const now = Date.now();
+      const held = tournamentRef.current;
+      if (held && releaseConsoleBoards(held, now, freshnessMs) !== held) {
+        setTournament(prev => releaseConsoleBoards(prev, now, freshnessMs));
+        askListRefetch();
+      }
     }, 5000);
 
     return () => {
@@ -1181,7 +1213,7 @@ function App() {
     // the user leaves display mode or switches ?court= in place. sseConnected
     // is NOT in deps deliberately: re-opening the bridge on every SSE flip
     // would drop all in-flight snapshot replies.
-  }, [mode, displayCourt, refreshLinkState]);
+  }, [mode, displayCourt, refreshLinkState, tournamentRef, loadRef]);
 
   // mp-9ukk Phase 2: ref sync + linkState re-derivation on every sseConnected
   // or mode change. sseConnectedRef is updated first (before the mode guard)
@@ -1198,8 +1230,6 @@ function App() {
   // Keep compsRef in sync with the latest competitions so the snapshot
   // provider (registered once below) always answers with current data.
   useEffect(() => { compsRef.current = (tournament && tournament.competitions) || null; }, [tournament]);
-  // The tournament the snapshot's name mask asks about self-run (court_bridge.jsx).
-  const tournamentRef = useLatestRef(tournament);
 
   // mp-9ukk Phase 2: operator-tab snapshot provider.
   //

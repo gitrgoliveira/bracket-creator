@@ -247,6 +247,16 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect(reopened.status).toBe('running');
     });
 
+    it('never flips a finished match with no scoreVersion back to running for an unversioned or version 0 board, while a reopen still applies', () => {
+        const finished = { ...held, status: 'completed' };
+        delete finished.scoreVersion;
+        const t = tree(finished);
+        expect(applyPatchToTree(t, boardMsg({ scoreVersion: undefined }))).toBe(t);
+        expect(applyPatchToTree(t, boardMsg({ scoreVersion: 0 }))).toBe(t);
+        const reopened = applyPatchToTree(t, boardMsg({ scoreVersion: 1 })).competitions[0].poolMatches[0];
+        expect(reopened.status).toBe('running');
+    });
+
     it('an unsent board applies over a match held not started at the board\'s version or later, a bout sent back with its score kept and started again', () => {
         const t = tree({ ...held, status: 'scheduled', scoreVersion: 5 });
         const m = applyPatchToTree(t, boardMsg({ scoreVersion: 5 })).competitions[0].poolMatches[0];
@@ -1408,6 +1418,29 @@ describe('kept boards', () => {
         expect('unsent' in sent()).toBe(false);
         expect(mod._keptBoardCountForTests()).toBe(0);
         expect(outbox.listeners.size).toBe(0);
+    });
+
+    it('a declined board whose taps settle while no console answers its court is forgotten, and its build is not run again', () => {
+        mod.setCourtAnswerer(null);
+        let unsent = true;
+        let builds = 0;
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => {
+            builds += 1;
+            return { match: running(), unsent };
+        });
+        expect(builds).toBe(1);
+
+        // Taps settle while another court's console answers (court A stays unanswered).
+        unsent = false;
+        mod.setCourtAnswerer((c) => c === 'B');
+        const buildsAfterDrop = builds;
+        expect(buildsAfterDrop).toBe(2);
+
+        // Once forgotten, a later console for court A neither keeps it nor runs its build again.
+        unsent = true;
+        mod.setCourtAnswerer((c) => c === 'A');
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(builds).toBe(buildsAfterDrop);
     });
 
     it('an ask that finds a finish queued drops the board, telling the display only to stop following, and the reset clears the answerer', () => {

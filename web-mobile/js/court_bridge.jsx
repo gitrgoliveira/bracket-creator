@@ -115,16 +115,18 @@ export function deriveLinkState({ sseConnected, lastBroadcastAt, now, freshnessM
 // weighed differently (bc-dfol). One marked `unsent` over a copy not yet
 // started applies whatever the versions: the console holds taps (a bout sent
 // back with its score kept, then started again) that mergeMatchPatch's board
-// rule keeps. One over a FINISHED copy never outranks it, version 0 included:
-// a bout started offline has no server answer yet (version 0), and a kept
-// board's builder reads the editor's last render, so another device's finish
-// must not flip the display back to running.
+// rule keeps. One over a FINISHED copy never outranks it, version 0 on either
+// side included: a bout started offline has no server answer yet (version 0),
+// a finished copy with no score log has none either, and a kept board's
+// builder reads the editor's last render, so another device's finish must not
+// flip the display back to running.
 export function staleRunningOverlay(existing, result) {
     if (!existing || !result || result.status !== 'running' || existing.status === 'running') return false;
     if (result.unsent === true && existing.status !== 'completed') return false;
     const held = Number(existing.scoreVersion) || 0;
     const board = Number(result.scoreVersion) || 0;
-    return held > 0 && (board > 0 || existing.status === 'completed') && held >= board;
+    if (existing.status === 'completed') return held >= board;
+    return held > 0 && board > 0 && held >= board;
 }
 
 export function applyPatchToTree(tournament, msg) {
@@ -944,8 +946,8 @@ const _keptBoards = new Map();
 
 // The keeps declined while this tab did not answer for the board's court,
 // by the same key: no listener, replaced by the editor's next keep, forgotten
-// with dropKeptBoardOverlay, and kept once the court is answered
-// (keepDeclinedBoards).
+// with dropKeptBoardOverlay or once its taps settle while it waits, and kept
+// once the court is answered (keepDeclinedBoards).
 const _declinedKeeps = new Map();
 
 function keptBoardKey(compId, matchId) {
@@ -1027,13 +1029,16 @@ function republishKeptBoard(key) {
 }
 
 // learnKeptCourt: record the court a kept board's build reports so both the
-// first keep and a replacement build keep entry.court current.
+// first keep and a replacement build keep entry.court current, and return
+// the built board (null when build throws).
 function learnKeptCourt(entry) {
     try {
         const built = entry.build();
         if (built && built.match && built.match.court) entry.court = built.match.court;
+        return built;
     } catch (err) {
         console.error('court_bridge: kept board build failed:', err);
+        return null;
     }
 }
 
@@ -1089,13 +1094,18 @@ function storeKeptBoard(key, entry) {
 // keepDeclinedBoards keeps the boards keepBoardOverlay declined while this tab
 // did not answer for their court, now that it does (setCourtAnswerer, and the
 // court control's answer changing). The court is learned again, since the
-// match may have moved meanwhile, and each kept board is rebuilt and published
-// at once: its taps may have settled while it waited, and then it drops.
+// match may have moved meanwhile; a declined board still unanswered is
+// forgotten once its taps settle while it waits (or its build fails), and each
+// kept board is rebuilt and published at once: its taps may have settled while
+// it waited, and then it drops.
 export function keepDeclinedBoards() {
     dropUnansweredKeptBoards();
     for (const [key, entry] of [..._declinedKeeps]) {
-        learnKeptCourt(entry);
-        if (!entry.court || !answersCourt(entry.court)) continue;
+        const built = learnKeptCourt(entry);
+        if (!entry.court || !answersCourt(entry.court)) {
+            if (!built || !built.match || !built.unsent) _declinedKeeps.delete(key);
+            continue;
+        }
         _declinedKeeps.delete(key);
         storeKeptBoard(key, entry);
         republishKeptBoard(key);

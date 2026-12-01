@@ -33,7 +33,7 @@ import { useChangedGroups, useKeptInHistoryNote, KeptInHistoryNote } from './adm
 // bc-evts stage 4: a running match is scored by flag events (the outbox's
 // recordTap); MAX_FLAGS is the fold's cap, domain.MaxEngiFlags in Go.
 import { makeEvent, FLAG_ADD, FLAG_REMOVE, MAX_FLAGS } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, finishQueued } from './court_bridge.jsx';
 import { MatchHistoryDisclosure } from './match_history_view.jsx';
 import { GROUP_FLAGS } from './match_groups.jsx';
 import { useEscapeToClose } from './ui.jsx';
@@ -134,8 +134,7 @@ function engiBoardOf(board) {
 // longer the match, and its running copy would show a finish as running again
 // on the display (stage 3 review 11, Y1).
 export function engiBoardFor(m) {
-  const api = window.API || {};
-  if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(m.compId, m.id)) return null;
+  if (finishQueued(m)) return null;
   return engiBoardOf(tapBoardOf(m, ENGI_FOLD));
 }
 

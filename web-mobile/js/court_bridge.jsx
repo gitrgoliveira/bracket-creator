@@ -805,6 +805,15 @@ export function boardOverlayResult(match, { unsent = false } = {}) {
     return result;
 }
 
+// finishQueued: whether a finished result of the match is queued on this
+// device. The board is then no longer the match, and its running copy would
+// show a finish as running again on the display (stage 3 review 11, Y1); each
+// editor's board builder answers null for it.
+export function finishQueued(m) {
+    const api = (typeof window !== 'undefined' && window.API) || {};
+    return typeof api.hasPendingTerminalWrite === 'function' && !!api.hasPendingTerminalWrite(m.compId, m.id);
+}
+
 // publishBoardOverlay sends the board to this device's displays of its court,
 // marked `unsent` while it carries taps the server has not answered.
 // The payload says `board: true`, so a display tells it from any other patch

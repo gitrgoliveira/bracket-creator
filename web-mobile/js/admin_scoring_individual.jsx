@@ -25,7 +25,7 @@ import { useArmedConfirm, useOpenedTapGuard, acceptTap, clearTap } from './tap_g
 import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE, POOL_REP,
 } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, finishQueued } from './court_bridge.jsx';
 
 import {
   MAX_IPPONS_PER_SIDE,
@@ -174,8 +174,7 @@ function individualBoardOf(m, board) {
 // is no longer the match, and its running copy would show a finish as running
 // again on the display (stage 3 review 11, Y1).
 export function individualBoardFor(m) {
-  const api = window.API || {};
-  if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(m.compId, m.id)) return null;
+  if (finishQueued(m)) return null;
   return individualBoardOf(m, tapBoardOf(m));
 }
 

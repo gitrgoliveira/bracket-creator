@@ -23,14 +23,20 @@ jitter, 5% loss, 1% resets).
 ## Run it
 
 The proxy and the server each run in the foreground, so give each its own
-terminal, and run these from the repository root. Start with the mode file, so
-the link begins as `ok`:
+terminal, and run these from the repository root. Build the binary first:
+
+```bash
+make go/build
+```
+
+Then write the mode file, so the link begins as `ok`:
 
 ```bash
 echo ok > /tmp/netfault-mode
 ```
 
-Start the app server on port 8091:
+Start the app server on port 8091. Delete `/tmp/netfault-data` first if an
+earlier run left one, so the seed below starts from an empty tournament:
 
 ```bash
 TOURNAMENT_DATA_DIR=/tmp/netfault-data PORT=8091 ./bin/bracket-creator mobile-app
@@ -48,10 +54,21 @@ own storage and outbox, through a `.localhost` name on the proxy port:
 `http://court-a.localhost:8090/admin/shiaijo/A`,
 `http://court-b.localhost:8090/admin/shiaijo/B`.
 
-With the server running, `bash scripts/netfault/seed.sh` creates two scenarios
-on the server's own port (8091, not through the proxy): a mixed competition on
-one court (A) and one on two courts (B and C), each drawn, published and
-started.
+`seed.sh` needs a tournament that already exists, run by an organiser (the
+default mode) with the admin password `testpassword` and the three shiaijo A, B
+and C. With the server running, create it once on the server's own port (8091,
+not through the proxy). The first tournament needs no password header:
+
+```bash
+curl -sf -X POST http://localhost:8091/api/tournament \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Netfault bench","date":"30-11-2026","courts":["A","B","C"],"password":"testpassword"}'
+```
+
+Then `bash scripts/netfault/seed.sh` creates two scenarios on the same port: a
+mixed competition on one court (A) and one on two courts (B and C), each drawn,
+published and started. It exits with an error if the tournament is missing or
+the password differs.
 
 ## Rules the bench follows
 

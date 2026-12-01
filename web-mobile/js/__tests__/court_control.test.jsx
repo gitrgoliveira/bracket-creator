@@ -131,13 +131,14 @@ describe('the ids', () => {
   it('a duplicated tab mints a fresh tab id when an older page says the id is its own', async () => {
     const channels = [];
     global.BroadcastChannel = class {
-      constructor() { this.onmessage = null; channels.push(this); }
+      constructor(name) { this.name = name; this.onmessage = null; channels.push(this); }
       postMessage(m) { this.sent = (this.sent || []).concat([m]); }
       close() {}
     };
     const { courtTabId, courtPageId, COURT_TAB_KEY } = await load();
     const copied = courtTabId();
-    const [ch] = channels;
+    // The tab-id channel; the court bridge court_control.jsx imports opens one of its own (bc-dkal).
+    const ch = channels.find((c) => c.name === 'bc_court_tab_v1');
     expect(ch.sent[0]).toMatchObject({ type: 'who', tabId: copied, pageId: courtPageId() });
     // A page of another id says nothing to it.
     ch.onmessage({ data: { type: 'mine', tabId: 'not-this-tab', pageId: 'p-old' } });
@@ -151,13 +152,14 @@ describe('the ids', () => {
   it('the older page answers a younger copy that its id is its own', async () => {
     const channels = [];
     global.BroadcastChannel = class {
-      constructor() { this.onmessage = null; channels.push(this); }
+      constructor(name) { this.name = name; this.onmessage = null; channels.push(this); }
       postMessage(m) { this.sent = (this.sent || []).concat([m]); }
       close() {}
     };
     const { courtTabId } = await load();
     const tab = courtTabId();
-    const [ch] = channels;
+    // The tab-id channel; the court bridge court_control.jsx imports opens one of its own (bc-dkal).
+    const ch = channels.find((c) => c.name === 'bc_court_tab_v1');
     ch.onmessage({ data: { type: 'who', tabId: tab, pageId: 'p-young', loadedAt: Date.now() + 1000 } });
     expect(ch.sent.at(-1)).toMatchObject({ type: 'mine', tabId: tab });
     expect(courtTabId()).toBe(tab);

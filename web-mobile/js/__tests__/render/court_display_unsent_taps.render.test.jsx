@@ -190,6 +190,9 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     // tab's bridge keeps the board and rebuilds it from the outbox, no editor.
     vi.resetModules();
     const consoleBridge = await import('../../court_bridge.jsx');
+    // That tab's court console runs shiaijo A (bc-dkal): only then does its
+    // bridge rebuild a kept board, on a pending-tap change or the display's ask.
+    consoleBridge.setCourtAnswerer((court) => court === 'A');
     let board = { match: { ...server.matches['Pool A-1'], compId: 'c1', ipponsA: ['M'] }, unsent: true };
     consoleBridge.keepBoardOverlay('c1', 'Pool A-1', () => board);
     expect(pendingListeners.has('c1/Pool A-1'), 'the kept board follows the outbox').toBe(true);
@@ -221,9 +224,11 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     expect(shown('Pool A-1').ipponsA, 'a refused tap leaves the display').toEqual(['M']);
     expect(shown('Pool A-1').followsConsole).toBeUndefined();
 
-    // 6. The release (P7): boards stop coming (the console is gone). About
-    // 20 s on, the display's tick puts the match back to the server copy it
-    // held before the first board, and asks the server again.
+    // 6. The release (P7): boards stop coming (the console is gone, so nothing
+    // answers the display's ask). About 20 s on, the display's tick puts the
+    // match back to the server copy it held before the first board, and asks
+    // the server again.
+    consoleBridge.setCourtAnswerer(null);
     await postBoard({ id: 'Pool A-2', status: 'running', ipponsA: ['D'], ipponsB: [], scoreVersion: 2, unsent: true });
     expect(shown('Pool A-2').ipponsA).toEqual(['D']);
     expect(shown('Pool A-2').followsConsole).toBe(true);
@@ -244,9 +249,11 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     expect(shown('Pool A-2').consoleBase).toBeUndefined();
     expect(listReads(), 'the release asks the server for the match').toBeGreaterThan(before);
 
-    // 7. The console still holds a tap and the operator taps nothing more: the
-    // kept board is sent again on a beat, so the display keeps it far past the
-    // 20 s a silent console would lose it in, until the tap lands.
+    // 7. A console runs the shiaijo again, holds a tap and the operator taps
+    // nothing more: the display asks on its 5 s tick, the console answers and
+    // sends the kept board again (bc-dkal), so the display keeps it far past
+    // the 20 s a silent console would lose it in, until the tap lands.
+    consoleBridge.setCourtAnswerer((court) => court === 'A');
     let heldBoard = { match: { ...server.matches['Pool A-3'], compId: 'c1', ipponsA: ['M'] }, unsent: true };
     consoleBridge.keepBoardOverlay('c1', 'Pool A-3', () => heldBoard);
     await act(async () => { pendingListeners.get('c1/Pool A-3')(); });
@@ -256,7 +263,7 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     }
     expect(shown('Pool A-3').ipponsA, 'still on the display 90 s on').toEqual(['M']);
     expect(shown('Pool A-3').followsConsole).toBe(true);
-    // The tap lands: the beat stops with the kept board.
+    // The tap lands: the kept board is dropped, so an ask sends it no more.
     setServer('Pool A-3', { ipponsA: ['M'], scoreVersion: 5 });
     heldBoard = { match: { ...server.matches['Pool A-3'], compId: 'c1' }, unsent: false };
     await act(async () => { pendingListeners.get('c1/Pool A-3')(); });

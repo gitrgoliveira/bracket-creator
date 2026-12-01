@@ -47,6 +47,7 @@ import { _directFetch } from './api_client_requests.jsx';
 import { _storedQueue, _writeQueue } from './api_client_queue.jsx';
 import { _subscribeToEvents } from './api_client_events.jsx';
 import { courtNotHeldAnswer } from './write_result.jsx';
+import { setCourtAnswerer } from './court_bridge.jsx';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const COURT_TAB_KEY = 'bc_court_tab_v1';
@@ -542,6 +543,10 @@ export function mountCourtControl(court, getPassword, onChange) {
     if (typeof getPassword === 'function') r.getPassword = getPassword;
     if (typeof onChange === 'function') r.listeners.add(onChange);
     r.mounts++;
+    // This tab may now answer a display's keep-alive for the court (bc-dkal);
+    // registered on every mount, so a bridge reset between tests cannot leave
+    // a mounted console without it.
+    setCourtAnswerer(courtAnswers);
     if (r.releaseTimer) {
         // Mounted again at once (a re-render, a quick switch back): nothing to give back.
         clearTimeout(r.releaseTimer);
@@ -644,6 +649,21 @@ export function consoleWriteRefusal() {
         if (r.mounts > 0 && REFUSING_STATES.has(courtControlState(r.answer))) return courtNotHeldAnswer();
     }
     return null;
+}
+
+/**
+ * Whether this tab answers a court display's keep-alive for `court` (bc-dkal,
+ * court_bridge.jsx's alive-req, and the rebuild of its kept boards): a court
+ * console for the shiaijo is mounted here and its state lets it write, the
+ * write gate's rule (consoleWriteRefusal). A View only console, or one that
+ * lost the shiaijo, cannot score, so nothing on this device is updating the
+ * display and it does not answer; an unconnected console (no answer yet)
+ * still scores, so it answers.
+ */
+export function courtAnswers(court) {
+    const c = String(court || '');
+    const r = c ? _courts.get(c) : null;
+    return !!r && r.mounts > 0 && !REFUSING_STATES.has(courtControlState(r.answer));
 }
 
 /**

@@ -1092,14 +1092,18 @@ function App() {
   //
   // When mode === "display" this effect:
   //   1. Opens a bridge and posts a snapshot-req for the display's court so
-  //      any open operator tab can reply with the competition data.
+  //      any open operator tab can reply with the competition data, and an
+  //      alive-req, which the court console running the shiaijo in a tab of
+  //      this device answers (bc-dkal).
   //   2. Subscribes to broadcast messages:
+  //      - 'alive'    : that console is open; re-derive the dot at once.
   //      - 'patch'    : apply the match patch into the in-memory tournament
   //                     tree via the tree-level adapter (applyPatchToTree).
   //      - 'snapshot' : bootstrap tournament.competitions when the display
   //                     loaded offline or before the server fetch resolved.
   //   3. Runs a 5 s interval tick that re-derives linkState from sseConnected
-  //      + the bridge's last-broadcast recency.
+  //      + the bridge's last-broadcast recency, and asks alive-req again (as
+  //      does the page being shown again).
   //
   // On reconnect the SSE event effect fires maybeLoad() (a stream reopened
   // after a loss), which replaces the in-memory tree with server truth: the
@@ -1140,6 +1144,20 @@ function App() {
     // the same tab) so only one BroadcastChannel is opened per tab.
     // Post snapshot-req so any open operator tab can reply with court data.
     bridge.publish('snapshot-req', court, '', null);
+    // Ask whether the court console that runs this shiaijo is open on this
+    // device (bc-dkal): it answers 'alive' and sends its kept boards again.
+    // Asked now, on every tick below and when the page is shown again, so the
+    // dot is amber at once after a cold load or a court switch and stays so
+    // while the console is open, however quiet its operator is. The display
+    // asks rather than the console beating: a browser slows the timers of a
+    // covered or background tab, which the console often is on a one-computer
+    // court, but not its message handling.
+    const askAlive = () => bridge.publish('alive-req', court, '', null);
+    askAlive();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') askAlive();
+    };
+    document.addEventListener('visibilitychange', onVisible);
 
     // A refetch of the list through the SSE effect's gate (or a plain load
     // before that effect runs): the server's word on a match the console's
@@ -1151,6 +1169,12 @@ function App() {
     };
 
     const unsub = bridge.onMessage((msg) => {
+      if (msg.type === 'alive') {
+        // The console answered: the bridge has moved the recency clock, so
+        // the dot turns amber now rather than at the next tick.
+        if (msg.court === court) refreshLinkState(sseConnectedRef.current);
+        return;
+      }
       if (msg.type === 'patch') {
         // Strict court match: a message with no court (unscoped) or a
         // different court is dropped, never applied to this court's board.
@@ -1193,6 +1217,9 @@ function App() {
     // moment) back to its consoleBase, and asks the server for the match.
     const ticker = setInterval(() => {
       refreshLinkState(sseConnectedRef.current);
+      // Asked whether the link is up or not: the console's answer also sends
+      // its kept boards again, which keeps their followsConsoleAt fresh.
+      askAlive();
       const now = Date.now();
       const held = tournamentRef.current;
       if (held && releaseConsoleBoards(held, now, freshnessMs) !== held) {
@@ -1207,6 +1234,7 @@ function App() {
       // publisher in the same tab. Only unsubscribe the display listener.
       setDisplayCourt(null);
       clearInterval(ticker);
+      document.removeEventListener('visibilitychange', onVisible);
     };
     // mode + displayCourt are in deps so the effect re-runs (re-scoping the
     // bridge: snapshot-req, recency clock, and the inbound court guard) when

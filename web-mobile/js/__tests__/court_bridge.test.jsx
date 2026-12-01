@@ -977,6 +977,9 @@ describe('kept boards', () => {
         ev = await import('../score_events.jsx');
         outbox = fakeOutbox();
         window.API = outbox.api;
+        // This tab runs shiaijo A's court console (bc-dkal): only then does
+        // the bridge rebuild a kept board, on a pending-tap change or an ask.
+        mod.setCourtAnswerer((court) => court === 'A');
     });
 
     afterEach(() => {
@@ -988,6 +991,10 @@ describe('kept boards', () => {
 
     const tap = (id, seq, over) => ({ ...ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M', ...over }), id, session: 's1', seq });
     const sent = () => MockBroadcastChannel._lastSent && MockBroadcastChannel._lastSent.payload.result;
+    // A display on this device asks whether shiaijo A's court console is still
+    // open (bc-dkal); this tab answers and sends its kept boards again.
+    const askAlive = (court = 'A') => MockBroadcastChannel.injectFrom('bc-court-hub-v1',
+        { v: 1, type: 'alive-req', origin: 'display-tab', court, compId: '', payload: null });
 
     // What the individual editor's overlay effect does on a board with unsent
     // taps: publish it marked, and hand the bridge its builder.
@@ -1177,26 +1184,31 @@ describe('kept boards', () => {
         expect(engi.engiBoardFor(m)).toBeNull();
     });
 
-    it('sends every kept board again on a beat, so a display keeps it while the console holds it and no tap is made', () => {
+    it('sends every kept board again on each accepted ask, so a display keeps it while the console holds it and no tap is made (bc-dkal)', () => {
         vi.useFakeTimers();
         try {
             const m = running();
             outbox.setPending([tap('t1', 1)]);
             editorPublishes(m);
-            for (let beat = 1; beat <= 3; beat += 1) {
+            // No timer runs on the console: the display's ask is the beat.
+            expect(vi.getTimerCount()).toBe(0);
+            for (let n = 1; n <= 3; n += 1) {
                 MockBroadcastChannel._lastSent = null;
-                vi.advanceTimersByTime(mod.keptBoardBeatMs);
-                expect(sent(), `beat ${beat}`).toMatchObject({ unsent: true, ipponsA: ['M'] });
+                askAlive();
+                expect(sent(), `ask ${n}`).toMatchObject({ unsent: true, ipponsA: ['M'] });
             }
-            // A beat lands inside the display's freshness window.
-            expect(mod.keptBoardBeatMs).toBeLessThan(mod.freshnessMs);
-            // The tap lands: that last board clears the mark and the beat stops.
+            // An ask for another court sends no board.
+            MockBroadcastChannel._lastSent = null;
+            askAlive('B');
+            expect(MockBroadcastChannel._lastSent).toBeNull();
+            // The tap lands: that last board clears the mark and the entry goes.
             outbox.answer(running({ ipponsA: ['M'], scoreVersion: 4, eventSeqs: { s1: 1 } }), []);
             expect('unsent' in sent()).toBe(false);
             expect(mod._keptBoardCountForTests()).toBe(0);
+            // The next ask is answered, with no board behind it.
             MockBroadcastChannel._lastSent = null;
-            vi.advanceTimersByTime(mod.keptBoardBeatMs * 3);
-            expect(MockBroadcastChannel._lastSent).toBeNull();
+            askAlive();
+            expect(MockBroadcastChannel._lastSent.type).toBe('alive');
             expect(vi.getTimerCount()).toBe(0);
         } finally {
             mod._resetModuleStateForTests();
@@ -1204,26 +1216,36 @@ describe('kept boards', () => {
         }
     });
 
-    it('a beat that finds the match finished, or a finish queued, drops the board, and the reset stops the timer', () => {
-        vi.useFakeTimers();
-        try {
-            outbox.setPending([tap('t1', 1)]);
-            editorPublishes(running());
-            expect(vi.getTimerCount()).toBe(1);
-            MockBroadcastChannel._lastSent = null;
-            outbox.queueFinish();
-            vi.advanceTimersByTime(mod.keptBoardBeatMs);
-            expect(sent()).toEqual({ id: 'Pool A-1' });
-            expect(mod._keptBoardCountForTests()).toBe(0);
-            expect(vi.getTimerCount()).toBe(0);
-            mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
-            expect(vi.getTimerCount()).toBe(1);
-            mod._resetModuleStateForTests();
-            expect(vi.getTimerCount()).toBe(0);
-        } finally {
-            mod._resetModuleStateForTests();
-            vi.useRealTimers();
-        }
+    it('rebuilds nothing while this tab does not run the shiaijo, and resumes when it does again (bc-dkal)', () => {
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(running());
+        mod.setCourtAnswerer(() => false);
+        MockBroadcastChannel._lastSent = null;
+        askAlive();
+        outbox.setPending([tap('t1', 1), tap('t2', 2)]);
+        expect(MockBroadcastChannel._lastSent).toBeNull();
+        // The entry waits, unchanged, for the console to come back.
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        mod.setCourtAnswerer((court) => court === 'A');
+        askAlive();
+        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M', 'M'] });
+    });
+
+    it('an ask that finds a finish queued drops the board, telling the display only to stop following, and the reset clears the answerer', () => {
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(running());
+        MockBroadcastChannel._lastSent = null;
+        outbox.queueFinish();
+        askAlive();
+        expect(sent()).toEqual({ id: 'Pool A-1' });
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        mod._resetModuleStateForTests();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        MockBroadcastChannel._lastSent = null;
+        askAlive();
+        expect(MockBroadcastChannel._lastSent).toBeNull();
     });
 
     it('is cleared, subscriptions included, by the reset for tests', () => {
@@ -1287,7 +1309,14 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         engi = await import('../admin_scoring_engi.jsx');
         team = await import('../admin_scoring_team.jsx');
         ev = await import('../score_events.jsx');
+        // This tab runs shiaijo A's court console (bc-dkal).
+        mod.setCourtAnswerer((court) => court === 'A');
     });
+
+    // A display on this device asks whether shiaijo A's court console is still
+    // open (bc-dkal): the answer rebuilds the kept boards.
+    const askAlive = () => MockBroadcastChannel.injectFrom('bc-court-hub-v1',
+        { v: 1, type: 'alive-req', origin: 'display-tab', court: 'A', compId: '', payload: null });
 
     afterEach(() => {
         if (API && typeof API.clearQueue === 'function') API.clearQueue();
@@ -1305,7 +1334,7 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         MockBroadcastChannel.reset();
     });
 
-    it('a queued send back stops the kept board builder and its beat', () => {
+    it('a queued send back stops the kept board builder and its rebuild on an ask', () => {
         const m = runningMatch();
         API.recordTap('c1', 'Pool A-1', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M' }), 'pw', m);
         const built = ind.individualBoardFor(m);
@@ -1320,15 +1349,15 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         expect(engi.engiBoardFor({ ...m, compEngi: true })).toBeNull();
         expect(team.teamBoardFor(m, { team: true, kachinuki: false, teamSize: 3 })).toBeNull();
 
-        // The write's own local broadcast is already out; the beat adds only
-        // the note that the display stops following the console.
+        // The write's own local broadcast is already out; the display's next
+        // ask adds only the note that it stops following the console.
         MockBroadcastChannel._lastSent = null;
-        vi.advanceTimersByTime(mod.keptBoardBeatMs);
+        askAlive();
         expect(MockBroadcastChannel._lastSent.payload).toEqual({ result: { id: 'Pool A-1' }, board: true });
         expect(mod._keptBoardCountForTests()).toBe(0);
     });
 
-    it('a queued court move that stops the running match stops the kept board builder and its beat; a plain move does not', () => {
+    it('a queued court move that stops the running match stops the kept board builder and its rebuild on an ask; a plain move does not', () => {
         const m = runningMatch();
         API.recordTap('c1', 'Pool A-1', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M' }), 'pw', m);
         mod.keepBoardOverlay('c1', 'Pool A-1', () => ind.individualBoardFor(m));
@@ -1336,10 +1365,10 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
         expect(ind.individualBoardFor(m)).toBeNull();
-        // The write's own local broadcast is already out; the beat adds only
-        // the note that the display stops following the console.
+        // The write's own local broadcast is already out; the display's next
+        // ask adds only the note that it stops following the console.
         MockBroadcastChannel._lastSent = null;
-        vi.advanceTimersByTime(mod.keptBoardBeatMs);
+        askAlive();
         expect(MockBroadcastChannel._lastSent.payload).toEqual({ result: { id: 'Pool A-1' }, board: true });
         expect(mod._keptBoardCountForTests()).toBe(0);
 

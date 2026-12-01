@@ -3,13 +3,15 @@
 // the scoring screen is open. This mounts the REAL individual score editor, so
 // the effect that publishes its board and hands it to the bridge (keepBoardOverlay)
 // is the one that runs: the editor is then closed, and the bridge alone keeps
-// the board alive, sending it again on a beat inside the display's freshness
-// window, until the server has answered every tap.
+// the board, rebuilding it when the match's pending taps change and on each
+// ask of the court display (bc-dkal), while this tab's court console runs the
+// shiaijo, until the server has answered every tap. The ask itself, through
+// the court channel, is court_console_alive.render.test.jsx's.
 import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installIndividualEditor, resetOutbox, bout, letterBtn, shiroSide } from '../helpers/individual_editor.js';
-import { bridge, keptBoardBeatMs, freshnessMs, _keptBoardCountForTests, _resetModuleStateForTests } from '../../court_bridge.jsx';
+import { bridge, freshnessMs, setCourtAnswerer, _keptBoardCountForTests, _resetModuleStateForTests } from '../../court_bridge.jsx';
 
 let ScoreEditorModal;
 let restore;
@@ -25,6 +27,8 @@ beforeEach(() => {
   outbox = resetOutbox();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   publish = vi.spyOn(bridge, 'publish').mockImplementation(() => {});
+  // This tab's court console runs shiaijo A, the bout's (bc-dkal).
+  setCourtAnswerer((court) => court === 'A');
 });
 afterEach(() => {
   _resetModuleStateForTests();
@@ -36,7 +40,7 @@ const boards = () => publish.mock.calls.filter((c) => c[0] === 'patch').map((c) 
 const points = (b) => b.ipponsA.length + b.ipponsB.length;
 
 describe('a board with unsent taps outlives the score editor', () => {
-  it('is kept after the editor closes, sent again on a beat, and let go once the server answers the tap', async () => {
+  it('is kept after the editor closes with no timer of its own, and let go once the server answers the tap', async () => {
     const running = bout();
     let r;
     await act(async () => {
@@ -53,17 +57,11 @@ describe('a board with unsent taps outlives the score editor', () => {
     expect(_keptBoardCountForTests(), 'the unmount does not drop the kept board').toBe(1);
     publish.mockClear();
 
-    // The operator taps nothing for longer than the display's freshness
-    // window: the console still holds the tap, so the board keeps coming, and
-    // no gap between two boards is as long as the window.
-    expect(keptBoardBeatMs).toBeLessThan(freshnessMs);
-    for (let elapsed = 0; elapsed < freshnessMs * 2; elapsed += keptBoardBeatMs) {
-      const before = boards().length;
-      act(() => { vi.advanceTimersByTime(keptBoardBeatMs); });
-      expect(boards().length, `a board in the ${keptBoardBeatMs} ms ending at ${elapsed + keptBoardBeatMs}`).toBe(before + 1);
-    }
-    for (const b of boards()) expect(b).toMatchObject({ id: 'm1', unsent: true });
-    expect(points(boards().at(-1))).toBe(1);
+    // No timer runs on the console: the display's ask is the beat (bc-dkal),
+    // so time passing alone sends nothing.
+    act(() => { vi.advanceTimersByTime(freshnessMs * 2); });
+    expect(boards(), 'no board on a timer').toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
 
     // The server answers the tap: one last board, with the mark gone, and then
     // nothing more is sent.

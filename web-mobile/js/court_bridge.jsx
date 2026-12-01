@@ -8,11 +8,11 @@
 //
 // ## Message schema (versioned)
 //
-//   { v: 1, type: 'patch'|'snapshot-req'|'snapshot',
+//   { v: 1, type: 'patch'|'snapshot-req'|'snapshot'|'alive-req'|'alive',
 //     origin: <string tabId>,
 //     court:  <string, e.g. "A">,
-//     compId: <string>,          // patch + snapshot; empty for snapshot-req
-//     payload: <object|null> }   // match-patch event data | court slice of competitions
+//     compId: <string>,          // patch + snapshot; empty for the others
+//     payload: <object|null> }   // match-patch event data | court slice of competitions; null for alive-req and alive
 //
 // ## Self-echo suppression
 //
@@ -28,6 +28,19 @@
 // court's competitions slice. If multiple operator tabs answer, the display
 // uses the first reply (the update is idempotent: same court data).
 //
+// ## Keep-alive by ask and answer (bc-dkal)
+//
+// The display tab publishes `alive-req` for its court on load, every 5 s,
+// on a court change and when it is shown again. The tab whose court console
+// runs that shiaijo (setCourtAnswerer, registered by court_control.jsx)
+// answers `alive` for the court and sends its kept boards again (below); a
+// display, an admin view, a public page or a console that does not run the
+// shiaijo never answers. An `alive` for the display's court moves its recency
+// clock, so the dot stays amber while the console is open and turns red about
+// freshnessMs after it closes. The display asks rather than the console
+// beating: a browser slows a covered or background tab's timers (the console,
+// on a one-computer court) but not its message handling.
+//
 // ## Graceful degrade
 //
 // When BroadcastChannel is unavailable (very old browser) openBridge()
@@ -40,10 +53,13 @@ import { drawHiddenFromPublic, withoutHiddenDrafts } from './draw_visibility.jsx
 import { squadMemberLabel } from './squad_member_label.jsx';
 
 // freshnessMs: the amber->red dot threshold.
-// 20 s sits below the 35 s SSE silence watchdog and above the 15 s SSE
-// heartbeat, so a quiet (but open) operator tab does NOT flap to stale
-// between matches, yet a crashed/closed operator tab becomes stale promptly.
-// Exported as a named constant so tests and callers share one value.
+// The court console that runs this shiaijo on this device answers the
+// display's ask every 5 s (alive-req, above), so the dot stays amber while
+// the console is open, however quiet its operator, and turns red within
+// about 20 to 25 s of it closing, leaving the court console page or losing
+// control of the shiaijo. The same window releases a match that follows the
+// console's unsent taps (releaseConsoleBoards). Exported as a named constant
+// so tests and callers share one value.
 export const freshnessMs = 20000;
 
 // BroadcastChannel name. All same-origin tabs share one channel; messages
@@ -246,8 +262,9 @@ export function mergeSnapshotIntoTree(prev, incomingComps, { connected, now = Da
 // -----------------------------------------------------------------------
 // Module-level recency tracker. Shared across all bridge instances in this
 // tab (there should only ever be one open bridge per tab in normal use).
-// Updated on every outbound patch/snapshot AND every inbound patch/snapshot,
-// so the display tab's recency clock also advances when it receives a reply.
+// Updated on every outbound patch/snapshot AND every inbound patch/snapshot/
+// alive, so the display tab's recency clock also advances when it receives a
+// reply or the court console's answer to its ask.
 // -----------------------------------------------------------------------
 let _lastBroadcastAt = null;
 
@@ -621,15 +638,42 @@ export function setSnapshotProvider(fn, tournamentFn, competitionsFn) {
     _snapshotCompetitions = typeof competitionsFn === 'function' ? competitionsFn : null;
 }
 
+// -----------------------------------------------------------------------
+// The court answerer (bc-dkal). court_control.jsx, the one owner of "this tab
+// runs shiaijo X", registers `fn(court)`: true while a court console for the
+// court is mounted in this tab and runs the shiaijo (not View only, not
+// displaced). Only then does this tab answer a display's alive-req and send
+// its kept boards again; with no answerer registered it never does.
+// -----------------------------------------------------------------------
+let _courtAnswerer = null;
+
+export function setCourtAnswerer(fn) {
+    _courtAnswerer = typeof fn === 'function' ? fn : null;
+}
+
+// answersCourt: whether this tab runs `court`'s console now, by the answerer.
+// A throwing answerer counts as no.
+export function answersCourt(court) {
+    if (!court || !_courtAnswerer) return false;
+    try {
+        return !!_courtAnswerer(court);
+    } catch (err) {
+        console.error('court_bridge: court answerer failed:', err);
+        return false;
+    }
+}
+
 // Testing only: reset all module-level state so test suites that assert on
-// _lastBroadcastAt, _displayCourt, or _snapshotProvider do not depend on
-// test-execution order. Call in beforeEach of any suite that touches these.
+// _lastBroadcastAt, _displayCourt, _snapshotProvider, the court answerer or
+// the kept boards do not depend on test-execution order. Call in beforeEach
+// of any suite that touches these.
 export function _resetModuleStateForTests() {
     _lastBroadcastAt = null;
     _displayCourt = null;
     _snapshotProvider = null;
     _snapshotTournament = null;
     _snapshotCompetitions = null;
+    _courtAnswerer = null;
     for (const key of _keptBoards.keys()) dropKeptBoard(key);
 }
 
@@ -668,12 +712,26 @@ export function openBridge() {
         // Self-echo suppression.
         if (msg.origin === _tabId) return;
 
-        // Update recency tracker on inbound patch or snapshot data.
+        // Update recency tracker on inbound patch or snapshot data, or the
+        // court console's alive answer.
         // When a display court is set, only messages for that court advance
         // the clock; when null (operator tabs) all inbound messages advance it.
-        if ((msg.type === 'patch' || msg.type === 'snapshot') &&
+        if ((msg.type === 'patch' || msg.type === 'snapshot' || msg.type === 'alive') &&
             (!_displayCourt || msg.court === _displayCourt)) {
             _lastBroadcastAt = Date.now();
+        }
+
+        // alive-req is fully handled here, like snapshot-req, and never
+        // reaches subscribers. Only the tab whose court console runs the
+        // shiaijo answers (answersCourt): `alive` for the court, then every
+        // kept board of the court rebuilt and sent again.
+        if (msg.type === 'alive-req') {
+            const court = msg.court || '';
+            if (answersCourt(court)) {
+                bridge.publish('alive', court, '', null);
+                republishKeptBoardsOf(court);
+            }
+            return;
         }
 
         // snapshot-req is always fully handled here (never forwarded to
@@ -725,9 +783,9 @@ export function openBridge() {
 
     const bridge = {
         // publish: send a versioned message on the channel.
-        //   type   : 'patch' | 'snapshot-req' | 'snapshot'
+        //   type   : 'patch' | 'snapshot-req' | 'snapshot' | 'alive-req' | 'alive'
         //   court  : court label e.g. "A"
-        //   compId : competition id (may be '' for snapshot-req)
+        //   compId : competition id ('' for snapshot-req, alive-req and alive)
         //   payload: message body
         publish(type, court, compId, payload) {
             try {
@@ -870,16 +928,19 @@ export function boardLowersVersion(tournament, msg) {
 // `build()` answers `{ match, unsent }`, or null once the board is no longer
 // the match (a finish, a decision, a send back or a court move is queued):
 // the entry is then dropped and the display told to stop following the
-// console (releaseKeptBoard). Each kept board is rebuilt
-// and published when the match's pending taps change
-// (API.subscribePendingTaps, subscribed when the entry is kept and dropped
-// with it): one still marked `unsent` is published and kept; one with nothing
+// console (releaseKeptBoard). Each kept board is rebuilt and published when
+// the match's pending taps change (API.subscribePendingTaps, subscribed when
+// the entry is kept and dropped with it) and on every alive-req for its court
+// (bc-dkal): one still marked `unsent` is published and kept; one with nothing
 // unsent (every tap landed, was refused or discarded, or is parked) is
 // published ONCE without the mark and dropped, and so is one whose match is no
 // longer running. So the display changes only when the server answers a tap.
-// Every kept board is also sent again each keptBoardBeatMs (below), so a display
-// that hears none for freshnessMs means the console is gone, not that its
-// operator stopped tapping.
+// Both rebuilds run only while this tab answers for the court (answersCourt:
+// its court console is mounted and runs the shiaijo). Closing the tab, leaving
+// the console or losing control stops them, so the display, which hears no
+// board for freshnessMs, releases the taps as its dot turns red; the entries
+// are left in place meanwhile, and a console that comes back in this tab
+// resumes them. No timer runs on the console: the display's ask is the beat.
 // -----------------------------------------------------------------------
 const _keptBoards = new Map();
 
@@ -894,23 +955,14 @@ function dropKeptBoard(key) {
     if (typeof entry.off === 'function') {
         try { entry.off(); } catch (err) { console.error('court_bridge: kept board unsubscribe failed:', err); }
     }
-    if (_keptBoards.size === 0 && _keptBoardBeat !== null) {
-        clearInterval(_keptBoardBeat);
-        _keptBoardBeat = null;
-    }
 }
 
-// keptBoardBeatMs: how often every kept board is sent again while the console
-// still holds it. A display lets a board go once it has heard none for
-// freshnessMs (the console is gone), and an operator who stops tapping while
-// the link is down sends nothing new, so the console says it is still here
-// twice inside that window. One timer for all kept boards, running only while
-// one is kept.
-export const keptBoardBeatMs = freshnessMs / 2;
-let _keptBoardBeat = null;
-
-function beatKeptBoards() {
-    for (const key of [..._keptBoards.keys()]) republishKeptBoard(key);
+// republishKeptBoardsOf rebuilds and sends again every kept board of `court`
+// (an accepted alive-req).
+function republishKeptBoardsOf(court) {
+    for (const [key, entry] of [..._keptBoards]) {
+        if (entry.court === court) republishKeptBoard(key);
+    }
 }
 
 // releaseKeptBoard tells the display of a kept board's court to stop following
@@ -931,6 +983,9 @@ function releaseKeptBoard(entry) {
 function republishKeptBoard(key) {
     const entry = _keptBoards.get(key);
     if (!entry) return;
+    // Only while this tab's court console runs the shiaijo (above); the entry
+    // waits, unchanged, for a console that comes back.
+    if (!answersCourt(entry.court)) return;
     let built;
     try {
         built = entry.build();
@@ -944,7 +999,7 @@ function republishKeptBoard(key) {
         // Most of those tell the display themselves (a finish, a send back, a
         // court move publish their own patch), but a requeue's blocker does
         // not, so the display is told to stop following the console now and
-        // not left to release it to an old running copy when the beats stop.
+        // not left to release it to an old running copy when the answers stop.
         releaseKeptBoard(entry);
         dropKeptBoard(key);
         return;
@@ -977,7 +1032,6 @@ export function keepBoardOverlay(compId, matchId, build) {
         console.error('court_bridge: kept board first build failed:', err);
     }
     _keptBoards.set(key, entry);
-    if (_keptBoardBeat === null) _keptBoardBeat = setInterval(beatKeptBoards, keptBoardBeatMs);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {
         const off = api.subscribePendingTaps(compId, matchId, () => republishKeptBoard(key));

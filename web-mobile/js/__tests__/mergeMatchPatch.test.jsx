@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergeMatchPatch } from '../data.jsx';
+import { mergeMatchPatch, heldFromConsole, releaseConsoleBoard } from '../data.jsx';
 
 describe('mergeMatchPatch', () => {
   it('preserves existing court when patch.court is empty string', () => {
@@ -61,5 +61,91 @@ describe('mergeMatchPatch', () => {
     mergeMatchPatch(existing, patch);
     expect(existing.court).toBe("A");
     expect(existing.scheduledAt).toBe("09:30");
+  });
+});
+
+describe('console board rules (bc-dfol)', () => {
+  const KEEP = 20000;
+
+  it('keeps the console board and marks on a non-board running push, advancing consoleBase and scoreVersion', () => {
+    const base = { id: 'm1', status: 'running', court: 'A', ipponsA: ['M'], ipponsB: [], scoreVersion: 3 };
+    const held = {
+      ...base,
+      ipponsA: ['M', 'K', 'D'],
+      followsConsole: true,
+      followsConsoleAt: 1000,
+      consoleBase: base,
+    };
+    const push = { id: 'm1', status: 'running', ipponsA: ['M', 'K'], ipponsB: [], scoreVersion: 4 };
+    const out = mergeMatchPatch(held, push);
+    expect(out.ipponsA).toEqual(['M', 'K', 'D']);
+    expect(out.followsConsole).toBe(true);
+    expect(out.followsConsoleAt).toBe(1000);
+    expect(out.scoreVersion).toBe(4);
+    expect(out.consoleBase).toEqual({ ...base, ipponsA: ['M', 'K'], scoreVersion: 4 });
+    // Releasing after expiry puts back the newer v4 server base, unmarked.
+    expect(releaseConsoleBoard(out, 1001 + KEEP, KEEP)).toEqual({ ...base, ipponsA: ['M', 'K'], scoreVersion: 4 });
+  });
+
+  it('still drops a non-board running push older by scoreVersion without changing consoleBase', () => {
+    const base = { id: 'm1', status: 'running', ipponsA: [], scoreVersion: 3 };
+    const held = {
+      ...base,
+      ipponsA: ['M'],
+      followsConsole: true,
+      followsConsoleAt: 1000,
+      consoleBase: base,
+    };
+    const stalePush = { id: 'm1', status: 'running', ipponsA: ['K'], scoreVersion: 2 };
+    expect(mergeMatchPatch(held, stalePush)).toBe(held);
+  });
+
+  it('clears console marks and applies a non-running patch (send back or finished result)', () => {
+    const base = { id: 'm1', status: 'running', ipponsA: [], scoreVersion: 3 };
+    const held = {
+      ...base,
+      ipponsA: ['M'],
+      followsConsole: true,
+      followsConsoleAt: 1000,
+      consoleBase: base,
+    };
+    const sentBack = mergeMatchPatch(held, { id: 'm1', status: 'scheduled', scoreVersion: 4 });
+    expect(sentBack.status).toBe('scheduled');
+    expect('followsConsole' in sentBack).toBe(false);
+    expect('followsConsoleAt' in sentBack).toBe(false);
+    expect('consoleBase' in sentBack).toBe(false);
+
+    const finished = mergeMatchPatch(held, { id: 'm1', status: 'completed', winner: 'P1', scoreVersion: 4 });
+    expect(finished.status).toBe('completed');
+    expect(finished.winner).toBe('P1');
+    expect('followsConsole' in finished).toBe(false);
+    expect('consoleBase' in finished).toBe(false);
+  });
+
+  it('admits the first unsent running board over a scheduled held copy and keeps that scheduled copy as consoleBase', () => {
+    const serverScheduled = { id: 'm1', status: 'scheduled', court: 'A', ipponsA: [], ipponsB: [] };
+    const firstBoard = { id: 'm1', status: 'running', ipponsA: ['M'], ipponsB: [], unsent: true };
+    const afterFirst = mergeMatchPatch(serverScheduled, firstBoard, { board: true, now: 1000 });
+    expect(afterFirst.status).toBe('running');
+    expect(afterFirst.ipponsA).toEqual(['M']);
+    expect(afterFirst.followsConsole).toBe(true);
+    expect(afterFirst.followsConsoleAt).toBe(1000);
+    expect(afterFirst.consoleBase).toEqual(serverScheduled);
+    expect('unsent' in afterFirst).toBe(false);
+
+    const secondBoard = { id: 'm1', status: 'running', ipponsA: ['M', 'K'], ipponsB: [], unsent: true };
+    const afterSecond = mergeMatchPatch(afterFirst, secondBoard, { board: true, now: 2000 });
+    expect(afterSecond.ipponsA).toEqual(['M', 'K']);
+    expect(afterSecond.consoleBase).toEqual(serverScheduled);
+    expect(releaseConsoleBoard(afterSecond, 2001 + KEEP, KEEP)).toEqual(serverScheduled);
+  });
+
+  it('heldFromConsole keeps a following match over a scheduled or running copy no newer, never over completed or newer', () => {
+    const held = { id: 'm1', status: 'running', ipponsA: ['M'], scoreVersion: 2, followsConsole: true, followsConsoleAt: 1000 };
+    expect(heldFromConsole(held, { id: 'm1', status: 'scheduled' }, 2000, KEEP)).toBe(true);
+    expect(heldFromConsole(held, { id: 'm1', status: 'running', scoreVersion: 2 }, 2000, KEEP)).toBe(true);
+    expect(heldFromConsole(held, { id: 'm1', status: 'completed', scoreVersion: 1 }, 2000, KEEP)).toBe(false);
+    expect(heldFromConsole(held, { id: 'm1', status: 'running', scoreVersion: 3 }, 2000, KEEP)).toBe(false);
+    expect(heldFromConsole(held, { id: 'm1', status: 'scheduled' }, 1001 + KEEP, KEEP)).toBe(false);
   });
 });

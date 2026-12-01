@@ -21,7 +21,7 @@ import {
     _parkStoredEntries,
 } from './api_client_queue.jsx';
 import {
-    _ownStatusMove, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
+    _ownStatusMove, _statusMoveOf, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
     subscribeLocalParticipantPatch, _checkInBase, _checkInsOf,
 } from './api_client_overlays.jsx';
@@ -163,6 +163,39 @@ export const outboxApi = {
     // must not claim a result for a queued representative bout add.
     hasPendingResultWrite(compID, matchID) {
         return _entriesFor(_revKey(compID, matchID)).some(([, d]) => isFinishedResultWrite(d) && d.kind !== 'daihyosen');
+    },
+    // hasPendingRunningExitWrite: whether this device's outbox holds a queued
+    // write that ends this match's running state (a finish, a decision, a send
+    // back to queue, or a requeue-blocker-and-reopen targeting it) or moves it
+    // off its court (bc-dfol). The kept board's builder asks this so a beat
+    // cannot send a RUNNING board back to a display once the match has left
+    // running or its court. A later queued start or reopen on the same court
+    // supersedes an earlier send back or finish; a court move always ends the
+    // old court's board. A representative bout write leaves the match running.
+    hasPendingRunningExitWrite(compID, matchID) {
+        const base = _revKey(compID, matchID);
+        const own = _entriesFor(base);
+        let exited = false;
+        let lastRestart = null;
+        for (const entry of own) {
+            const [, d] = entry;
+            if (!d) continue;
+            if (d.kind === 'court') return true;
+            const to = _statusMoveOf(d);
+            if (to === 'running') {
+                exited = false;
+                lastRestart = entry;
+            } else if (to !== null || (isFinishedResultWrite(d) && d.kind !== 'daihyosen')) {
+                exited = true;
+            }
+        }
+        if (exited) return true;
+        for (const entry of _writeQueue.entries()) {
+            const [, d] = entry;
+            if (!d || d.kind !== 'requeue' || !Array.isArray(d.holds) || !d.holds.includes(base)) continue;
+            if (!lastRestart || _byEntryOrder(lastRestart, entry) < 0) return true;
+        }
+        return false;
     },
     // The way past a held write the server keeps refusing (a 5xx on every
     // retry, past the server-error notice threshold). It holds back no other

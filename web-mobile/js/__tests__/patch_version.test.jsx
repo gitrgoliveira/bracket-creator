@@ -187,8 +187,21 @@ describe('a court console board with unsent taps (bc-dfol)', () => {
         expect('consoleBase' in out).toBe(false);
     });
 
-    it('over a match not held running a board merges as any board does, unmarked', () => {
-        const held = { id: 'm1', status: 'scheduled' };
+    it('over a scheduled match (started offline) an unsent running board follows the console with the scheduled copy as consoleBase', () => {
+        const held = { id: 'm1', status: 'scheduled', ipponsA: [] };
+        const first = mergeMatchPatch(held, board({ scoreVersion: 2 }), { board: true, now: 1 });
+        expect(first.status).toBe('running');
+        expect(first.followsConsole).toBe(true);
+        expect(first.followsConsoleAt).toBe(1);
+        expect(first.consoleBase).toEqual(held);
+        expect('unsent' in first).toBe(false);
+        const second = mergeMatchPatch(first, board({ ipponsA: ['M', 'K'], scoreVersion: 2 }), { board: true, now: 2 });
+        expect(second.consoleBase).toEqual(held);
+        expect(second.ipponsA).toEqual(['M', 'K']);
+    });
+
+    it('over a completed match a board merges unmarked', () => {
+        const held = { id: 'm1', status: 'completed' };
         const out = mergeMatchPatch(held, board({ scoreVersion: 2 }), { board: true, now: 1 });
         expect(out.status).toBe('running');
         expect('followsConsole' in out).toBe(false);
@@ -202,10 +215,12 @@ describe('a court console board with unsent taps (bc-dfol)', () => {
         expect(consoleBoardExpired(run({ followsConsoleAt: 0 }), 1e9, KEEP)).toBe(false);
     });
 
-    it('heldFromConsole keeps a held copy over a running fetched copy no newer, until the mark expires', () => {
+    it('heldFromConsole keeps a held copy over a running or scheduled fetched copy no newer, until the mark expires', () => {
         const held = run({ scoreVersion: 3, followsConsole: true, followsConsoleAt: 1000 });
         expect(heldFromConsole(held, run({ scoreVersion: 3 }), 2000, KEEP)).toBe(true);
         expect(heldFromConsole(held, run({ scoreVersion: 2 }), 2000, KEEP)).toBe(true);
+        expect(heldFromConsole(held, { id: 'm1', status: 'scheduled' }, 2000, KEEP)).toBe(true);
+        expect(heldFromConsole(held, { id: 'm1', status: 'scheduled', scoreVersion: 4 }, 2000, KEEP)).toBe(false);
         expect(heldFromConsole(held, run({ scoreVersion: 4 }), 2000, KEEP)).toBe(false);
         expect(heldFromConsole(held, run({ scoreVersion: 1, status: 'completed' }), 2000, KEEP)).toBe(false);
         expect(heldFromConsole(held, run({ scoreVersion: 3 }), 1001 + KEEP, KEEP)).toBe(false);

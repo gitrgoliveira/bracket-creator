@@ -119,7 +119,7 @@ const _ownStatusListeners = new Set();
 let _ownStatusSig = '';
 
 // _statusMoveOf: the status a queued entry moves its match to, or null.
-function _statusMoveOf(d) {
+export function _statusMoveOf(d) {
     if (!d) return null;
     const p = d.payload || {};
     switch (d.kind) {

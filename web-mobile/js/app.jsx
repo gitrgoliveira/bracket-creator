@@ -1024,7 +1024,7 @@ function App() {
     // A display takes the fetch whole (no score editor reads it, and a reload
     // must discard its optimistic broadcast overlay, see below), except a
     // match that follows the court console's unsent taps: it is kept over a
-    // running copy no newer until its taps are answered or the console is
+    // running or scheduled copy no newer until its taps are answered or the console is
     // gone (keepConsoleBoards, patch.jsx; bc-dfol).
     if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
@@ -1104,7 +1104,7 @@ function App() {
   // On reconnect the SSE event effect fires maybeLoad() (a stream reopened
   // after a loss), which replaces the in-memory tree with server truth: the
   // optimistic broadcast overlay is discarded, except a match that follows the
-  // court console's unsent taps, kept over a running copy no newer
+  // court console's unsent taps, kept over a running or scheduled copy no newer
   // (keepConsoleBoards, bc-dfol). The tick below releases such a match back
   // to the server copy it held before (its consoleBase) once no board has come
   // for freshnessMs, and asks for a refetch; so does a board that takes a

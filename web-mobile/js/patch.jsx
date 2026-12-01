@@ -563,31 +563,35 @@ function keepNewerTournament(held, fetched) {
     return held ? { ...fetched, competitions: keepNewerCompetitions(held.competitions, fetched.competitions) } : fetched;
 }
 
-// keepConsoleBoards is a court display's refetch (bc-dfol). A display takes
-// the fetch whole, as it always did, except for a match it holds following
-// the court console's unsent taps (mergeMatchPatch's board rule, data.jsx):
-// that one is kept where heldFromConsole says so (a running fetched copy no
-// newer, the mark not expired), with the fetched copy as its new consoleBase
-// when it is not older than the one kept, so the release puts back the newest
-// copy the server confirmed. Every other match, the optimistic overlay of one
-// that does not follow the console included, comes from the fetch. Competitions
-// pair by id; with nothing following the console the fetch itself is answered.
-function keepConsoleBoards(held, fetched, now, keepMs) {
+// keepConsoleBoards is a court display's refetch or offline snapshot merge
+// (bc-dfol). A display takes the incoming tree whole, as it always did, except
+// for a match it holds following the court console's unsent taps
+// (mergeMatchPatch's board rule, data.jsx): that one is kept where
+// heldFromConsole says so (a running or scheduled incoming copy no newer, the
+// mark not expired), with the incoming copy as its new consoleBase when it is
+// not older than the one kept, so the release puts back the newest copy the
+// server confirmed. Every other match, the optimistic overlay of one that does
+// not follow the console included, comes from the incoming tree. Competitions
+// pair by idOf (id by default); with nothing following the console the
+// incoming tree itself is answered.
+function keepConsoleBoards(held, fetched, now, keepMs, idOf = (c) => c && c.id) {
     if (!held || !fetched || !Array.isArray(held.competitions) || !Array.isArray(fetched.competitions)) return fetched;
     const following = new Map();
     for (const comp of held.competitions) {
-        if (!comp) continue;
+        const cid = idOf(comp);
+        if (!cid) continue;
         for (const m of matchesById(comp).values()) {
             if (!m || m.followsConsole !== true) continue;
-            if (!following.has(comp.id)) following.set(comp.id, new Map());
-            following.get(comp.id).set(m.id, m);
+            if (!following.has(cid)) following.set(cid, new Map());
+            following.get(cid).set(m.id, m);
         }
     }
     if (following.size === 0) return fetched;
     return {
         ...fetched,
         competitions: fetched.competitions.map((comp) => {
-            const byId = comp && following.get(comp.id);
+            const cid = idOf(comp);
+            const byId = cid && following.get(cid);
             if (!byId) return comp;
             return mapMatches(comp, (row) => {
                 const h = row && byId.get(row.id);

@@ -256,12 +256,21 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect(boardLowersVersion(following, boardMsg({}, false))).toBe(false);
     });
 
-    it('any other patch of the match clears the marks', () => {
+    it('a non-board running push keeps the console board and advances consoleBase and scoreVersion; a non-running patch clears the marks', () => {
         const following = applyPatchToTree(tree(held), boardMsg());
         const push = { type: 'patch', court: 'A', compId: 'comp-A', payload: { result: { id: 'p1', status: 'running', ipponsA: ['K'], scoreVersion: 4 } } };
-        const m = applyPatchToTree(following, push).competitions[0].poolMatches[0];
+        const stillFollowing = applyPatchToTree(following, push).competitions[0].poolMatches[0];
+        expect(stillFollowing.ipponsA).toEqual(['M']);
+        expect(stillFollowing.followsConsole).toBe(true);
+        expect(stillFollowing.scoreVersion).toBe(4);
+        expect(stillFollowing.consoleBase).toMatchObject({ ipponsA: ['K'], scoreVersion: 4 });
+
+        const sentBack = { type: 'patch', court: 'A', compId: 'comp-A', payload: { result: { id: 'p1', status: 'scheduled', ipponsA: ['K'], scoreVersion: 5 } } };
+        const m = applyPatchToTree(applyPatchToTree(following, push), sentBack).competitions[0].poolMatches[0];
+        expect(m.status).toBe('scheduled');
         expect(m.ipponsA).toEqual(['K']);
         expect('followsConsole' in m).toBe(false);
+        expect('consoleBase' in m).toBe(false);
     });
 
     it('a knockout round match and the 3rd-place match follow the console as a pool match does', () => {
@@ -293,6 +302,23 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         const cleared = applyPatchToTree(following, landed('k3')).competitions[0].bracket;
         expect('followsConsole' in cleared.thirdPlaceMatch).toBe(false);
         expect(cleared.rounds[0][0].followsConsole).toBe(true);
+    });
+
+    it('an offline-started match (held scheduled) follows the console from its first unsent board', () => {
+        const serverScheduled = { id: 'p1', status: 'scheduled', court: 'A', ipponsA: [], ipponsB: [] };
+        const firstBoard = boardMsg({ scoreVersion: undefined });
+        delete firstBoard.payload.result.scoreVersion;
+        const afterFirst = applyPatchToTree(tree(serverScheduled), firstBoard).competitions[0].poolMatches[0];
+        expect(afterFirst.status).toBe('running');
+        expect(afterFirst.ipponsA).toEqual(['M']);
+        expect(afterFirst.followsConsole).toBe(true);
+        expect(afterFirst.consoleBase).toEqual(serverScheduled);
+
+        const secondBoard = boardMsg({ ipponsA: ['M', 'K'], scoreVersion: undefined });
+        delete secondBoard.payload.result.scoreVersion;
+        const afterSecond = applyPatchToTree({ name: 'T', competitions: [{ id: 'comp-A', config: { id: 'comp-A' }, poolMatches: [afterFirst], bracket: { rounds: [] } }] }, secondBoard).competitions[0].poolMatches[0];
+        expect(afterSecond.ipponsA).toEqual(['M', 'K']);
+        expect(afterSecond.consoleBase).toEqual(serverScheduled);
     });
 });
 
@@ -392,6 +418,75 @@ describe('mergeSnapshotIntoTree', () => {
         const out = mergeSnapshotIntoTree(prev, [{ id: 'c1', tag: 'operator' }]);
         // No options → connected is undefined (falsey) → offline merge runs.
         expect(out.competitions[0].tag).toBe('operator');
+    });
+
+    it('preserves a match following the console (unexpired) when merging a snapshot offline', () => {
+        const base = { id: 'p1', status: 'running', ipponsA: [], scoreVersion: 3 };
+        const following = {
+            ...base,
+            ipponsA: ['M'],
+            followsConsole: true,
+            followsConsoleAt: 1000,
+            consoleBase: base,
+        };
+        const prev = {
+            name: 'T',
+            competitions: [{
+                config: { id: 'c1' },
+                poolMatches: [following, { id: 'p2', status: 'scheduled', ipponsA: [] }],
+                bracket: { rounds: [] },
+            }],
+        };
+        const snapRunning = {
+            config: { id: 'c1' },
+            poolMatches: [{ id: 'p1', status: 'running', ipponsA: [], scoreVersion: 3, modifiedAt: 900 }, { id: 'p2', status: 'running', ipponsA: [] }],
+            bracket: { rounds: [] },
+        };
+        const out = mergeSnapshotIntoTree(prev, [snapRunning], { connected: false, now: 2000, keepMs: freshnessMs });
+        expect(out.competitions[0].poolMatches[0].ipponsA).toEqual(['M']);
+        expect(out.competitions[0].poolMatches[0].followsConsole).toBe(true);
+        expect(out.competitions[0].poolMatches[0].consoleBase).toBe(snapRunning.poolMatches[0]);
+        expect(out.competitions[0].poolMatches[1]).toBe(snapRunning.poolMatches[1]);
+
+        const offlineScheduled = {
+            ...following,
+            scoreVersion: undefined,
+            consoleBase: { id: 'p1', status: 'scheduled', ipponsA: [] },
+        };
+        delete offlineScheduled.scoreVersion;
+        const prevSched = {
+            name: 'T',
+            competitions: [{ id: 'c1', poolMatches: [offlineScheduled], bracket: { rounds: [] } }],
+        };
+        const snapScheduled = { id: 'c1', poolMatches: [{ id: 'p1', status: 'scheduled', ipponsA: [] }], bracket: { rounds: [] } };
+        const outSched = mergeSnapshotIntoTree(prevSched, [snapScheduled], { connected: false, now: 2000, keepMs: freshnessMs });
+        expect(outSched.competitions[0].poolMatches[0].status).toBe('running');
+        expect(outSched.competitions[0].poolMatches[0].ipponsA).toEqual(['M']);
+        expect(outSched.competitions[0].poolMatches[0].followsConsole).toBe(true);
+    });
+
+    it('replaces a match following the console on an offline snapshot when expired, newer by scoreVersion, or completed', () => {
+        const base = { id: 'p1', status: 'running', ipponsA: [], scoreVersion: 3 };
+        const following = {
+            ...base,
+            ipponsA: ['M'],
+            followsConsole: true,
+            followsConsoleAt: 1000,
+            consoleBase: base,
+        };
+        const prev = { name: 'T', competitions: [{ id: 'c1', poolMatches: [following], bracket: { rounds: [] } }] };
+
+        const sameSnap = [{ id: 'c1', poolMatches: [{ id: 'p1', status: 'running', ipponsA: [], scoreVersion: 3 }], bracket: { rounds: [] } }];
+        const expired = mergeSnapshotIntoTree(prev, sameSnap, { connected: false, now: 1001 + freshnessMs, keepMs: freshnessMs });
+        expect(expired.competitions[0].poolMatches[0]).toBe(sameSnap[0].poolMatches[0]);
+
+        const newerSnap = [{ id: 'c1', poolMatches: [{ id: 'p1', status: 'running', ipponsA: ['K'], scoreVersion: 4 }], bracket: { rounds: [] } }];
+        const newer = mergeSnapshotIntoTree(prev, newerSnap, { connected: false, now: 2000, keepMs: freshnessMs });
+        expect(newer.competitions[0].poolMatches[0]).toBe(newerSnap[0].poolMatches[0]);
+
+        const finishedSnap = [{ id: 'c1', poolMatches: [{ id: 'p1', status: 'completed', winner: 'A', scoreVersion: 2 }], bracket: { rounds: [] } }];
+        const finished = mergeSnapshotIntoTree(prev, finishedSnap, { connected: false, now: 2000, keepMs: freshnessMs });
+        expect(finished.competitions[0].poolMatches[0]).toBe(finishedSnap[0].poolMatches[0]);
     });
 });
 
@@ -821,7 +916,7 @@ describe('kept boards', () => {
                 pendingTaps: () => pending.map((e) => ({ ...e })),
                 latestDerivedMatch: () => derived,
                 subscribePendingTaps: (_c, _m, fn) => { listeners.add(fn); return () => listeners.delete(fn); },
-                hasPendingTerminalWrite: () => terminal,
+                hasPendingRunningExitWrite: () => terminal,
             },
             listeners,
             // The outbox's taps change (a tap made, or one that left).
@@ -1093,5 +1188,148 @@ describe('kept boards', () => {
         mod._resetModuleStateForTests();
         expect(mod._keptBoardCountForTests()).toBe(0);
         expect(outbox.listeners.size).toBe(0);
+    });
+});
+
+describe('kept boards stopped by queued send back and court moves (bc-dfol)', () => {
+    let mod;
+    let ind;
+    let engi;
+    let team;
+    let ev;
+    let API;
+    let origBC;
+    let origAPI;
+    let origFetch;
+    let origES;
+    let origLS;
+    let lsStore;
+
+    const runningMatch = (over = {}) => ({
+        id: 'Pool A-1', compId: 'c1', court: 'A', status: 'running',
+        sideA: { id: 'p1', name: 'Aka' }, sideB: { id: 'p2', name: 'Shiro' },
+        ipponsA: [], ipponsB: [], hansokuA: 0, hansokuB: 0,
+        scoreVersion: 3, modifiedAt: 1000,
+        ...over,
+    });
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        origBC = global.BroadcastChannel;
+        origAPI = window.API;
+        origFetch = global.fetch;
+        origES = global.EventSource;
+        origLS = global.localStorage;
+
+        global.BroadcastChannel = MockBroadcastChannel;
+        MockBroadcastChannel.reset();
+        global.fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+        global.EventSource = class FakeES {
+            constructor() { this.close = () => {}; }
+        };
+        global.EventSource.OPEN = 1;
+        lsStore = {};
+        global.localStorage = {
+            getItem: (k) => (k in lsStore ? lsStore[k] : null),
+            setItem: (k, v) => { lsStore[k] = String(v); },
+            removeItem: (k) => { delete lsStore[k]; },
+            clear: () => { lsStore = {}; },
+        };
+
+        vi.resetModules();
+        const apiMod = await import('../api_client.jsx');
+        API = apiMod.API;
+        mod = await import('../court_bridge.jsx');
+        ind = await import('../admin_scoring_individual.jsx');
+        engi = await import('../admin_scoring_engi.jsx');
+        team = await import('../admin_scoring_team.jsx');
+        ev = await import('../score_events.jsx');
+    });
+
+    afterEach(() => {
+        if (API && typeof API.clearQueue === 'function') API.clearQueue();
+        if (mod && typeof mod._resetModuleStateForTests === 'function') mod._resetModuleStateForTests();
+        vi.clearAllTimers();
+        vi.useRealTimers();
+        vi.resetModules();
+        global.BroadcastChannel = origBC;
+        window.API = origAPI;
+        global.fetch = origFetch;
+        if (origES === undefined) delete global.EventSource;
+        else global.EventSource = origES;
+        if (origLS === undefined) delete global.localStorage;
+        else global.localStorage = origLS;
+        MockBroadcastChannel.reset();
+    });
+
+    it('a queued send back stops the kept board builder and its beat', () => {
+        const m = runningMatch();
+        API.recordTap('c1', 'Pool A-1', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M' }), 'pw', m);
+        const built = ind.individualBoardFor(m);
+        expect(built).not.toBeNull();
+        expect(built.unsent).toBe(true);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ind.individualBoardFor(m));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+
+        API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        expect(ind.individualBoardFor(m)).toBeNull();
+        expect(engi.engiBoardFor({ ...m, compEngi: true })).toBeNull();
+        expect(team.teamBoardFor(m, { team: true, kachinuki: false, teamSize: 3 })).toBeNull();
+
+        // The write's own local broadcast is already out; the beat adds none.
+        MockBroadcastChannel._lastSent = null;
+        vi.advanceTimersByTime(mod.keptBoardBeatMs);
+        expect(MockBroadcastChannel._lastSent).toBeNull();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+    });
+
+    it('a queued court move (running or plain) stops the kept board builder and its beat', () => {
+        const m = runningMatch();
+        API.recordTap('c1', 'Pool A-1', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'M' }), 'pw', m);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ind.individualBoardFor(m));
+
+        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        expect(ind.individualBoardFor(m)).toBeNull();
+        // The write's own local broadcast is already out; the beat adds none.
+        MockBroadcastChannel._lastSent = null;
+        vi.advanceTimersByTime(mod.keptBoardBeatMs);
+        expect(MockBroadcastChannel._lastSent).toBeNull();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+
+        API.clearQueue();
+        API.recordTap('c1', 'Pool A-2', ev.makeEvent({ kind: ev.IPPON_ADD, side: 'a', letter: 'K' }), 'pw', runningMatch({ id: 'Pool A-2' }));
+        API.moveMatchCourt('c1', 'Pool A-2', 'B', 'pw', { was: { court: 'A' } });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-2')).toBe(true);
+        expect(ind.individualBoardFor(runningMatch({ id: 'Pool A-2' }))).toBeNull();
+    });
+
+    it('a queued finish, decision, or requeue targeting this match stops the builder, while a time change or a later start after a send back does not', () => {
+        const m = runningMatch();
+        API.updateMatchTime('c1', 'Pool A-1', '10:30', 'pw');
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(false);
+        expect(ind.individualBoardFor(m)).not.toBeNull();
+
+        API.recordScore('c1', 'Pool A-1', { status: 'completed', winner: m.sideA, ipponsA: ['M', 'K'], ipponsB: [] }, 'pw', m);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+
+        API.clearQueue();
+        API.recordDecision('c1', 'Pool A-1', { decision: 'fusensho', decisionBy: 'aka' }, 'pw');
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+
+        API.clearQueue();
+        API.requeueBlockerAndReopen('c1', 'KO-1', 'c1', 'Pool A-1', 'pw', { reason: 'fix' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+
+        API.clearQueue();
+        API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, status: 'scheduled' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(false);
+
+        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { was: { court: 'A' } });
+        API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, court: 'B', status: 'scheduled' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
     });
 });

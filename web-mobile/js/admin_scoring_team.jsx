@@ -589,9 +589,10 @@ function teamBoardOf(board) {
 // ship-disp-1 D2 (c)), used by its overlay effect and by the board the court
 // bridge keeps past the sheet (keepBoardOverlay), so the two can never differ.
 // `fold` is the sheet's fold options (team, kachinuki, the bout rows it pads).
-// Null once a finished result of the match is queued: the board is no longer
-// the match, and its running copy would show a finish as running again on the
-// display (stage 3 review 11, Y1).
+// Null once a write leaving running or this court is queued (a finish, a
+// decision, a send back or a court move): the board is no longer the match,
+// and its running copy would show it running again on the display (stage 3
+// review 11, Y1; bc-dfol).
 export function teamBoardFor(m, fold) {
   if (finishQueued(m)) return null;
   return teamBoardOf(tapBoardOf(m, fold));

@@ -34,7 +34,7 @@
 // returns a no-op handle. Behavior degrades to today's SSE-only flow with
 // no regression.
 
-import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp } from './patch.jsx';
+import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp, keepConsoleBoards as _keepConsoleBoards } from './patch.jsx';
 import { competitionHidesNames, isTeamCompetition, tournamentShowsEveryName } from './competition_shape.jsx';
 import { drawHiddenFromPublic, withoutHiddenDrafts } from './draw_visibility.jsx';
 import { squadMemberLabel } from './squad_member_label.jsx';
@@ -202,10 +202,14 @@ export function applyPatchToTree(tournament, msg) {
 //                                   any new ones (the operator tab is the court
 //                                   authority during an outage; the reconnect
 //                                   full-refetch later restores server truth).
+//                                   Matches already following the console are
+//                                   kept through keepConsoleBoards so unsent
+//                                   taps stay on displays until answered or
+//                                   expired.
 //
 // Null/primitive elements and elements with no resolvable id are skipped.
 // -----------------------------------------------------------------------
-export function mergeSnapshotIntoTree(prev, incomingComps, { connected } = {}) {
+export function mergeSnapshotIntoTree(prev, incomingComps, { connected, now = Date.now(), keepMs = freshnessMs } = {}) {
     if (!Array.isArray(incomingComps)) return prev;
     // Keep only well-formed competitions (a resolvable id) up front, so BOTH the
     // cold-start and the offline-merge paths are protected: a malformed or rogue
@@ -227,7 +231,8 @@ export function mergeSnapshotIntoTree(prev, incomingComps, { connected } = {}) {
             merged[idx] = comp;
         }
     }
-    return { ...prev, competitions: merged };
+    const next = { ...prev, competitions: merged };
+    return _keepConsoleBoards(prev, next, now, keepMs, resolveCompId);
 }
 
 // -----------------------------------------------------------------------
@@ -805,13 +810,15 @@ export function boardOverlayResult(match, { unsent = false } = {}) {
     return result;
 }
 
-// finishQueued: whether a finished result of the match is queued on this
-// device. The board is then no longer the match, and its running copy would
-// show a finish as running again on the display (stage 3 review 11, Y1); each
-// editor's board builder answers null for it.
+// finishQueued: whether a write leaving running or this court is queued for
+// the match on this device (a finish, a decision, a send back to queue, a
+// requeue targeting it, or a court move). The board is then no longer the
+// match, and its running copy would show the bout running again on the
+// display (stage 3 review 11, Y1; bc-dfol); each editor's board builder
+// answers null for it.
 export function finishQueued(m) {
     const api = (typeof window !== 'undefined' && window.API) || {};
-    return typeof api.hasPendingTerminalWrite === 'function' && !!api.hasPendingTerminalWrite(m.compId, m.id);
+    return typeof api.hasPendingRunningExitWrite === 'function' && !!api.hasPendingRunningExitWrite(m.compId, m.id);
 }
 
 // publishBoardOverlay sends the board to this device's displays of its court,
@@ -853,7 +860,7 @@ export function boardLowersVersion(tournament, msg) {
 // replacing the one before; the editor's unmount does not drop it.
 //
 // `build()` answers `{ match, unsent }`, or null once the board is no longer
-// the match (a finished result of it is queued). Each kept board is rebuilt
+// the match (a finish, a decision, a send back or a court move is queued). Each kept board is rebuilt
 // and published when the match's pending taps change
 // (API.subscribePendingTaps, subscribed when the entry is kept and dropped
 // with it): one still marked `unsent` is published and kept; one with nothing

@@ -171,4 +171,37 @@ describe('fetchWithTimeout and _fetchJson ask the page deadline', () => {
         expect(await second).toBe('answered');
         expect(requestDeadlineMs()).toBe(60000);
     });
+
+    it('a _fetchJson aborted by the caller signal rejects without raising the deadline, while a timeout still raises it', async () => {
+        vi.useFakeTimers();
+        vi.resetModules();
+        const fetchMock = slowFetch(30000);
+        vi.stubGlobal('fetch', fetchMock);
+        const { _fetchJson } = await import('../api_client_requests.jsx');
+        const { requestDeadlineMs } = await import('../request_deadline.jsx');
+
+        const ac = new AbortController();
+        const abortedReq = _fetchJson('/x', { signal: ac.signal }).catch((e) => e);
+        await vi.advanceTimersByTimeAsync(5000);
+        ac.abort();
+        const abortedErr = await abortedReq;
+        expect(abortedErr.name).toBe('AbortError');
+        expect(Boolean(abortedErr.timedOut)).toBe(false);
+        expect(fetchMock.mock.calls[0][1].signal).not.toBe(ac.signal);
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+        await vi.advanceTimersByTimeAsync(15000);
+        expect(requestDeadlineMs()).toBe(FETCH_TIMEOUT_MS);
+
+        const preAbortedErr = await _fetchJson('/x', { signal: ac.signal }).catch((e) => e);
+        expect(preAbortedErr.name).toBe('AbortError');
+        expect(Boolean(preAbortedErr.timedOut)).toBe(false);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(requestDeadlineMs()).toBe(FETCH_TIMEOUT_MS);
+
+        const timedOutReq = _fetchJson('/x', {}).catch((e) => e);
+        await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
+        const timedOutErr = await timedOutReq;
+        expect(timedOutErr.timedOut).toBe(true);
+        expect(requestDeadlineMs()).toBe(FETCH_TIMEOUT_MS * 2);
+    });
 });

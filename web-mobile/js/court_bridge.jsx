@@ -1009,6 +1009,17 @@ function republishKeptBoard(key) {
     if (!unsent || built.match.status !== 'running') dropKeptBoard(key);
 }
 
+// learnKeptCourt: record the court a kept board's build reports so both the
+// first keep and a replacement build keep entry.court current.
+function learnKeptCourt(entry) {
+    try {
+        const built = entry.build();
+        if (built && built.match && built.match.court) entry.court = built.match.court;
+    } catch (err) {
+        console.error('court_bridge: kept board build failed:', err);
+    }
+}
+
 // keepBoardOverlay: an editor's board marked `unsent`, kept past the editor
 // (above). `build` is the editor's board builder closed over the match it last
 // rendered.
@@ -1018,17 +1029,13 @@ export function keepBoardOverlay(compId, matchId, build) {
     const held = _keptBoards.get(key);
     if (held) {
         held.build = build;
+        learnKeptCourt(held);
         return;
     }
     const entry = { compId: compId || '', matchId, build, off: null, court: '' };
     // The court the board is for, so a release can reach its display after the
     // editor that drew it has gone (republishKeptBoard keeps it current).
-    try {
-        const first = build();
-        if (first && first.match && first.match.court) entry.court = first.match.court;
-    } catch (err) {
-        console.error('court_bridge: kept board first build failed:', err);
-    }
+    learnKeptCourt(entry);
     // A board is kept only where this tab answers for its court (answersCourt:
     // the court console). A board for no court (an unassigned match, or a first
     // build that threw) reaches no display, and an admin view (Scores, Pools,
@@ -1044,6 +1051,14 @@ export function keepBoardOverlay(compId, matchId, build) {
         if (_keptBoards.get(key) === entry) entry.off = off;
         else if (typeof off === 'function') off();
     }
+}
+
+// dropKeptBoardOverlay: forget a match's kept board when the editor's own
+// board no longer carries unsent taps, so an earlier closure cannot stay
+// behind to republish a stale copy on the next alive-req.
+export function dropKeptBoardOverlay(compId, matchId) {
+    if (matchId == null || matchId === '') return;
+    dropKeptBoard(keptBoardKey(compId, matchId));
 }
 
 // _keptBoardCountForTests: how many boards the bridge keeps (tests only).

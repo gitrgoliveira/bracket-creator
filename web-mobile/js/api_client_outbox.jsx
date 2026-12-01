@@ -165,33 +165,31 @@ export const outboxApi = {
         return _entriesFor(_revKey(compID, matchID)).some(([, d]) => isFinishedResultWrite(d) && d.kind !== 'daihyosen');
     },
     // hasPendingRunningExitWrite: whether this device's outbox holds a queued
-    // write that ends this match's running state (a finish, a decision, a send
-    // back to queue, or a requeue-blocker-and-reopen targeting it) or moves it
-    // off its court (bc-dfol). The kept board's builder asks this so a beat
-    // cannot send a RUNNING board back to a display once the match has left
-    // running or its court. A later queued start or reopen on the same court
-    // supersedes an earlier send back (an editor's own Start match is such a
-    // start) or finish. `court` is the court of the board asked about: a court
-    // move that stops the running match (`stopsRunning`) ends the board of any
-    // court but the one it moved to, and on that new court it is a send back,
-    // which a later start supersedes; a plain move (of a waiting match, or onto
-    // the court it now runs on) leaves the board alone. A representative bout
+    // write that leaves this match out of running (a finish, a decision, a send
+    // back to queue, a stopping court move, or a requeue targeting it) or on a
+    // court other than `court` (bc-dfol). The kept board's builder asks this so
+    // a rebuild cannot send a RUNNING board back to a display once the match
+    // has left running or its court. Walking the match's queue tracks both its
+    // court across every court move (plain or stopping) and whether it left
+    // running; a later start or reopen clears the stop (and a running score
+    // write clears a send back), so a match moved away, moved back and
+    // restarted is valid on `court` again, while a send back, plain move and
+    // start on another court still ends `court`'s board. A representative bout
     // write leaves the match running. The editors' held-result banner asks
     // hasPendingTerminalWrite instead: finished results only.
     hasPendingRunningExitWrite(compID, matchID, court) {
         const base = _revKey(compID, matchID);
         const own = _entriesFor(base);
+        const asked = court || '';
+        let at = asked;
         let leftTo = null; // 'scheduled' (sent back) or 'completed' while a queued write leaves running
         let lastRestart = null;
         for (const entry of own) {
             const [, d] = entry;
             if (!d) continue;
-            if (d.kind === 'court' && d.payload && d.payload.stopsRunning === true) {
-                // The board of any other court than the one the match was moved
-                // to is over; the new court's board starts again with its next
-                // start, as after a send back.
-                if (d.payload.court !== (court || '')) return true;
-                leftTo = 'scheduled';
+            if (d.kind === 'court' && d.payload) {
+                if (typeof d.payload.court === 'string') at = d.payload.court;
+                if (d.payload.stopsRunning === true) leftTo = 'scheduled';
                 continue;
             }
             const to = _statusMoveOf(d);
@@ -207,7 +205,7 @@ export const outboxApi = {
                 lastRestart = entry;
             }
         }
-        if (leftTo !== null) return true;
+        if (leftTo !== null || (asked && at !== asked)) return true;
         for (const entry of _writeQueue.entries()) {
             const [, d] = entry;
             if (!d || d.kind !== 'requeue' || !Array.isArray(d.holds) || !d.holds.includes(base)) continue;

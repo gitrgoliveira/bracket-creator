@@ -59,7 +59,9 @@ function fetchStub(url, opts = {}) {
     if (String(url).includes('/api/events/ticket')) {
         return new Promise((resolve, reject) => {
             const call = {
+                signal: opts.signal,
                 answer(ticket) { resolve(new Response(JSON.stringify({ ticket }), { status: 200 })); },
+                answerStatus(status, body = {}) { resolve(new Response(JSON.stringify(body), { status })); },
             };
             ticketCalls.push(call);
             if (opts.signal) {
@@ -440,5 +442,68 @@ describe('a link known to be back reconnects at once (FR12)', () => {
         // The replaced open's limit (96 s) never fires on the new one.
         await vi.advanceTimersByTimeAsync(11000);
         expect(FakeEventSource.instances[1].closed).toBe(false);
+    });
+
+    it('`online` right after _reconnectEvents in the same tick does not open a duplicate ticket request', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        FakeEventSource.instances[0].simulateError();
+        ev._reconnectEvents();
+        window.dispatchEvent(new Event('online'));
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[1].signal.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(0);
+        window.dispatchEvent(new Event('online'));
+        expect(ticketCalls).toHaveLength(3);
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+    });
+
+    it('a ticket request answered 503 waits out the backoff, while a later answered request links back at once', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(100);
+        ticketCalls[0].answerStatus(503);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(1);
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        console.warn.mockClear();
+        await vi.advanceTimersByTimeAsync(999);
+        expect(ticketCalls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(100);
+        ticketCalls[1].answerStatus(503);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(2);
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        console.warn.mockClear();
+        await vi.advanceTimersByTimeAsync(200);
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(3);
+    });
+
+    it('abandoning a pending ticket aborts its fetch and keeps the deadline down', async () => {
+        for (let i = 0; i < 3; i++) deadline.noteRequestTimedOut(deadline.requestDeadlineMs());
+        expect(deadline.requestDeadlineMs()).toBe(96000);
+        ev.setAudienceAndReconnect('admin', 'pw');
+        const unsub = subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        expect(ticketCalls[0].signal.aborted).toBe(false);
+        await vi.advanceTimersByTimeAsync(20000);
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+        expect(ticketCalls[1].signal.aborted).toBe(false);
+        unsub();
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+        await vi.advanceTimersByTimeAsync(100000);
+        expect(deadline.requestDeadlineMs()).toBe(12000);
+        expect(console.warn).not.toHaveBeenCalled();
     });
 });

@@ -593,28 +593,51 @@ function _requestTimedOut() {
     return e;
 }
 
+function _abortError(signal) {
+    if (signal && signal.reason !== undefined) return signal.reason;
+    const e = new Error('aborted');
+    e.name = 'AbortError';
+    return e;
+}
+
 // _fetchJson fetches and reads the body as JSON under ONE deadline, on ONE
 // AbortController: fetchWithTimeout's abort ends when the headers arrive, and
 // here the same controller stays armed until the body has been read. A body
 // that stalls is therefore aborted too, which frees its connection, and the
 // budget runs on a timer, so a step of the device's wall clock cannot cut it
 // short. The body read is also raced against the abort itself, so the deadline
-// holds whether or not a platform's json() rejects on it. Resolves to
-// { res, body }; an unparseable body reads as {}, as `.json().catch(() =>
-// ({}))` does everywhere else. Rejects on a network failure, or past the
-// deadline with _requestTimedOut's error, however the abort surfaced.
+// holds whether or not a platform's json() rejects on it. An optional
+// `opts.signal` aborts the request's own controller and rejects with the abort
+// error without counting as a timeout. Resolves to { res, body }; an
+// unparseable body reads as {}, as `.json().catch(() => ({}))` does everywhere
+// else. Rejects on a network failure, on a caller abort, or past the deadline
+// with _requestTimedOut's error, however the timeout abort surfaced.
 export async function _fetchJson(url, opts, ms = requestDeadlineMs()) {
+    const { signal: callerSignal, ...fetchOpts } = opts || {};
+    if (callerSignal && callerSignal.aborted) {
+        throw _abortError(callerSignal);
+    }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), ms);
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        if (controller.signal.aborted) return;
+        timedOut = true;
+        controller.abort();
+    }, ms);
+    const onCallerAbort = () => {
+        clearTimeout(timer);
+        controller.abort(callerSignal.reason);
+    };
+    if (callerSignal) callerSignal.addEventListener('abort', onCallerAbort, { once: true });
     const startedAt = Date.now();
     const aborted = new Promise((_resolve, reject) => {
-        controller.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+        controller.signal.addEventListener('abort', () => reject(_abortError(controller.signal)), { once: true });
     });
     // Nothing else may observe this rejection: it only ends the race below,
-    // whose catch reports every rejection after the abort as the one timeout.
+    // whose catch reports a deadline abort as the one timeout.
     aborted.catch(() => {});
     try {
-        const res = await Promise.race([fetch(url, { ...opts, signal: controller.signal }), aborted]);
+        const res = await Promise.race([fetch(url, { ...fetchOpts, signal: controller.signal }), aborted]);
         _noteBuildOf(res);
         const body = await Promise.race([
             Promise.resolve().then(() => res.json()).catch((e) => {
@@ -626,15 +649,16 @@ export async function _fetchJson(url, opts, ms = requestDeadlineMs()) {
         noteRequestAnswered(Date.now() - startedAt);
         return { res, body };
     } catch (e) {
-        // Only the deadline aborts this controller, and the race can surface
-        // that as fetch's AbortError or the body read's as well as its own.
-        if (controller.signal.aborted) {
+        // Only the deadline marks `timedOut`; a caller abort rejects as it
+        // came and leaves the learned deadline alone.
+        if (timedOut) {
             noteRequestTimedOut(ms);
             throw _requestTimedOut();
         }
         throw e;
     } finally {
         clearTimeout(timer);
+        if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
     }
 }
 

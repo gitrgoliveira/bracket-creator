@@ -33,7 +33,7 @@ import { useChangedGroups, useKeptInHistoryNote, KeptInHistoryNote } from './adm
 // bc-evts stage 4: a running match is scored by flag events (the outbox's
 // recordTap); MAX_FLAGS is the fold's cap, domain.MaxEngiFlags in Go.
 import { makeEvent, FLAG_ADD, FLAG_REMOVE, MAX_FLAGS } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay, runningExitQueued } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 import { MatchHistoryDisclosure } from './match_history_view.jsx';
 import { GROUP_FLAGS } from './match_groups.jsx';
 import { useEscapeToClose } from './ui.jsx';
@@ -309,6 +309,7 @@ export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, o
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
     if (built.unsent) keepBoardOverlay(m.compId, m.id, () => engiBoardFor(m));
+    else dropKeptBoardOverlay(m.compId, m.id);
   }, [overlaySig, overlayRef]);
 
   // Every way out that is not a write, Close and Prev/Next alike (operator

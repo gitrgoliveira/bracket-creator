@@ -83,4 +83,38 @@ describe('a board with unsent taps outlives the score editor', () => {
     expect(boards(), 'a let-go board is not sent again').toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('drops the kept entry when the open editor\'s board flips from unsent to sent', async () => {
+    const running = bout();
+    let r;
+    await act(async () => {
+      r = render(<ScoreEditorModal match={running} onClose={vi.fn()} onSubmit={vi.fn()} password="pw" variant="inline" />);
+    });
+    await act(async () => { fireEvent.click(letterBtn(shiroSide(r.container), 'M')); });
+    expect(boards().at(-1)).toMatchObject({ id: 'm1', unsent: true });
+    expect(_keptBoardCountForTests()).toBe(1);
+
+    // The feed brings a server copy that already includes the tap while the
+    // tap is still in the outbox, so unsent flips false in the open editor
+    // without subscribePendingTaps firing.
+    const [tap] = outbox.taps('c1', 'm1');
+    expect(tap).toBeTruthy();
+    const updated = {
+      ...running,
+      ipponsB: ['M'],
+      scoreVersion: 4,
+      modifiedAt: tap.stamp,
+      eventSeqs: { [tap.session]: tap.seq },
+      markIds: { a: [], b: [tap.id] },
+    };
+    publish.mockClear();
+    await act(async () => {
+      r.rerender(<ScoreEditorModal match={updated} onClose={vi.fn()} onSubmit={vi.fn()} password="pw" variant="inline" />);
+    });
+    const last = boards().at(-1);
+    expect(last).toMatchObject({ id: 'm1', scoreVersion: 4 });
+    expect('unsent' in last).toBe(false);
+    expect(_keptBoardCountForTests()).toBe(0);
+    r.unmount();
+  });
 });

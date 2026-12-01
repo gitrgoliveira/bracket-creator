@@ -25,7 +25,7 @@ import { useArmedConfirm, useOpenedTapGuard, acceptTap, clearTap } from './tap_g
 import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE, POOL_REP,
 } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay, runningExitQueued } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 
 import {
   MAX_IPPONS_PER_SIDE,
@@ -1147,6 +1147,7 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
     if (built.unsent) keepBoardOverlay(m.compId, m.id, () => individualBoardFor(m));
+    else dropKeptBoardOverlay(m.compId, m.id);
   }, [overlaySig, overlayRef]);
   // The local board re-seeds, unsaved edits or not, when the RULING moves
   // under it (lockedKey changes): a

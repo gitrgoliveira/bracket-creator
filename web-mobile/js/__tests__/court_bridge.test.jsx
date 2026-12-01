@@ -1175,6 +1175,44 @@ describe('kept boards', () => {
         expect(sent()).toMatchObject({ ipponsA: ['K'], unsent: true });
     });
 
+    it('refreshes the kept court when a replacement build moves the match to another court', () => {
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ court: 'A', ipponsA: ['M'] }), unsent: true }));
+        mod.setCourtAnswerer((court) => court === 'B');
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ court: 'B', ipponsA: ['K'] }), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+
+        MockBroadcastChannel._lastSent = null;
+        askAlive('B');
+        expect(MockBroadcastChannel._lastSent.type).toBe('patch');
+        expect(MockBroadcastChannel._lastSent.court).toBe('B');
+        expect(sent()).toMatchObject({ ipponsA: ['K'], unsent: true });
+
+        MockBroadcastChannel._lastSent = null;
+        outbox.setPending([tap('t1', 1)]);
+        expect(MockBroadcastChannel._lastSent.type).toBe('patch');
+        expect(MockBroadcastChannel._lastSent.court).toBe('B');
+
+        // Even if this tab answers for A again, the entry no longer belongs to A.
+        mod.setCourtAnswerer((court) => court === 'A');
+        MockBroadcastChannel._lastSent = null;
+        askAlive('A');
+        expect(MockBroadcastChannel._lastSent.type).toBe('alive');
+    });
+
+    it('drops a kept board and unsubscribes when dropKeptBoardOverlay is called', () => {
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ ipponsA: ['M'] }), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        expect(outbox.listeners.size).toBe(1);
+
+        mod.dropKeptBoardOverlay('c1', 'Pool A-1');
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+
+        MockBroadcastChannel._lastSent = null;
+        askAlive('A');
+        expect(MockBroadcastChannel._lastSent.type).toBe('alive');
+    });
+
     it('marks the engi and team editors\' boards by their pending taps, through their one builders', async () => {
         const engi = await import('../admin_scoring_engi.jsx');
         const team = await import('../admin_scoring_team.jsx');
@@ -1476,5 +1514,30 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         API.recordScore('c1', 'Pool A-1', { status: 'completed', winner: m.sideA, ipponsA: ['M', 'K'], ipponsB: [] }, 'pw', m);
         API.recordScore('c1', 'Pool A-1', { status: 'running' }, 'pw', m);
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+    });
+
+    it('a match moved away, moved back, and restarted on its court is valid on that court again', () => {
+        const m = runningMatch();
+        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
+        API.moveMatchCourt('c1', 'Pool A-1', 'A', 'pw', { was: { court: 'B' } });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'A')).toBe(true);
+
+        API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, status: 'scheduled' });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'A')).toBe(false);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'B')).toBe(true);
+        expect(ind.individualBoardFor(m)).not.toBeNull();
+        expect(ind.individualBoardFor({ ...m, court: 'B' })).toBeNull();
+    });
+
+    it('a send back, a plain court move to another court, and a start there ends the old court\'s board', () => {
+        const m = runningMatch();
+        API.revertMatchToQueue('c1', 'Pool A-1', 'pw', { seen: 3, match: m });
+        API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { was: { court: 'A' } });
+        API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, court: 'B', status: 'scheduled' });
+
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'A')).toBe(true);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'B')).toBe(false);
+        expect(ind.individualBoardFor(m)).toBeNull();
+        expect(ind.individualBoardFor({ ...m, court: 'B' })).not.toBeNull();
     });
 });

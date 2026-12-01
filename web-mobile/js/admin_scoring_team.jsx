@@ -68,7 +68,7 @@ import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE,
   BOUT_DECISION, BOUT_FIGHTER, REP_PICK, DAIHYOSEN_VERDICT,
 } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay, runningExitQueued } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 // bc-cse: a SCHEDULED match a competitor is barred from must never offer a
 // Start the server would refuse; isBarredMatch (ineligible_match.jsx) is the
 // one owner of that question.
@@ -4175,6 +4175,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
     if (built.unsent) keepBoardOverlay(mHost.compId, mHost.id, () => teamBoardFor(mHost, teamFold));
+    else dropKeptBoardOverlay(mHost.compId, mHost.id);
   }, [overlaySig, overlayRef]);
   // The server board as of the PREVIOUS committed render, which is what makes
   // "did the operator touch this row?" answerable: local === prior means they

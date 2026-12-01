@@ -96,6 +96,10 @@ let _ticketGen = 0;
 let _ticketPending = false;
 // When the pending ticket was asked for (bc-srec, _linkBack).
 let _ticketStartedAt = 0;
+// Controller for the pending ticket request so _cancelTicket can abort it
+// rather than letting it run to its deadline and raise requestDeadlineMs.
+/** @type {AbortController|null} */
+let _ticketAbort = null;
 // A ticket was refused for the organiser's password: nothing is retried until
 // the audience changes (setAudienceAndReconnect).
 let _credentialRefused = false;
@@ -111,6 +115,11 @@ const EVENT_TICKET_NOT_NEEDED = 'event_ticket_not_needed';
 function _cancelTicket() {
     _ticketGen++;
     _ticketPending = false;
+    if (_ticketAbort) {
+        const ac = _ticketAbort;
+        _ticketAbort = null;
+        ac.abort();
+    }
 }
 
 // F2: timestamp of the last received SSE activity (open or message).
@@ -134,6 +143,16 @@ let _openStartedAt = 0;
 // but refuses the stream (its subscriber cap) is not asked again on every read.
 // The `online` event is not held by it.
 let _linkBackUsed = false;
+// When _connectFailed last entered its backoff branch: an answered request
+// sent at or before this time (including the failed ticket request itself)
+// is not newer evidence than the failure, so _linkBack ignores it.
+let _connectFailedAt = 0;
+// Set while _reconnectEvents has already started a fresh connect in this
+// event turn, so _onOnline does not abandon the attempt app.jsx's own
+// `online` listener just began.
+let _reconnectedThisTurn = false;
+/** @type {ReturnType<typeof setTimeout>|null} */
+let _reconnectedThisTurnTimer = null;
 // The answered-request signal is listened to from the first subscribe on (the
 // module stays declaration-only at load); the `online` event while anyone is
 // subscribed.
@@ -220,9 +239,12 @@ function _ensureConnected() {
     _ticketPending = true;
     _ticketStartedAt = Date.now();
     _credentialRefused = false;
-    _fetchJson('/api/events/ticket', { method: 'POST', headers }).then(({ res, body }) => {
+    const ticketAbort = new AbortController();
+    _ticketAbort = ticketAbort;
+    _fetchJson('/api/events/ticket', { method: 'POST', headers, signal: ticketAbort.signal }).then(({ res, body }) => {
         if (gen !== _ticketGen) return;
         _ticketPending = false;
+        if (_ticketAbort === ticketAbort) _ticketAbort = null;
         if (res.ok && body && typeof body.ticket === 'string' && body.ticket) {
             _openSource(_eventsUrl(body.ticket));
             return;
@@ -244,6 +266,7 @@ function _ensureConnected() {
     }).catch((err) => {
         if (gen !== _ticketGen) return;
         _ticketPending = false;
+        if (_ticketAbort === ticketAbort) _ticketAbort = null;
         console.warn('[sse] could not open the event stream:', err);
         _connectFailed(!!(err && err.timedOut));
     });
@@ -260,6 +283,7 @@ function _connectFailed(timedOut = false) {
     _fanOutStatus('error');
     if (_subscribers.size > 0) {
         if (timedOut) { _ensureConnected(); return; }
+        _connectFailedAt = Date.now();
         if (_retryTimer) clearTimeout(_retryTimer);
         _retryTimer = setTimeout(_ensureConnected, _reconnectDelay());
         _reconnectAttempt++;
@@ -270,7 +294,12 @@ function _connectFailed(timedOut = false) {
 // link works again: the browser's `online` event (until the last unsubscribe,
 // _stopListeningForOnline), and any request the page made being answered
 // (request_deadline.jsx onRequestAnswered, from the first subscribe on).
-function _onOnline() { _linkBack(null); }
+function _onOnline() {
+    // app.jsx's `online` listener runs first and calls _reconnectEvents; do
+    // not abandon the fresh attempt it just started in this same turn.
+    if (_reconnectedThisTurn) return;
+    _linkBack(null);
+}
 
 function _stopListeningForOnline() {
     if (!_onlineListenerOn) return;
@@ -305,10 +334,14 @@ function _listenForLinkBack() {
 // `online`, always (it was made offline); on an answer, when it was made
 // before the answered request was sent AND has been out longer than the
 // deadline the link is now learned to need, so an open that is merely slow
-// on a slow link is never thrown away for a faster read sent after it.
+// on a slow link is never thrown away for a faster read sent after it. An
+// answer from a request sent at or before `_connectFailedAt` (including the
+// failed ticket request itself, such as a 5xx or 429) is not newer evidence
+// than the failure and does not cut the backoff short.
 function _linkBack(sentAt) {
     if (_subscribers.size === 0 || _credentialRefused) return;
     if (sentAt !== null && _linkBackUsed) return;
+    if (sentAt !== null && sentAt <= _connectFailedAt) return;
     if (_sharedSource && _sharedSource.readyState === EventSource.OPEN) return;
     const now = Date.now();
     const limit = requestDeadlineMs();
@@ -368,6 +401,7 @@ function _openSource(url) {
         _clearOpenLimit();
         noteRequestAnswered(Date.now() - _openStartedAt);
         _linkBackUsed = false;
+        _connectFailedAt = 0;
         // F2: record activity and arm the watchdog on every (re)connect.
         _lastActivityAt = Date.now();
         _armWatchdog();
@@ -506,6 +540,12 @@ export function _subscribeToEvents(callback, onStatus) {
             _disarmWatchdog();
             _clearOpenLimit();
             _linkBackUsed = false;
+            _connectFailedAt = 0;
+            if (_reconnectedThisTurnTimer !== null) {
+                clearTimeout(_reconnectedThisTurnTimer);
+                _reconnectedThisTurnTimer = null;
+            }
+            _reconnectedThisTurn = false;
             _stopListeningForOnline();
             // A ticket still being asked for opens nothing now.
             _cancelTicket();
@@ -526,6 +566,12 @@ export function _subscribeToEvents(callback, onStatus) {
 // modules loaded as window globals can reach it without an ES import.
 // -------------------------------------------------------------------------
 export function _reconnectEvents() {
+    _reconnectedThisTurn = true;
+    if (_reconnectedThisTurnTimer !== null) clearTimeout(_reconnectedThisTurnTimer);
+    _reconnectedThisTurnTimer = setTimeout(() => {
+        _reconnectedThisTurn = false;
+        _reconnectedThisTurnTimer = null;
+    }, 0);
     if (_sharedSource) {
         _sharedSource.close();
         _sharedSource = null;

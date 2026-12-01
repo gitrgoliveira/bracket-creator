@@ -320,6 +320,20 @@ describe('a court display\'s refetch and release (bc-dfol)', () => {
         expect(out.competitions[0].poolMatches[0].consoleBase).toBe(fetched.competitions[0].poolMatches[0]);
     });
 
+    it('unversioned-row-overwrites-consolebase: an incoming copy with no scoreVersion never replaces a versioned consoleBase', () => {
+        const held = tree(following);
+        const fetched = tree(run({ status: 'scheduled' }));
+        const out = keepConsoleBoards(held, fetched, 2000, KEEP);
+        expect(out.competitions[0].poolMatches[0].consoleBase).toBe(base);
+        expect(out.competitions[0].poolMatches[0].ipponsA).toEqual(['M']);
+        expect(out.competitions[0].poolMatches[0].followsConsole).toBe(true);
+
+        const bare = run({ ipponsA: [] });
+        const heldBare = tree({ ...following, consoleBase: bare });
+        const outBare = keepConsoleBoards(heldBare, fetched, 2000, KEEP);
+        expect(outBare.competitions[0].poolMatches[0].consoleBase).toBe(fetched.competitions[0].poolMatches[0]);
+    });
+
     it('patch-jsx-keepconsoleboards-self-base: never makes a followed match or marked copy its own consoleBase when prev and next share it', () => {
         const prev = tree(following);
         // Same match object (e.g. unreplaced competition in mergeSnapshotIntoTree).

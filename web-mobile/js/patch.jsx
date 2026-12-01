@@ -583,8 +583,9 @@ function keepNewerTournament(held, fetched) {
 // (mergeMatchPatch's board rule, data.jsx): that one is kept where
 // heldFromConsole says so (a running or scheduled incoming copy no newer, the
 // mark not expired), with the incoming copy as its new consoleBase when it is
-// not older than the one kept, so the release puts back the newest copy the
-// server confirmed. Every other match, the optimistic overlay of one that does
+// not older than the one kept (an unversioned copy is older than a versioned
+// one), so the release puts back the newest copy the server confirmed. Every
+// other match, the optimistic overlay of one that does
 // not follow the console included, comes from the incoming tree. Competitions
 // pair by resolveCompId; with nothing following the console the
 // incoming tree itself is answered.
@@ -613,8 +614,13 @@ function keepConsoleBoards(held, fetched, now, keepMs) {
         const next = mapMatches(comp, (row) => {
             const h = row && byId.get(row.id);
             if (!h || row === h || !heldFromConsole(h, row, now, keepMs)) return row;
-            // Never let a match carrying console marks become its own consoleBase.
-            const kept = (row.followsConsole === true || olderByScoreVersion(row, h.consoleBase) === true)
+            // Never let a match carrying console marks become its own consoleBase,
+            // and never let an unversioned row overwrite a versioned consoleBase:
+            // a server running copy always carries a scoreVersion, so an unversioned
+            // row cannot be newer than a versioned base.
+            const older = olderByScoreVersion(row, h.consoleBase);
+            const kept = (row.followsConsole === true || older === true
+                || (older === null && Number(h.consoleBase && h.consoleBase.scoreVersion) > 0))
                 ? h : { ...h, consoleBase: row };
             if (kept !== row) {
                 compChanged = true;

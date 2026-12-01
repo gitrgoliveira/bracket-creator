@@ -884,7 +884,7 @@ export function boardOverlayResult(match, { unsent = false } = {}) {
 // each editor's board builder answers null for it.
 export function runningExitQueued(m) {
     const api = (typeof window !== 'undefined' && window.API) || {};
-    return typeof api.hasPendingRunningExitWrite === 'function' && !!api.hasPendingRunningExitWrite(m.compId, m.id);
+    return typeof api.hasPendingRunningExitWrite === 'function' && !!api.hasPendingRunningExitWrite(m.compId, m.id, m.court);
 }
 
 // publishBoardOverlay sends the board to this device's displays of its court,
@@ -969,10 +969,8 @@ function republishKeptBoardsOf(court) {
 // the console for that match: a board naming only the match (no score, no
 // version), so a display that follows the console keeps what it shows as an
 // ordinary copy until the server's next push, and one that does not is left
-// as it is (mergeMatchPatch's status-less board rule). Nothing is sent for an
-// entry whose court was never learned.
+// as it is (mergeMatchPatch's status-less board rule).
 function releaseKeptBoard(entry) {
-    if (!entry.court) return;
     bridge.publish('patch', entry.court, entry.compId, { result: { id: entry.matchId }, board: true });
 }
 
@@ -1031,6 +1029,11 @@ export function keepBoardOverlay(compId, matchId, build) {
     } catch (err) {
         console.error('court_bridge: kept board first build failed:', err);
     }
+    // A board for no court (an unassigned match, or a first build that threw)
+    // reaches no display, and answersCourt('') never lets a republish learn the
+    // court, so it would sit here unreachable; the editor keeps it again, with
+    // the court, the next time it hands over a board.
+    if (!entry.court) return;
     _keptBoards.set(key, entry);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {

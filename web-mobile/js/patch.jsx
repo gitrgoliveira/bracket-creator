@@ -346,7 +346,13 @@ function patchCompetition(prev, event) {
         if (base === m) return m;
         changed = true;
         applied.push(m.id);
-        const merged = normalizeMatch(base, getPlayerMap());
+        const players = getPlayerMap();
+        let merged = normalizeMatch(base, players);
+        // The server copy a match following the console is released to
+        // (mergeMatchPatch's non-board running branch merges a raw push into
+        // it) is normalized with the match, or the release would show string
+        // sides.
+        if (merged.consoleBase) merged = { ...merged, consoleBase: normalizeMatch(merged.consoleBase, players) };
         if (isScheduleAffecting(m, merged)) queueChanges.push({ before: m, after: merged });
         return merged;
     };

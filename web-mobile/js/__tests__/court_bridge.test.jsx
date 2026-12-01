@@ -295,6 +295,18 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect('consoleBase' in m).toBe(false);
     });
 
+    it('a non-board running push merged into consoleBase is normalized, so the release shows no string sides', () => {
+        const following = applyPatchToTree(tree(held), boardMsg());
+        const push = {
+            type: 'patch', court: 'A', compId: 'comp-A',
+            payload: { result: { id: 'p1', status: 'running', sideA: 'Aoki', sideB: 'Baba', sideAId: 'a1', sideBId: 'b1', ipponsA: ['K'], scoreVersion: 4 } },
+        };
+        const m = applyPatchToTree(following, push).competitions[0].poolMatches[0];
+        expect(m.followsConsole).toBe(true);
+        expect(m.consoleBase.sideA).toMatchObject({ id: 'a1', name: 'Aoki' });
+        expect(m.consoleBase.sideB).toMatchObject({ id: 'b1', name: 'Baba' });
+    });
+
     it('a knockout round match and the 3rd-place match follow the console as a pool match does', () => {
         const knockout = (round, third) => ({
             name: 'T',
@@ -334,13 +346,13 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect(afterFirst.status).toBe('running');
         expect(afterFirst.ipponsA).toEqual(['M']);
         expect(afterFirst.followsConsole).toBe(true);
-        expect(afterFirst.consoleBase).toEqual(serverScheduled);
+        expect(afterFirst.consoleBase).toMatchObject(serverScheduled);
 
         const secondBoard = boardMsg({ ipponsA: ['M', 'K'], scoreVersion: undefined });
         delete secondBoard.payload.result.scoreVersion;
         const afterSecond = applyPatchToTree({ name: 'T', competitions: [{ id: 'comp-A', config: { id: 'comp-A' }, poolMatches: [afterFirst], bracket: { rounds: [] } }] }, secondBoard).competitions[0].poolMatches[0];
         expect(afterSecond.ipponsA).toEqual(['M', 'K']);
-        expect(afterSecond.consoleBase).toEqual(serverScheduled);
+        expect(afterSecond.consoleBase).toMatchObject(serverScheduled);
     });
 });
 
@@ -1363,7 +1375,7 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         mod.keepBoardOverlay('c1', 'Pool A-1', () => ind.individualBoardFor(m));
 
         API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
-        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'A')).toBe(true);
         expect(ind.individualBoardFor(m)).toBeNull();
         // The write's own local broadcast is already out; the display's next
         // ask adds only the note that it stops following the console.
@@ -1405,11 +1417,30 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(false);
 
         // A move that stops the running match ends the old court's board even
-        // when a start follows it: the start is on the new court.
+        // when a start follows it (the start is on the new court), and the new
+        // court's board is the one a later start supersedes, as after a send back.
         API.clearQueue();
         API.moveMatchCourt('c1', 'Pool A-1', 'B', 'pw', { stopsRunning: true, match: m, was: { court: 'A' } });
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'B')).toBe(true);
         API.recordScore('c1', 'Pool A-1', { status: 'running', startOnly: true }, 'pw', { ...m, court: 'B', status: 'scheduled' });
-        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1')).toBe(true);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'A')).toBe(true);
+        expect(API.hasPendingRunningExitWrite('c1', 'Pool A-1', 'B')).toBe(false);
+        expect(ind.individualBoardFor({ ...m, court: 'B' })).not.toBeNull();
+        expect(ind.individualBoardFor(m)).toBeNull();
+    });
+
+    it('a board for a match with no court is not kept: no display could ever show it', () => {
+        const m = runningMatch({ court: '' });
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: m, unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => { throw new Error('first build failed'); });
+        expect(logged).toHaveBeenCalledTimes(1);
+        logged.mockRestore();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        // Once the editor hands over a board with the court, it is kept.
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: runningMatch(), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(1);
     });
 
     it('an editor\'s own Start match, not start-only, ends a queued send back; after a finish a running write does not', () => {

@@ -171,13 +171,14 @@ export const outboxApi = {
     // cannot send a RUNNING board back to a display once the match has left
     // running or its court. A later queued start or reopen on the same court
     // supersedes an earlier send back (an editor's own Start match is such a
-    // start) or finish; a court move that stops the running match
-    // (`stopsRunning`) always ends the old court's board, while a plain move
-    // (of a waiting match, or onto the court it now runs on) leaves the board
-    // alone. A representative bout write leaves the match running. The
-    // editors' held-result banner asks hasPendingTerminalWrite instead:
-    // finished results only.
-    hasPendingRunningExitWrite(compID, matchID) {
+    // start) or finish. `court` is the court of the board asked about: a court
+    // move that stops the running match (`stopsRunning`) ends the board of any
+    // court but the one it moved to, and on that new court it is a send back,
+    // which a later start supersedes; a plain move (of a waiting match, or onto
+    // the court it now runs on) leaves the board alone. A representative bout
+    // write leaves the match running. The editors' held-result banner asks
+    // hasPendingTerminalWrite instead: finished results only.
+    hasPendingRunningExitWrite(compID, matchID, court) {
         const base = _revKey(compID, matchID);
         const own = _entriesFor(base);
         let leftTo = null; // 'scheduled' (sent back) or 'completed' while a queued write leaves running
@@ -185,7 +186,14 @@ export const outboxApi = {
         for (const entry of own) {
             const [, d] = entry;
             if (!d) continue;
-            if (d.kind === 'court' && d.payload && d.payload.stopsRunning === true) return true;
+            if (d.kind === 'court' && d.payload && d.payload.stopsRunning === true) {
+                // The board of any other court than the one the match was moved
+                // to is over; the new court's board starts again with its next
+                // start, as after a send back.
+                if (d.payload.court !== (court || '')) return true;
+                leftTo = 'scheduled';
+                continue;
+            }
             const to = _statusMoveOf(d);
             if (to === 'running') {
                 leftTo = null;

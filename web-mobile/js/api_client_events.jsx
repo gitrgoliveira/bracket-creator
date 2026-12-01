@@ -342,11 +342,12 @@ function _openSource(url) {
 
     // bc-srec: the open gets its own limit, the learned request deadline. A
     // CONNECTING stall (half-open / captive / saturated WiFi where onopen, and
-    // sometimes even onerror, never fire) is given up there and retried with
-    // the backoff, and the learner hears it and the open is tried again
-    // at once (_connectFailed), so a quiet page (a display that makes no other
-    // request) whose opens need longer than the floor waits longer on the next try. The silence watchdog is NOT armed here: on a
-    // link slower than 35 s it killed every open that would have succeeded.
+    // sometimes even onerror, never fire) is given up there and tried again at
+    // once (_connectFailed), and the learner hears it, so a quiet page (a
+    // display that makes no other request) whose opens need longer than the
+    // floor waits longer on the next try. The silence watchdog is NOT armed
+    // here: on a link slower than 35 s it killed every open that would have
+    // succeeded.
     _clearOpenLimit();
     _disarmWatchdog();
     const limit = requestDeadlineMs();

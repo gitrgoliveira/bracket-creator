@@ -2,7 +2,7 @@
 // ONE owner: fetchWithTimeout and _fetchJson (api_client_requests.jsx) ask it
 // for the deadline of every request they make (the outbox's sends, the court
 // feed, the SSE ticket, the clock's /api/time, sign-in) and tell it how each
-// one ended.
+// one ended, and tell the one listener of every answer (onRequestAnswered).
 //
 // A fixed deadline cannot serve a venue link whose round trip is longer than
 // it: every request was given up on before its answer could arrive, the outbox
@@ -68,8 +68,32 @@ export function createRequestDeadline({ floorMs = FETCH_TIMEOUT_MS, maxMs = REQU
 
 // The page's one instance.
 let _pageDeadline = createRequestDeadline();
+
+// bc-srec: the one listener told of every answered request, after the deadline
+// has learned from it. An answer is the page's evidence that the link works
+// now: the event stream (api_client_events.jsx) reconnects at once on it rather
+// than waiting out its backoff. Held OUTSIDE _pageDeadline, so the tests'
+// _resetRequestDeadline does not drop it.
+/** @type {((rttMs: number) => void)|null} */
+let _answeredListener = null;
+
+/**
+ * onRequestAnswered: the one listener told `rttMs` of each answered request.
+ * A second call replaces the first. Returns a function that removes it.
+ * @param {(rttMs: number) => void} fn
+ */
+export function onRequestAnswered(fn) {
+    const listener = typeof fn === 'function' ? fn : null;
+    _answeredListener = listener;
+    return () => { if (_answeredListener === listener) _answeredListener = null; };
+}
+
 export function requestDeadlineMs() { return _pageDeadline.deadlineMs(); }
-export function noteRequestAnswered(rttMs) { _pageDeadline.answered(rttMs); }
+export function noteRequestAnswered(rttMs) {
+    _pageDeadline.answered(rttMs);
+    if (!_answeredListener) return;
+    try { _answeredListener(rttMs); } catch (err) { console.error('request answered listener failed:', err); }
+}
 export function noteRequestTimedOut(usedMs) { _pageDeadline.timedOut(usedMs); }
 // Tests only: back to the floor, nothing learned (the vitest setup files call it
 // before each test, so one test's slow link does not carry into the next).

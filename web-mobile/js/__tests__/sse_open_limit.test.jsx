@@ -1,0 +1,392 @@
+// bc-srec: the event stream's open has its own limit, the learned request
+// deadline (request_deadline.jsx), and the silence rule starts at onopen; a link
+// known to be back (the `online` event, any answered request) reconnects a
+// stream that is down at once. Before, the 35 s silence watchdog was armed at
+// `new EventSource`, so on a 15 s one-way link every open that needed more than
+// 40 s was killed, and a stream that was down waited out a 30 s backoff after
+// the link came back (srec-trace.md, P3-T1).
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+class FakeEventSource {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSED = 2;
+
+    constructor(url) {
+        this.url = url;
+        this.readyState = FakeEventSource.CONNECTING;
+        this.onopen = null;
+        this.onmessage = null;
+        this.onerror = null;
+        this.closed = false;
+        FakeEventSource.instances.push(this);
+        if (FakeEventSource.opensAfterMs !== null) {
+            setTimeout(() => { if (!this.closed) this.simulateOpen(); }, FakeEventSource.opensAfterMs);
+        }
+    }
+
+    simulateOpen() {
+        this.readyState = FakeEventSource.OPEN;
+        if (typeof this.onopen === 'function') this.onopen();
+    }
+
+    simulateMessage(data) {
+        if (typeof this.onmessage === 'function') this.onmessage({ data: JSON.stringify(data), lastEventId: '' });
+    }
+
+    simulateError() {
+        this.readyState = FakeEventSource.CLOSED;
+        if (typeof this.onerror === 'function') this.onerror();
+    }
+
+    close() {
+        this.readyState = FakeEventSource.CLOSED;
+        this.closed = true;
+    }
+
+    static reset() {
+        FakeEventSource.instances = [];
+        FakeEventSource.opensAfterMs = null;
+    }
+}
+FakeEventSource.instances = [];
+FakeEventSource.opensAfterMs = null;
+
+// Ticket requests: each call to POST /api/events/ticket is held until the test
+// answers it (`answerTicket`), or until its deadline aborts it.
+let ticketCalls;
+function fetchStub(url, opts = {}) {
+    if (String(url).includes('/api/events/ticket')) {
+        return new Promise((resolve, reject) => {
+            const call = {
+                answer(ticket) { resolve(new Response(JSON.stringify({ ticket }), { status: 200 })); },
+            };
+            ticketCalls.push(call);
+            if (opts.signal) {
+                opts.signal.addEventListener('abort', () => {
+                    const e = new Error('aborted');
+                    e.name = 'AbortError';
+                    reject(e);
+                }, { once: true });
+            }
+        });
+    }
+    return new Promise(() => {});
+}
+
+let ev;
+let deadline;
+let _origEventSource;
+// Every subscription is ended after its test, so an earlier test's module
+// copy is not listening for `online` on the shared jsdom window.
+let unsubs;
+const subscribe = (...args) => {
+    const unsub = ev._subscribeToEvents(...args);
+    unsubs.push(unsub);
+    return unsub;
+};
+
+beforeEach(async () => {
+    FakeEventSource.reset();
+    ticketCalls = [];
+    unsubs = [];
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    _origEventSource = global.EventSource;
+    global.EventSource = FakeEventSource;
+    vi.stubGlobal('fetch', vi.fn(fetchStub));
+    vi.resetModules();
+    // The clock's own /api/time read on every open is not under test here.
+    vi.doMock('../api_client_clock.jsx', async (importOriginal) => ({
+        ...(await importOriginal()),
+        _learnServerClockOffset: vi.fn(),
+    }));
+    ev = await import('../api_client_events.jsx');
+    deadline = await import('../request_deadline.jsx');
+});
+
+afterEach(() => {
+    for (const unsub of unsubs) unsub();
+    vi.doUnmock('../api_client_clock.jsx');
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    if (_origEventSource === undefined) delete global.EventSource;
+    else global.EventSource = _origEventSource;
+});
+
+const last = () => FakeEventSource.instances[FakeEventSource.instances.length - 1];
+const learnRoundTrip = (ms) => { for (let i = 0; i < 40; i++) deadline.noteRequestAnswered(ms); };
+
+// Fails the latest source until the backoff sits at its cap (30 s).
+async function backoffAtCap() {
+    for (let i = 0; i < 6; i++) {
+        last().simulateError();
+        await vi.advanceTimersByTimeAsync(31000);
+    }
+}
+
+describe('the open has its own limit (FR11)', () => {
+    it('an open answering after 40 s on a learned 30 s round trip is not killed', async () => {
+        learnRoundTrip(30000);
+        expect(deadline.requestDeadlineMs()).toBe(45000);
+        const status = vi.fn();
+        subscribe(() => {}, status);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(40000);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        FakeEventSource.instances[0].simulateOpen();
+        expect(status).toHaveBeenLastCalledWith('open');
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it('an open that never answers is given up at the 12 s floor and the learner hears it', async () => {
+        const status = vi.fn();
+        subscribe(() => {}, status);
+        await vi.advanceTimersByTimeAsync(11999);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        expect(status).toHaveBeenLastCalledWith('error');
+        expect(deadline.requestDeadlineMs()).toBe(24000);
+        // Retried with the backoff (1 s on the first failure).
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(FakeEventSource.instances).toHaveLength(2);
+    });
+
+    it('a quiet display at the floor whose open needs 20 s opens on its second try', async () => {
+        FakeEventSource.opensAfterMs = 20000;
+        const status = vi.fn();
+        subscribe(() => {}, status);
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        await vi.advanceTimersByTimeAsync(1000 + 20000);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        expect(FakeEventSource.instances[1].readyState).toBe(FakeEventSource.OPEN);
+        expect(status).toHaveBeenLastCalledWith('open');
+    });
+
+    it('silence after onopen reconnects between 35 and 45 s', async () => {
+        const status = vi.fn();
+        subscribe(() => {}, status);
+        const src = FakeEventSource.instances[0];
+        src.simulateOpen();
+        let closedAt = null;
+        for (let t = 1000; t <= 60000 && closedAt === null; t += 1000) {
+            await vi.advanceTimersByTimeAsync(1000);
+            if (src.closed) closedAt = t;
+        }
+        expect(closedAt).toBeGreaterThan(35000);
+        expect(closedAt).toBeLessThanOrEqual(45000);
+        expect(status).toHaveBeenLastCalledWith('error');
+    });
+
+    it('a message keeps an open stream alive past 35 s', async () => {
+        subscribe(() => {});
+        const src = FakeEventSource.instances[0];
+        src.simulateOpen();
+        for (let i = 0; i < 6; i++) {
+            await vi.advanceTimersByTimeAsync(15000);
+            src.simulateMessage({ type: 'heartbeat' });
+        }
+        expect(src.closed).toBe(false);
+    });
+
+    it('an expired ticket is replaced: the refused open asks a new one', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t1');
+        // The server refuses the spent or expired ticket (401): onerror.
+        FakeEventSource.instances[0].simulateError();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(ticketCalls).toHaveLength(2);
+        ticketCalls[1].answer('t2');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[1].url).toContain('ticket=t2');
+    });
+
+    it('the ticket answering opens its source, which the answer does not abandon', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        expect(ticketCalls).toHaveLength(1);
+    });
+});
+
+describe('the open limit is cleared on every exit', () => {
+    it('onopen: the limit does not fire, and the learner hears the open', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        FakeEventSource.instances[0].simulateOpen();
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        // Learned from the 5 s open: 5 + max(4 * 2.5, 2.5) = 15 s, not doubled.
+        expect(deadline.requestDeadlineMs()).toBe(15000);
+    });
+
+    it('onerror: the old limit never closes the retry', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        FakeEventSource.instances[0].simulateError();
+        await vi.advanceTimersByTimeAsync(7500);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        expect(deadline.requestDeadlineMs()).toBe(12000);
+    });
+
+    it('the last unsubscribe: nothing fires after it', async () => {
+        const unsub = subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        unsub();
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(deadline.requestDeadlineMs()).toBe(12000);
+    });
+
+    it('a forced reconnect: the replaced source\'s limit never closes the new one', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        ev._reconnectEvents();
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        await vi.advanceTimersByTimeAsync(7500);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        expect(deadline.requestDeadlineMs()).toBe(12000);
+    });
+});
+
+describe('a link known to be back reconnects at once (FR12)', () => {
+    it('`online` while the stream waits out its backoff reconnects now, the backoff reset', async () => {
+        subscribe(() => {});
+        await backoffAtCap();
+        const before = FakeEventSource.instances.length;
+        last().simulateError(); // the next try is 30 s away
+        window.dispatchEvent(new Event('online'));
+        expect(FakeEventSource.instances).toHaveLength(before + 1);
+        // Reset: the next failure is retried after 1 s, not 30 s.
+        last().simulateError();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(FakeEventSource.instances).toHaveLength(before + 2);
+    });
+
+    it('an answered request while the stream is down reconnects now, once until it opens', async () => {
+        subscribe(() => {});
+        await backoffAtCap();
+        const before = FakeEventSource.instances.length;
+        last().simulateError();
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(before + 1);
+        // That try fails too: a second answer waits for the backoff (now 1 s),
+        // so a server that answers reads but refuses the stream is not asked
+        // again on every read.
+        last().simulateError();
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(before + 1);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(FakeEventSource.instances).toHaveLength(before + 2);
+        // Once it opens, an answer may bring it back again.
+        last().simulateOpen();
+        last().simulateError();
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(before + 3);
+    });
+
+    it('after the last unsubscribe, neither signal opens anything', async () => {
+        const unsub = subscribe(() => {});
+        FakeEventSource.instances[0].simulateError();
+        unsub();
+        window.dispatchEvent(new Event('online'));
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it('an answered request while the stream is open does nothing', async () => {
+        subscribe(() => {});
+        FakeEventSource.instances[0].simulateOpen();
+        deadline.noteRequestAnswered(100);
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+    });
+
+    it('a ticket request from before, waiting out a doubled deadline, is abandoned for a new one', async () => {
+        // The outage doubled the deadline: 12, 24, 48, 96 s.
+        for (let i = 0; i < 3; i++) deadline.noteRequestTimedOut(deadline.requestDeadlineMs());
+        expect(deadline.requestDeadlineMs()).toBe(96000);
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(20000);
+        // A read is answered: the link is back, and the deadline is the floor.
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(2);
+        ticketCalls[1].answer('t2');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t2');
+        // The abandoned request's late answer opens nothing.
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it('`online` abandons a ticket request made before it', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(3000);
+        window.dispatchEvent(new Event('online'));
+        expect(ticketCalls).toHaveLength(2);
+    });
+
+    it('a ticket request still within the deadline is kept', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(1);
+    });
+
+    it('an open that is only slow is never thrown away for a faster read sent after it', async () => {
+        learnRoundTrip(30000);
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(35000);
+        // A read sent 5 s after the open came back in 30 s.
+        deadline.noteRequestAnswered(30000);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+    });
+
+    it('an open from before that has outlived the learned deadline is replaced', async () => {
+        for (let i = 0; i < 3; i++) deadline.noteRequestTimedOut(deadline.requestDeadlineMs());
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(20000);
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        // The replaced open's limit (96 s) never fires on the new one.
+        await vi.advanceTimersByTimeAsync(11000);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+    });
+});

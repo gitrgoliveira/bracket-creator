@@ -17,6 +17,7 @@ import { forgetFirstResultAgreement } from './first_result_confirm.jsx';
 import { _tellTurnedAway } from './api_client_taps.jsx';
 import { _forgetShownMatches, _forgetAllShownMatches } from './api_client_status.jsx';
 import { _fetchJson, readHeaders, readsEveryName, setReadAudience, noteRefusedCredential } from './api_client_requests.jsx';
+import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut, onRequestAnswered } from './request_deadline.jsx';
 
 // ---------------------------------------------------------------------------
 // Shared ref-counted SSE singleton
@@ -28,7 +29,16 @@ import { _fetchJson, readHeaders, readsEveryName, setReadAudience, noteRefusedCr
 // F2: SSE silence watchdog: if no message (including heartbeat) arrives for
 // 35 s (>2× the server's 15 s heartbeat interval, with margin for slow courts)
 // the connection is assumed stale and is torn down for a fresh reconnect.
-// _lastActivityAt is updated on every onopen and every onmessage.
+// _lastActivityAt is updated on every onopen and every onmessage. The watchdog
+// judges an OPEN stream only: it is armed at onopen (bc-srec).
+//
+// bc-srec: an open still under way has its own limit, the learned request
+// deadline (request_deadline.jsx, the one owner of how long a round trip may
+// take), so on a slow link an open that needs 40 s is not killed at 35 s, and
+// on a normal one an open that never answers is given up at the 12 s floor.
+// The learner hears how each open ended. And a link known to be back (the
+// browser's `online` event, or any request answered) reconnects a stream that
+// is down at once, rather than after its backoff (_linkBack).
 //
 // F3: Reconnect uses exponential backoff + jitter (1–30 s) instead of a fixed
 // 5 s delay. _reconnectAttempt increments on each onerror and resets to 0 in
@@ -83,6 +93,8 @@ function _eventsUrl(ticket) {
 // older generation opens nothing.
 let _ticketGen = 0;
 let _ticketPending = false;
+// When the pending ticket was asked for (bc-srec, _linkBack).
+let _ticketStartedAt = 0;
 // A ticket was refused for the organiser's password: nothing is retried until
 // the audience changes (setAudienceAndReconnect).
 let _credentialRefused = false;
@@ -109,6 +121,27 @@ const SSE_SILENCE_THRESHOLD_MS = 35000; // reconnect if silent for >35 s
 
 // F3: reconnect backoff state.
 let _reconnectAttempt = 0;
+
+// bc-srec: the limit of the open under way (the source exists, onopen has not
+// come), and when it began. Cleared on every way out: onopen, onerror, the
+// limit itself, the last unsubscribe, _reconnectEvents and _linkBack.
+/** @type {ReturnType<typeof setTimeout>|null} */
+let _openLimitTimer = null;
+let _openStartedAt = 0;
+// An answered request has already brought the stream back once since it last
+// opened: further answers wait for the backoff, so a server that answers reads
+// but refuses the stream (its subscriber cap) is not asked again on every read.
+// The `online` event is not held by it.
+let _linkBackUsed = false;
+// The answered-request signal is listened to from the first subscribe on (the
+// module stays declaration-only at load); the `online` event while anyone is
+// subscribed.
+let _answeredListenerOn = false;
+let _onlineListenerOn = false;
+
+function _clearOpenLimit() {
+    if (_openLimitTimer !== null) { clearTimeout(_openLimitTimer); _openLimitTimer = null; }
+}
 
 /** Compute the next reconnect delay: exponential backoff 1–30 s plus up to 1 s of jitter. */
 function _reconnectDelay() {
@@ -184,6 +217,7 @@ function _ensureConnected() {
     if (!_audienceSettled) return;
     const gen = ++_ticketGen;
     _ticketPending = true;
+    _ticketStartedAt = Date.now();
     _credentialRefused = false;
     _fetchJson('/api/events/ticket', { method: 'POST', headers }).then(({ res, body }) => {
         if (gen !== _ticketGen) return;
@@ -226,6 +260,71 @@ function _connectFailed() {
     }
 }
 
+// bc-srec: _listenForLinkBack, on each subscribe, hears the two signals that the
+// link works again: the browser's `online` event (until the last unsubscribe,
+// _stopListeningForOnline), and any request the page made being answered
+// (request_deadline.jsx onRequestAnswered, from the first subscribe on).
+function _onOnline() { _linkBack(null); }
+
+function _stopListeningForOnline() {
+    if (!_onlineListenerOn) return;
+    _onlineListenerOn = false;
+    window.removeEventListener('online', _onOnline);
+}
+
+function _listenForLinkBack() {
+    if (!_onlineListenerOn && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        _onlineListenerOn = true;
+        window.addEventListener('online', _onOnline);
+    }
+    if (_answeredListenerOn) return;
+    _answeredListenerOn = true;
+    onRequestAnswered((rttMs) => {
+        if (_subscribers.size === 0 || _credentialRefused || _linkBackUsed) return;
+        if (_sharedSource && _sharedSource.readyState === EventSource.OPEN) return;
+        const r = Number(rttMs);
+        const sentAt = Date.now() - (Number.isFinite(r) && r > 0 ? r : 0);
+        // After the answer's own caller has had it: when that request was the
+        // ticket itself, its source is opened first, and is not from before.
+        setTimeout(() => _linkBack(sentAt), 0);
+    });
+}
+
+// _linkBack: the link is known to work again (`sentAt`: when the answered
+// request was sent; null for the `online` event). While the stream is down or
+// still opening, it reconnects now, with the backoff reset, instead of waiting
+// out a backoff of up to 30 s or a ticket request or open made before, which
+// can wait out a deadline doubled during the outage (up to 120 s). A ticket
+// request or an open under way is abandoned only when it is from before: on
+// `online`, always (it was made offline); on an answer, when it was made
+// before the answered request was sent AND has been out longer than the
+// deadline the link is now learned to need, so an open that is merely slow
+// on a slow link is never thrown away for a faster read sent after it.
+function _linkBack(sentAt) {
+    if (_subscribers.size === 0 || _credentialRefused) return;
+    if (sentAt !== null && _linkBackUsed) return;
+    if (_sharedSource && _sharedSource.readyState === EventSource.OPEN) return;
+    const now = Date.now();
+    const limit = requestDeadlineMs();
+    const fromBefore = (startedAt) => sentAt === null || (startedAt < sentAt && now - startedAt > limit);
+    if (_ticketPending) {
+        if (!fromBefore(_ticketStartedAt)) return;
+        _cancelTicket();
+    } else if (_sharedSource) {
+        if (!fromBefore(_openStartedAt)) return;
+        _clearOpenLimit();
+        _sharedSource.close();
+        _sharedSource = null;
+    } else if (!_retryTimer) {
+        // Nothing is waiting to connect (the audience is not settled yet).
+        return;
+    }
+    if (sentAt !== null) _linkBackUsed = true;
+    if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
+    _reconnectAttempt = 0;
+    _ensureConnected();
+}
+
 // _openSource opens the shared EventSource on `url` and binds its handlers.
 function _openSource(url) {
     // Bind handlers to THIS instance via a local const. Each handler ignores
@@ -235,15 +334,33 @@ function _openSource(url) {
     const source = new EventSource(url);
     _sharedSource = source;
 
-    // F2: arm the watchdog at connect time, not just in onopen: a CONNECTING
-    // stall (half-open / captive / saturated WiFi where onopen, and sometimes
-    // even onerror, never fire) is the exact silent-staleness this watchdog must
-    // catch. Stamp activity now so the 35s timer measures from the attempt.
-    _lastActivityAt = Date.now();
-    _armWatchdog();
+    // bc-srec: the open gets its own limit, the learned request deadline. A
+    // CONNECTING stall (half-open / captive / saturated WiFi where onopen, and
+    // sometimes even onerror, never fire) is given up there and retried with
+    // the backoff, and the learner hears it, so a quiet page (a display that
+    // makes no other request) whose opens need longer than the floor waits
+    // longer on the next try. The silence watchdog is NOT armed here: on a
+    // link slower than 35 s it killed every open that would have succeeded.
+    _clearOpenLimit();
+    _disarmWatchdog();
+    const limit = requestDeadlineMs();
+    _openStartedAt = Date.now();
+    _openLimitTimer = setTimeout(() => {
+        _openLimitTimer = null;
+        if (source !== _sharedSource) return;
+        source.close();
+        _sharedSource = null;
+        noteRequestTimedOut(limit);
+        _connectFailed();
+    }, limit);
 
     source.onopen = () => {
         if (source !== _sharedSource) return;
+        // bc-srec: the open answered: the learner hears its round trip, and
+        // the silence rule starts now.
+        _clearOpenLimit();
+        noteRequestAnswered(Date.now() - _openStartedAt);
+        _linkBackUsed = false;
         // F2: record activity and arm the watchdog on every (re)connect.
         _lastActivityAt = Date.now();
         _armWatchdog();
@@ -317,6 +434,7 @@ function _openSource(url) {
         if (source !== _sharedSource) return;
         source.close();
         _sharedSource = null;
+        _clearOpenLimit();
         // F2: disarm the watchdog: the source is gone; a new one will re-arm it.
         _disarmWatchdog();
         _fanOutStatus('error');
@@ -349,6 +467,7 @@ function _openSource(url) {
 export function _subscribeToEvents(callback, onStatus) {
     const record = { callback, onStatus };
     _subscribers.add(record);
+    _listenForLinkBack();
 
     if (_sharedSource === null) {
         // No source yet: open one. The new subscriber keeps its optimistic
@@ -378,6 +497,9 @@ export function _subscribeToEvents(callback, onStatus) {
             // F2: disarm the watchdog when no subscribers remain: no point
             // in polling for silence when no one is listening.
             _disarmWatchdog();
+            _clearOpenLimit();
+            _linkBackUsed = false;
+            _stopListeningForOnline();
             // A ticket still being asked for opens nothing now.
             _cancelTicket();
             if (_sharedSource) {
@@ -402,6 +524,7 @@ export function _reconnectEvents() {
         _sharedSource = null;
         _disarmWatchdog();
     }
+    _clearOpenLimit();
     // A ticket asked for with the old credential opens nothing: the connect
     // below asks a new one (bc-hnam).
     _cancelTicket();

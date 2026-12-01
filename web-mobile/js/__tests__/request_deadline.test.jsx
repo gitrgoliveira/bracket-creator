@@ -70,6 +70,54 @@ describe('createRequestDeadline', () => {
     });
 });
 
+// bc-srec: the event stream hears every answered request, its evidence that the
+// link works again, through the one listener the owner holds.
+describe('onRequestAnswered', () => {
+    afterEach(() => {
+        vi.resetModules();
+    });
+
+    it('tells the one listener each answer, after the deadline has learned from it', async () => {
+        vi.resetModules();
+        const d = await import('../request_deadline.jsx');
+        const seen = [];
+        d.onRequestAnswered((rtt) => seen.push([rtt, d.requestDeadlineMs()]));
+        d.noteRequestAnswered(30000);
+        expect(seen).toEqual([[30000, 90000]]);
+        d.noteRequestTimedOut(d.requestDeadlineMs());
+        expect(seen).toHaveLength(1);
+    });
+
+    it('keeps the listener over _resetRequestDeadline, and a later one replaces it', async () => {
+        vi.resetModules();
+        const d = await import('../request_deadline.jsx');
+        const first = vi.fn();
+        const second = vi.fn();
+        d.onRequestAnswered(first);
+        d._resetRequestDeadline();
+        d.noteRequestAnswered(100);
+        expect(first).toHaveBeenCalledWith(100);
+        const removeSecond = d.onRequestAnswered(second);
+        d.noteRequestAnswered(200);
+        expect(first).toHaveBeenCalledTimes(1);
+        expect(second).toHaveBeenCalledWith(200);
+        removeSecond();
+        d.noteRequestAnswered(300);
+        expect(second).toHaveBeenCalledTimes(1);
+    });
+
+    it('a listener that throws does not stop the deadline learning', async () => {
+        vi.resetModules();
+        const d = await import('../request_deadline.jsx');
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        d.onRequestAnswered(() => { throw new Error('boom'); });
+        expect(() => d.noteRequestAnswered(30000)).not.toThrow();
+        expect(d.requestDeadlineMs()).toBe(90000);
+        expect(err).toHaveBeenCalled();
+        err.mockRestore();
+    });
+});
+
 describe('fetchWithTimeout and _fetchJson ask the page deadline', () => {
     afterEach(() => {
         vi.useRealTimers();

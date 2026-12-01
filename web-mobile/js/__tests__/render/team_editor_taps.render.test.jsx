@@ -330,7 +330,7 @@ describe('a pairing taken off and added again by hand scores (stage 6 review 2, 
 describe('a same-device display shows the team board', () => {
   let publish;
   beforeEach(() => { publish = vi.spyOn(bridge, 'publish').mockImplementation(() => {}); });
-  afterEach(() => { publish.mockRestore(); delete API.hasPendingTerminalWrite; });
+  afterEach(() => { publish.mockRestore(); delete API.hasPendingRunningExitWrite; });
   const patches = () => publish.mock.calls.filter((c) => c[0] === 'patch').map((c) => c[3].result);
 
   it('each tap publishes the board, its bout rows with the pending tap, and IV and PW to work out again', async () => {
@@ -348,7 +348,7 @@ describe('a same-device display shows the team board', () => {
   });
 
   it('nothing is published once a finished result of the match is queued', async () => {
-    API.hasPendingTerminalWrite = () => true;
+    API.hasPendingRunningExitWrite = () => true;
     const r = render(el(teamBout()));
     publish.mockClear();
     await tap(ipponBtn(r.container, 0, 'aka', 'M'));

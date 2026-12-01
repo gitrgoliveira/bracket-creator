@@ -1145,7 +1145,7 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
     const built = individualBoardFor(m);
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
-    if (built.unsent) keepBoardOverlay(m.compId, m.id, m.court, () => individualBoardFor(m));
+    if (built.unsent) keepBoardOverlay(m.compId, m.id, () => individualBoardFor(m));
   }, [overlaySig, overlayRef]);
   // The local board re-seeds, unsaved edits or not, when the RULING moves
   // under it (lockedKey changes): a

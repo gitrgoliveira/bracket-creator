@@ -189,7 +189,7 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     vi.resetModules();
     const consoleBridge = await import('../../court_bridge.jsx');
     let board = { match: { ...server.matches['Pool A-1'], compId: 'c1', ipponsA: ['M'] }, unsent: true };
-    consoleBridge.keepBoardOverlay('c1', 'Pool A-1', 'A', () => board);
+    consoleBridge.keepBoardOverlay('c1', 'Pool A-1', () => board);
     expect(pendingListeners.has('c1/Pool A-1'), 'the kept board follows the outbox').toBe(true);
     // The outbox moves (another tap queued behind it): the board is rebuilt.
     await act(async () => { pendingListeners.get('c1/Pool A-1')(); });
@@ -211,7 +211,7 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
 
     // Another tap, then the server refuses it: it leaves the display.
     board = { match: { ...server.matches['Pool A-1'], compId: 'c1', ipponsA: ['M', 'K'] }, unsent: true };
-    consoleBridge.keepBoardOverlay('c1', 'Pool A-1', 'A', () => board);
+    consoleBridge.keepBoardOverlay('c1', 'Pool A-1', () => board);
     await act(async () => { pendingListeners.get('c1/Pool A-1')(); });
     expect(shown('Pool A-1').ipponsA).toEqual(['M', 'K']);
     board = { match: { ...server.matches['Pool A-1'], compId: 'c1' }, unsent: false };

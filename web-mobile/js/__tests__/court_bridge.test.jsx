@@ -846,7 +846,7 @@ describe('kept boards', () => {
     function editorPublishes(m) {
         const built = ind.individualBoardFor(m);
         mod.publishBoardOverlay(built.match, { unsent: built.unsent });
-        if (built.unsent) mod.keepBoardOverlay(m.compId, m.id, m.court, () => ind.individualBoardFor(m));
+        if (built.unsent) mod.keepBoardOverlay(m.compId, m.id, () => ind.individualBoardFor(m));
         return built;
     }
 
@@ -905,6 +905,49 @@ describe('kept boards', () => {
         expect(mod._keptBoardCountForTests()).toBe(0);
     });
 
+    it('a clearing board after a refused tap omits status and leaves a sent-back or completed display unchanged', () => {
+        const m = running({ scoreVersion: undefined });
+        outbox.setPending([tap('t1', 1)]);
+        editorPublishes(m);
+        MockBroadcastChannel._lastSent = null;
+        // Pending tap refused after a send-back or finish on another device.
+        outbox.setPending([]);
+        const msg = MockBroadcastChannel._lastSent;
+        expect(msg).not.toBeNull();
+        expect(msg.payload.board).toBe(true);
+        const r = sent();
+        expect('unsent' in r).toBe(false);
+        expect('status' in r).toBe(false);
+        expect(mod._keptBoardCountForTests()).toBe(0);
+
+        const displayTree = (fields) => ({
+            name: 'T',
+            competitions: [{
+                id: 'c1',
+                config: { id: 'c1' },
+                poolMatches: [{ id: 'Pool A-1', court: 'A', ipponsA: ['K'], ipponsB: [], ...fields }],
+                bracket: { rounds: [] },
+            }],
+        });
+
+        const scheduledTree = displayTree({ status: 'scheduled' });
+        const afterScheduled = mod.applyPatchToTree(scheduledTree, msg);
+        expect(afterScheduled.competitions[0].poolMatches[0].status).toBe('scheduled');
+        expect(afterScheduled.competitions[0].poolMatches[0].ipponsA).toEqual(['K']);
+
+        const completedTree = displayTree({ status: 'completed', ipponsA: ['K', 'D'] });
+        const afterCompleted = mod.applyPatchToTree(completedTree, msg);
+        expect(afterCompleted.competitions[0].poolMatches[0].status).toBe('completed');
+        expect(afterCompleted.competitions[0].poolMatches[0].ipponsA).toEqual(['K', 'D']);
+
+        const followingTree = displayTree({ status: 'running', ipponsA: ['M'], followsConsole: true, followsConsoleAt: 1000 });
+        const afterFollowing = mod.applyPatchToTree(followingTree, msg);
+        const followingMatch = afterFollowing.competitions[0].poolMatches[0];
+        expect(followingMatch.status).toBe('running');
+        expect(followingMatch.ipponsA).toEqual([]);
+        expect('followsConsole' in followingMatch).toBe(false);
+    });
+
     it('marks a pending rep pick of a team-member representative, and publishes it', () => {
         const m = running({ repIsTeam: true });
         outbox.setPending([{ ...ev.makeEvent({ kind: ev.POOL_REP, side: 'a', name: 'Sato Ryo' }), id: 'r1', session: 's1', seq: 1 }]);
@@ -929,15 +972,15 @@ describe('kept boards', () => {
     });
 
     it('publishes a board whose match is no longer running once, then drops it', () => {
-        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ status: 'completed' }), unsent: true }));
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ status: 'completed' }), unsent: true }));
         outbox.setPending([]);
         expect(sent()).toMatchObject({ status: 'completed', unsent: true });
         expect(mod._keptBoardCountForTests()).toBe(0);
     });
 
     it('keeps one entry per match, the latest builder replacing the one before', () => {
-        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ ipponsA: ['M'] }), unsent: true }));
-        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running({ ipponsA: ['K'] }), unsent: true }));
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ ipponsA: ['M'] }), unsent: true }));
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ ipponsA: ['K'] }), unsent: true }));
         expect(mod._keptBoardCountForTests()).toBe(1);
         expect(outbox.listeners.size).toBe(1);
         outbox.setPending([]);
@@ -966,7 +1009,7 @@ describe('kept boards', () => {
     });
 
     it('is cleared, subscriptions included, by the reset for tests', () => {
-        mod.keepBoardOverlay('c1', 'Pool A-1', 'A', () => ({ match: running(), unsent: true }));
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
         mod._resetModuleStateForTests();
         expect(mod._keptBoardCountForTests()).toBe(0);
         expect(outbox.listeners.size).toBe(0);

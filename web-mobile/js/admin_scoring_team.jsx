@@ -4173,7 +4173,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     const built = teamBoardFor(mHost, teamFold);
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
-    if (built.unsent) keepBoardOverlay(mHost.compId, mHost.id, mHost.court, () => teamBoardFor(mHost, teamFold));
+    if (built.unsent) keepBoardOverlay(mHost.compId, mHost.id, () => teamBoardFor(mHost, teamFold));
   }, [overlaySig, overlayRef]);
   // The server board as of the PREVIOUS committed render, which is what makes
   // "did the operator touch this row?" answerable: local === prior means they

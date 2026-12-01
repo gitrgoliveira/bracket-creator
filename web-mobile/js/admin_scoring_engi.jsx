@@ -307,7 +307,7 @@ export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, o
     const built = engiBoardFor(m);
     if (!built) return;
     publishBoardOverlay(built.match, { unsent: built.unsent });
-    if (built.unsent) keepBoardOverlay(m.compId, m.id, m.court, () => engiBoardFor(m));
+    if (built.unsent) keepBoardOverlay(m.compId, m.id, () => engiBoardFor(m));
   }, [overlaySig, overlayRef]);
 
   // Every way out that is not a write, Close and Prev/Next alike (operator

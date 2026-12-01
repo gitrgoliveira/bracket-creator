@@ -877,7 +877,9 @@ function dropKeptBoard(key) {
 }
 
 // republishKeptBoard rebuilds one kept board and publishes it, then keeps or
-// drops the entry by what the rebuilt board says.
+// drops the entry by what the rebuilt board says. When nothing is unsent
+// the final broadcast clears the display's console mark without asserting
+// the frozen snapshot's status over a display that has moved on.
 function republishKeptBoard(key) {
     const entry = _keptBoards.get(key);
     if (!entry) return;
@@ -894,23 +896,23 @@ function republishKeptBoard(key) {
         return;
     }
     const unsent = !!built.unsent;
-    publishBoardOverlay(built.match, { unsent });
+    const match = unsent ? built.match : { ...built.match, status: undefined };
+    publishBoardOverlay(match, { unsent });
     if (!unsent || built.match.status !== 'running') dropKeptBoard(key);
 }
 
 // keepBoardOverlay: an editor's board marked `unsent`, kept past the editor
 // (above). `build` is the editor's board builder closed over the match it last
-// rendered; `court` is the shiaijo whose displays the board is for.
-export function keepBoardOverlay(compId, matchId, court, build) {
+// rendered.
+export function keepBoardOverlay(compId, matchId, build) {
     if (matchId == null || matchId === '' || typeof build !== 'function') return;
     const key = keptBoardKey(compId, matchId);
     const held = _keptBoards.get(key);
     if (held) {
         held.build = build;
-        held.court = court || '';
         return;
     }
-    const entry = { compId: compId || '', matchId, court: court || '', build, off: null };
+    const entry = { compId: compId || '', matchId, build, off: null };
     _keptBoards.set(key, entry);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {

@@ -68,6 +68,10 @@ function mergeMatchPatch(existing, patch, { board = false, now } = {}) {
       || (patch.unsent === true && existing.status === "running" && patch.status === "running"))) {
     return mergeConsoleBoard(existing, patch, now === undefined ? Date.now() : now);
   }
+  // A status-less unmarked board (a kept board's final clearing broadcast) only
+  // clears a match still following the console; a display that already moved on
+  // (sent back, finished, or a newer server copy) keeps what it holds.
+  if (board && patch && patch.status === undefined && patch.unsent !== true) return existing;
   // bc-evts S5: a RUNNING push older by the server's scoreVersion than the
   // running match held (two pushes answered out of order) changes nothing.
   if (existing && patch && existing.status === "running" && patch.status === "running"

@@ -608,10 +608,16 @@ function releaseConsoleBoards(tournament, now, keepMs) {
     let changed = false;
     const competitions = tournament.competitions.map((comp) => {
         if (!comp) return comp;
-        const expired = [...matchesById(comp).values()].some((m) => m && releaseConsoleBoard(m, now, keepMs) !== m);
-        if (!expired) return comp;
+        let compChanged = false;
+        const next = mapMatches(comp, (m) => {
+            if (!m) return m;
+            const released = releaseConsoleBoard(m, now, keepMs);
+            if (released !== m) compChanged = true;
+            return released;
+        });
+        if (!compChanged) return comp;
         changed = true;
-        return mapMatches(comp, (m) => (m ? releaseConsoleBoard(m, now, keepMs) : m));
+        return next;
     });
     return changed ? { ...tournament, competitions } : tournament;
 }

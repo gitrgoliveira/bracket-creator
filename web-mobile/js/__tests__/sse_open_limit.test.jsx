@@ -150,8 +150,22 @@ describe('the open has its own limit (FR11)', () => {
         expect(FakeEventSource.instances[0].closed).toBe(true);
         expect(status).toHaveBeenLastCalledWith('error');
         expect(deadline.requestDeadlineMs()).toBe(24000);
-        // Retried with the backoff (1 s on the first failure).
-        await vi.advanceTimersByTimeAsync(1000);
+        // Tried again at once, with the longer wait and no backoff (q-fr12-learner).
+        expect(FakeEventSource.instances).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(23999);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(FakeEventSource.instances[1].closed).toBe(true);
+        expect(deadline.requestDeadlineMs()).toBe(48000);
+        expect(FakeEventSource.instances).toHaveLength(3);
+    });
+
+    it('an open that errors still waits out the backoff', async () => {
+        subscribe(() => {});
+        FakeEventSource.instances[0].simulateError();
+        await vi.advanceTimersByTimeAsync(999);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(FakeEventSource.instances).toHaveLength(2);
     });
 
@@ -161,7 +175,7 @@ describe('the open has its own limit (FR11)', () => {
         subscribe(() => {}, status);
         await vi.advanceTimersByTimeAsync(12000);
         expect(FakeEventSource.instances[0].closed).toBe(true);
-        await vi.advanceTimersByTimeAsync(1000 + 20000);
+        await vi.advanceTimersByTimeAsync(20000);
         expect(FakeEventSource.instances).toHaveLength(2);
         expect(FakeEventSource.instances[1].closed).toBe(false);
         expect(FakeEventSource.instances[1].readyState).toBe(FakeEventSource.OPEN);
@@ -210,6 +224,44 @@ describe('the open has its own limit (FR11)', () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeEventSource.instances).toHaveLength(2);
         expect(FakeEventSource.instances[1].url).toContain('ticket=t2');
+    });
+
+    it('a ticket request given up at its deadline is asked again at once, with the longer wait', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        expect(ticketCalls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(deadline.requestDeadlineMs()).toBe(24000);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(23999);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ticketCalls).toHaveLength(3);
+        ticketCalls[2].answer('t3');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t3');
+        // Each give-up is warned about.
+        expect(console.warn).toHaveBeenCalledTimes(2);
+        console.warn.mockClear();
+    });
+
+    it('a ticket request that fails otherwise still waits out the backoff', async () => {
+        vi.stubGlobal('fetch', vi.fn((url, opts = {}) => {
+            if (String(url).includes('/api/events/ticket')) {
+                ticketCalls.push({});
+                return Promise.reject(new TypeError('Failed to fetch'));
+            }
+            return fetchStub(url, opts);
+        }));
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(999);
+        expect(ticketCalls).toHaveLength(1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ticketCalls).toHaveLength(2);
+        expect(console.warn).toHaveBeenCalledTimes(2);
+        console.warn.mockClear();
     });
 
     it('the ticket answering opens its source, which the answer does not abandon', async () => {

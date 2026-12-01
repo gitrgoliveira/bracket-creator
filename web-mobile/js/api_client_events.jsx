@@ -81,7 +81,8 @@ function _eventsUrl(ticket) {
 // asks a new one: the first, each reconnect after an error, the silence
 // watchdog's, a resume's. A page with no credential opens the public stream
 // with no ticket. A ticket the server will not give is a failed connect,
-// retried with the backoff, and NEVER a fall back to the public stream: a
+// retried with the backoff (at once, when it was given up on at its own
+// deadline: _connectFailed), and NEVER a fall back to the public stream: a
 // signed-in console must not land on a masked stream without a word. The one
 // exception is the server saying no ticket is needed (event_ticket_not_needed:
 // reveal keys none of which is well formed, or a self-run tournament, which
@@ -244,16 +245,21 @@ function _ensureConnected() {
         if (gen !== _ticketGen) return;
         _ticketPending = false;
         console.warn('[sse] could not open the event stream:', err);
-        _connectFailed();
+        _connectFailed(!!(err && err.timedOut));
     });
 }
 
 // _connectFailed: a connect that never got a source (its ticket was refused or
-// never answered). Told and retried exactly as a source that errored is.
-function _connectFailed() {
+// never answered). Told and retried exactly as a source that errored is, except
+// a connect given up on at its own limit (`timedOut`): that wait was the pause,
+// and the limit has just grown (request_deadline.jsx), so it is retried at once
+// with the longer wait and no backoff (bc-srec, operator decision q-fr12-learner
+// "nopause"). The attempt count is left alone: only an error backs off.
+function _connectFailed(timedOut = false) {
     _disarmWatchdog();
     _fanOutStatus('error');
     if (_subscribers.size > 0) {
+        if (timedOut) { _ensureConnected(); return; }
         if (_retryTimer) clearTimeout(_retryTimer);
         _retryTimer = setTimeout(_ensureConnected, _reconnectDelay());
         _reconnectAttempt++;
@@ -337,9 +343,9 @@ function _openSource(url) {
     // bc-srec: the open gets its own limit, the learned request deadline. A
     // CONNECTING stall (half-open / captive / saturated WiFi where onopen, and
     // sometimes even onerror, never fire) is given up there and retried with
-    // the backoff, and the learner hears it, so a quiet page (a display that
-    // makes no other request) whose opens need longer than the floor waits
-    // longer on the next try. The silence watchdog is NOT armed here: on a
+    // the backoff, and the learner hears it and the open is tried again
+    // at once (_connectFailed), so a quiet page (a display that makes no other
+    // request) whose opens need longer than the floor waits longer on the next try. The silence watchdog is NOT armed here: on a
     // link slower than 35 s it killed every open that would have succeeded.
     _clearOpenLimit();
     _disarmWatchdog();
@@ -351,7 +357,7 @@ function _openSource(url) {
         source.close();
         _sharedSource = null;
         noteRequestTimedOut(limit);
-        _connectFailed();
+        _connectFailed(true);
     }, limit);
 
     source.onopen = () => {

@@ -260,14 +260,15 @@ export function applyBronzeLoserLocal(rounds, matchId, winnerName, thirdPlaceMat
 // where the mount fetch already runs. Exported for unit testing.
 //
 // markLost() counts as such an error. The stream does not always error when the
-// device loses its connection: app.jsx reopens it when the device comes back
-// online (reconnectEvents closes the old one, which fires no error), so that
-// reopen arrives as an 'open' with nothing before it, and a court that went
-// offline kept its stale queue (offering Start for a match another device had
-// started) until a manual refresh. The console marks the stream lost on
-// 'online', and the reopen that follows refetches. The reopen, not 'online'
-// itself, is the moment to fetch: it is when the device is known to reach the
-// server again.
+// device loses its connection: api_client_events.jsx reopens it when the device
+// comes back online (its _onOnline reconnects a stream that still reads open,
+// which closes the old one and fires no error; a stream that is down is linked
+// back, _linkBack), so that reopen arrives as an 'open' with nothing before it,
+// and a court that went offline kept its stale queue (offering Start for a
+// match another device had started) until a manual refresh. The console marks
+// the stream lost on 'online', and the reopen that follows refetches. The
+// reopen, not 'online' itself, is the moment to fetch: it is when the device is
+// known to reach the server again.
 export function makeReconnectRefetcher(onReconnect) {
     let sawError = false;
     const onStatus = (status) => {

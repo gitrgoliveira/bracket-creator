@@ -402,8 +402,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                 },
                 onStatus
             );
-            // Back online: the reopen app.jsx makes refetches (see
-            // makeReconnectRefetcher.markLost).
+            // Back online: the reopen api_client_events.jsx makes
+            // (_onOnline, _linkBack) refetches (see makeReconnectRefetcher.markLost).
             const onOnline = () => onStatus.markLost();
             window.addEventListener("online", onOnline);
             unsub = () => {

@@ -63,6 +63,8 @@ const server = {
     'Pool A-1': bout('Pool A-1', { scoreVersion: 5 }),
     // The release (P7): the console stops sending.
     'Pool A-2': bout('Pool A-2', { scoreVersion: 2 }),
+    // The console holds a tap and the operator makes no other (D2 (c)).
+    'Pool A-3': bout('Pool A-3', { scoreVersion: 4 }),
   },
 };
 const setServer = (id, fields) => { server.matches[id] = { ...server.matches[id], ...fields }; };
@@ -241,5 +243,25 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     expect(shown('Pool A-2').followsConsole).toBeUndefined();
     expect(shown('Pool A-2').consoleBase).toBeUndefined();
     expect(listReads(), 'the release asks the server for the match').toBeGreaterThan(before);
+
+    // 7. The console still holds a tap and the operator taps nothing more: the
+    // kept board is sent again on a beat, so the display keeps it far past the
+    // 20 s a silent console would lose it in, until the tap lands.
+    let heldBoard = { match: { ...server.matches['Pool A-3'], compId: 'c1', ipponsA: ['M'] }, unsent: true };
+    consoleBridge.keepBoardOverlay('c1', 'Pool A-3', () => heldBoard);
+    await act(async () => { pendingListeners.get('c1/Pool A-3')(); });
+    expect(shown('Pool A-3').ipponsA).toEqual(['M']);
+    for (let seconds = 0; seconds < 90; seconds += 5) {
+      await act(async () => { vi.advanceTimersByTime(5000); });
+    }
+    expect(shown('Pool A-3').ipponsA, 'still on the display 90 s on').toEqual(['M']);
+    expect(shown('Pool A-3').followsConsole).toBe(true);
+    // The tap lands: the beat stops with the kept board.
+    setServer('Pool A-3', { ipponsA: ['M'], scoreVersion: 5 });
+    heldBoard = { match: { ...server.matches['Pool A-3'], compId: 'c1' }, unsent: false };
+    await act(async () => { pendingListeners.get('c1/Pool A-3')(); });
+    expect(shown('Pool A-3').followsConsole).toBeUndefined();
+    expect(shown('Pool A-3').ipponsA).toEqual(['M']);
+    expect(pendingListeners.has('c1/Pool A-3')).toBe(false);
   });
 });

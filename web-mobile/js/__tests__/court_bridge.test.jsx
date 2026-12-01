@@ -263,6 +263,37 @@ describe('applyPatchToTree: the court console\'s unsent taps (bc-dfol)', () => {
         expect(m.ipponsA).toEqual(['K']);
         expect('followsConsole' in m).toBe(false);
     });
+
+    it('a knockout round match and the 3rd-place match follow the console as a pool match does', () => {
+        const knockout = (round, third) => ({
+            name: 'T',
+            competitions: [{ id: 'comp-A', config: { id: 'comp-A' }, poolMatches: [], bracket: { rounds: [round], thirdPlaceMatch: third } }],
+        });
+        const boardFor = (id, over) => {
+            const msg = boardMsg(over);
+            msg.payload.result.id = id;
+            return msg;
+        };
+        const following = applyPatchToTree(
+            applyPatchToTree(knockout([{ ...held, id: 'k1' }], { ...held, id: 'k3' }), boardFor('k1')),
+            boardFor('k3'),
+        );
+        const bracket = following.competitions[0].bracket;
+        expect(bracket.rounds[0][0]).toMatchObject({ ipponsA: ['M'], scoreVersion: 3, followsConsole: true });
+        expect(bracket.thirdPlaceMatch).toMatchObject({ ipponsA: ['M'], scoreVersion: 3, followsConsole: true });
+        // Each asks for a refetch when its taps landed at a lower version, and
+        // the clearing board takes only its own match off the console.
+        const landed = (id) => {
+            const msg = boardFor(id, { scoreVersion: 2 });
+            delete msg.payload.result.unsent;
+            return msg;
+        };
+        expect(boardLowersVersion(following, landed('k1'))).toBe(true);
+        expect(boardLowersVersion(following, landed('k3'))).toBe(true);
+        const cleared = applyPatchToTree(following, landed('k3')).competitions[0].bracket;
+        expect('followsConsole' in cleared.thirdPlaceMatch).toBe(false);
+        expect(cleared.rounds[0][0].followsConsole).toBe(true);
+    });
 });
 
 describe('resolveCompId', () => {
@@ -1006,6 +1037,55 @@ describe('kept boards', () => {
         outbox.queueFinish();
         expect(team.teamBoardFor(tm, fold)).toBeNull();
         expect(engi.engiBoardFor(m)).toBeNull();
+    });
+
+    it('sends every kept board again on a beat, so a display keeps it while the console holds it and no tap is made', () => {
+        vi.useFakeTimers();
+        try {
+            const m = running();
+            outbox.setPending([tap('t1', 1)]);
+            editorPublishes(m);
+            for (let beat = 1; beat <= 3; beat += 1) {
+                MockBroadcastChannel._lastSent = null;
+                vi.advanceTimersByTime(mod.keptBoardBeatMs);
+                expect(sent(), `beat ${beat}`).toMatchObject({ unsent: true, ipponsA: ['M'] });
+            }
+            // A beat lands inside the display's freshness window.
+            expect(mod.keptBoardBeatMs).toBeLessThan(mod.freshnessMs);
+            // The tap lands: that last board clears the mark and the beat stops.
+            outbox.answer(running({ ipponsA: ['M'], scoreVersion: 4, eventSeqs: { s1: 1 } }), []);
+            expect('unsent' in sent()).toBe(false);
+            expect(mod._keptBoardCountForTests()).toBe(0);
+            MockBroadcastChannel._lastSent = null;
+            vi.advanceTimersByTime(mod.keptBoardBeatMs * 3);
+            expect(MockBroadcastChannel._lastSent).toBeNull();
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            mod._resetModuleStateForTests();
+            vi.useRealTimers();
+        }
+    });
+
+    it('a beat that finds the match finished, or a finish queued, drops the board, and the reset stops the timer', () => {
+        vi.useFakeTimers();
+        try {
+            outbox.setPending([tap('t1', 1)]);
+            editorPublishes(running());
+            expect(vi.getTimerCount()).toBe(1);
+            MockBroadcastChannel._lastSent = null;
+            outbox.queueFinish();
+            vi.advanceTimersByTime(mod.keptBoardBeatMs);
+            expect(MockBroadcastChannel._lastSent).toBeNull();
+            expect(mod._keptBoardCountForTests()).toBe(0);
+            expect(vi.getTimerCount()).toBe(0);
+            mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running(), unsent: true }));
+            expect(vi.getTimerCount()).toBe(1);
+            mod._resetModuleStateForTests();
+            expect(vi.getTimerCount()).toBe(0);
+        } finally {
+            mod._resetModuleStateForTests();
+            vi.useRealTimers();
+        }
     });
 
     it('is cleared, subscriptions included, by the reset for tests', () => {

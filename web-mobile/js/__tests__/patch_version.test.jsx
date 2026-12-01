@@ -256,6 +256,27 @@ describe('a court display\'s refetch and release (bc-dfol)', () => {
         expect(out.competitions[0].poolMatches[1]).toBe(held.competitions[0].poolMatches[1]);
     });
 
+    it('a knockout round match and the 3rd-place match are kept over a refetch and released like a pool match', () => {
+        const ko = (id) => ({ ...following, id, consoleBase: { ...base, id } });
+        const bracketTree = (round, third) => ({
+            name: 'T',
+            competitions: [{ id: 'c1', poolMatches: [], bracket: { rounds: [round], thirdPlaceMatch: third } }],
+        });
+        const held = bracketTree([ko('k1')], ko('k3'));
+        const fetched = bracketTree([run({ id: 'k1', scoreVersion: 3 })], run({ id: 'k3', scoreVersion: 3 }));
+        const kept = keepConsoleBoards(held, fetched, 2000, KEEP).competitions[0].bracket;
+        expect(kept.rounds[0][0]).toMatchObject({ ipponsA: ['M'], followsConsole: true });
+        expect(kept.thirdPlaceMatch).toMatchObject({ ipponsA: ['M'], followsConsole: true });
+        const newer = bracketTree([run({ id: 'k1', scoreVersion: 4 })], run({ id: 'k3', scoreVersion: 4 }));
+        const taken = keepConsoleBoards(held, newer, 2000, KEEP).competitions[0].bracket;
+        expect(taken.rounds[0][0]).toBe(newer.competitions[0].bracket.rounds[0][0]);
+        expect(taken.thirdPlaceMatch).toBe(newer.competitions[0].bracket.thirdPlaceMatch);
+        expect(releaseConsoleBoards(held, 2000, KEEP)).toBe(held);
+        const released = releaseConsoleBoards(held, 1001 + KEEP, KEEP).competitions[0].bracket;
+        expect(released.rounds[0][0]).toEqual({ ...base, id: 'k1' });
+        expect(released.thirdPlaceMatch).toEqual({ ...base, id: 'k3' });
+    });
+
     it('applyPatch with a board event goes through the board rule', () => {
         const held = { id: 'c1', poolMatches: [run({ scoreVersion: 3, ipponsA: [] })] };
         const ev = { type: 'match_updated', data: { result: run({ scoreVersion: 2, ipponsA: ['M'], unsent: true }) } };

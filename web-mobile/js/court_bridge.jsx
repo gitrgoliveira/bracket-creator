@@ -860,6 +860,9 @@ export function boardLowersVersion(tournament, msg) {
 // unsent (every tap landed, was refused or discarded, or is parked) is
 // published ONCE without the mark and dropped, and so is one whose match is no
 // longer running. So the display changes only when the server answers a tap.
+// Every kept board is also sent again each keptBoardBeatMs (below), so a display
+// that hears none for freshnessMs means the console is gone, not that its
+// operator stopped tapping.
 // -----------------------------------------------------------------------
 const _keptBoards = new Map();
 
@@ -874,6 +877,23 @@ function dropKeptBoard(key) {
     if (typeof entry.off === 'function') {
         try { entry.off(); } catch (err) { console.error('court_bridge: kept board unsubscribe failed:', err); }
     }
+    if (_keptBoards.size === 0 && _keptBoardBeat !== null) {
+        clearInterval(_keptBoardBeat);
+        _keptBoardBeat = null;
+    }
+}
+
+// keptBoardBeatMs: how often every kept board is sent again while the console
+// still holds it. A display lets a board go once it has heard none for
+// freshnessMs (the console is gone), and an operator who stops tapping while
+// the link is down sends nothing new, so the console says it is still here
+// twice inside that window. One timer for all kept boards, running only while
+// one is kept.
+export const keptBoardBeatMs = freshnessMs / 2;
+let _keptBoardBeat = null;
+
+function beatKeptBoards() {
+    for (const key of [..._keptBoards.keys()]) republishKeptBoard(key);
 }
 
 // republishKeptBoard rebuilds one kept board and publishes it, then keeps or
@@ -914,6 +934,7 @@ export function keepBoardOverlay(compId, matchId, build) {
     }
     const entry = { compId: compId || '', matchId, build, off: null };
     _keptBoards.set(key, entry);
+    if (_keptBoardBeat === null) _keptBoardBeat = setInterval(beatKeptBoards, keptBoardBeatMs);
     const api = (typeof window !== 'undefined' && window.API) || {};
     if (typeof api.subscribePendingTaps === 'function') {
         const off = api.subscribePendingTaps(compId, matchId, () => republishKeptBoard(key));

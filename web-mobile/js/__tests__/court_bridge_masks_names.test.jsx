@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { maskSnapshotForBridge, maskPatchForBridge, boardOverlayResult, openBridge, setSnapshotProvider, _resetModuleStateForTests } from '../court_bridge.jsx';
+import { maskSnapshotForBridge, maskPatchForBridge, boardOverlayResult, openBridge, setSnapshotProvider, setCourtAnswerer, _resetModuleStateForTests } from '../court_bridge.jsx';
 
 const player = (id, name, number) => ({ id, name, number, displayName: name.toUpperCase(), dojo: 'Dojo' });
 
@@ -156,6 +156,8 @@ describe('maskSnapshotForBridge, team competitions', () => {
 });
 
 describe('boardOverlayResult', () => {
+    afterEach(() => _resetModuleStateForTests());
+
     it('names the sides by id only', () => {
         const r = boardOverlayResult({ id: 'M1', court: 'A', sideA: { id: 'p1', name: 'Tanaka Kenji' }, sideB: { id: 'p2', name: 'Suzuki Ayumi' }, status: 'running' });
         expect(r.sideAId).toBe('p1');
@@ -164,11 +166,20 @@ describe('boardOverlayResult', () => {
         expect(JSON.stringify(r)).not.toContain('Suzuki');
     });
 
-    it('marks a board with unsent taps, and says nothing of it otherwise (bc-dfol)', () => {
+    it('marks a board with unsent taps when this tab answers for its court, and says nothing of it otherwise (bc-dfol)', () => {
+        setCourtAnswerer((court) => court === 'A');
         const m = { id: 'M1', court: 'A', status: 'running' };
         expect(boardOverlayResult(m, { unsent: true }).unsent).toBe(true);
         expect('unsent' in boardOverlayResult(m)).toBe(false);
         expect('unsent' in boardOverlayResult(m, { unsent: false })).toBe(false);
+    });
+
+    it('admin-editor-unsent-flicker: does not mark a board unsent when this tab does not answer for its court', () => {
+        const m = { id: 'M1', court: 'A', status: 'running' };
+        setCourtAnswerer(null);
+        expect('unsent' in boardOverlayResult(m, { unsent: true })).toBe(false);
+        setCourtAnswerer((court) => court === 'B');
+        expect('unsent' in boardOverlayResult(m, { unsent: true })).toBe(false);
     });
 });
 

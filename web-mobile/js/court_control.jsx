@@ -564,6 +564,7 @@ export function mountCourtControl(court, getPassword, onChange) {
         r.mounts = Math.max(0, r.mounts - 1);
         if (r.mounts > 0) return;
         _stopCourt(c);
+        keepDeclinedBoards();
         r.releaseTimer = setTimeout(() => {
             r.releaseTimer = null;
             if (r.mounts === 0) _release(c);

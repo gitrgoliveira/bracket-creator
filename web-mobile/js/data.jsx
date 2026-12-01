@@ -76,24 +76,27 @@ function mergeMatchPatch(existing, patch, { board = false, now } = {}) {
   // clears a match still following the console; a display that already moved on
   // (sent back, finished, or a newer server copy) keeps what it holds.
   if (board && patch && patch.status === undefined && patch.unsent !== true) return existing;
-  // bc-evts S5: a RUNNING push older by the server's scoreVersion than the
-  // running match held (two pushes answered out of order) changes nothing.
-  if (existing && patch && existing.status === "running" && patch.status === "running"
-      && olderByScoreVersion(patch, existing) === true) return existing;
   // bc-dfol (decision ship-disp-1 D2 (c)): while the held match follows the
   // console's unsent taps, a non-board RUNNING push (e.g. earlier taps answered
   // at v+1 while another tap is still unsent) must not wipe the unsent taps or
   // clear the marks; it only advances consoleBase to the newer server copy and
-  // takes the higher scoreVersion.
+  // takes the higher scoreVersion. Weigh the push against consoleBase, not the
+  // board's higher version, so a push newer than consoleBase still advances it.
   if (!board && existing && patch && existing.followsConsole === true
       && existing.status === "running" && patch.status === "running") {
-    const base = withoutConsoleMarks(mergeMatchFields(existing.consoleBase || withoutConsoleMarks(existing), patch));
+    const baseSource = existing.consoleBase || withoutConsoleMarks(existing);
+    if (olderByScoreVersion(patch, baseSource) === true) return existing;
+    const base = withoutConsoleMarks(mergeMatchFields(baseSource, patch));
     const next = { ...existing, consoleBase: base };
     if ((Number(patch.scoreVersion) || 0) > (Number(existing.scoreVersion) || 0)) {
       next.scoreVersion = patch.scoreVersion;
     }
     return next;
   }
+  // bc-evts S5: a RUNNING push older by the server's scoreVersion than the
+  // running match held (two pushes answered out of order) changes nothing.
+  if (existing && patch && existing.status === "running" && patch.status === "running"
+      && olderByScoreVersion(patch, existing) === true) return existing;
   return withoutConsoleMarks(mergeMatchFields(existing, patch));
 }
 
@@ -118,6 +121,15 @@ function mergeMatchFields(existing, patch) {
 function mergeConsoleBoard(existing, patch, now) {
   const merged = mergeMatchFields(existing, patch);
   if (patch.unsent !== true) {
+    // A status-less clearing board (republishKeptBoard sends status: undefined
+    // when taps were turned away after a send back or offline start): if the
+    // server copy held before the board was not running and the board carries no
+    // newer server version, restore consoleBase rather than keeping running.
+    if (patch.status === undefined && existing.consoleBase
+        && existing.consoleBase.status !== "running"
+        && !((Number(patch.scoreVersion) || 0) > (Number(existing.consoleBase.scoreVersion) || 0))) {
+      return releaseToBase(existing);
+    }
     // The console's taps were answered: its copy is the server's word now. A
     // board naming only the match (the release, releaseKeptBoard) asserts no
     // copy, so the version the display holds stays for the guards that weigh it.
@@ -153,11 +165,17 @@ function withoutConsoleMarks(m) {
 // court_bridge.jsx, so the taps leave at the moment the dot turns red). Boards
 // keep coming while the court console page that runs the shiaijo is open and
 // its outbox holds the taps; an expired mark means the console is gone (P7,
-// decision ship-disp-1 D2 (c)). The ONE expiry test: heldFromConsole and the
-// release ask it.
-function consoleBoardExpired(match, now, keepMs) {
-  return !!match && match.followsConsole === true
-    && now - (Number(match.followsConsoleAt) || 0) > keepMs;
+// decision ship-disp-1 D2 (c)). When `askedAt` is passed (the display's tick),
+// expiry also requires an ask made after `followsConsoleAt` on an earlier tick
+// to have gone unanswered, so a timer-throttled display never releases before
+// the console has a chance to answer. The ONE expiry test: heldFromConsole and
+// the release ask it.
+function consoleBoardExpired(match, now, keepMs, askedAt) {
+  if (!match || match.followsConsole !== true) return false;
+  const at = Number(match.followsConsoleAt) || 0;
+  if (now - at <= keepMs) return false;
+  if (askedAt !== undefined) return askedAt !== null && askedAt > at && now > askedAt;
+  return true;
 }
 
 // heldFromConsole: whether a display keeps the match it holds over the copy a
@@ -172,11 +190,17 @@ function heldFromConsole(held, fetched, now, keepMs) {
   return !((Number(fetched.scoreVersion) || 0) > (Number(held.scoreVersion) || 0));
 }
 
+// releaseToBase: restore a followed match back to the server copy held before
+// the console's first board, unmarked.
+function releaseToBase(match) {
+  return withoutConsoleMarks(match.consoleBase || match);
+}
+
 // releaseConsoleBoard: an expired match put back to the server copy held
 // before the console's first board, unmarked; any other match as it is.
-function releaseConsoleBoard(match, now, keepMs) {
-  if (!consoleBoardExpired(match, now, keepMs)) return match;
-  return withoutConsoleMarks(match.consoleBase || match);
+function releaseConsoleBoard(match, now, keepMs, askedAt) {
+  if (!consoleBoardExpired(match, now, keepMs, askedAt)) return match;
+  return releaseToBase(match);
 }
 
 // olderByScoreVersion: whether copy `a` is older than copy `b` by the server's

@@ -1213,19 +1213,25 @@ function App() {
     // is intentionally left OUT of this effect's deps so re-opening the bridge
     // does not drop in-flight snapshot replies.
     // The same tick releases a match whose console board stopped coming for
-    // freshnessMs (the court console is gone: the dot turns red at the same
-    // moment) back to its consoleBase, and asks the server for the match.
+    // freshnessMs after an earlier tick's ask went unanswered (the court
+    // console is gone: the dot turns red at the same moment) back to its
+    // consoleBase, and asks the server for the match.
+    let lastTickAskAt = null;
     const ticker = setInterval(() => {
       refreshLinkState(sseConnectedRef.current);
-      // Asked whether the link is up or not: the console's answer also sends
-      // its kept boards again, which keeps their followsConsoleAt fresh.
-      askAlive();
       const now = Date.now();
+      const prevAskAt = lastTickAskAt;
       const held = tournamentRef.current;
-      if (held && releaseConsoleBoards(held, now, freshnessMs) !== held) {
-        setTournament(prev => releaseConsoleBoards(prev, now, freshnessMs));
+      if (held && releaseConsoleBoards(held, now, freshnessMs, prevAskAt) !== held) {
+        setTournament(prev => releaseConsoleBoards(prev, now, freshnessMs, prevAskAt));
         askListRefetch();
       }
+      // Asked whether the link is up or not: the console's answer also sends
+      // its kept boards again, which keeps their followsConsoleAt fresh.
+      // Recorded after the expiry check so a throttled tick cannot drop a live
+      // console's board before this ask is answered.
+      askAlive();
+      lastTickAskAt = now;
     }, 5000);
 
     return () => {
@@ -1557,13 +1563,13 @@ function App() {
     // fetch: nothing retried that load, so the page stayed behind until the
     // next event, and a score sheet still showed a representative bout
     // another device had removed. Coming back online counts as lost: the
-    // stream can outlive the outage, so it is reopened, and its reopen does
-    // the one load. The load is jittered: the wifi returning reconnects every
-    // device in the venue at once.
+    // stream can outlive the outage, so api_client_events.jsx, which owns
+    // reopening it on `online`, reopens it, and its reopen does the one load.
+    // The load is jittered: the wifi returning reconnects every device in the
+    // venue at once.
     let streamLost = false;
     const onOnline = () => {
         streamLost = true;
-        window.API.reconnectEvents();
     };
     window.addEventListener('online', onOnline);
 

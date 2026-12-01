@@ -374,7 +374,6 @@ describe('a link known to be back reconnects at once (FR12)', () => {
         subscribe(() => {});
         FakeEventSource.instances[0].simulateOpen();
         deadline.noteRequestAnswered(100);
-        window.dispatchEvent(new Event('online'));
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeEventSource.instances).toHaveLength(1);
         expect(FakeEventSource.instances[0].closed).toBe(false);
@@ -444,21 +443,30 @@ describe('a link known to be back reconnects at once (FR12)', () => {
         expect(FakeEventSource.instances[1].closed).toBe(false);
     });
 
-    it('`online` right after _reconnectEvents in the same tick does not open a duplicate ticket request', async () => {
-        ev.setAudienceAndReconnect('admin', 'pw');
-        subscribe(() => {});
-        expect(ticketCalls).toHaveLength(1);
-        ticketCalls[0].answer('t1');
-        await vi.advanceTimersByTimeAsync(0);
-        FakeEventSource.instances[0].simulateError();
-        ev._reconnectEvents();
-        window.dispatchEvent(new Event('online'));
-        expect(ticketCalls).toHaveLength(2);
-        expect(ticketCalls[1].signal.aborted).toBe(false);
-        await vi.advanceTimersByTimeAsync(0);
-        window.dispatchEvent(new Event('online'));
-        expect(ticketCalls).toHaveLength(3);
-        expect(ticketCalls[1].signal.aborted).toBe(true);
+    it('sse-online-duplicate-reconnect-ticket: one `online` event sends exactly one ticket request, whatever listeners sit beside it', async () => {
+        for (const otherListenerFirst of [true, false]) {
+            FakeEventSource.reset();
+            ticketCalls = [];
+            ev.setAudienceAndReconnect('admin', 'pw');
+            const other = () => {};
+            if (otherListenerFirst) window.addEventListener('online', other);
+            const unsub = subscribe(() => {});
+            if (!otherListenerFirst) window.addEventListener('online', other);
+            try {
+                expect(ticketCalls).toHaveLength(1);
+                ticketCalls[0].answer('t1');
+                await vi.advanceTimersByTimeAsync(0);
+                // The stream outlived the outage and still reads open: it is
+                // reopened once, with one new ticket request.
+                FakeEventSource.instances[0].simulateOpen();
+                window.dispatchEvent(new Event('online'));
+                expect(ticketCalls).toHaveLength(2);
+                expect(ticketCalls[1].signal.aborted).toBe(false);
+            } finally {
+                window.removeEventListener('online', other);
+                unsub();
+            }
+        }
     });
 
     it('a ticket request answered 503 waits out the backoff, while a later answered request links back at once', async () => {

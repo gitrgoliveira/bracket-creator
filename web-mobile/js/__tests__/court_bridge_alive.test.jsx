@@ -204,34 +204,34 @@ describe('keep-alive by ask and answer (bc-dkal)', () => {
             expect(mod._keptBoardCountForTests()).toBe(1);
         });
 
-        it('are neither rebuilt nor dropped while the answerer says no, by an ask or a pending-tap change, and resume when it says yes', () => {
+        it('are dropped and unsubscribed when the answerer stops answering for the court, and stay gone if a console mounts again', () => {
             let accept = true;
             mod.setCourtAnswerer((court) => accept && court === 'A');
             let built = { match: running(), unsent: true };
             const build = vi.fn(() => built);
             mod.keepBoardOverlay('c1', 'Pool A-1', build);
             build.mockClear();
+            expect(pendingListeners.size).toBe(1);
             MockBroadcastChannel.sent = [];
             // Control is lost after the board was kept.
             accept = false;
 
             MockBroadcastChannel.injectFrom(ask('A'));
-            pendingChanged();
-            built = { match: running({ scoreVersion: 4 }), unsent: false };
-            pendingChanged();
             expect(MockBroadcastChannel.sent).toEqual([]);
             expect(build).not.toHaveBeenCalled();
-            expect(mod._keptBoardCountForTests()).toBe(1);
+            expect(mod._keptBoardCountForTests()).toBe(0);
+            expect(pendingListeners.size).toBe(0);
 
-            // Control taken back (or the console opened again in this tab).
-            accept = true;
-            built = { match: running(), unsent: true };
+            // A later pending-tap change or a new console answering for A does not rebuild the dropped closure.
+            built = { match: running({ scoreVersion: 4 }), unsent: true };
             pendingChanged();
-            expect(patches()).toEqual([expect.objectContaining({ unsent: true })]);
+            accept = true;
+            mod.setCourtAnswerer((court) => accept && court === 'A');
             MockBroadcastChannel.sent = [];
             MockBroadcastChannel.injectFrom(ask('A'));
-            expect(MockBroadcastChannel.sent.map((m) => m.type)).toEqual(['alive', 'patch']);
-            expect(mod._keptBoardCountForTests()).toBe(1);
+            expect(MockBroadcastChannel.sent.map((m) => m.type)).toEqual(['alive']);
+            expect(build).not.toHaveBeenCalled();
+            expect(mod._keptBoardCountForTests()).toBe(0);
         });
 
         it('send nothing on a timer of their own: only an ask or a pending-tap change sends one', () => {

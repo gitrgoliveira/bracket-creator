@@ -147,12 +147,6 @@ let _linkBackUsed = false;
 // sent at or before this time (including the failed ticket request itself)
 // is not newer evidence than the failure, so _linkBack ignores it.
 let _connectFailedAt = 0;
-// Set while _reconnectEvents has already started a fresh connect in this
-// event turn, so _onOnline does not abandon the attempt app.jsx's own
-// `online` listener just began.
-let _reconnectedThisTurn = false;
-/** @type {ReturnType<typeof setTimeout>|null} */
-let _reconnectedThisTurnTimer = null;
 // The answered-request signal is listened to from the first subscribe on (the
 // module stays declaration-only at load); the `online` event while anyone is
 // subscribed.
@@ -294,11 +288,14 @@ function _connectFailed(timedOut = false) {
 // link works again: the browser's `online` event (until the last unsubscribe,
 // _stopListeningForOnline), and any request the page made being answered
 // (request_deadline.jsx onRequestAnswered, from the first subscribe on).
+// This module is the sole owner of `online` SSE reconnects (the page does not
+// listen for it to reconnect, so listener order cannot start two): a stream
+// that still reads open is reopened, since it can outlive the outage as a
+// half-open connection; one that is closed or opening is linked back, which
+// abandons the attempt begun during the outage.
 function _onOnline() {
-    // app.jsx's `online` listener runs first and calls _reconnectEvents; do
-    // not abandon the fresh attempt it just started in this same turn.
-    if (_reconnectedThisTurn) return;
-    _linkBack(null);
+    if (_sharedSource && _sharedSource.readyState === EventSource.OPEN) _reconnectEvents();
+    else _linkBack(null);
 }
 
 function _stopListeningForOnline() {
@@ -541,11 +538,6 @@ export function _subscribeToEvents(callback, onStatus) {
             _clearOpenLimit();
             _linkBackUsed = false;
             _connectFailedAt = 0;
-            if (_reconnectedThisTurnTimer !== null) {
-                clearTimeout(_reconnectedThisTurnTimer);
-                _reconnectedThisTurnTimer = null;
-            }
-            _reconnectedThisTurn = false;
             _stopListeningForOnline();
             // A ticket still being asked for opens nothing now.
             _cancelTicket();
@@ -566,12 +558,6 @@ export function _subscribeToEvents(callback, onStatus) {
 // modules loaded as window globals can reach it without an ES import.
 // -------------------------------------------------------------------------
 export function _reconnectEvents() {
-    _reconnectedThisTurn = true;
-    if (_reconnectedThisTurnTimer !== null) clearTimeout(_reconnectedThisTurnTimer);
-    _reconnectedThisTurnTimer = setTimeout(() => {
-        _reconnectedThisTurn = false;
-        _reconnectedThisTurnTimer = null;
-    }, 0);
     if (_sharedSource) {
         _sharedSource.close();
         _sharedSource = null;

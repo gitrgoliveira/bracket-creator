@@ -47,7 +47,8 @@
 // returns a no-op handle. Behavior degrades to today's SSE-only flow with
 // no regression.
 
-import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp, keepConsoleBoards as _keepConsoleBoards } from './patch.jsx';
+import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp, keepConsoleBoards as _keepConsoleBoards, resolveCompId } from './patch.jsx';
+export { resolveCompId };
 import { competitionHidesNames, isTeamCompetition, tournamentShowsEveryName } from './competition_shape.jsx';
 import { drawHiddenFromPublic, withoutHiddenDrafts } from './draw_visibility.jsx';
 import { squadMemberLabel } from './squad_member_label.jsx';
@@ -89,19 +90,6 @@ export function deriveLinkState({ sseConnected, lastBroadcastAt, now, freshnessM
     if (sseConnected) return 'connected';
     if (lastBroadcastAt !== null && (now - lastBroadcastAt) < fm) return 'local';
     return 'stale';
-}
-
-// -----------------------------------------------------------------------
-// resolveCompId: read a competition's id regardless of shape.
-//
-// competitions[] entries carry their id at different depths depending on the
-// source: top-level `id` for the viewer aggregate, nested under `config` for
-// the detail endpoint (and a legacy capital-`Id` arm is tolerated). Returns ''
-// for a null/primitive entry or one with no id, so callers can `if (!id)`-skip.
-// -----------------------------------------------------------------------
-export function resolveCompId(c) {
-    if (!c || typeof c !== 'object') return '';
-    return c.id || (c.config && (c.config.id || c.config.Id)) || '';
 }
 
 // -----------------------------------------------------------------------
@@ -256,7 +244,7 @@ export function mergeSnapshotIntoTree(prev, incomingComps, { connected, now = Da
         }
     }
     const next = { ...prev, competitions: merged };
-    return _keepConsoleBoards(prev, next, now, keepMs, resolveCompId);
+    return _keepConsoleBoards(prev, next, now, keepMs);
 }
 
 // -----------------------------------------------------------------------
@@ -649,6 +637,7 @@ let _courtAnswerer = null;
 
 export function setCourtAnswerer(fn) {
     _courtAnswerer = typeof fn === 'function' ? fn : null;
+    dropUnansweredKeptBoards();
     keepDeclinedBoards();
 }
 
@@ -732,6 +721,10 @@ export function openBridge() {
             if (answersCourt(court)) {
                 bridge.publish('alive', court, '', null);
                 republishKeptBoardsOf(court);
+            } else {
+                for (const [key, entry] of [..._keptBoards]) {
+                    if (entry.court === court) dropKeptBoard(key);
+                }
             }
             return;
         }
@@ -861,9 +854,12 @@ const OVERLAY_FIELDS = ['status', 'ipponsA', 'ipponsB', 'hansokuA', 'hansokuB', 
 // boardOverlayResult: the match_updated `result` a board publishes, or null
 // for a match no display can place (no id or no court). `unsent` (bc-dfol):
 // the board carries taps of this device the server has not answered yet, so a
-// display of the court keeps it over a server copy no newer than it. It is
-// stated only when true, belongs to the court channel alone (never in
-// OVERLAY_FIELDS, never sent to the server) and passes the name mask as it is.
+// display of the court keeps it over a server copy no newer than it. Stated
+// only when true AND this tab answers for the court (answersCourt: the court
+// console), because an admin view never keeps the board or answers alive-req,
+// and marking it there would make the display follow and flicker on release.
+// Belongs to the court channel alone (never in OVERLAY_FIELDS, never sent to
+// the server) and passes the name mask as it is.
 export function boardOverlayResult(match, { unsent = false } = {}) {
     if (!match || match.id == null || !match.court) return null;
     const result = { id: match.id };
@@ -874,7 +870,7 @@ export function boardOverlayResult(match, { unsent = false } = {}) {
     }
     // No overtime is said, not left out, so a period taken back clears it.
     result.encho = match.encho && match.encho.periodCount > 0 ? { periodCount: match.encho.periodCount } : null;
-    if (unsent) result.unsent = true;
+    if (unsent && answersCourt(match.court)) result.unsent = true;
     return result;
 }
 
@@ -939,10 +935,10 @@ export function boardLowersVersion(tournament, msg) {
 // longer running. So the display changes only when the server answers a tap.
 // Both rebuilds run only while this tab answers for the court (answersCourt:
 // its court console is mounted and runs the shiaijo). Closing the tab, leaving
-// the console or losing control stops them, so the display, which hears no
-// board for freshnessMs, releases the taps as its dot turns red; the entries
-// are left in place meanwhile, and a console that comes back in this tab
-// resumes them. No timer runs on the console: the display's ask is the beat.
+// the console or losing control drops the kept entries and releases their tap
+// listeners, so the display, which hears no board for freshnessMs, releases the
+// taps as its dot turns red. No timer runs on the console: the display's ask is
+// the beat.
 // -----------------------------------------------------------------------
 const _keptBoards = new Map();
 
@@ -962,6 +958,16 @@ function dropKeptBoard(key) {
     _keptBoards.delete(key);
     if (typeof entry.off === 'function') {
         try { entry.off(); } catch (err) { console.error('court_bridge: kept board unsubscribe failed:', err); }
+    }
+}
+
+// dropUnansweredKeptBoards drops kept entries whose court is no longer answered
+// by this tab (console unmounted or lost control), releasing their tap
+// listeners. Entries in _declinedKeeps (kept before the console registered) are
+// left untouched so they survive until the console answers.
+function dropUnansweredKeptBoards() {
+    for (const [key, entry] of [..._keptBoards]) {
+        if (!answersCourt(entry.court)) dropKeptBoard(key);
     }
 }
 
@@ -989,9 +995,12 @@ function releaseKeptBoard(entry) {
 function republishKeptBoard(key) {
     const entry = _keptBoards.get(key);
     if (!entry) return;
-    // Only while this tab's court console runs the shiaijo (above); the entry
-    // waits, unchanged, for a console that comes back.
-    if (!answersCourt(entry.court)) return;
+    // Drop the entry and its tap listener once this tab no longer runs the
+    // shiaijo so stale closures never linger for the life of the tab.
+    if (!answersCourt(entry.court)) {
+        dropKeptBoard(key);
+        return;
+    }
     let built;
     try {
         built = entry.build();
@@ -1038,6 +1047,7 @@ export function keepBoardOverlay(compId, matchId, build) {
     if (held) {
         held.build = build;
         learnKeptCourt(held);
+        if (!held.court || !answersCourt(held.court)) dropKeptBoard(key);
         return;
     }
     const entry = { compId: compId || '', matchId, build, off: null, court: '' };
@@ -1082,6 +1092,7 @@ function storeKeptBoard(key, entry) {
 // match may have moved meanwhile, and each kept board is rebuilt and published
 // at once: its taps may have settled while it waited, and then it drops.
 export function keepDeclinedBoards() {
+    dropUnansweredKeptBoards();
     for (const [key, entry] of [..._declinedKeeps]) {
         learnKeptCourt(entry);
         if (!entry.court || !answersCourt(entry.court)) continue;

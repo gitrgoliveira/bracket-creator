@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { releaseConsoleBoards } from '../patch.jsx';
 import {
     deriveLinkState,
     applyPatchToTree,
@@ -522,6 +523,32 @@ describe('mergeSnapshotIntoTree', () => {
         const finished = mergeSnapshotIntoTree(prev, finishedSnap, { connected: false, now: 2000, keepMs: freshnessMs });
         expect(finished.competitions[0].poolMatches[0]).toBe(finishedSnap[0].poolMatches[0]);
     });
+
+    it('patch-jsx-keepconsoleboards-self-base: an unreplaced competition keeps its followed match\'s original consoleBase across offline snapshot merges', () => {
+        const serverBase = { id: 'p2', status: 'running', ipponsA: [], scoreVersion: 3 };
+        const followed = {
+            ...serverBase,
+            ipponsA: ['M'],
+            followsConsole: true,
+            followsConsoleAt: 1000,
+            consoleBase: serverBase,
+        };
+        const prev = {
+            name: 'T',
+            competitions: [
+                { id: 'c1', poolMatches: [{ id: 'p1', status: 'scheduled' }], bracket: { rounds: [] } },
+                { id: 'c2', poolMatches: [followed], bracket: { rounds: [] } },
+            ],
+        };
+        // Snapshot only includes c1; c2 stays the same object in merged tree.
+        const snap = [{ id: 'c1', poolMatches: [{ id: 'p1', status: 'running' }], bracket: { rounds: [] } }];
+        const out = mergeSnapshotIntoTree(prev, snap, { connected: false, now: 2000, keepMs: freshnessMs });
+        const c2Match = out.competitions[1].poolMatches[0];
+        expect(c2Match.consoleBase).toBe(serverBase);
+        expect(c2Match.consoleBase.followsConsole).toBeUndefined();
+        const released = releaseConsoleBoards(out, 1001 + freshnessMs, freshnessMs);
+        expect(released.competitions[1].poolMatches[0]).toEqual(serverBase);
+    });
 });
 
 // -------------------------------------------------------------------------
@@ -1022,6 +1049,23 @@ describe('kept boards', () => {
         expect(MockBroadcastChannel._lastSent.payload.board).toBe(true);
     });
 
+    it('admin-editor-unsent-flicker: publishBoardOverlay omits unsent when this tab does not answer for the court', () => {
+        mod.setCourtAnswerer(null);
+        mod.publishBoardOverlay(running({ ipponsA: ['M'] }), { unsent: true });
+        expect('unsent' in sent()).toBe(false);
+        expect(sent().ipponsA).toEqual(['M']);
+
+        mod.setCourtAnswerer((court) => court === 'B');
+        MockBroadcastChannel._lastSent = null;
+        mod.publishBoardOverlay(running({ ipponsA: ['M'] }), { unsent: true });
+        expect('unsent' in sent()).toBe(false);
+
+        mod.setCourtAnswerer((court) => court === 'A');
+        MockBroadcastChannel._lastSent = null;
+        mod.publishBoardOverlay(running({ ipponsA: ['M'] }), { unsent: true });
+        expect(sent().unsent).toBe(true);
+    });
+
     it('rebuilds and publishes a board whose taps are still pending after the editor has gone', () => {
         const m = running();
         outbox.setPending([tap('t1', 1)]);
@@ -1266,19 +1310,44 @@ describe('kept boards', () => {
         }
     });
 
-    it('rebuilds nothing while this tab does not run the shiaijo, and resumes when it does again (bc-dkal)', () => {
+    it('kept-boards-never-dropped: drops kept entries and releases their listeners when the tab stops answering for the court', () => {
         outbox.setPending([tap('t1', 1)]);
         editorPublishes(running());
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        expect(outbox.listeners.size).toBe(1);
+
+        // Console unmounts or loses control: entry is dropped and its listener released.
         mod.setCourtAnswerer(() => false);
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+
         MockBroadcastChannel._lastSent = null;
         askAlive();
         outbox.setPending([tap('t1', 1), tap('t2', 2)]);
         expect(MockBroadcastChannel._lastSent).toBeNull();
-        // The entry waits, unchanged, for the console to come back.
-        expect(mod._keptBoardCountForTests()).toBe(1);
+
+        // A console mounting later does not inherit the dropped stale closure.
         mod.setCourtAnswerer((court) => court === 'A');
+        MockBroadcastChannel._lastSent = null;
         askAlive();
-        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M', 'M'] });
+        expect(MockBroadcastChannel._lastSent.type).toBe('alive');
+        expect(mod._keptBoardCountForTests()).toBe(0);
+    });
+
+    it('kept-boards-never-dropped: an entry kept before the console registers survives until the console answers', () => {
+        mod.setCourtAnswerer(null);
+        mod.keepBoardOverlay('c1', 'Pool A-1', () => ({ match: running({ ipponsA: ['M'] }), unsent: true }));
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        expect(outbox.listeners.size).toBe(0);
+        // keepDeclinedBoards before registration leaves it waiting.
+        mod.keepDeclinedBoards();
+        expect(mod._keptBoardCountForTests()).toBe(0);
+        // Once the console registers for court A, it is kept and published.
+        MockBroadcastChannel._lastSent = null;
+        mod.setCourtAnswerer((court) => court === 'A');
+        expect(mod._keptBoardCountForTests()).toBe(1);
+        expect(outbox.listeners.size).toBe(1);
+        expect(sent()).toMatchObject({ unsent: true, ipponsA: ['M'] });
     });
 
     it('an editor that keeps its board before the court console registers has it kept when the console does, and sent at once', () => {

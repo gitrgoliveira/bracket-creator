@@ -187,6 +187,60 @@ describe('a court console board with unsent taps (bc-dfol)', () => {
         expect('consoleBase' in out).toBe(false);
     });
 
+    it('data-jsx-statusless-clear-keeps-running: a statusless clearing board restores a scheduled consoleBase and renumbers the queue', () => {
+        const schedV4 = { id: 'm1', court: 'A', scheduledAt: '09:00', status: 'scheduled', queuePosition: 1, ipponsA: ['K'], scoreVersion: 4 };
+        const following = mergeMatchPatch(schedV4, board({ scoreVersion: 4, ipponsA: ['K', 'M'] }), { board: true, now: 1000 });
+        expect(following.status).toBe('running');
+        expect(following.followsConsole).toBe(true);
+
+        // Status-less clearing board at same version (taps refused after send back).
+        const cleared = mergeMatchPatch(following, { id: 'm1', status: undefined, ipponsA: ['K'], scoreVersion: 4 }, { board: true, now: 2000 });
+        expect(cleared).toEqual(schedV4);
+        expect('followsConsole' in cleared).toBe(false);
+
+        // Also holds when the scheduled server copy carried no scoreVersion (offline start).
+        const schedUnversioned = { id: 'm1', court: 'A', scheduledAt: '09:00', status: 'scheduled', queuePosition: 1, ipponsA: [] };
+        const followingUnversioned = mergeMatchPatch(schedUnversioned, board({ scoreVersion: undefined, ipponsA: ['M'] }), { board: true, now: 1000 });
+        const clearedUnversioned = mergeMatchPatch(followingUnversioned, { id: 'm1', status: undefined, ipponsA: [] }, { board: true, now: 2000 });
+        expect(clearedUnversioned).toEqual(schedUnversioned);
+
+        // Through applyPatch, clearing back to scheduled renumbers siblings on the court.
+        const m2 = { id: 'm2', court: 'A', scheduledAt: '09:10', status: 'scheduled', queuePosition: 1 };
+        const patched = applyPatch({ id: 'c1', poolMatches: [following, m2], bracket: { rounds: [] } }, {
+            type: 'match_updated',
+            board: true,
+            data: { result: { id: 'm1', status: undefined, ipponsA: ['K'], scoreVersion: 4 } },
+        });
+        expect(patched.poolMatches[0]).toMatchObject({ id: 'm1', status: 'scheduled', queuePosition: 1 });
+        expect(patched.poolMatches[1]).toMatchObject({ id: 'm2', status: 'scheduled', queuePosition: 2 });
+    });
+
+    it('consolebase-older-push-dropped: a running push newer than consoleBase advances consoleBase even when older than the board', () => {
+        const baseV2 = run({ scoreVersion: 2, ipponsA: [] });
+        const followingV5 = mergeMatchPatch(baseV2, board({ scoreVersion: 5, ipponsA: ['M', 'K'] }), { board: true, now: 1000 });
+        expect(followingV5.scoreVersion).toBe(5);
+        expect(followingV5.consoleBase).toEqual(baseV2);
+
+        // Server push v3 is newer than consoleBase (v2) though older than board (v5).
+        const afterV3 = mergeMatchPatch(followingV5, run({ scoreVersion: 3, ipponsA: ['M'] }));
+        expect(afterV3.ipponsA).toEqual(['M', 'K']);
+        expect(afterV3.scoreVersion).toBe(5);
+        expect(afterV3.followsConsole).toBe(true);
+        expect(afterV3.consoleBase).toMatchObject({ scoreVersion: 3, ipponsA: ['M'] });
+
+        // Older push v1 is dropped against consoleBase v3.
+        expect(mergeMatchPatch(afterV3, run({ scoreVersion: 1, ipponsA: [] }))).toBe(afterV3);
+
+        // Push at same version as board keeps unsent taps and updates consoleBase.
+        const afterV5 = mergeMatchPatch(afterV3, run({ scoreVersion: 5, ipponsA: ['M'] }));
+        expect(afterV5.ipponsA).toEqual(['M', 'K']);
+        expect(afterV5.followsConsole).toBe(true);
+        expect(afterV5.consoleBase).toMatchObject({ scoreVersion: 5, ipponsA: ['M'] });
+
+        // Later release restores the v3 server copy.
+        expect(releaseConsoleBoard(afterV3, 1001 + KEEP, KEEP)).toMatchObject({ scoreVersion: 3, ipponsA: ['M'] });
+    });
+
     it('over a scheduled match (started offline) an unsent running board follows the console with the scheduled copy as consoleBase', () => {
         const held = { id: 'm1', status: 'scheduled', ipponsA: [] };
         const first = mergeMatchPatch(held, board({ scoreVersion: 2 }), { board: true, now: 1 });
@@ -251,6 +305,38 @@ describe('a court display\'s refetch and release (bc-dfol)', () => {
         expect(out.competitions[0].poolMatches[1]).toBe(fetched.competitions[0].poolMatches[1]);
     });
 
+    it('keepconsoleboards-idof: pairs competitions known only by config.id', () => {
+        const held = {
+            name: 'T',
+            competitions: [{ config: { id: 'c1' }, poolMatches: [following], bracket: { rounds: [] } }],
+        };
+        const fetched = {
+            name: 'T',
+            competitions: [{ config: { id: 'c1' }, poolMatches: [run({ scoreVersion: 3, ipponsA: [], modifiedAt: 950 })], bracket: { rounds: [] } }],
+        };
+        const out = keepConsoleBoards(held, fetched, 2000, KEEP);
+        expect(out.competitions[0].poolMatches[0].ipponsA).toEqual(['M']);
+        expect(out.competitions[0].poolMatches[0].followsConsole).toBe(true);
+        expect(out.competitions[0].poolMatches[0].consoleBase).toBe(fetched.competitions[0].poolMatches[0]);
+    });
+
+    it('patch-jsx-keepconsoleboards-self-base: never makes a followed match or marked copy its own consoleBase when prev and next share it', () => {
+        const prev = tree(following);
+        // Same match object (e.g. unreplaced competition in mergeSnapshotIntoTree).
+        const sharedComp = { ...prev, competitions: [{ ...prev.competitions[0], poolMatches: [following] }] };
+        const keptShared = keepConsoleBoards(prev, sharedComp, 2000, KEEP);
+        const keptMatch = keptShared.competitions[0].poolMatches[0];
+        expect(keptMatch.consoleBase).toBe(base);
+        expect(keptMatch.consoleBase.followsConsole).toBeUndefined();
+        expect(releaseConsoleBoards(keptShared, 1001 + KEEP, KEEP).competitions[0].poolMatches[0]).toEqual(base);
+
+        // Shallow clone that still carries console marks.
+        const clonedMarked = tree({ ...following });
+        const keptCloned = keepConsoleBoards(prev, clonedMarked, 2000, KEEP);
+        expect(keptCloned.competitions[0].poolMatches[0].consoleBase).toBe(base);
+        expect(releaseConsoleBoards(keptCloned, 1001 + KEEP, KEEP).competitions[0].poolMatches[0]).toEqual(base);
+    });
+
     it('keepConsoleBoards takes a newer, a finished or an expired copy whole, and the fetch itself when nothing follows the console', () => {
         const newer = tree(run({ scoreVersion: 4, ipponsA: ['M'] }));
         expect(keepConsoleBoards(tree(following), newer, 2000, KEEP).competitions[0].poolMatches[0]).toBe(newer.competitions[0].poolMatches[0]);
@@ -299,5 +385,66 @@ describe('a court display\'s refetch and release (bc-dfol)', () => {
         const out = applyPatch(held, { ...ev, board: true });
         expect(out.poolMatches[0].ipponsA).toEqual(['M']);
         expect(out.poolMatches[0].followsConsole).toBe(true);
+    });
+
+    it('release-skips-queue-renumber: releasing an offline-started match back to scheduled renumbers the court queue', () => {
+        const m3 = { id: 'M3', court: 'A', scheduledAt: '09:00', status: 'scheduled', queuePosition: 1, ipponsA: [] };
+        const m4 = { id: 'M4', court: 'A', scheduledAt: '09:10', status: 'scheduled', queuePosition: 2, ipponsA: [] };
+        const comp = { id: 'c1', poolMatches: [m3, m4], bracket: { rounds: [] } };
+        const started = applyPatch(comp, {
+            type: 'match_updated',
+            board: true,
+            data: { result: { id: 'M3', status: 'running', ipponsA: ['M'], unsent: true } },
+        });
+        // Starting M3 shifted M4 to queuePosition 1.
+        expect(started.poolMatches[0].queuePosition).toBe(0);
+        expect(started.poolMatches[1].queuePosition).toBe(1);
+        const heldTree = {
+            name: 'T',
+            competitions: [{
+                ...started,
+                poolMatches: started.poolMatches.map((m) => (m.id === 'M3' ? { ...m, followsConsoleAt: 1000 } : m)),
+            }],
+        };
+        const released = releaseConsoleBoards(heldTree, 1001 + KEEP, KEEP);
+        expect(released.competitions[0].poolMatches[0]).toMatchObject({ id: 'M3', status: 'scheduled', queuePosition: 1 });
+        expect(released.competitions[0].poolMatches[1]).toMatchObject({ id: 'M4', status: 'scheduled', queuePosition: 2 });
+    });
+
+    it('release-skips-queue-renumber: keepConsoleBoards renumbers siblings when keeping a running board over a scheduled fetch', () => {
+        const m3 = { id: 'M3', court: 'A', scheduledAt: '09:00', status: 'scheduled', queuePosition: 1, ipponsA: [] };
+        const m4 = { id: 'M4', court: 'A', scheduledAt: '09:10', status: 'scheduled', queuePosition: 2, ipponsA: [] };
+        const heldRunning = {
+            id: 'M3', court: 'A', scheduledAt: '09:00', status: 'running', queuePosition: 0, ipponsA: ['M'],
+            followsConsole: true, followsConsoleAt: 1000, consoleBase: m3,
+        };
+        const heldTree = { name: 'T', competitions: [{ id: 'c1', poolMatches: [heldRunning, { ...m4, queuePosition: 1 }], bracket: { rounds: [] } }] };
+        const fetchedTree = { name: 'T', competitions: [{ id: 'c1', poolMatches: [m3, m4], bracket: { rounds: [] } }] };
+        const out = keepConsoleBoards(heldTree, fetchedTree, 2000, KEEP);
+        expect(out.competitions[0].poolMatches[0]).toMatchObject({ id: 'M3', status: 'running', queuePosition: 0 });
+        expect(out.competitions[0].poolMatches[1]).toMatchObject({ id: 'M4', status: 'scheduled', queuePosition: 1 });
+    });
+
+    it('release-on-throttled-tick: a throttled tick does not release until an ask made after followsConsoleAt goes unanswered', () => {
+        const m = { ...following, followsConsoleAt: 5000 };
+        const held = tree(m);
+        // No earlier ask yet (askedAt: null): even a 60 s late tick does not release.
+        expect(consoleBoardExpired(m, 65000, KEEP, null)).toBe(false);
+        expect(releaseConsoleBoards(held, 65000, KEEP, null)).toBe(held);
+
+        // Previous ask was at 5000 (the ask the console answered at 5000): one late tick at 65000 must not release.
+        expect(consoleBoardExpired(m, 65000, KEEP, 5000)).toBe(false);
+        expect(releaseConsoleBoards(held, 65000, KEEP, 5000)).toBe(held);
+
+        // An ask sent on that late tick (askedAt = 65000 > 5000) cannot expire on the same tick.
+        expect(consoleBoardExpired(m, 65000, KEEP, 65000)).toBe(false);
+
+        // If the console answered that late ask (refreshing followsConsoleAt to 65000), a further late tick still keeps it.
+        const refreshed = tree({ ...m, followsConsoleAt: 65000 });
+        expect(releaseConsoleBoards(refreshed, 125000, KEEP, 65000)).toBe(refreshed);
+
+        // If that late ask went unanswered, the next tick releases back to consoleBase.
+        expect(consoleBoardExpired(m, 70000, KEEP, 65000)).toBe(true);
+        expect(releaseConsoleBoards(held, 70000, KEEP, 65000).competitions[0].poolMatches[0]).toEqual(base);
     });
 });

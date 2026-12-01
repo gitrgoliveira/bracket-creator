@@ -742,7 +742,7 @@ export function openBridge() {
                 bridge.publish('alive', court, '', null);
                 republishKeptBoardsOf(court);
             } else {
-                for (const [key, entry] of [..._keptBoards]) {
+                for (const [key, entry] of Array.from(_keptBoards)) {
                     if (entry.court === court) dropKeptBoard(key);
                 }
             }
@@ -988,7 +988,7 @@ function dropKeptBoard(key) {
 // listeners. Entries in _declinedKeeps (kept before the console registered) are
 // left untouched so they survive until the console answers.
 function dropUnansweredKeptBoards() {
-    for (const [key, entry] of [..._keptBoards]) {
+    for (const [key, entry] of Array.from(_keptBoards)) {
         if (!answersCourt(entry.court)) dropKeptBoard(key);
     }
 }
@@ -996,7 +996,7 @@ function dropUnansweredKeptBoards() {
 // republishKeptBoardsOf rebuilds and sends again every kept board of `court`
 // (an accepted alive-req).
 function republishKeptBoardsOf(court) {
-    for (const [key, entry] of [..._keptBoards]) {
+    for (const [key, entry] of Array.from(_keptBoards)) {
         if (entry.court === court) republishKeptBoard(key);
     }
 }
@@ -1120,7 +1120,7 @@ function storeKeptBoard(key, entry) {
 // it waited, and then it drops.
 export function keepDeclinedBoards() {
     dropUnansweredKeptBoards();
-    for (const [key, entry] of [..._declinedKeeps]) {
+    for (const [key, entry] of Array.from(_declinedKeeps)) {
         const built = learnKeptCourt(entry);
         if (!entry.court || !answersCourt(entry.court)) {
             if (!built || !built.match || !built.unsent) _declinedKeeps.delete(key);

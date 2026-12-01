@@ -81,7 +81,7 @@ describe('keep-alive by ask and answer (bc-dkal)', () => {
     });
 
     const sentOf = (type) => MockBroadcastChannel.sent.filter((m) => m.type === type);
-    const pendingChanged = () => { for (const fn of [...pendingListeners]) fn(); };
+    const pendingChanged = () => { for (const fn of Array.from(pendingListeners)) fn(); };
 
     it('answers an ask for a court the answerer accepts, with the plain envelope and no payload', () => {
         mod.setCourtAnswerer((court) => court === 'A');

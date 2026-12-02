@@ -265,9 +265,10 @@ scoreboard freezes during a Wi-Fi outage:
 - **Same machine as the operator console (recommended).** Connect a TV or monitor to the
   operator's laptop or mini-PC with an **HDMI cable** and extend the desktop. Then open the
   court's display URL in a second browser window on that same machine. The operator console and the display board are then two tabs in the same browser on the same computer. The display takes no control of the shiai-jo, so it never stops the console from scoring. They share a private same-origin channel, so every score the operator records reaches the board **directly, on the machine, with no network hop**. If the venue Wi-Fi drops mid-match, that court's
-  scoreboard keeps updating from the operator's entries for as long as the court's scoring page stays
+  scoreboard keeps updating from the operator's entries for as long as the
+  [court console](../user-guide/court-operators/scoring-a-match.md) that runs the shiai-jo stays
   open on that machine, even between scores. The board shows a small amber dot while it is running on this local feed (refer to
-  [the scoreboard status dot](../user-guide/spectators/following.md#scoreboards-and-court-displays)). The board turns red within about 25 seconds if that scoring page closes or stops running that court.
+  [the scoreboard status dot](../user-guide/spectators/following.md#scoreboards-and-court-displays)). The board turns red within about 25 seconds if that court console closes or stops running that shiai-jo.
 - **Separate device (a smart-TV browser, or the display on its own mini-PC).** Simpler cabling. The board only ever updates over the network, so a Wi-Fi outage freezes it until the link returns (the board then shows a red dot).
 
 ```mermaid

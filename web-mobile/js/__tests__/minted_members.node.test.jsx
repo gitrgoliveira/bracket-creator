@@ -182,6 +182,22 @@ describe('the records, shared and refused', () => {
         expect(b.gate(pick('m-1'), ctx()).reads).toHaveLength(1);
     });
 
+    it('another tab\'s request is out for the deadline it was sent with, not the one this tab has learned since', () => {
+        const storage = memoryStorage();
+        const clock = { t: 1000 };
+        const SLOW = 60000;
+        const a = createMintedMembers({ storage, now: () => clock.t, timeoutMs: () => SLOW, tab: 'a' });
+        const b = createMintedMembers({ storage, now: () => clock.t, timeoutMs: () => T, tab: 'b' });
+        a.minted(add('m-1'));
+        a.sent(add('m-1'));
+        clock.t += T + 1000;
+        // b's own deadline is over, a's is not: the add is still out, nothing is read, nothing dropped.
+        expect(b.gate(pick('m-1'), ctx())).toMatchObject({ wait: true, until: 1000 + SLOW + 1000 });
+        expect(b.discarded(add('m-1'))).toBe('');
+        clock.t = 1000 + SLOW + 1000;
+        expect(b.gate(pick('m-1'), ctx())).toMatchObject({ wait: true, reads: [], until: 1000 + 2 * SLOW + 1000 });
+    });
+
     it('says when another tab dropped an id, and when a record it held back a write on is gone', () => {
         const storage = memoryStorage();
         const { m: a } = owner(storage, 'a');

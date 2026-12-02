@@ -205,8 +205,11 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
     const kept = (r) => ({ c: r.c, t: r.t, s: 'kept', at: now() });
     const unknown = (r, readAfter) => ({ c: r.c, t: r.t, s: 'unknown', at: now(), w: 1, ra: Math.max(Number(r.ra) || 0, readAfter) });
 
-    // A request this record says is out is over by its deadline, whoever sent it.
-    const outEndsAt = (r) => (Number(r.sa) || 0) + deadline() + OUT_SLACK_MS;
+    // A request this record says is out is over by the deadline it was sent
+    // with (`sd`), whoever sent it: this tab's learned deadline can be shorter
+    // than the sender's, and ending the request early read the add as lost.
+    const sentDeadline = (r) => Number(r.sd) || deadline();
+    const outEndsAt = (r) => (Number(r.sa) || 0) + sentDeadline(r) + OUT_SLACK_MS;
 
     // judge: what is known of `id` (its record `r`) at `t`, one reading for
     // the gate and for a read's answer:
@@ -237,7 +240,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
         }
         // An out nobody answered ended at its deadline; the add may commit up
         // to a deadline after that.
-        const readAfter = Math.max(Number(r.ra) || 0, r.s === 'out' ? outEndsAt(r) + deadline() : 0);
+        const readAfter = Math.max(Number(r.ra) || 0, r.s === 'out' ? outEndsAt(r) + sentDeadline(r) : 0);
         if (t < readAfter) return { kind: 'wait', until: readAfter };
         return { kind: 'read' };
     }
@@ -269,7 +272,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
         // no record (storage refused it then) gets one now.
         sent(d) {
             change(mintedAddId(d), (r) => (r && r.s === 'dropped'
-                ? undefined : { ...(r || fresh(d)), s: 'out', at: now(), sa: now(), tab, w: 1 }));
+                ? undefined : { ...(r || fresh(d)), s: 'out', at: now(), sa: now(), sd: deadline(), tab, w: 1 }));
         },
 
         // answered: what came of the add's request. `outcome` is 'kept' (a
@@ -314,7 +317,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
                 if (r.s === 'dropped' || r.s === 'unknown' || r.s === 'kept') return undefined;
                 if (r.s === 'out' && r.tab !== tab && now() < outEndsAt(r)) return undefined;
                 if (!r.w) { result = 'dropped'; return dropped(r); }
-                return unknown(r, r.s === 'out' ? outEndsAt(r) + deadline() : now());
+                return unknown(r, r.s === 'out' ? outEndsAt(r) + sentDeadline(r) : now());
             });
             return result;
         },

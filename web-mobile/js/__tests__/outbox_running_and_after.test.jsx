@@ -375,4 +375,18 @@ describe('lastCourtStatusMoveKey: what a court console start follows', () => {
         const moved = await API.moveMatchCourt('c1', 'm7', 'B', 'pw', { was: { court: 'A' } });
         expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(moved.key);
     });
+
+    it('a start sent again while the first still waits takes its place and never follows itself', async () => {
+        const startBody = (after) => ({ status: 'running', startOnly: true, ipponsA: [], ipponsB: [], changed: ['result'], after });
+        const first = await API.recordScore('c1', 'm2', startBody(''), 'pw', { id: 'm2', modifiedAt: 0 });
+        // Offline: the first send failed and the start still waits in the queue.
+        await flushMicrotasks();
+        // The court's newest status move is that very start, so the retry names it.
+        expect(API.lastCourtStatusMoveKey(court, 'A')).toBe(first.key);
+        const again = await API.recordScore('c1', 'm2', startBody(API.lastCourtStatusMoveKey(court, 'A')), 'pw', { id: 'm2', modifiedAt: 0 });
+        expect(again.key).toBe(first.key);
+        const entries = stored();
+        expect(entries.length).toBe(1);
+        expect(entries[0][1].after).toBeUndefined();
+    });
 });

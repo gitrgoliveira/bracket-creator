@@ -19,7 +19,7 @@ import {
     _revKey, LEGACY_QUEUE_STORAGE_KEY, _isAllowedTerminalRequest, _persistQueue, _writeQueue, _queueSet,
     _settled, _markSettled, _wasSettledHere, _dequeue, _openDequeueBatch, _closeDequeueBatch, _parseStoredQueue,
     _enqueuedAfter, QUEUE_ENTRY_SEP, _baseOf, _newEntryKey, _entryStamp, _entriesFor, _openSettlement,
-    _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _lineupKey, _kachinukiComps,
+    _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _dropAfter, _lineupKey, _kachinukiComps,
 } from './api_client_queue.jsx';
 import {
     _eventSession, BASIS_OWN_MAX, _tapSeq, _tapEntriesFor, _publishPendingTaps, _noteOwnTapSeq,
@@ -412,6 +412,10 @@ function _placeWrite(base, descriptor) {
     const target = _coalesceTarget(base, descriptor);
     if (!target) return _newEntryKey(base);
     const [key, prev] = target;
+    // It is that entry now: a start that followed the court's newest queued
+    // status move (API.lastCourtStatusMoveKey) may be asking after the very
+    // start it replaces, and an entry never follows itself (bc-sord).
+    _dropAfter(descriptor, key);
     // The write it takes the place of was made against a match at least as
     // old: the later floor stands for both.
     if (Number(prev.seenModifiedAt) > (Number(descriptor.seenModifiedAt) || 0)) {

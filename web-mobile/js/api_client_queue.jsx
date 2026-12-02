@@ -898,6 +898,15 @@ export function _addAfter(d, key) {
     d.after = keys.length === 1 ? keys[0] : keys;
 }
 
+// _dropAfter: makes the entry stop following `key`. A write that takes a queued
+// one's place (_placeWrite) is that entry now, and an entry never waits on itself.
+export function _dropAfter(d, key) {
+    if (!d || !_afterKeys(d).includes(key)) return;
+    const keys = _afterKeys(d).filter((k) => k !== key);
+    if (keys.length === 0) delete d.after;
+    else d.after = keys.length === 1 ? keys[0] : keys;
+}
+
 // _lineupKey: the queue BASE of a lineup: a match's own lineup (`matchId`), or a
 // team's Lineups-page round (round 0 is its starting lineup). The one owner of
 // the key: both lineup saves and queuedLineupSave name a lineup by it.

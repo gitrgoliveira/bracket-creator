@@ -62,10 +62,15 @@ const TAB_CHANNEL = 'bc_court_tab_v1';
 // tab id is its own (a duplicated tab).
 export const TAB_CHECK_MS = 150;
 export const COURT_HEARTBEAT_MS = 30_000;
-// A claim, a keep-alive or the first try of a take that hangs is given up so
-// none piles up or locks the bar. A take given up on is not an error: it is
-// assumed taken (_assumeTaken).
+// A claim or a keep-alive that hangs is given up so none piles up or locks
+// the bar.
 export const CLAIM_DEADLINE_MS = 12_000;
+// How long Take control (the deliberate take, after its one question) waits
+// for the server's answer. A take given up on is not an error: it counts as
+// made (_assumeTaken). Operator request: "should also have a 5s timeout". A
+// take sent again after that waits as long as the page has learned to
+// (_resendTake), never this.
+export const TAKE_DEADLINE_MS = 5_000;
 // How long a take that has no connection waits before it is sent again.
 export const TAKE_RESEND_PAUSE_MS = 5_000;
 
@@ -412,7 +417,7 @@ async function _claim(court, { take = false, takenAt = 0, deadlineMs = CLAIM_DEA
  * Take control of `court` from whoever runs it (the console's Take control,
  * after its one question). Needs a connection: offline it throws
  * TAKE_NEEDS_CONNECTION and changes nothing. Answers the new answer. A take
- * that gets no answer in time is NOT an error (q-take-control-wait, operator
+ * that gets no answer within TAKE_DEADLINE_MS is NOT an error (q-take-control-wait, operator
  * decision): the operator tapped it because the other surface is not working,
  * so this console is taken to run the shiaijo from the moment of the tap
  * (_assumeTaken), and its answer is the one assumed.
@@ -425,7 +430,7 @@ export async function takeCourtControl(court) {
     }
     const takenAt = Math.max(1, Math.floor(serverNowMs()));
     try {
-        return await _claim(c, { take: true, takenAt });
+        return await _claim(c, { take: true, takenAt, deadlineMs: TAKE_DEADLINE_MS });
     } catch (e) {
         if (e && e.timedOut) return _assumeTaken(c, takenAt);
         // Whatever else happened (a dropped connection may or may not have

@@ -89,7 +89,8 @@ export async function takeControl(page) {
     // The layer takes the bounce of the tap that opened it (useOpenedTapGuard),
     // so the answer waits out the dwell, as a deliberate second tap does.
     await layerSettled(ask);
-    question = (await ask.locator('.shiaijo-move-confirm__body').innerText()).trim();
+    // The statement alone; the line on what taking does follows it (#shiaijo-take-impact).
+    question = (await ask.locator('#shiaijo-take-body').innerText()).trim();
     await ask.getByRole('button', { name: 'Take control' }).tap();
     await expect(ask).toHaveCount(0);
   }

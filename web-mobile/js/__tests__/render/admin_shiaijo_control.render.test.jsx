@@ -5,7 +5,7 @@ import { act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setupShiaijoConsole, mountCourt, courtMatch, probe } from '../helpers/shiaijo_console.js';
 import { courtControlBar, courtControlReason, courtControlIdle, courtControlEntriesNote, courtControlLossNote, lastActivePhrase, refusedNotHeld } from '../../admin_shiaijo_control.jsx';
-import { CLAIM_DEADLINE_MS } from '../../court_control.jsx';
+import { TAKE_DEADLINE_MS } from '../../court_control.jsx';
 
 setupShiaijoConsole();
 
@@ -112,6 +112,10 @@ describe('the mark under the top bar', () => {
       expect(ask.querySelector('h3').textContent).toBe('Take control of shiaijo A?');
       expect(ask.querySelector('.shiaijo-move-confirm__body').textContent)
         .toBe('An iPad runs it (last active 2 min ago) and has Cup running. That device becomes view only; results it already saved are kept.');
+      // Then what taking does, its own line (the operator: "a warning on the impact").
+      expect(within(ask).getByTestId('take-control-impact').textContent)
+        .toBe("This device runs shiaijo A from the moment you tap. Results and points the iPad sends after that no longer count as the court's: a result recorded here replaces them. Nothing is deleted; the match's history keeps them.");
+      expect(ask.getAttribute('aria-describedby')).toBe('shiaijo-take-body shiaijo-take-impact');
       expect(ask.textContent).not.toContain('Take control?');
       expect(takes()).toHaveLength(0);
 
@@ -149,6 +153,9 @@ describe('the mark under the top bar', () => {
       await act(async () => { takeButton(c).click(); });
       expect(c.utils.getByTestId('take-control-ask').querySelector('.shiaijo-move-confirm__body').textContent)
         .toBe('Another tab on this device runs it (last active 2 min ago). That tab becomes view only; results queued on this device still count.');
+      // A take between tabs of one tablet keeps the court's standing.
+      expect(c.utils.getByTestId('take-control-impact').textContent)
+        .toBe("This tab runs shiaijo A from the moment you tap. Everything entered on this device still counts as the court's.");
     } finally { c.restore(); c.utils.unmount(); }
   });
 
@@ -164,6 +171,11 @@ describe('the mark under the top bar', () => {
       // Opened already lost (a reload): no loss note, the bar says it.
       expect(c.utils.queryByTestId('court-control-lost')).toBeNull();
       expect(queueScope(c).disabled).toBe(true);
+      // Taking it back asks, with the same warning for the device that has it now.
+      await act(async () => { takeButton(c).click(); });
+      expect(c.utils.getByTestId('take-control-impact').textContent)
+        .toBe("This device runs shiaijo A from the moment you tap. Results and points the iPad sends after that no longer count as the court's: a result recorded here replaces them. Nothing is deleted; the match's history keeps them.");
+      expect(within(c.utils.getByTestId('take-control-ask')).getByRole('button', { name: 'Take control' })).toBeTruthy();
     } finally { c.restore(); c.utils.unmount(); }
   });
 
@@ -316,6 +328,8 @@ describe('telling the operator what view only means', () => {
       await act(async () => { takeButton(c).click(); });
       expect(c.utils.getByTestId('take-control-ask').querySelector('.shiaijo-move-confirm__body').textContent)
         .toBe('A Mac closed it just now and may come back. Taking it now makes that device view only; results it already saved are kept.');
+      expect(c.utils.getByTestId('take-control-impact').textContent)
+        .toBe("This device runs shiaijo A from the moment you tap. Results and points the Mac sends after that no longer count as the court's: a result recorded here replaces them. Nothing is deleted; the match's history keeps them.");
     } finally { c.restore(); c.utils.unmount(); }
   });
 
@@ -439,6 +453,8 @@ describe('telling the operator what view only means', () => {
       // Taking it back clears the account.
       reply = () => ({ body: HOLDS });
       await act(async () => { takeButton(c).click(); });
+      expect(c.utils.getByTestId('take-control-impact').textContent)
+        .toBe("This tab runs shiaijo A from the moment you tap. Everything entered on this device still counts as the court's.");
       await act(async () => { within(c.utils.getByTestId('take-control-ask')).getByRole('button', { name: 'Take control' }).click(); });
       await settle();
       expect(barText(c)).toBe('In control This device runs shiaijo A.');
@@ -531,7 +547,7 @@ describe('a console handler checks the control when it acts', () => {
     } finally { c.restore(); c.utils.unmount(); }
   });
 
-  it('a Take control with no answer in time is taken as made: the question closes, the bar holds and says the server has not confirmed it', async () => {
+  it('a Take control with no answer in 5 s is taken as made: the question closes, the bar holds and says the server has not confirmed it', async () => {
     vi.useFakeTimers();
     let c = null;
     try {
@@ -554,7 +570,11 @@ describe('a console handler checks the control when it acts', () => {
       expect(within(ask).getByRole('button', { name: 'Cancel' }).disabled).toBe(true);
       expect(ask.textContent).toContain('Taking control…');
 
-      await act(async () => { await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS); });
+      // Still waiting a moment before the 5 s.
+      await act(async () => { await vi.advanceTimersByTimeAsync(TAKE_DEADLINE_MS - 1); });
+      expect(c.utils.queryByTestId('take-control-ask')).toBeTruthy();
+      expect(bar(c).getAttribute('data-state')).toBe('other');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
       // q-take-control-wait: not an error. The operator tapped because the
       // other surface is not working, so this console runs the shiaijo now.
       expect(c.showToast).not.toHaveBeenCalled();
@@ -580,6 +600,13 @@ describe('the words and the check', () => {
     expect(lastActivePhrase(now - 20_000, now)).toBe('last active just now');
     expect(lastActivePhrase(now - 5 * 60_000, now)).toBe('last active 5 min ago');
     expect(lastActivePhrase(now - 3 * 3_600_000, now)).toBe('last active 3 h ago');
+  });
+
+  it('the take warning names a device the app cannot recognise as "the other device"', () => {
+    const view = { state: 'other', holderDevice: 'device', holderLastActiveAt: 0, sameDevice: false, youWereDisplaced: true, tabWasDisplaced: false };
+    expect(courtControlBar(view, 'B').ask.impact)
+      .toBe("This device runs shiaijo B from the moment you tap. Results and points the other device sends after that no longer count as the court's: a result recorded here replaces them. Nothing is deleted; the match's history keeps them.");
+    expect(courtControlBar({ state: 'free-displaced', youWereDisplaced: true }, 'B').ask, 'nobody runs it: no question').toBeNull();
   });
 
   it('a take the server has not confirmed yet says so beside "In control"', () => {

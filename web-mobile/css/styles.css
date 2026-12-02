@@ -2994,6 +2994,14 @@ a:hover {
   line-height: 1.5;
   color: var(--ink-2);
 }
+/* Take control's line on what taking does: it follows the statement closely
+   and reads in the darker ink, since it is the warning. */
+.shiaijo-move-confirm__body:has(+ .shiaijo-move-confirm__impact) {
+  margin-bottom: 8px;
+}
+.shiaijo-move-confirm__impact {
+  color: var(--ink-1);
+}
 .shiaijo-move-confirm__actions {
   display: flex;
   justify-content: flex-end;

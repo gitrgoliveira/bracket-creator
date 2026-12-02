@@ -59,6 +59,10 @@ def close(*socks):
         if s is None:
             continue
         try:
+            s.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
+        try:
             s.close()
         except OSError:
             pass

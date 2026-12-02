@@ -839,6 +839,16 @@ describe('withOwnBracketAdvances; a queued knockout result keeps its advance (bc
         expect(next.status).toBe('scheduled');
     });
 
+    it('keeps the flag counts of a queued engi finish on the completed feeder row', () => {
+        const engi = { status: 'completed', kind: 'score', payload: { status: 'completed', flagsA: 3, flagsB: 2 }, landed: false };
+        const moves = { 'ko/r0-m0': engi };
+        const out = withOwnBracketAdvances(feed(), (m) => moves[`${m.compId}/${m.id}`] || null);
+        const row = out[0].bracket.rounds[0][0];
+        expect(row.status).toBe('completed');
+        expect(row).toMatchObject({ flagsA: 3, flagsB: 2 });
+        expect(out[0].bracket.rounds[1][0].sideA).toEqual({ id: 'p1', name: 'P1' });
+    });
+
     it('advances again a winner this device advanced and then also finished', () => {
         const moves = { 'ko/r0-m0': finish('P1'), 'ko/r0-m1': finish('P4'), 'ko/r1-m0': finish('P4') };
         const comps = feed();

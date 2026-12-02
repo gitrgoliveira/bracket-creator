@@ -193,7 +193,7 @@ function _findMatchInRounds(rounds, matchId) {
 // downstream highlight/scoring keys keep working. Pure + immutable: returns fresh
 // rounds and never mutates the input. The server remains authoritative; on
 // reconnect a refetch replaces this optimistic tree with the real one.
-export function propagateBracketWinnerLocal(rounds, matchId, winner) {
+export function propagateBracketWinnerLocal(rounds, matchId, winner, finishFields) {
     if (!Array.isArray(rounds) || !matchId) return rounds;
     const { R, M } = _findMatchInRounds(rounds, matchId);
     if (R < 0) return rounds; // unknown id → no-op (identity preserved)
@@ -214,6 +214,10 @@ export function propagateBracketWinnerLocal(rounds, matchId, winner) {
     next[R][M].winner = winnerSide;
     if (winnerSideId) next[R][M].winnerId = winnerSideId;
     next[R][M].status = "completed";
+    // What the finish states beside its verdict (an engi finish's counts), so the
+    // completed row shows them before the feed does (withOwnStatusMove would not
+    // lay them on once the status already matches).
+    if (finishFields) Object.assign(next[R][M], finishFields);
 
     if (R < rounds.length - 1) {
         const nm = next[R + 1][Math.floor(M / 2)];
@@ -263,7 +267,8 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
                 const m = rounds[r][i];
                 if (!m || !m.id || m.status === "completed") continue;
                 const row = { ...m, compId: c.id };
-                const shown = withOwnStatusMove(row, ownMoveOf(row));
+                const mv = ownMoveOf(row);
+                const shown = withOwnStatusMove(row, mv);
                 if (shown.status !== "completed") continue;
                 const winnerId = bracketSideId(shown.winner, shown.winnerId);
                 const winnerName = bracketSideName(shown.winner);
@@ -272,7 +277,7 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
                     ? (shown.winner.id || !winnerId ? shown.winner : { ...shown.winner, id: winnerId })
                     : (winnerId ? { id: winnerId, name: winnerName } : shown.winner);
                 const bronze = applyBronzeLoserLocal(rounds, m.id, winner, third);
-                rounds = propagateBracketWinnerLocal(rounds, m.id, winner);
+                rounds = propagateBracketWinnerLocal(rounds, m.id, winner, finishFieldsOf(mv && mv.payload));
                 if (bronze) third = bronze;
                 moved = true;
             }

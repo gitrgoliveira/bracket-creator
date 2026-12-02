@@ -106,8 +106,8 @@ function _eventsUrl(ticket) {
 // (request_deadline.jsx). A try that passes its limit stays under way and
 // ONE more try is started beside it (one more ticket, never a chain of
 // them); whichever opens first becomes the stream and the others are
-// abandoned. With MAX_TRIES out, the younger passing its limit lets the older
-// go and starts the next, so no more than MAX_TRIES are ever out together.
+// abandoned. With MAX_TRIES out, a try passing its limit starts nothing: the
+// two wait for one to open or fail, or for Retry now.
 // `startedAt` is when the try's present phase began.
 const MAX_TRIES = 2;
 /** @type {Array<{startedAt: number, timer: ReturnType<typeof setTimeout>|null, ticketAbort: AbortController|null, source: EventSource|null}>} */
@@ -302,16 +302,15 @@ function _armTryLimit(t) {
 // _tryPastLimit: the try's wait ran out. It is NOT given up on (q-fr12-wall-time):
 // the learner hears it, so the next wait is the longer one, the page says the
 // stream is down, and ONE more try is started beside it. With MAX_TRIES out
-// already, the older one is let go when the younger passes its limit.
+// already nothing more is started and neither is let go: the two wait until one
+// of them opens or fails (a ticket request ends at the cap, a source on its
+// error), or the operator taps Retry now (operator decision q-fr12-wall-time:
+// "Only one more ticket and not several").
 function _tryPastLimit(t, limit) {
     t.timer = null;
     noteRequestTimedOut(limit);
     _fanOutStatus('error');
-    if (_tries.length >= MAX_TRIES) {
-        if (t !== _tries[_tries.length - 1]) return;
-        _retireTry(_tries[0]);
-    }
-    _startTry();
+    if (_tries.length < MAX_TRIES) _startTry();
 }
 
 // _tryFailed: a try that never opened (its ticket was refused or failed, or its

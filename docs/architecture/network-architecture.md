@@ -426,8 +426,8 @@ The stream has these liveness checks:
   deadline learner, and one more try starts beside it, with its own ticket. Over HTTP/2 every
   request of the site shares one connection, so a try sent again waits behind the same lost data
   as the one it replaced and cannot beat it. Whichever try opens first is the stream and the other
-  is dropped. No more than two tries are out at once: when the younger passes its limit, the older
-  is let go and the next starts. **Retry now** in the connection strip starts a try the same way,
+  is dropped. Only one extra try is started: while two tries are out, a try passing its limit starts nothing
+  and neither is let go, and the two wait until one opens or fails. **Retry now** in the connection strip starts a try the same way,
   at once and beside the ones under way.
 - The silence watchdog starts at `onopen`. It closes and reopens a stream that has carried no
   message or heartbeat for 35 s.

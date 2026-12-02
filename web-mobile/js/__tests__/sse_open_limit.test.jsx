@@ -159,13 +159,11 @@ describe('the open has its own limit (FR11)', () => {
         await vi.advanceTimersByTimeAsync(23999);
         expect(FakeEventSource.instances).toHaveLength(2);
         await vi.advanceTimersByTimeAsync(1);
-        // The younger passing its limit lets the older go and starts the next:
-        // never more than two are out.
-        expect(FakeEventSource.instances[0].closed).toBe(true);
-        expect(FakeEventSource.instances[1].closed).toBe(false);
-        expect(FakeEventSource.instances).toHaveLength(3);
+        // The second passing its limit starts no third try and lets neither go:
+        // the two wait for one to open or fail (one extra try, never a chain).
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances.every((i) => !i.closed)).toBe(true);
         expect(deadline.requestDeadlineMs()).toBe(48000);
-        expect(FakeEventSource.instances.filter((i) => !i.closed)).toHaveLength(2);
     });
 
     it('an open that errors still waits out the backoff', async () => {
@@ -247,18 +245,19 @@ describe('the open has its own limit (FR11)', () => {
         await vi.advanceTimersByTimeAsync(23999);
         expect(ticketCalls).toHaveLength(2);
         await vi.advanceTimersByTimeAsync(1);
-        // Never more than two out: the older goes, a new one comes.
-        expect(ticketCalls).toHaveLength(3);
-        expect(ticketCalls[0].signal.aborted).toBe(true);
+        // One extra ticket, never a chain: no third is asked and neither is
+        // let go while both are out.
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(false);
         expect(ticketCalls[1].signal.aborted).toBe(false);
-        ticketCalls[2].answer('t3');
+        ticketCalls[1].answer('t2');
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeEventSource.instances).toHaveLength(1);
-        expect(FakeEventSource.instances[0].url).toContain('ticket=t3');
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t2');
         // The race runs until a source opens: whichever opens first is the
         // stream, and then the other ticket is let go.
         FakeEventSource.instances[0].simulateOpen();
-        expect(ticketCalls[1].signal.aborted).toBe(true);
+        expect(ticketCalls[0].signal.aborted).toBe(true);
         // A try left standing is not a failure, so nothing is warned about.
         expect(console.warn).not.toHaveBeenCalled();
     });
@@ -666,6 +665,29 @@ describe('one more try beside the slow one (q-fr12-wall-time)', () => {
             await vi.advanceTimersByTimeAsync(30000);
             expect(FakeEventSource.instances.filter((x) => !x.closed).length).toBeLessThanOrEqual(2);
         }
+        expect(FakeEventSource.instances.filter((x) => !x.closed)).toHaveLength(2);
+        // One extra try in all: no ticket-less source was chained after them.
+        expect(FakeEventSource.instances).toHaveLength(2);
+    });
+
+    it('tickets are asked twice at most while both tries are out, however long they stay', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        await vi.advanceTimersByTimeAsync(24000);
+        await vi.advanceTimersByTimeAsync(48000);
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls.every((c) => !c.signal.aborted)).toBe(true);
+    });
+
+    it('once one of the two fails, the one left passing its limit starts the next extra try', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        FakeEventSource.instances[0].simulateError();
+        expect(FakeEventSource.instances).toHaveLength(2);
+        // The survivor's limit (24 s) passes: it is the only try out, so one more starts.
+        await vi.advanceTimersByTimeAsync(24000);
+        expect(FakeEventSource.instances).toHaveLength(3);
         expect(FakeEventSource.instances.filter((x) => !x.closed)).toHaveLength(2);
     });
 });

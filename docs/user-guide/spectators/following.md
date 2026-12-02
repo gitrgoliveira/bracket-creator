@@ -163,7 +163,7 @@ The app provides three display URLs:
 
 If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the court's scoring page stays open on the same computer. The operator's entries reach the board directly over the local connection.
 
-The board also keeps points the operator has entered that the server has not confirmed yet. They stay on the screen while the scoring page is open, and each one changes only when the server answers it. A point the server refuses leaves the board, and one it accepts stays.
+The board also keeps points the operator has entered that the server has not confirmed yet. They stay on the screen while the scoring page is open, and each one changes only when the server answers it. A point the server refuses leaves the board, and one it accepts stays. A point the operator discards also leaves the board. If the scoring page closes, or stops running that court, the board drops the points still waiting within about 25 seconds and goes back to the last score the server confirmed.
 
 A small status dot appears only when the connection is degraded:
 

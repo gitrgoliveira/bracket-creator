@@ -52,9 +52,9 @@ Each shiai-jo is run by one device (a tablet or a laptop) at a time. Of the cour
 
 While the bar is light grey, what you enter is recorded as usual. If another device turns out to run the shiai-jo, those entries count like any other device's, not the court's (refer to [Whose result counts](#whose-result-counts)).
 
-If the connection stays down, a red strip under the top bar says "Connection interrupted. Reconnecting…". On a very slow connection the live updates can take minutes to come back. Tap **Retry now** in the strip to try again at once. The attempt already under way keeps running beside the new one, so a slow answer is not lost, and the strip stays until the updates return.
+If the connection stays down, a red strip under the top bar says "Connection interrupted. Reconnecting…". On a very slow connection the live updates can take minutes to come back. Tap **Retry now** in the strip to try again at once. The most recent attempt already under way keeps running beside the new one, so a slow answer is not lost, and the strip stays until the updates return.
 
-On a phone the bar leaves out everything after its first sentence, such as when the other device was last active or what still counts, so it stays one row high.
+On a phone the control bar leaves out everything after its first sentence, such as when the other device was last active or what still counts, so it stays one row high.
 
 If this console loses the shiai-jo while you are using it, because another device or another tab on this device took it, the bar turns amber and says once, in the same bar, what became of what you entered:
 
@@ -64,7 +64,7 @@ If this console loses the shiai-jo while you are using it, because another devic
 
 When the device that took the shiai-jo is not the one that runs it now, the bar also says who took it, for example "An iPhone took it from this device." The account stays until you tap **Dismiss** or take the shiai-jo back. Without a connection, **Take control** is greyed out and the bar adds "Taking control needs a connection."
 
-**Take control** waits up to 5 seconds for the server to answer. If no answer comes in that time, the console treats it as taken: you tapped it because the other device is not working, so the bar turns green from the moment of your tap and adds "The connection is slow, so the server has not confirmed it yet; this console keeps asking." The console keeps sending the request until the server answers. Until then, a result you record may reach the server before your take does and count like any other device's. Results the other tablet records after your tap may be replaced by yours.
+**Take control** waits up to 5 seconds for the server to answer. If no answer comes in that time, the console treats the take as made, so the bar turns green from the moment of your tap and adds "The connection is slow, so the server has not confirmed it yet; this console keeps asking." This is not the case where **Take control** is greyed out: that is for no connection at all, while here the connection is up but slow. The console keeps sending the request until the server answers. If the server then refuses it, or another device took the shiai-jo in the meantime, the assumed take ends, the bar leaves green and says who runs the shiai-jo now. Until then, a result you record may reach the server before your take does and count like any other device's. Results the other device records after your tap may be replaced by yours.
 
 ![The court console of Shiaijo A on a tablet that does not run it: a dark grey bar under the top reads "View only An iPad runs shiaijo A." with a Take control button, and the queue's Start match buttons are greyed out under the line "View only: an iPad runs shiaijo A."](../../screenshots/console-run-from-another-device.png)
 

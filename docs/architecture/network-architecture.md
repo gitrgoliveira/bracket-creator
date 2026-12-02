@@ -411,7 +411,7 @@ flowchart TB
     silent -->|no| arm
     silent -->|yes| reconnect["Close + reconnect<br/>backoff + jitter"]
     back["browser 'online' event<br/>stream still open"] --> rco["reconnectEvents()<br/>backoff reset"]
-    link["browser 'online' event, stream down<br/>or a request answered<br/>after the link was down"] --> lb["Link back<br/>reconnect now, backoff reset"]
+    link["browser 'online' event, stream down<br/>or a request answered<br/>after the link was down"] --> lb["Reconnect now, backoff reset"]
     vis["Tab visible<br/>again"] --> rc["reconnectEvents()<br/>+ refetch"]
     reconnect --> reopen["Stream reopens<br/>after a loss"]
     rco --> reopen
@@ -421,11 +421,14 @@ flowchart TB
 
 The stream has these liveness checks:
 
-- An open has its own limit, the learned request deadline, which is about twice the usual answer
-  time. A stream that has not opened by then is not closed: the slow open is fed back to the
-  deadline learner, and one more try starts beside it, with its own ticket. Over HTTP/2 every
-  request of the site shares one connection, so a try sent again waits behind the same lost data
-  as the one it replaced and cannot beat it. Whichever try opens first is the stream and the other
+- An open has its own limit, the learned request deadline: the usual answer time plus its spread,
+  or twice the usual answer time if that is more, never under the 12 s floor or over 120 s, and
+  doubled after each timeout. On a normal link it sits at the 12 s floor. A stream that has not
+  opened by then is not closed: the slow open is fed back to the deadline learner, and one more
+  try starts beside it, with its own ticket, in case the slow one never opens. The slow try is
+  kept rather than replaced because, over HTTP/2, every request of the site shares one connection.
+  A try sent again therefore waits behind the same lost data as the one it replaced and cannot
+  beat it, yet the slow one may still open. Whichever try opens first is the stream and the other
   is dropped. Only one extra try is started: while two tries are out, a try passing its limit starts nothing
   and neither is let go, and the two wait until one opens or fails. **Retry now** in the connection strip starts a try the same way,
   at once and beside the ones under way.
@@ -433,13 +436,14 @@ The stream has these liveness checks:
   message or heartbeat for 35 s.
 - The browser's `online` event reopens a stream that still reads open, since it can outlive an outage
   as a half-open connection. When the stream is down or still opening, the `online` event and a
-  request answered after the link was down link it back: the backoff is reset and the stream
-  connects at once instead of waiting for the next backoff timer.
-- An answered request links the stream back at most once for each stream open, and only when it
+  request answered after the link was down reconnect it at once: the backoff is reset and the
+  stream connects without waiting for the next backoff timer.
+- An answered request reconnects the stream at most once for each stream open, and only when it
   was sent after the last failed connect. A try still pending from the outage is abandoned only
-  when it began before that request and has been out longer than the learned deadline. A merely
-  slow open on a slow link is therefore never thrown away. On the `online` event every try from
-  the outage is abandoned.
+  when it began before that request and has been out longer than the learned deadline. A request
+  answered later therefore never throws away a merely slow open on a slow link. The `online` event
+  abandons every try from the outage, and a tab shown again retires every try under way and starts
+  a new one.
 - A tab shown again (`visibilitychange` to visible) reconnects at once and refetches.
 - Any stream that reopens after a loss refetches, jittered.
 
@@ -447,7 +451,7 @@ Key client mechanisms (all in `web-mobile/js/api_client.jsx` and its `api_client
 
 | Concern | Mechanism |
 |---|---|
-| Half-open / stalled sockets | 12s write timeouts, a learned limit on opening the SSE stream, 35s SSE silence watchdog (starts at `onopen`) |
+| Half-open / stalled sockets | a learned request deadline (12 s floor, 120 s cap) on every request and on opening the SSE stream, 35s SSE silence watchdog (starts at `onopen`) |
 | Reconnect storms | exponential backoff + jitter (vs. a fixed delay) |
 | Lost writes | durable outbox in `localStorage`, retried with no age limit, each owner's writes sent strictly in order; refer to [The outbox](#the-outbox) |
 | Order of writes | nothing is thrown away; taps and score writes apply in the order they were made, group by group, writes with no stamp in the order they arrive, and what loses is kept in the match's history; refer to [Order of writes](#order-of-writes) |

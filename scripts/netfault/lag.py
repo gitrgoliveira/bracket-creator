@@ -67,12 +67,21 @@ def close(*socks):
 class Conn:
     def __init__(self, c):
         self.c, self.u = c, None
+        self.up_q, self.down_q = queue.Queue(), queue.Queue()
         self.up_ready = threading.Event()
         self.dead = threading.Event()
 
     def kill(self):
-        self.dead.set(); self.up_ready.set()
-        close(self.c, self.u)
+        with lock:
+            first = not self.dead.is_set()
+            self.dead.set()
+            u, self.u = self.u, None
+            live.discard(self)
+        self.up_ready.set()
+        if first:
+            self.up_q.put((0.0, b""))
+            self.down_q.put((0.0, b""))
+        close(self.c, u)
 
     def reader(self, src_get, q):
         # TCP delivers in order: a chunk never overtakes the one before it.
@@ -95,39 +104,43 @@ class Conn:
         try:
             while not self.dead.is_set():
                 at, d = q.get()
+                if self.dead.is_set():
+                    break
                 wait = at - time.monotonic()
-                if wait > 0:
-                    time.sleep(wait)
-                if mode() == "down":
+                if wait > 0 and self.dead.wait(wait):
+                    break
+                if self.dead.is_set() or mode() == "down":
+                    break
+                if not d:
                     break
                 if first and on_first:
                     on_first(); first = False
-                if not d:
-                    break
                 dst_get().sendall(d)
         except OSError:
             pass
         self.kill()
 
     def connect_up(self):
-        self.u = socket.create_connection(("127.0.0.1", TARGET))
+        u = socket.create_connection(("127.0.0.1", TARGET))
         with lock:
+            if self.dead.is_set():
+                close(u)
+                raise OSError("dead")
+            self.u = u
             live.add(self)
         self.up_ready.set()
 
     def run(self):
-        up_q, down_q = queue.Queue(), queue.Queue()
-
         def up_sock():
             self.up_ready.wait()
             if self.u is None:
                 raise OSError("no upstream")
             return self.u
 
-        threading.Thread(target=self.reader, args=(lambda: self.c, up_q), daemon=True).start()
-        threading.Thread(target=self.writer, args=(up_q, up_sock, self.connect_up), daemon=True).start()
-        threading.Thread(target=self.reader, args=(up_sock, down_q), daemon=True).start()
-        threading.Thread(target=self.writer, args=(down_q, lambda: self.c), daemon=True).start()
+        threading.Thread(target=self.reader, args=(lambda: self.c, self.up_q), daemon=True).start()
+        threading.Thread(target=self.writer, args=(self.up_q, up_sock, self.connect_up), daemon=True).start()
+        threading.Thread(target=self.reader, args=(up_sock, self.down_q), daemon=True).start()
+        threading.Thread(target=self.writer, args=(self.down_q, lambda: self.c), daemon=True).start()
 
 
 def watcher():
@@ -137,9 +150,10 @@ def watcher():
         m = mode()
         if m == "down" and last != "down":
             with lock:
-                for k in list(live):
-                    k.kill()
+                conns = list(live)
                 live.clear()
+            for k in conns:
+                k.kill()
         last = m
 
 

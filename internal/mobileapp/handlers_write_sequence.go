@@ -83,8 +83,9 @@ func writeSequenceRoute(p writeSequencePart) (method, path string) {
 }
 
 // validWriteSequencePart checks a part with the doors' own rules for their
-// ids, and refuses a match id that would leave its path segment (a "/", or
-// "." and ".." that a path clean would fold away).
+// ids, refuses a match id that would leave its path segment (a "/", or "." and
+// ".." that a path clean would fold away), and checks that each part carries a
+// JSON object body.
 func validWriteSequencePart(p writeSequencePart) error {
 	switch p.Door {
 	case writeSequenceDoorScore, writeSequenceDoorEvents, writeSequenceDoorDecision:
@@ -102,6 +103,13 @@ func validWriteSequencePart(p writeSequencePart) error {
 	}
 	if strings.Contains(p.MatchID, "/") || p.MatchID == "." || p.MatchID == ".." {
 		return fmt.Errorf("matchId must not contain '/' or be '.' or '..'")
+	}
+	body := bytes.TrimSpace(p.Body)
+	if len(body) == 0 {
+		return fmt.Errorf("body is required")
+	}
+	if body[0] != '{' {
+		return fmt.Errorf("body must be a JSON object")
 	}
 	return nil
 }

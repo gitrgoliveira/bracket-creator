@@ -1359,7 +1359,19 @@ async function _sendChain(planned, pass, gen, ended) {
         await _flushInTurn(chain.bases, pass, gen, ended);
         return;
     }
-    const answers = Array.isArray(body && body.answers) ? body.answers : [];
+    if (!Array.isArray(body && body.answers)) {
+        // A 200 whose body could not be parsed (e.g. a proxy or captive portal
+        // answering HTML, which _fetchJson turns into {}) carries no answers
+        // array: treat it as a failed pass so the parts stay queued and resend on
+        // the normal backoff instead of looping at once via 'restamped'.
+        parts.forEach(_partNotRun);
+        pass.anyFailed = true;
+        for (const [k, d] of parts.flatMap((p) => p.entries)) if (_writeQueue.get(k) === d) d.held = true;
+        _recomputeSyncStatus();
+        for (const base of chain.bases) ended.set(base, 'kept');
+        return;
+    }
+    const answers = body.answers;
     const okStatus = (a) => !!a && a.status >= 200 && a.status < 300;
     // Parts the server left unrun because the rate limiter refused one (R5):
     // the answer says so (`rateLimited`), since a clock refusal also ends on a

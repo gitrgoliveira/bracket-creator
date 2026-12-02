@@ -556,6 +556,35 @@ describe('each entry settles from its own part', () => {
         expect(chains().length, 'the rest went again within the same pass').toBeGreaterThanOrEqual(2);
         expect(queued()).toBe(0);
     });
+
+    it('a 200 with a non-JSON body keeps the parts queued and waits for the backoff instead of resending at once', async () => {
+        await mountConsole();
+        let first = true;
+        seqAnswer = (parts) => {
+            if (first) {
+                first = false;
+                return { ok: true, status: 200, headers: { get: () => null }, json: async () => { throw new SyntaxError('Unexpected token <'); } };
+            }
+            return json(200, { answers: parts.map(partAnswer) });
+        };
+        mode = 'offline';
+        await courtMatches(1);
+        await tick(0);
+        sent.length = 0;
+        mode = 'online';
+        // Fires the 500ms offline backoff: sends the chain once and hits the non-JSON 200.
+        await tick(500);
+        expect(chains(), 'no immediate resend on an unreadable 200 body').toHaveLength(1);
+        expect(queued(), 'parts stay queued').toBe(4);
+        // Backoff is now 1000ms; 900ms later it has still not resent.
+        await tick(900);
+        expect(chains(), 'waiting for the backoff timer').toHaveLength(1);
+        expect(queued()).toBe(4);
+        // Completing the 1000ms backoff sends the chain again and drains it.
+        await tick(100);
+        expect(chains()).toHaveLength(2);
+        expect(queued()).toBe(0);
+    });
 });
 
 describe('R13: a resend never grows', () => {

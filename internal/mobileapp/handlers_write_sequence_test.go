@@ -620,6 +620,12 @@ func TestWriteSequence_RefusesAMalformedSequence(t *testing.T) {
 		{"a match id holding a slash", []map[string]any{ok, wsPart("score", wsPool, "Pool A-0/../x", map[string]any{})}},
 		{"a match id of a dot", []map[string]any{ok, wsPart("score", wsPool, ".", map[string]any{})}},
 		{"a match id of two dots", []map[string]any{ok, wsPart("score", wsPool, "..", map[string]any{})}},
+		{"a missing body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0"}}},
+		{"a null body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0", "body": nil}}},
+		{"an array body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0", "body": []any{}}}},
+		{"a string body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0", "body": "oops"}}},
+		{"a number body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0", "body": 42}}},
+		{"a boolean body", []map[string]any{ok, {"door": "score", "competitionId": wsPool, "matchId": "Pool A-0", "body": true}}},
 	}
 	w := newWSWorld(t)
 	for _, tc := range cases {
@@ -627,6 +633,7 @@ func TestWriteSequence_RefusesAMalformedSequence(t *testing.T) {
 			code, _, raw := w.sequence(t, wsPassword, tc.parts...)
 			assert.Equal(t, http.StatusBadRequest, code, raw)
 			assert.Equal(t, state.MatchStatusScheduled, w.poolMatch(t, "Pool A-0").Status, "no part ran")
+			assert.Equal(t, 0, scoreLogLen(t, w.store, wsPool, "Pool A-0"), "no part wrote to the score log")
 		})
 	}
 	t.Run("not JSON", func(t *testing.T) {

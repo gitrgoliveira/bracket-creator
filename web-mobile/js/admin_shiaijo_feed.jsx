@@ -28,6 +28,40 @@ export function bracketSideName(side) {
     return typeof side === "object" ? (side.name || "") : side;
 }
 
+// bracketSideId reads a side's participant id from a normalized {id, name}
+// object, or from the match's flat sideAId/sideBId when the side is a string.
+function bracketSideId(side, flatId) {
+    return (side && typeof side === "object" && side.id) || flatId || "";
+}
+
+// resolveBracketWinnerSide resolves which side ("a", "b", or null) of `match`
+// `winner` names. Competitor identity is participant id: when a winner id is
+// present it matches by id first and falls back to name only for a side with
+// no id (a legacy row or placeholder), never matching a side whose id differs.
+// When no winner id is given (a bare name string), it matches by name.
+function resolveBracketWinnerSide(match, winner, explicitWinnerId = "") {
+    if (!match) return null;
+    const wId = bracketSideId(winner, explicitWinnerId);
+    const aId = bracketSideId(match.sideA, match.sideAId);
+    const bId = bracketSideId(match.sideB, match.sideBId);
+    const wName = bracketSideName(winner);
+    const aName = bracketSideName(match.sideA);
+    const bName = bracketSideName(match.sideB);
+    if (wId) {
+        if (aId && wId === aId) return "a";
+        if (bId && wId === bId) return "b";
+        if (wName) {
+            if (!aId && wName === aName) return "a";
+            if (!bId && wName === bName) return "b";
+        }
+        return null;
+    }
+    if (!wName) return null;
+    if (wName === aName) return "a";
+    if (wName === bName) return "b";
+    return null;
+}
+
 // ownStatusMoveHolds: whether the console still shows match `m` with the
 // status move this device made (`mv`, from the outbox's ONE owner,
 // API.ownStatusMove: a send back, a finish or a decision; stage 6 review 8,
@@ -76,18 +110,39 @@ export function withOwnStatusMove(m, mv) {
     if (mv.status === "scheduled") return { ...m, status: "scheduled" };
     const p = mv.payload || {};
     let winner;
+    let winnerId = "";
     if (mv.kind === "decision") {
         const lost = sideKeyForDecisionBy(p.decisionBy);
-        winner = lost === "a" ? m.sideB : lost === "b" ? m.sideA : null;
+        if (lost === "a") {
+            winner = m.sideB;
+            winnerId = bracketSideId(m.sideB, m.sideBId);
+        } else if (lost === "b") {
+            winner = m.sideA;
+            winnerId = bracketSideId(m.sideA, m.sideAId);
+        } else {
+            winner = null;
+        }
     } else {
-        winner = finishWinnerOf(m, p);
-        // The wire names the winner by name: the side it names.
-        if (typeof winner === "string") {
-            if (winner === bracketSideName(m.sideA)) winner = m.sideA;
-            else if (winner === bracketSideName(m.sideB)) winner = m.sideB;
+        const rawWinner = finishWinnerOf(m, p);
+        const side = resolveBracketWinnerSide(m, rawWinner, p.winnerId);
+        if (side === "a") {
+            winner = m.sideA;
+            winnerId = bracketSideId(m.sideA, m.sideAId);
+        } else if (side === "b") {
+            winner = m.sideB;
+            winnerId = bracketSideId(m.sideB, m.sideBId);
+        } else {
+            winner = rawWinner;
+            winnerId = bracketSideId(rawWinner, p.winnerId);
         }
     }
-    return { ...m, ...finishFieldsOf(p), status: "completed", ...(winner ? { winner } : {}) };
+    return {
+        ...m,
+        ...finishFieldsOf(p),
+        status: "completed",
+        ...(winner ? { winner } : {}),
+        ...(winnerId ? { winnerId } : {}),
+    };
 }
 
 // finishWinnerOf: the winner a finish names, or, for an engi finish, which
@@ -138,29 +193,38 @@ function _findMatchInRounds(rounds, matchId) {
 // downstream highlight/scoring keys keep working. Pure + immutable: returns fresh
 // rounds and never mutates the input. The server remains authoritative; on
 // reconnect a refetch replaces this optimistic tree with the real one.
-export function propagateBracketWinnerLocal(rounds, matchId, winnerName) {
+export function propagateBracketWinnerLocal(rounds, matchId, winner) {
     if (!Array.isArray(rounds) || !matchId) return rounds;
     const { R, M } = _findMatchInRounds(rounds, matchId);
     if (R < 0) return rounds; // unknown id → no-op (identity preserved)
 
     const match = rounds[R][M];
-    const aName = bracketSideName(match.sideA);
-    const bName = bracketSideName(match.sideB);
+    const side = resolveBracketWinnerSide(match, winner);
     // The winning side OBJECT, so id-based highlighting survives advancement.
-    const winnerSide = winnerName === aName ? match.sideA
-        : winnerName === bName ? match.sideB
-        : winnerName;
+    const winnerSide = side === "a" ? match.sideA
+        : side === "b" ? match.sideB
+        : winner;
+    const winnerSideId = side === "a" ? bracketSideId(match.sideA, match.sideAId)
+        : side === "b" ? bracketSideId(match.sideB, match.sideBId)
+        : bracketSideId(winner, "");
 
     // Shallow-clone every match so the returned tree shares no references with
     // the input (immutability for React state).
     const next = rounds.map((round) => round.map((x) => ({ ...x })));
     next[R][M].winner = winnerSide;
+    if (winnerSideId) next[R][M].winnerId = winnerSideId;
     next[R][M].status = "completed";
 
     if (R < rounds.length - 1) {
         const nm = next[R + 1][Math.floor(M / 2)];
         if (nm) {
-            if (M % 2 === 0) nm.sideA = winnerSide; else nm.sideB = winnerSide;
+            if (M % 2 === 0) {
+                nm.sideA = winnerSide;
+                if (winnerSideId) nm.sideAId = winnerSideId;
+            } else {
+                nm.sideB = winnerSide;
+                if (winnerSideId) nm.sideBId = winnerSideId;
+            }
             // Both sides now real (no "Winner of" placeholder) → the match is
             // runnable; promote a pending/blank status to scheduled.
             const na = bracketSideName(nm.sideA);
@@ -200,10 +264,15 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
                 if (!m || !m.id || m.status === "completed") continue;
                 const row = { ...m, compId: c.id };
                 const shown = withOwnStatusMove(row, ownMoveOf(row));
-                const name = shown.status === "completed" ? bracketSideName(shown.winner) : "";
-                if (!name) continue;
-                const bronze = applyBronzeLoserLocal(rounds, m.id, name, third);
-                rounds = propagateBracketWinnerLocal(rounds, m.id, name);
+                if (shown.status !== "completed") continue;
+                const winnerId = bracketSideId(shown.winner, shown.winnerId);
+                const winnerName = bracketSideName(shown.winner);
+                if (!winnerId && !winnerName) continue;
+                const winner = shown.winner && typeof shown.winner === "object"
+                    ? (shown.winner.id || !winnerId ? shown.winner : { ...shown.winner, id: winnerId })
+                    : (winnerId ? { id: winnerId, name: winnerName } : shown.winner);
+                const bronze = applyBronzeLoserLocal(rounds, m.id, winner, third);
+                rounds = propagateBracketWinnerLocal(rounds, m.id, winner);
                 if (bronze) third = bronze;
                 moved = true;
             }
@@ -223,20 +292,22 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
 // immutably cloned thirdPlaceMatch, or null when conditions are not met (not a
 // semifinal, no thirdPlaceMatch, unresolved/placeholder loser). Pure + immutable:
 // caller merges the result into the bracket; this function never mutates inputs.
-export function applyBronzeLoserLocal(rounds, matchId, winnerName, thirdPlaceMatch) {
+export function applyBronzeLoserLocal(rounds, matchId, winner, thirdPlaceMatch) {
     if (!thirdPlaceMatch || !Array.isArray(rounds) || !matchId) return null;
     const { R, M } = _findMatchInRounds(rounds, matchId);
     // Only act for the semifinal round (one step before the final).
     if (R < 0 || R !== rounds.length - 2) return null;
     const match = rounds[R][M];
-    const aName = bracketSideName(match.sideA);
-    const bName = bracketSideName(match.sideB);
+    const side = resolveBracketWinnerSide(match, winner);
     // Derive the loser side object (carrying id + name, not just the name).
     let loserSide;
-    if (winnerName === aName) {
+    let loserSideId = "";
+    if (side === "a") {
         loserSide = match.sideB;
-    } else if (winnerName === bName) {
+        loserSideId = bracketSideId(match.sideB, match.sideBId);
+    } else if (side === "b") {
         loserSide = match.sideA;
+        loserSideId = bracketSideId(match.sideA, match.sideAId);
     } else {
         return null; // winner doesn't match either side → no-op
     }
@@ -246,9 +317,9 @@ export function applyBronzeLoserLocal(rounds, matchId, winnerName, thirdPlaceMat
     if (!loserName || _WINNER_OF_RE.test(loserName)) return null;
     // Immutably assign the loser to the correct bronze side.
     if (M % 2 === 0) {
-        return { ...thirdPlaceMatch, sideA: loserSide };
+        return { ...thirdPlaceMatch, sideA: loserSide, ...(loserSideId ? { sideAId: loserSideId } : {}) };
     }
-    return { ...thirdPlaceMatch, sideB: loserSide };
+    return { ...thirdPlaceMatch, sideB: loserSide, ...(loserSideId ? { sideBId: loserSideId } : {}) };
 }
 
 // makeReconnectRefetcher builds an SSE onStatus handler that fires onReconnect()

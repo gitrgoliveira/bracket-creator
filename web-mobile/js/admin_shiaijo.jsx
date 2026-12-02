@@ -214,7 +214,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // with the real one.
     // `onApplied(before, after)`, when given, is told the competition's bracket
     // before and after the advance, so a caller can take it back.
-    const applyLocalBracketWin = useCallback((compId, feederId, winnerName, onApplied) => {
+    const applyLocalBracketWin = useCallback((compId, feederId, winner, onApplied) => {
         setCourtComps((prev) => {
             // Seed from the prop aggregate when the live feed hasn't materialised
             // (e.g. offline before the first fetch resolved), so the optimistic
@@ -224,9 +224,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             let changed = false;
             const next = base.map((c) => {
                 if (c.id !== compId || !c.bracket || !Array.isArray(c.bracket.rounds)) return c;
-                const rounds = propagateBracketWinnerLocal(c.bracket.rounds, feederId, winnerName);
+                const rounds = propagateBracketWinnerLocal(c.bracket.rounds, feederId, winner);
                 const thirdPlaceMatch = applyBronzeLoserLocal(
-                    c.bracket.rounds, feederId, winnerName, c.bracket.thirdPlaceMatch || null
+                    c.bracket.rounds, feederId, winner, c.bracket.thirdPlaceMatch || null
                 );
                 if (rounds === c.bracket.rounds && thirdPlaceMatch === null) return c;
                 changed = true;
@@ -249,10 +249,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // back: the competition's bracket is put back as it was when nothing has
     // changed it since, and the court's feed is read again either way (stage 6
     // review 1).
-    const advanceLocalUntilRefused = useCallback((match, winnerName, res) => {
-        if (!match || match.phase !== "bracket" || !winnerName) return;
+    const advanceLocalUntilRefused = useCallback((match, winner, res) => {
+        if (!match || match.phase !== "bracket" || (!bracketSideName(winner) && !(winner && typeof winner === "object" && winner.id))) return;
         let made = null;
-        applyLocalBracketWin(match.compId, match.id, winnerName, (before, after) => { made = { before, after }; });
+        applyLocalBracketWin(match.compId, match.id, winner, (before, after) => { made = { before, after }; });
         if (!writePending(res)) return;
         const takeBack = () => {
             if (!mountedRef.current) return;
@@ -285,7 +285,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     const maybeAdvanceLocal = useCallback((match, patch, res) => {
         if (!match || match.phase !== "bracket" || !patch || patch.status !== "completed") return;
         const w = finishWinnerOf(match, patch);
-        advanceLocalUntilRefused(match, bracketSideName(w), res);
+        advanceLocalUntilRefused(match, w, res);
     }, [advanceLocalUntilRefused]);
     // The last Start the server refused, or the console refused for a start still
     // out that has since landed, as { key, compId, msg } for the match it was
@@ -1528,7 +1528,12 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         // bout leaves the next match on placeholders until Refresh/SSE.
                                         // A decision the server refuses or the operator discards later
                                         // takes the advance back (advanceLocalUntilRefused).
-                                        advanceLocalUntilRefused(selectedMatch, bracketSideName(result && result.winner), result);
+                                        const decisionWinner = result && result.winner && typeof result.winner === "object"
+                                            ? result.winner
+                                            : (result && (result.winnerId || result.winner)
+                                                ? { id: result.winnerId || "", name: bracketSideName(result.winner) }
+                                                : null);
+                                        advanceLocalUntilRefused(selectedMatch, decisionWinner, result);
                                         // A decision the outbox holds shows at once, read from the
                                         // outbox (withOwnStatusMove, X3, M4).
                                         // Then start the next scheduled match so the panel advances

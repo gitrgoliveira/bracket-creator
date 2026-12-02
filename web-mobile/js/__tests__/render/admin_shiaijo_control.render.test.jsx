@@ -531,7 +531,7 @@ describe('a console handler checks the control when it acts', () => {
     } finally { c.restore(); c.utils.unmount(); }
   });
 
-  it('a hanging Take control ends after CLAIM_DEADLINE_MS so Cancel works again', async () => {
+  it('a Take control with no answer in time is taken as made: the question closes, the bar holds and says the server has not confirmed it', async () => {
     vi.useFakeTimers();
     let c = null;
     try {
@@ -555,12 +555,15 @@ describe('a console handler checks the control when it acts', () => {
       expect(ask.textContent).toContain('Taking control…');
 
       await act(async () => { await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS); });
-      expect(c.showToast).toHaveBeenCalledWith(expect.stringContaining('No answer in time'), 'error');
-      expect(within(ask).getByRole('button', { name: 'Cancel' }).disabled).toBe(false);
-      expect(within(ask).getByRole('button', { name: 'Take control' })).toBeTruthy();
-
-      await act(async () => { within(ask).getByRole('button', { name: 'Cancel' }).click(); });
+      // q-take-control-wait: not an error. The operator tapped because the
+      // other surface is not working, so this console runs the shiaijo now.
+      expect(c.showToast).not.toHaveBeenCalled();
       expect(c.utils.queryByTestId('take-control-ask')).toBeNull();
+      expect(bar(c).getAttribute('data-state')).toBe('holds');
+      expect(bar(c).className).toContain('shiaijo-control--holds');
+      expect(barText(c)).toBe('In control This device runs shiaijo A. The connection is slow, so the server has not confirmed it yet; this console keeps asking.');
+      expect(within(bar(c)).queryByRole('button', { name: 'Take control' })).toBeNull();
+      expect(queueScope(c).disabled).toBe(false);
     } finally {
       if (c) { c.restore(); c.utils.unmount(); }
       await act(async () => { await vi.advanceTimersByTimeAsync(10); });
@@ -577,6 +580,13 @@ describe('the words and the check', () => {
     expect(lastActivePhrase(now - 20_000, now)).toBe('last active just now');
     expect(lastActivePhrase(now - 5 * 60_000, now)).toBe('last active 5 min ago');
     expect(lastActivePhrase(now - 3 * 3_600_000, now)).toBe('last active 3 h ago');
+  });
+
+  it('a take the server has not confirmed yet says so beside "In control"', () => {
+    const view = { state: 'holds', takePending: true };
+    expect(courtControlBar(view, 'A').text).toBe('This device runs shiaijo A.');
+    expect(courtControlBar(view, 'A').more).toBe('The connection is slow, so the server has not confirmed it yet; this console keeps asking.');
+    expect(courtControlBar({ state: 'holds', takePending: false }, 'A').more).toBe('');
   });
 
   it('names no device for one the server reads as other', () => {

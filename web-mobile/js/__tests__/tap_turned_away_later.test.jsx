@@ -84,10 +84,14 @@ function listen() {
     return { alerts, outcomes, notApplied: () => alerts.filter((a) => a.kind === 'not_applied') };
 }
 
-const push = (turnedAway, matchId = 'm1') => es.onmessage({
-    data: JSON.stringify({ type: 'match_updated', data: { competitionId: 'c1', matchId, result: { id: matchId, status: 'completed', turnedAway } } }),
-    lastEventId: '',
-});
+// The source opens first, as a browser's does before any frame.
+const push = (turnedAway, matchId = 'm1') => {
+    es.onopen();
+    es.onmessage({
+        data: JSON.stringify({ type: 'match_updated', data: { competitionId: 'c1', matchId, result: { id: matchId, status: 'completed', turnedAway } } }),
+        lastEventId: '',
+    });
+};
 
 const alertText = (a) => tapNotAppliedAlertText(a.count, a.count === 1,
     tapNotAppliedText(a.outcome, a.where || '', a.tap ? tapWords(a.tap) : ''), a.where || '');

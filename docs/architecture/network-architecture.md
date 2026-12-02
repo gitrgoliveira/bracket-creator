@@ -404,7 +404,9 @@ desks check competitors in and add them. Two rules keep each desk's change:
 ```mermaid
 flowchart TB
     opn["Open limit<br/>(learned round trip)"] -->|"onopen"| arm["Silence watchdog<br/>starts"]
-    opn -->|"no onopen in time"| reconnect
+    opn -->|"no onopen in time"| second["One more try<br/>beside the slow one"]
+    second -->|"first to open"| arm
+    retry["Retry now<br/>(connection strip)"] --> second
     arm --> silent{"Silent<br/>for 35 s?"}
     silent -->|no| arm
     silent -->|yes| reconnect["Close + reconnect<br/>backoff + jitter"]
@@ -419,8 +421,14 @@ flowchart TB
 
 The stream has these liveness checks:
 
-- An open has its own limit, the learned request deadline. A stream that has not opened by then
-  is closed, the slow open is fed back to the deadline learner, and the stream is retried.
+- An open has its own limit, the learned request deadline, which is about twice the usual answer
+  time. A stream that has not opened by then is not closed: the slow open is fed back to the
+  deadline learner, and one more try starts beside it, with its own ticket. Over HTTP/2 every
+  request of the site shares one connection, so a try sent again waits behind the same lost data
+  as the one it replaced and cannot beat it. Whichever try opens first is the stream and the other
+  is dropped. No more than two tries are out at once: when the younger passes its limit, the older
+  is let go and the next starts. **Retry now** in the connection strip starts a try the same way,
+  at once and beside the ones under way.
 - The silence watchdog starts at `onopen`. It closes and reopens a stream that has carried no
   message or heartbeat for 35 s.
 - The browser's `online` event reopens a stream that still reads open, since it can outlive an outage
@@ -428,10 +436,10 @@ The stream has these liveness checks:
   request answered after the link was down link it back: the backoff is reset and the stream
   connects at once instead of waiting for the next backoff timer.
 - An answered request links the stream back at most once for each stream open, and only when it
-  was sent after the last failed connect. A ticket request or open still pending from the outage is
-  abandoned only when it began before that request and has been out longer than the learned
-  deadline. A merely slow open on a slow link is therefore never thrown away. On the `online`
-  event it is always abandoned.
+  was sent after the last failed connect. A try still pending from the outage is abandoned only
+  when it began before that request and has been out longer than the learned deadline. A merely
+  slow open on a slow link is therefore never thrown away. On the `online` event every try from
+  the outage is abandoned.
 - A tab shown again (`visibilitychange` to visible) reconnects at once and refetches.
 - Any stream that reopens after a loss refetches, jittered.
 

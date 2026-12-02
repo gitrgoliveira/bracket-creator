@@ -593,37 +593,183 @@ describe('the claim and the state', () => {
 });
 
 describe('Take control', () => {
-  it('aborts a hanging take after CLAIM_DEADLINE_MS and re-claims to learn who holds', async () => {
-    vi.useFakeTimers();
-    let heldAfter = false;
-    reply = () => ({ body: heldAfter ? HOLDS : OTHER });
-    global.fetch = vi.fn((url, init = {}) => {
-      const body = init.body ? JSON.parse(init.body) : null;
-      calls.push({ url, method: init.method || 'GET', body, init });
-      if (body && body.take) return new Promise(() => {});
-      const r = reply(url, init, body);
-      return Promise.resolve({ ok: (r.status || 200) < 400, status: r.status || 200, json: async () => r.body });
+  // q-take-control-wait (operator decision): a take that gets no answer in time
+  // is taken as made, since the operator tapped it because the other surface
+  // is not working. Everything it implies is below.
+  describe('a take that gets no answer in time is assumed taken', () => {
+    let landed;
+    let takeBodies;
+    const hangingTakes = (replyFor = () => OTHER) => {
+      landed = false;
+      takeBodies = [];
+      global.fetch = vi.fn((url, init = {}) => {
+        const body = init.body ? JSON.parse(init.body) : null;
+        calls.push({ url, method: init.method || 'GET', body, init });
+        if (body && body.take) {
+          takeBodies.push(body);
+          if (!landed) return new Promise(() => {});
+          return Promise.resolve({ ok: true, status: 200, json: async () => HOLDS });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => replyFor() });
+      });
+    };
+
+    it('resolves instead of failing, holds from the tap, and sends the take again with the same time until the server answers', async () => {
+      vi.useFakeTimers();
+      hangingTakes();
+      const { mountCourtControl, takeCourtControl, courtControlView, courtControlFor, CLAIM_DEADLINE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      expect(courtControlView('A').state).toBe('other');
+      expect(courtControlFor('A'), 'a console that does not run it stamps nothing').toBeNull();
+
+      let result = null;
+      let failed = null;
+      takeCourtControl('A').then((a) => { result = a; }, (e) => { failed = e; });
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS - 1);
+      expect(result).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toBeNull();
+      expect(result).toMatchObject({ youHold: true });
+      expect(courtControlView('A')).toMatchObject({ state: 'holds', holds: true, takePending: true });
+      // Its writes carry the court control from now on.
+      expect(courtControlFor('A')).toMatchObject({ tabId: expect.any(String), deviceId: expect.any(String) });
+      // The take is sent again, with the time of the tap.
+      expect(takeBodies).toHaveLength(2);
+      expect(takeBodies[1].takenAt).toBe(takeBodies[0].takenAt);
+
+      // An answer to anything else saying another device runs it is not
+      // believed while the take itself is unanswered.
+      emit({ type: 'resync_required' });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(courtControlView('A')).toMatchObject({ state: 'holds', takePending: true });
+
+      // The server answers the take: the real answer replaces the assumed one.
+      landed = true;
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS);
+      expect(courtControlView('A')).toMatchObject({ state: 'holds', takePending: false });
+      const sent = takeBodies.length;
+      await vi.advanceTimersByTimeAsync(5 * CLAIM_DEADLINE_MS);
+      expect(takeBodies, 'no more takes once answered').toHaveLength(sent);
+      expect(takeBodies.every((b) => b.takenAt === takeBodies[0].takenAt)).toBe(true);
+      off();
+      await vi.advanceTimersByTimeAsync(1);
     });
 
-    const { mountCourtControl, takeCourtControl, courtControlView, CLAIM_DEADLINE_MS, TAKE_TIMED_OUT } = await load();
-    const off = track(mountCourtControl('A', () => 'pw'));
-    await vi.advanceTimersByTimeAsync(1);
-    expect(courtControlView('A').state).toBe('other');
+    it('a heartbeat answer that says this tab holds ends the assumption', async () => {
+      vi.useFakeTimers();
+      let heldAfter = false;
+      hangingTakes(() => (heldAfter ? HOLDS : OTHER));
+      const { mountCourtControl, takeCourtControl, courtControlView, CLAIM_DEADLINE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      takeCourtControl('A');
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS);
+      expect(courtControlView('A').takePending).toBe(true);
+      heldAfter = true;
+      emit({ type: 'resync_required' });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(courtControlView('A')).toMatchObject({ state: 'holds', takePending: false });
+      const sent = takeBodies.length;
+      await vi.advanceTimersByTimeAsync(10 * CLAIM_DEADLINE_MS);
+      expect(takeBodies.length, 'the take in flight ends, none is sent after it').toBeLessThanOrEqual(sent);
+      off();
+      await vi.advanceTimersByTimeAsync(1);
+    });
 
-    heldAfter = true;
-    let caught = null;
-    takeCourtControl('A').catch((e) => { caught = e; });
+    it('a take the server refuses ends the assumption and asks who runs the shiaijo', async () => {
+      vi.useFakeTimers();
+      let n = 0;
+      global.fetch = vi.fn((url, init = {}) => {
+        const body = init.body ? JSON.parse(init.body) : null;
+        calls.push({ url, method: init.method || 'GET', body, init });
+        if (body && body.take) {
+          if (n++ === 0) return new Promise(() => {});
+          return Promise.resolve({ ok: false, status: 404, json: async () => ({ code: 'unknown_court', error: 'No such shiaijo.' }) });
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => OTHER });
+      });
+      const { mountCourtControl, takeCourtControl, courtControlView, CLAIM_DEADLINE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      takeCourtControl('A');
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS + 1);
+      // The assumption is over and the console asked who runs the shiaijo.
+      expect(courtControlView('A')).toMatchObject({ takePending: false, state: 'other' });
+      off();
+      await vi.advanceTimersByTimeAsync(1);
+    });
 
-    await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS - 1);
-    expect(caught).toBeNull();
-    await vi.advanceTimersByTimeAsync(1);
-    expect(caught).toBeInstanceOf(Error);
-    expect(caught.message).toBe(TAKE_TIMED_OUT);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(courtControlView('A').state).toBe('holds');
-    off();
-    await vi.advanceTimersByTimeAsync(1);
+    it('a take that cannot reach the server is sent again after a pause, with the same time', async () => {
+      vi.useFakeTimers();
+      let phase = 0;
+      takeBodies = [];
+      global.fetch = vi.fn((url, init = {}) => {
+        const body = init.body ? JSON.parse(init.body) : null;
+        calls.push({ url, method: init.method || 'GET', body, init });
+        if (body && body.take) {
+          takeBodies.push(body);
+          if (phase === 0) return new Promise(() => {});
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        return Promise.resolve({ ok: true, status: 200, json: async () => OTHER });
+      });
+      const { mountCourtControl, takeCourtControl, courtControlView, CLAIM_DEADLINE_MS, TAKE_RESEND_PAUSE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      takeCourtControl('A');
+      await vi.advanceTimersByTimeAsync(1);
+      phase = 1;
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS + 5);
+      // The assumed take went out again at once and found no connection.
+      expect(takeBodies).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(TAKE_RESEND_PAUSE_MS - 100);
+      expect(takeBodies).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(takeBodies).toHaveLength(3);
+      expect(takeBodies[2].takenAt).toBe(takeBodies[0].takenAt);
+      expect(courtControlView('A')).toMatchObject({ state: 'holds', takePending: true });
+      off();
+      await vi.advanceTimersByTimeAsync(TAKE_RESEND_PAUSE_MS);
+    });
+
+    it('a console that goes while the take is unanswered stops sending it and gives the shiaijo back', async () => {
+      vi.useFakeTimers();
+      hangingTakes();
+      const { mountCourtControl, takeCourtControl, courtControlView, CLAIM_DEADLINE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      takeCourtControl('A');
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS);
+      expect(takeBodies).toHaveLength(2);
+      off();
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS * 4);
+      expect(courtControlView('A')).toMatchObject({ takePending: false, holds: false });
+      expect(deletes()).toHaveLength(1);
+      expect(takeBodies, 'the resend in flight ends; no new one starts').toHaveLength(2);
+    });
+
+    it('is never kept in the browser: a reload starts from what the server last said', async () => {
+      vi.useFakeTimers();
+      hangingTakes();
+      const { mountCourtControl, takeCourtControl, COURT_ANSWER_PREFIX, CLAIM_DEADLINE_MS } = await load();
+      const off = track(mountCourtControl('A', () => 'pw'));
+      await vi.advanceTimersByTimeAsync(1);
+      takeCourtControl('A');
+      await vi.advanceTimersByTimeAsync(CLAIM_DEADLINE_MS);
+      expect(JSON.parse(sessionStorage.getItem(COURT_ANSWER_PREFIX + 'A')).youHold).toBe(false);
+      off();
+      await vi.advanceTimersByTimeAsync(1);
+    });
+
+    it('the offline answer stays as it was: nothing is assumed', async () => {
+      const { takeCourtControl, courtControlView, TAKE_NEEDS_CONNECTION } = await load();
+      Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+      await expect(takeCourtControl('A')).rejects.toThrow(TAKE_NEEDS_CONNECTION);
+      expect(courtControlView('A').takePending).toBe(false);
+    });
   });
+
   it('sends a take with the time on this device\'s clock and holds after it', async () => {
     reply = (url, init, body) => ({ body: body && body.take ? HOLDS : OTHER });
     const { mountCourtControl, takeCourtControl, courtControlView } = await load();

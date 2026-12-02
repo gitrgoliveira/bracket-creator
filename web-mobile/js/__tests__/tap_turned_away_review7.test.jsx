@@ -44,10 +44,14 @@ async function flush() { for (let i = 0; i < 30; i++) await Promise.resolve(); }
 async function tick(ms = 0) { await vi.advanceTimersByTimeAsync(ms); await flush(); }
 const shown = { id: 'm1', compId: 'c1', phase: 'bracket', matchNumber: 3, status: 'running', modifiedAt: 0 };
 const strike = { kind: 'ippon.add', pos: 1, side: 'a', letter: 'M' };
-const pushOn = (source, result) => source.onmessage({
-    data: JSON.stringify({ type: 'match_updated', data: { competitionId: 'c1', matchId: 'm1', result: { id: 'm1', status: 'completed', ...result } } }),
-    lastEventId: '',
-});
+// The source opens first, as a browser's does before any frame.
+const pushOn = (source, result) => {
+    source.onopen();
+    source.onmessage({
+        data: JSON.stringify({ type: 'match_updated', data: { competitionId: 'c1', matchId: 'm1', result: { id: 'm1', status: 'completed', ...result } } }),
+        lastEventId: '',
+    });
+};
 function listen(mod) {
     const alerts = [];
     mod.subscribeQueueAlert((a) => alerts.push(a));

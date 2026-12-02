@@ -15,6 +15,7 @@ import { downloadBlob } from './blob_download.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
 import { useLinkStatus } from './link_status.jsx';
+import { acceptTap } from './tap_guard.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 
 const { useState, useMemo, useEffect, useRef, useLayoutEffect } = React;
@@ -84,6 +85,9 @@ function Breadcrumbs({ items }) {
 // stream's 5s retry interval so a single failed-then-recovered cycle never
 // trips it; only an outage that survives the first retry escalates.
 const SUSTAINED_DOWN_MS = 8000;
+
+// How long the banner's Retry now says "Trying now…" after a tap.
+const RETRY_LABEL_MS = 4000;
 
 // Framework-free tracker for the escalation timer. `note(connected)` is called
 // on every connection-status change; `onSustained(true|false)` fires when the
@@ -158,6 +162,22 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
       }
     };
     whenConfirmed(typeof beforeLeave === "function" ? beforeLeave() : true, go);
+  };
+
+  // Retry now (q-fr12-wall-time, operator decision): the operator's own say that
+  // the link may be back. The stream starts a try beside the ones under way
+  // (API.retryEventsNow) and the label says so for a few seconds, since the
+  // banner itself stays until the stream opens. A double tap is one retry.
+  const retryTapRef = useRef(null);
+  const retryTimerRef = useRef(null);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => () => { if (retryTimerRef.current) clearTimeout(retryTimerRef.current); }, []);
+  const retryNow = (ev) => {
+    if (!acceptTap(retryTapRef, ev)) return;
+    window.API.retryEventsNow();
+    setRetrying(true);
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = setTimeout(() => { retryTimerRef.current = null; setRetrying(false); }, RETRY_LABEL_MS);
   };
 
   // bc-qttl: The score editors show no sync indicator of their own, so a
@@ -263,6 +283,9 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
         <div className="conn-alert" role="alert">
           <span className="conn-alert__dot" aria-hidden="true"></span>
           Connection interrupted. Reconnecting… Scores on screen may be out of date.
+          <button type="button" className="conn-alert__retry" data-testid="conn-retry" onClick={retryNow}>
+            {retrying ? "Trying now…" : "Retry now"}
+          </button>
         </div>
       )}
       {!hideRunningStrip && runningMatches.length > 0 && (

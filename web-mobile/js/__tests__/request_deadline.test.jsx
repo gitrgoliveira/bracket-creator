@@ -12,15 +12,16 @@ describe('createRequestDeadline', () => {
         expect(d.deadlineMs()).toBe(FETCH_TIMEOUT_MS);
     });
 
-    it('learns srtt + 4 * rttvar (at least srtt * 1.5) from answered round trips', () => {
+    it('learns srtt + 4 * rttvar (at least srtt * 2) from answered round trips', () => {
         const d = createRequestDeadline();
         d.answered(30000); // srtt 30 s, rttvar 15 s: 90 s
         expect(d.deadlineMs()).toBe(90000);
         d.answered(30000); // rttvar 11.25 s: 75 s
         expect(d.deadlineMs()).toBe(75000);
         for (let i = 0; i < 40; i++) d.answered(30000);
-        // A steady 30 s link settles at half its round trip again.
-        expect(d.deadlineMs()).toBe(45000);
+        // A steady 30 s link settles at twice its round trip (q-fr12-wall-time:
+        // over HTTP/2 a try sent again cannot beat the one it replaced).
+        expect(d.deadlineMs()).toBe(60000);
     });
 
     it('doubles on a timeout, up to the cap', () => {

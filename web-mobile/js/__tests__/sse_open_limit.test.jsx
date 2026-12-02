@@ -132,7 +132,8 @@ async function backoffAtCap() {
 describe('the open has its own limit (FR11)', () => {
     it('an open answering after 40 s on a learned 30 s round trip is not killed', async () => {
         learnRoundTrip(30000);
-        expect(deadline.requestDeadlineMs()).toBe(45000);
+        // Twice the round trip (q-fr12-wall-time).
+        expect(deadline.requestDeadlineMs()).toBe(60000);
         const status = vi.fn();
         subscribe(() => {}, status);
         expect(FakeEventSource.instances).toHaveLength(1);
@@ -143,23 +144,28 @@ describe('the open has its own limit (FR11)', () => {
         expect(FakeEventSource.instances).toHaveLength(1);
     });
 
-    it('an open that never answers is given up at the 12 s floor and the learner hears it', async () => {
+    it('an open that never answers passes the 12 s floor: it stays, ONE more try starts beside it, and the learner hears it', async () => {
         const status = vi.fn();
         subscribe(() => {}, status);
         await vi.advanceTimersByTimeAsync(11999);
-        expect(FakeEventSource.instances[0].closed).toBe(false);
+        expect(FakeEventSource.instances).toHaveLength(1);
         await vi.advanceTimersByTimeAsync(1);
-        expect(FakeEventSource.instances[0].closed).toBe(true);
+        // q-fr12-wall-time: the slow open is kept, not closed, and a second
+        // starts at once, with the longer wait and no backoff (q-fr12-learner).
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        expect(FakeEventSource.instances).toHaveLength(2);
         expect(status).toHaveBeenLastCalledWith('error');
         expect(deadline.requestDeadlineMs()).toBe(24000);
-        // Tried again at once, with the longer wait and no backoff (q-fr12-learner).
-        expect(FakeEventSource.instances).toHaveLength(2);
         await vi.advanceTimersByTimeAsync(23999);
-        expect(FakeEventSource.instances[1].closed).toBe(false);
+        expect(FakeEventSource.instances).toHaveLength(2);
         await vi.advanceTimersByTimeAsync(1);
-        expect(FakeEventSource.instances[1].closed).toBe(true);
-        expect(deadline.requestDeadlineMs()).toBe(48000);
+        // The younger passing its limit lets the older go and starts the next:
+        // never more than two are out.
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
         expect(FakeEventSource.instances).toHaveLength(3);
+        expect(deadline.requestDeadlineMs()).toBe(48000);
+        expect(FakeEventSource.instances.filter((i) => !i.closed)).toHaveLength(2);
     });
 
     it('an open that errors still waits out the backoff', async () => {
@@ -171,17 +177,19 @@ describe('the open has its own limit (FR11)', () => {
         expect(FakeEventSource.instances).toHaveLength(2);
     });
 
-    it('a quiet display at the floor whose open needs 20 s opens on its second try', async () => {
+    it('a quiet display at the floor whose open needs 20 s opens on its first try, and the one started beside it is let go', async () => {
         FakeEventSource.opensAfterMs = 20000;
         const status = vi.fn();
         subscribe(() => {}, status);
         await vi.advanceTimersByTimeAsync(12000);
-        expect(FakeEventSource.instances[0].closed).toBe(true);
-        await vi.advanceTimersByTimeAsync(20000);
         expect(FakeEventSource.instances).toHaveLength(2);
-        expect(FakeEventSource.instances[1].closed).toBe(false);
-        expect(FakeEventSource.instances[1].readyState).toBe(FakeEventSource.OPEN);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        await vi.advanceTimersByTimeAsync(8000);
+        expect(FakeEventSource.instances[0].readyState).toBe(FakeEventSource.OPEN);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        expect(FakeEventSource.instances[1].closed).toBe(true);
         expect(status).toHaveBeenLastCalledWith('open');
+        expect(FakeEventSource.instances).toHaveLength(2);
     });
 
     it('silence after onopen reconnects between 35 and 45 s', async () => {
@@ -228,24 +236,31 @@ describe('the open has its own limit (FR11)', () => {
         expect(FakeEventSource.instances[1].url).toContain('ticket=t2');
     });
 
-    it('a ticket request given up at its deadline is asked again at once, with the longer wait', async () => {
+    it('a ticket request that passes its limit stays, and ONE more ticket is asked beside it, with the longer wait', async () => {
         ev.setAudienceAndReconnect('admin', 'pw');
         subscribe(() => {});
         expect(ticketCalls).toHaveLength(1);
         await vi.advanceTimersByTimeAsync(12000);
         expect(deadline.requestDeadlineMs()).toBe(24000);
         expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(false);
         await vi.advanceTimersByTimeAsync(23999);
         expect(ticketCalls).toHaveLength(2);
         await vi.advanceTimersByTimeAsync(1);
+        // Never more than two out: the older goes, a new one comes.
         expect(ticketCalls).toHaveLength(3);
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+        expect(ticketCalls[1].signal.aborted).toBe(false);
         ticketCalls[2].answer('t3');
         await vi.advanceTimersByTimeAsync(0);
         expect(FakeEventSource.instances).toHaveLength(1);
         expect(FakeEventSource.instances[0].url).toContain('ticket=t3');
-        // Each give-up is warned about.
-        expect(console.warn).toHaveBeenCalledTimes(2);
-        console.warn.mockClear();
+        // The race runs until a source opens: whichever opens first is the
+        // stream, and then the other ticket is let go.
+        FakeEventSource.instances[0].simulateOpen();
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+        // A try left standing is not a failure, so nothing is warned about.
+        expect(console.warn).not.toHaveBeenCalled();
     });
 
     it('a ticket request that fails otherwise still waits out the backoff', async () => {
@@ -513,5 +528,196 @@ describe('a link known to be back reconnects at once (FR12)', () => {
         await vi.advanceTimersByTimeAsync(100000);
         expect(deadline.requestDeadlineMs()).toBe(12000);
         expect(console.warn).not.toHaveBeenCalled();
+    });
+});
+
+// q-fr12-wall-time: on a link where every request shares one connection (HTTP/2)
+// a try sent again waits behind the same lost data as the one it replaced, so
+// ONE more try starts beside the slow one instead of replacing it.
+describe('one more try beside the slow one (q-fr12-wall-time)', () => {
+    const asAdmin = () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+    };
+
+    it('the slow first ticket answering after the second try started is the stream, and the second is let go', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(ticketCalls).toHaveLength(2);
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t1');
+        FakeEventSource.instances[0].simulateOpen();
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+        // Its late answer opens nothing.
+        ticketCalls[1].answer('t2');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(ticketCalls).toHaveLength(2);
+    });
+
+    it('the second ticket answering first is the stream, and the slow one is let go', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        ticketCalls[1].answer('t2');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances).toHaveLength(1);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t2');
+        FakeEventSource.instances[0].simulateOpen();
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+    });
+
+    it('a source opening on one try lets the other try\'s source go', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(FakeEventSource.instances).toHaveLength(2);
+        FakeEventSource.instances[1].simulateOpen();
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        expect(FakeEventSource.instances[1].closed).toBe(false);
+        // The opened source is the stream: its silence rule and messages work.
+        const cb = vi.fn();
+        subscribe(cb);
+        FakeEventSource.instances[1].simulateMessage({ type: 'heartbeat' });
+        expect(cb).toHaveBeenCalledWith({ type: 'heartbeat' });
+        // A message on the one let go is never heard.
+        FakeEventSource.instances[0].simulateMessage({ type: 'match_updated' });
+        expect(cb).toHaveBeenCalledTimes(1);
+    });
+
+    it('a try that fails leaves the other under way: no backoff retry beside it', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(ticketCalls).toHaveLength(2);
+        ticketCalls[1].answerStatus(503);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(console.warn).toHaveBeenCalledTimes(1);
+        console.warn.mockClear();
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(false);
+        // The slow one still lands.
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(FakeEventSource.instances[0].url).toContain('ticket=t1');
+    });
+
+    it('when every try has failed the backoff retries, as before', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        ticketCalls[0].answerStatus(503);
+        ticketCalls[1].answerStatus(503);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(999);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ticketCalls).toHaveLength(3);
+        console.warn.mockClear();
+    });
+
+    it('the slow ticket answering late teaches the learner its round trip', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        await vi.advanceTimersByTimeAsync(18000);
+        ticketCalls[0].answer('t1');
+        await vi.advanceTimersByTimeAsync(0);
+        // 30 s heard: 30 + max(4 * 15, 30) = 90 s, not the 24 s the page had given up to.
+        expect(deadline.requestDeadlineMs()).toBe(90000);
+    });
+
+    it('an answered request lets go of the try from before and keeps the one still within the limit', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        expect(ticketCalls).toHaveLength(2);
+        await vi.advanceTimersByTimeAsync(8000);
+        // A read sent just now is answered: the deadline is the floor again.
+        deadline.noteRequestAnswered(100);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+        expect(ticketCalls[1].signal.aborted).toBe(false);
+    });
+
+    it('`online` lets go of every try from before and starts one', async () => {
+        asAdmin();
+        await vi.advanceTimersByTimeAsync(12000);
+        window.dispatchEvent(new Event('online'));
+        expect(ticketCalls).toHaveLength(3);
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+        expect(ticketCalls[2].signal.aborted).toBe(false);
+    });
+
+    it('the last unsubscribe lets go of both tries', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        const unsub = subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(12000);
+        unsub();
+        expect(ticketCalls[0].signal.aborted).toBe(true);
+        expect(ticketCalls[1].signal.aborted).toBe(true);
+        await vi.advanceTimersByTimeAsync(100000);
+        expect(ticketCalls).toHaveLength(2);
+    });
+
+    it('never more than two tries are out, however long the outage lasts', async () => {
+        subscribe(() => {});
+        for (let i = 0; i < 12; i++) {
+            await vi.advanceTimersByTimeAsync(30000);
+            expect(FakeEventSource.instances.filter((x) => !x.closed).length).toBeLessThanOrEqual(2);
+        }
+        expect(FakeEventSource.instances.filter((x) => !x.closed)).toHaveLength(2);
+    });
+});
+
+describe('Retry now (q-fr12-wall-time)', () => {
+    it('starts a try beside the one under way, and a third lets the oldest go', async () => {
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(5000);
+        ev._retryEventsNow();
+        expect(FakeEventSource.instances).toHaveLength(2);
+        expect(FakeEventSource.instances[0].closed).toBe(false);
+        ev._retryEventsNow();
+        expect(FakeEventSource.instances).toHaveLength(3);
+        expect(FakeEventSource.instances[0].closed).toBe(true);
+        expect(FakeEventSource.instances.filter((i) => !i.closed)).toHaveLength(2);
+    });
+
+    it('during a backoff it tries at once and the next failure waits 1 s, not the long wait', async () => {
+        subscribe(() => {});
+        for (let i = 0; i < 3; i++) {
+            last().simulateError();
+            await vi.advanceTimersByTimeAsync(5000);
+        }
+        const before = FakeEventSource.instances.length;
+        last().simulateError(); // the next try is 8 s away
+        ev._retryEventsNow();
+        expect(FakeEventSource.instances).toHaveLength(before + 1);
+        last().simulateError();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(FakeEventSource.instances).toHaveLength(before + 2);
+    });
+
+    it('asks a new ticket beside the pending one', async () => {
+        ev.setAudienceAndReconnect('admin', 'pw');
+        subscribe(() => {});
+        await vi.advanceTimersByTimeAsync(3000);
+        ev._retryEventsNow();
+        expect(ticketCalls).toHaveLength(2);
+        expect(ticketCalls[0].signal.aborted).toBe(false);
+    });
+
+    it('does nothing while the stream is open or no one listens', async () => {
+        const unsub = subscribe(() => {});
+        FakeEventSource.instances[0].simulateOpen();
+        ev._retryEventsNow();
+        expect(FakeEventSource.instances).toHaveLength(1);
+        unsub();
+        ev._retryEventsNow();
+        expect(FakeEventSource.instances).toHaveLength(1);
+    });
+
+    it('is on the API object', () => {
+        expect(typeof ev.eventsApi.retryEventsNow).toBe('function');
     });
 });

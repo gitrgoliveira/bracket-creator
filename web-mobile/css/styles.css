@@ -583,6 +583,26 @@ a:hover {
   line-height: 1.3;
 }
 
+/* Retry now: a small link-like button on the red strip, big enough to hit with
+   a thumb (min 32px tall), with the strip's own white on red. */
+.conn-alert__retry {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.conn-alert__retry:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 2px;
+}
+
 .conn-alert__dot {
   width: 8px;
   height: 8px;

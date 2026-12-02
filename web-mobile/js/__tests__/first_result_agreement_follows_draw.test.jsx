@@ -35,7 +35,11 @@ async function agreeFor(id) {
     await confirmMod.confirmFirstResult({ confirmDialog: vi.fn().mockResolvedValue(true), compId: id });
 }
 
-const push = (type, competitionId) => es.onmessage({ data: JSON.stringify({ type, data: { competitionId } }), lastEventId: '' });
+// The source opens first, as a browser's does before any frame.
+const push = (type, competitionId) => {
+  es.onopen();
+  es.onmessage({ data: JSON.stringify({ type, data: { competitionId } }), lastEventId: '' });
+};
 
 describe('an agreement to start the competition', () => {
     it.each(['draw_generated', 'draw_discarded'])('is forgotten for that competition on a %s push', async (type) => {

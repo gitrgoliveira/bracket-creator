@@ -10,7 +10,7 @@
 // So the deadline is learned the way TCP learns its retransmission timeout
 // (RFC 6298): from the round trips of the requests that were answered, a
 // smoothed round trip and its variation, deadline = srtt + 4 * rttvar (at
-// least srtt * 1.5), never under the floor (FETCH_TIMEOUT_MS, write_result.jsx)
+// least srtt * 2), never under the floor (FETCH_TIMEOUT_MS, write_result.jsx)
 // and never over the cap.
 // A request given up on doubles the deadline it was given, up to the cap, so on
 // a link slower than anything seen yet the next try waits 24 s, then 48 s, and
@@ -52,9 +52,12 @@ export function createRequestDeadline({ floorMs = FETCH_TIMEOUT_MS, maxMs = REQU
                 srtt = 0.875 * srtt + 0.125 * r;
             }
             // RFC 6298's clock-granularity term, sized for a long link: a
-            // steady round trip (no variation) is still given half of it
-            // again, so an answer a little slower than usual is not given up on.
-            current = clamp(srtt + Math.max(4 * rttvar, srtt / 2));
+            // steady round trip (no variation) is still given the whole of it
+            // again, twice in all, so an answer a little slower than usual is
+            // not given up on. Over HTTP/2 every request shares one connection,
+            // so a try given up on and sent again waits behind the same lost
+            // data and cannot beat the one it replaced (q-fr12-wall-time).
+            current = clamp(srtt + Math.max(4 * rttvar, srtt));
         },
         // A request given up on at `usedMs`: back off (RFC 6298 5.5), once per
         // deadline handed out.

@@ -655,7 +655,8 @@ describe('a regenerated or discarded draw forgets the match labels learned for i
             await load();
             const off = API.subscribeToEvents(() => {});
             await labelled();
-            es.onmessage({ data: JSON.stringify({ type, data: { competitionId: 'c1' } }), lastEventId: '' });
+            es.onopen();
+        es.onmessage({ data: JSON.stringify({ type, data: { competitionId: 'c1' } }), lastEventId: '' });
             expect(whereOf('mb'), 'the label of a match the new draw may reuse the id of is gone').toBe('');
             const c2 = API.heldWrites().find((h) => h.compID === 'c2' || h.compId === 'c2');
             expect(c2 && c2.where, 'another competition keeps its label').toBe('Match 9');
@@ -674,7 +675,8 @@ describe('a regenerated or discarded draw forgets the match labels learned for i
             await load();
             const off = API.subscribeToEvents(() => {});
             await labelled();
-            es.onmessage({ data: JSON.stringify({ type, data: null }), lastEventId: '' });
+            es.onopen();
+        es.onmessage({ data: JSON.stringify({ type, data: null }), lastEventId: '' });
             expect(whereOf('mb')).toBe('');
             const c2 = API.heldWrites().find((h) => h.compID === 'c2' || h.compId === 'c2');
             expect(c2 && c2.where, 'no competition keeps its labels').toBe('');

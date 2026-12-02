@@ -222,12 +222,15 @@ async function loadWith(server) {
 
 /**
  * Open the shared SSE source and return the EventSource api_client created, so
- * a test can deliver a frame to its onmessage. Returns {es, unsubscribe}.
+ * a test can deliver a frame to its onmessage. The source opens first, as a
+ * browser's does before any frame (its own clock read is one GET: the callers
+ * count it). Returns {es, unsubscribe}.
  */
 function connectSSE(API) {
     const unsubscribe = API.subscribeToEvents(() => {});
     const es = _esInstances[_esInstances.length - 1];
     expect(es).toBeTruthy();
+    es.onopen();
     return { es, unsubscribe };
 }
 
@@ -459,14 +462,17 @@ describe('heartbeat clock tripwire', () => {
         expect(server.timeCalls).toBe(1);
         expect(await stampOffset(API, server, 'm0')).toBe(SKEW_MS);
 
+        const { es, unsubscribe } = connectSSE(API);
+        await flushMicrotasks();
+        expect(server.timeCalls).toBe(2); // the open's own read
+
         // The server's frame moves (or this tablet's clock jumps: the client
         // cannot tell, which is the point). The next heartbeat exposes it.
         server.skew = SKEW_MS + 20000;
-        const { es, unsubscribe } = connectSSE(API);
         deliver(es, { type: 'heartbeat', nowMs: Date.now() + SKEW_MS + 10000 });
         await flushMicrotasks();
 
-        expect(server.timeCalls).toBe(2);
+        expect(server.timeCalls).toBe(3);
         // Healed from the GET, whose RTT-halving math is the only thing entitled
         // to move the offset - so the new value is the SERVER's frame, not the
         // 10s divergence the heartbeat reported.
@@ -480,6 +486,8 @@ describe('heartbeat clock tripwire', () => {
         expect(server.timeCalls).toBe(1);
 
         const { es, unsubscribe } = connectSSE(API);
+        await flushMicrotasks();
+        expect(server.timeCalls).toBe(2); // the open's own read
         // Just inside the tripwire, on both sides.
         deliver(es, { type: 'heartbeat', nowMs: Date.now() + SKEW_MS + 2500 });
         deliver(es, { type: 'heartbeat', nowMs: Date.now() + SKEW_MS - 2500 });
@@ -491,7 +499,7 @@ describe('heartbeat clock tripwire', () => {
         // Past the throttle window, so a wrongly-fired relearn cannot be hidden
         // by the throttle instead of by the threshold.
         await tick(6000);
-        expect(server.timeCalls).toBe(1);
+        expect(server.timeCalls).toBe(2);
         unsubscribe();
     });
 
@@ -503,11 +511,13 @@ describe('heartbeat clock tripwire', () => {
         // A frame delivered LATE on a congested court reads as a stale nowMs -
         // here a full minute behind our frame. Trip, but keep the GET
         // outstanding so nothing legitimate can move the offset either.
-        server.timeHangs = true;
         const { es, unsubscribe } = connectSSE(API);
+        await flushMicrotasks();
+        expect(server.timeCalls).toBe(2); // the open's own read
+        server.timeHangs = true;
         deliver(es, { type: 'heartbeat', nowMs: Date.now() + SKEW_MS - 60000 });
         await flushMicrotasks();
-        expect(server.timeCalls).toBe(2); // the tripwire fired
+        expect(server.timeCalls).toBe(3); // the tripwire fired
 
         // The offset is untouched. Had the frame been assigned, this would be
         // SKEW_MS - 60000: a device now stamping a minute in the past.

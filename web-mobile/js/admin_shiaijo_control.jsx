@@ -154,7 +154,11 @@ export function courtControlBar(view, court, { now = serverNowMs(), checked = tr
         return bar('error', 'alert-circle', 'Sign in again', `Your sign-in no longer works for shiaijo ${c}.`);
     }
     if (state === 'holds') {
-        return bar('holds', 'circle-check', 'In control', `This device runs shiaijo ${c}.`);
+        // A take the server has not answered in time is taken as made (court_control.jsx
+        // _assumeTaken): say so, since another device may still show itself in control.
+        return bar('holds', 'circle-check', 'In control', `This device runs shiaijo ${c}.`, view.takePending ? {
+            more: 'The connection is slow, so the server has not confirmed it yet; this console keeps asking.',
+        } : {});
     }
     if (state === 'other') {
         const active = lastActivePhrase(view.holderLastActiveAt, now);

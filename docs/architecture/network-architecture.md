@@ -451,7 +451,7 @@ Key client mechanisms (all in `web-mobile/js/api_client.jsx` and its `api_client
 
 | Concern | Mechanism |
 |---|---|
-| Half-open / stalled sockets | a learned request deadline (12 s floor, 120 s cap) on requests and on opening the SSE stream, with four exceptions: sign-in and the event-stream ticket fetch wait the 120 s cap, the court-control claim and keep-alive wait 12 s, and Take control waits 5 s; 35s SSE silence watchdog (starts at `onopen`) |
+| Half-open / stalled sockets | a learned request deadline (12 s floor, 120 s cap) on requests and on opening the SSE stream, with four exceptions: sign-in and the event-stream ticket fetch wait the 120 s cap, the court-control claim and keep-alive wait 12 s, and Take control waits 5 s for its first send, then counts as made and is sent again with the learned deadline until the server answers; 35s SSE silence watchdog (starts at `onopen`) |
 | Reconnect storms | exponential backoff + jitter (vs. a fixed delay) |
 | Lost writes | durable outbox in `localStorage`, retried with no age limit, each owner's writes sent strictly in order; refer to [The outbox](#the-outbox) |
 | Order of writes | nothing is thrown away; taps and score writes apply in the order they were made, group by group, writes with no stamp in the order they arrive, and what loses is kept in the match's history; refer to [Order of writes](#order-of-writes) |

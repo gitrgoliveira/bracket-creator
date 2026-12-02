@@ -161,14 +161,14 @@ The app provides three display URLs:
 
 ### Connection status
 
-If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the [court console](../court-operators/scoring-a-match.md) that runs the shiai-jo stays open on the same computer. The operator's entries reach the board directly over the local connection.
+If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the [court console](../court-operators/scoring-a-match.md) that runs the shiai-jo stays open in the same browser on the same computer. The operator's entries reach the board directly over the local connection. A display opened in a different browser, or on another computer, does not get this and shows the red status dot while the Wi-Fi is down.
 
 The board also keeps points the operator has entered that the server has not confirmed yet. They stay on the screen while that court console is open, and each one changes only when the server answers it. A point the server refuses leaves the board, and one it accepts stays. A point the operator discards also leaves the board. If the court console closes, or stops running that shiai-jo, the board drops the points still waiting within about 25 seconds and goes back to the last score the server confirmed.
 
 A small status dot appears only when the connection is degraded:
 
-- **Amber**: the link to the server is down, and the board is kept up to date by the court console on this computer. It stays amber for as long as that console is open, even when nobody is entering scores.
-- **Red**: the link to the server is down and nothing on this computer is updating the board, so it may be out of date until the connection returns. It turns red within about 25 seconds of the court console closing, or of it giving up the shiai-jo.
+- **Amber**: the link to the server is down, and the board is kept up to date by the court console in this browser. It stays amber for as long as that console is open, even when nobody is entering scores.
+- **Red**: the link to the server is down and nothing in this browser is updating the board, so it may be out of date until the connection returns. It turns red within about 25 seconds of the court console closing, or of it giving up the shiai-jo.
 
 When everything is healthy, no dot appears.
 

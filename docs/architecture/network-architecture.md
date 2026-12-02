@@ -328,7 +328,7 @@ flowchart TB
 - **Stored first**: every tap or write is stored in the outbox before it is sent, and the
   board shows it at once.
 - **Pass**: each owner's entries go strictly in the order made, taps in batches of up to 64.
-  Each request times out after 12 s, and a failed pass backs off to at most 8 s. A `gaps`
+  Each request waits for the learned request deadline (12 s at the least, 120 s at the most, doubled after a timeout), and a failed pass backs off to at most 8 s. A `gaps`
   list in a tap answer has the missing taps sent again at once.
 - **2xx**: a whole write that applied, or was already recorded, leaves the queue (a write
   that had been held is answered with a notice). One the server answered `applied: false`
@@ -430,8 +430,8 @@ The stream has these liveness checks:
   A try sent again therefore waits behind the same lost data as the one it replaced and cannot
   beat it, yet the slow one may still open. Whichever try opens first is the stream and the other
   is dropped. Only one extra try is started: while two tries are out, a try passing its limit starts nothing
-  and neither is let go, and the two wait until one opens or fails. **Retry now** in the connection strip starts a try the same way,
-  at once and beside the ones under way.
+  and neither is let go, and the two wait until one opens or fails. **Retry now** in the connection strip starts a try at once,
+  beside the ones under way; when two are already out it lets the oldest go first, so there are never more than two.
 - The silence watchdog starts at `onopen`. It closes and reopens a stream that has carried no
   message or heartbeat for 35 s.
 - The browser's `online` event reopens a stream that still reads open, since it can outlive an outage
@@ -451,7 +451,7 @@ Key client mechanisms (all in `web-mobile/js/api_client.jsx` and its `api_client
 
 | Concern | Mechanism |
 |---|---|
-| Half-open / stalled sockets | a learned request deadline (12 s floor, 120 s cap) on every request and on opening the SSE stream, 35s SSE silence watchdog (starts at `onopen`) |
+| Half-open / stalled sockets | a learned request deadline (12 s floor, 120 s cap) on requests and on opening the SSE stream, with four exceptions: sign-in and the event-stream ticket fetch wait the 120 s cap, the court-control claim and keep-alive wait 12 s, and Take control waits 5 s; 35s SSE silence watchdog (starts at `onopen`) |
 | Reconnect storms | exponential backoff + jitter (vs. a fixed delay) |
 | Lost writes | durable outbox in `localStorage`, retried with no age limit, each owner's writes sent strictly in order; refer to [The outbox](#the-outbox) |
 | Order of writes | nothing is thrown away; taps and score writes apply in the order they were made, group by group, writes with no stamp in the order they arrive, and what loses is kept in the match's history; refer to [Order of writes](#order-of-writes) |

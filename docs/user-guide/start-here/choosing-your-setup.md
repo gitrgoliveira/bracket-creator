@@ -2,7 +2,8 @@
 
 Two questions shape every tournament you run with bracket-creator:
 
-- How digital your venue is. You might print and score on paper, keep one device per shiai-jo, or run fully on-screen scoreboards with real-time mobile pages.
+- How "digital" is your venue?
+  - You might print and score on paper, use one device per shiai-jo for scoring, and/or run fully TV scoreboards with real-time mobile app update.
 - Who runs and scores the matches: trained staff behind an admin password (officiated) or competitors scoring their own bouts with no password required (self-run).
 
 You choose each one separately, with one constraint described under [Operating model](#operating-model).
@@ -11,16 +12,16 @@ You choose each one separately, with one constraint described under [Operating m
 
 How far you digitise determines which surfaces you use on the day. The same toolkit scales from a fully printed event to a fully online one. Pick the level that matches your venue and equipment.
 
-- **Offline.** Runs without the internet or any networked device at the courts. Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. *Needs:* a laptop with LibreOffice for the PDF export (or, with Docker, the `bracket-creator-mobile-pdf` image), an A4 printer, and an A3 printer for the name sheets. Refer to [If you print your brackets instead](first-tournament.md#if-you-print-your-brackets-instead), and to the [sample printouts](../organisers/sample-printouts.md) for what is printed.
-- **Partially connected.** Internet is available but there are no display screens. One device per shiai-jo keeps every court in sync, through the tournament app or a shared Google Sheet. The tournament app needs only the venue's local network, not the internet; the Google Sheet needs the internet. Some printed material is still needed for scoreboards and competitors. *Needs:* one device per shiai-jo. Refer to [Run a tournament](../organisers/run-tournament.md).
-- **Fully digital.** On-screen scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. *Needs:* a device and monitor per shiai-jo, plus network access for competitors. Refer to [Host the tournament app](../install/hosting.md).
+- **Offline** - Runs with no internet - Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. *Needs:* a laptop with LibreOffice for the PDF export (or, with Docker, the `bracket-creator-mobile-pdf` image), an A4 printer, and an A3 printer for the name sheets. Refer to [If you print your brackets instead](first-tournament.md#if-you-print-your-brackets-instead), and to the [sample printouts](../organisers/sample-printouts.md) for what is printed.
+- **Partially connected** - Internet is available but no TV screens - Use one device per shiai-jo to keep every court in sync, through the tournament app or a shared Google Sheet (from the Excel export). Some printed material is still needed for scoreboards and competitors. When using the tournament web app, viewers can follow the competition and be notified. *Needs:* one device per shiai-jo to update the app or spreadsheet. Refer to [Run a tournament](../organisers/run-tournament.md).
+- **Fully digital.** TV scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. *Needs:* a device and monitor per shiai-jo, plus network access for competitors. Refer to [Host the tournament app](../install/hosting.md).
 
 ## Operating model
 
 The operating model controls who can record scores and advance matches:
 
 - In **officiated** mode, staff authenticate with the admin password and run every match.
-- In **self-run** mode, competitors report their own results with no password.
+- In **self-run** mode, competitors report their own results with no password., which is useful when running internal dojo competitions.
 
 Refer to [Operating modes](../organisers/operating-modes.md) for the full rules on both models, including guidance on when to choose each one. Self-run needs the tournament app, so it requires at least the partially connected level. An officiated event can run at any level, including fully offline.
 
@@ -29,7 +30,7 @@ Refer to [Operating modes](../organisers/operating-modes.md) for the full rules 
 The following table maps common event configurations to the right starting point.
 
 | Scenario | Digitisation | Who scores | Start here |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Print and run on paper | Offline | Staff | [Print from the app](first-tournament.md#if-you-print-your-brackets-instead) |
 | Officiated event | Partial or full | Staff | [Run a tournament](../organisers/run-tournament.md) |
 | Self-run event | Partial or full | Competitors | [Run a tournament](../organisers/run-tournament.md) and [Operating modes](../organisers/operating-modes.md) |
@@ -39,7 +40,7 @@ The following table maps common event configurations to the right starting point
 If you know your role at the event, the following table takes you directly to the guide written for you.
 
 | Role | What you do | Start here |
-|---|---|---|
+| --- | --- | --- |
 | Organiser | Set up and run the event | [Run a tournament](../organisers/run-tournament.md) |
 | Court operator | Score matches at a shiai-jo | [Scoring a match](../court-operators/scoring-a-match.md) |
 | Competitor | Register and report your own results in self-run | [Self-run](../competitors/self-run.md) |
@@ -50,9 +51,9 @@ If you know your role at the event, the following table takes you directly to th
 The app runs on several screens at the same time, and each surface is designed for a different one. Nothing needs installing on any of them. Every surface is a web page served by the tournament app. Each device only needs a current browser and a way to reach the server.
 
 | Surface | Who uses it | Device to plan for |
-|---|---|---|
+| --- | --- | --- |
 | Operator console | Court operators and organisers | A tablet or a laptop. For a tablet, plan on an iPad Air or better, or an Android tablet of equivalent size and age. Use it in landscape. |
-| Court display | Everyone at the shiai-jo | A screen or TV at the court, showing `/display?court=A`. Read-only, so it needs no password. |
+| Court display | The shiai-jo shimpan, competitors and audience | A screen or TV at the court, showing `/display?court=A`. Read-only, so it needs no password. |
 | Lobby display | People waiting to compete or watch | A screen in the lobby or waiting room, showing `/display?court=all` for every court at once. |
 | Viewer pages | Spectators and competitors | Their own mobile phone. These pages are designed mobile-first. |
 

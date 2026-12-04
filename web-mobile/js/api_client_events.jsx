@@ -45,13 +45,17 @@ import {
 // q-fr12-wall-time: a try that passes its limit is not thrown away. Over HTTP/2
 // every request of the site shares one connection, so a try sent again waits
 // behind the same lost data as the one it replaced and cannot beat it. ONE more
-// try is started beside the slow one (one more ticket, never a chain), whichever
-// opens first is the stream, and the operator can start one by hand (Retry now,
-// the connection banner).
+// try is started beside the slow one (never more than two out at once; one
+// more can follow later, once one of them has ended), whichever opens first is
+// the stream, and the operator can start one by hand (Retry now, the connection
+// banner). A ticket request and an open both end at the 120 s cap
+// (REQUEST_DEADLINE_MAX_MS), so a try never waits forever.
 //
 // F3: Reconnect uses exponential backoff + jitter (1–30 s) instead of a fixed
-// 5 s delay. _reconnectAttempt increments on each onerror and resets to 0 in
-// onopen, so a stable connection always reconnects fast after the first error.
+// 5 s delay. _reconnectAttempt goes up on each backoff: a source's onerror, the
+// silence watchdog, a failed ticket or source. It goes back to 0 on onopen,
+// _linkBack, _reconnectEvents and Retry now, so a stable connection always
+// reconnects fast after the first error.
 // ---------------------------------------------------------------------------
 /** @type {EventSource|null} */
 let _sharedSource = null;
@@ -104,13 +108,15 @@ function _eventsUrl(ticket) {
 // A TRY is one attempt to get the stream open: its ticket request, then its
 // source. Each phase has its own limit, the learned request deadline
 // (request_deadline.jsx). A try that passes its limit stays under way and
-// ONE more try is started beside it (one more ticket, never a chain of
-// them); whichever opens first becomes the stream and the others are
-// abandoned. With MAX_TRIES out, a try passing its limit starts nothing: the
-// two wait for one to open or fail, or for Retry now.
-// `startedAt` is when the try's present phase began.
+// ONE more try is started beside it (never more than MAX_TRIES out at once);
+// whichever opens first becomes the stream and the others are abandoned.
+// With MAX_TRIES out, a try passing its limit starts nothing: the two wait
+// for one to open or fail (each phase ends at the 120 s cap at the latest),
+// or for Retry now.
+// `startedAt` is when the try's present phase began; `capTimer` ends an open
+// still not answered at the cap.
 const MAX_TRIES = 2;
-/** @type {Array<{startedAt: number, timer: ReturnType<typeof setTimeout>|null, ticketAbort: AbortController|null, source: EventSource|null}>} */
+/** @type {Array<{startedAt: number, timer: ReturnType<typeof setTimeout>|null, capTimer: ReturnType<typeof setTimeout>|null, ticketAbort: AbortController|null, source: EventSource|null}>} */
 const _tries = [];
 // A ticket was refused for the organiser's password: nothing is retried until
 // the audience changes (setAudienceAndReconnect).
@@ -131,6 +137,7 @@ function _retireTry(t) {
     const i = _tries.indexOf(t);
     if (i >= 0) _tries.splice(i, 1);
     if (t.timer !== null) { clearTimeout(t.timer); t.timer = null; }
+    if (t.capTimer !== null) { clearTimeout(t.capTimer); t.capTimer = null; }
     if (t.ticketAbort) {
         const ac = t.ticketAbort;
         t.ticketAbort = null;
@@ -246,7 +253,7 @@ function _startTry() {
     // read has not answered): no ticket is asked for until it is, since a
     // self-run tournament gives none (setAudienceAndReconnect connects then).
     if (!noTicket && !_audienceSettled) return false;
-    const t = { startedAt: 0, timer: null, ticketAbort: null, source: null };
+    const t = { startedAt: 0, timer: null, capTimer: null, ticketAbort: null, source: null };
     _tries.push(t);
     _armTryLimit(t);
     if (noTicket) {
@@ -254,8 +261,8 @@ function _startTry() {
         return true;
     }
     _credentialRefused = false;
-    // The ticket request is not bounded by the request deadline of _fetchJson
-    // (the cap, so a request nothing answers still ends): the try's own limit
+    // _fetchJson bounds the ticket request by the 120 s cap, not the learned
+    // deadline, so a request nothing answers still ends: the try's own limit
     // starts the next try beside it instead of aborting it (q-fr12-wall-time).
     // The abort is only for a ticket nothing will use any more (_retireTry).
     const ticketAbort = new AbortController();
@@ -303,8 +310,8 @@ function _armTryLimit(t) {
 // the learner hears it, so the next wait is the longer one, the page says the
 // stream is down, and ONE more try is started beside it. With MAX_TRIES out
 // already nothing more is started and neither is let go: the two wait until one
-// of them opens or fails (a ticket request ends at the cap, a source on its
-// error), or the operator taps Retry now (operator decision q-fr12-wall-time:
+// of them opens or fails (a ticket request or an open ends at the 120 s cap at
+// the latest), or the operator taps Retry now (operator decision q-fr12-wall-time:
 // "Only one more ticket and not several").
 function _tryPastLimit(t, limit) {
     t.timer = null;
@@ -431,6 +438,16 @@ function _openTry(t, url) {
     // have succeeded.
     _armTryLimit(t);
     _disarmWatchdog();
+    // An open still not answered at the cap is given up on, as a ticket
+    // request is at the same cap (_fetchJson): the learner hears it and the
+    // try fails with no backoff (_tryFailed). Some links never fire onerror.
+    t.capTimer = setTimeout(() => {
+        t.capTimer = null;
+        if (!_tries.includes(t)) return;
+        noteRequestTimedOut(REQUEST_DEADLINE_MAX_MS);
+        console.warn('[sse] the event stream did not open within the cap');
+        _tryFailed(t, true);
+    }, REQUEST_DEADLINE_MAX_MS);
 
     source.onopen = () => {
         if (!_tries.includes(t)) return;
@@ -441,6 +458,8 @@ function _openTry(t, url) {
         _tries.splice(_tries.indexOf(t), 1);
         clearTimeout(t.timer);
         t.timer = null;
+        clearTimeout(t.capTimer);
+        t.capTimer = null;
         t.source = null;
         _retireAllTries();
         _sharedSource = source;
@@ -625,15 +644,16 @@ export function _reconnectEvents() {
 // _retryEventsNow (API.retryEventsNow): the operator's own say that the link may
 // be back (Retry now, the connection banner in admin_shell.jsx). The wait for
 // the next try is over and a try starts now BESIDE the ones under way, none of
-// which is abandoned unless MAX_TRIES are already out (then the oldest is,
-// since the wait on a slow link may be about to end). Nothing while the stream
+// which is abandoned unless MAX_TRIES are already out: then the newest is, and
+// the older one is kept, since its wait on a slow link is nearer its end
+// (operator decision E2). Nothing while the stream
 // is open, no one listens, or the password was refused (a retry would only ask
 // the same stale credential again).
 export function _retryEventsNow() {
     if (_subscribers.size === 0 || _sharedSource || _credentialRefused) return;
     if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
     _reconnectAttempt = 0;
-    if (_tries.length >= MAX_TRIES) _retireTry(_tries[0]);
+    if (_tries.length >= MAX_TRIES) _retireTry(_tries[_tries.length - 1]);
     _startTry();
 }
 

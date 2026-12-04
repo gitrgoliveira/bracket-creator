@@ -364,7 +364,7 @@ flowchart LR
     net["Network<br/>PORT · BIND_ADDRESS"] --> app["mobile-app<br/>startup"]
     data["Data<br/>TOURNAMENT_DATA_DIR"] --> app
     auth["Auth<br/>LOCK_PASSWORD<br/>TOURNAMENT_PASSWORD_HASH"] --> app
-    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
+    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>TRUSTED_PROXIES<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
 ```
 
 Each variable has a command-line flag where the table lists one; a flag given on the command
@@ -378,6 +378,7 @@ line wins over its variable.
 | `LOCK_PASSWORD` | `--lock-password` | false | enable locked (bcrypt) auth; disables reset endpoint |
 | `TOURNAMENT_PASSWORD_HASH` | (none) | (none) | bcrypt hash for locked mode (root-owned, never in the image) |
 | `SSE_MAX_CLIENTS` | (none) | 5000 | SSE subscriber cap |
+| `TRUSTED_PROXIES` | (none) | (none: no proxy trusted) | IP addresses and CIDR ranges of the proxies allowed to name a visitor's address (`X-Forwarded-For`, `X-Real-IP`) for the per-address rate limit; the Compose files set it to Caddy's fixed address on their network, `172.30.42.2` |
 | `ENABLE_TOURNAMENT_SCHEDULE` | (none) | off | feature flag for the schedule UI |
 
 Generate the bcrypt hash with `bracket-creator hash-password`. In cloud deployments the secrets

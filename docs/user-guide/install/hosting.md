@@ -26,6 +26,8 @@ The Docker baseline is the reusable core. The GCP and Oracle Terraform modules r
 
 Any deployment reachable over the internet should run in locked mode rather than the default file mode. Locked mode reads a bcrypt hash from an environment variable and turns the password-reset endpoint off. In file mode, that endpoint answers only the machine running the server. Refer to [Admin authentication](../organisers/operating-modes.md#admin-authentication-mode) for the setup steps.
 
+Behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range it connects from, so the per-visitor request limit sees each visitor's own address. The ready-made deployments already set it to their Compose network's fixed subnet. If you put your own proxy or load balancer in front, refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
+
 ## Backups
 
 The app keeps its daily backup copies in the `backups/` folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to [Backup and restore](../organisers/backup-and-restore.md).

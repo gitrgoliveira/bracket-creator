@@ -61,6 +61,14 @@ func NewRouter(store *state.Store, eng *engine.Engine, res *resources.Resources,
 func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Resources, verifier PasswordVerifier, hub *Hub, scheduleEnabled bool) (*gin.Engine, *Hub, *APIRateLimiter) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.Default()
+	// Trust no proxy by default: gin.Default() trusts every peer's
+	// X-Forwarded-For / X-Real-IP, which let any device claim a new address
+	// on each request and slip past the per-address rate limit.
+	// cmd/mobile_app.go names the trusted proxies from TRUSTED_PROXIES
+	// (ApplyTrustedProxies).
+	if err := r.SetTrustedProxies(nil); err != nil {
+		slog.Error("mobile-app: clearing trusted proxies failed", "err", err)
+	}
 
 	if verifier == nil {
 		verifier = NewFileVerifier(store)

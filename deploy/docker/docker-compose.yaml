@@ -20,6 +20,11 @@ services:
       - app.env
     environment:
       - TOURNAMENT_DATA_DIR=/tournament-data
+      # Caddy has a fixed address on this compose network (below), so the app
+      # reads the visitor's address from Caddy's X-Forwarded-For. Without it
+      # every visitor counts as Caddy's one address and the per-address rate
+      # limit hits them all at once. Set it here: this list overrides env_file.
+      - TRUSTED_PROXIES=172.30.42.2
     volumes:
       - ./tournament-data:/tournament-data
     expose:
@@ -36,8 +41,20 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.42.2
     depends_on:
       - app
+
+# A fixed subnet, and a fixed address in it for Caddy, so TRUSTED_PROXIES above
+# names exactly where Caddy's requests come from. Change them together if
+# 172.30.42.0/24 clashes with a network on the host.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.42.0/24
 
 volumes:
   caddy_data:

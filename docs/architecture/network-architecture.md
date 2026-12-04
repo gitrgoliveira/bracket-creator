@@ -429,9 +429,11 @@ The stream has these liveness checks:
   kept rather than replaced because, over HTTP/2, every request of the site shares one connection.
   A try sent again therefore waits behind the same lost data as the one it replaced and cannot
   beat it, yet the slow one may still open. Whichever try opens first is the stream and the other
-  is dropped. Only one extra try is started: while two tries are out, a try passing its limit starts nothing
-  and neither is let go, and the two wait until one opens or fails. **Retry now** in the connection strip starts a try at once,
-  beside the ones under way; when two are already out it lets the oldest go first, so there are never more than two.
+  is dropped. Never more than two tries are out at once: while two are out, a try passing its limit starts nothing
+  and neither is let go, and the two wait until one opens or fails. A ticket request or an open that has not
+  answered after 120 s is given up on, so a link that never reports an error still ends each try. When no
+  other try is out, the next starts at once, with no backoff. **Retry now** in the connection strip starts a try at once,
+  beside the ones under way; when two are already out it lets the newer go first and keeps the older, so there are never more than two.
 - The silence watchdog starts at `onopen`. It closes and reopens a stream that has carried no
   message or heartbeat for 35 s.
 - The browser's `online` event reopens a stream that still reads open, since it can outlive an outage

@@ -18,6 +18,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -64,10 +65,13 @@ type writeSequenceAnswer struct {
 }
 
 // writeSequenceHeaders are the request headers a part carries from the
-// sequence: the password every door judges, the body's type, and the
-// caller's address the rate limiter keys on. Accept-Encoding is left out on
-// purpose, so the gzip middleware leaves each part's answer plain.
-var writeSequenceHeaders = []string{"X-Tournament-Password", "Content-Type", "X-Forwarded-For", "X-Real-IP"}
+// sequence: the password every door judges and the body's type.
+// Accept-Encoding is left out on purpose, so the gzip middleware leaves each
+// part's answer plain. X-Forwarded-For and X-Real-IP are left out too: a part
+// carries the caller's address as the sequence was judged (see
+// partRemoteAddr), never the headers again, so a part can never be judged
+// from a different address than the sequence.
+var writeSequenceHeaders = []string{"X-Tournament-Password", "Content-Type"}
 
 // writeSequenceRoute is the method and path of a part's door.
 func writeSequenceRoute(p writeSequencePart) (method, path string) {
@@ -170,11 +174,30 @@ func answerBody(b []byte) json.RawMessage {
 	return json.RawMessage(s)
 }
 
+// partRemoteAddr is the peer address a part is sent from: the sequence's
+// client address as the server judged it (c.ClientIP(), which honours
+// X-Forwarded-For and X-Real-IP only from a trusted proxy, TRUSTED_PROXIES),
+// with the sequence's own port. The part carries no forwarding header, so the
+// rate limiter keys the part on exactly that address whatever the router
+// trusts. An address gin could not read keeps the sequence's RemoteAddr.
+func partRemoteAddr(outerRemoteAddr, clientIP string) string {
+	if clientIP == "" {
+		return outerRemoteAddr
+	}
+	_, port, err := net.SplitHostPort(outerRemoteAddr)
+	if err != nil {
+		port = "0"
+	}
+	return net.JoinHostPort(clientIP, port)
+}
+
 // runWriteSequencePart replays one part through router as a request of its
-// own, carrying the sequence's caller. Its context is the sequence's without
-// the cancellation, so a caller that hangs up does not stop the door between
-// two parts (a part half run is never left: each door runs to its answer).
-func runWriteSequencePart(ctx context.Context, outer *http.Request, router http.Handler, p writeSequencePart) (*httptest.ResponseRecorder, error) {
+// own, carrying the sequence's caller: its password, and its judged client
+// address as the part's peer (partRemoteAddr). Its context is the sequence's
+// without the cancellation, so a caller that hangs up does not stop the door
+// between two parts (a part half run is never left: each door runs to its
+// answer).
+func runWriteSequencePart(ctx context.Context, outer *http.Request, clientIP string, router http.Handler, p writeSequencePart) (*httptest.ResponseRecorder, error) {
 	method, path := writeSequenceRoute(p)
 	req, err := http.NewRequestWithContext(ctx, method, (&url.URL{Path: path}).String(), bytes.NewReader(p.Body))
 	if err != nil {
@@ -185,7 +208,7 @@ func runWriteSequencePart(ctx context.Context, outer *http.Request, router http.
 			req.Header[http.CanonicalHeaderKey(h)] = append([]string(nil), v...)
 		}
 	}
-	req.RemoteAddr = outer.RemoteAddr
+	req.RemoteAddr = partRemoteAddr(outer.RemoteAddr, clientIP)
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
 	return w, nil
@@ -221,10 +244,11 @@ func registerWriteSequenceHandler(g *gin.RouterGroup, router http.Handler) {
 			}
 		}
 		ctx := context.WithoutCancel(c.Request.Context())
+		clientIP := c.ClientIP()
 		answers := make([]writeSequenceAnswer, 0, len(req.Parts))
 		rateLimited := false
 		for _, p := range req.Parts {
-			w, err := runWriteSequencePart(ctx, c.Request, router, p)
+			w, err := runWriteSequencePart(ctx, c.Request, clientIP, router, p)
 			if err != nil {
 				internalError(c, err)
 				return

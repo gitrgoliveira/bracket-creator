@@ -40,6 +40,8 @@ Two environment variables tune the API rate limiter for large events:
 !!! tip
     For events with hundreds of simultaneous spectators, consider raising both rate-limit values before the tournament starts.
 
+A built-in limit also applies to each visitor's address. When the app runs behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range the proxy connects from, or every visitor counts as the proxy's one address. Refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
+
 ## The admin console
 
 Click **Admin** in the navigation bar and enter the admin password. The rules for who can access which features depend on your tournament's operating mode. Refer to [Operating modes](operating-modes.md) for the full access-control rules.

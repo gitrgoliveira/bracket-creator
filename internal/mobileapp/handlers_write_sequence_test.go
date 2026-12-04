@@ -687,6 +687,7 @@ func fakeSequenceRouter(status func(i int) int) (*gin.Engine, func() []seenPart)
 		_, _ = w.Write([]byte(`{"n":` + fmt.Sprint(i) + `}`))
 	})
 	e := gin.New()
+	_ = e.SetTrustedProxies(nil) // as NewRouterWithHub: no proxy trusted
 	registerWriteSequenceHandler(e.Group("/api"), parts)
 	return e, func() []seenPart {
 		mu.Lock()
@@ -727,7 +728,8 @@ func postSequenceLimited(t *testing.T, h http.Handler, ctx context.Context, part
 	return rec.Code, out.Answers, out.RateLimited
 }
 
-// AC4.4: each part carries the caller's password, body type and address,
+// AC4.4: each part carries the caller's password, body type and address
+// (as the sequence was judged, never the forwarding headers),
 // never Accept-Encoding, on the door's path with the ids as given.
 func TestWriteSequence_APartCarriesTheCaller(t *testing.T) {
 	e, seen := fakeSequenceRouter(func(int) int { return http.StatusOK })
@@ -750,9 +752,9 @@ func TestWriteSequence_APartCarriesTheCaller(t *testing.T) {
 	for i, p := range got {
 		assert.Equal(t, "secret", p.header.Get("X-Tournament-Password"), i)
 		assert.Equal(t, "application/json", p.header.Get("Content-Type"), i)
-		assert.Equal(t, "203.0.113.7", p.header.Get("X-Forwarded-For"), i)
-		assert.Equal(t, "203.0.113.8", p.header.Get("X-Real-IP"), i)
-		assert.Equal(t, "198.51.100.9:4321", p.remoteAddr, i)
+		assert.Empty(t, p.header.Get("X-Forwarded-For"), "a part carries the judged address, never the header, %d", i)
+		assert.Empty(t, p.header.Get("X-Real-IP"), i)
+		assert.Equal(t, "198.51.100.9:4321", p.remoteAddr, "an untrusted peer's forged header does not reach the part, %d", i)
 		assert.Empty(t, p.header.Get("Accept-Encoding"), i)
 		assert.Empty(t, p.header.Get("X-Confirm-Password"), i)
 	}

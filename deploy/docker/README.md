@@ -81,6 +81,26 @@ for public deployments.  Generate the hash:
 htpasswd -bnBC 12 "" 'MySecretPassword' | tr -d ':\n'
 ```
 
+## Visitors' addresses and the rate limit
+
+The app limits requests per visitor address. Behind Caddy every request
+arrives from Caddy's container, so the app must be told to believe Caddy's
+`X-Forwarded-For`. `docker-compose.yaml` gives the compose network a fixed
+subnet, `172.30.42.0/24`, gives Caddy the fixed address `172.30.42.2` on it,
+and sets `TRUSTED_PROXIES=172.30.42.2` under the app's `environment:`. That
+list overrides `env_file`, so a `TRUSTED_PROXIES` line in `app.env` is ignored:
+edit `docker-compose.yaml`. If the range clashes with a network on the host,
+change the subnet and both addresses together. Without it every visitor counts
+as Caddy's one address and the limit hits them all at once.
+
+With a load balancer in front of Caddy, also list the balancer in Caddy's own
+`trusted_proxies` (in the Caddyfile). Otherwise Caddy replaces
+`X-Forwarded-For` with its own peer and the app sees the balancer's address.
+
+An existing install must run `docker compose down` and then
+`docker compose up -d` once, so the network is recreated with the new fixed
+subnet.
+
 ## Teardown
 
 ```bash

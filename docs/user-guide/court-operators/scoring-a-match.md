@@ -52,7 +52,7 @@ Each shiai-jo is run by one device (a tablet or a laptop) at a time. Of the cour
 
 While the bar is light grey, what you enter is recorded as usual. If another device turns out to run the shiai-jo, those entries count like any other device's, not the court's (refer to [Whose result counts](#whose-result-counts)).
 
-If the connection stays down, a red strip under the top bar says "Connection interrupted. Reconnecting… Scores on screen may be out of date." On a very slow connection the live updates can take minutes to come back. Tap **Retry now** in the strip to try again at once. The button reads "Trying now…" for a few seconds and then goes back to "Retry now", which does not mean the try failed: the strip stays until the live updates return. The most recent attempt already under way keeps running beside the new one, so a slow answer is not lost.
+If the connection stays down, a red strip under the top bar says "Connection interrupted. Reconnecting… Scores on screen may be out of date." On a very slow connection the live updates can take minutes to come back. Tap **Retry now** in the strip to try again at once. The button reads "Trying now…" for a few seconds and then goes back to "Retry now", which does not mean the try failed: the strip stays until the live updates return. The earliest attempt already under way keeps running beside the new one, so a slow answer is not lost.
 
 On a phone the control bar leaves out everything after its first sentence, such as when the other device was last active or what still counts, so it stays one row high.
 

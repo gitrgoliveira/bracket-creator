@@ -2418,22 +2418,23 @@
 <h1 id="choosing-your-setup">Choosing your setup</h1>
 <p>Two questions shape every tournament you run with bracket-creator:</p>
 <ul>
-<li>How digital your venue is. You might print and score on paper, keep one device per shiai-jo, or run fully on-screen scoreboards with real-time mobile pages.</li>
+<li>How "digital" is your venue?</li>
+<li>You might print and score on paper, use one device per shiai-jo for scoring, and/or run fully TV scoreboards with real-time mobile app update.</li>
 <li>Who runs and scores the matches: trained staff behind an admin password (officiated) or competitors scoring their own bouts with no password required (self-run).</li>
 </ul>
 <p>You choose each one separately, with one constraint described under <a href="#operating-model">Operating model</a>.</p>
 <h2 id="digitisation-level">Digitisation level</h2>
 <p>How far you digitise determines which surfaces you use on the day. The same toolkit scales from a fully printed event to a fully online one. Pick the level that matches your venue and equipment.</p>
 <ul>
-<li><strong>Offline.</strong> Runs without the internet or any networked device at the courts. Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. <em>Needs:</em> a laptop with LibreOffice for the PDF export (or, with Docker, the <code>bracket-creator-mobile-pdf</code> image), an A4 printer, and an A3 printer for the name sheets. Refer to <a href="../first-tournament/#if-you-print-your-brackets-instead">If you print your brackets instead</a>, and to the <a href="../../organisers/sample-printouts/">sample printouts</a> for what is printed.</li>
-<li><strong>Partially connected.</strong> Internet is available but there are no display screens. One device per shiai-jo keeps every court in sync, through the tournament app or a shared Google Sheet. The tournament app needs only the venue's local network, not the internet; the Google Sheet needs the internet. Some printed material is still needed for scoreboards and competitors. <em>Needs:</em> one device per shiai-jo. Refer to <a href="../../organisers/run-tournament/">Run a tournament</a>.</li>
-<li><strong>Fully digital.</strong> On-screen scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. <em>Needs:</em> a device and monitor per shiai-jo, plus network access for competitors. Refer to <a href="../../install/hosting/">Host the tournament app</a>.</li>
+<li><strong>Offline</strong> - Runs with no internet - Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. <em>Needs:</em> a laptop with LibreOffice for the PDF export (or, with Docker, the <code>bracket-creator-mobile-pdf</code> image), an A4 printer, and an A3 printer for the name sheets. Refer to <a href="../first-tournament/#if-you-print-your-brackets-instead">If you print your brackets instead</a>, and to the <a href="../../organisers/sample-printouts/">sample printouts</a> for what is printed.</li>
+<li><strong>Partially connected</strong> - Internet is available but no TV screens - Use one device per shiai-jo to keep every court in sync, through the tournament app or a shared Google Sheet (from the Excel export). Some printed material is still needed for scoreboards and competitors. When using the tournament web app, viewers can follow the competition and be notified. <em>Needs:</em> one device per shiai-jo to update the app or spreadsheet. Refer to <a href="../../organisers/run-tournament/">Run a tournament</a>.</li>
+<li><strong>Fully digital.</strong> TV scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. <em>Needs:</em> a device and monitor per shiai-jo, plus network access for competitors. Refer to <a href="../../install/hosting/">Host the tournament app</a>.</li>
 </ul>
 <h2 id="operating-model">Operating model</h2>
 <p>The operating model controls who can record scores and advance matches:</p>
 <ul>
 <li>In <strong>officiated</strong> mode, staff authenticate with the admin password and run every match.</li>
-<li>In <strong>self-run</strong> mode, competitors report their own results with no password.</li>
+<li>In <strong>self-run</strong> mode, competitors report their own results with no password., which is useful when running internal dojo competitions.</li>
 </ul>
 <p>Refer to <a href="../../organisers/operating-modes/">Operating modes</a> for the full rules on both models, including guidance on when to choose each one. Self-run needs the tournament app, so it requires at least the partially connected level. An officiated event can run at any level, including fully offline.</p>
 <h2 id="choose-by-how-you-run-the-day">Choose by how you run the day</h2>
@@ -2519,7 +2520,7 @@
 </tr>
 <tr>
 <td>Court display</td>
-<td>Everyone at the shiai-jo</td>
+<td>The shiai-jo shimpan, competitors and audience</td>
 <td>A screen or TV at the court, showing <code>/display?court=A</code>. Read-only, so it needs no password.</td>
 </tr>
 <tr>

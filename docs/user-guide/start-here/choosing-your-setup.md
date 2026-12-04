@@ -21,7 +21,7 @@ How far you digitise determines which surfaces you use on the day. The same tool
 The operating model controls who can record scores and advance matches:
 
 - In **officiated** mode, staff authenticate with the admin password and run every match.
-- In **self-run** mode, competitors report their own results with no password., which is useful when running internal dojo competitions.
+- In **self-run** mode, competitors report their own results with no password, which is useful when running internal dojo competitions.
 
 Refer to [Operating modes](../organisers/operating-modes.md) for the full rules on both models, including guidance on when to choose each one. Self-run needs the tournament app, so it requires at least the partially connected level. An officiated event can run at any level, including fully offline.
 

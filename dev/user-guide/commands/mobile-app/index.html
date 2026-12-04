@@ -1616,6 +1616,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#behind-a-proxy-or-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behind a proxy or load balancer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#authentication" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2442,6 +2453,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#behind-a-proxy-or-load-balancer" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Behind a proxy or load balancer
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#authentication" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2670,12 +2692,20 @@
 <td>Bcrypt hash of the admin password. Required when <code>--lock-password</code> is set. Generate with <a href="../hash-password/"><code>hash-password</code></a>.</td>
 </tr>
 <tr>
+<td><code>TRUSTED_PROXIES</code></td>
+<td>client address</td>
+<td>Comma-separated IP addresses and CIDR ranges of the reverse proxies or load balancers in front of the server, for example <code>172.30.42.2</code> or <code>10.0.0.0/24</code>. Only a request arriving directly from one of them may name the visitor's address in <code>X-Forwarded-For</code> or <code>X-Real-IP</code>. Unset, no proxy is trusted and the connection's own address is used. An entry that is not an address or range stops the server at startup. Refer to <a href="#behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</a>.</td>
+</tr>
+<tr>
 <td><code>TOURNAMENT_ADMIN_PASSWORD_HASH</code></td>
 <td>nothing</td>
 <td>Ignored. When it is set, the server logs a line at startup saying so. The admin password above covers every action. Refer to <a href="../../organisers/operating-modes/#upgrading-from-an-earlier-release">Upgrading from an earlier release</a>.</td>
 </tr>
 </tbody>
 </table>
+<h2 id="behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</h2>
+<p>The server limits how many requests each visitor's address may send. A hosted tournament behind a reverse proxy or load balancer must set <code>TRUSTED_PROXIES</code> to the address or range the proxy connects from. Without it every visitor arrives from the proxy's one address, and the limit counts them all as one visitor.</p>
+<p>Only the proxies listed are believed. A device that connects directly and sends its own <code>X-Forwarded-For</code> header is still counted by its real address. The Docker and cloud deployment templates give their Compose network a fixed subnet and set <code>TRUSTED_PROXIES</code> to it.</p>
 <h2 id="authentication">Authentication</h2>
 <p>The server has two authentication modes for the admin console; viewer routes are always public.</p>
 <h3 id="file-mode-default">File mode (default)</h3>

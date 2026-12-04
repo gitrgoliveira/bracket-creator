@@ -2699,11 +2699,12 @@
 </ul>
 <p><img alt="Single-court scoreboard for shiai-jo A: the current pool's bouts with the running one highlighted, Shiro on the left and Aka in red on the right, and the next pool's bouts listed below." src="../../../screenshots/display-scoreboard.png" /></p>
 <h3 id="connection-status">Connection status</h3>
-<p>If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the scoring tab for that court stays open on the same computer. The operator's entries reach the board directly over the local connection.</p>
+<p>If the venue Wi-Fi drops, a court scoreboard keeps updating as long as the <a href="../../court-operators/scoring-a-match/">court console</a> that runs the shiai-jo stays open in the same browser on the same computer. The operator's entries reach the board directly over the local connection. A display opened in a different browser, or on another computer, does not get this and shows the red status dot while the Wi-Fi is down.</p>
+<p>The board also keeps points the operator has entered that the server has not confirmed yet. They stay on the screen while that court console is open, and each one changes only when the server answers it. A point the server refuses leaves the board, and one it accepts stays. A point the operator discards also leaves the board. If the court console closes, or stops running that shiai-jo, the board drops the points still waiting within about 25 seconds and goes back to the last score the server confirmed.</p>
 <p>A small status dot appears only when the connection is degraded:</p>
 <ul>
-<li><strong>Amber</strong>: the board is fed by the court's own scoring computer while the link to the server is down.</li>
-<li><strong>Red</strong>: no updates are getting through, so the board may be out of date until the connection returns.</li>
+<li><strong>Amber</strong>: the link to the server is down, and the board is kept up to date by the court console in this browser. It stays amber for as long as that console is open, even when nobody is entering scores.</li>
+<li><strong>Red</strong>: the link to the server is down and nothing in this browser is updating the board, so it may be out of date until the connection returns. It turns red within about 25 seconds of the court console closing, or of it giving up the shiai-jo.</li>
 </ul>
 <p>When everything is healthy, no dot appears.</p>
 <h2 id="real-time-updates">Real-time updates</h2>

@@ -2417,6 +2417,7 @@
 </div>
 <h2 id="security">Security</h2>
 <p>Any deployment reachable over the internet should run in locked mode rather than the default file mode. Locked mode reads a bcrypt hash from an environment variable and turns the password-reset endpoint off. In file mode, that endpoint answers only the machine running the server. Refer to <a href="../../organisers/operating-modes/#admin-authentication-mode">Admin authentication</a> for the setup steps.</p>
+<p>Behind a reverse proxy or load balancer, set <code>TRUSTED_PROXIES</code> to the address range it connects from, so the per-visitor request limit sees each visitor's own address. The ready-made deployments already set it to their Compose network's fixed subnet. If you put your own proxy or load balancer in front, refer to <a href="../../commands/mobile-app/#behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</a>.</p>
 <h2 id="backups">Backups</h2>
 <p>The app keeps its daily backup copies in the <code>backups/</code> folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to <a href="../../organisers/backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="what-still-needs-printing">What still needs printing</h2>

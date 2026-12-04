@@ -317,6 +317,7 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodDelete + " /api/competitions/:id/teams/:tid/match-lineups/:matchId", // the score sheet clears a position with the PUT, never this
 		http.MethodGet + " /api/competitions/:id/team-members",                         // the public page reads team members from the viewer payload
 		http.MethodDelete + " /api/competitions/:id/teams/:tid/members/:memberId",      // bc-pnum: clearing a member's name, Lineups page only
+		http.MethodPost + " /api/write-sequence",                                       // bc-cdrn: a court console's waiting writes in one request, organiser only (it carries decisions too)
 		http.MethodPost + " /api/competitions/:id/matches/:mid/decision",               // mp-ba3: kiken/fusenpai/fusensho/daihyosen rulings are the organiser's; a participant adds the representative bout via POST .../daihyosen and scores it on /score (bc-dhas)
 		http.MethodDelete + " /api/competitions/:id/matches/:mid/kachinuki-bout",       // mp-gmcg: removing a bout is an organiser correction, same class as reopen; the participant score path gates itself via enforceSelfRunPolicy, this route does not
 		http.MethodPost + " /api/sponsors",                                             // mp-c38: sponsor logo upload, organiser setup, not operational play

@@ -528,7 +528,6 @@ export function _tellTurnedAwayIn(comp, compID) {
 export async function _sendTapBatch(base, batch, pass) {
     const [, first] = batch[0];
     const { compID, matchID, password, url } = first;
-    const session = first.payload && first.payload.session;
     if (!_isAllowedTerminalRequest('POST', url)) {
         let dequeued = false;
         _openDequeueBatch();
@@ -548,13 +547,41 @@ export async function _sendTapBatch(base, batch, pass) {
         ({ res, body } = await _fetchJson(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
-            body: JSON.stringify({ session, events: batch.map(([, d]) => d.payload) }),
+            body: JSON.stringify(_tapBatchBody(batch)),
         }));
     } catch (_) {
-        pass.anyFailed = true;
-        pass.networkFailed = true;
-        return 'kept';
+        return _tapBatchUnanswered(pass);
     }
+    return _settleTapBatch(base, batch, pass, res, body);
+}
+
+// _tapBatchBody: the score-events request body for a batch of taps (one
+// session, one match), `{session, events}`, as an object (the caller
+// serialises it).
+export function _tapBatchBody(batch) {
+    const [, first] = batch[0];
+    const session = first.payload && first.payload.session;
+    return { session, events: batch.map(([, d]) => d.payload) };
+}
+
+// _tapBatchUnanswered: a tap batch whose request had no answer (the network
+// down, or given up at the deadline): every tap stays queued with its id and
+// seq, and the pass backs off.
+export function _tapBatchUnanswered(pass) {
+    pass.anyFailed = true;
+    pass.networkFailed = true;
+    return 'kept';
+}
+
+// _settleTapBatch: everything that follows the answer to a tap batch, whether
+// it came alone (_sendTapBatch) or as one part of a combined answer. `res`
+// needs only `ok` and `status`; `body` is the parsed answer (null when it had
+// none). Async: a clock_skew tap is re-stamped from a relearned clock before
+// it settles. Answers 'settled', 'reclocked' or 'kept'.
+export async function _settleTapBatch(base, batch, pass, res, body) {
+    const [, first] = batch[0];
+    const { compID, matchID } = first;
+    const session = first.payload && first.payload.session;
     body = body || {};
     if (res.ok) {
         if (body.match) _noteDerived(base, body.match);

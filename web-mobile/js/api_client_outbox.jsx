@@ -21,7 +21,7 @@ import {
     _parkStoredEntries,
 } from './api_client_queue.jsx';
 import {
-    _ownStatusMove, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
+    _ownStatusMove, _statusMoveOf, _scoreSaysRunning, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
     subscribeLocalParticipantPatch, _checkInBase, _checkInsOf,
 } from './api_client_overlays.jsx';
@@ -120,6 +120,11 @@ function heldWriteBlocker(compID, matchID) {
 export const outboxApi = {
     queuedWritesOf,
     queuedWritesOfMatches,
+    // bc-sord: the queue key every court console start follows
+    // (_lastCourtStatusMoveKey, api_client_overlays.jsx), or ''.
+    lastCourtStatusMoveKey(matches, court) {
+        return _lastCourtStatusMoveKey(matches, court);
+    },
     // bc-obox C1: what this device's queued check-ins for `compID` found on
     // their rows, per participant id: the `was` of the EARLIEST queued entry
     // naming the id, what the row showed before this device touched it (the
@@ -159,6 +164,55 @@ export const outboxApi = {
     hasPendingResultWrite(compID, matchID) {
         return _entriesFor(_revKey(compID, matchID)).some(([, d]) => isFinishedResultWrite(d) && d.kind !== 'daihyosen');
     },
+    // hasPendingRunningExitWrite: whether this device's outbox holds a queued
+    // write that leaves this match out of running (a finish, a decision, a send
+    // back to queue, a stopping court move, or a requeue targeting it) or on a
+    // court other than `court` (bc-dfol). The kept board's builder asks this so
+    // a rebuild cannot send a RUNNING board back to a display once the match
+    // has left running or its court. Walking the match's queue tracks both its
+    // court across every court move (plain or stopping) and whether it left
+    // running; a later start or reopen clears the stop (and a running score
+    // write clears a send back), so a match moved away, moved back and
+    // restarted is valid on `court` again, while a send back, plain move and
+    // start on another court still ends `court`'s board. A representative bout
+    // write leaves the match running. The editors' held-result banner asks
+    // hasPendingTerminalWrite instead: finished results only.
+    hasPendingRunningExitWrite(compID, matchID, court) {
+        const base = _revKey(compID, matchID);
+        const own = _entriesFor(base);
+        const asked = court || '';
+        let at = asked;
+        let leftTo = null; // 'scheduled' (sent back) or 'completed' while a queued write leaves running
+        let lastRestart = null;
+        for (const entry of own) {
+            const [, d] = entry;
+            if (!d) continue;
+            if (d.kind === 'court' && d.payload) {
+                if (typeof d.payload.court === 'string') at = d.payload.court;
+                if (d.payload.stopsRunning === true) leftTo = 'scheduled';
+                continue;
+            }
+            const to = _statusMoveOf(d);
+            if (to === 'running') {
+                leftTo = null;
+                lastRestart = entry;
+            } else if (to !== null || (isFinishedResultWrite(d) && d.kind !== 'daihyosen')) {
+                leftTo = to || 'completed';
+            } else if (leftTo === 'scheduled' && _scoreSaysRunning(d)) {
+                // A running score write over a match sent back starts it again;
+                // over a finished one the server holds it (match_closed).
+                leftTo = null;
+                lastRestart = entry;
+            }
+        }
+        if (leftTo !== null || (asked && at !== asked)) return true;
+        for (const entry of _writeQueue.entries()) {
+            const [, d] = entry;
+            if (!d || d.kind !== 'requeue' || !Array.isArray(d.holds) || !d.holds.includes(base)) continue;
+            if (!lastRestart || _byEntryOrder(lastRestart, entry) < 0) return true;
+        }
+        return false;
+    },
     // The way past a held write the server keeps refusing (a 5xx on every
     // retry, past the server-error notice threshold). It holds back no other
     // write, but it is retried for as long as the page is open, keeps the
@@ -195,6 +249,8 @@ export const outboxApi = {
             method: 'POST', url: `/api/competitions/${compID}/matches/${matchID}/score-events`,
             enqueuedAt: Date.now(),
             ...(seen > 0 ? { seenModifiedAt: seen } : {}),
+            // A tap of a kachinuki encounter never goes in a court chain (bc-cdrn).
+            ...(match && match.teamMatchType === 'kachinuki' ? { kachinuki: true } : {}),
         };
         // Through the one enqueue (_commitEnqueue), the flush kicked in a
         // microtask so the taps of one tick go in one batch.

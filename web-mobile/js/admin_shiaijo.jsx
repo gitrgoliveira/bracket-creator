@@ -37,7 +37,7 @@ import {
 // one component that renders the note plus that action across every surface.
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
-import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, applyBronzeLoserLocal, makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
+import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal, makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
@@ -53,6 +53,22 @@ import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
 import { useShiaijoControl, ShiaijoControlBar, ShiaijoViewOnlyReason, courtControlIdle, refusedNotHeld } from './admin_shiaijo_control.jsx';
 
 const { useState, useMemo, useEffect, useRef, useCallback } = React;
+
+// bc-cdon: how many of `matches` this tab's outbox still holds a write for
+// (API.queuedWritesOfMatches, the one owner, asked a match at a time so a match
+// with several queued entries counts once: it is one result waiting).
+function unsentMatchCount(matches) {
+    const api = typeof window !== 'undefined' ? window.API : null;
+    if (!api || typeof api.queuedWritesOfMatches !== 'function') return 0;
+    let n = 0;
+    for (const m of matches) if ((Number(api.queuedWritesOfMatches([m])) || 0) > 0) n++;
+    return n;
+}
+
+// What the done state says instead while results of this court are unsent.
+function unsentResultsText(n) {
+    return `${n} ${n === 1 ? "result" : "results"} from this court ${n === 1 ? "is" : "are"} still waiting to be sent. The next matches appear here once they reach the server.`;
+}
 
 const AdminTopbar = window.AdminTopbar;
 const Breadcrumbs = window.Breadcrumbs;
@@ -198,7 +214,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // with the real one.
     // `onApplied(before, after)`, when given, is told the competition's bracket
     // before and after the advance, so a caller can take it back.
-    const applyLocalBracketWin = useCallback((compId, feederId, winnerName, onApplied) => {
+    const applyLocalBracketWin = useCallback((compId, feederId, winner, onApplied) => {
         setCourtComps((prev) => {
             // Seed from the prop aggregate when the live feed hasn't materialised
             // (e.g. offline before the first fetch resolved), so the optimistic
@@ -208,9 +224,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             let changed = false;
             const next = base.map((c) => {
                 if (c.id !== compId || !c.bracket || !Array.isArray(c.bracket.rounds)) return c;
-                const rounds = propagateBracketWinnerLocal(c.bracket.rounds, feederId, winnerName);
+                const rounds = propagateBracketWinnerLocal(c.bracket.rounds, feederId, winner);
                 const thirdPlaceMatch = applyBronzeLoserLocal(
-                    c.bracket.rounds, feederId, winnerName, c.bracket.thirdPlaceMatch || null
+                    c.bracket.rounds, feederId, winner, c.bracket.thirdPlaceMatch || null
                 );
                 if (rounds === c.bracket.rounds && thirdPlaceMatch === null) return c;
                 changed = true;
@@ -233,10 +249,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // back: the competition's bracket is put back as it was when nothing has
     // changed it since, and the court's feed is read again either way (stage 6
     // review 1).
-    const advanceLocalUntilRefused = useCallback((match, winnerName, res) => {
-        if (!match || match.phase !== "bracket" || !winnerName) return;
+    const advanceLocalUntilRefused = useCallback((match, winner, res) => {
+        if (!match || match.phase !== "bracket" || (!bracketSideName(winner) && !(winner && typeof winner === "object" && winner.id))) return;
         let made = null;
-        applyLocalBracketWin(match.compId, match.id, winnerName, (before, after) => { made = { before, after }; });
+        applyLocalBracketWin(match.compId, match.id, winner, (before, after) => { made = { before, after }; });
         if (!writePending(res)) return;
         const takeBack = () => {
             if (!mountedRef.current) return;
@@ -269,7 +285,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     const maybeAdvanceLocal = useCallback((match, patch, res) => {
         if (!match || match.phase !== "bracket" || !patch || patch.status !== "completed") return;
         const w = finishWinnerOf(match, patch);
-        advanceLocalUntilRefused(match, bracketSideName(w), res);
+        advanceLocalUntilRefused(match, w, res);
     }, [advanceLocalUntilRefused]);
     // The last Start the server refused, or the console refused for a start still
     // out that has since landed, as { key, compId, msg } for the match it was
@@ -386,8 +402,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                 },
                 onStatus
             );
-            // Back online: the reopen app.jsx makes refetches (see
-            // makeReconnectRefetcher.markLost).
+            // Back online: the reopen api_client_events.jsx makes
+            // (_onOnline, _linkBack) refetches (see makeReconnectRefetcher.markLost).
             const onOnline = () => onStatus.markLost();
             window.addEventListener("online", onOnline);
             unsub = () => {
@@ -413,11 +429,33 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // Court-scoped competitions: the live feed once loaded, else the prop
     // aggregate as a transient fallback. All competition/match derivations below
     // read from this so the page operates only on THIS court's competitions.
-    const courtCompetitions = courtComps || tournament.competitions || NO_COMPETITIONS;
+    // The status moves this device made (a send back, a finish, a decision)
+    // show at once over the court's feed, offline included, until the feed
+    // shows them (withOwnStatusMove): the panel moves on, a bout sent back
+    // leaves the live slot and the editor. They are read from the outbox
+    // through ONE owner (API.ownStatusMove, stage 6 review 8, M4), never kept
+    // in this page's state, so a reload or the console mounted again shows
+    // what the operator did; a refused or discarded move leaves the outbox,
+    // and the match shows as the server holds it. Re-read whenever a move
+    // changes: each change gives a new reader, so what reads it is worked out
+    // again.
+    const [ownMoveOf, setOwnMoveOf] = useState(() => readOwnMove);
+    useEffect(() => {
+        if (!window.API || typeof window.API.subscribeOwnStatusMoves !== "function") return undefined;
+        return window.API.subscribeOwnStatusMoves(() => setOwnMoveOf(() => (m) => readOwnMove(m)));
+    }, []);
+    // A knockout result this device recorded and the feed does not show yet
+    // also advances its winner into the next round here (withOwnBracketAdvances,
+    // bc-kadv), from the same outbox owner, so a court read answered before
+    // the result reached the server never takes the next match away.
+    const courtCompetitions = useMemo(
+        () => withOwnBracketAdvances(courtComps || tournament.competitions || NO_COMPETITIONS, ownMoveOf),
+        [courtComps, tournament.competitions, ownMoveOf]
+    );
     // What the court shows is what the first-result question judges (bc-drev
     // D4 b, first_result_confirm.jsx): a Start of a drawn competition's first
     // match here asks whether to start the competition.
-    useEffect(() => { noteFirstResultCompetitions(courtCompetitions); }, [courtCompetitions]);
+    useEffect(() => { noteFirstResultCompetitions(courtCompetitions, tournament); }, [courtCompetitions, tournament]);
 
     const paceLookup = useCourtPaceLookup(courtCompetitions);
 
@@ -483,21 +521,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // The match pickMatch started, and the scheduled snapshot it started
     // from: see ScoreEditorModal's `started` (bc-strt).
     const [startedFrom, setStartedFrom] = useState(null);
-    // The status moves this device made (a send back, a finish, a decision)
-    // show at once over the court's feed, offline included, until the feed
-    // shows them (withOwnStatusMove): the panel moves on, a bout sent back
-    // leaves the live slot and the editor. They are read from the outbox
-    // through ONE owner (API.ownStatusMove, stage 6 review 8, M4), never kept
-    // in this page's state, so a reload or the console mounted again shows
-    // what the operator did; a refused or discarded move leaves the outbox,
-    // and the match shows as the server holds it. Re-read whenever a move
-    // changes: each change gives a new reader, so what reads it is worked out
-    // again.
-    const [ownMoveOf, setOwnMoveOf] = useState(() => readOwnMove);
-    useEffect(() => {
-        if (!window.API || typeof window.API.subscribeOwnStatusMoves !== "function") return undefined;
-        return window.API.subscribeOwnStatusMoves(() => setOwnMoveOf(() => (m) => readOwnMove(m)));
-    }, []);
     // The COMPLETED match the operator has opened to correct in place (parity
     // with the Scores page's "Correct" button). Kept separate from pickedKey so
     // it takes priority over the running bout WITHOUT disturbing it, and so it
@@ -1040,6 +1063,21 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // A match this console just started (liveBout: the started snapshot, which
     // has left the scheduled list) is not done either.
     const allDone = courtKnown && allMatches.length > 0 && running.length === 0 && !liveBout && filteredScheduled.length === 0 && filteredPending.length === 0;
+    // bc-cdon: the court's list alone cannot say the competition is complete
+    // while this device still holds writes for its matches here: the server
+    // has not got those results, so it has not built what follows them (a
+    // mixed competition's knockout). How many of the selected competition's
+    // matches on this court still have something to send, from the outbox's
+    // one owner (API.queuedWritesOfMatches), re-read on every change of the
+    // unsent writes while the done state shows.
+    const [, bumpUnsent] = useState(0);
+    useEffect(() => {
+        if (!allDone) return undefined;
+        const subscribe = typeof window !== 'undefined' && window.subscribeUnsentWrites;
+        if (typeof subscribe !== 'function') return undefined;
+        return subscribe(() => { if (mountedRef.current) bumpUnsent((x) => x + 1); });
+    }, [allDone]);
+    const unsentResults = allDone ? unsentMatchCount(courtMatchesRaw.filter((m) => m.compId === effectiveCompId)) : 0;
     const selectedCompName = (courtsComps.find((c) => c.id === effectiveCompId) || {}).name || "";
 
     return (
@@ -1340,7 +1378,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     </button>
                                 );
                             })}
-                            {allDone && !correctingMatch && (
+                            {allDone && !correctingMatch && unsentResults > 0 && (
+                                <div className="empty" data-testid="court-done-unsent">
+                                    <h3>Results still to send</h3>
+                                    <p style={{ fontSize: 13, color: "var(--ink-3)" }}>{unsentResultsText(unsentResults)}</p>
+                                </div>
+                            )}
+                            {allDone && !correctingMatch && unsentResults === 0 && (
                                 <div className="empty">
                                     <h3>{selectedCompName ? `${selectedCompName} is complete on Shiaijo ${court}` : `All matches complete on Shiaijo ${court}`}</h3>
                                     <p style={{ fontSize: 13, color: "var(--ink-3)" }}>
@@ -1484,7 +1528,12 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         // bout leaves the next match on placeholders until Refresh/SSE.
                                         // A decision the server refuses or the operator discards later
                                         // takes the advance back (advanceLocalUntilRefused).
-                                        advanceLocalUntilRefused(selectedMatch, bracketSideName(result && result.winner), result);
+                                        const decisionWinner = result && result.winner && typeof result.winner === "object"
+                                            ? result.winner
+                                            : (result && (result.winnerId || result.winner)
+                                                ? { id: result.winnerId || "", name: bracketSideName(result.winner) }
+                                                : null);
+                                        advanceLocalUntilRefused(selectedMatch, decisionWinner, result);
                                         // A decision the outbox holds shows at once, read from the
                                         // outbox (withOwnStatusMove, X3, M4).
                                         // Then start the next scheduled match so the panel advances

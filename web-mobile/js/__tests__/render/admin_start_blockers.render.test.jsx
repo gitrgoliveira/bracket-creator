@@ -137,6 +137,23 @@ describe('Dashboard CompCard start blocker (spec 007 R9)', () => {
     expect(container.querySelector('[data-testid="card-draw-block"]')).toBeNull();
   });
 
+  // bc-ofln: the start has no deadline, so on a network that hangs a second
+  // tap sent a second start, which came back refused as "already started".
+  it('sends one start while it is out, and offers it again once answered', async () => {
+    let answer;
+    const onStart = vi.fn(() => new Promise((resolve) => { answer = resolve; }));
+    const { container } = await mountCard({ onStart });
+    const button = startButton(container);
+    await act(async () => { fireEvent.click(button); });
+    expect(button.textContent.trim()).toBe('Starting…');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    await act(async () => { fireEvent.click(button); });
+    expect(onStart).toHaveBeenCalledTimes(1);
+    await act(async () => { answer(); });
+    expect(button.textContent.trim()).toBe('Start competition');
+    expect(button.getAttribute('aria-disabled')).toBeNull();
+  });
+
   // The note explains why the button above it is dead. The button needs two
   // participants to be offered at all, but the blocker was computed for ANY
   // setup competition, so a nearly-empty one showed "⚠ Cannot start: Shiaijo D

@@ -27,7 +27,14 @@ Refer to the [Tournament app guide](../organisers/run-tournament.md) for a full 
 | `BIND_ADDRESS` | `--bind` default | Initial value for `--bind` if the flag isn't set. |
 | `LOCK_PASSWORD` | `--lock-password` default | `true` enables locked mode without passing the flag. |
 | `TOURNAMENT_PASSWORD_HASH` | locked mode auth | Bcrypt hash of the admin password. Required when `--lock-password` is set. Generate with [`hash-password`](hash-password.md). |
+| `TRUSTED_PROXIES` | client address | Comma-separated IP addresses and CIDR ranges of the reverse proxies or load balancers in front of the server, for example `172.30.42.2` or `10.0.0.0/24`. Only a request arriving directly from one of them may name the visitor's address in `X-Forwarded-For` or `X-Real-IP`. Unset, no proxy is trusted and the connection's own address is used. An entry that is not an address or range stops the server at startup. Refer to [Behind a proxy or load balancer](#behind-a-proxy-or-load-balancer). |
 | `TOURNAMENT_ADMIN_PASSWORD_HASH` | nothing | Ignored. When it is set, the server logs a line at startup saying so. The admin password above covers every action. Refer to [Upgrading from an earlier release](../organisers/operating-modes.md#upgrading-from-an-earlier-release). |
+
+## Behind a proxy or load balancer
+
+The server limits how many requests each visitor's address may send. A hosted tournament behind a reverse proxy or load balancer must set `TRUSTED_PROXIES` to the address or range the proxy connects from. Without it every visitor arrives from the proxy's one address, and the limit counts them all as one visitor.
+
+Only the proxies listed are believed. A device that connects directly and sends its own `X-Forwarded-For` header is still counted by its real address. The Docker and cloud deployment templates give their Compose network a fixed subnet and set `TRUSTED_PROXIES` to it.
 
 ## Authentication
 

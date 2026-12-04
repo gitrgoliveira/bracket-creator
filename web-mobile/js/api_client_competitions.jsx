@@ -68,7 +68,7 @@ async function _downloadWorkbook(path, password, fallback) {
 }
 
 export const competitionsApi = {
-    // `bounded` gives up after FETCH_TIMEOUT_MS, the body read included
+    // `bounded` gives up at the request deadline, the body read included
     // (_fetchJson), instead of waiting on a connection that never answers.
     // The organiser's refresh after a write asks for it (admin.jsx
     // refreshCompsBestEffort): the score editor that made the write waits on
@@ -106,15 +106,18 @@ export const competitionsApi = {
     // { competitions } exactly as they do for the aggregate.
     // The console reads it from an admin route, so it carries the password and
     // the operator scores against real names (readHeaders).
+    // Bounded (_fetchJson, bc-ofln): on a network that hangs, an unbounded
+    // read left the console's Refresh on "Refreshing…" until the browser gave
+    // up on the connection.
     async fetchCourtMatches(court) {
-        const res = await fetch(`/api/viewer/court/${encodeURIComponent(court)}/matches`, { headers: readHeaders() });
+        const { res, body: data } = await _fetchJson(`/api/viewer/court/${encodeURIComponent(court)}/matches`, { headers: readHeaders() });
         if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error || `Failed to fetch court matches (Status ${res.status})`);
+            throw readFailure(res.status, data.error || `Failed to fetch court matches (Status ${res.status})`);
         }
-        const data = await res.json();
-        const comps = Array.isArray(data.competitions) ? data.competitions : [];
-        return noteReadSeq(comps.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
+        // _fetchJson reads an unreadable body as {}: never hand that on as a
+        // court with no matches, which would empty the console's feed.
+        if (!Array.isArray(data.competitions)) throw new Error('Failed to fetch court matches (unreadable answer)');
+        return noteReadSeq(data.competitions.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
     },
     async fetchCompetitionDetails(id) {
         const res = await fetch(`/api/viewer/competitions/${id}`, { headers: readHeaders() });

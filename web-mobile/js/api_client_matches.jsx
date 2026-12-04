@@ -159,6 +159,7 @@ export const matchesApi = {
             kind: 'score', compID, matchID, method: 'PUT',
             url: `/api/competitions/${compID}/matches/${matchID}/score`,
             payload, password, terminal: !isRunning, after: result && result.after,
+            kachinuki: !!match && match.teamMatchType === 'kachinuki',
             // `result.seenScoreVersion` (request-only, never sent): the server
             // copy the individual editor's board showed, the score-events
             // answer's when the board took it (m1); else the host's match.
@@ -204,6 +205,8 @@ export const matchesApi = {
         return _outboxWrite({
             kind: 'decision', compID, matchID, method: 'POST', url: decisionUrl, payload, password,
             seen: opts && opts.seen, onRefusal: opts && opts.onRefusal,
+            // `opts.teamMatchType`: the competition's, as the caller shows it.
+            kachinuki: !!opts && opts.teamMatchType === 'kachinuki',
         });
     },
     async updateMatchTime(compID, matchID, scheduledAt, password, opts = {}) {

@@ -21,7 +21,7 @@ beforeEach(() => {
   outbox = resetOutbox();
   publish = vi.spyOn(bridge, 'publish').mockImplementation(() => {});
 });
-afterEach(() => { publish.mockRestore(); delete API.hasPendingTerminalWrite; });
+afterEach(() => { publish.mockRestore(); delete API.hasPendingRunningExitWrite; });
 
 const patches = () => publish.mock.calls.filter((c) => c[0] === 'patch');
 const lastResult = () => patches().at(-1)[3].result;
@@ -49,7 +49,7 @@ describe('the engi operator\'s board on a display of the same device', () => {
   });
 
   it('nothing is published once a finished result of the match is queued', async () => {
-    API.hasPendingTerminalWrite = vi.fn().mockReturnValue(true);
+    API.hasPendingRunningExitWrite = vi.fn().mockReturnValue(true);
     const r = render(el(engiBout()));
     const before = patches().length;
     await act(async () => { fireEvent.click(btn(r.container, 'engi-shiro-inc')); });

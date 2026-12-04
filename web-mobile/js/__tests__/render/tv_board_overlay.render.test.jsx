@@ -71,13 +71,13 @@ describe('the operator\'s board on a display of the same device', () => {
     const r = render(<ScoreEditorModal match={bout()} onClose={vi.fn()} onSubmit={vi.fn()} password="pw" variant="inline" />);
     await act(async () => { fireEvent.click(letterBtn(shiroSide(r.container), 'M')); });
     const before = patches().length;
-    window.API.hasPendingTerminalWrite = vi.fn(() => true);
+    window.API.hasPendingRunningExitWrite = vi.fn(() => true);
     try {
       const [tap] = outbox.taps('c1', 'm1');
       await act(async () => { outbox.ack('c1', 'm1', null, { [tap.id]: { outcome: 'capped' } }); });
       expect(patches().length).toBe(before);
     } finally {
-      delete window.API.hasPendingTerminalWrite;
+      delete window.API.hasPendingRunningExitWrite;
     }
   });
 

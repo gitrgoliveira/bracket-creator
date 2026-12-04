@@ -3,7 +3,7 @@ import { makeReactive } from './helpers/reactive_react.js';
 import { parsePath, pathFromState } from '../app.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, shiaijoScoreCell, isTeamMatch, groupQueueMatches } from '../admin_shiaijo_queue.jsx';
 import { shiaijoStandingsKind } from '../admin_shiaijo_context.jsx';
-import { makeReconnectRefetcher, propagateBracketWinnerLocal, applyBronzeLoserLocal } from '../admin_shiaijo_feed.jsx';
+import { makeReconnectRefetcher, propagateBracketWinnerLocal, applyBronzeLoserLocal, withOwnBracketAdvances } from '../admin_shiaijo_feed.jsx';
 import { swissRoundLabel } from '../pool_ids.jsx';
 
 // A team encounter's score must never be shown as a bare number; it always
@@ -794,6 +794,195 @@ describe('propagateBracketWinnerLocal; offline bracket advancement', () => {
     expect(propagateBracketWinnerLocal(r, 'nope', 'X')).toBe(r);
     expect(propagateBracketWinnerLocal(null, 'm-r2-0', 'Alice')).toBe(null);
   });
+
+  it('resolves same-named competitors by participant id rather than sideA-first name match', () => {
+    const sameNameRounds = [
+      [
+        {
+          id: 'm-r2-0',
+          status: 'scheduled',
+          sideA: { id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' },
+          sideB: { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' },
+        },
+        { id: 'm-r2-1', status: 'scheduled', sideA: { id: 'c', name: 'Carol' }, sideB: { id: 'd', name: 'Dan' } },
+      ],
+      [
+        { id: 'm-r1-0', status: 'pending', sideA: { id: '', name: 'Winner of r2-m0' }, sideB: { id: '', name: 'Winner of r2-m1' } },
+      ],
+    ];
+    const out = propagateBracketWinnerLocal(sameNameRounds, 'm-r2-0', { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' });
+    expect(out[0][0].winner).toMatchObject({ id: 'b1', dojo: 'Dojo B' });
+    expect(out[1][0].sideA).toMatchObject({ id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' });
+  });
+});
+
+describe('withOwnBracketAdvances; a queued knockout result keeps its advance (bc-kadv)', () => {
+    // A court read answered before the queued finish reached the server: M1 still
+    // running, Match 3 still waiting on "Winner of r0-m0".
+    const feed = () => [{
+        id: 'ko', bracket: { rounds: [
+            [
+                { id: 'r0-m0', status: 'running', sideA: { id: 'p1', name: 'P1' }, sideB: { id: 'p2', name: 'P2' }, modifiedAt: 10 },
+                { id: 'r0-m1', status: 'running', sideA: { id: 'p3', name: 'P3' }, sideB: { id: 'p4', name: 'P4' }, modifiedAt: 10 },
+            ],
+            [{ id: 'r1-m0', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' }],
+        ] },
+    }];
+    const finish = (winner) => ({ status: 'completed', kind: 'score', payload: { status: 'completed', winner }, landed: false });
+
+    it('advances the winner of a finish still queued over a court read that does not show it', () => {
+        const moves = { 'ko/r0-m0': finish('P2'), 'ko/r0-m1': finish('P3') };
+        const out = withOwnBracketAdvances(feed(), (m) => moves[`${m.compId}/${m.id}`] || null);
+        const next = out[0].bracket.rounds[1][0];
+        expect(next.sideA).toEqual({ id: 'p2', name: 'P2' });
+        expect(next.sideB).toEqual({ id: 'p3', name: 'P3' });
+        expect(next.status).toBe('scheduled');
+    });
+
+    it('keeps the flag counts of a queued engi finish on the completed feeder row', () => {
+        const engi = { status: 'completed', kind: 'score', payload: { status: 'completed', flagsA: 3, flagsB: 2 }, landed: false };
+        const moves = { 'ko/r0-m0': engi };
+        const out = withOwnBracketAdvances(feed(), (m) => moves[`${m.compId}/${m.id}`] || null);
+        const row = out[0].bracket.rounds[0][0];
+        expect(row.status).toBe('completed');
+        expect(row).toMatchObject({ flagsA: 3, flagsB: 2 });
+        expect(out[0].bracket.rounds[1][0].sideA).toEqual({ id: 'p1', name: 'P1' });
+    });
+
+    it('advances again a winner this device advanced and then also finished', () => {
+        const moves = { 'ko/r0-m0': finish('P1'), 'ko/r0-m1': finish('P4'), 'ko/r1-m0': finish('P4') };
+        const comps = feed();
+        comps[0].bracket.rounds.push([{ id: 'r2-m0', status: 'pending', sideA: 'Winner of r1-m0', sideB: 'Winner of r1-m1' }]);
+        const out = withOwnBracketAdvances(comps, (m) => moves[`${m.compId}/${m.id}`] || null);
+        expect(out[0].bracket.rounds[2][0].sideA).toEqual({ id: 'p4', name: 'P4' });
+    });
+
+    it('returns the same competitions when this device holds no knockout result', () => {
+        const comps = feed();
+        expect(withOwnBracketAdvances(comps, () => null)).toBe(comps);
+    });
+
+    it('leaves a result the feed already shows to the feed', () => {
+        const comps = feed();
+        comps[0].bracket.rounds[0][0] = { ...comps[0].bracket.rounds[0][0], status: 'completed', winner: { id: 'p1', name: 'P1' } };
+        const out = withOwnBracketAdvances(comps, () => finish('P2'));
+        expect(out[0].bracket.rounds[1][0].sideA).toBe('Winner of r0-m0');
+    });
+
+    it('advances side B and seeds side A to bronze when same-named different-dojo semifinalists meet and Aka withdraws', () => {
+        const comps = [{
+            id: 'ko',
+            bracket: {
+                rounds: [
+                    [
+                        {
+                            id: 'sf-0',
+                            status: 'running',
+                            sideA: { id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' },
+                            sideB: { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' },
+                            modifiedAt: 10,
+                        },
+                        {
+                            id: 'sf-1',
+                            status: 'running',
+                            sideA: { id: 'p3', name: 'P3', dojo: 'Dojo C' },
+                            sideB: { id: 'p4', name: 'P4', dojo: 'Dojo D' },
+                            modifiedAt: 10,
+                        },
+                    ],
+                    [{ id: 'r1-m0', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' }],
+                ],
+                thirdPlaceMatch: { id: 'bronze', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' },
+            },
+        }];
+        const move = {
+            status: 'completed',
+            kind: 'decision',
+            payload: { decision: 'kiken-injury', decisionBy: 'aka' },
+            landed: false,
+        };
+        const out = withOwnBracketAdvances(comps, (m) => (m.id === 'sf-0' ? move : null));
+        expect(out[0].bracket.rounds[1][0].sideA).toEqual({ id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' });
+        expect(out[0].bracket.thirdPlaceMatch.sideA).toEqual({ id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' });
+    });
+
+    it('advances side B by winnerId when same-named different-dojo semifinalists finish by score', () => {
+        const comps = [{
+            id: 'ko',
+            bracket: {
+                rounds: [
+                    [
+                        {
+                            id: 'sf-0',
+                            status: 'running',
+                            sideA: { id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' },
+                            sideB: { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' },
+                            modifiedAt: 10,
+                        },
+                        {
+                            id: 'sf-1',
+                            status: 'running',
+                            sideA: { id: 'p3', name: 'P3', dojo: 'Dojo C' },
+                            sideB: { id: 'p4', name: 'P4', dojo: 'Dojo D' },
+                            modifiedAt: 10,
+                        },
+                    ],
+                    [{ id: 'r1-m0', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' }],
+                ],
+                thirdPlaceMatch: { id: 'bronze', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' },
+            },
+        }];
+        const move = {
+            status: 'completed',
+            kind: 'score',
+            payload: { status: 'completed', winner: 'Tanaka Kenji', winnerId: 'b1' },
+            landed: false,
+        };
+        const out = withOwnBracketAdvances(comps, (m) => (m.id === 'sf-0' ? move : null));
+        expect(out[0].bracket.rounds[1][0].sideA).toEqual({ id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' });
+        expect(out[0].bracket.thirdPlaceMatch.sideA).toEqual({ id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' });
+    });
+
+    it('preserves flat sideAId/sideBId when same-named raw-string semifinalists advance on Aka withdrawal', () => {
+        const comps = [{
+            id: 'ko',
+            bracket: {
+                rounds: [
+                    [
+                        {
+                            id: 'sf-0',
+                            status: 'running',
+                            sideA: 'Tanaka Kenji',
+                            sideAId: 'a1',
+                            sideB: 'Tanaka Kenji',
+                            sideBId: 'b1',
+                            modifiedAt: 10,
+                        },
+                        {
+                            id: 'sf-1',
+                            status: 'running',
+                            sideA: 'P3',
+                            sideAId: 'p3',
+                            sideB: 'P4',
+                            sideBId: 'p4',
+                            modifiedAt: 10,
+                        },
+                    ],
+                    [{ id: 'r1-m0', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' }],
+                ],
+                thirdPlaceMatch: { id: 'bronze', status: 'pending', sideA: 'Winner of r0-m0', sideB: 'Winner of r0-m1' },
+            },
+        }];
+        const move = {
+            status: 'completed',
+            kind: 'decision',
+            payload: { decision: 'kiken-injury', decisionBy: 'aka' },
+            landed: false,
+        };
+        const out = withOwnBracketAdvances(comps, (m) => (m.id === 'sf-0' ? move : null));
+        expect(out[0].bracket.rounds[1][0]).toMatchObject({ sideA: 'Tanaka Kenji', sideAId: 'b1' });
+        expect(out[0].bracket.thirdPlaceMatch).toMatchObject({ sideA: 'Tanaka Kenji', sideAId: 'a1' });
+    });
 });
 
 describe('groupQueueMatches; Upcoming queue grouping', () => {
@@ -925,5 +1114,33 @@ describe('applyBronzeLoserLocal; offline bronze-match seeding from semifinal los
     const origSideA = thirdPlaceMatch.sideA;
     applyBronzeLoserLocal(rounds, 'sf-0', 'Alice', thirdPlaceMatch);
     expect(thirdPlaceMatch.sideA).toBe(origSideA);
+  });
+
+  it('seeds the losing side by id when same-named competitors meet in a semifinal', () => {
+    const b = {
+      rounds: [
+        [
+          {
+            id: 'sf-0',
+            status: 'scheduled',
+            sideA: { id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' },
+            sideB: { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' },
+          },
+          { id: 'sf-1', status: 'scheduled', sideA: { id: 'c', name: 'Carol' }, sideB: { id: 'd', name: 'Dan' } },
+        ],
+        [
+          { id: 'final', status: 'pending', sideA: { id: '', name: 'Winner of r2-m0' }, sideB: { id: '', name: 'Winner of r2-m1' } },
+        ],
+      ],
+      thirdPlaceMatch: {
+        id: 'bronze',
+        status: 'pending',
+        sideA: { id: '', name: 'Winner of r2-m0' },
+        sideB: { id: '', name: 'Winner of r2-m1' },
+      },
+    };
+    const newBronze = applyBronzeLoserLocal(b.rounds, 'sf-0', { id: 'b1', name: 'Tanaka Kenji', dojo: 'Dojo B' }, b.thirdPlaceMatch);
+    expect(newBronze).not.toBeNull();
+    expect(newBronze.sideA).toMatchObject({ id: 'a1', name: 'Tanaka Kenji', dojo: 'Dojo A' });
   });
 });

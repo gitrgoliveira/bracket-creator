@@ -66,6 +66,7 @@ describe('an answered status move', () => {
         const offMoves = API.subscribeOwnStatusMoves(told);
         await finishAnswered();
         told.mockClear();
+        es.onopen();
         es.onmessage({ data: JSON.stringify({ type: 'draw_generated', data: { competitionId: 'c1' } }), lastEventId: '' });
         await tick(0);
         expect(API.ownStatusMove('c1', 'm1')).toBeNull();

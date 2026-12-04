@@ -8,11 +8,11 @@
 //
 // ## Message schema (versioned)
 //
-//   { v: 1, type: 'patch'|'snapshot-req'|'snapshot',
+//   { v: 1, type: 'patch'|'snapshot-req'|'snapshot'|'alive-req'|'alive',
 //     origin: <string tabId>,
 //     court:  <string, e.g. "A">,
-//     compId: <string>,          // patch + snapshot; empty for snapshot-req
-//     payload: <object|null> }   // match-patch event data | court slice of competitions
+//     compId: <string>,          // patch + snapshot; empty for the others
+//     payload: <object|null> }   // match-patch event data | court slice of competitions; null for alive-req and alive
 //
 // ## Self-echo suppression
 //
@@ -28,22 +28,57 @@
 // court's competitions slice. If multiple operator tabs answer, the display
 // uses the first reply (the update is idempotent: same court data).
 //
+// ## Keep-alive by ask and answer (bc-dkal)
+//
+// The display tab publishes `alive-req` for its court on load, every 5 s,
+// on a court change and when it is shown again. The tab whose court console
+// runs that shiaijo (setCourtAnswerer, registered by court_control.jsx)
+// answers `alive` for the court and sends its kept boards again (below); a
+// display, an admin view, a public page or a console that does not run the
+// shiaijo never answers. An `alive` for the display's court moves its recency
+// clock, so the dot stays amber while the console is open and turns red about
+// freshnessMs after it closes. The display asks rather than the console
+// beating: a browser slows a covered or background tab's timers (the console,
+// on a one-computer court) but not its message handling.
+//
+// ## Boards with unsent taps (bc-dfol)
+//
+// A board that carries taps the server has not answered is marked `unsent`
+// (boardOverlayResult, only while this tab answers for the court). A display
+// applies it over a running or scheduled copy whatever its version and then
+// follows the console (mergeMatchPatch's board rule, data.jsx), keeping it
+// over a refetch no newer (keepConsoleBoards, patch.jsx). An editor closed
+// with a tap still unsent hands its board here (keepBoardOverlay): the board
+// is rebuilt and published again as the outbox's pending taps change and on
+// every alive-req for its court, and dropped once nothing is unsent or its
+// console goes. The console's page keeps the taps, so the display releases
+// the match to the server copy only once the console is gone: no board for
+// freshnessMs and an ask since then unanswered (consoleBoardExpired, on the
+// display's tick); a refetch replaces it once no board has come for
+// freshnessMs.
+//
 // ## Graceful degrade
 //
 // When BroadcastChannel is unavailable (very old browser) openBridge()
 // returns a no-op handle. Behavior degrades to today's SSE-only flow with
 // no regression.
 
-import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp } from './patch.jsx';
+import { applyPatchToCompetitions as _applyPatchToCompetitions, matchInComp as _matchInComp, keepConsoleBoards as _keepConsoleBoards, resolveCompId } from './patch.jsx';
+export { resolveCompId };
 import { competitionHidesNames, isTeamCompetition, tournamentShowsEveryName } from './competition_shape.jsx';
 import { drawHiddenFromPublic, withoutHiddenDrafts } from './draw_visibility.jsx';
 import { squadMemberLabel } from './squad_member_label.jsx';
 
 // freshnessMs: the amber->red dot threshold.
-// 20 s sits below the 35 s SSE silence watchdog and above the 15 s SSE
-// heartbeat, so a quiet (but open) operator tab does NOT flap to stale
-// between matches, yet a crashed/closed operator tab becomes stale promptly.
-// Exported as a named constant so tests and callers share one value.
+// The court console that runs this shiaijo on this device answers the
+// display's ask every 5 s (alive-req, above), so the dot stays amber while
+// the console is open, however quiet its operator, and turns red within
+// about 20 to 25 s of it closing, leaving the court console page or losing
+// control of the shiaijo. The same window, with an ask since then unanswered,
+// releases a match that follows the console's unsent taps
+// (consoleBoardExpired, data.jsx, through releaseConsoleBoards on the
+// display's ticker). Exported as a named constant
+// so tests and callers share one value.
 export const freshnessMs = 20000;
 
 // BroadcastChannel name. All same-origin tabs share one channel; messages
@@ -76,19 +111,6 @@ export function deriveLinkState({ sseConnected, lastBroadcastAt, now, freshnessM
 }
 
 // -----------------------------------------------------------------------
-// resolveCompId: read a competition's id regardless of shape.
-//
-// competitions[] entries carry their id at different depths depending on the
-// source: top-level `id` for the viewer aggregate, nested under `config` for
-// the detail endpoint (and a legacy capital-`Id` arm is tolerated). Returns ''
-// for a null/primitive entry or one with no id, so callers can `if (!id)`-skip.
-// -----------------------------------------------------------------------
-export function resolveCompId(c) {
-    if (!c || typeof c !== 'object') return '';
-    return c.id || (c.config && (c.config.id || c.config.Id)) || '';
-}
-
-// -----------------------------------------------------------------------
 // applyPatchToTree: tree-level adapter.
 //
 // Takes the full in-memory `tournament` (with `tournament.competitions[]`)
@@ -107,11 +129,21 @@ export function resolveCompId(c) {
 // keeps publishing its running board until it closes, and a board answered
 // after the finish landed would otherwise show the match running again. A
 // newer server copy (a reopen) still shows; a copy or a patch with no version
-// cannot be weighed and the patch applies as it always did.
+// cannot be weighed and the patch applies as it always did. Two boards are
+// weighed differently (bc-dfol). One marked `unsent` over a copy not yet
+// started applies whatever the versions: the console holds taps (a bout sent
+// back with its score kept, then started again) that mergeMatchPatch's board
+// rule keeps. One over a FINISHED copy never outranks it, version 0 on either
+// side included: a bout started offline has no server answer yet (version 0),
+// a finished copy with no score log has none either, and a kept board's
+// builder reads the editor's last render, so another device's finish must not
+// flip the display back to running.
 export function staleRunningOverlay(existing, result) {
     if (!existing || !result || result.status !== 'running' || existing.status === 'running') return false;
+    if (result.unsent === true && existing.status !== 'completed') return false;
     const held = Number(existing.scoreVersion) || 0;
     const board = Number(result.scoreVersion) || 0;
+    if (existing.status === 'completed') return held >= board;
     return held > 0 && board > 0 && held >= board;
 }
 
@@ -149,9 +181,14 @@ export function applyPatchToTree(tournament, msg) {
     }
     // Wrap the broadcast payload in a synthetic SSE match_updated envelope
     // so applyPatch (which expects {type, data}) can process it directly.
+    // A board (publishBoardOverlay) takes mergeMatchPatch's board rule (bc-dfol):
+    // marked `unsent`, it applies over a running copy whatever its version, and
+    // the match then follows the console until a board with nothing unsent,
+    // another patch, or the release (releaseConsoleBoards, patch.jsx).
     const syntheticEvent = {
         type: 'match_updated',
         data: msg.payload,
+        ...(msg.payload.board === true ? { board: true } : {}),
     };
     // patch.jsx's applyPatch filters null/id-less result entries before
     // building its lookup Map, so a payload like results:[null] no longer
@@ -197,10 +234,14 @@ export function applyPatchToTree(tournament, msg) {
 //                                   any new ones (the operator tab is the court
 //                                   authority during an outage; the reconnect
 //                                   full-refetch later restores server truth).
+//                                   Matches already following the console are
+//                                   kept through keepConsoleBoards so unsent
+//                                   taps stay on displays until answered or
+//                                   expired.
 //
 // Null/primitive elements and elements with no resolvable id are skipped.
 // -----------------------------------------------------------------------
-export function mergeSnapshotIntoTree(prev, incomingComps, { connected } = {}) {
+export function mergeSnapshotIntoTree(prev, incomingComps, { connected, now = Date.now(), keepMs = freshnessMs } = {}) {
     if (!Array.isArray(incomingComps)) return prev;
     // Keep only well-formed competitions (a resolvable id) up front, so BOTH the
     // cold-start and the offline-merge paths are protected: a malformed or rogue
@@ -222,14 +263,16 @@ export function mergeSnapshotIntoTree(prev, incomingComps, { connected } = {}) {
             merged[idx] = comp;
         }
     }
-    return { ...prev, competitions: merged };
+    const next = { ...prev, competitions: merged };
+    return _keepConsoleBoards(prev, next, now, keepMs);
 }
 
 // -----------------------------------------------------------------------
 // Module-level recency tracker. Shared across all bridge instances in this
 // tab (there should only ever be one open bridge per tab in normal use).
-// Updated on every outbound patch/snapshot AND every inbound patch/snapshot,
-// so the display tab's recency clock also advances when it receives a reply.
+// Updated on every outbound patch/snapshot AND every inbound patch/snapshot/
+// alive, so the display tab's recency clock also advances when it receives a
+// reply or the court console's answer to its ask.
 // -----------------------------------------------------------------------
 let _lastBroadcastAt = null;
 
@@ -603,15 +646,46 @@ export function setSnapshotProvider(fn, tournamentFn, competitionsFn) {
     _snapshotCompetitions = typeof competitionsFn === 'function' ? competitionsFn : null;
 }
 
+// -----------------------------------------------------------------------
+// The court answerer (bc-dkal). court_control.jsx, the one owner of "this tab
+// runs shiaijo X", registers `fn(court)`: true while a court console for the
+// court is mounted in this tab and runs the shiaijo (not View only, not
+// displaced). Only then does this tab answer a display's alive-req and send
+// its kept boards again; with no answerer registered it never does.
+// -----------------------------------------------------------------------
+let _courtAnswerer = null;
+
+export function setCourtAnswerer(fn) {
+    _courtAnswerer = typeof fn === 'function' ? fn : null;
+    dropUnansweredKeptBoards();
+    keepDeclinedBoards();
+}
+
+// answersCourt: whether this tab runs `court`'s console now, by the answerer.
+// A throwing answerer counts as no.
+export function answersCourt(court) {
+    if (!court || !_courtAnswerer) return false;
+    try {
+        return !!_courtAnswerer(court);
+    } catch (err) {
+        console.error('court_bridge: court answerer failed:', err);
+        return false;
+    }
+}
+
 // Testing only: reset all module-level state so test suites that assert on
-// _lastBroadcastAt, _displayCourt, or _snapshotProvider do not depend on
-// test-execution order. Call in beforeEach of any suite that touches these.
+// _lastBroadcastAt, _displayCourt, _snapshotProvider, the court answerer or
+// the kept boards do not depend on test-execution order. Call in beforeEach
+// of any suite that touches these.
 export function _resetModuleStateForTests() {
     _lastBroadcastAt = null;
     _displayCourt = null;
     _snapshotProvider = null;
     _snapshotTournament = null;
     _snapshotCompetitions = null;
+    _courtAnswerer = null;
+    for (const key of _keptBoards.keys()) dropKeptBoard(key);
+    _declinedKeeps.clear();
 }
 
 // -----------------------------------------------------------------------
@@ -649,12 +723,30 @@ export function openBridge() {
         // Self-echo suppression.
         if (msg.origin === _tabId) return;
 
-        // Update recency tracker on inbound patch or snapshot data.
+        // Update recency tracker on inbound patch or snapshot data, or the
+        // court console's alive answer.
         // When a display court is set, only messages for that court advance
         // the clock; when null (operator tabs) all inbound messages advance it.
-        if ((msg.type === 'patch' || msg.type === 'snapshot') &&
+        if ((msg.type === 'patch' || msg.type === 'snapshot' || msg.type === 'alive') &&
             (!_displayCourt || msg.court === _displayCourt)) {
             _lastBroadcastAt = Date.now();
+        }
+
+        // alive-req is fully handled here, like snapshot-req, and never
+        // reaches subscribers. Only the tab whose court console runs the
+        // shiaijo answers (answersCourt): `alive` for the court, then every
+        // kept board of the court rebuilt and sent again.
+        if (msg.type === 'alive-req') {
+            const court = msg.court || '';
+            if (answersCourt(court)) {
+                bridge.publish('alive', court, '', null);
+                republishKeptBoardsOf(court);
+            } else {
+                for (const [key, entry] of Array.from(_keptBoards)) {
+                    if (entry.court === court) dropKeptBoard(key);
+                }
+            }
+            return;
         }
 
         // snapshot-req is always fully handled here (never forwarded to
@@ -706,9 +798,9 @@ export function openBridge() {
 
     const bridge = {
         // publish: send a versioned message on the channel.
-        //   type   : 'patch' | 'snapshot-req' | 'snapshot'
+        //   type   : 'patch' | 'snapshot-req' | 'snapshot' | 'alive-req' | 'alive'
         //   court  : court label e.g. "A"
-        //   compId : competition id (may be '' for snapshot-req)
+        //   compId : competition id ('' for snapshot-req, alive-req and alive)
         //   payload: message body
         publish(type, court, compId, payload) {
             try {
@@ -764,7 +856,13 @@ export const bridge = openBridge();
 // pending taps included: the editor publishes its board, the server's last
 // copy with this device's taps folded on, as a patch on every tap and every
 // outcome. It carries the server copy's scoreVersion, so a display already
-// holding a newer server copy keeps that one (mergeMatchPatch). A display on
+// holding a newer server copy keeps that one (mergeMatchPatch), unless the
+// board is marked `unsent` (bc-dfol): its taps are newer than any server copy
+// the display holds, so it applies, and the display keeps it over a refetch
+// no newer (keepConsoleBoards, patch.jsx) until its taps are answered or the
+// console's mark expires (consoleBoardExpired, data.jsx: no board for
+// freshnessMs, and for the release on the display's tick also an ask since
+// then unanswered, releaseConsoleBoards). A display on
 // ANOTHER device shows a tap once the server has it (its push), one round
 // trip later: the known limit of a board kept by the server.
 // -----------------------------------------------------------------------
@@ -776,8 +874,15 @@ export const bridge = openBridge();
 const OVERLAY_FIELDS = ['status', 'ipponsA', 'ipponsB', 'hansokuA', 'hansokuB', 'flagsA', 'flagsB', 'markIds', 'scoreVersion', 'modifiedAt', 'repPlayerA', 'repPlayerB', 'subResults', 'teamResult'];
 
 // boardOverlayResult: the match_updated `result` a board publishes, or null
-// for a match no display can place (no id or no court).
-export function boardOverlayResult(match) {
+// for a match no display can place (no id or no court). `unsent` (bc-dfol):
+// the board carries taps of this device the server has not answered yet, so a
+// display of the court keeps it over a server copy no newer than it. Stated
+// only when true AND this tab answers for the court (answersCourt: the court
+// console), because an admin view never keeps the board or answers alive-req,
+// and marking it there would make the display follow and flicker on release.
+// Belongs to the court channel alone (never in OVERLAY_FIELDS, never sent to
+// the server) and passes the name mask as it is.
+export function boardOverlayResult(match, { unsent = false } = {}) {
     if (!match || match.id == null || !match.court) return null;
     const result = { id: match.id };
     if (match.sideA && match.sideA.id) result.sideAId = match.sideA.id;
@@ -787,12 +892,257 @@ export function boardOverlayResult(match) {
     }
     // No overtime is said, not left out, so a period taken back clears it.
     result.encho = match.encho && match.encho.periodCount > 0 ? { periodCount: match.encho.periodCount } : null;
+    if (unsent && answersCourt(match.court)) result.unsent = true;
     return result;
 }
 
-// publishBoardOverlay sends the board to this device's displays of its court.
-export function publishBoardOverlay(match) {
-    const result = boardOverlayResult(match);
+// runningExitQueued: whether a write leaving running or this court is queued
+// for the match on this device (a finish, a decision, a send back to queue, a
+// requeue targeting it, or a court move that stops it), not yet superseded by
+// a start. The board is then no longer the match, and its running copy would
+// show the bout running again on the display (stage 3 review 11, Y1; bc-dfol);
+// each editor's board builder answers null for it.
+export function runningExitQueued(m) {
+    const api = (typeof window !== 'undefined' && window.API) || {};
+    return typeof api.hasPendingRunningExitWrite === 'function' && !!api.hasPendingRunningExitWrite(m.compId, m.id, m.court);
+}
+
+// publishBoardOverlay sends the board to this device's displays of its court,
+// marked `unsent` while it carries taps the server has not answered.
+// The payload says `board: true`, so a display tells it from any other patch
+// of the court (a write's push, a send back), which clears the console marks.
+export function publishBoardOverlay(match, { unsent = false } = {}) {
+    const result = boardOverlayResult(match, { unsent });
     if (!result) return;
-    bridge.publish('patch', match.court, match.compId || '', { result });
+    bridge.publish('patch', match.court, match.compId || '', { result, board: true });
+}
+
+// boardLowersVersion: whether the patch `msg` is a board with nothing unsent
+// for a match `tournament` holds following the console at a higher
+// scoreVersion than the board's own (bc-dfol). Applied, the board takes the
+// match back to that lower version (the console's taps were answered, so its
+// copy is a server copy), and the display asks for a refetch, so a newer
+// server copy comes back within a round trip when the link is up.
+export function boardLowersVersion(tournament, msg) {
+    if (!tournament || !msg || msg.type !== 'patch' || !msg.payload || msg.payload.board !== true) return false;
+    const comp = (tournament.competitions || []).find((c) => resolveCompId(c) === msg.compId);
+    if (!comp) return false;
+    const results = Array.isArray(msg.payload.results) ? msg.payload.results : [msg.payload.result];
+    return results.some((r) => {
+        if (!r || r.id == null || r.unsent === true) return false;
+        const held = _matchInComp(comp, r.id);
+        return !!held && held.followsConsole === true
+            && (Number(held.scoreVersion) || 0) > (Number(r.scoreVersion) || 0);
+    });
+}
+
+// -----------------------------------------------------------------------
+// Kept boards (bc-dfol, decision ship-disp-1 D2 (c): "keep them while the
+// console still holds them"). A board with unsent taps outlives the score
+// editor that drew it: the taps are in this tab's outbox, not in the editor,
+// and the editor's ONE board builder reads them, and the newest score-events
+// answer, through window.API, so the closure it hands here gives the right
+// board after the editor has gone. One entry per match, the latest closure
+// replacing the one before; the editor's unmount does not drop it.
+//
+// `build()` answers `{ match, unsent }`, or null once the board is no longer
+// the match (a finish, a decision, a send back or a court move is queued):
+// the entry is then dropped and the display told to stop following the
+// console (releaseKeptBoard). Each kept board is rebuilt and published when
+// the match's pending taps change (API.subscribePendingTaps, subscribed when
+// the entry is kept and dropped with it) and on every alive-req for its court
+// (bc-dkal): one still marked `unsent` is published and kept; one with nothing
+// unsent (every tap landed, was refused or discarded, or is parked) is
+// published ONCE without the mark and dropped, and so is one whose match is no
+// longer running. So the display changes only when the server answers a tap.
+// Both rebuilds run only while this tab answers for the court (answersCourt:
+// its court console is mounted and runs the shiaijo). Closing the tab, leaving
+// the console or losing control drops the kept entries and releases their tap
+// listeners, so the display, which hears no board for freshnessMs, releases the
+// taps as its dot turns red. No timer runs on the console: the display's ask is
+// the beat.
+// -----------------------------------------------------------------------
+const _keptBoards = new Map();
+
+// The keeps declined while this tab did not answer for the board's court,
+// by the same key: no listener, replaced by the editor's next keep, forgotten
+// with dropKeptBoardOverlay or once its taps settle while it waits, and kept
+// once the court is answered (keepDeclinedBoards).
+const _declinedKeeps = new Map();
+
+function keptBoardKey(compId, matchId) {
+    return `${compId || ''}\u0000${matchId}`;
+}
+
+function dropKeptBoard(key) {
+    const entry = _keptBoards.get(key);
+    if (!entry) return;
+    _keptBoards.delete(key);
+    if (typeof entry.off === 'function') {
+        try { entry.off(); } catch (err) { console.error('court_bridge: kept board unsubscribe failed:', err); }
+    }
+}
+
+// dropUnansweredKeptBoards drops kept entries whose court is no longer answered
+// by this tab (console unmounted or lost control), releasing their tap
+// listeners. Entries in _declinedKeeps (kept before the console registered) are
+// left untouched so they survive until the console answers.
+function dropUnansweredKeptBoards() {
+    for (const [key, entry] of Array.from(_keptBoards)) {
+        if (!answersCourt(entry.court)) dropKeptBoard(key);
+    }
+}
+
+// republishKeptBoardsOf rebuilds and sends again every kept board of `court`
+// (an accepted alive-req).
+function republishKeptBoardsOf(court) {
+    for (const [key, entry] of Array.from(_keptBoards)) {
+        if (entry.court === court) republishKeptBoard(key);
+    }
+}
+
+// releaseKeptBoard tells the display of a kept board's court to stop following
+// the console for that match: a board naming only the match (no score, no
+// version), so a display that follows the console keeps what it shows as an
+// ordinary copy until the server's next push, and one that does not is left
+// as it is (mergeMatchPatch's status-less board rule).
+function releaseKeptBoard(entry) {
+    bridge.publish('patch', entry.court, entry.compId, { result: { id: entry.matchId }, board: true });
+}
+
+// republishKeptBoard rebuilds one kept board and publishes it, then keeps or
+// drops the entry by what the rebuilt board says. When nothing is unsent
+// the final broadcast clears the display's console mark without asserting
+// the frozen snapshot's status over a display that has moved on.
+function republishKeptBoard(key) {
+    const entry = _keptBoards.get(key);
+    if (!entry) return;
+    // Drop the entry and its tap listener once this tab no longer runs the
+    // shiaijo so stale closures never linger for the life of the tab.
+    if (!answersCourt(entry.court)) {
+        dropKeptBoard(key);
+        return;
+    }
+    let built;
+    try {
+        built = entry.build();
+    } catch (err) {
+        console.error('court_bridge: kept board rebuild failed:', err);
+        dropKeptBoard(key);
+        return;
+    }
+    if (!built || !built.match) {
+        // The board is no longer the match: a write leaving running is queued.
+        // Most of those tell the display themselves (a finish, a send back, a
+        // court move publish their own patch), but a requeue's blocker does
+        // not, so the display is told to stop following the console now and
+        // not left to release it to an old running copy when the answers stop.
+        releaseKeptBoard(entry);
+        dropKeptBoard(key);
+        return;
+    }
+    if (built.match.court) entry.court = built.match.court;
+    const unsent = !!built.unsent;
+    const match = unsent ? built.match : { ...built.match, status: undefined };
+    publishBoardOverlay(match, { unsent });
+    if (!unsent || built.match.status !== 'running') dropKeptBoard(key);
+}
+
+// learnKeptCourt: record the court a kept board's build reports so both the
+// first keep and a replacement build keep entry.court current, and return
+// the built board (null when build throws).
+function learnKeptCourt(entry) {
+    try {
+        const built = entry.build();
+        if (built && built.match && built.match.court) entry.court = built.match.court;
+        return built;
+    } catch (err) {
+        console.error('court_bridge: kept board build failed:', err);
+        return null;
+    }
+}
+
+// keepBoardOverlay: an editor's board marked `unsent`, kept past the editor
+// (above). `build` is the editor's board builder closed over the match it last
+// rendered.
+export function keepBoardOverlay(compId, matchId, build) {
+    if (matchId == null || matchId === '' || typeof build !== 'function') return;
+    const key = keptBoardKey(compId, matchId);
+    const held = _keptBoards.get(key);
+    if (held) {
+        held.build = build;
+        learnKeptCourt(held);
+        if (!held.court || !answersCourt(held.court)) dropKeptBoard(key);
+        return;
+    }
+    const entry = { compId: compId || '', matchId, build, off: null, court: '' };
+    // The court the board is for, so a release can reach its display after the
+    // editor that drew it has gone (republishKeptBoard keeps it current).
+    learnKeptCourt(entry);
+    // A board is kept only where this tab answers for its court (answersCourt:
+    // the court console). A board for no court (an unassigned match, or a first
+    // build that threw) reaches no display, and an admin view (Scores, Pools,
+    // Bracket) never runs a shiaijo, so no alive-req would ever rebuild or drop
+    // the entry: it would sit here with its tap listener for the life of the
+    // tab. The editor keeps it again, with the court, the next time it hands
+    // over a board.
+    if (!entry.court) return;
+    if (!answersCourt(entry.court)) {
+        // The court console may simply not have registered yet: a child effect
+        // (this editor's) runs before its parent's (useCourtControl's mount),
+        // and a View only console that takes the shiaijo later changes nothing
+        // the editor's effect depends on. The entry waits, with no listener,
+        // and keepDeclinedBoards keeps it once this tab answers for the court.
+        _declinedKeeps.set(key, entry);
+        return;
+    }
+    _declinedKeeps.delete(key);
+    storeKeptBoard(key, entry);
+}
+
+// storeKeptBoard keeps an entry and follows its match's pending taps.
+function storeKeptBoard(key, entry) {
+    _keptBoards.set(key, entry);
+    const api = (typeof window !== 'undefined' && window.API) || {};
+    if (typeof api.subscribePendingTaps === 'function') {
+        const off = api.subscribePendingTaps(entry.compId, entry.matchId, () => republishKeptBoard(key));
+        if (_keptBoards.get(key) === entry) entry.off = off;
+        else if (typeof off === 'function') off();
+    }
+}
+
+// keepDeclinedBoards keeps the boards keepBoardOverlay declined while this tab
+// did not answer for their court, now that it does (setCourtAnswerer, and the
+// court control's answer changing). The court is learned again, since the
+// match may have moved meanwhile; a declined board still unanswered is
+// forgotten once its taps settle while it waits (or its build fails), and each
+// kept board is rebuilt and published at once: its taps may have settled while
+// it waited, and then it drops.
+export function keepDeclinedBoards() {
+    dropUnansweredKeptBoards();
+    for (const [key, entry] of Array.from(_declinedKeeps)) {
+        const built = learnKeptCourt(entry);
+        if (!entry.court || !answersCourt(entry.court)) {
+            if (!built || !built.match || !built.unsent) _declinedKeeps.delete(key);
+            continue;
+        }
+        _declinedKeeps.delete(key);
+        storeKeptBoard(key, entry);
+        republishKeptBoard(key);
+    }
+}
+
+// dropKeptBoardOverlay: forget a match's kept board when the editor's own
+// board no longer carries unsent taps, so an earlier closure cannot stay
+// behind to republish a stale copy on the next alive-req.
+export function dropKeptBoardOverlay(compId, matchId) {
+    if (matchId == null || matchId === '') return;
+    const key = keptBoardKey(compId, matchId);
+    _declinedKeeps.delete(key);
+    dropKeptBoard(key);
+}
+
+// _keptBoardCountForTests: how many boards the bridge keeps (tests only).
+export function _keptBoardCountForTests() {
+    return _keptBoards.size;
 }

@@ -32,7 +32,9 @@ import {
     _afterKeys, _keepForClock,
 } from './api_client_queue.jsx';
 import { _CHECKIN_KINDS, _checkInAnswered, rebaseQueuedVersion, _showStoredMatch } from './api_client_overlays.jsx';
-import { TAP_BATCH_MAX, _tellTurnedAway, _sendTapBatch } from './api_client_taps.jsx';
+import {
+    TAP_BATCH_MAX, _tellTurnedAway, _sendTapBatch, _tapBatchBody, _tapBatchUnanswered, _settleTapBatch,
+} from './api_client_taps.jsx';
 import { _randomId } from './api_client_ids.jsx';
 import { createBaseLease, detectWebLocks } from './base_sender_lease.jsx';
 import {
@@ -298,51 +300,35 @@ async function _runFlush(only) {
                 // Entries that wait on each other are stuck, not waiting (H1).
                 _markWaitCycles(byBase);
                 for (const base of _leaseWaiting) if (!byBase.has(base)) _leaseWaiting.delete(base);
-                for (const [base, list] of byBase) {
-                    if (active.has(base) || failedBases.has(base) || _basesOut.has(base)) continue;
-                    if (passBases && !passBases.has(base)) continue;
-                    // The base is ours from here to the end of its turn, the lease
-                    // asked for or not (a claim answers a moment later).
-                    active.set(base, true);
-                    _basesOut.add(base);
+                const canStart = (base) => !active.has(base) && !failedBases.has(base) && !_basesOut.has(base)
+                    && (!passBases || passBases.has(base));
+                // One turn over `bases`: each is ours from here to the end of the
+                // turn, the lease asked for or not (a claim answers a moment
+                // later). `run` records each base's outcome in `ended`.
+                const startTurn = (bases, run) => {
+                    for (const base of bases) { active.set(base, true); _basesOut.add(base); }
                     (async () => {
-                        let ended = '';
+                        const ended = new Map();
                         try {
-                            // Another tab of the device is sending this base: it is not
-                            // failing, and not held. It is not marked as ended either:
-                            // the holder's wake after a turn that sent all it held
-                            // reaches this launch, which asks for the lease again at
-                            // once, and the backoff covers a holder that failed or is
-                            // gone.
-                            if (!(await _baseLease.claim(base))) {
-                                ended = 'leased';
-                                pass.leaseSkipped = true;
-                                _leaseWaiting.add(base);
-                                _askAgainWhenLeaseEnds(base);
-                                return;
-                            }
-                            // What another tab sent before it gave the base up is
-                            // settled with its answer, not sent again, whatever order
-                            // its storage events reached this tab in.
-                            _leaseWaiting.delete(base);
-                            _settleAnsweredElsewhere(base);
-                            ended = await _flushBase(base, list, pass, gen);
-                            if (ended === 'kept') failedBases.add(base);
+                            await run(ended);
                         } catch (e) {
                             faults.push(e);
-                            failedBases.add(base);
+                            for (const base of bases) ended.set(base, 'kept');
                         } finally {
-                            active.delete(base);
-                            _basesOut.delete(base);
-                            _baseLease.release(base, ended === 'settled');
+                            for (const base of bases) {
+                                active.delete(base);
+                                _basesOut.delete(base);
+                                _baseLease.release(base, ended.get(base) === 'settled');
+                                if (ended.get(base) === 'kept') failedBases.add(base);
+                            }
                             // A base that sent all it held, or whose entry was
                             // replaced while out (`restamped`), goes on with what
                             // is queued for it, in its order. A clock-skew
                             // re-stamp (`reclocked`) waits for the pass's rerun,
                             // as it always did: the clock it was re-stamped from
                             // is learned again there.
-                            if ((ended === 'settled' || ended === 'restamped')
-                                && [..._writeQueue.keys()].some((k) => _baseOf(k) === base)) launch();
+                            if (bases.some((b) => ended.get(b) === 'settled' || ended.get(b) === 'restamped')
+                                && [..._writeQueue.keys()].some((k) => bases.includes(_baseOf(k)))) launch();
                             if (active.size === 0 && !closed) {
                                 closed = true;
                                 _launchIdleBases = null;
@@ -350,6 +336,33 @@ async function _runFlush(only) {
                             }
                         }
                     })();
+                };
+                // bc-cdrn: a court's entries already waiting go as one request,
+                // a chain over the bases it links, which get no turn of their own.
+                for (const chain of _courtChains(byBase, canStart)) {
+                    startTurn(chain.bases, (ended) => _sendChain(chain, pass, gen, ended));
+                }
+                for (const [base, list] of byBase) {
+                    if (!canStart(base)) continue;
+                    startTurn([base], async (ended) => {
+                        // Another tab of the device is sending this base: it is not
+                        // failing, and not held. It is not marked as ended either:
+                        // the holder's wake after a turn that sent all it held
+                        // reaches this launch, which asks for the lease again at
+                        // once, and the backoff covers a holder that failed or is
+                        // gone.
+                        if (!(await _baseLease.claim(base))) {
+                            ended.set(base, 'leased');
+                            _leftToLeaseHolder(base, pass);
+                            return;
+                        }
+                        // What another tab sent before it gave the base up is
+                        // settled with its answer, not sent again, whatever order
+                        // its storage events reached this tab in.
+                        _leaseWaiting.delete(base);
+                        _settleAnsweredElsewhere(base);
+                        ended.set(base, await _flushBase(base, list, pass, gen));
+                    });
                 }
             };
             let allEnded = () => {};
@@ -509,7 +522,10 @@ async function _flushBase(base, list, pass, gen) {
     if (outcome === 'settled') return outcome;
     let marked = false;
     for (const [key, d] of list) {
-        if (_writeQueue.get(key) === d && !d.held && outcome === 'kept') { d.held = true; marked = true; }
+        if (_writeQueue.get(key) !== d) continue;
+        // bc-cdrn R0: left unsent by this turn, so it may go in a court chain.
+        d.waited = true;
+        if (!d.held && outcome === 'kept') { d.held = true; marked = true; }
     }
     // An entry of another base waiting on one just marked held is held with
     // it (F6): its own base may have had its turn earlier in this pass.
@@ -765,80 +781,111 @@ function _answersMatchWrite(d) {
 // the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
 // wrote nothing, and the entry is re-stamped and sent again (_resendForClock).
 const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear']);
-async function _sendEntry(key, descriptor, pass) {
-    // Out of the queue AND out of storage at once, not at the end of the
-    // pass: a page that goes away while a later entry is still out (a reload,
-    // the tab closed) would leave this one stored, and the next load would
-    // send it again. The door's promise settles with it (outcome).
-    const leaveQueue = (outcome) => {
-        if (!_dequeue(key, descriptor, outcome)) return false;
-        // Stored for the other tabs, before the entry leaves storage.
-        _shareAnswer(key, descriptor, outcome);
-        _persistQueue();
-        return true;
+// _leaveQueue: the entry out of the queue AND out of storage at once, not at
+// the end of the pass: a page that goes away while a later entry is still out
+// (a reload, the tab closed) would leave this one stored, and the next load
+// would send it again. The door's promise settles with it (outcome). False
+// when the entry was no longer the one queued under its key.
+function _leaveQueue(key, descriptor, outcome) {
+    if (!_dequeue(key, descriptor, outcome)) return false;
+    // Stored for the other tabs, before the entry leaves storage.
+    _shareAnswer(key, descriptor, outcome);
+    _persistQueue();
+    return true;
+}
+
+// _buildEntryRequest: the request one queued write (not a tap) is sent as,
+// {method, url, headers, body}. Running score writes (terminal=false) don't
+// store method/url and always PUT to the score endpoint; terminal entries
+// carry their own, which _sendEntry has checked against the allowlist first.
+// The body is sent as the entry holds it: a downstream confirmation rides only
+// on the in-memory copy of a write confirmed on this page (_persistQueue never
+// stores one). A tournament settings save never carries a password
+// (_replayBody).
+function _buildEntryRequest(descriptor) {
+    const { compID, matchID, payload, password, terminal, method, url } = descriptor;
+    const effectiveMethod = terminal ? method : 'PUT';
+    const effectiveUrl = terminal ? url : `/api/competitions/${compID}/matches/${matchID}/score`;
+    return {
+        method: effectiveMethod,
+        url: effectiveUrl,
+        headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+        body: _replayBody(effectiveMethod, effectiveUrl, payload),
     };
-    const { compID, matchID, payload, password, terminal, kind, method, url } = descriptor;
-    // Running score writes (terminal=false) don't store method/url and
-    // always PUT to the score endpoint. Terminal entries carry their own
-    // method+url, which may have been rehydrated from (tamperable)
-    // localStorage: validate against the allowlist and DROP anything outside
-    // it rather than flush to an unexpected route or method.
-    let effectiveMethod, effectiveUrl;
-    if (terminal) {
-        if (!_isAllowedTerminalRequest(method, url)) {
-            console.warn(`[sync] dropping terminal ${kind || ''} write with disallowed method/url:`, method, url);
-            // Undeliverable by construction: said by the editor open on this
-            // match, else announced globally (_tellRefusal).
-            _tellRefusal(
-                { compID, matchID, kind, status: 0, reason: 'corrupted queue entry' },
-                { kind: 'unreadable', count: 1, terminalCount: isFinishedResultWrite(descriptor) ? 1 : 0, compID, matchID },
-            );
-            leaveQueue({ error: new Error('corrupted queue entry') });
-            return 'settled';
-        }
-        effectiveMethod = method;
-        effectiveUrl = url;
-    } else {
-        effectiveMethod = 'PUT';
-        effectiveUrl = `/api/competitions/${compID}/matches/${matchID}/score`;
-    }
-    let res, body;
-    // A member add that goes out may be one the server keeps, whatever comes
-    // of the request: the owner holds it out from this tab until its answer
-    // (minted_members.jsx), every tab reading it so.
+}
+
+// _entryGoesOut: marks a queued write as out (_inFlight, so nothing coalesces
+// into it) and answers the function that marks it back once its request has
+// ended, answered or not. A member add that goes out may be one the server
+// keeps, whatever comes of the request: the owner holds it out from this tab
+// until its answer (minted_members.jsx), every tab reading it so.
+function _entryGoesOut(descriptor) {
     const mintsId = mintedAddId(descriptor);
     if (mintsId) {
         _noteMintedOutHere(mintsId);
         _minted.sent(descriptor);
     }
     _inFlight.add(descriptor);
+    return () => {
+        _inFlight.delete(descriptor);
+        if (mintsId) _endMintedOutHere(mintsId);
+    };
+}
+
+// _entryUnanswered: a queued write whose request had no answer (fetch
+// rejected, the network down, or the request or its body given up at the
+// deadline, `err.timedOut`, _fetchJson). It stays queued ('kept'); the pass
+// backs off.
+function _entryUnanswered(key, descriptor, pass, err) {
+    pass.anyFailed = true;
+    pass.networkFailed = true;
+    _mintedAddAnswered(key, descriptor, null, null, !!(err && err.timedOut));
+    _endDiscardWhileOut(descriptor, null, null);
+    return 'kept';
+}
+
+async function _sendEntry(key, descriptor, pass) {
+    const { compID, matchID, terminal, kind, method, url } = descriptor;
+    // Terminal entries carry their own method+url, which may have been
+    // rehydrated from (tamperable) localStorage: validate against the
+    // allowlist and DROP anything outside it rather than flush to an
+    // unexpected route or method.
+    if (terminal && !_isAllowedTerminalRequest(method, url)) {
+        console.warn(`[sync] dropping terminal ${kind || ''} write with disallowed method/url:`, method, url);
+        // Undeliverable by construction: said by the editor open on this
+        // match, else announced globally (_tellRefusal).
+        _tellRefusal(
+            { compID, matchID, kind, status: 0, reason: 'corrupted queue entry' },
+            { kind: 'unreadable', count: 1, terminalCount: isFinishedResultWrite(descriptor) ? 1 : 0, compID, matchID },
+        );
+        _leaveQueue(key, descriptor, { error: new Error('corrupted queue entry') });
+        return 'settled';
+    }
+    const req = _buildEntryRequest(descriptor);
+    const endOut = _entryGoesOut(descriptor);
+    let res, body;
     try {
         // Bounded, the body read included (_fetchJson): this loop is
         // single-flight, so one replay whose body never completed would stop
         // every later flush. Past the deadline it is a network failure.
-        ({ res, body } = await _fetchJson(effectiveUrl, {
-            method: effectiveMethod,
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
-            // Sent as the entry holds it: a downstream confirmation rides only
-            // on the in-memory copy of a write confirmed on this page
-            // (_persistQueue never stores one). A tournament settings save
-            // never carries a password (_replayBody).
-            body: _replayBody(effectiveMethod, effectiveUrl, payload),
-        }));
+        ({ res, body } = await _fetchJson(req.url, { method: req.method, headers: req.headers, body: req.body }));
     } catch (err) {
-        // fetch rejected (network down), or the request or its body was given
-        // up at the deadline (_fetchJson).
-        pass.anyFailed = true;
-        pass.networkFailed = true;
-        _inFlight.delete(descriptor);
-        if (mintsId) _endMintedOutHere(mintsId);
-        _mintedAddAnswered(key, descriptor, null, null, !!(err && err.timedOut));
-        _endDiscardWhileOut(descriptor, null, null);
-        return 'kept';
-    } finally {
-        _inFlight.delete(descriptor);
-        if (mintsId) _endMintedOutHere(mintsId);
+        endOut();
+        return _entryUnanswered(key, descriptor, pass, err);
     }
+    endOut();
+    return _settleEntry(key, descriptor, pass, res, body);
+}
+
+// _settleEntry: everything that follows the answer to one queued write (not a
+// tap), whether it came alone (_sendEntry) or as one part of a combined answer.
+// `res` needs only `ok` and `status`; `body` is the parsed answer (null when it
+// had none). The entry's request must already have ended (_entryGoesOut's
+// end), so a write queued behind it may take its place again. Answers
+// 'settled', 'reclocked', 'restamped' or 'kept' (above _answersMatchWrite).
+function _settleEntry(key, descriptor, pass, res, body) {
+    const leaveQueue = (outcome) => _leaveQueue(key, descriptor, outcome);
+    const { compID, matchID, payload, terminal, kind } = descriptor;
     _mintedAddAnswered(key, descriptor, res, body || {});
     // Discarded while it was out (L1): the answer settles only what the
     // discard left waiting.
@@ -1059,6 +1106,309 @@ function _staleDocumentSaves(key, d, err) {
     const at = d.payload && d.payload[field];
     return _entriesFor(_baseOf(key)).filter(([k, e]) => k !== key && e && !_inFlight.has(e)
         && e.kind === d.kind && e.payload && e.payload[field] === at);
+}
+
+// ── bc-cdrn: a court's waiting writes in one request ─────────────────────
+// Nothing is held back (R0): every write goes the moment it can, as above. An
+// entry the outbox has already left unsent once is `waited` (in memory, never
+// stored): a turn of its base ended without sending it (_flushBase), it was
+// queued while its base was out (_commitEnqueue, _baseIsOut), or it came back
+// from storage (`held`). A court console's waiting entries (`courtControlCourt`)
+// go as ONE POST /api/write-sequence, a chain: one match's start, taps and
+// finish or decision, then the next match whose start follows that (`after`,
+// bc-sord), and so on, the match still being scored last and unfinished. The
+// server runs the parts in order through the doors they name and stops at the
+// first refusal; each entry settles from its own part with the code that
+// settles it alone (_settleEntry, _settleTapBatch).
+export const WRITE_SEQUENCE_URL = '/api/write-sequence';
+export const WRITE_SEQUENCE_MAX_MATCHES = 4;
+// The caps below are copies of the server's, pinned by the shared table
+// internal/mobileapp/testdata/write_sequence_limits.json (a Go and a JS test):
+// 64 parts is the door's `WriteSequenceMaxParts`, and the byte budget stays
+// well under the admin body cap.
+export const WRITE_SEQUENCE_MAX_PARTS = 64;
+export const WRITE_SEQUENCE_MAX_BYTES = 256 * 1024;
+// Up to 6 events parts of TAP_BATCH_MAX taps each per match (Q2 (a)).
+export const WRITE_SEQUENCE_EVENTS_PARTS_PER_MATCH = 6;
+
+// _unansweredChain: per court, the chain whose request had no answer (R13):
+// {keys, afterTimeout, unfold}. The next chain of that court carries only
+// these keys still queued; after a time-out only the first match's
+// (`afterTimeout`, R10), and after a second time-out none (`unfold`: that
+// match goes as separate requests). Cleared by any answer, and once none of
+// its keys is queued.
+const _unansweredChain = new Map();
+
+// _baseIsOut: whether a turn of this tab has the base out now (_commitEnqueue
+// marks a write queued then as waited).
+export function _baseIsOut(base) {
+    return _basesOut.has(base);
+}
+
+// _rememberedChainKeys: the keys of the court's unanswered chain (R13), or
+// null; read by the tests.
+export function _rememberedChainKeys(court) {
+    const memo = _unansweredChain.get(court);
+    return memo ? [...memo.keys] : null;
+}
+
+const _utf8 = new TextEncoder();
+
+// _chainable: whether the queued entry `d` may join the chain being built (R1,
+// R1a, R2). `local` holds the keys already taken from its own base.
+function _chainable(key, d, chain, local, memo) {
+    // Any entry of a kachinuki encounter (R2): its bouts follow its lineups.
+    if (!(d.waited || d.held) || d.kachinuki || _inFlight.has(d)) return false;
+    if ((Number(d.attempts) || 0) > 0 || d.parked || d.clockRefused || d.cycled || d.authBlocked || d.skewRetried) return false;
+    if (!d.password || d.password !== chain.password) return false;
+    if (memo && !memo.keys.has(key)) return false;
+    if (_afterKeys(d).some((k) => _writeQueue.has(k) && !chain.keys.has(k) && !local.has(k))) return false;
+    const path = `/api/competitions/${d.compID}/matches/${d.matchID}/`;
+    const p = d.payload || {};
+    if (d.kind === 'evt') return d.url === `${path}score-events` && _isAllowedTerminalRequest('POST', d.url);
+    if (d.courtControlCourt !== chain.court) return false;
+    if (d.kind === 'decision') return d.method === 'POST' && d.url === `${path}decision` && _isAllowedTerminalRequest(d.method, d.url);
+    // A kachinuki encounter's bout record or End match, and an editor's own
+    // Start or autosave (no startOnly), go as they always did.
+    if (d.kind !== 'score' || p.kachinukiBoutFinal || p.decision === 'kachinuki-exhaustion') return false;
+    if (!d.terminal) return !!p.startOnly;
+    return d.method === 'PUT' && d.url === `${path}score` && _isAllowedTerminalRequest(d.method, d.url);
+}
+
+// _chainPart: a part as sent, {door, competitionId, matchId, body}, as JSON,
+// and its size in bytes.
+function _chainPart(part) {
+    const [, d] = part.entries[0];
+    const body = part.door === 'events' ? JSON.stringify(_tapBatchBody(part.entries)) : _buildEntryRequest(d).body;
+    part.json = `{"door":${JSON.stringify(part.door)},"competitionId":${JSON.stringify(d.compID)},`
+        + `"matchId":${JSON.stringify(d.matchID)},"body":${body}}`;
+    part.bytes = _utf8.encode(part.json).length + 1;
+    return part;
+}
+
+// _baseParts: the parts one base adds to the chain, from its head in replay
+// order up to and including what ends the match (a finish or a decision),
+// `end` its key; or up to the first entry that cannot join.
+function _baseParts(base, list, chain, memo) {
+    const parts = [];
+    const local = new Set();
+    let end = '';
+    for (const [key, d] of list) {
+        if (_writeQueue.get(key) !== d) continue;
+        if (!_chainable(key, d, chain, local, memo) || _mintedGate(key, d) !== 'go') break;
+        if (d.kind === 'evt') {
+            const session = d.payload && d.payload.session;
+            const last = parts[parts.length - 1];
+            if (last && last.door === 'events' && last.session === session && last.entries.length < TAP_BATCH_MAX) last.entries.push([key, d]);
+            else parts.push({ door: 'events', base, session, entries: [[key, d]] });
+        } else {
+            parts.push({ door: d.kind === 'decision' ? 'decision' : 'score', base, key, d, entries: [[key, d]] });
+        }
+        local.add(key);
+        if (d.kind === 'decision' || d.terminal) { end = key; break; }
+    }
+    return { parts: parts.map(_chainPart), end };
+}
+
+// _buildChain: the chain that starts at base `first`, over the bases
+// `canUse` allows (`lists`: base → its entries in replay order), or null
+// when it would not replace two requests or more.
+function _buildChain(first, lists, canUse) {
+    const head = (lists.get(first) || []).find(([k, d]) => _writeQueue.get(k) === d && (d.kind === 'score' || d.kind === 'decision'));
+    const court = head && head[1].courtControlCourt;
+    if (typeof court !== 'string' || !court || !head[1].password) return null;
+    let memo = _unansweredChain.get(court) || null;
+    if (memo && ![...memo.keys].some((k) => _writeQueue.has(k))) {
+        _unansweredChain.delete(court);
+        memo = null;
+    }
+    if (memo && memo.unfold) return null;
+    const maxMatches = memo && memo.afterTimeout ? 1 : WRITE_SEQUENCE_MAX_MATCHES;
+    const chain = { court, password: head[1].password, memo, bases: [], parts: [], keys: new Set(), bytes: 12 };
+    const used = new Set();
+    let base = first;
+    while (base && chain.bases.length < maxMatches) {
+        used.add(base);
+        const { parts, end } = _baseParts(base, lists.get(base) || [], chain, memo);
+        if (parts.filter((p) => p.door === 'events').length > WRITE_SEQUENCE_EVENTS_PARTS_PER_MATCH) break;
+        const fits = [];
+        let bytes = chain.bytes;
+        for (const p of parts) {
+            if (chain.parts.length + fits.length >= WRITE_SEQUENCE_MAX_PARTS || bytes + p.bytes > WRITE_SEQUENCE_MAX_BYTES) break;
+            fits.push(p);
+            bytes += p.bytes;
+        }
+        // Taps join only beside their match's court-stamped write (R1a).
+        if (!fits.some((p) => p.door !== 'events')) break;
+        chain.bases.push(base);
+        chain.parts.push(...fits);
+        chain.bytes = bytes;
+        for (const p of fits) for (const [k] of p.entries) chain.keys.add(k);
+        if (fits.length < parts.length || !end) break;
+        base = null;
+        for (const [b, list] of lists) {
+            if (used.has(b) || !canUse(b)) continue;
+            const next = list.find(([k, d]) => _writeQueue.get(k) === d);
+            const d = next && next[1];
+            // The court's next start (a start with nothing scored yet may
+            // have taken its finish's place, _coalesceTarget).
+            if (d && d.kind === 'score' && (d.terminal || (d.payload && d.payload.startOnly)) && _afterKeys(d).includes(end)) {
+                base = b;
+                break;
+            }
+        }
+    }
+    return chain.parts.length >= 2 ? chain : null;
+}
+
+// _courtChains: the chains a launch sends (R5c: built before any turn starts,
+// from the bases that can start now), each over the bases it links.
+function _courtChains(byBase, canStart) {
+    const chains = [];
+    const taken = new Set();
+    for (const base of byBase.keys()) {
+        if (taken.has(base) || !canStart(base)) continue;
+        const chain = _buildChain(base, byBase, (b) => !taken.has(b) && canStart(b));
+        if (!chain) continue;
+        for (const b of chain.bases) taken.add(b);
+        chains.push(chain);
+    }
+    return chains;
+}
+
+// _partNotRun: a part the server did not run: its entry stays queued, not
+// failed; one discarded while it was out leaves now (R5b).
+function _partNotRun(part) {
+    if (part.door !== 'events') _endDiscardWhileOut(part.d, null, null);
+}
+
+// _flushInTurn: the bases of a chain sent the way they always were, one
+// after another, in this turn.
+async function _flushInTurn(bases, pass, gen, ended) {
+    for (const base of bases) ended.set(base, (await _flushBase(base, _entriesFor(base), pass, gen)) || '');
+}
+
+// _sendChain: one turn over a chain's bases. Each base's lease is claimed in
+// order, the chain ending before the first another tab holds (R5c); the
+// chain is then built again from what is queued now. `ended` takes each
+// base's outcome, so each is released with its own (launch's startTurn).
+async function _sendChain(planned, pass, gen, ended) {
+    const claimed = [];
+    for (const base of planned.bases) {
+        if (gen !== store.queueGen) return;
+        if (!(await _baseLease.claim(base))) {
+            ended.set(base, 'leased');
+            _leftToLeaseHolder(base, pass);
+            break;
+        }
+        claimed.push(base);
+    }
+    for (const base of claimed) {
+        _leaseWaiting.delete(base);
+        _settleAnsweredElsewhere(base);
+    }
+    if (claimed.length === 0 || gen !== store.queueGen) return;
+    const lists = new Map(claimed.map((b) => [b, _entriesFor(b)]));
+    const chain = _buildChain(claimed[0], lists, (b) => lists.has(b));
+    if (!chain) { await _flushInTurn(claimed, pass, gen, ended); return; }
+    const { parts, court } = chain;
+    const ends = parts.filter((p) => p.door !== 'events').map((p) => _entryGoesOut(p.d));
+    _baseLease.renew();
+    let res, body;
+    try {
+        ({ res, body } = await _fetchJson(WRITE_SEQUENCE_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': chain.password },
+            body: `{"parts":[${parts.map((p) => p.json).join(',')}]}`,
+        }));
+    } catch (err) {
+        for (const end of ends) end();
+        // R13: the resend carries only this chain's entries; after a time-out
+        // only its first match, and after a second, that match unfolded.
+        const timedOut = !!(err && err.timedOut);
+        const afterTimeout = !!(chain.memo && chain.memo.afterTimeout);
+        const firstKeys = parts.filter((p) => p.base === chain.bases[0]).flatMap((p) => p.entries.map(([k]) => k));
+        _unansweredChain.set(court, timedOut
+            ? { keys: new Set(afterTimeout ? chain.keys : firstKeys), afterTimeout: true, unfold: afterTimeout }
+            : { keys: new Set(chain.keys), afterTimeout, unfold: false });
+        for (const p of parts) {
+            if (p.door === 'events') _tapBatchUnanswered(pass);
+            else _entryUnanswered(p.key, p.d, pass, err);
+        }
+        for (const [k, d] of parts.flatMap((p) => p.entries)) if (_writeQueue.get(k) === d) d.held = true;
+        _recomputeSyncStatus();
+        for (const base of chain.bases) ended.set(base, 'kept');
+        return;
+    }
+    for (const end of ends) end();
+    _unansweredChain.delete(court);
+    if (!res.ok) {
+        // R2a: the door itself refused. A 401, 403, 429 or 5xx is what the
+        // first entry would have met alone; it settles so, nothing else does.
+        if (res.status === 401 || res.status === 403 || res.status === 429 || res.status >= 500) {
+            parts.slice(1).forEach(_partNotRun);
+            const [first] = parts;
+            ended.set(first.base, first.door === 'events'
+                ? await _settleTapBatch(first.base, first.entries, pass, res, body)
+                : await _settleEntry(first.key, first.d, pass, res, body));
+            return;
+        }
+        // Any other refusal (a server without the door, a body too large):
+        // nothing was judged, so the entries go the old way, now.
+        parts.forEach(_partNotRun);
+        await _flushInTurn(chain.bases, pass, gen, ended);
+        return;
+    }
+    if (!Array.isArray(body && body.answers)) {
+        // A 200 whose body could not be parsed (e.g. a proxy or captive portal
+        // answering HTML, which _fetchJson turns into {}) carries no answers
+        // array: treat it as a failed pass so the parts stay queued and resend on
+        // the normal backoff instead of looping at once via 'restamped'.
+        parts.forEach(_partNotRun);
+        pass.anyFailed = true;
+        for (const [k, d] of parts.flatMap((p) => p.entries)) if (_writeQueue.get(k) === d) d.held = true;
+        _recomputeSyncStatus();
+        for (const base of chain.bases) ended.set(base, 'kept');
+        return;
+    }
+    const answers = body.answers;
+    const okStatus = (a) => !!a && a.status >= 200 && a.status < 300;
+    // Parts the server left unrun because the rate limiter refused one (R5):
+    // the answer says so (`rateLimited`), since a clock refusal also ends on a
+    // 200. They wait for the backoff, not held.
+    const rateLimited = !!(body && body.rateLimited === true);
+    let stop = '';
+    for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        if (stop || i >= answers.length) {
+            _partNotRun(p);
+            // Left by the limiter: the backoff. Behind a refusal: it goes again
+            // now, in order (`restamped`: released unsent, launched again).
+            // Behind an outcome that is not settled: that base's rerun.
+            if (stop) { if (!ended.has(p.base) || ended.get(p.base) === 'settled') ended.set(p.base, ''); }
+            else if (rateLimited) { pass.anyFailed = true; ended.set(p.base, 'kept'); }
+            else ended.set(p.base, 'restamped');
+            continue;
+        }
+        const a = answers[i];
+        const r = { ok: okStatus(a), status: Number(a && a.status) || 0 };
+        const out = p.door === 'events'
+            ? await _settleTapBatch(p.base, p.entries, pass, r, a && a.body)
+            // A clock refusal's re-stamp answers through a promise.
+            : await _settleEntry(p.key, p.d, pass, r, a && a.body);
+        // R5a: an outcome that is not settled (a clock re-stamp, kept) ends
+        // what this answer settles.
+        if (out !== 'settled') { stop = out; ended.set(p.base, out); } else if (!ended.has(p.base)) ended.set(p.base, out);
+    }
+}
+
+// _leftToLeaseHolder: a base this tab found another tab sending (its lease
+// claim refused): not failing and not held; the holder's wake, or the lease's
+// end, asks for it again.
+function _leftToLeaseHolder(base, pass) {
+    pass.leaseSkipped = true;
+    _leaseWaiting.add(base);
+    _askAgainWhenLeaseEnds(base);
 }
 
 // _askAgainWhenLeaseEnds: a holder that is gone (its page closed without a

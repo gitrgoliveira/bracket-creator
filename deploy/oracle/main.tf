@@ -249,6 +249,10 @@ locals {
               - ${local.app_dir}/app.env
             environment:
               - TOURNAMENT_DATA_DIR=/tournament-data
+              # Caddy has a fixed address on the compose network (below):
+              # trust its X-Forwarded-For, or every
+              # visitor counts as Caddy's one address for the rate limit.
+              - TRUSTED_PROXIES=172.30.42.2
             volumes:
               - ${local.data_dir}:/tournament-data
             expose:
@@ -264,8 +268,17 @@ locals {
               - ${local.app_dir}/Caddyfile:/etc/caddy/Caddyfile:ro
               - caddy_data:/data
               - caddy_config:/config
+            networks:
+              default:
+                ipv4_address: 172.30.42.2
             depends_on:
               - app
+
+        networks:
+          default:
+            ipam:
+              config:
+                - subnet: 172.30.42.0/24
 
         volumes:
           caddy_data:

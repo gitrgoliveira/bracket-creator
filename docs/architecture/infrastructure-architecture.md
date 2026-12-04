@@ -265,9 +265,10 @@ scoreboard freezes during a Wi-Fi outage:
 - **Same machine as the operator console (recommended).** Connect a TV or monitor to the
   operator's laptop or mini-PC with an **HDMI cable** and extend the desktop. Then open the
   court's display URL in a second browser window on that same machine. The operator console and the display board are then two tabs in the same browser on the same computer. The display takes no control of the shiai-jo, so it never stops the console from scoring. They share a private same-origin channel, so every score the operator records reaches the board **directly, on the machine, with no network hop**. If the venue Wi-Fi drops mid-match, that court's
-  scoreboard keeps updating from the operator's entries for as long as the scoring tab stays
-  open. The board shows a small amber dot while it is running on this local feed (refer to
-  [the scoreboard status dot](../user-guide/spectators/following.md#scoreboards-and-court-displays)).
+  scoreboard keeps updating from the operator's entries for as long as the
+  [court console](../user-guide/court-operators/scoring-a-match.md) that runs the shiai-jo stays
+  open on that machine, even between scores. The board shows a small amber dot while it is running on this local feed (refer to
+  [the scoreboard status dot](../user-guide/spectators/following.md#scoreboards-and-court-displays)). The board turns red within about 25 seconds if that court console closes or stops running that shiai-jo.
 - **Separate device (a smart-TV browser, or the display on its own mini-PC).** Simpler cabling. The board only ever updates over the network, so a Wi-Fi outage freezes it until the link returns (the board then shows a red dot).
 
 ```mermaid
@@ -363,7 +364,7 @@ flowchart LR
     net["Network<br/>PORT · BIND_ADDRESS"] --> app["mobile-app<br/>startup"]
     data["Data<br/>TOURNAMENT_DATA_DIR"] --> app
     auth["Auth<br/>LOCK_PASSWORD<br/>TOURNAMENT_PASSWORD_HASH"] --> app
-    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
+    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>TRUSTED_PROXIES<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
 ```
 
 Each variable has a command-line flag where the table lists one; a flag given on the command
@@ -377,6 +378,7 @@ line wins over its variable.
 | `LOCK_PASSWORD` | `--lock-password` | false | enable locked (bcrypt) auth; disables reset endpoint |
 | `TOURNAMENT_PASSWORD_HASH` | (none) | (none) | bcrypt hash for locked mode (root-owned, never in the image) |
 | `SSE_MAX_CLIENTS` | (none) | 5000 | SSE subscriber cap |
+| `TRUSTED_PROXIES` | (none) | (none: no proxy trusted) | IP addresses and CIDR ranges of the proxies allowed to name a visitor's address (`X-Forwarded-For`, `X-Real-IP`) for the per-address rate limit; the Compose files set it to Caddy's fixed address on their network, `172.30.42.2` |
 | `ENABLE_TOURNAMENT_SCHEDULE` | (none) | off | feature flag for the schedule UI |
 
 Generate the bcrypt hash with `bracket-creator hash-password`. In cloud deployments the secrets

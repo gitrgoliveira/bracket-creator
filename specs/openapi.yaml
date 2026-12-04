@@ -1806,6 +1806,138 @@ paths:
 
   # ── Announcements ──────────────────────────────────────────────────────────
 
+  /api/write-sequence:
+    post:
+      tags: [matches]
+      summary: Send a court console's waiting writes in one request
+      description: |
+        Organiser only. The court console's outbox sends the results it has
+        already left waiting (starts, taps, finishes, decisions of up to four
+        matches of one shiaijo) as one request on a slow link. Each part names
+        a door and is replayed in-process, in order, through that door exactly
+        as the same request sent alone would be, so every check, history line
+        and broadcast is the door's own.
+
+        The sequence stops at the first part that is refused (a non-2xx
+        answer, or a refusal with `applied: false` for the clock): that part
+        is answered and the later ones are not run. A part the rate limiter
+        refuses (429) is not run and is not in `answers`. A sequence that is
+        sent again is answered part by part as recorded by the doors' own
+        rules. The request must carry 1 to 64 parts and is checked as a whole
+        before any part runs.
+      security:
+        - TournamentPassword: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [parts]
+              properties:
+                parts:
+                  type: array
+                  minItems: 1
+                  maxItems: 64
+                  items:
+                    type: object
+                    required: [door, competitionId, matchId, body]
+                    properties:
+                      door:
+                        type: string
+                        enum: [score, events, decision]
+                        description: >
+                          The door the part goes to: `score` is
+                          `PUT .../matches/{matchId}/score`, `events` is
+                          `POST .../matches/{matchId}/score-events`, `decision`
+                          is `POST .../matches/{matchId}/decision`.
+                      competitionId:
+                        type: string
+                      matchId:
+                        type: string
+                      body:
+                        type: object
+                        description: The body that door takes.
+      responses:
+        '200':
+          description: >
+            The answers of the parts that ran, in order. Fewer answers than
+            parts means the sequence stopped: at the last answer when that
+            part was refused (a non-2xx, or a refusal for the clock), or
+            after it when the rate limiter refused the next part, which is
+            not run and not in `answers`, and `rateLimited` is then true.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [answers]
+                properties:
+                  rateLimited:
+                    type: boolean
+                    description: >
+                      Present and true only when the rate limiter refused a
+                      part (429). The parts left out wait and are sent again
+                      later. Without it, fewer answers than parts means the
+                      sequence stopped on a refusal in its last answer.
+                  answers:
+                    type: array
+                    items:
+                      type: object
+                      required: [status, body]
+                      properties:
+                        status:
+                          type: integer
+                          description: The HTTP status the door gave that part.
+                        body:
+                          description: The body the door gave, as it gave it.
+        '400':
+          description: >
+            Malformed sequence (no parts, more than 64, or a part with an
+            unknown door or a bad shape). Nothing ran. `part` is the index of
+            the offending part when one is at fault.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [error]
+                properties:
+                  error:
+                    type: string
+                  part:
+                    type: integer
+        '401':
+          description: >
+            Missing or invalid X-Tournament-Password. The door is for the
+            organiser only, so a self-run tournament's public page, which sends
+            no password, is refused too.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: >
+            The tournament has no password set, so no request is authorised.
+            Nothing ran.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Request body too large.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: >
+            The rate limiter refused the request itself, before any part ran.
+            A part the limiter refuses later is not this answer: it is left
+            out of a 200's `answers` and `rateLimited` is true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/tournament/announcement:
     get:
       tags: [tournament]

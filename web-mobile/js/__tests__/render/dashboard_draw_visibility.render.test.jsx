@@ -181,21 +181,24 @@ describe('Dashboard card: Start on a hidden draft asks first (FR9)', () => {
 
   it('a published draft starts at once, in the same tap, with no question', async () => {
     const { container, onStart } = await mountCard({ c: makeComp() });
-    fireEvent.click(startButton(container));
+    // In act: the card shows Starting… while the start is out (bc-ofln).
+    await act(async () => { fireEvent.click(startButton(container)); });
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(confirmDialog).not.toHaveBeenCalled();
   });
 
   it('a self-run draft starts at once: its draw is already public', async () => {
     const { container, onStart } = await mountCard({ c: makeComp({ drawHidden: true }), tournament: SELF_RUN });
-    fireEvent.click(startButton(container));
+    // In act: the card shows Starting… while the start is out (bc-ofln).
+    await act(async () => { fireEvent.click(startButton(container)); });
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(confirmDialog).not.toHaveBeenCalled();
   });
 
   it('a setup competition starts at once: it has no draw to hide yet', async () => {
     const { container, onStart } = await mountCard({ c: makeComp({ status: 'setup' }) });
-    fireEvent.click(startButton(container));
+    // In act: the card shows Starting… while the start is out (bc-ofln).
+    await act(async () => { fireEvent.click(startButton(container)); });
     expect(onStart).toHaveBeenCalledTimes(1);
     expect(confirmDialog).not.toHaveBeenCalled();
   });

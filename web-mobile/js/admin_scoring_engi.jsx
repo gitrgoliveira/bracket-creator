@@ -33,7 +33,7 @@ import { useChangedGroups, useKeptInHistoryNote, KeptInHistoryNote } from './adm
 // bc-evts stage 4: a running match is scored by flag events (the outbox's
 // recordTap); MAX_FLAGS is the fold's cap, domain.MaxEngiFlags in Go.
 import { makeEvent, FLAG_ADD, FLAG_REMOVE, MAX_FLAGS } from './score_events.jsx';
-import { publishBoardOverlay } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 import { MatchHistoryDisclosure } from './match_history_view.jsx';
 import { GROUP_FLAGS } from './match_groups.jsx';
 import { useEscapeToClose } from './ui.jsx';
@@ -114,6 +114,29 @@ function deriveWinner(flagsA, flagsB) {
   if (flagsA > flagsB) return "a";
   if (flagsB > flagsA) return "b";
   return null;
+}
+
+// engiBoardOf: the board a display of the court is handed, from a tapBoardOf
+// result: the counts said even at 0 (the server leaves a 0 out, so a flag taken
+// back must clear on the display), and `unsent` while any tap the board shows
+// is still waiting for the server (bc-dfol).
+function engiBoardOf(board) {
+  return {
+    match: { ...board.match, flagsA: board.match.flagsA || 0, flagsB: board.match.flagsB || 0 },
+    unsent: board.moving.length > 0,
+  };
+}
+
+// engiBoardFor: the engi editor's ONE board builder (bc-dfol, decision
+// ship-disp-1 D2 (c)), used by its overlay effect and by the board the court
+// bridge keeps past the editor (keepBoardOverlay), so the two can never
+// differ. Null once a write leaving running or this court is queued (a finish,
+// a decision, a send back or a court move): the board is no longer the match,
+// and its running copy would show it running again on the display (stage 3
+// review 11, Y1; bc-dfol).
+export function engiBoardFor(m) {
+  if (runningExitQueued(m)) return null;
+  return engiBoardOf(tapBoardOf(m, ENGI_FOLD));
 }
 
 // EngiScoreEditorModal: full engi flag-counter editor.
@@ -273,19 +296,20 @@ export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, o
   // shows exactly this board, pending taps included (operator S1 a): it is
   // published on every tap and every outcome, each of which moves the board.
   // The counts are said even at 0 (the server leaves a 0 out), so a flag taken
-  // back clears on the display.
-  const overlaySig = tapMode ? JSON.stringify([flagsA, flagsB, tapBoard.match.scoreVersion]) : "";
-  const overlayRef = useLatestRef({ m, tapBoard, flagsA, flagsB });
+  // back clears on the display. While it carries unsent taps it is marked so
+  // (the display keeps it over a server copy no newer) and kept by the bridge
+  // past this editor, which rebuilds it from the outbox until the server has
+  // answered every tap (bc-dfol, D2 (c)).
+  const overlaySig = tapMode ? JSON.stringify([flagsA, flagsB, tapBoard.match.scoreVersion, engiBoardOf(tapBoard).unsent]) : "";
+  const overlayRef = useLatestRef(m);
   useEffect(() => {
     if (!overlaySig) return;
-    const { m, tapBoard, flagsA, flagsB } = overlayRef.current;
-    const board = tapBoard.match;
-    // Once a finished result of the match is queued the board is no longer
-    // the match: its running copy would show a finish as running again on the
-    // display (stage 3 review 11, Y1).
-    const api = window.API || {};
-    if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(m.compId, m.id)) return;
-    publishBoardOverlay({ ...board, flagsA, flagsB });
+    const m = overlayRef.current;
+    const built = engiBoardFor(m);
+    if (!built) return;
+    publishBoardOverlay(built.match, { unsent: built.unsent });
+    if (built.unsent) keepBoardOverlay(m.compId, m.id, () => engiBoardFor(m));
+    else dropKeptBoardOverlay(m.compId, m.id);
   }, [overlaySig, overlayRef]);
 
   // Every way out that is not a write, Close and Prev/Next alike (operator

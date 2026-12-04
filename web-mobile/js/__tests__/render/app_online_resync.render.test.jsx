@@ -98,12 +98,12 @@ describe('reloading after the event stream was lost', () => {
     expect(window.API.reconnectEvents, 'the reopen itself asks for no second reconnect').not.toHaveBeenCalled();
   });
 
-  it('coming back online reopens the stream, and the reopen reloads', async () => {
+  it('coming back online counts as lost, so the reopen reloads (the stream module owns the reopen)', async () => {
     const name = serverChanges();
     // The stream outlived the outage, so it never reported a loss.
     await act(async () => { window.dispatchEvent(new Event('online')); });
     await settle();
-    expect(window.API.reconnectEvents).toHaveBeenCalledTimes(1);
+    expect(window.API.reconnectEvents, 'api_client_events.jsx reopens on online, not the page').not.toHaveBeenCalled();
     expect(shown()).not.toBe(name);
 
     await status('open');

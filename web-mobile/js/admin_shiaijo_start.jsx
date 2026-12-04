@@ -248,6 +248,17 @@ export function useCourtStart({
     // does pin it).
     // `pick` is the pickingRef entry pickMatch made for THIS start, if it is one:
     // that pick is the start itself, not a start in flight against it.
+    // courtFollows: the queue key a start of this court follows when its caller
+    // names none (bc-sord): this tab's newest queued write that moves one of
+    // the court's matches along, asked of the outbox's one owner
+    // (API.lastCourtStatusMoveKey), over the court's matches as the latest
+    // render has them; '' when nothing is queued.
+    const courtFollows = () => {
+        const api = typeof window !== 'undefined' ? window.API : null;
+        if (!api || typeof api.lastCourtStatusMoveKey !== 'function') return '';
+        const latest = latestRef.current;
+        return api.lastCourtStatusMoveKey((latest && latest.courtMatchesRaw) || courtMatchesRaw, court) || '';
+    };
     const startMatch = async (m, { pick = null, after = null } = {}) => {
         // The automatic start after a finish or decision follows a write this
         // tab may no longer make: quiet, since that write's refusal is shown.
@@ -298,8 +309,16 @@ export function useCourtStart({
             // Starting makes the match running; until a refetch shows it so,
             // the start pin below makes it the court's live bout (liveHere).
             // A pick's start follows its send back of the running bout (`after`,
-            // request-only: never sent, deferAndStart).
-            const res = await onEditScore(m.compId, m.id, after ? { ...startPatch(), after } : startPatch(), m, { onRefusal });
+            // request-only: never sent, deferAndStart), the automatic start the
+            // finish or decision it follows. Every other start follows this
+            // tab's newest queued write that moves a match of the court along
+            // (bc-sord: a start, a finish, a decision, a send back, a court
+            // move), so the court's writes reach the server in the order they
+            // were made: a plain Start match sent ahead of the court's queued
+            // finish was refused court_busy, and that finish then lost its
+            // match's later writes with it.
+            const follows = after || courtFollows();
+            const res = await onEditScore(m.compId, m.id, follows ? { ...startPatch(), after: follows } : startPatch(), m, { onRefusal });
             // A clock_skew answer, or a superseded one that held the result
             // group, means the server stored NOTHING of the start and, unlike a
             // queued start, nothing will land later, so returning true here would
@@ -606,7 +625,7 @@ export function useCourtStart({
     // End the correction of the match keyed `key` only if it is still the one
     // open: a write's answer may arrive after another correction was opened.
     const endCorrectionOf = (key) => { setCorrectingKey((k) => (k === key ? null : k)); };
-    React.useLayoutEffect(() => { latestRef.current = { pickMatch, correctMatch, allMatches, liveHere }; });
+    React.useLayoutEffect(() => { latestRef.current = { pickMatch, correctMatch, allMatches, liveHere, courtMatchesRaw }; });
 
     return {
         pickingRef, refusalNotice, startNoticeFor, startMatch, tapStart, correctMatch, stopCorrecting,

@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createRefetchGate, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS } from '../refetch_gate.jsx';
+import { createRefetchGate, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS, FETCH_DEADLINE_MARGIN_MS } from '../refetch_gate.jsx';
+import { noteRequestAnswered, requestDeadlineMs } from '../request_deadline.jsx';
 import { noteReadSeq, readSeqOf, EVENT_SEQ_HEADER } from '../read_seq.jsx';
 import { API } from '../api_client.jsx';
 
@@ -29,7 +30,7 @@ function harness({ maxDelayMs = 500, random = () => 0, result = () => undefined 
   const taken = [];
   const errors = [];
   const gate = createRefetchGate({
-    schedule: (run, delay) => (delay === FETCH_DEADLINE_MS ? deadlines : timers).push({ run, delay }),
+    schedule: (run, delay) => (delay >= FETCH_DEADLINE_MS ? deadlines : timers).push({ run, delay }),
     fetch: () => new Promise((resolveFetch, rejectFetch) => sent.push({ resolve: resolveFetch, reject: rejectFetch })),
     take: () => (value) => { taken.push(value); return result(value); },
     maxDelayMs,
@@ -721,6 +722,27 @@ describe('createRefetchGate', () => {
     h.fireDeadlines(); // the answered fetch's deadline does nothing
     expect(h.errors).toHaveLength(1);
     expect(h.timers).toHaveLength(0);
+  });
+
+  // bc-ofln: at 15 s one-way latency with jitter and loss a court feed read
+  // took 30 to 60 s, so the fixed 30 s deadline abandoned every refetch and
+  // the console kept a knockout match whose sides the server had resolved as
+  // a pool placeholder. The gate waits as long as the request itself may.
+  it('waits as long as the learned request deadline, and applies an answer slower than 30 s', async () => {
+    for (let i = 0; i < 6; i += 1) noteRequestAnswered(45000);
+    const learned = requestDeadlineMs();
+    expect(learned, 'the page learned a deadline past the floor').toBeGreaterThan(FETCH_DEADLINE_MS);
+    const h = harness();
+    h.gate.event(1);
+    h.fireTimers();
+    expect(h.deadlines).toHaveLength(1);
+    expect(h.deadlines[0].delay).toBe(learned + FETCH_DEADLINE_MARGIN_MS);
+    const slow = answerAt(1); // lands after 30 s but before the gate's deadline
+    await h.answer(slow);
+    expect(h.taken).toEqual([slow]);
+    expect(h.gate.appliedSeq()).toBe(1);
+    h.fireDeadlines();
+    expect(h.errors).toHaveLength(0);
   });
 
   it('after a deadline whose retry also hangs, the next event sends a fetch', async () => {

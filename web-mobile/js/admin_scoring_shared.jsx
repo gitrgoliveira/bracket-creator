@@ -775,9 +775,12 @@ function submitDecisionRequest(compId, matchId, kind, decisionPayload, enchoPeri
   // bc-sseq FR8: the match's shiaijo, so a decision made from the court
   // console that runs it carries the console's court control (recordDecision).
   const court = typeof opts.court === 'string' && opts.court ? { court: opts.court } : {};
+  // bc-cdrn: the competition's team match type, so a kachinuki encounter's
+  // decision never goes in a court chain (recordDecision).
+  const tmt = opts.teamMatchType ? { teamMatchType: opts.teamMatchType } : {};
   return attemptScoreWrite({
     recordScore: (cId, mId, result, pwd, _match, o) => window.API.recordDecision(
-      cId, mId, result, pwd, { ...o, ...(seen > 0 ? { seen } : {}), ...court },
+      cId, mId, result, pwd, { ...o, ...(seen > 0 ? { seen } : {}), ...court, ...tmt },
     ),
     confirmDialog: window.confirmDialog,
     compId, matchId, result: body, password: resolveDecisionPassword(password),
@@ -883,7 +886,7 @@ function makeSubmitDecision({
     try {
       const updated = await submitDecisionRequest(
         match.compId, match.id, kind, { decisionBy, decisionReason }, encho, password,
-        { ...seenSideIds(match), seenModifiedAt: match.modifiedAt || 0, seenScoreVersion: (seenScoreVersion !== undefined ? seenScoreVersion : match.scoreVersion) || 0, court: match.court },
+        { ...seenSideIds(match), seenModifiedAt: match.modifiedAt || 0, seenScoreVersion: (seenScoreVersion !== undefined ? seenScoreVersion : match.scoreVersion) || 0, court: match.court, teamMatchType: match.teamMatchType },
       );
       if (!mountedRef.current) {
         // The host read the decision from the outbox as it was queued, and

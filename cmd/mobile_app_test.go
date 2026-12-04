@@ -104,6 +104,29 @@ func TestMobileAppOptions_LockPasswordRejectsBadHash(t *testing.T) {
 	assert.Contains(t, err.Error(), "valid bcrypt hash")
 }
 
+// An invalid TRUSTED_PROXIES entry stops startup with an error naming the
+// entry, before the data folder is touched, rather than leaving the proxy
+// untrusted (or every peer trusted) without a word.
+func TestMobileAppOptions_InvalidTrustedProxiesStopsStartup(t *testing.T) {
+	for _, tt := range []struct {
+		name, value, bad string
+	}{
+		{"not an address", "caddy", "caddy"},
+		{"bad CIDR among good ones", "10.0.0.1, 172.30.0.0/33", "172.30.0.0/33"},
+		{"hostname with port", "10.0.0.1:8080", "10.0.0.1:8080"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("TRUSTED_PROXIES", tt.value)
+			dir := t.TempDir()
+			o := &mobileAppOptions{folder: dir, bindAddress: "127.0.0.1", port: 0}
+			err := o.run(nil, nil)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "TRUSTED_PROXIES")
+			assert.Contains(t, err.Error(), `"`+tt.bad+`"`)
+		})
+	}
+}
+
 // TestMobileAppOptions_RunReachesServer exercises the server-startup code
 // path (lines after store/verifier creation) by using a valid store and an
 // invalid port that causes ListenAndServe to return immediately with an error.

@@ -177,6 +177,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"POST /api/competitions/:id/league-tiebreak":                         leakOrganiser,
 	"POST /api/competitions/:id/matches/:mid/daihyosen":                  leakOrganiser,
 	"POST /api/competitions/:id/matches/:mid/decision":                   leakOrganiser,
+	"POST /api/write-sequence":                                           leakOrganiser,
 	"POST /api/competitions/:id/matches/:mid/reopen":                     leakOrganiser,
 	"POST /api/competitions/:id/matches/:mid/requeue-blocker-and-reopen": leakOrganiser,
 	"POST /api/competitions/:id/matches/:mid/revert-to-queue":            leakOrganiser,

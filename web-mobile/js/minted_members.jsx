@@ -31,7 +31,7 @@
 //
 // An id is taken off a write only once the member provably does not exist: a
 // refusal on its merits, an add that never went out, or a read made once no
-// tab has the add out (and FETCH_TIMEOUT_MS after a request given up on, since
+// tab has the add out (and a request deadline after a request given up on, since
 // such an add may still commit) whose list lacks the id. Storage that refuses
 // is never a stall: this tab keeps what it learned in memory and a write
 // nobody can judge goes as it was made, for the server to judge.
@@ -141,10 +141,12 @@ function parseRecords(raw) {
 /**
  * @param {{
  *   storage: {get: (k: string) => (string|null), set: (k: string, v: string) => void, remove: (k: string) => void},
- *   now?: () => number, timeoutMs: number, tab: string,
- * }} opts storage may throw on any call; `tab` names this page.
+ *   now?: () => number, timeoutMs: number | (() => number), tab: string,
+ * }} opts storage may throw on any call; `tab` names this page; `timeoutMs` is
+ * a request's deadline, or a function answering it (the learned one, bc-slwl).
  */
 export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs, tab }) {
+    const deadline = typeof timeoutMs === 'function' ? timeoutMs : () => timeoutMs;
     // The records as last read or made here: the fallback when storage
     // cannot be read. A change storage refused is kept in `unsaved` and laid
     // over what storage holds, so what this tab learned is never lost to it.
@@ -203,8 +205,11 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
     const kept = (r) => ({ c: r.c, t: r.t, s: 'kept', at: now() });
     const unknown = (r, readAfter) => ({ c: r.c, t: r.t, s: 'unknown', at: now(), w: 1, ra: Math.max(Number(r.ra) || 0, readAfter) });
 
-    // A request this record says is out is over by its deadline, whoever sent it.
-    const outEndsAt = (r) => (Number(r.sa) || 0) + timeoutMs + OUT_SLACK_MS;
+    // A request this record says is out is over by the deadline it was sent
+    // with (`sd`), whoever sent it: this tab's learned deadline can be shorter
+    // than the sender's, and ending the request early read the add as lost.
+    const sentDeadline = (r) => Number(r.sd) || deadline();
+    const outEndsAt = (r) => (Number(r.sa) || 0) + sentDeadline(r) + OUT_SLACK_MS;
 
     // judge: what is known of `id` (its record `r`) at `t`, one reading for
     // the gate and for a read's answer:
@@ -230,12 +235,12 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
         if (r.rf) {
             const failed = Number(r.rn) || 1;
             if (failed > MINTED_REREAD_TRIES) return { kind: 'go' };
-            const at = Number(r.rf) + Math.min(timeoutMs * 2 ** (failed - 1), MINTED_REREAD_MAX_MS);
+            const at = Number(r.rf) + Math.min(deadline() * 2 ** (failed - 1), MINTED_REREAD_MAX_MS);
             return t >= at ? { kind: 'reread' } : { kind: 'go', until: at };
         }
         // An out nobody answered ended at its deadline; the add may commit up
         // to a deadline after that.
-        const readAfter = Math.max(Number(r.ra) || 0, r.s === 'out' ? outEndsAt(r) + timeoutMs : 0);
+        const readAfter = Math.max(Number(r.ra) || 0, r.s === 'out' ? outEndsAt(r) + sentDeadline(r) : 0);
         if (t < readAfter) return { kind: 'wait', until: readAfter };
         return { kind: 'read' };
     }
@@ -267,7 +272,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
         // no record (storage refused it then) gets one now.
         sent(d) {
             change(mintedAddId(d), (r) => (r && r.s === 'dropped'
-                ? undefined : { ...(r || fresh(d)), s: 'out', at: now(), sa: now(), tab, w: 1 }));
+                ? undefined : { ...(r || fresh(d)), s: 'out', at: now(), sa: now(), sd: deadline(), tab, w: 1 }));
         },
 
         // answered: what came of the add's request. `outcome` is 'kept' (a
@@ -292,7 +297,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
                 }
                 if (r.s === 'dropped') return undefined;
                 if (outcome === 'refused') { result = 'dropped'; return dropped(r); }
-                const grace = outcome === 'timeout' ? now() + timeoutMs : now();
+                const grace = outcome === 'timeout' ? now() + deadline() : now();
                 if (outcome === 'held' || !stillQueued) return unknown(r, grace);
                 return { c: r.c, t: r.t, s: 'queued', at: now(), w: 1, ...(outcome === 'timeout' || r.ra ? { ra: Math.max(Number(r.ra) || 0, grace) } : {}) };
             });
@@ -312,7 +317,7 @@ export function createMintedMembers({ storage, now = () => Date.now(), timeoutMs
                 if (r.s === 'dropped' || r.s === 'unknown' || r.s === 'kept') return undefined;
                 if (r.s === 'out' && r.tab !== tab && now() < outEndsAt(r)) return undefined;
                 if (!r.w) { result = 'dropped'; return dropped(r); }
-                return unknown(r, r.s === 'out' ? outEndsAt(r) + timeoutMs : now());
+                return unknown(r, r.s === 'out' ? outEndsAt(r) + sentDeadline(r) : now());
             });
             return result;
         },

@@ -14,6 +14,7 @@ const CLIENT = new URL('../api_client.jsx', import.meta.url).pathname;
 const FLUSH = new URL('../api_client_flush.jsx', import.meta.url).pathname;
 const STORE = new URL('../api_client_store.jsx', import.meta.url).pathname;
 const URL_LINEUP = '/api/competitions/c1/teams/t1/match-lineups/m1';
+const COURT_A_HELD = { court: 'A', holderKey: 'aaaa', device: 'ipad', youHold: true, youWereDisplaced: false, sameDevice: true, since: 1, lastActiveAt: 2 };
 async function flushMicrotasks() { for (let i = 0; i < 40; i++) await Promise.resolve(); }
 async function tick(ms = 0) { await vi.advanceTimersByTimeAsync(ms); await flushMicrotasks(); }
 const answer = (status, body) => ({
@@ -330,9 +331,15 @@ describe.each([['the timed note', false], ['Web Locks', true]])('two tabs of one
             removeItem: (k) => { const o = k in store ? store[k] : null; delete store[k]; deliver(k, o, null); },
             clear: () => { store = {}; },
         };
-        global.fetch = vi.fn((url) => {
+        global.fetch = vi.fn((url, init = {}) => {
             if (String(url).includes('/api/time')) return Promise.reject(new TypeError('clock'));
-            calls.push({ url: String(url), tab: callerTab() });
+            // The court console's control (bc-cdrn's court chain): this tablet runs court A.
+            if (String(url).includes('/api/courts/')) return Promise.resolve(answer(200, COURT_A_HELD));
+            calls.push({ url: String(url), tab: callerTab(), body: init.body });
+            if (String(url) === '/api/write-sequence' && mode === 'online') {
+                const parts = JSON.parse(init.body).parts;
+                return Promise.resolve(answer(200, { answers: parts.map((p) => ({ status: 200, body: { id: p.matchId, status: p.body.status } })) }));
+            }
             if (mode === 'offline') { mode = 'online'; return Promise.reject(new TypeError('offline')); }
             if (mode === 'fail-m2' && String(url).includes('/match-lineups/m2')) return Promise.resolve(answer(500, { error: 'boom' }));
             if (mode === 'fail-m2') return Promise.resolve(answer(200, { applied: true }));
@@ -445,6 +452,45 @@ describe.each([['the timed note', false], ['Web Locks', true]])('two tabs of one
         expect(sentTo('m1'), 'the finish is sent once').toHaveLength(1);
         expect(sentTo('m2'), 'the start that follows it is sent once').toHaveLength(1);
         expect(A.unsentWrites().total).toBe(0);
+    });
+
+    it('AC5c.1 a court\'s waiting chain over three matches goes as one request, from one tab, each base released with its own outcome', async () => {
+        const A = await openTab('a');
+        const B = await openTab('b');
+        const flushA = await import(/* @vite-ignore */ `${FLUSH}?tab=a`);
+        const cc = await import('../court_control.jsx');
+        const off = cc.mountCourtControl('A', () => 'pw');
+        await tick(0);
+        const m = (id, status) => ({ id, compId: 'c1', status, court: 'A', phase: 'pool', modifiedAt: 0 });
+        const released = [];
+        const release = flushA._baseLease.release;
+        flushA._baseLease.release = (base, wake) => { released.push([base, wake]); return release(base, wake); };
+        // The first start is out (held) while the court goes on: what follows waits.
+        (await A.recordScore('c1', 'm1', { status: 'running', startOnly: true, changed: ['result'] }, 'pw', m('m1', 'scheduled'))).settled.catch(() => {});
+        await tick(0);
+        let prev = await A.recordScore('c1', 'm1', { status: 'completed', ipponsA: ['M'], ipponsB: [], winner: 'a' }, 'pw', m('m1', 'running'));
+        prev.settled.catch(() => {});
+        for (const id of ['m2', 'm3']) {
+            (await A.recordScore('c1', id, { status: 'running', startOnly: true, changed: ['result'], after: prev.key }, 'pw', m(id, 'scheduled'))).settled.catch(() => {});
+            prev = await A.recordScore('c1', id, { status: 'completed', ipponsA: ['M'], ipponsB: [], winner: 'a' }, 'pw', m(id, 'running'));
+            prev.settled.catch(() => {});
+        }
+        await tick(500); // tab B took them up and was turned away or left them waiting
+        mode = 'online';
+        released.length = 0;
+        for (const r of held.splice(0)) r();
+        await tick(100);
+        await tick(10_000);
+        const chained = calls.filter((c) => c.url === '/api/write-sequence');
+        expect(chained.map((c) => c.tab), 'one request, from one tab').toEqual(['a']);
+        expect(JSON.parse(chained[0].body).parts.map((p) => `${p.matchId}:${p.body.status}`))
+            .toEqual(['m1:completed', 'm2:completed', 'm3:completed']); // a start and finish with nothing between are one entry
+        expect(calls.filter((c) => c.url.endsWith('/score')).map((c) => c.tab), 'only the first start went alone').toEqual(['a']);
+        expect(A.unsentWrites().total + B.unsentWrites().total).toBe(0);
+        // Each base of the chain is released with its own outcome: all sent.
+        expect(released.filter(([b]) => b !== 'c1:m1').sort()).toEqual([['c1:m2', true], ['c1:m3', true]]);
+        flushA._baseLease.release = release;
+        off();
     });
 
     it('a tab opened while a write is out sends nothing of it, on load or after', async () => {

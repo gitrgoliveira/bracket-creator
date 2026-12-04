@@ -4,6 +4,7 @@
 // read carries; patch.jsx applies pushed patches and does not know it.
 
 import { readSeqOf } from './read_seq.jsx';
+import { requestDeadlineMs } from './request_deadline.jsx';
 
 // HELD_PUSH_WAIT_MS: no refetch the gate schedules is sent sooner than this
 // after the event that asked for it. The server holds a running match's push
@@ -17,10 +18,26 @@ import { readSeqOf } from './read_seq.jsx';
 const HELD_PUSH_WAIT_MS = 300;
 
 // FETCH_DEADLINE_MS: a gate fetch with no answer after this is abandoned as
-// failed, so a fetch that never settles cannot freeze the gate. 30 s is
-// longer than a slow tablet on a bad link takes to answer, and short enough
-// that a later event recovers.
+// failed, so a fetch that never settles cannot freeze the gate. It is the
+// floor: on a link slower than that the gate waits as long as the request
+// itself may (gateDeadlineMs).
 const FETCH_DEADLINE_MS = 30000;
+
+// FETCH_DEADLINE_MARGIN_MS: how much longer than the request's own deadline
+// the gate waits, so the request ends (answered or timed out) before the
+// gate gives up on it.
+const FETCH_DEADLINE_MARGIN_MS = 5000;
+
+// gateDeadlineMs: how long the gate waits for a fetch it sent now. Never
+// shorter than the deadline the page learned for a request
+// (request_deadline.jsx, bc-slwl): with a fixed 30 s, a link whose round trip
+// took longer abandoned every refetch and ignored its answer, so a court
+// console showed only pushes and kept a knockout match whose sides the
+// server had resolved as a pool placeholder, hidden from the queue (bc-ofln,
+// 15 s one-way latency with jitter and loss).
+function gateDeadlineMs() {
+    return Math.max(FETCH_DEADLINE_MS, requestDeadlineMs() + FETCH_DEADLINE_MARGIN_MS);
+}
 
 // createRefetchGate (bc-sseq FR4) is the ONE owner of "does this event need
 // a refetch". A host makes one per thing it fetches again (a competition's
@@ -59,7 +76,7 @@ const FETCH_DEADLINE_MS = 30000;
 //     is never covered), or, once only, when its seq is below an event seen
 //     before it was sent (it joined a build the server elected earlier).
 //   - failed: a fetch that rejects, an apply that throws, or a fetch with no
-//     answer after FETCH_DEADLINE_MS (abandoned: its late answer is ignored)
+//     answer after gateDeadlineMs() (abandoned: its late answer is ignored)
 //     is asked for again once, as forced as the one that failed; an event
 //     seen while it was out still gets its refetch. A second failure waits
 //     for the next event or now(): an offline device must not poll.
@@ -190,11 +207,12 @@ function createRefetchGate({ schedule, fetch, take, maxDelayMs = HELD_PUSH_WAIT_
         } catch (err) {
             sent = Promise.reject(err);
         }
+        const deadline = gateDeadlineMs();
         schedule(() => {
             if (!out(f.id)) return;
-            report(new Error(`refetch did not answer in time (${FETCH_DEADLINE_MS} ms)`));
+            report(new Error(`refetch did not answer in time (${deadline} ms)`));
             settle(f, 0, false);
-        }, FETCH_DEADLINE_MS);
+        }, deadline);
         sent.then((value) => {
             if (!out(f.id)) return;
             const seq = readSeqOf(value);
@@ -267,4 +285,4 @@ function createRefetchGate({ schedule, fetch, take, maxDelayMs = HELD_PUSH_WAIT_
     };
 }
 
-export { createRefetchGate, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS };
+export { createRefetchGate, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS, FETCH_DEADLINE_MARGIN_MS };

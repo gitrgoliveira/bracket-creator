@@ -108,18 +108,50 @@ function holderNow(view, c) {
 /**
  * The confirm's statement for a take (never a second question: the title
  * asks it): who runs the shiaijo, when it was last active, the match the
- * console's own feed shows running there, and what the take does to it.
+ * console's own feed shows running there, and what the take does to that
+ * holder; with `impact` (takeImpact), what taking does to the court's results.
  */
-function takeStatement(view, active, running) {
+function takeStatement(view, active, running, c) {
     const when = active ? ` (${active})` : '';
     const has = running ? ` and has ${running} running` : '';
     if (view.sameDevice) {
-        return `${cap(holderPhrase(view))} runs it${when}${has}. That tab becomes view only; results queued on this device still count.`;
+        return {
+            statement: `${cap(holderPhrase(view))} runs it${when}${has}. That tab becomes view only; results queued on this device still count.`,
+            impact: takeImpact(view, c),
+        };
     }
     if (view.releasedAt > 0 && !view.youWereDisplaced) {
-        return `${cap(holderPhrase(view))} closed it just now and may come back. Taking it now makes that device view only; results it already saved are kept.`;
+        return {
+            statement: `${cap(holderPhrase(view))} closed it just now and may come back. Taking it now makes that device view only; results it already saved are kept.`,
+            impact: takeImpact(view, c),
+        };
     }
-    return `${cap(holderPhrase(view))} runs it${when}${has}. That device becomes view only; results it already saved are kept.`;
+    return {
+        statement: `${cap(holderPhrase(view))} runs it${when}${has}. That device becomes view only; results it already saved are kept.`,
+        impact: takeImpact(view, c),
+    };
+}
+
+/**
+ * What a take does, the confirm's line under its statement (the operator's
+ * request: "Taking control from someone should have a warning on the
+ * impact"). Worded from the server's rules (court_control.go):
+ *   - from another tab of this tablet the court's standing stays where it was
+ *     (Claim keeps standingFrom), so everything this tablet entered, that
+ *     tab's queued results included, still counts as the court's;
+ *   - from another tablet the standing starts at the tap (standingFrom moves
+ *     to takenAt) and that tablet goes on displacedDevices, so whatever it
+ *     sends after the take is an ordinary device's write (WriteStanding,
+ *     judged on arrival), which a court result displaces (score_replay.go
+ *     courtDisplaced), kept in the match's history, never deleted.
+ */
+function takeImpact(view, c) {
+    if (view.sameDevice) {
+        return `This tab runs shiaijo ${c} from the moment you tap. Everything entered on this device still counts as the court's.`;
+    }
+    const dev = devicePhrase(view.holderDevice);
+    const other = dev ? `the ${dev.replace(/^an? /, '')}` : 'the other device';
+    return `This device runs shiaijo ${c} from the moment you tap. Results and points ${other} sends after that no longer count as the court's: a result recorded here replaces them. Nothing is deleted; the match's history keeps them.`;
 }
 
 /**
@@ -154,11 +186,15 @@ export function courtControlBar(view, court, { now = serverNowMs(), checked = tr
         return bar('error', 'alert-circle', 'Sign in again', `Your sign-in no longer works for shiaijo ${c}.`);
     }
     if (state === 'holds') {
-        return bar('holds', 'circle-check', 'In control', `This device runs shiaijo ${c}.`);
+        // A take the server has not answered in time is taken as made (court_control.jsx
+        // _assumeTaken): say so, since another device may still show itself in control.
+        return bar('holds', 'circle-check', 'In control', `This device runs shiaijo ${c}.`, view.takePending ? {
+            more: 'The connection is slow, so the server has not confirmed it yet; this console keeps asking.',
+        } : {});
     }
     if (state === 'other') {
         const active = lastActivePhrase(view.holderLastActiveAt, now);
-        const ask = takeStatement(view, active, running);
+        const ask = takeStatement(view, active, running, c);
         if (view.sameDevice) {
             return offline(bar('view', 'eye', 'View only', `Another tab on this device runs shiaijo ${c}.`, {
                 more: `${active ? `${cap(active)}. ` : ''}Results queued on this device still count.`,
@@ -403,7 +439,7 @@ export function ShiaijoControlBar({ court, control, showToast, running = '', run
     const isOnline = useOnline();
     const { linkUp } = useLinkStatus();
     const own = courtControlBar(view, court, { checked, online: isOnline, running, linkUp });
-    const [asking, setAsking] = useState(null); // the statement, while the confirm is open
+    const [asking, setAsking] = useState(null); // { statement, impact }, while the confirm is open
     const [taking, setTaking] = useState(false);
     const [lost, setLost] = useState(null); // courtControlLoss's, while the account shows
     const heldRef = useRef({ court, held: false, seq: view.answerSeq || 0 });
@@ -525,10 +561,12 @@ export function ShiaijoControlBar({ court, control, showToast, running = '', run
                 <div className="modal-backdrop" ref={openedRef} onClickCapture={onClickCapture}
                     onClick={() => !taking && setAsking(null)}>
                     <div className="shiaijo-move-confirm" role="dialog" aria-modal="true" ref={boxRef}
-                        aria-labelledby="shiaijo-take-title" aria-describedby="shiaijo-take-body"
+                        aria-labelledby="shiaijo-take-title" aria-describedby="shiaijo-take-body shiaijo-take-impact"
                         data-testid="take-control-ask" onClick={(e) => e.stopPropagation()}>
                         <h3 id="shiaijo-take-title" className="shiaijo-move-confirm__title">Take control of shiaijo {court}?</h3>
-                        <p id="shiaijo-take-body" className="shiaijo-move-confirm__body">{asking}</p>
+                        <p id="shiaijo-take-body" className="shiaijo-move-confirm__body">{asking.statement}</p>
+                        <p id="shiaijo-take-impact" className="shiaijo-move-confirm__body shiaijo-move-confirm__impact"
+                            data-testid="take-control-impact">{asking.impact}</p>
                         <div className="shiaijo-move-confirm__actions">
                             <button type="button" className="btn" onClick={() => setAsking(null)} disabled={taking}>
                                 Cancel

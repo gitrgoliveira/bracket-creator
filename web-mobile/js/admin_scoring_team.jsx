@@ -68,7 +68,7 @@ import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE,
   BOUT_DECISION, BOUT_FIGHTER, REP_PICK, DAIHYOSEN_VERDICT,
 } from './score_events.jsx';
-import { publishBoardOverlay } from './court_bridge.jsx';
+import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
 // bc-cse: a SCHEDULED match a competitor is barred from must never offer a
 // Start the server would refuse; isBarredMatch (ineligible_match.jsx) is the
 // one owner of that question.
@@ -575,6 +575,27 @@ function useMatchLineups(compId, matchId) {
     // A side given another team: its lineup goes until the new team's is read.
     dropLineup: (side) => syncRef.current.drop(side),
   };
+}
+
+// teamBoardOf: the board a display of the court is handed, from a tapBoardOf
+// result: its bout rows, with teamResult stated null so the display works IV
+// and PW out of the rows it is handed, and `unsent` while any tap the board
+// shows is still waiting for the server (bc-dfol).
+function teamBoardOf(board) {
+  return { match: { ...board.match, teamResult: null }, unsent: board.moving.length > 0 };
+}
+
+// teamBoardFor: the team sheet's ONE board builder (bc-dfol, decision
+// ship-disp-1 D2 (c)), used by its overlay effect and by the board the court
+// bridge keeps past the sheet (keepBoardOverlay), so the two can never differ.
+// `fold` is the sheet's fold options (team, kachinuki, the bout rows it pads).
+// Null once a write leaving running or this court is queued (a finish, a
+// decision, a send back or a court move): the board is no longer the match,
+// and its running copy would show it running again on the display (stage 3
+// review 11, Y1; bc-dfol).
+export function teamBoardFor(m, fold) {
+  if (runningExitQueued(m)) return null;
+  return teamBoardOf(tapBoardOf(m, fold));
 }
 
 export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSubmitProp, onSubmitAndNext: onSubmitAndNextProp, startsNext = true, onAfterDecision, prevMatch, nextMatch, onPrev, onNext, password, selfReport, teamMembers, variant = "modal", canClose = true, hostUnsavedRef = null, allowCourtForce = false, readOnly = false }) {
@@ -4141,19 +4162,20 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // Operator S1 a: a display of this court on the SAME device (another tab, the
   // HDMI output) shows exactly this board, pending taps included; it is published
   // on every tap and every outcome (each moves the board). teamResult is stated
-  // null so the display works IV and PW out of the bout rows it is handed.
-  const overlaySig = tapMode ? JSON.stringify([m.subResults, m.encho, m.scoreVersion, m.status]) : "";
-  const overlayRef = useLatestRef({ mHost, tapBoard });
+  // null so the display works IV and PW out of the bout rows it is handed. While
+  // it carries unsent taps it is marked so (the display keeps it over a server
+  // copy no newer) and kept by the bridge past this sheet, which rebuilds it
+  // from the outbox until the server has answered every tap (bc-dfol, D2 (c)).
+  const overlaySig = tapMode ? JSON.stringify([m.subResults, m.encho, m.scoreVersion, m.status, teamBoardOf(tapBoard).unsent]) : "";
+  const overlayRef = useLatestRef({ mHost, teamFold });
   useEffect(() => {
     if (!overlaySig) return;
-    const { mHost, tapBoard } = overlayRef.current;
-    const board = tapBoard.match;
-    // Once a finished result of the match is queued the board is no longer the
-    // match: its running copy would show a finish as running again on the
-    // display (stage 3 review 11, Y1).
-    const api = window.API || {};
-    if (typeof api.hasPendingTerminalWrite === "function" && api.hasPendingTerminalWrite(mHost.compId, mHost.id)) return;
-    publishBoardOverlay({ ...board, teamResult: null });
+    const { mHost, teamFold } = overlayRef.current;
+    const built = teamBoardFor(mHost, teamFold);
+    if (!built) return;
+    publishBoardOverlay(built.match, { unsent: built.unsent });
+    if (built.unsent) keepBoardOverlay(mHost.compId, mHost.id, () => teamBoardFor(mHost, teamFold));
+    else dropKeptBoardOverlay(mHost.compId, mHost.id);
   }, [overlaySig, overlayRef]);
   // The server board as of the PREVIOUS committed render, which is what makes
   // "did the operator touch this row?" answerable: local === prior means they

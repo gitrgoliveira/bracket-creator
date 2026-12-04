@@ -146,6 +146,15 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 	}
 	o.lockedMode = lockedMode
 
+	// TRUSTED_PROXIES names the proxies allowed to set a request's client
+	// address (X-Forwarded-For / X-Real-IP), which the per-address rate
+	// limit keys on. Unset trusts no one. A bad entry stops startup here,
+	// before the store is opened, rather than being silently ignored.
+	trustedProxies, err := mobileapp.ParseTrustedProxies(os.Getenv(mobileapp.TrustedProxiesEnv))
+	if err != nil {
+		return err
+	}
+
 	slog.Info("mobile-app: initializing",
 		"tournamentDataDir", o.folder,
 		"bind", o.bindAddress,
@@ -225,6 +234,11 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 		slog.Warn("the tournament app front-end bundle is missing (web-mobile/dist or web-mobile/vendor holds only its placeholder), so the mobile-app web UI will render blank", "hint", "build with make go/build or use a release binary")
 	}
 	r, _, apiLimiter := mobileapp.NewRouterWithHub(store, eng, res, verifier, hub, scheduleEnabled)
+	if err := mobileapp.ApplyTrustedProxies(r, trustedProxies); err != nil {
+		apiLimiter.Close()
+		return err
+	}
+	slog.Info("mobile-app: trusted proxies", "trustedProxies", trustedProxies)
 
 	// The app mounts no stateless /create endpoint: "Download blank template"
 	// is always GET /api/competitions/:id/export, which serves the stored draw

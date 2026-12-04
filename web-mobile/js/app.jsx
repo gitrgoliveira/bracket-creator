@@ -1,12 +1,12 @@
 // Main App: single tournament per app/url. Tournament has multiple Competitions
 // (Men's Individual, Women's Individual, Teams, etc.). Auth gates admin mode.
 
-import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament } from './patch.jsx';
+import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
 import { holdReadSeq, readSeqOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 import { LS_NOTIFICATIONS_ENABLED } from './notification_keys.jsx';
-import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
+import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, boardLowersVersion, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
 import { BRANDING_DEFAULTS } from './admin_branding.jsx';
 import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
@@ -24,7 +24,9 @@ import { isWithheldMatchEvent } from './draw_visibility.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
-import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused } from './api_client_requests.jsx';
+import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson } from './api_client_requests.jsx';
+import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
+import { FETCH_TIMEOUT_MS } from './write_result.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
@@ -1019,9 +1021,14 @@ function App() {
       setTournament(null);
       return true;
     }
-    // A display takes the fetch whole: no score editor reads it, and a
-    // reload must discard its optimistic broadcast overlay (see below).
-    if (mode === "display") setTournament(t);
+    // A display takes the fetch whole (no score editor reads it, and a reload
+    // must discard its optimistic broadcast overlay, see below), except a
+    // match that follows the court console's unsent taps: it is kept over a
+    // running or scheduled copy no newer until its taps are answered or the
+    // console's mark expires: no board for freshnessMs (consoleBoardExpired,
+    // data.jsx, asked through keepConsoleBoards, patch.jsx; bc-dfol). The
+    // release itself waits as well for an unanswered ask (the ticker below).
+    if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
     applyTheme(t.theme); // mp-scf: apply custom colors
     return t;
@@ -1079,22 +1086,36 @@ function App() {
   const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? tournament?.competitions : null);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
 
+  // The tournament the snapshot's name mask asks about self-run
+  // (court_bridge.jsx), and the display's console boards (below) are read from.
+  const tournamentRef = useLatestRef(tournament);
+
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.
   //
   // When mode === "display" this effect:
   //   1. Opens a bridge and posts a snapshot-req for the display's court so
-  //      any open operator tab can reply with the competition data.
+  //      any open operator tab can reply with the competition data, and an
+  //      alive-req, which the court console running the shiaijo in a tab of
+  //      this device answers (bc-dkal).
   //   2. Subscribes to broadcast messages:
+  //      - 'alive'    : that console is open; re-derive the dot at once.
   //      - 'patch'    : apply the match patch into the in-memory tournament
   //                     tree via the tree-level adapter (applyPatchToTree).
   //      - 'snapshot' : bootstrap tournament.competitions when the display
   //                     loaded offline or before the server fetch resolved.
   //   3. Runs a 5 s interval tick that re-derives linkState from sseConnected
-  //      + the bridge's last-broadcast recency.
+  //      + the bridge's last-broadcast recency, and asks alive-req again (as
+  //      does the page being shown again).
   //
   // On reconnect the SSE event effect fires maybeLoad() (a stream reopened
-  // after a loss), which wholesale replaces the in-memory tree with server
-  // truth: the optimistic broadcast overlay is discarded by construction.
+  // after a loss), which replaces the in-memory tree with server truth: the
+  // optimistic broadcast overlay is discarded, except a match that follows the
+  // court console's unsent taps, kept over a running or scheduled copy no newer
+  // (keepConsoleBoards, bc-dfol). The tick below releases such a match back
+  // to the server copy it held before (its consoleBase) once the console is
+  // gone, no board for freshnessMs and an ask since then unanswered
+  // (consoleBoardExpired), and asks for a refetch; so does a board that takes a
+  // match back to a lower scoreVersion (boardLowersVersion).
   //
   // Snapshot fallback: the standard load() above already runs on mount
   // and populates tournament. If the server is unreachable on first load,
@@ -1126,13 +1147,44 @@ function App() {
     // the same tab) so only one BroadcastChannel is opened per tab.
     // Post snapshot-req so any open operator tab can reply with court data.
     bridge.publish('snapshot-req', court, '', null);
+    // Ask whether the court console that runs this shiaijo is open on this
+    // device (bc-dkal): it answers 'alive' and sends its kept boards again.
+    // Asked now, on every tick below and when the page is shown again, so the
+    // dot is amber at once after a cold load or a court switch and stays so
+    // while the console is open, however quiet its operator is. The display
+    // asks rather than the console beating: a browser slows the timers of a
+    // covered or background tab, which the console often is on a one-computer
+    // court, but not its message handling.
+    const askAlive = () => bridge.publish('alive-req', court, '', null);
+    askAlive();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') askAlive();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    // A refetch of the list through the SSE effect's gate (or a plain load
+    // before that effect runs): the server's word on a match the console's
+    // board took back to a lower version, or released.
+    const askListRefetch = () => {
+      const gate = listGateRef.current;
+      if (gate) gate.now();
+      else Promise.resolve(loadRef.current()).catch((err) => console.error('Tournament refresh failed:', err));
+    };
 
     const unsub = bridge.onMessage((msg) => {
+      if (msg.type === 'alive') {
+        // The console answered: the bridge has moved the recency clock, so
+        // the dot turns amber now rather than at the next tick.
+        if (msg.court === court) refreshLinkState(sseConnectedRef.current);
+        return;
+      }
       if (msg.type === 'patch') {
         // Strict court match: a message with no court (unscoped) or a
         // different court is dropped, never applied to this court's board.
         if (msg.court !== court) return;
+        const lowers = boardLowersVersion(tournamentRef.current, msg);
         setTournament(prev => applyPatchToTree(prev, msg));
+        if (lowers) askListRefetch();
         return;
       }
       if (msg.type === 'snapshot' && msg.payload) {
@@ -1163,8 +1215,26 @@ function App() {
     // dedicated effect) so the interval closure is never stale. sseConnected
     // is intentionally left OUT of this effect's deps so re-opening the bridge
     // does not drop in-flight snapshot replies.
+    // The same tick releases a match whose console board stopped coming for
+    // freshnessMs after an earlier tick's ask went unanswered (the court
+    // console is gone: the dot turns red at the same moment) back to its
+    // consoleBase, and asks the server for the match.
+    let lastTickAskAt = null;
     const ticker = setInterval(() => {
       refreshLinkState(sseConnectedRef.current);
+      const now = Date.now();
+      const prevAskAt = lastTickAskAt;
+      const held = tournamentRef.current;
+      if (held && releaseConsoleBoards(held, now, freshnessMs, prevAskAt) !== held) {
+        setTournament(prev => releaseConsoleBoards(prev, now, freshnessMs, prevAskAt));
+        askListRefetch();
+      }
+      // Asked whether the link is up or not: the console's answer also sends
+      // its kept boards again, which keeps their followsConsoleAt fresh.
+      // Recorded after the expiry check so a throttled tick cannot drop a live
+      // console's board before this ask is answered.
+      askAlive();
+      lastTickAskAt = now;
     }, 5000);
 
     return () => {
@@ -1173,13 +1243,14 @@ function App() {
       // publisher in the same tab. Only unsubscribe the display listener.
       setDisplayCourt(null);
       clearInterval(ticker);
+      document.removeEventListener('visibilitychange', onVisible);
     };
     // mode + displayCourt are in deps so the effect re-runs (re-scoping the
     // bridge: snapshot-req, recency clock, and the inbound court guard) when
     // the user leaves display mode or switches ?court= in place. sseConnected
     // is NOT in deps deliberately: re-opening the bridge on every SSE flip
     // would drop all in-flight snapshot replies.
-  }, [mode, displayCourt, refreshLinkState]);
+  }, [mode, displayCourt, refreshLinkState, tournamentRef, loadRef]);
 
   // mp-9ukk Phase 2: ref sync + linkState re-derivation on every sseConnected
   // or mode change. sseConnectedRef is updated first (before the mode guard)
@@ -1196,8 +1267,6 @@ function App() {
   // Keep compsRef in sync with the latest competitions so the snapshot
   // provider (registered once below) always answers with current data.
   useEffect(() => { compsRef.current = (tournament && tournament.competitions) || null; }, [tournament]);
-  // The tournament the snapshot's name mask asks about self-run (court_bridge.jsx).
-  const tournamentRef = useLatestRef(tournament);
 
   // mp-9ukk Phase 2: operator-tab snapshot provider.
   //
@@ -1497,13 +1566,13 @@ function App() {
     // fetch: nothing retried that load, so the page stayed behind until the
     // next event, and a score sheet still showed a representative bout
     // another device had removed. Coming back online counts as lost: the
-    // stream can outlive the outage, so it is reopened, and its reopen does
-    // the one load. The load is jittered: the wifi returning reconnects every
-    // device in the venue at once.
+    // stream can outlive the outage, so api_client_events.jsx, which owns
+    // reopening it on `online`, reopens it, and its reopen does the one load.
+    // The load is jittered: the wifi returning reconnects every device in the
+    // venue at once.
     let streamLost = false;
     const onOnline = () => {
         streamLost = true;
-        window.API.reconnectEvents();
     };
     window.addEventListener('online', onOnline);
 
@@ -2183,10 +2252,18 @@ function App() {
   );
 }
 
+// What sign-in says on a slow link (bc-sgnl): while it waits past the usual
+// deadline, and when the server has not answered within the longest wait.
+export const SIGN_IN_SLOW_MESSAGE = "The connection is slow. Still checking, for up to 2 minutes.";
+export const SIGN_IN_TIMED_OUT_MESSAGE = "The server did not answer within 2 minutes: the connection is too slow. Please try again.";
+
 function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth }) {
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
   const [checking, setChecking] = useState(false);
+  // A sign-in still unanswered past the usual deadline says the connection is
+  // slow while it keeps waiting (bc-sgnl).
+  const [slow, setSlow] = useState(false);
   window.useEscapeToClose(onClose);
   // AuthModal can be dismissed by backdrop click / Escape during the
   // in-flight fetch (the input/submit are disabled while checking but
@@ -2203,25 +2280,33 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     e.preventDefault();
     if (pw === "") { setErr("Enter a password."); return; }
     setChecking(true);
+    setSlow(false);
     setErr("");
+    const slowTimer = setTimeout(() => { if (mountedRef.current) setSlow(true); }, FETCH_TIMEOUT_MS);
     try {
-      const res = await fetch('/api/tournament', {
+      // Bounded (bc-ofln): the status check and the body read share one
+      // deadline, so a hung connection or a 5xx whose body stalls cannot
+      // leave the button on "Checking…" until the browser gives up. The
+      // deadline is the longest any request is waited on, never the page's
+      // learned one (bc-sgnl, operator decision 2026-11-30): sign-in is one
+      // deliberate tap, and a page that learned a fast link gave up on a
+      // slow one after 12 s while the server was only slow to answer.
+      const { res, body } = await _fetchJson('/api/tournament', {
         headers: { 'X-Tournament-Password': pw }
-      });
+      }, REQUEST_DEADLINE_MAX_MS);
       if (!mountedRef.current) return;
       if (res.ok) {
         onSuccess(pw);
       } else if (res.status === 401) {
         setErr("Invalid password. Please try again.");
       } else {
-        const body = await res.json().catch(() => ({}));
-        if (!mountedRef.current) return;
         setErr(body.error || "Authentication failed. Please try again.");
       }
-    } catch {
-      if (mountedRef.current) setErr("Could not reach server. Please try again.");
+    } catch (e) {
+      if (mountedRef.current) setErr(e && e.timedOut ? SIGN_IN_TIMED_OUT_MESSAGE : "Could not reach server. Please try again.");
     } finally {
-      if (mountedRef.current) setChecking(false);
+      clearTimeout(slowTimer);
+      if (mountedRef.current) { setChecking(false); setSlow(false); }
     }
   };
   return (
@@ -2253,6 +2338,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
               disabled={checking}
             />
             {err && <div className="auth__error">{err}</div>}
+            {checking && slow && <div className="auth__sub" role="status">{SIGN_IN_SLOW_MESSAGE}</div>}
           </div>
           <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={checking}>{checking ? "Checking…" : "Sign in"}</button>
         </form>

@@ -48,7 +48,9 @@ export function _learnServerClockOffset() {
 async function _learnServerClockOffsetOnce() {
     try {
         const t0 = Date.now();
-        const res = await fetchWithTimeout('/api/time', {}, 5000);
+        // The learned deadline (bc-slwl): a fixed 5 s never answered on a link
+        // whose round trip is longer, and the clock was never learned there.
+        const res = await fetchWithTimeout('/api/time', {});
         if (!res.ok) return;
         const body = await res.json();
         const t1 = Date.now();
@@ -85,7 +87,7 @@ async function _learnServerClockOffsetOnce() {
 // Throttled so a reconnect flush that surfaces several superseded drops
 // back-to-back collapses them into a single GET. The bound is a RATE, not a
 // per-flush cap: the 5s window is measured from the previous learn's
-// COMPLETION, and a queued write may take up to fetchWithTimeout's 12s abort,
+// COMPLETION, and a queued write may take up to fetchWithTimeout's deadline,
 // so a flush of slow drops can legally fire one GET per ~5s. That ceiling is
 // the intended one - a drop landing after the window really is fresh evidence
 // that this device's clock frame is still wrong, and one tiny GET per 5s costs

@@ -35,7 +35,7 @@
 // always loaded data.js first). The explicit import makes the
 // dependency a build-graph contract: esbuild will fail loudly rather
 // than fall through to a wrong-shape merge.
-import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion } from './data.jsx';
+import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion, heldFromConsole, releaseConsoleBoard } from './data.jsx';
 import { normalizeMatch, buildPlayerMap } from './api_serializers.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
 import { compareCourtQueue, courtQueueEntriesOf, withCourtQueuePositions } from './court_queue.jsx';
@@ -47,6 +47,14 @@ import { compareCourtQueue, courtQueueEntriesOf, withCourtQueuePositions } from 
 // that shape cannot occur. An omitted key already survives the ordinary
 // `{...existing, ...patch}` spread `_mergeMatchPatch` performs unchanged, so
 // the wrapper was defending against a payload the server can never send.
+
+// resolveCompId: read a competition's id regardless of shape (top-level id
+// for the viewer aggregate, nested under config for the detail endpoint, or
+// legacy config.Id).
+function resolveCompId(c) {
+    if (!c || typeof c !== 'object') return '';
+    return c.id || (c.config && (c.config.id || c.config.Id)) || '';
+}
 
 // Positions are the server's court-wide numbers (court_queue.jsx), counted
 // across every competition on the court. A patch holds ONE competition, so it
@@ -67,6 +75,19 @@ import { compareCourtQueue, courtQueueEntriesOf, withCourtQueuePositions } from 
 // refetch stays the source of truth; a holder of every competition re-stamps
 // the court-wide numbers instead (applyPatchToCompetitions).
 const isQueued = (m) => !!m && m.status === 'scheduled' && !isBarredMatch(m);
+
+// A match is in a court queue while it is scheduled and unbarred, so its
+// place changes when it joins or leaves (a start, a finish, a send back
+// to the queue, a reopen, a bar recorded or lifted, or a console board
+// keep/release), and when a queued match moves court or time.
+const isScheduleAffecting = (prevMatch, nextMatch) => {
+    if (isQueued(prevMatch) !== isQueued(nextMatch)) return true;
+    if (isQueued(prevMatch)) {
+        if ((prevMatch.court || "") !== (nextMatch.court || "")) return true;
+        if ((prevMatch.scheduledAt || "") !== (nextMatch.scheduledAt || "")) return true;
+    }
+    return false;
+};
 
 function shiftQueuePositions(comp, changes) {
     const entries = courtQueueEntriesOf(comp);
@@ -257,7 +278,7 @@ function applyPatch(prev, event) {
 // tree), and re-stamps those numbers through withCourtQueuePositions when the
 // patch moved a match into or out of a queue. Returns the list unchanged when
 // nothing in it changed.
-function applyPatchToCompetitions(competitions, compId, event, idOf = (c) => c && c.id) {
+function applyPatchToCompetitions(competitions, compId, event, idOf = resolveCompId) {
     if (!Array.isArray(competitions)) return competitions;
     let changed = false;
     let queueMoved = false;
@@ -315,35 +336,31 @@ function patchCompetition(prev, event) {
     let playerMap;
     const getPlayerMap = () => playerMap ?? (playerMap = buildPlayerMap(prev));
 
-    // A match is in a court queue while it is scheduled and unbarred, so its
-    // place changes when it joins or leaves (a start, a finish, a send back
-    // to the queue, a reopen, a bar recorded or lifted: a patch that carries
-    // ineligibleSides can flip it), and when a queued match moves court or
-    // time, which re-ranks it among its siblings.
-    const isScheduleAffecting = (prevMatch, nextMatch) => {
-        if (isQueued(prevMatch) !== isQueued(nextMatch)) return true;
-        if (isQueued(prevMatch)) {
-            if ((prevMatch.court || "") !== (nextMatch.court || "")) return true;
-            if ((prevMatch.scheduledAt || "") !== (nextMatch.scheduledAt || "")) return true;
-        }
-        return false;
-    };
     // The ids of the matches the patch changed (createPushLedger counts them).
     const applied = [];
     // A whole-match local patch (a refused write's stored match, bc-sseq FR6)
     // never replaces a newer copy held.
     const whole = event.whole === true;
+    // The court console's board (bc-dfol): mergeMatchPatch's own rule for it,
+    // never the version check of a push.
+    const mergeOpts = event.board === true ? { board: true } : undefined;
     const patchMatch = (m) => {
         const update = resultMap.get(m.id);
         if (!update) return m;
         if (whole && isOlderWholeCopy(update, m)) return m;
-        const base = _mergeMatchPatch(m, update);
+        const base = _mergeMatchPatch(m, update, mergeOpts);
         // A push the merge ignored (older than the running copy held) changes
         // nothing.
         if (base === m) return m;
         changed = true;
         applied.push(m.id);
-        const merged = normalizeMatch(base, getPlayerMap());
+        const players = getPlayerMap();
+        let merged = normalizeMatch(base, players);
+        // The server copy a match following the console is released to
+        // (mergeMatchPatch's non-board running branch merges a raw push into
+        // it) is normalized with the match, or the release would show string
+        // sides.
+        if (merged.consoleBase) merged = { ...merged, consoleBase: normalizeMatch(merged.consoleBase, players) };
         if (isScheduleAffecting(m, merged)) queueChanges.push({ before: m, after: merged });
         return merged;
     };
@@ -424,7 +441,8 @@ function isOlderRunningCopy(fetched, heldStatus, heldStamp, heldVersion) {
 // committed can land after that write is shown. Taken whole, it put the older
 // scoreline back, and an open score editor that had caught up adopted it, so
 // its next save wrote the lost point away. Only the holders a score editor
-// reads from use it; a display takes a refetch whole. `held` and
+// reads from use it; a display takes a refetch whole but for the matches that
+// follow its court console's unsent taps (keepConsoleBoards). `held` and
 // `fetched` are the SAME competition (match ids repeat across competitions);
 // no held copy yet means nothing to keep.
 function keepNewerMatches(held, fetched) {
@@ -559,6 +577,96 @@ function keepNewerTournament(held, fetched) {
     return held ? { ...fetched, competitions: keepNewerCompetitions(held.competitions, fetched.competitions) } : fetched;
 }
 
+// keepConsoleBoards is a court display's refetch or offline snapshot merge
+// (bc-dfol). A display takes the incoming tree whole, as it always did, except
+// for a match it holds following the court console's unsent taps
+// (mergeMatchPatch's board rule, data.jsx): that one is kept where
+// heldFromConsole says so (a running or scheduled incoming copy no newer, the
+// mark not expired), with the incoming copy as its new consoleBase when it is
+// not older than the one kept (an unversioned copy is older than a versioned
+// one), so the release puts back the newest copy the server confirmed. Every
+// other match, the optimistic overlay of one that does
+// not follow the console included, comes from the incoming tree. Competitions
+// pair by resolveCompId; with nothing following the console the
+// incoming tree itself is answered.
+function keepConsoleBoards(held, fetched, now, keepMs) {
+    if (!held || !fetched || !Array.isArray(held.competitions) || !Array.isArray(fetched.competitions)) return fetched;
+    const following = new Map();
+    const heldComps = new Map();
+    for (const comp of held.competitions) {
+        const cid = resolveCompId(comp);
+        if (!cid) continue;
+        heldComps.set(cid, comp);
+        for (const m of matchesById(comp).values()) {
+            if (!m || m.followsConsole !== true) continue;
+            if (!following.has(cid)) following.set(cid, new Map());
+            following.get(cid).set(m.id, m);
+        }
+    }
+    if (following.size === 0) return fetched;
+    let changed = false;
+    let queueMoved = false;
+    const competitions = fetched.competitions.map((comp) => {
+        const cid = resolveCompId(comp);
+        const byId = cid && following.get(cid);
+        if (!byId || heldComps.get(cid) === comp) return comp;
+        let compChanged = false;
+        const next = mapMatches(comp, (row) => {
+            const h = row && byId.get(row.id);
+            if (!h || row === h || !heldFromConsole(h, row, now, keepMs)) return row;
+            // Never let a match carrying console marks become its own consoleBase,
+            // and never let an unversioned row overwrite a versioned consoleBase:
+            // a server running copy always carries a scoreVersion, so an unversioned
+            // row cannot be newer than a versioned base.
+            const older = olderByScoreVersion(row, h.consoleBase);
+            const kept = (row.followsConsole === true || older === true
+                || (older === null && Number(h.consoleBase && h.consoleBase.scoreVersion) > 0))
+                ? h : { ...h, consoleBase: row };
+            if (kept !== row) {
+                compChanged = true;
+                if (isScheduleAffecting(row, kept)) queueMoved = true;
+            }
+            return kept;
+        });
+        if (!compChanged) return comp;
+        changed = true;
+        return next;
+    });
+    if (!changed) return fetched;
+    return { ...fetched, competitions: queueMoved ? withCourtQueuePositions(competitions) : competitions };
+}
+
+// releaseConsoleBoards: the display's tree with every match whose console mark
+// expired (consoleBoardExpired, data.jsx: no board for the display's
+// freshnessMs, so the court console that held the taps is gone) put back to
+// its consoleBase, unmarked (releaseConsoleBoard). Renumbers the court's queue
+// whenever a release moves a match back into or out of it. Answers the tree
+// itself when nothing expired, so its caller can tell whether to ask for a
+// refetch.
+function releaseConsoleBoards(tournament, now, keepMs, askedAt) {
+    if (!tournament || !Array.isArray(tournament.competitions)) return tournament;
+    let changed = false;
+    let queueMoved = false;
+    const competitions = tournament.competitions.map((comp) => {
+        if (!comp) return comp;
+        let compChanged = false;
+        const next = mapMatches(comp, (m) => {
+            if (!m) return m;
+            const released = releaseConsoleBoard(m, now, keepMs, askedAt);
+            if (released !== m) {
+                compChanged = true;
+                if (isScheduleAffecting(m, released)) queueMoved = true;
+            }
+            return released;
+        });
+        if (!compChanged) return comp;
+        changed = true;
+        return next;
+    });
+    if (!changed) return tournament;
+    return { ...tournament, competitions: queueMoved ? withCourtQueuePositions(competitions) : competitions };
+}
+
 // matchInComp: a competition's match by id, a pool match, a knockout round's
 // or the 3rd-place match, or null. Shared by the court console and the admin
 // host, which reads a match's court or time before changing it (R4, `was`).
@@ -578,6 +686,7 @@ function matchInComp(comp, id) {
 export {
     applyPatch, applyPatchToCompetitions, applyPatchOrdered, checkSeqGap,
     keepNewerMatches, keepNewerDetail, keepNewerCompetitions, keepNewerTournament, isOlderRunningCopy,
+    keepConsoleBoards, releaseConsoleBoards,
     createPushLedger,
-    matchInComp,
+    matchInComp, resolveCompId,
 };

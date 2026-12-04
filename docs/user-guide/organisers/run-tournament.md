@@ -40,6 +40,8 @@ Two environment variables tune the API rate limiter for large events:
 !!! tip
     For events with hundreds of simultaneous spectators, consider raising both rate-limit values before the tournament starts.
 
+A built-in limit also applies to each visitor's address. When the app runs behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range the proxy connects from, or every visitor counts as the proxy's one address. Refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
+
 ## The admin console
 
 Click **Admin** in the navigation bar and enter the admin password. The rules for who can access which features depend on your tournament's operating mode. Refer to [Operating modes](operating-modes.md) for the full access-control rules.
@@ -438,7 +440,7 @@ Tap a second competitor and the same **If you swap them** panel opens. After a s
 
 #### Before the first result
 
-Until the first result is recorded, the draw can still change. The first result fixes it: from then on competitors can no longer be swapped, and the draw can no longer be discarded. So before the app records the first result of a draw-ready competition (a start on a shiai-jo, a finished match or a decision), it asks whether to start the competition, for example "Start Men's Individual?", and names the match. **Start the competition** goes ahead. **Not yet** sends nothing and leaves the match as it was; in a score editor of the admin console the app also says "Not recorded: the competition was not started." The question is asked on the shiai-jo operator view and in every score editor of the admin console. Once you have answered **Start the competition**, the app does not ask again for that competition, unless its draw is swapped, discarded or generated again first. Participants scoring their own matches on the public page in self-run mode are not asked.
+Until the first result is recorded, the draw can still change. The first result fixes it: from then on competitors can no longer be swapped, and the draw can no longer be discarded. So before the app records the first result of a draw-ready competition (a start on a shiai-jo, a finished match or a decision), it asks whether to start the competition, for example "Start Men's Individual?", and names the match. If the draw is still hidden from the public, the question also says that starting makes it public at once. **Start the competition** goes ahead. **Not yet** sends nothing and leaves the match as it was; in a score editor of the admin console the app also says "Not recorded: the competition was not started." The question is asked on the shiai-jo operator view and in every score editor of the admin console. Once you have answered **Start the competition**, the app does not ask again for that competition, unless its draw is swapped, discarded or generated again first. Participants scoring their own matches on the public page in self-run mode are not asked.
 
 Once the competition has started, the Draw review card, with its **Dojo separation** table and **Change the draw** section, and the **Swap competitors** buttons are no longer shown, and a swap sent from elsewhere is refused. A result sent from a device that loaded the match before a swap is refused too, rather than recorded against the wrong pairing: open the match again to see who is now on each side.
 

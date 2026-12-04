@@ -922,7 +922,10 @@ func (e *Engine) StartCompetition(id string) error {
 		return notFoundErrorf("competition %s not found", id)
 	}
 	if !state.CanStart(comp.Status) {
-		return validationErrorf("competition %s already started", id)
+		// A person reads this, on the dashboard's toast and beside the name
+		// in Start all's failure list, so it names neither the competition
+		// nor its id (bc-ofln).
+		return validationErrorf("This competition has already started.")
 	}
 	if comp.Status == state.CompStatusDrawReady {
 		// Draw already exists; only flip status.

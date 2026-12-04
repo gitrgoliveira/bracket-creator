@@ -781,9 +781,10 @@ export function heldWritesText(status, counts) {
 }
 
 
-// FETCH_TIMEOUT_MS: how long a bounded request is waited on before it is
-// reported as not answered. api_client_requests.jsx gives it to every fetchWithTimeout
-// and to _fetchJson (headers AND body there).
+// FETCH_TIMEOUT_MS: the shortest a bounded request is waited on before it is
+// reported as not answered: the floor of the deadline request_deadline.jsx
+// learns (bc-slwl), which api_client_requests.jsx gives to every
+// fetchWithTimeout and to _fetchJson (headers AND body there).
 export const FETCH_TIMEOUT_MS = 12000;
 
 // withinDeadline: a promise's outcome, or TIMED_OUT once `ms` has passed with

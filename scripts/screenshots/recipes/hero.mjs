@@ -25,6 +25,8 @@
 // `127.0.0.1`, the same server under a second name, and the keys are set on
 // the console's origin only (authAdmin's `origin`). A different origin has its
 // own localStorage, so the phone starts as a spectator's browser does: empty.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { londonCup } from '../lib/api.mjs';
 import { authAdmin, courtConsoleRuns, pressInScaledFrame, settle, withAdminPage } from '../lib/ui.mjs';
 import {
@@ -32,15 +34,38 @@ import {
 } from '../lib/editor.mjs';
 import { assertIndividualBoutPoints } from '../lib/fixture.mjs';
 
-// The stage is opened as the file it is, and then told what to frame
-// (showStage), so it reads no URL from its own address. A file: page may frame
-// both loopback names; a page the harness served by request interception may
-// not, because it has no address of its own and Chromium's local network
-// access checks then treat it as a public site (measured:
-// net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS on the 127.0.0.1 frames).
-// It is listed as the family's asset below, so a change to it re-runs the
-// family on a scoped run.
-const STAGE_URL = new URL('./hero-stage.html', import.meta.url);
+// The stage is served from a loopback HTTP server of its own (stageServer),
+// and then told what to frame (showStage), so it reads no URL from its own
+// address. Not a file: page: from Chromium 159 (Playwright 1.65.1), a frame on
+// a file: page at DPR 2 lays out at HALF its size, so every surface drew in
+// the top-left quarter of its box (measured: a 1180x820 frame reported
+// innerWidth 590, innerHeight 410; the same page over http reported
+// 1180x820). Not a page served by request interception either: it has no
+// address of its own, and Chromium's local network access checks then treat
+// it as a public site (measured: net::ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS
+// on the 127.0.0.1 frames). A real loopback address may frame both names.
+// The file is listed as the family's asset below, so a change to it re-runs
+// the family on a scoped run.
+const STAGE_FILE = new URL('./hero-stage.html', import.meta.url);
+
+// One server for the run, started on first use. Unreferenced, so it never
+// keeps the run alive; its port is its own, so its origin is neither the
+// console's nor the public frames'.
+let stageServer;
+function stageURL() {
+  stageServer ||= readFile(STAGE_FILE).then((body) => new Promise((resolve, reject) => {
+    const srv = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      res.end(body);
+    });
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      srv.unref();
+      resolve(`http://localhost:${srv.address().port}/hero-stage.html`);
+    });
+  }));
+  return stageServer;
+}
 
 const COMP = 'hero-individual';
 const COURT = 'A';
@@ -139,7 +164,7 @@ export async function openStage(page, base, fixture, layout) {
     phone: `${publicBase}/`,
   };
   if (layout === 'wide') frames.console = `${base}/admin/shiaijo/${COURT}`;
-  await page.goto(STAGE_URL.href, { waitUntil: 'domcontentloaded' });
+  await page.goto(await stageURL(), { waitUntil: 'domcontentloaded' });
   await page.evaluate((f) => window.showStage(f), frames);
 
   const { name, number } = fixture.followed;

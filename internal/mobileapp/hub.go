@@ -260,6 +260,16 @@ type Hub struct {
 	// rejudges counts the reveal re-judgements a tournament_updated started
 	// (rejudgeRevealStreams), so Close waits for them.
 	rejudges sync.WaitGroup
+
+	// tournamentIDs reads the open tournament's id live (tournament_id.go),
+	// attached once before serving (attachTournamentIDs), so the hello of
+	// every stream names the tournament open when it opens, one created
+	// after the hub started included. Nil on a bare hub in a test.
+	tournamentIDs tournamentIDSource
+	// announcedTournamentID is the id the streams were last told of
+	// (AnnounceTournamentID), under tournamentIDMu.
+	announcedTournamentID string
+	tournamentIDMu        sync.Mutex
 }
 
 // sseSubscriber is who one event stream is answered for: the audience its
@@ -403,7 +413,10 @@ func (h *Hub) subscribeWithReplayFor(since int64, sub *sseSubscriber) (ch chan h
 // Close marks the hub as shutting down and closes every subscriber
 // channel. The per-connection streaming goroutine in HandleEvents
 // observes the channel close (the `case msg, ok:= <-ch; if !ok`
-// branch) and returns, unblocking http.Server.Shutdown's wait loop.
+// branch) and returns, unblocking http.Server.Shutdown's wait loop and
+// the folder's own wait for its requests in flight (cmd/app_instance.go,
+// which closes the hub first when a folder closes: an event stream is a
+// request that never ends by itself).
 //
 // Idempotent, safe to call twice. After Close, Subscribe returns nil
 // for all new subscribers and Broadcast becomes a no-op observable to
@@ -662,9 +675,11 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 		}
 		// The stream's hello (bc-evts F2): the first data frame names the
 		// server's build, so a tab running an older bundle can tell it must
-		// reload. It is shaped as a heartbeat (no id:, no seq consumed), which
-		// every client already takes as liveness only.
-		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild()}); err == nil {
+		// reload, and the tournament open now, so a page holding another
+		// tournament's data can tell it must reload too. It is shaped as a
+		// heartbeat (no id:, no seq consumed), which every client already
+		// takes as liveness only.
+		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild(), TournamentID: h.openTournamentID()}); err == nil {
 			if _, werr := fmt.Fprintf(c.Writer, "data: %s\n\n", hello); werr == nil {
 				c.Writer.Flush()
 			}
@@ -785,12 +800,14 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 // logged so a degraded connection leaves a breadcrumb without
 // stalling the broadcast path.
 // sseHello is the stream's first data frame (bc-evts F2): a heartbeat that
-// also names the server's build (AppBuild).
+// also names the server's build (AppBuild) and the open tournament's id
+// (state.Tournament.ID; "" while no tournament is stored).
 type sseHello struct {
-	Type  string `json:"type"`
-	Hello bool   `json:"hello"`
-	NowMs int64  `json:"nowMs"`
-	Build string `json:"build"`
+	Type         string `json:"type"`
+	Hello        bool   `json:"hello"`
+	NowMs        int64  `json:"nowMs"`
+	Build        string `json:"build"`
+	TournamentID string `json:"tournamentId"`
 }
 
 func writeSSEEnvelope(w io.Writer, seq int64, payload string) {

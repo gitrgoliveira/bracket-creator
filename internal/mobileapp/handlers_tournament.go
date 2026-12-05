@@ -1042,6 +1042,10 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			if staleTournamentSave(current, desired, req.TournamentVersion) {
 				return errTournamentChanged
 			}
+			// The tournament id is never the body's: a save over a stored
+			// tournament keeps its id, and the bootstrap save (none stored)
+			// mints one (keptTournamentID).
+			desired.ID = keptTournamentID(current)
 			// Preserve Theme.LogoPath (mp-scf): LogoPath has json:"-" so the
 			// bound body never carries it. The logo is managed via
 			// POST/DELETE /api/branding/logo; this PUT must not clear it.
@@ -1183,6 +1187,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 		if changed {
 			hub.Broadcast(EventTournamentUpdated, nil)
+			// The bootstrap save gave the server its first tournament id.
+			hub.AnnounceTournamentID()
 			if passwordChanged {
 				// Mirror the /reset endpoint: rotating the credential
 				// via the admin PUT path must also log other admin
@@ -1379,6 +1385,10 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			}
 			t.Mode = existingMode
 		}
+		// The tournament id is never the body's: a re-POST over a stored
+		// tournament keeps its competitions, so it is the same tournament and
+		// keeps its id; a first POST mints one (keptTournamentID).
+		t.ID = keptTournamentID(existingForPost)
 
 		var confirm struct {
 			ConfirmPublicNames bool `json:"confirmPublicNames"`
@@ -1426,6 +1436,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			_, publicNamesFailure = applyPublicNamesDefault(store, t.DefaultPublicNames)
 		}
 		hub.Broadcast(EventTournamentUpdated, nil)
+		// A first POST gave the server its tournament id.
+		hub.AnnounceTournamentID()
 		// In file mode, broadcast EventPasswordReset when an existing
 		// admin password is OVERWRITTEN (re-bootstrap with a new
 		// credential) so other logged-in admin sessions clear their

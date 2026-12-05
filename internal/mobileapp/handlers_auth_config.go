@@ -25,6 +25,45 @@ type authConfigResponse struct {
 	// "Tournament schedule" card. Sourced from the ENABLE_TOURNAMENT_SCHEDULE
 	// env var (truthy: "1", "true", "yes", "on"). Default OFF, mp-fwce.
 	ScheduleEnabled bool `json:"scheduleEnabled"`
+
+	// TournamentID is the id of the tournament open on this server
+	// (state.Tournament.ID), "" while none is stored. The page ties what it
+	// keeps on the device to it and sends it back as X-Tournament-Id, so a
+	// change saved for one tournament is never recorded in another.
+	TournamentID string `json:"tournamentId"`
+
+	// Launch is present only when the server was started by a bare run
+	// (RouterOptions.Launch), so a `mobile-app` answer carries no launch
+	// block at all.
+	Launch *LaunchAuthConfig `json:"launch,omitempty"`
+}
+
+// LaunchAuthConfig is auth-config's launch block, the one shape both servers
+// of a launch answer: the router once a folder is open, the launcher before
+// one is (with FolderOpen false).
+type LaunchAuthConfig struct {
+	// FolderOpen says a tournament folder is open; false is the launcher's
+	// "not open yet".
+	FolderOpen bool `json:"folderOpen"`
+	// CanChooseFolder says the caller is this computer (FromThisComputer),
+	// the only one that may choose the folder or create the tournament of
+	// an empty one.
+	CanChooseFolder bool `json:"canChooseFolder"`
+	// Folder is the open folder's path, told only to this computer: a
+	// path names the organiser's account, which a device in the hall has
+	// no use for.
+	Folder string `json:"folder,omitempty"`
+}
+
+// NewLaunchAuthConfig is the launch block for the caller of r while folder
+// is open ("" for none).
+func NewLaunchAuthConfig(r *http.Request, folder string) *LaunchAuthConfig {
+	local := FromThisComputer(r)
+	cfg := &LaunchAuthConfig{FolderOpen: folder != "", CanChooseFolder: local}
+	if local {
+		cfg.Folder = folder
+	}
+	return cfg
 }
 
 // RegisterAuthConfigHandlers wires GET /api/auth-config. The endpoint is
@@ -38,15 +77,20 @@ type authConfigResponse struct {
 // explicitly lets the SPA branch up-front rather than relying on a
 // 404-probe race during form rendering.
 //
-// scheduleEnabled is sourced from ENABLE_TOURNAMENT_SCHEDULE in
+// opts.ScheduleEnabled is sourced from ENABLE_TOURNAMENT_SCHEDULE in
 // cmd/mobile_app.go and threaded here so the env var is read once at
-// startup rather than on every request.
-func RegisterAuthConfigHandlers(r *gin.RouterGroup, verifier PasswordVerifier, scheduleEnabled bool) {
+// startup rather than on every request; opts.Launch adds the launch block.
+func RegisterAuthConfigHandlers(r *gin.RouterGroup, verifier PasswordVerifier, opts RouterOptions) {
 	r.GET("/auth-config", func(c *gin.Context) {
-		c.JSON(http.StatusOK, authConfigResponse{
+		resp := authConfigResponse{
 			Mode:            verifier.Mode(),
 			ResetEnabled:    verifier.ResetEnabled(),
-			ScheduleEnabled: scheduleEnabled,
-		})
+			ScheduleEnabled: opts.ScheduleEnabled,
+			TournamentID:    readTournamentID(opts.tournamentIDs),
+		}
+		if opts.Launch {
+			resp.Launch = NewLaunchAuthConfig(c.Request, opts.OpenFolder)
+		}
+		c.JSON(http.StatusOK, resp)
 	})
 }

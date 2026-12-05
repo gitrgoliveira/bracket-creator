@@ -310,7 +310,9 @@ opening_block: 30m
 func TestTournamentUpgrade_NoCeremonyKeysNotRewritten(t *testing.T) {
 	dir := t.TempDir()
 	tournPath := filepath.Join(dir, "tournament.md")
+	// The id is there, so the start-up id migration has nothing to add either.
 	rawBefore := []byte(`---
+id: 11111111-1111-4111-8111-111111111111
 name: Clean Tournament
 date: 01-08-2026
 venue: Tokyo Budokan

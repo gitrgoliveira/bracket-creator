@@ -65,6 +65,17 @@ info:
     the same build. A tab running another build's bundle reloads, or tells the
     operator to; the server refuses nothing for its version.
 
+    **The tournament id header.** Every tournament carries an id (`id` on the
+    Tournament, a lowercase UUID v4), told by `GET /api/auth-config`
+    (`tournamentId`) and by the SSE stream's hello. A request may name the
+    tournament it was made for in `X-Tournament-Id`; when it names another
+    tournament than the one open on the server, every `/api` route answers
+    `409` with `code: other_tournament` and the open tournament's id
+    (`tournamentId`), before the password is judged, reads and
+    `POST /api/events/ticket` included. A request with no `X-Tournament-Id`
+    is not judged. `POST /api/write-sequence` forwards the header to every
+    part. `X-Tournament-Id` is in the CORS allow-list.
+
     **The event seq header.** The four reads a page fetches again after an
     event (GET /api/viewer/tournament, /api/viewer/competitions,
     /api/viewer/competitions/{id} and /api/viewer/court/{court}/matches)
@@ -397,8 +408,13 @@ paths:
         Subscribe to real-time tournament updates via SSE.
 
         The first data frame is the stream's hello: a heartbeat (no `id:`, no
-        seq consumed) carrying `hello: true`, the server's `nowMs` and its
-        `build` (the `X-App-Build` value). A `match_updated` frame's `result`
+        seq consumed) carrying `hello: true`, the server's `nowMs`, its
+        `build` (the `X-App-Build` value) and `tournamentId`, the id of the
+        tournament open when the stream opened (`""` while none is stored).
+        When the open tournament's id changes (the first tournament created,
+        or a restore of another tournament's backup), every stream is sent a
+        `tournament_updated` whose data is `{ tournamentId }`, the new id.
+        A `match_updated` frame's `result`
         carries the match's `markIds`, `scoreVersion` and `eventSeqs` (see MatchResult).
 
         Event types (canonical set defined in `internal/mobileapp/hub.go`):
@@ -414,7 +430,8 @@ paths:
           last pool match scored). `data: { competitionId }`.
         - `tournament_updated`: tournament-level config change (a competition
           was created/updated/deleted, participants updated, etc.).
-          `data: null`; clients should refresh full state.
+          `data: null`; clients should refresh full state. When the open
+          tournament's id changed, `data: { tournamentId }` names the new one.
         - `schedule_updated`: a match's scheduled time was moved; a pool-phase
           tie-breaker was auto-injected, or the pool phase resolved into the
           knockout (fully or partially), or the competition is blocked
@@ -637,6 +654,15 @@ paths:
         via `GET /api/auth-config` and sends the env-var password as the header on the
         bootstrap POST. The response body's `password` field is empty.
 
+        **Launch mode** (the server a bare `bracket-creator` run starts,
+        which listens on the hall network): the bootstrap POST is answered
+        only when it comes from the computer running the app, by its own
+        page (the reset route's three checks: a loopback peer, a loopback
+        `Host`, and an `Origin` that is absent or the server's own); any
+        other caller gets `403` `create_local_only` and nothing is written,
+        so a device in the hall cannot set the admin password first. Once
+        the tournament exists the request is judged as above.
+
         `name` is trimmed and must be non-empty after trim (`tournament name is required`).
         `venue` and `date` are also trimmed but may be empty.
 
@@ -665,6 +691,8 @@ paths:
                 $ref: '#/components/schemas/TournamentWithCompetitions'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LaunchCreateLocalOnly'
         '409':
           description: |
             Three cases, told apart by `code`. Nothing is written in the first
@@ -719,6 +747,9 @@ paths:
             `TOURNAMENT_PASSWORD_HASH`. See
             `internal/mobileapp/middleware.go` AuthMiddleware for the
             exact branches.
+          - Launch mode: the bootstrap PUT is answered only from the
+            computer running the app, by its own page, as the POST's
+            (`403` `create_local_only` otherwise).
 
         Validation matches POST for `name` (rejected if empty after trim).
 
@@ -783,6 +814,8 @@ paths:
                 $ref: '#/components/schemas/TournamentWithCompetitions'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/LaunchCreateLocalOnly'
         '409':
           description: |
             Four cases, told apart by `code`. Nothing is written in the first
@@ -921,6 +954,40 @@ paths:
                       by the ENABLE_TOURNAMENT_SCHEDULE env var on the mobile-app server
                       (default false). When false, the SPA hides the dashboard's
                       "Tournament schedule" entry.
+                  tournamentId:
+                    type: string
+                    description: |
+                      The id of the tournament open on this server (the
+                      Tournament's `id`), `""` while none is stored. The page
+                      ties what it keeps on the device to it and sends it back
+                      as `X-Tournament-Id`.
+                  launch:
+                    type: object
+                    description: |
+                      Present only on a server started by a bare
+                      `bracket-creator` run (launch mode); a `mobile-app`
+                      answer has no `launch`. The page also knows it is in
+                      launch mode before this answers: the launch's
+                      `index.html` carries `<meta name="bc-launch"
+                      content="1">` in its `<head>`.
+                    required: [folderOpen, canChooseFolder]
+                    properties:
+                      folderOpen:
+                        type: boolean
+                        description: A tournament folder is open.
+                      canChooseFolder:
+                        type: boolean
+                        description: |
+                          The caller is the computer running the app (a
+                          loopback peer that addressed the server by a
+                          loopback name), the only one that may choose the
+                          folder or create the tournament of an empty one.
+                      folder:
+                        type: string
+                        description: |
+                          The open folder's path. Sent only when
+                          `canChooseFolder` is true: another device is never
+                          told a path on the organiser's computer.
 
   /api/register/competitions/{id}:
     parameters:
@@ -2542,6 +2609,70 @@ paths:
                 properties:
                   error: { type: string }
                   code: { type: string, enum: [competition_id_unreadable, public_names_self_run] }
+
+  /api/network/addresses:
+    get:
+      tags: [tournament]
+      summary: The addresses other devices open to reach this server
+      description: |
+        Organiser only, in self-run too. Lists the computer's IPv4
+        addresses on its networks, each as the full URL a court tablet, a
+        screen or a phone in the hall opens (the court address dialog shows
+        them and draws the first as a QR code). An interface that is down,
+        loopback, link-local (`169.254.0.0/16`, a network with no DHCP),
+        IPv6 and repeated addresses are left out, and the list keeps the
+        order the system lists its interfaces.
+
+        What the list holds depends on the address the server listens on:
+        every interface (launch mode, or `mobile-app --bind 0.0.0.0`):
+        every such address; one address of this computer: that address
+        alone; a loopback address or `localhost` (the `mobile-app`
+        default): none, with `localhostOnly` true, since no other device
+        can connect. With no network the list is empty.
+      security:
+        - TournamentPassword: []
+      responses:
+        '200':
+          description: The server's addresses on the hall network.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [port, localhostOnly, addresses]
+                properties:
+                  port:
+                    type: integer
+                    description: The port the server listens on; every URL carries it.
+                  localhostOnly:
+                    type: boolean
+                    description: |
+                      The server listens on a loopback address, so no other
+                      device can connect (start `mobile-app` with
+                      `--bind 0.0.0.0` to let them). `addresses` is empty.
+                  addresses:
+                    type: array
+                    items:
+                      type: object
+                      required: [ip, url, interface]
+                      properties:
+                        ip:
+                          type: string
+                          example: 192.168.1.10
+                        url:
+                          type: string
+                          example: http://192.168.1.10:8080
+                        interface:
+                          type: string
+                          description: The system's name for the network interface.
+                          example: en0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: The computer's network interfaces could not be read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/number-prefix-default:
     get:
@@ -9180,6 +9311,28 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    LaunchCreateLocalOnly:
+      description: |
+        Launch mode only: a request creating the tournament of an empty
+        folder (`POST` or `PUT /api/tournament` while none is stored) that
+        does not come from the computer running the app, or comes from a
+        page of another site (its `Origin` is not the server's own).
+        Nothing is written. The body is `{"error": "<sentence>", "code":
+        "create_local_only", "message": "<the same sentence>"}`; the page
+        shows the sentence.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, code, message]
+            properties:
+              error:
+                type: string
+              code:
+                type: string
+                enum: [create_local_only]
+              message:
+                type: string
     Unauthorized:
       description: Missing or invalid X-Tournament-Password.
       content:
@@ -10883,6 +11036,22 @@ components:
             GET /api/viewer/tournament and the tournament writes' answers. Never
             reads the password. A settings save (PUT /api/tournament) sends it
             back as the version it was made from. Ignored on POST.
+        id:
+          type: string
+          readOnly: true
+          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$'
+          description: >
+            The tournament's id, a lowercase UUID v4 the server mints when the
+            tournament is created (POST /api/tournament, or the first
+            PUT /api/tournament when none is stored). It never changes while
+            the tournament exists: a POST or PUT over a stored tournament, the
+            password reset and the settings saves keep it whatever the body
+            sends, a whole-tournament backup carries it and its restore takes
+            it. A tournament saved before the field is given one when the
+            server starts, and a restore of a backup made before it gives the
+            restored tournament one; that id is made from the tournament's
+            settings (the password left out), so every copy of one tournament
+            gets the same id. Not in `tournamentVersion`.
         name:
           type: string
           maxLength: 200

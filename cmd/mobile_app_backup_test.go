@@ -238,7 +238,10 @@ func TestMobileAppBackupRestore_ClashHandling(t *testing.T) {
 	targetDir := t.TempDir()
 	targetStore, err := state.NewStore(targetDir)
 	require.NoError(t, err)
+	// The tournament carries its id, as every tournament.md does once a store
+	// has opened it, so the restore's own store open has nothing to add.
 	require.NoError(t, targetStore.SaveTournament(&state.Tournament{
+		ID:       "22222222-2222-4222-8222-222222222222",
 		Name:     "Existing Taikai",
 		Password: "pass",
 		Courts:   []string{"A"},

@@ -45,6 +45,7 @@ classDiagram
     direction TB
 
     class Tournament {
+        +string ID
         +string Name
         +string Date
         +string Venue
@@ -212,8 +213,24 @@ classDiagram
 The competition class lists the settings that shape the model, not every field it holds. Scheduling, display and format-specific settings are left out because nothing else on this
 page depends on them.
 
-Three fields in these diagrams need a word:
+Four fields in these diagrams need a word:
 
+* `Tournament.ID` names the tournament for as long as it exists: a lowercase UUID v4, the
+  `id` key in `tournament.md`. The server makes it when the tournament is created, and
+  nothing changes it afterwards: saving the settings, creating the tournament again over the
+  stored one (which keeps its competitions) and resetting the password all keep it. A
+  whole-tournament backup carries it and its restore takes it, so a copied or restored folder
+  is the same tournament. A device ties each change it saves offline to this id and sends it
+  as `X-Tournament-Id`. A request naming another tournament is refused with
+  `other_tournament`, so a change saved for one tournament is never recorded in another that
+  holds a competition of the same name. A `tournament.md` saved before the field is given an
+  id when the server starts (the CLI `backup` and `restore` too), and a restore of an older
+  backup gives the restored tournament one. That id is made from the tournament's settings,
+  leaving out the password, so every copy of one tournament gets the same id: a folder copied
+  before the update, the folder and its backup, one backup restored twice. Two such
+  tournaments with exactly the same settings get the same id. A `tournament.md` whose front
+  matter cannot be read is left as it is, with no id: a settings save rewrites it, and the
+  next start gives it its id.
 * `Tournament.Password` is the admin password. In file mode it is stored in `tournament.md`
   in plain text. Every backup archive leaves it out: a tournament snapshot clears the field
   and drops the `password` key before the file goes into the archive.
@@ -792,7 +809,8 @@ flowchart TB
         backups_dir["backups/<br/>zip archives: scheduled<br/>backups, safety copies"]
         restore_dir[".restore/<br/>#lt;token#gt;/journal.json<br/>#lt;token#gt;/new/ staged<br/>#lt;token#gt;/old/ moved out<br/>prefixes-pending.json<br/>requeue-pending.json"]
         court_control["court-control.json<br/>which tablet runs<br/>each shiai-jo"]
-        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control
+        server_lock[".server.lock<br/>held by the server<br/>that has the folder open"]
+        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control ~~~ server_lock
     end
 
     root --> top
@@ -843,7 +861,7 @@ Markdown, CSV, and JSON or YAML each earn their place:
 | JSON and YAML | bracket, eligibility, lineups, overrides | Tree shaped data that does not fit a row |
 | JSON lines (JSONL) | match history and per-match score event logs | Append-only audit trail and event sourcing stream; one line per write or event |
 
-In `tournament.md`, YAML front matter stores the tournament settings, among them `name`, `date`, `venue`, `courts`, `mode`, `default_public_names`, `duration_days`, `pauses`, `clock_to_elapsed_multiplier`, `slowest_court_buffer_pct`, `sponsors`, and `theme`. A file that still carries `lunch_block`, `opening_block` or `closing_block` is converted to `pauses` at startup. The optional `theme` block holds the accent colours, the window title, `logo_path`, and `logo_on_lobby` (a bool; absent reads false). When `logo_on_lobby` is true and a logo is uploaded in `branding/`, the lobby display shows the logo. The `default_public_names` field is the tournament-wide choice of what the public pages show for a competitor, taking the same values as a competition's `public_names` (below). New competitions start with it. Saving it in the settings sets every competition except a Swiss one, after the organiser confirms the list of competitions it will change. Each competition can still be changed on its own afterwards. An absent key means names are shown, and the field is part of `tournamentVersion`.
+In `tournament.md`, YAML front matter stores the tournament settings, among them `id` (the tournament's id, see section 2; not part of `tournamentVersion`), `name`, `date`, `venue`, `courts`, `mode`, `default_public_names`, `duration_days`, `pauses`, `clock_to_elapsed_multiplier`, `slowest_court_buffer_pct`, `sponsors`, and `theme`. A file that still carries `lunch_block`, `opening_block` or `closing_block` is converted to `pauses` at startup. The optional `theme` block holds the accent colours, the window title, `logo_path`, and `logo_on_lobby` (a bool; absent reads false). When `logo_on_lobby` is true and a logo is uploaded in `branding/`, the lobby display shows the logo. The `default_public_names` field is the tournament-wide choice of what the public pages show for a competitor, taking the same values as a competition's `public_names` (below). New competitions start with it. Saving it in the settings sets every competition except a Swiss one, after the organiser confirms the list of competitions it will change. Each competition can still be changed on its own afterwards. An absent key means names are shown, and the field is part of `tournamentVersion`.
 
 The optional `posters` block holds what the organiser chose on the Posters page for the printed QR-code posters. `viewer` is the viewer home poster, and `courts` maps a court label (`A`, `B`, and so on) to that court's poster. Each entry holds five keys:
 
@@ -1005,6 +1023,10 @@ When the holding tab gives the shiai-jo back (its page closes or reloads), the f
 
 When the grace ends with no claim from that tablet, the shiai-jo is announced free. Replacing the whole tournament ends every grace at once. The grace is not in the file, so a server restart during one ends it: the shiai-jo is free after the restart, and the first court console to claim it takes it. The file is not part of any backup archive, so a restore never brings an old holder back. Every whole-tournament replacement clears it, because shiai-jo letters repeat from one tournament to the next: a full restore, live or from the command line, and the creation of a first tournament. An import only adds competitions and leaves the file as it is.
 
+### The .server.lock file
+
+`.server.lock` sits at the root of the data folder. A server that has the folder open holds a lock on it for as long as the folder stays open, whether it was started by opening the app or by the `mobile-app` command. A second server on the same folder, in the same program or another one on this computer, stops with "This folder is already open in another Bracket Creator on this computer" instead of writing beside the first. The file is empty and records nothing: the lock is held by the operating system (a `flock` on Linux and macOS, a file opened with no sharing on Windows, where the file is hidden). The system lets it go when the program ends, so a crash leaves no stale lock behind. The file itself stays in the folder, unlocked, and the next server takes it. The `mobile-app backup` and `mobile-app restore` commands do not take the lock, since they run with the server stopped. The file is not part of any backup archive, and a restore never brings one in.
+
 ### Archive format and manifest
 
 Backup archives are standard zip files whose internal layout mirrors the data folder:
@@ -1020,7 +1042,7 @@ competitions/<id>/<files>           (config.md, participants.csv, seeds.csv, poo
                                      history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
 ```
 
-Working directories (`.wal/`, `backups/`, `.restore/`), `court-control.json` and temporary and write-check files (`*.tmp`, `*.tmp-*`, `.write-check-*`) are never written into an archive.
+Working directories (`.wal/`, `backups/`, `.restore/`), `court-control.json`, `.server.lock` and temporary and write-check files (`*.tmp`, `*.tmp-*`, `.write-check-*`) are never written into an archive.
 
 The `manifest.json` file contains:
 

@@ -360,6 +360,16 @@ func (s *Store) snapshotLocked(scope SnapshotScope, ids []string, tolerateCorrup
 	return snap, nil
 }
 
+// ServerLockName is the lock file a running server holds in the root of the
+// data folder while it has the folder open (cmd/folder_lock.go), so a second
+// server on the same folder stops instead of writing beside the first. It is
+// a working file, not a tournament record, and it is kept out of every
+// backup: snapshotTournamentFilesLocked reads only the root files it names
+// (tournament.md, branding/, sponsors/), a competition snapshot reads only
+// competitions/<id>/, and an archive's layout check refuses any other root
+// entry, so a restore never brings one in either.
+const ServerLockName = ".server.lock"
+
 func (s *Store) snapshotTournamentFilesLocked(snap *Snapshot) error {
 	tournPath := filepath.Clean(filepath.Join(s.folder, "tournament.md"))
 	raw, err := s.root.readFile(tournPath)

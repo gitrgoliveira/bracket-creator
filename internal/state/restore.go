@@ -982,6 +982,13 @@ func (s *Store) stageTournamentMD(tokenDir string, ai *restoreArchiveInfo, passw
 	if ai.tourn != nil {
 		t = *ai.tourn
 	}
+	// An archive from before Tournament.ID names none: the restore's
+	// load-time migration gives it the id its settings derive, the one a
+	// second staging of this restore, a restore rolled forward after a crash
+	// and the folder the backup was taken from (on its next start) give it.
+	if t.ID == "" {
+		t.ID = derivedTournamentID(&t)
+	}
 	t.Password = password
 	data, err := writeFrontMatter(&t)
 	if err != nil {

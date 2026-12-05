@@ -730,7 +730,7 @@ func TestLockedCache_ACachedLineupLoadKeepsTheArrivalStampAhead(t *testing.T) {
 		require.Equal(t, ahead, got[lineupStorageKey(l)].StartedAt)
 	})
 	require.Zero(t, lineupParses.Load()-before, "the load was a cache hit")
-	require.Greater(t, LineupArrivalStamp(comp), ahead)
+	require.Greater(t, s.LineupArrivalStamp(comp), ahead)
 }
 
 // fillAllFields is fillEveryField with no depth cut short of the types here: a

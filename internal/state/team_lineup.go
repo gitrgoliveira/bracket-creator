@@ -23,7 +23,6 @@ import (
 	"slices"
 	"sort"
 	"strconv"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -150,22 +149,12 @@ func removeTeamLineup(lineups map[string]domain.TeamLineup, teamID, matchID stri
 	return removed, true
 }
 
-// lineupArrivals holds, per competition, the last stamp LineupArrivalStamp
-// gave there (an *atomic.Int64 by competition id). Per competition (stage 6
-// review 9, G4): the stamps one competition's lineups.yaml holds order that
-// competition's changes only, so a stamp far ahead in one (a clock stepped
-// back since, a hand-edited file) never moves another's arrival stamps into
-// the future, where an unstamped change would outrank the device changes made
-// after it. Never reset, a deleted and recreated competition included: the
-// counter only climbs for the life of the process.
-var lineupArrivals sync.Map
-
-// lineupArrival is compID's arrival counter.
-func lineupArrival(compID string) *atomic.Int64 {
-	if v, ok := lineupArrivals.Load(compID); ok {
+// lineupArrival is compID's arrival counter (Store.lineupArrivals).
+func (s *Store) lineupArrival(compID string) *atomic.Int64 {
+	if v, ok := s.lineupArrivals.Load(compID); ok {
 		return v.(*atomic.Int64)
 	}
-	v, _ := lineupArrivals.LoadOrStore(compID, new(atomic.Int64))
+	v, _ := s.lineupArrivals.LoadOrStore(compID, new(atomic.Int64))
 	return v.(*atomic.Int64)
 }
 
@@ -175,8 +164,8 @@ func lineupArrival(compID string) *atomic.Int64 {
 // competition and after every stamp its lineups.yaml holds, so two such
 // changes landing in one millisecond keep their arrival order, which the carry
 // by stamp reads (a copy reads the changes made BEFORE its stamp).
-func LineupArrivalStamp(compID string) int64 {
-	last := lineupArrival(compID)
+func (s *Store) LineupArrivalStamp(compID string) int64 {
+	last := s.lineupArrival(compID)
 	for {
 		was := last.Load()
 		next := max(time.Now().UnixMilli(), was+1)
@@ -192,7 +181,7 @@ func LineupArrivalStamp(compID string) int64 {
 // the last start (a restart begins the counter at 0, and a clock stepped back
 // would give a removal an older stamp than one kept, and its record the same
 // key). Only that competition's counter moves (G4).
-func noteLineupStamps(compID string, lineups map[string]domain.TeamLineup) {
+func (s *Store) noteLineupStamps(compID string, lineups map[string]domain.TeamLineup) {
 	top := int64(0)
 	for _, l := range lineups {
 		top = max(top, l.RemovedAt, l.CopiedAt, l.StartedAt)
@@ -205,7 +194,7 @@ func noteLineupStamps(compID string, lineups map[string]domain.TeamLineup) {
 			}
 		}
 	}
-	last := lineupArrival(compID)
+	last := s.lineupArrival(compID)
 	for {
 		was := last.Load()
 		if was >= top || last.CompareAndSwap(was, top) {
@@ -217,13 +206,15 @@ func noteLineupStamps(compID string, lineups map[string]domain.TeamLineup) {
 // LineupChangeStamp is the stamp a lineup change of compID is ordered by: the
 // device's own (at) when it sent one, never after the server's time as it
 // lands, else that time (LineupArrivalStamp).
-func LineupChangeStamp(compID string, at int64) int64 { return arrivalOrStamp(compID, at) }
+func (s *Store) LineupChangeStamp(compID string, at int64) int64 {
+	return s.arrivalOrStamp(compID, at)
+}
 
 // arrivalOrStamp is the stamp a lineup change of compID is ordered by: the
 // device's own when it sent one, never after the server's time as it lands,
 // else that time.
-func arrivalOrStamp(compID string, at int64) int64 {
-	now := LineupArrivalStamp(compID)
+func (s *Store) arrivalOrStamp(compID string, at int64) int64 {
+	now := s.LineupArrivalStamp(compID)
 	if at > 0 && at < now {
 		return at
 	}
@@ -240,7 +231,7 @@ func (s *Store) parseTeamLineupsFile(compID, path string) (map[string]domain.Tea
 		}
 		return nil, err
 	}
-	return parseTeamLineupsBytes(compID, data)
+	return s.parseTeamLineupsBytes(compID, data)
 }
 
 // LoadTeamLineups returns every lineup persisted for compID, keyed by
@@ -315,7 +306,7 @@ func (s *Store) loadTeamLineupsLocked(compID string) (map[string]domain.TeamLine
 // a transaction staged, read-your-own-writes, else the file.
 func (s *Store) loadTeamLineupsVia(rio rosterIO, compID string) (map[string]domain.TeamLineup, error) {
 	if pending, ok := rio.staged(teamLineupFilename); ok {
-		return parseTeamLineupsBytes(compID, pending)
+		return s.parseTeamLineupsBytes(compID, pending)
 	}
 	return s.loadTeamLineupsLocked(compID)
 }
@@ -359,13 +350,13 @@ func decodeTeamLineupsBytes(data []byte) (map[string]domain.TeamLineup, error) {
 // parseTeamLineupsBytes parses lineups.yaml from in-memory bytes.
 // Used by tx-internal read-your-own-writes (storeTx LoadTeamLineups).
 // Empty input → empty map, matching the "file does not exist" contract.
-func parseTeamLineupsBytes(compID string, data []byte) (map[string]domain.TeamLineup, error) {
+func (s *Store) parseTeamLineupsBytes(compID string, data []byte) (map[string]domain.TeamLineup, error) {
 	lineupParses.Add(1)
 	out, err := decodeTeamLineupsBytes(data)
 	if err != nil || len(data) == 0 {
 		return out, err
 	}
-	noteLineupStamps(compID, out)
+	s.noteLineupStamps(compID, out)
 	return out, nil
 }
 
@@ -383,7 +374,7 @@ func parseTeamLineupsBytes(compID string, data []byte) (map[string]domain.TeamLi
 func (s *Store) saveTeamLineupsLocked(compID string, lineups map[string]domain.TeamLineup, write writeFn) error {
 	// Every stamp written is behind the next arrival stamp, as every stamp
 	// read is (m5): a start stamped by a device a little ahead included.
-	noteLineupStamps(compID, lineups)
+	s.noteLineupStamps(compID, lineups)
 	keys := make([]string, 0, len(lineups))
 	for k := range lineups {
 		keys = append(keys, k)
@@ -610,7 +601,7 @@ func (s *Store) RemoveTeamLineupAt(compID, teamID, matchID string, round int, at
 	if err != nil {
 		return false, err
 	}
-	removed, changed := removeTeamLineup(current, teamID, matchID, round, arrivalOrStamp(compID, at))
+	removed, changed := removeTeamLineup(current, teamID, matchID, round, s.arrivalOrStamp(compID, at))
 	if !changed {
 		return false, nil
 	}

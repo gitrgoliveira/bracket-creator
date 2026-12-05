@@ -126,6 +126,10 @@ type StoreTx interface {
 	// RemoveTeamLineupAt takes a lineup slot away, ordered by the removal's
 	// own stamp (0: stamped as it lands); removed says a lineup was taken.
 	RemoveTeamLineupAt(compID, teamID, matchID string, round int, at int64) (bool, error)
+	// LineupArrivalStamp is Store.LineupArrivalStamp: the server's time for
+	// a lineup change of compID ordered by its arrival, from the store's own
+	// per-competition counter.
+	LineupArrivalStamp(compID string) int64
 	// ReplaceTeamLineupSlot sets every record of one lineup slot, the live
 	// one and the removed ones, in one staged write.
 	ReplaceTeamLineupSlot(compID, teamID, matchID string, round int, records []domain.TeamLineup, teamSize int) error
@@ -806,7 +810,7 @@ func (t *storeTx) LoadTeamLineupsWithRemoved(compID string) (map[string]domain.T
 		var parsed map[string]domain.TeamLineup
 		var err error
 		if pending, ok := t.pendingFor(teamLineupFilename); ok {
-			parsed, err = parseTeamLineupsBytes(compID, pending)
+			parsed, err = t.store.parseTeamLineupsBytes(compID, pending)
 		} else {
 			parsed, err = t.store.loadTeamLineupsLocked(compID)
 		}
@@ -905,7 +909,7 @@ func (t *storeTx) RemoveTeamLineupAt(compID, teamID, matchID string, round int, 
 	if err != nil {
 		return false, err
 	}
-	removed, changed := removeTeamLineup(current, teamID, matchID, round, arrivalOrStamp(compID, at))
+	removed, changed := removeTeamLineup(current, teamID, matchID, round, t.store.arrivalOrStamp(compID, at))
 	if !changed {
 		return false, nil
 	}
@@ -914,6 +918,12 @@ func (t *storeTx) RemoveTeamLineupAt(compID, teamID, matchID string, round int, 
 	}
 	t.keepLineups(current)
 	return removed, nil
+}
+
+// LineupArrivalStamp is Store.LineupArrivalStamp inside the transaction: the
+// counter is the store's, so it reads nothing the transaction staged.
+func (t *storeTx) LineupArrivalStamp(compID string) int64 {
+	return t.store.LineupArrivalStamp(compID)
 }
 
 // ReplaceTeamLineupSlot sets the records of one lineup slot (a team's

@@ -49,16 +49,46 @@ func noteRetiredAdminPasswordHash() {
 // the long-lived SSE goroutines. The returned *APIRateLimiter should
 // also be closed on shutdown to stop the per-IP cleanup goroutine.
 func NewRouter(store *state.Store, eng *engine.Engine, res *resources.Resources, verifier PasswordVerifier) (*gin.Engine, *Hub, *APIRateLimiter) {
-	return NewRouterWithHub(store, eng, res, verifier, NewHub(), false)
+	return NewRouterWithHub(store, eng, res, verifier, NewHub(), RouterOptions{})
+}
+
+// RouterOptions is how the server the router runs in is set up, as far as
+// the router's own routes need to know it. The zero value is a `mobile-app`
+// whose address is not known, with the schedule feature off.
+type RouterOptions struct {
+	// ScheduleEnabled is sourced from ENABLE_TOURNAMENT_SCHEDULE (mp-fwce)
+	// and reported by GET /api/auth-config.
+	ScheduleEnabled bool
+	// ListenAddress is the host the server listens on (`--bind`, or
+	// "0.0.0.0" in launch mode); empty means every interface, as net.Listen
+	// reads it. GET /api/network/addresses judges from it whether another
+	// device can reach the server.
+	ListenAddress string
+	// Port is the port the server listens on, which every address
+	// GET /api/network/addresses answers carries.
+	Port int
+	// Launch is true when the server was started by a bare run (the
+	// double-click launch) rather than by `mobile-app`: the page is told so
+	// before any request (the bc-launch meta tag, WithLaunchMeta) and by
+	// auth-config's launch block, and only this computer may create the
+	// tournament of an empty folder (launchBootstrapGuard).
+	Launch bool
+	// OpenFolder is the tournament folder a launch has open, told only to a
+	// page on this computer (auth-config's launch block).
+	OpenFolder string
+
+	// tournamentIDs reads the open tournament's id for auth-config; set by
+	// NewRouterWithHub, nil (no id told) where a test registers the route
+	// on its own.
+	tournamentIDs tournamentIDSource
 }
 
 // NewRouterWithHub is the testable / configurable variant, pass a
 // pre-built Hub (e.g. one with NewHubWithLimits) instead of constructing
 // the default. cmd/mobile_app.go uses this to apply the SSE_MAX_CLIENTS
-// override; tests use it to inject a small-capacity hub.
-// scheduleEnabled is sourced from ENABLE_TOURNAMENT_SCHEDULE (mp-fwce) and
-// forwarded to RegisterAuthConfigHandlers.
-func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Resources, verifier PasswordVerifier, hub *Hub, scheduleEnabled bool) (*gin.Engine, *Hub, *APIRateLimiter) {
+// override; tests use it to inject a small-capacity hub. opts says how the
+// server is set up (RouterOptions).
+func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Resources, verifier PasswordVerifier, hub *Hub, opts RouterOptions) (*gin.Engine, *Hub, *APIRateLimiter) {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.Default()
 	// Trust no proxy by default: gin.Default() trusts every peer's
@@ -95,7 +125,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	r.Use(func(c *gin.Context) {
 		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, X-Tournament-Password, X-Confirm-Password, "+revealKeyHeader)
+		c.Writer.Header().Set("Access-Control-Allow-Headers", "Origin, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, X-Tournament-Password, X-Confirm-Password, "+tournamentIDHeader+", "+revealKeyHeader)
 		// Every answer names the build that gave it (bc-evts F2).
 		c.Writer.Header().Set(BuildHeader, AppBuild())
 		// The viewer reads name the newest event they already hold
@@ -152,6 +182,17 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 			c.Next()
 		}
 	})
+
+	// A request naming another tournament than the one open here
+	// (X-Tournament-Id) is refused other_tournament, on every /api route,
+	// reads and the event ticket included, and before the sign-in, so a
+	// device holding another tournament's password is told which is wrong
+	// rather than asked to sign in (tournament_id.go). The hub's hello and
+	// auth-config read the same id.
+	tournamentIDs := storeTournamentIDs{store: store}
+	r.Use(tournamentIDGuard(tournamentIDs))
+	hub.attachTournamentIDs(tournamentIDs)
+	opts.tournamentIDs = tournamentIDs
 
 	// The audience judge and the name masks (bc-hnam), one instance shared
 	// by every public read and the event stream, so a competition's mask is
@@ -220,7 +261,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// inert payloads when locked mode is active, see handlers_reset.go
 	// and handlers_auth_config.go.
 	RegisterResetHandlers(api, store, verifier, hub)
-	RegisterAuthConfigHandlers(api, verifier, scheduleEnabled)
+	RegisterAuthConfigHandlers(api, verifier, opts)
 
 	// Admin API endpoints (protected). Split into three sub-groups by
 	// expected body size so the body cap fires BEFORE AuthMiddleware at
@@ -232,12 +273,15 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	//
 	// Use adminGroup() to wire each group; it enforces the cap→auth ordering
 	// so new groups can't accidentally reverse it.
-	adminTinyBody := adminGroup(r, AnnouncementMaxBodyBytes, verifier, store)
+	adminTinyBody := adminGroup(r, AnnouncementMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterAnnouncementHandlers(adminTinyBody, store, hub)
 
-	adminSmallBody := adminGroup(r, DefaultMaxBodyBytes, verifier, store)
+	adminSmallBody := adminGroup(r, DefaultMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterTournamentHandlers(adminSmallBody, store, hub, verifier)
 	RegisterCourtControlHandlers(adminSmallBody, courts)
+	// The addresses other devices in the hall open (the court address
+	// dialog); organiser only, and on the self-run gated list.
+	RegisterNetworkHandlers(adminSmallBody, opts)
 	// Deleting a competition or a kept backup asks for the password again
 	// (X-Confirm-Password); this middleware judges only the routes in
 	// confirmedRoutes, after the sign-in, and covers only the routes below.
@@ -276,7 +320,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// Backups (bc-bkrs): after the confirm middleware above, so the delete is judged.
 	RegisterBackupHandlers(adminSmallBody, store)
 
-	adminLargeBody := adminGroup(r, MaxImportBodyBytes, verifier, store)
+	adminLargeBody := adminGroup(r, MaxImportBodyBytes, verifier, store, opts.Launch)
 	RegisterImportHandlers(adminLargeBody, store, eng, hub)
 	// The restore asks for the password again; Use covers only the routes
 	// registered after it, so the import above is not judged.
@@ -288,11 +332,11 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// its own 2 MB group separate from the 1 MB JSON tier. DELETE rides
 	// on the same group; a DELETE sends no body, and one that did would be
 	// capped like a POST (MaxBodyBytes).
-	adminSponsorBody := adminGroup(r, SponsorMaxBodyBytes, verifier, store)
+	adminSponsorBody := adminGroup(r, SponsorMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterSponsorHandlers(adminSponsorBody, store, hub)
 
 	// Tournament branding logo (mp-scf), same 2 MB envelope as sponsors.
-	adminBrandingBody := adminGroup(r, BrandingMaxBodyBytes, verifier, store)
+	adminBrandingBody := adminGroup(r, BrandingMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterBrandingHandlers(adminBrandingBody, store, hub)
 
 	// Static files & SPA Fallback
@@ -310,6 +354,14 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 		// the headers had to reset package state or leak a consumed memo into
 		// whatever ran next.
 		assetETag := sync.OnceValue(func() string { return buildAssetETag(subFS) })
+		// A launch tells the page so in the page itself (WithLaunchMeta), so
+		// it knows before any request answers.
+		indexPage := func(data []byte) []byte {
+			if opts.Launch {
+				return WithLaunchMeta(data)
+			}
+			return data
+		}
 		// Custom handler to serve from embedded FS with SPA fallback
 		r.NoRoute(func(c *gin.Context) {
 			path := c.Request.URL.Path
@@ -331,7 +383,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 			// file server so the static bytes are never served bare.
 			if filePath == "index.html" {
 				if data, rerr := fs.ReadFile(subFS, "index.html"); rerr == nil {
-					serveIndexHTML(c, data, store, assetPrefix(assetETag()))
+					serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
 					return
 				}
 			}
@@ -389,7 +441,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 			if ext == "" || ext == ".html" {
 				data, err := fs.ReadFile(subFS, "index.html")
 				if err == nil {
-					serveIndexHTML(c, data, store, assetPrefix(assetETag()))
+					serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
 					return
 				}
 			}
@@ -399,6 +451,25 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	}
 
 	return r, hub, apiLimiter
+}
+
+// LaunchMetaTag is the tag a launch's page carries in its <head>: the page
+// reads it before it sends a request, so it knows it is in launch mode (the
+// folder page, the "not open yet" page) even while no request has answered.
+const LaunchMetaTag = `<meta name="bc-launch" content="1">`
+
+// WithLaunchMeta returns index.html with LaunchMetaTag added to its <head>.
+// Both servers of a launch use it: the router once a folder is open, and the
+// launcher before one is. A page with no </head> is returned unchanged.
+func WithLaunchMeta(page []byte) []byte {
+	head := strings.Index(string(page), "</head>")
+	if head == -1 {
+		return page
+	}
+	out := make([]byte, 0, len(page)+len(LaunchMetaTag)+5)
+	out = append(out, page[:head]...)
+	out = append(out, "    "+LaunchMetaTag+"\n"...)
+	return append(out, page[head:]...)
 }
 
 // buildAssetETag is the validator for the compiled front-end under /dist/.

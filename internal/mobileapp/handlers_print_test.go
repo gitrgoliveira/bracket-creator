@@ -3,6 +3,7 @@ package mobileapp
 import (
 	"archive/zip"
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -198,10 +199,35 @@ func TestPrintHandler_SofficeAbsent(t *testing.T) {
 
 			assert.Equal(t, http.StatusServiceUnavailable, w.Code,
 				"type=%s: expected 503 when soffice is absent", printType)
-			assert.Contains(t, w.Body.String(), "LibreOffice")
-			// OS-agnostic actionable guidance (no platform-specific install cmd).
-			assert.Contains(t, w.Body.String(), "$LIBREOFFICE_PATH")
+			var body map[string]string
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+			assert.Equal(t, libreOfficeMissingMessage, body["error"])
 		})
+	}
+}
+
+// TestLibreOfficeMissingMessage pins what the 503 tells the organiser, on
+// every machine (TestPrintHandler_SofficeAbsent runs only where LibreOffice is
+// missing): LibreOffice is free, its standard install is enough with no PATH
+// change, the rest of the app works without it, and where to get it. It keeps
+// $LIBREOFFICE_PATH for an install elsewhere and the -pdf image for Docker,
+// and names no platform-specific install command.
+func TestLibreOfficeMissingMessage(t *testing.T) {
+	for _, want := range []string{
+		"LibreOffice",
+		"free",
+		"standard install is enough",
+		"press Download again",
+		"no PATH change",
+		"Everything else in the app works without it",
+		"https://www.libreoffice.org/download/download-libreoffice/",
+		"$LIBREOFFICE_PATH",
+		"bracket-creator-mobile-pdf",
+	} {
+		assert.Contains(t, libreOfficeMissingMessage, want)
+	}
+	for _, unwanted := range []string{"apt", "brew", "winget", "choco", "ensure 'soffice' is on PATH"} {
+		assert.NotContains(t, libreOfficeMissingMessage, unwanted)
 	}
 }
 

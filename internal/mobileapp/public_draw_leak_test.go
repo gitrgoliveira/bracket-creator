@@ -383,7 +383,7 @@ func buildPDLWorld(t *testing.T) *pdlWorld {
 	}))
 	eng := engine.New(store)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html><head></head><body>draw</body></html>")}})
-	r, hub, limiter := NewRouterWithHub(store, eng, res, NewFileVerifier(store), NewHubWithHistory(4000), false)
+	r, hub, limiter := NewRouterWithHub(store, eng, res, NewFileVerifier(store), NewHubWithHistory(4000), RouterOptions{})
 	t.Cleanup(limiter.Close)
 	t.Cleanup(hub.Close)
 	w := &pdlWorld{

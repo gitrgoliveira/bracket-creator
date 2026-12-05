@@ -65,13 +65,15 @@ type writeSequenceAnswer struct {
 }
 
 // writeSequenceHeaders are the request headers a part carries from the
-// sequence: the password every door judges and the body's type.
+// sequence: the password every door judges, the tournament the device wrote
+// the parts for (tournamentIDHeader, so a part is refused other_tournament
+// exactly as the sequence would be) and the body's type.
 // Accept-Encoding is left out on purpose, so the gzip middleware leaves each
 // part's answer plain. X-Forwarded-For and X-Real-IP are left out too: a part
 // carries the caller's address as the sequence was judged (see
 // partRemoteAddr), never the headers again, so a part can never be judged
 // from a different address than the sequence.
-var writeSequenceHeaders = []string{"X-Tournament-Password", "Content-Type"}
+var writeSequenceHeaders = []string{"X-Tournament-Password", tournamentIDHeader, "Content-Type"}
 
 // writeSequenceRoute is the method and path of a part's door.
 func writeSequenceRoute(p writeSequencePart) (method, path string) {

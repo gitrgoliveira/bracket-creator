@@ -32,7 +32,7 @@ func newAssetRouter(t *testing.T, files fstest.MapFS) http.Handler {
 	require.NoError(t, err)
 	hub := NewHub()
 	t.Cleanup(hub.Close)
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, files), nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, files), nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	return r
 }

@@ -114,7 +114,7 @@ func TestFolderLockHelperProcess(t *testing.T) {
 // once that process ends, killed without releasing it as a crash would.
 func TestLockFolder_AnotherProcessHoldsTheFolderUntilItEnds(t *testing.T) {
 	dir := t.TempDir()
-	child := exec.Command(os.Args[0], "-test.run=^TestFolderLockHelperProcess$") // #nosec G204 -- this test binary, run as a child
+	child := exec.Command(os.Args[0], "-test.run=^TestFolderLockHelperProcess$")
 	child.Env = append(os.Environ(), lockHelperEnv+"="+dir)
 	out, err := child.StdoutPipe()
 	require.NoError(t, err)

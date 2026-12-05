@@ -57,11 +57,28 @@ linters:
       # chose, on an http(s) address it parsed or a folder it checked exists.
       # The program name and its argument vary by system, so no constant call
       # exists. The Makefile's gosec targets exclude it for this file alone
-      # too, and the line carries a #nosec for CI's direct gosec scan.
+      # too.
       - path: internal/launcher/desktop/commands\.go
         linters:
           - gosec
         text: G204
+      # internal/launcher/suggest.go looks at the Documents folder that the
+      # desktop's own user-dirs.dirs names (xdgDocuments): an absolute path
+      # read from the organiser's configuration, only stat-ed, never written.
+      # The path comes from a file by design, so no rewrite avoids the taint.
+      # The Makefile's gosec targets exclude it for this file alone too.
+      - path: internal/launcher/suggest\.go
+        linters:
+          - gosec
+        text: G703
+      # cmd/folder_lock.go makes the data folder the person running the server
+      # chose (-f, TOURNAMENT_DATA_DIR, or the folder they picked in launch
+      # mode) before it takes the lock, as state.NewStore makes it, with their
+      # own rights. Making the folder is the point, not a traversal.
+      - path: cmd/folder_lock\.go
+        linters:
+          - gosec
+        text: G703
 
 formatters:
   enable:

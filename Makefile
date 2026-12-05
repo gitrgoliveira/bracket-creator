@@ -124,8 +124,13 @@ go/lint: go/fmt go/generate ## Run linters
 # system's own open command (open, xdg-open, rundll32, explorer) that
 # internal/launcher chose, on an address it parsed or a folder it checked.
 # gosec flags every non-constant argument, so no rewrite of either call
-# satisfies it. .golangci.yml carries the same exclusions, path-scoped alike.
-GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204;internal/launcher/desktop/commands\.go:G204
+# satisfies it. G703 (path traversal by taint) is excluded for two files
+# alone: xdgDocuments (internal/launcher/suggest.go) stats the
+# absolute Documents folder the desktop's own user-dirs.dirs names, and
+# lockFolder (cmd/folder_lock.go) makes the data folder the person running the
+# server chose. Both are their whole job.
+# .golangci.yml carries the same exclusions, path-scoped alike.
+GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204;internal/launcher/desktop/commands\.go:G204;internal/launcher/suggest\.go:G703;cmd/folder_lock\.go:G703
 
 go/sec: go/generate ## Run security scans (gosec)
 	@echo "Running security scans..."

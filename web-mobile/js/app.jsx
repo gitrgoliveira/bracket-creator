@@ -2118,6 +2118,10 @@ function App({ launchConfig = null } = {}) {
       <CreateTournament
         authConfig={authConfig}
         onCreated={(t, p) => {
+          // Learned first: the sign-in below is kept for the tournament just
+          // made, and learning it later runs the stored-credential step the
+          // mount effect holds, which would sign the organiser straight out.
+          learnTournamentId(t.id);
           setTournament(t);
           setAuthed(true);
           setMode("admin");

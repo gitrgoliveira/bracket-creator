@@ -3,6 +3,7 @@ package launcher
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,7 +108,7 @@ func xdgDocuments(home string, getenv func(string) string) string {
 		config = filepath.Join(home, ".config")
 	}
 	// The file the desktop wrote in the organiser's own configuration folder.
-	data, err := os.ReadFile(filepath.Join(config, "user-dirs.dirs")) // #nosec G304 -- the organiser's own configuration file
+	data, err := fs.ReadFile(os.DirFS(config), "user-dirs.dirs")
 	if err != nil {
 		return ""
 	}
@@ -121,7 +122,7 @@ func xdgDocuments(home string, getenv func(string) string) string {
 			dir = home + rest
 		}
 		// A path the desktop's own file names, only looked at, never written.
-		if info, err := os.Stat(dir); filepath.IsAbs(dir) && err == nil && info.IsDir() { // #nosec G703 -- the organiser's own configuration names it
+		if info, err := os.Stat(dir); filepath.IsAbs(dir) && err == nil && info.IsDir() {
 			return filepath.Clean(dir)
 		}
 	}

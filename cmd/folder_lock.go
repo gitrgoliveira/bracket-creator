@@ -46,7 +46,7 @@ func lockFolder(folder string) (*folderLock, error) {
 	// The folder is the one the person running the server chose (the -f
 	// flag, TOURNAMENT_DATA_DIR, or the folder they picked in launch mode),
 	// opened with their own rights: making it is the point, not a traversal.
-	if err := os.MkdirAll(folder, 0o700); err != nil { // #nosec G703 -- the operator's own chosen data folder, made as state.NewStore makes it
+	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return nil, fmt.Errorf("open the data folder %q: %w", folder, err)
 	}
 	unlock, err := lockServerFile(folder)

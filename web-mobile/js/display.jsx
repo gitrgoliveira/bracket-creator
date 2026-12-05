@@ -15,6 +15,8 @@
 import { TvDisplay, TvWhiteBoard, TvIndividualBoard, gatherIndividualGroup, findNextPoolOnCourt } from './display_scoreboard.jsx';
 import { LobbyDisplay, LobbyMatchCell, LOBBY_COLORS, buildCourtSlots, LOBBY_PAGE_SIZE, LOBBY_CYCLE_MS, LOBBY_ROWS } from './display_lobby.jsx';
 import { StreamingOverlay, overlayPositionLabel, findCurrentBoutIndex } from './streaming_overlay.jsx';
+import { useLiveWindow } from './viewer_window.jsx';
+import { fetchViewerWindow } from './api_client_requests.jsx';
 import {
     sideLabel,
     findRunningOnCourt,
@@ -41,7 +43,14 @@ import {
 // to TvDisplay (mp-9ukk Phase 2): the per-court board shows a small coloured
 // dot that distinguishes server-fresh vs operator-broadcast vs no feed, without
 // hiding the layout on outage. app.jsx owns both values and feeds them down.
-function DisplayRoute({ tournament, competitions, connected = true, linkState = 'connected' }) {
+//
+// `feedAnswered` (bc-slim): the single-court board reads its own shiaijo's
+// court feed (app.jsx), which can answer with no competition at all; true once
+// it did, so the board shows its empty state rather than "Loading". While the
+// board has no match to show it reads the window as well (useLiveWindow,
+// viewer_window.jsx), only for its line naming the other shiaijo still playing,
+// which a court feed cannot answer.
+function DisplayRoute({ tournament, competitions, connected = true, linkState = 'connected', feedAnswered = false }) {
     const useQuery = window.AppRouter?.useQuery;
     // Prefer the reactive useQuery hook (re-renders on popstate). If
     // window.AppRouter hasn't been set yet (e.g. a component test that renders
@@ -63,6 +72,10 @@ function DisplayRoute({ tournament, competitions, connected = true, linkState = 
     // Normalise "all" case-insensitively; keep single-court labels in
     // their declared case because the venue uses "A", "B", … not "a".
     const court = courtRaw.toLowerCase() === 'all' ? 'ALL' : courtRaw.toUpperCase();
+    // The single-court board reports whether it has a match to show; while it
+    // has none, the window gives its other-shiaijo line.
+    const [boardEmpty, setBoardEmpty] = React.useState(false);
+    const otherCourtsCompetitions = useLiveWindow(boardEmpty && !overlay && court !== 'ALL', fetchViewerWindow);
 
     if (overlay) {
         return <StreamingOverlay court={court} position={position} competitions={competitions} />;
@@ -70,7 +83,13 @@ function DisplayRoute({ tournament, competitions, connected = true, linkState = 
     if (court === 'ALL') {
         return <LobbyDisplay tournament={tournament} competitions={competitions} connected={connected} />;
     }
-    return <TvDisplay court={court} tournament={tournament} competitions={competitions} linkState={linkState} />;
+    return (
+        <TvDisplay
+            court={court} tournament={tournament} competitions={competitions} linkState={linkState}
+            feedAnswered={feedAnswered} onBoardEmpty={setBoardEmpty}
+            otherCourtsCompetitions={otherCourtsCompetitions}
+        />
+    );
 }
 
 export {

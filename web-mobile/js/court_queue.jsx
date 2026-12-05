@@ -207,6 +207,46 @@ export function orderOnCourt(competitions, court) {
     return entries;
 }
 
+// The stages of one shiaijo (FR14, FR15): the one owner the public home's board and
+// the court console's Next card both ask, so they always agree. Reads matches carrying
+// the server's court-wide queuePosition (the window's and the aggregate's alike):
+// now is the running match (the earlier scheduled time when two run); next, getReady
+// and goToCourt are the first three waiting ones in queuePosition order. A barred
+// match (a side withdrawn or barred) cannot be fought as scheduled and is skipped,
+// and a waiting match with no queuePosition sorts after every queued one, in the order
+// given. A slot with no match is null.
+export function courtStages(matches, court) {
+    const onCourt = [];
+    (matches || []).forEach((m, i) => {
+        if (m && (m.court || "") === (court || "")) onCourt.push({ m, i });
+    });
+
+    const running = onCourt
+        .filter(({ m }) => m.status === 'running')
+        .sort((x, y) => {
+            const tx = queueSortTime(x.m.scheduledAt);
+            const ty = queueSortTime(y.m.scheduledAt);
+            if (tx !== ty) return tx < ty ? -1 : 1;
+            return x.i - y.i;
+        });
+
+    const waiting = onCourt
+        .filter(({ m }) => m.status === 'scheduled' && !isBarredMatch(m))
+        .sort((x, y) => {
+            const px = Number(x.m.queuePosition) || Infinity;
+            const py = Number(y.m.queuePosition) || Infinity;
+            if (px !== py) return px < py ? -1 : 1;
+            return x.i - y.i;
+        });
+
+    return {
+        now: running[0]?.m || null,
+        next: waiting[0]?.m || null,
+        getReady: waiting[1]?.m || null,
+        goToCourt: waiting[2]?.m || null,
+    };
+}
+
 // queueMoveCourts answers the courts on which another competition's match
 // update can move a queue place: a match not seen before, or one whose status,
 // court or scheduled time changed. A score tap changes none of them, so it

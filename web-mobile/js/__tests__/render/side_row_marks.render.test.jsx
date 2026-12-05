@@ -1,0 +1,80 @@
+// P3.3: a row cell carries its side's marks. SideCell draws the cell's own score
+// at its right end, for an individual match and a team match alike, with the
+// screen-reader words ("no points", "score") and the muted dash.
+import React from 'react';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { SideCell, SidePoints, sidePointsFor } from '../../side_cell.jsx';
+
+const SHIRO = { id: 'p-shiro', name: 'Shiro Person' };
+const AKA = { id: 'p-aka', name: 'Aka Person' };
+
+const Row = ({ match, isTeam }) => (
+  <div>
+    <SideCell side="shiro" className="cell" points={sidePointsFor(match, 'shiro', isTeam)}>Shiro Person</SideCell>
+    <SideCell side="aka" className="cell" points={sidePointsFor(match, 'aka', isTeam)}>Aka Person</SideCell>
+  </div>
+);
+
+describe('a side cell carries its own score', () => {
+  it('shows a team side its IV and PW with the labels', () => {
+    const m = {
+      status: 'completed', sideA: AKA, sideB: SHIRO, winner: SHIRO, decision: 'fought',
+      teamResult: { shiroIV: 1, akaIV: 0, shiroPW: 2, akaPW: 1 }, subResults: [{}],
+    };
+    render(<Row match={m} />);
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 1PW 2');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 1');
+  });
+
+  it('shows a team match just started as IV 0 PW 0 on each side', () => {
+    const m = { status: 'running', sideA: AKA, sideB: SHIRO, teamResult: { shiroIV: 0, akaIV: 0, shiroPW: 0, akaPW: 0 } };
+    render(<Row match={m} />);
+    expect(screen.getByTestId('side-pts-shiro').textContent).toContain('IV 0');
+    expect(screen.getByTestId('side-pts-aka').textContent).toContain('PW 0');
+  });
+
+  it('shows an individual side its letters, and a muted dash that reads "no points" for none', () => {
+    const m = { status: 'completed', sideA: AKA, sideB: SHIRO, winner: SHIRO, decision: 'fought', ipponsB: ['M'], ipponsA: [] };
+    render(<Row match={m} />);
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro points: M');
+    const aka = screen.getByTestId('side-pts-aka');
+    expect(aka.className).toContain('side-pts--none');
+    expect(aka.textContent).toBe('Aka: no points–');
+    expect(aka.querySelector('[aria-hidden="true"]').textContent).toBe('–');
+    expect(aka.querySelector('.sr-only').textContent).toBe('Aka: no points');
+  });
+
+  it('shows an individual match just started as a dash on both sides', () => {
+    const m = { status: 'running', sideA: AKA, sideB: SHIRO, ipponsA: [], ipponsB: [] };
+    render(<Row match={m} />);
+    expect(screen.getByTestId('side-pts-shiro').className).toContain('side-pts--none');
+    expect(screen.getByTestId('side-pts-aka').className).toContain('side-pts--none');
+  });
+
+  it('puts a decision on the winner as maru and its mark, and the loser a dash', () => {
+    const m = { status: 'completed', sideA: AKA, sideB: SHIRO, winner: AKA, decision: 'fusensho', ipponsA: [], ipponsB: [] };
+    render(<Row match={m} />);
+    const aka = screen.getByTestId('side-pts-aka');
+    expect(aka.textContent).toBe('Aka points: ○○Fus.');
+    expect(aka.querySelector('.side-pts__k').textContent).toBe('Fus.');
+    expect(screen.getByTestId('side-pts-shiro').className).toContain('side-pts--none');
+  });
+
+  it('keeps the score after the name, inside the tinted cell, with the cell side label first', () => {
+    const m = { status: 'completed', sideA: AKA, sideB: SHIRO, winner: SHIRO, decision: 'fought', ipponsB: ['M'], ipponsA: [] };
+    const { container } = render(<Row match={m} />);
+    const cell = container.querySelector('.side-fill--shiro');
+    const kids = Array.from(cell.children).map((c) => c.className);
+    expect(kids).toEqual(['sr-only', 'side-pts']);
+    expect(cell.textContent.startsWith('Shiro: Shiro Person')).toBe(true);
+  });
+
+  it('draws nothing for a scheduled match, and nothing without points', () => {
+    const m = { status: 'scheduled', sideA: AKA, sideB: SHIRO };
+    const { container } = render(<Row match={m} />);
+    expect(container.querySelector('.side-pts')).toBeNull();
+    const bare = render(<SidePoints side="aka" points={null} />);
+    expect(bare.container.firstChild).toBeNull();
+  });
+});

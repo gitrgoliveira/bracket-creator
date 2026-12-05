@@ -93,7 +93,7 @@ async function schedulePairs(page, names) {
 // that meets one records what it saw (an annotation and an AUDIT row) instead
 // of failing; the fix takes the id out of this set, and the assertion holds
 // from then on. None is open now. Fixed, and asserted: S1 (a self-run
-// draw-ready competition's first match is on the home page's Up next and its
+// draw-ready competition's first match is on the home page's board and its
 // Overview), S3 (a strike tapped straight after naming a fighter counts), S4
 // (an engi result saved from the public flag editor is recorded as
 // self-reported), S5 (End match on the public kachinuki sheet finishes the
@@ -128,10 +128,10 @@ async function expectNoDecisions(page, record, what) {
 // Open the match card through a door, then let the bounce window of the tap
 // that opened it pass (the card ignores a tap inside it, useOpenedTapGuard),
 // so the next tap on the card counts.
-// The home page lists three matches under Up next across every shiaijo, and
-// the tests here share one tournament, so the home door first picks the
+// The home page's board holds every shiaijo's running match and next three,
+// and the tests here share one tournament, so the home door first picks the
 // match's shiaijo in "Filter by shiaijo", as a competitor looking for their
-// own court does (`which.court`).
+// own court does (`which.court`): the board then shows that shiaijo alone.
 async function openCard(page, door, which) {
   let card;
   if (door === 'home' && which.court) {

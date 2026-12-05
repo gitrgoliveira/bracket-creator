@@ -6,7 +6,7 @@ import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 
 // The court console's unsent taps on the court display, through the display's
 // real load path (bc-dfol, FR5 and FR6): App mounted at /display?court=A,
-// its list read from a stubbed API, its server pushes from a fake event
+// its shiaijo's court feed read from a stubbed API, its server pushes from a fake event
 // stream, and the console's boards arriving over the court channel.
 //
 // The console is another tab of the same browser. Most cases post its boards
@@ -79,7 +79,8 @@ const STUBBED_GLOBALS = {
   DisplayRoute: display.Component,
   API: {
     fetchTournament: vi.fn(async () => ({ name: 'T', mode: 'officiated', courts: ['A'] })),
-    fetchCompetitions: vi.fn(async () => [structuredClone(comp(Object.values(server.matches)))]),
+    // The single-court display reads its shiaijo's court feed (bc-slim).
+    fetchCourtMatches: vi.fn(async () => [structuredClone(comp(Object.values(server.matches)))]),
     fetchAuthConfig: vi.fn(async () => ({ mode: 'file', resetEnabled: true })),
     fetchAnnouncements: vi.fn(async () => []),
     subscribeToEvents: vi.fn((onEvent) => { sse.emit = onEvent; return () => {}; }),
@@ -101,7 +102,7 @@ const shown = (id) => {
   const c = (display.props.competitions || []).find((x) => x.id === 'c1');
   return c && (c.poolMatches || []).find((m) => m.id === id);
 };
-const listReads = () => window.API.fetchCompetitions.mock.calls.length;
+const listReads = () => window.API.fetchCourtMatches.mock.calls.length;
 
 // The console tab's raw channel, for boards posted by hand.
 let consoleChannel;
@@ -114,19 +115,25 @@ const postBoard = async (result) => {
   });
 };
 
-// A server push (match_updated) on the display's stream: the display reads
-// the list again through its list gate.
-const push = async (id) => {
+// emitAndSettle: a server event on the display's stream, past the delay of
+// any read it asks for.
+const emitAndSettle = async (event) => {
   const random = vi.spyOn(Math, 'random').mockReturnValue(0);
   try {
-    await act(async () => {
-      sse.emit({ type: 'match_updated', data: { competitionId: 'c1', result: { ...server.matches[id] } } });
-    });
+    await act(async () => { sse.emit(event); });
     await settle();
   } finally {
     random.mockRestore();
   }
 };
+
+// A server push (match_updated) on the display's stream. The court feed holds
+// the match, so the copy is applied in place (bc-slim); only a copy that moves
+// the match (its status, shiaijo or time) also reads the feed again.
+const push = (id) => emitAndSettle({ type: 'match_updated', data: { competitionId: 'c1', result: { ...server.matches[id] } } });
+
+// A court move (schedule_updated): the display reads its court feed again.
+const courtMove = () => emitAndSettle({ type: 'schedule_updated', data: {} });
 
 let unmount;
 afterAll(() => {
@@ -158,29 +165,50 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     await postBoard({ id: 'Pool A-2', status: 'running', ipponsA: ['D'], ipponsB: [], scoreVersion: 1 });
     expect(shown('Pool A-2').ipponsA, 'an unmarked older board is dropped').toEqual([]);
 
-    // 2. A refetch that answers the version held keeps the taps. The same read
-    // changes another match, so the refetch is known to have been shown.
-    setServer('Pool A-2', { hansokuB: 1 });
+    // 2. A server push of the version held is applied in place, reading
+    // nothing, and keeps the taps.
     let before = listReads();
     await push('Pool A-0');
-    expect(listReads(), 'the push read the list again').toBeGreaterThan(before);
+    expect(listReads(), 'a score push reads nothing').toBe(before);
+    expect(shown('Pool A-0').ipponsA, 'a push no newer keeps the tap').toEqual(['M']);
+    expect(shown('Pool A-0').followsConsole).toBe(true);
+
+    // A refetch that answers the version held keeps them too. The same read
+    // changes another match, so the refetch is known to have been shown.
+    setServer('Pool A-2', { hansokuB: 1 });
+    before = listReads();
+    await courtMove();
+    expect(listReads(), 'the court move read the feed again').toBeGreaterThan(before);
     expect(shown('Pool A-2').hansokuB, 'the refetch was shown').toBe(1);
     expect(shown('Pool A-0').ipponsA, 'a refetch no newer keeps the tap').toEqual(['M']);
     expect(shown('Pool A-0').followsConsole).toBe(true);
 
-    // 3. A refetch that answers a higher version replaces them.
+    // 3. A newer running push (the console's earlier taps landing while a
+    // later one is unsent) is applied in place under the push rule
+    // (mergeMatchPatch, data.jsx): the board stays, and the server copy
+    // becomes the base the release puts back.
     setServer('Pool A-0', { ipponsA: ['K'], scoreVersion: 4 });
     before = listReads();
     await push('Pool A-0');
-    expect(listReads()).toBeGreaterThan(before);
-    expect(shown('Pool A-0').ipponsA, 'a newer server copy replaces the tap').toEqual(['K']);
+    expect(listReads(), 'a score push reads nothing').toBe(before);
+    expect(shown('Pool A-0').ipponsA, 'a running push keeps the board').toEqual(['M']);
     expect(shown('Pool A-0').scoreVersion).toBe(4);
+    expect(shown('Pool A-0').consoleBase.ipponsA, 'the push is the new base').toEqual(['K']);
+    expect(shown('Pool A-0').followsConsole).toBe(true);
+
+    // A refetch that answers a higher version than the one held replaces them.
+    setServer('Pool A-0', { ipponsA: ['K'], scoreVersion: 5 });
+    before = listReads();
+    await courtMove();
+    expect(listReads(), 'the court move read the feed again').toBeGreaterThan(before);
+    expect(shown('Pool A-0').ipponsA, 'a newer server copy replaces the tap').toEqual(['K']);
+    expect(shown('Pool A-0').scoreVersion).toBe(5);
     expect(shown('Pool A-0').followsConsole).toBeUndefined();
 
     // 4. A finished copy always replaces, even at the version held.
-    await postBoard({ id: 'Pool A-0', status: 'running', ipponsA: ['K', 'M'], ipponsB: [], scoreVersion: 4, unsent: true });
+    await postBoard({ id: 'Pool A-0', status: 'running', ipponsA: ['K', 'M'], ipponsB: [], scoreVersion: 5, unsent: true });
     expect(shown('Pool A-0').ipponsA).toEqual(['K', 'M']);
-    setServer('Pool A-0', { status: 'completed', winner: 'Aoki', ipponsA: ['K'], scoreVersion: 4 });
+    setServer('Pool A-0', { status: 'completed', winner: 'Aoki', ipponsA: ['K'], scoreVersion: 5 });
     await push('Pool A-0');
     expect(shown('Pool A-0').status, 'a finished copy replaces the board').toBe('completed');
     expect(shown('Pool A-0').ipponsA).toEqual(['K']);
@@ -200,8 +228,10 @@ describe('the court display shows the court console\'s unsent taps (bc-dfol)', (
     await act(async () => { pendingListeners.get('c1/Pool A-1')(); });
     expect(shown('Pool A-1').ipponsA, 'the unsent tap shows with no editor open').toEqual(['M']);
     expect(shown('Pool A-1').followsConsole).toBe(true);
-    // A push for another match reads the list again: the tap stays.
+    // A push for another match, and a refetch no newer, leave the tap.
     await push('Pool A-0');
+    expect(shown('Pool A-1').ipponsA, 'a push for another match keeps it').toEqual(['M']);
+    await courtMove();
     expect(shown('Pool A-1').ipponsA, 'a refetch no newer keeps it').toEqual(['M']);
 
     // The tap lands: the answer is the server's copy, which holds it. The

@@ -103,10 +103,12 @@ export const watchHeroMatch = (page) => watchHero(page).locator('.wl-hero__sides
 export const competitionTab = (page, label) => page.locator('.viewer__tab', { hasText: new RegExp(`^${label}$`) });
 
 // The doors a spectator opens a match card through, besides the schedule's own
-// rows: Home's Now list, a pool's match list, and an Up next row (Home's or a
-// competition's Overview). Where one list holds several matches the row is
-// named by both competitors.
-export const homeNowRow = (page) => page.locator('.hero-running .vsched-item');
+// rows: Home's board, a pool's match list, and a competition Overview's Up next
+// row. Where one list holds several matches the row is named by both
+// competitors. homeNowRow is any match row on Home's board: the Now section
+// (one running match per shiaijo, first in the page) and each shiaijo's card
+// (Next, Get ready, Go to court); a shiaijo between matches has no row to tap.
+export const homeNowRow = (page) => page.locator('.court-board button.court-slot');
 export const poolRow = (page, { shiro, aka }) => page.locator('button.pool-match-numbered-row').filter({ hasText: shiro }).filter({ hasText: aka });
 export const upNextRow = (page, { shiro, aka }) => page.locator('button.vsched-item').filter({ hasText: shiro }).filter({ hasText: aka });
 

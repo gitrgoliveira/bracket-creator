@@ -1,7 +1,7 @@
 // Main App: single tournament per app/url. Tournament has multiple Competitions
 // (Men's Individual, Women's Individual, Teams, etc.). Auth gates admin mode.
 
-import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
+import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepNewerCompetitions, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
 import { holdReadSeq, readSeqOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
@@ -24,7 +24,12 @@ import { isWithheldMatchEvent } from './draw_visibility.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
-import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson } from './api_client_requests.jsx';
+import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson, fetchViewerWindow } from './api_client_requests.jsx';
+import { _overlayPendingFields } from './api_client_overlays.jsx';
+import {
+  createSlimRead, slimListKind, courtOfListKind, isSlimListKind, patchHeldList, readListOfKind, useFullListWanted,
+  LIST_WINDOW, WINDOW_REFRESH_MS,
+} from './viewer_window.jsx';
 import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
 import { FETCH_TIMEOUT_MS } from './write_result.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
@@ -450,6 +455,15 @@ function parseCourtFromSearch() {
   const query = AppRouter && AppRouter.parseSearch ? AppRouter.parseSearch(s) : {};
   const raw = query.court || 'A';
   return raw.toLowerCase() === 'all' ? 'ALL' : raw.toUpperCase();
+}
+
+// displayShowsOverlay: whether the /display URL asks for the streaming overlay
+// (`?overlay=true` or `=1`, as DisplayRoute reads it), which reads the whole
+// tournament rather than one shiaijo's court feed (slimListKind).
+function displayShowsOverlay() {
+  const s = typeof window !== 'undefined' ? (window.location.search || '') : '';
+  const query = AppRouter && AppRouter.parseSearch ? AppRouter.parseSearch(s) : {};
+  return query.overlay === 'true' || query.overlay === '1';
 }
 
 // alertNamedInCompetition: an outbox alert about a match names it by `where`,
@@ -1078,6 +1092,31 @@ function App() {
   const listReadOwedRef = useRef(false);
   const detailSeedRef = useRef({ compId: null, seq: 0 });
 
+  // bc-slim: which list the page reads (slimListKind, viewer_window.jsx): the
+  // public home reads the window, a single-court display its shiaijo's court
+  // feed, every other page the whole tournament, each when it opens. fetchList
+  // reads the kind current when it is called and the answer names it
+  // (`listKind`), so an answer read for another screen is never shown on this
+  // one (showList, load) and a change of kind reads again (the effect after the
+  // SSE one).
+  const fullListWanted = useFullListWanted();
+  const listKind = slimListKind({ mode, viewerScreen, viewerCompId, displayCourt, displayOverlay: displayShowsOverlay() });
+  const listKindRef = useLatestRef(listKind);
+  // The aggregate the home also reads while a screen on it wants it
+  // (useWantFullList: the watchlist once a visitor follows someone or opens
+  // its picker), beside the window, with the list's own handling: patched by
+  // every push and fetched again as the list was before (the SSE effect).
+  const [fullList, setFullList] = useState(null);
+  const fullListRef = useLatestRef(fullList);
+
+  // readListFor sends the read of a list kind: the window (with the court and
+  // time this device still has queued, as on every other read), a court feed,
+  // or the aggregate.
+  const readListFor = (kind) => readListOfKind(kind, {
+    api: window.API,
+    readWindow: () => fetchViewerWindow({ overlay: (c) => _overlayPendingFields(c) }),
+  });
+
   // fetchList reads the tournament and its competitions and answers the
   // tournament with its competitions set, or null when no tournament is
   // configured. The answer is covered only up to the lower of the two reads'
@@ -1092,8 +1131,10 @@ function App() {
       // the bootstrap state (a 200 with a null body on newer servers, or a 404
       // on older ones). Open the create-tournament gate without logging an error.
       if (!t || t.error) return null;
-      const comps = await window.API.fetchCompetitions();
+      const kind = listKindRef.current;
+      const comps = await readListFor(kind);
       t.competitions = comps;
+      t.listKind = kind;
       return holdReadSeq(t, Math.min(readSeqOf(t), readSeqOf(comps)));
     } catch (e) {
       // A failed fetch (network, 5xx) says nothing about whether a tournament
@@ -1120,6 +1161,9 @@ function App() {
   const showList = (t, readAs) => {
     setLoading(false);
     if (t === READ_SUPERSEDED || currentReadAudienceKey() !== readAs) return READ_SUPERSEDED;
+    // bc-slim: a list read for another screen (the window, a court feed or
+    // the whole tournament) is not this one's: the change of kind reads again.
+    if (t && t.listKind && t.listKind !== listKindRef.current) return READ_SUPERSEDED;
     if (!t) {
       setTournament(null);
       return true;
@@ -1585,7 +1629,11 @@ function App() {
     // again; the gate, not the fetch, shows what was read (takeList). While
     // the load is skipped an event asks the gate for nothing: its fetch would
     // cover no seq, so every event would still cost a flight and its deadline.
-    const listGate = createRefetchGate({
+    // bc-slim: a slim list (the home's window, a display's court feed) is read
+    // through its owner (createSlimRead, viewer_window.jsx): the same gate,
+    // plus what a push does to it (slimEvent below) and, for the window, the
+    // refresh after WINDOW_REFRESH_MS with no answer.
+    const listGateOptions = {
         schedule: timerPool.schedule,
         fetch: () => (listLoadSkipped() ? null : fetchListRef.current()),
         take: () => (listLoadSkipped() ? undefined : takeList()),
@@ -1593,7 +1641,35 @@ function App() {
         // Read at each schedule, so a test's Math.random stub reaches it.
         random: () => Math.random(),
         onError: (err) => console.error('Tournament refresh failed:', err),
-    });
+    };
+    const listIsSlim = isSlimListKind(listKind);
+    const listGate = listIsSlim
+        ? createSlimRead({
+            ...listGateOptions,
+            court: courtOfListKind(listKind),
+            refreshMs: listKind === LIST_WINDOW ? WINDOW_REFRESH_MS : null,
+        })
+        : createRefetchGate(listGateOptions);
+    // The aggregate the home reads beside its window while a screen wants it
+    // (fullList): its first read is sent at once, then it follows every event
+    // the list followed before the window (followFullList below).
+    const fullGate = (listKind === LIST_WINDOW && fullListWanted) ? createRefetchGate({
+        schedule: timerPool.schedule,
+        fetch: () => window.API.fetchCompetitions(),
+        take: () => {
+            const sentAs = currentReadAudienceKey();
+            return (comps) => {
+                if (!Array.isArray(comps) || currentReadAudienceKey() !== sentAs) return false;
+                setFullList((prev) => keepNewerCompetitions(prev, comps));
+                return true;
+            };
+        },
+        maxDelayMs: 2000,
+        random: () => Math.random(),
+        onError: (err) => console.error('Tournament refresh failed:', err),
+    }) : null;
+    if (fullGate) fullGate.now();
+    else if (fullListRef.current) setFullList(null);
     const detailGate = viewerCompId ? createRefetchGate({
         schedule: timerPool.schedule,
         fetch: () => window.API.fetchCompetitionDetails(viewerCompId),
@@ -1637,6 +1713,7 @@ function App() {
         if (loadNow) maybeLoad();
         else listGate.now();
         if (detailGate) detailGate.now();
+        if (fullGate) fullGate.now();
     };
 
     // restartReads is what a new stream asks of the page (resync_required, a
@@ -1648,6 +1725,7 @@ function App() {
     const restartReads = () => {
         listGate.restart();
         if (detailGate) detailGate.restart();
+        if (fullGate) fullGate.restart();
     };
 
     // F8: resync on tab resume. When the tab becomes visible again after
@@ -1712,7 +1790,34 @@ function App() {
         //     walls so they don't simultaneously storm GET /api/viewer/competitions.
         // Each asks its gate, which sends one fetch per burst (bc-sseq FR4).
         const refetchDetail = () => { if (detailGate) detailGate.event(event.seq); };
-        const refetchList = () => { if (!listLoadSkipped()) listGate.event(event.seq); };
+        const refetchList = () => {
+            if (!listLoadSkipped()) listGate.event(event.seq);
+            if (fullGate) fullGate.event(event.seq);
+        };
+        // bc-slim: a push to a slim list (the home's window, a display's court
+        // feed) is judged by its owner (createSlimRead's onEvent,
+        // viewer_window.jsx): applied in place through patch.jsx when it names a
+        // match the list holds, and fetched again (one fetch per burst) only
+        // when it moves a stage or names a match the list should gain.
+        const slimEvent = () => {
+            if (listLoadSkipped()) return;
+            const held = tournamentRef.current && tournamentRef.current.competitions;
+            const action = listGate.onEvent(event, held);
+            if (!action.apply) return;
+            setTournament((prev) => {
+                if (!prev || !Array.isArray(prev.competitions)) return prev;
+                const comps = patchHeldList(prev.competitions, event);
+                return comps === prev.competitions ? prev : { ...prev, competitions: comps };
+            });
+        };
+        // The aggregate beside the home's window keeps the list's handling
+        // from before the window: every push patches it, and it is fetched
+        // again as the list was.
+        const followFullList = () => {
+            if (!fullGate) return;
+            if (event.type === "match_updated") setFullList((prev) => patchHeldList(prev, event));
+            fullGate.event(event.seq);
+        };
         // another competition's event: refetch the open competition only when the two share a day (and, when `courts` is given, a court on that day)
         const refetchIfSharesDay = (event, courts) => {
             const otherDate = (compsRef.current || []).find(c => c.id === event.data?.competitionId)?.date || "";
@@ -1775,7 +1880,8 @@ function App() {
             // thundering the server when many displays are mounted on
             // the same venue LAN.
             if (mode === "display") {
-                refetchList();
+                if (listIsSlim) slimEvent();
+                else refetchList();
             } else if (isWithheldMatchEvent(event)) {
                 // bc-drpb: a hidden draft's match moved (its court, time or
                 // status), sent with no data. Its matches still take their
@@ -1817,8 +1923,13 @@ function App() {
             // refetch for all non-display viewers so status badges update.
             // Display mode is excluded because it already fires load() in the
             // `mode === "display"` block earlier in this same event handler.
+            // bc-slim: the home's window takes the push through its owner
+            // (slimEvent), so a score tap fetches nothing.
             if (mode !== "display" && (event.type === "competition_started" || event.type === "competition_completed" || (event.type === "match_updated" && !viewerCompId))) {
-                refetchList();
+                if (listIsSlim) {
+                    slimEvent();
+                    followFullList();
+                } else refetchList();
             }
         } else if (event.type === "schedule_updated") {
             // Court/time move: no competitionId in payload, so refresh the
@@ -1945,12 +2056,40 @@ function App() {
         listReadOwedRef.current = listGate.pending();
         listGate.dispose();
         if (detailGate) detailGate.dispose();
+        if (fullGate) fullGate.dispose();
         if (listGateRef.current === listGate) listGateRef.current = null;
         if (detailGateRef.current && detailGateRef.current.gate === detailGate) detailGateRef.current = null;
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('online', onOnline);
     };
-  }, [viewerCompId, mode, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef]);
+  }, [viewerCompId, mode, listKind, fullListWanted, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef]);
+
+  // bc-slim: a page whose list kind changed (the home's window, a court feed,
+  // the whole tournament) reads the new one when it opens, through the gate
+  // the SSE effect above just made for it. Not on the first render: the first
+  // load reads it.
+  const heldListKind = tournament ? tournament.listKind : undefined;
+  const listKindSettledRef = useRef(false);
+  useEffect(() => {
+    if (!listKindSettledRef.current) {
+      listKindSettledRef.current = true;
+      return;
+    }
+    if (heldListKind === listKind) return;
+    const gate = listGateRef.current;
+    if (gate) gate.now();
+    else Promise.resolve(loadRef.current()).catch((err) => console.error('Tournament refresh failed:', err));
+  }, [listKind, heldListKind, loadRef]);
+
+  // What the home reads (bc-slim): its board the window, and, while a screen
+  // on it wants the whole tournament (fullList), every other part of it the
+  // aggregate, as before the window. Memoized so a render that changed
+  // neither hands the home the same tournament.
+  const homeTournament = React.useMemo(
+    () => (tournament && fullList ? { ...tournament, competitions: fullList } : tournament),
+    [tournament, fullList]
+  );
+  const windowCompetitions = tournament && tournament.listKind === LIST_WINDOW ? tournament.competitions : null;
 
   useEffect(() => { selectedCompDataRef.current = selectedCompData; }, [selectedCompData]);
 
@@ -2130,6 +2269,9 @@ function App() {
         competitions={displayTournament.competitions || []}
         connected={sseConnected}
         linkState={linkState}
+        // bc-slim: the court feed answered (an empty one is a shiaijo with
+        // nothing on it, not a board still loading).
+        feedAnswered={!!tournament && courtOfListKind(tournament.listKind) !== null}
       />
     );
   }
@@ -2191,6 +2333,9 @@ function App() {
   }
 
   // viewer mode
+  // bc-slim: whether the list held is the whole tournament (not the home's
+  // window): the screens that list everything wait for it.
+  const listShowsWhole = tournament.listKind !== LIST_WINDOW;
   return (
     <>
       <PublicHeldWrites competitions={tournament && tournament.competitions} />
@@ -2245,6 +2390,10 @@ function App() {
           onTabChange={handleTabChange}
           paceLookup={paceLookup}
         />
+      ) : viewerScreen === "schedule" && !listShowsWhole ? (
+        // bc-slim: the schedule lists every match, so it waits for the whole
+        // tournament it reads when it opens, never showing the home's window.
+        <window.LoadingSpinner text="Loading..." />
       ) : viewerScreen === "schedule" ? (
         <window.ViewerSchedule
           tournament={tournament}
@@ -2290,8 +2439,9 @@ function App() {
             />
           : <window.LoadingSpinner text="Loading…" />
       ) : viewerScreen === "results" ? (
-        // mp-koqh: public results summary: all competition placings.
-        window.AllWinnersView
+        // mp-koqh: public results summary: all competition placings. It reads
+        // the whole tournament, read when it opens (bc-slim).
+        window.AllWinnersView && listShowsWhole
           ? <window.AllWinnersView
               tournament={tournament}
               onBack={() => setViewerScreen("home")}
@@ -2300,7 +2450,8 @@ function App() {
           : <window.LoadingSpinner text="Loading…" />
       ) : (
         <window.ViewerHome
-          tournament={tournament}
+          tournament={homeTournament}
+          windowCompetitions={windowCompetitions}
           onSelectCompetition={(compId) => { setViewerCompId(compId); setViewerTab(null); }}
           onOpenSchedule={() => setViewerScreen("schedule")}
           onAdminClick={requestAdmin}

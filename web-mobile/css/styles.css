@@ -2742,6 +2742,38 @@ a:hover {
     -45deg, transparent 0 6px, var(--shiro-hatch) 6px 7px);
 }
 
+/* A side's own score (SidePoints, side_cell.jsx): it sits at the right end of
+   that side's tinted cell, so no figure reads as the other side's. Team: "IV n
+   PW n" with the labels kept; individual: the waza letters, a muted dash for no
+   points, then the side's result mark. Mono, tabular, so the figures line up
+   down a column of rows. The cell must be a flex row for the auto margin to
+   push the score to its right end; flex-shrink 0 keeps the score whole and
+   lets the name ellipsise instead. */
+.side-pts {
+  margin-left: auto;
+  padding-left: 6px;
+  flex-shrink: 0;
+  display: inline-flex;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.side-pts__k {
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.side-pts--none {
+  color: var(--ink-3);
+  font-weight: 600;
+}
+.tw-match--running .side-pts {
+  color: var(--accent);
+}
+
 .pool-match-numbered-row__name {
   font-weight: 600;
   font-size: 12px;
@@ -4014,12 +4046,6 @@ details[open] > summary::before { transform: rotate(90deg); }
   min-width: 0;
 }
 
-/* Running count indicator in competition progress row */
-.bc-running-count {
-  color: var(--red);
-  font-weight: 600;
-}
-
 /* tournament index list */
 .vlist {
   display: flex;
@@ -4168,31 +4194,111 @@ details[open] > summary::before { transform: rotate(90deg); }
   color: var(--ink-2);
 }
 
-.hero-running {
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  border-radius: var(--r-lg);
-  padding: 12px 14px 14px;
-  margin-bottom: 16px;
-  box-shadow: 0 0 0 4px var(--accent-soft);
+/* The home board (viewer_home.jsx, HomeBoard): one Now section holding every
+   shiaijo's running match, then a card per shiaijo with Next, Get ready and Go
+   to court. It reuses the schedule's court card and match row (.tw-court,
+   .tw-match) so the home and the schedule read alike; these rules only fit
+   them to the board. */
+.court-board {
+  margin: 4px 0 18px;
 }
-
-.hero-running__lbl {
-  font-size: 11px;
+.court-board__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 2px 8px;
+}
+.court-board__head .section-title {
+  margin: 0;
+}
+.court-board__live {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.court-board .tw-court {
+  min-height: 0;
+}
+.court-board .tw-court__head {
+  padding: 10px 14px;
+}
+.court-board .tw-court__head > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.court-board .tw-court__title {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0;
+}
+/* The row as a button: no score column of its own (each side's score sits in
+   its own cell, .side-pts), so every row's names end at the same right edge.
+   Two classes, since .tw-match is declared further down and would otherwise
+   win. */
+.tw-match.court-slot {
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.court-slot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  transition: none;
+}
+/* The stage word. Each is a step quieter than the one before, so the labels
+   fade with distance from fighting: Now in the running navy, then Next, Get
+   ready and Go to court. */
+.slot-lbl {
+  font-size: 12px;
   font-weight: 700;
-  color: var(--accent);
+  margin-bottom: 2px;
   display: flex;
   align-items: center;
+  gap: 5px;
+}
+.slot-lbl--now { color: var(--accent); }
+.slot-lbl--next { color: var(--ink-1); }
+.slot-lbl--ready { color: var(--ink-2); }
+.slot-lbl--court,
+.slot-lbl--idle { color: var(--ink-3); }
+.tw-match.court-slot--empty {
+  background: var(--surface-2);
+  border-style: dashed;
+  cursor: default;
+}
+.court-slot__empty {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.court-board__note {
+  font-size: 12px;
+  color: var(--ink-3);
+  padding: 2px 4px 0;
+}
+.court-board__none {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.now-board__list {
+  display: grid;
   gap: 6px;
+  padding: 10px;
 }
-
-.hero-running__vsched {
-  margin-top: 8px;
+.now-board .slot-lbl {
+  white-space: nowrap;
 }
-
-/* "Up next" section title gets extra top breathing room */
-.viewer__upnext-title {
-  margin-top: 20px;
+@media (min-width: 768px) {
+  .now-board__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Glossary vlist extra top gap */
@@ -5631,6 +5737,15 @@ details[open] > summary::before { transform: rotate(90deg); }
   background: var(--surface);
   transition: border-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
   font-size: 13px;
+}
+
+/* The public schedule's row (TWMatch, viewer_schedule.jsx): no third column.
+   Each side's score sits in that side's own cell (.side-pts), so the names end
+   at the same right edge on every row and no figure reads as the other side's.
+   Two classes, so it wins over the three-column base above whichever order the
+   rules fall in; the admin schedule's row keeps the base's third column. */
+.tw-match.tw-match--by-side {
+  grid-template-columns: minmax(65px, 110px) minmax(0, 1fr);
 }
 
 .tw-match--running {

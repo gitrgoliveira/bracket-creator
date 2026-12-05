@@ -23,12 +23,15 @@
 // watchlist_link.jsx is the one that is not a bare leaf: it imports
 // competitor_identity.jsx, which has no imports of its own. That is still
 // safe, because what matters is that the chain is ACYCLIC, so none of it can
-// be evaluated mid-cycle.
+// be evaluated mid-cycle. viewer_window.jsx (useWantFullList) is imported on
+// the same terms: its chain (refetch_gate.jsx, patch.jsx and their leaves)
+// never reaches this module or viewer_home.jsx.
 import { NumberedName } from './numbered_name.jsx';
 import { Icon } from './icon.jsx';
 import { sideWord, sideFillClass } from './side_cell.jsx';
 import { competitorMatchesQuery } from './competitor_search.jsx';
-import { buildWatchlistLink } from './watchlist_link.jsx';
+import { buildWatchlistLink, parseWatchlistTokens } from './watchlist_link.jsx';
+import { useWantFullList } from './viewer_window.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { dojoKey, rosterDojos, sameDojo, preparingDrawsFor } from './viewer_watchlist_core.jsx';
 import { PUBLIC_DRAW_PREPARING } from './draw_visibility.jsx';
@@ -66,6 +69,9 @@ window.BellIcon = BellIcon;
 function WatchPicker({ roster, rosterLoaded = true, dojos, watchedPlayerIds, watchedDojos, onPickPlayer, onPickDojo, placeholder }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // bc-slim: the home reads only the window; an open picker lists the whole
+  // roster, so the whole tournament is read while it is open.
+  useWantFullList(open);
   const ref = useRef(null);
   const excludedPlayers = useMemo(() => new Set(watchedPlayerIds || []), [watchedPlayerIds]);
   const excludedDojos = useMemo(() => new Set((watchedDojos || []).map(dojoKey)), [watchedDojos]);
@@ -512,6 +518,10 @@ function WatchlistPanel({ tournament, roster, rosterLoaded = true, watchlist, se
 
   const count = watchlist.length;
   const multi = count >= 2;
+  // bc-slim: the home reads only the window; a visitor who follows someone, or
+  // opened a link naming someone, needs the whole roster and every match of
+  // theirs, so the whole tournament is read beside the window meanwhile.
+  useWantFullList(count > 0 || parseWatchlistTokens(typeof window !== "undefined" ? window.location.search || "" : "").length > 0);
   const effectiveKey = effectivePrimaryKey(watchlist, primaryKey);
 
   const firstAddFiredRef = useRef(false);

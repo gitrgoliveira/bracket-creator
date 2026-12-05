@@ -272,6 +272,7 @@ const CHECK_MODULES = [
   'viewer_utils.jsx',
   'viewer_watchlist.jsx',
   'viewer_watchlist_core.jsx',
+  'viewer_window.jsx',
   'watchlist_link.jsx',
   'write_result.jsx',
 ];

@@ -1,8 +1,8 @@
 // The walk's finding S1: a self-run competition stays draw-ready until its
 // first result, and the competitors start it themselves (its first recorded
 // result starts it). So on the public page of a self-run tournament its
-// matches are listed where a competitor looks for them: the home page's Now
-// and Up next strips, and the competition's Overview, which shows Up next in
+// matches are listed where a competitor looks for them: the home page's board
+// (Now, then Next on each shiaijo), and the competition's Overview, which shows Up next in
 // place of "Draw is ready". An officiated tournament keeps today's reading: a
 // draw-ready competition there waits for the organiser, and nothing of it is
 // listed as running or next.
@@ -72,20 +72,22 @@ async function mountOverview(mode) {
   });
 }
 
-const upNextTitle = () => document.querySelector('.viewer__upnext-title');
+const nextCard = () => screen.queryByTestId('home-court-A');
 
 describe('a draw-ready competition on the public page', () => {
-  it('self-run: the home page lists its first match under Up next', async () => {
+  it('self-run: the home page lists its first match as Next on its shiaijo', async () => {
     await mountHome('self-run');
-    expect(upNextTitle(), 'the home page has an Up next strip').toBeTruthy();
-    const strip = upNextTitle().parentElement;
-    expect(strip.textContent).toContain('Akira Doors');
-    expect(strip.textContent).toContain('Ben Doors');
+    expect(nextCard(), 'the home page has a card for Shiaijo A').toBeTruthy();
+    const next = nextCard().querySelector('.court-slot');
+    expect(next.querySelector('.slot-lbl').textContent).toBe('Next');
+    expect(next.textContent).toContain('Akira Doors');
+    expect(next.textContent).toContain('Ben Doors');
   });
 
   it('officiated: the home page lists nothing of it as next', async () => {
     await mountHome('officiated');
-    expect(upNextTitle()).toBeNull();
+    expect(nextCard()).toBeNull();
+    expect(screen.queryByTestId('home-now')).toBeNull();
   });
 
   it('self-run: the Overview shows the first match under Up next, not "Draw is ready"', async () => {

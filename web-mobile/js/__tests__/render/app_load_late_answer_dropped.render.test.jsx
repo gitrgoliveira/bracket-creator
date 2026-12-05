@@ -14,6 +14,12 @@ import { mountApp, settle } from '../helpers/mount_app.js';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 import { noteReadSeq } from '../../read_seq.jsx';
 
+
+// The public home reads the live window (fetchViewerWindow), not the whole
+// tournament.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn() }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 const withSeq = (value, seq) => noteReadSeq(value, { headers: { get: (k) => (k === 'X-Event-Seq' ? String(seq) : null) } });
 
 const sse = { emit: null };
@@ -21,6 +27,7 @@ const sse = { emit: null };
 // once its `held` promise (when it has one) is released.
 const script = [];
 let compSeq = 20;
+fetchViewerWindow.mockImplementation(async () => withSeq([], compSeq));
 
 const STUBBED_GLOBALS = {
   ViewerHome: (props) => <div data-testid="viewer-home">{props.tournament && props.tournament.name}</div>,

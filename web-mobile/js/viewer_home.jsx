@@ -9,7 +9,7 @@ import { VSchedItem, MatchViewerModal, useLiveMatch, matchInList } from './viewe
 import { buildWatchlistUpcoming, usePrimaryWatch, WATCHED_UPCOMING_LIST_MAX } from './viewer_schedule.jsx';
 import { mirrorWatchlistParam } from './watchlist_link.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
-import { isTeamCompetition, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
+import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
 import { Icon } from './icon.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
 
@@ -544,7 +544,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
                               {[
                                 competitionKindLabel(c),
                                 c.teamSize > 1 ? `${c.teamSize}-person` : "",
-                                `${c.players.length} ${isTeamCompetition(c) ? "teams" : "players"}`,
+                                `${competitorCount(c)} ${isTeamCompetition(c) ? "teams" : "players"}`,
                                 formatLabel(c.format),
                                 c.startTime ? `starts ${c.startTime}` : "",
                               ].filter(Boolean).join(", ")}

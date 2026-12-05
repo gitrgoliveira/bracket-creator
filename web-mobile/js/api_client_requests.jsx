@@ -322,6 +322,12 @@ export function normalizeViewerCompItem(item) {
         // them off the flattened competition; dropped here, no pace projects.
         slotMinutes: item.slotMinutes,
         knockoutSlotMinutes: item.knockoutSlotMinutes,
+        // The whole roster's size, a sibling of config on the slim window read
+        // (GET /api/viewer/window), whose config.players is cut to the
+        // competitors the kept matches name. Absent on the aggregate, where
+        // players is the whole roster. Read it through competitorCount
+        // (competition_shape.jsx), never off players.length.
+        playerCount: item.playerCount,
         // bc-pnum: the members map is ALSO a sibling of config on the wire,
         // where it is called `teamMembers` (present only for a team
         // competition, keyed by the team's participant id --

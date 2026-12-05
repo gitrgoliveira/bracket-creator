@@ -11,7 +11,7 @@ import { mirrorWatchlistParam } from './watchlist_link.jsx';
 import { courtStages } from './court_queue.jsx';
 import { SideCell, sidePointsFor } from './side_cell.jsx';
 import { withNumber } from './match_scoreboard.jsx';
-import { paceDisplayOf, PaceTime } from './court_pace.jsx';
+import { paceDisplayOf, PaceTime, paceClockNow } from './court_pace.jsx';
 import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
 import { Icon } from './icon.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
@@ -663,10 +663,11 @@ export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all") 
     if (ix !== iy) return (ix === -1 ? Infinity : ix) < (iy === -1 ? Infinity : iy) ? -1 : 1;
     return x.localeCompare(y);
   });
+  const { today } = paceClockNow();
   return courts
     .filter((court) => courtFilter === "all" || court === courtFilter)
     .map((court) => {
-      const stages = courtStages(matches, court);
+      const stages = courtStages(matches, court, today);
       const comps = [];
       [stages.next, stages.getReady, stages.goToCourt, stages.now].forEach((m) => {
         if (m && !comps.includes(m.compName)) comps.push(m.compName);
@@ -716,8 +717,9 @@ function BoardSlot({ m, label, labelClass, live = false, showComp, paceLookup, o
 // HomeBoard: the home's four stages (FR14). One Now section holds every
 // shiaijo's running match with its live score, so a spectator follows every
 // live score in one place; a shiaijo between matches keeps a row there. Below
-// it, one card per shiaijo with Next, Get ready and Go to court. A row names
-// its competition only where its section or card spans more than one.
+// it, one card per shiaijo with Next, Get ready and Go to court. A card row
+// names its competition only where its card spans more than one, and a Now
+// row names its competition when the board as a whole spans more than one.
 function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
   if (courts.length === 0) {
     return (
@@ -731,7 +733,7 @@ function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
       </section>
     );
   }
-  const nowComps = new Set(courts.filter((c) => c.now).map((c) => c.now.compName));
+  const boardComps = new Set(courts.flatMap((c) => c.comps));
   return (
     <>
       <section className="court-board now-board" aria-labelledby="home-now-title" data-testid="home-now">
@@ -744,7 +746,7 @@ function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
           <div className="now-board__list">
             {courts.map((c) => (c.now ? (
               <BoardSlot key={c.court} m={c.now} live label={`Shiaijo ${c.court}`} labelClass="slot-lbl--now"
-                showComp={nowComps.size > 1} paceLookup={paceLookup} onOpen={onOpen} />
+                showComp={boardComps.size > 1} paceLookup={paceLookup} onOpen={onOpen} />
             ) : (
               <div key={c.court} className="tw-match court-slot court-slot--empty">
                 <div className="tw-match__meta"><div className="slot-lbl slot-lbl--idle">Shiaijo {c.court}</div></div>

@@ -138,6 +138,19 @@ describe('the public home board (P3.4)', () => {
     expect(c.textContent).toContain('Between matches');
   });
 
+  it('Now names the competition of a running match when another competition waits on the board', () => {
+    const menWaitingOnly = { ...men, poolMatches: men.poolMatches.filter((m) => m.status !== 'running') };
+    home([teams, menWaitingOnly]);
+    const a = slotRow(nowSection(), 'Shiaijo A');
+    expect(a.querySelector('.tw-match__comp').textContent).toBe('Teams');
+  });
+
+  it('Now omits the competition name when the whole board belongs to a single competition', () => {
+    home([men]);
+    const b = slotRow(nowSection(), 'Shiaijo B');
+    expect(b.querySelector('.tw-match__comp')).toBeNull();
+  });
+
   it('a team match just started, with no bouts and no teamResult yet, reads IV 0 PW 0 on each side', () => {
     const started = { ...teams, poolMatches: teams.poolMatches.map((m) => (m.status === 'running' ? { ...m, teamResult: undefined } : m)) };
     home([started, men]);

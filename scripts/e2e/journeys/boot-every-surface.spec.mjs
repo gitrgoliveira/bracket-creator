@@ -20,73 +20,14 @@
 // The public pages are the other half (boot-every-surface.public.spec.mjs); a
 // stale tab's one reload is stale-build-reload.spec.mjs.
 import { test, expect } from '../fixtures/test.mjs';
+import { BOOT_ROSTER, SETTLE_MS, watch, boots as bootsOn } from '../fixtures/boot.mjs';
 import { createTournament } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
 import { openShiaijo } from '../fixtures/shiaijo.mjs';
 
 const CUP = 'Boot Cup';
-const ROSTER = [
-  ['Akira Tanaka', 'Gyokusen'], ['Ben Carter', 'Thames'], ['Chie Mori', 'Musashi'],
-  ['Dan Evans', 'Seishinkan'], ['Eri Kato', 'Gyokusen'], ['Finn Hale', 'Thames'],
-  ['Goro Abe', 'Musashi'], ['Hana Ito', 'Seishinkan'],
-];
-
-// How long a page is watched after its screen has shown: the errors a boot
-// logs late (a first fetch, the live stream's connection) arrive after the
-// first paint. Short, and a bound rather than a wait for anything.
-const SETTLE_MS = 750;
-
-// The bundle files, by the name the page asks for them under (the server
-// serves them from /dist/<build hash>/).
-const BUNDLE = /\/dist\/(?:[0-9a-f]+\/)?(bundle_viewer|bundle_operator)\.js$/;
-
-// Everything one page does wrong while it boots, and what it loaded. The
-// console policy of fixtures/test.mjs listens too, but lets its allowlist
-// through; a boot has nothing to allow, so this list is strict.
-function watch(page) {
-  const seen = { problems: [], loads: 0, bundles: [] };
-  const onConsole = (m) => {
-    if (m.type() === 'error') seen.problems.push(`console error: ${m.text()} (${m.location().url || 'no url'})`);
-  };
-  const onPageError = (e) => seen.problems.push(`uncaught error: ${e.message}`);
-  const onResponse = (r) => {
-    const { pathname } = new URL(r.url());
-    const bundle = BUNDLE.exec(pathname);
-    if (bundle) seen.bundles.push(bundle[1]);
-    if (r.status() >= 400 && /^\/(dist|api)\//.test(pathname)) seen.problems.push(`${r.status()} for ${pathname}`);
-  };
-  const onLoad = () => { seen.loads += 1; };
-  page.on('console', onConsole);
-  page.on('pageerror', onPageError);
-  page.on('response', onResponse);
-  page.on('load', onLoad);
-  seen.stop = () => {
-    page.off('console', onConsole);
-    page.off('pageerror', onPageError);
-    page.off('response', onResponse);
-    page.off('load', onLoad);
-  };
-  return seen;
-}
-
-// Open `url` with a full page load, wait for `ready`, and hold the page to the
-// boot rule above. `ready` is a function of the page that returns the locator
-// (or an array of them) that shows the screen.
-async function boots(page, url, ready) {
-  const seen = watch(page);
-  try {
-    await page.goto(url);
-    for (const where of [].concat(ready(page))) await expect(where, `${url} shows its screen`).toBeVisible();
-    await expect(page.getByText('Loading...'), `${url} is past its loading spinner`).toHaveCount(0);
-    await page.waitForTimeout(SETTLE_MS);
-  } finally {
-    seen.stop();
-  }
-  expect(seen.problems, `${url} booted without errors`).toEqual([]);
-  expect(seen.loads, `${url} loaded once, with no reload`).toBe(1);
-  expect(seen.bundles, `${url} ran the operator bundle and never the viewer's`).toEqual(['bundle_operator']);
-}
+const boots = (page, url, ready) => bootsOn(page, url, ready, { bundle: 'bundle_operator' });
 
 const h1 = (name) => (page) => page.getByRole('heading', { level: 1, name });
 
@@ -114,7 +55,7 @@ test('every operator surface boots on the operator bundle', async ({ page }) => 
     ids.individual = await createCompetition(page, {
       name: 'Men Individual', kind: 'individual', format: 'mixed', courts: ['A', 'B'], numberPrefix: 'E',
     });
-    await pasteRoster(page, ids.individual, ROSTER);
+    await pasteRoster(page, ids.individual, BOOT_ROSTER);
     await generateDraw(page, ids.individual);
     await startCompetition(page, ids.individual);
     ids.team = await createCompetition(page, {

@@ -114,4 +114,43 @@ describe('courtStages', () => {
         expect(courtStages(matches, undefined).next.id).toBe('x');
         expect(courtStages(matches, 'A').next).toBeNull();
     });
+
+    it('prefers today or later over an earlier-day leftover when today is given', () => {
+        const matches = [
+            waiting('leftover', 1, { compDate: '01-01-2026' }),
+            waiting('today2', 2, { compDate: '05-12-2026' }),
+            waiting('today1', 1, { compDate: '05-12-2026' }),
+        ];
+        const stages = courtStages(matches, 'A', '05-12-2026');
+        expect(stages.next.id).toBe('today1');
+        expect(stages.getReady.id).toBe('today2');
+        expect(stages.goToCourt).toBeNull();
+    });
+
+    it('falls back to an earlier-day leftover when no waiting match is today or later', () => {
+        const matches = [waiting('leftover', 1, { compDate: '01-01-2026' })];
+        const stages = courtStages(matches, 'A', '05-12-2026');
+        expect(stages.next.id).toBe('leftover');
+        expect(stages.getReady).toBeNull();
+    });
+
+    it('treats a blank compDate as today when today is given', () => {
+        const matches = [
+            waiting('leftover', 1, { compDate: '01-01-2026' }),
+            waiting('undated', 1),
+        ];
+        const stages = courtStages(matches, 'A', '05-12-2026');
+        expect(stages.next.id).toBe('undated');
+        expect(stages.getReady).toBeNull();
+    });
+
+    it('picks the earliest day overall when today is omitted', () => {
+        const matches = [
+            waiting('leftover', 1, { compDate: '01-01-2026' }),
+            waiting('today1', 1, { compDate: '05-12-2026' }),
+        ];
+        const stages = courtStages(matches, 'A');
+        expect(stages.next.id).toBe('leftover');
+        expect(stages.getReady).toBeNull();
+    });
 });

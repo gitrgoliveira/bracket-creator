@@ -1,7 +1,8 @@
-import { act, fireEvent } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { setupShiaijoConsole, probe, mountCourt, courtSide } from '../helpers/shiaijo_console.js';
 import { courtStages, withCourtQueuePositions } from '../../court_queue.jsx';
+import { paceClockNow } from '../../court_pace.jsx';
 
 setupShiaijoConsole();
 
@@ -110,6 +111,50 @@ describe('Next comes from the court-wide order (FR15)', () => {
       expect(nextCard(c).textContent).toContain('Shiro t3');
       expect(c.utils.queryByTestId('shiaijo-next-other')).toBeNull();
       expect([...nextCard(c).querySelectorAll('button')].some((b) => /enter lineup/i.test(b.textContent)), 'a team Next carries Enter lineup').toBe(true);
+    } finally { c.restore(); }
+  });
+
+  it('hides Move down on the Next card when a barred match ahead leaves Next last in the queue', async () => {
+    const rows = [
+      row('m1', 'scheduled', '13:00', men, { ineligibleSides: { a: 'kiken-voluntary' } }),
+      row('m2', 'scheduled', '13:10', men),
+    ];
+    const c = await mountAlternating(rows);
+    try {
+      const card = nextCard(c);
+      expect(card.textContent).toContain('Shiro m2');
+      expect(within(card).queryByRole('button', { name: 'Move down' })).toBeNull();
+    } finally { c.restore(); }
+  });
+
+  it('shows Move down on the Next card when another waiting match follows it in the queue', async () => {
+    const rows = [
+      row('m1', 'scheduled', '13:00', men, { ineligibleSides: { a: 'kiken-voluntary' } }),
+      row('m2', 'scheduled', '13:10', men),
+      row('m3', 'scheduled', '13:20', men),
+    ];
+    const c = await mountAlternating(rows);
+    try {
+      const card = nextCard(c);
+      expect(card.textContent).toContain('Shiro m2');
+      expect(within(card).getByRole('button', { name: 'Move down' })).toBeTruthy();
+    } finally { c.restore(); }
+  });
+
+  it('prefers today over an earlier-day leftover waiting match, while keeping the leftover in the queue', async () => {
+    const today = paceClockNow().today;
+    const rows = [
+      row('m1', 'scheduled', '09:00', men),
+      row('t1', 'scheduled', '10:00', teams),
+      row('t2', 'scheduled', '10:15', teams),
+    ];
+    const c = await mountAlternating(rows, { dates: { men: '01-01-2020', teams: today } });
+    try {
+      expect(nextCard(c).textContent).toContain('Shiro t1');
+      const upcoming = [...c.utils.container.querySelectorAll('.shiaijo-group .shiaijo-qrow')];
+      expect(upcoming.some((r) => r.textContent.includes('Shiro m1'))).toBe(true);
+      expect(upcoming.some((r) => r.textContent.includes('Shiro t2'))).toBe(true);
+      expect(c.utils.queryByTestId('shiaijo-also')).toBeNull();
     } finally { c.restore(); }
   });
 });

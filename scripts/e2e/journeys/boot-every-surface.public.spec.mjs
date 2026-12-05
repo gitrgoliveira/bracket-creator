@@ -17,6 +17,7 @@
 // The operator's pages are boot-every-surface.spec.mjs; a stale tab's one
 // reload is stale-build-reload.spec.mjs.
 import { test, expect } from '../fixtures/test.mjs';
+import { BOOT_ROSTER, SETTLE_MS, watch, boots as bootsOn } from '../fixtures/boot.mjs';
 import { OPERATOR_DEVICE } from '../fixtures/devices.mjs';
 import { settled } from '../fixtures/pace.mjs';
 import { createTournament } from '../fixtures/setup.mjs';
@@ -28,77 +29,7 @@ import {
 } from '../fixtures/self-run.mjs';
 
 const CUP = 'Boot Public Cup';
-const ROSTER = [
-  ['Akira Tanaka', 'Gyokusen'], ['Ben Carter', 'Thames'], ['Chie Mori', 'Musashi'],
-  ['Dan Evans', 'Seishinkan'], ['Eri Kato', 'Gyokusen'], ['Finn Hale', 'Thames'],
-  ['Goro Abe', 'Musashi'], ['Hana Ito', 'Seishinkan'],
-];
-
-// How long a page is watched after its screen has shown: the errors a boot
-// logs late (a first fetch, the live stream's connection) arrive after the
-// first paint. Short, and a bound rather than a wait for anything.
-const SETTLE_MS = 750;
-
-// The bundle files, by the name the page asks for them under (the server
-// serves them from /dist/<build hash>/).
-const BUNDLE = /\/dist\/(?:[0-9a-f]+\/)?(bundle_viewer|bundle_operator)\.js$/;
-
-// Everything one page does wrong while it boots, and what it loaded. The
-// console policy of fixtures/test.mjs listens too, but lets its allowlist
-// through; a boot has nothing to allow, so this list is strict.
-function watch(page) {
-  const seen = { problems: [], loads: 0, bundles: [] };
-  const onConsole = (m) => {
-    if (m.type() === 'error') seen.problems.push(`console error: ${m.text()} (${m.location().url || 'no url'})`);
-  };
-  const onPageError = (e) => seen.problems.push(`uncaught error: ${e.message}`);
-  const onResponse = (r) => {
-    const { pathname } = new URL(r.url());
-    const bundle = BUNDLE.exec(pathname);
-    if (bundle) seen.bundles.push(bundle[1]);
-    if (r.status() >= 400 && /^\/(dist|api)\//.test(pathname)) seen.problems.push(`${r.status()} for ${pathname}`);
-  };
-  const onLoad = () => { seen.loads += 1; };
-  page.on('console', onConsole);
-  page.on('pageerror', onPageError);
-  page.on('response', onResponse);
-  page.on('load', onLoad);
-  seen.stop = () => {
-    page.off('console', onConsole);
-    page.off('pageerror', onPageError);
-    page.off('response', onResponse);
-    page.off('load', onLoad);
-  };
-  return seen;
-}
-
-// Hold what `seen` watched to the boot rule: nothing wrong, `loads` page loads,
-// and the viewer bundle alone.
-function expectBooted(seen, what, loads = 1) {
-  expect(seen.problems, `${what} booted without errors`).toEqual([]);
-  expect(seen.loads, `${what} loaded ${loads} time${loads === 1 ? '' : 's'}, with no reload`).toBe(loads);
-  expect(seen.bundles, `${what} ran the viewer bundle and never the operator's`).toEqual(['bundle_viewer']);
-}
-
-// Open `url` with a full page load, wait for `ready` (a function of the page
-// returning the locator, or an array of them, that shows the screen), and hold
-// the page to the boot rule. `attached` waits for the screen to be in the page
-// rather than showing: the streaming overlay draws nothing until a match runs.
-async function boots(page, url, ready, { attached = false } = {}) {
-  const seen = watch(page);
-  try {
-    await page.goto(url);
-    for (const where of [].concat(ready(page))) {
-      const shown = expect(where, `${url} shows its screen`);
-      await (attached ? shown.toBeAttached() : shown.toBeVisible());
-    }
-    await expect(page.getByText('Loading...'), `${url} is past its loading spinner`).toHaveCount(0);
-    await page.waitForTimeout(SETTLE_MS);
-  } finally {
-    seen.stop();
-  }
-  expectBooted(seen, url);
-}
+const boots = (page, url, ready, { attached = false } = {}) => bootsOn(page, url, ready, { bundle: 'bundle_viewer', attached });
 
 test.describe('boot every public surface', () => {
   let opCtx;
@@ -115,7 +46,7 @@ test.describe('boot every public surface', () => {
     compId = await createCompetition(op, {
       name: 'Boot Open', kind: 'individual', format: 'mixed', courts: ['A', 'B'], numberPrefix: 'B',
     });
-    await pasteRoster(op, compId, ROSTER);
+    await pasteRoster(op, compId, BOOT_ROSTER);
     await generateDraw(op, compId);
   });
 

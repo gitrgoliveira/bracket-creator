@@ -716,13 +716,14 @@ export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi, 
   const akaWonDH = wonDH(m.sideA);   // aka = sideA
 
   // bc-tmfn: a TEAM row's score cell (window.matchStateCell → teamIVPWScore)
-  // is deliberately free of marks, so the match-level Kiken/Fus. a default
-  // win closed a team match with rides beside the withdrawn team's NAME
-  // instead -- the ONE shared computation (window.teamMatchMarks,
-  // bracket.jsx), which derives its own team-row signal from m.subResults
-  // (bc-cse) so an individual match's own mark, already inline in
-  // matchStateCell's score string, is never doubled here.
-  const { shiro: teamShiroMark, aka: teamAkaMark } = window.teamMatchMarks ? window.teamMatchMarks(m) : { shiro: "", aka: "" };
+  // is deliberately free of marks, so the match-level Kiken/Fus. a kiken,
+  // fusenpai or fusensho decision closed a team match with rides beside the
+  // team's NAME instead -- the ONE shared computation (window.teamMatchMarks).
+  // Pass the row's own isTeam signal so a team match closed before any bout
+  // (empty subResults) still keeps its mark; callers that omit isTeam keep
+  // teamMatchMarks's m.subResults derivation so an individual match's inline
+  // score mark is never doubled here.
+  const { shiro: teamShiroMark, aka: teamAkaMark } = window.teamMatchMarks ? window.teamMatchMarks(m, isTeam) : { shiro: "", aka: "" };
 
   const handleClick = onMatchClick ? () => onMatchClick(m) : undefined;
 

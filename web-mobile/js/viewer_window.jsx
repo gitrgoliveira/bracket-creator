@@ -265,7 +265,7 @@ export function useLiveWindow(active, read) {
             refreshMs: WINDOW_REFRESH_MS,
             onError: (err) => console.error('Window refresh failed:', err),
         });
-        slim.now();
+        slim.nowAtOnce();
         const api = typeof window !== 'undefined' ? window.API : null;
         const off = api && typeof api.subscribeToEvents === 'function'
             ? api.subscribeToEvents((event) => {

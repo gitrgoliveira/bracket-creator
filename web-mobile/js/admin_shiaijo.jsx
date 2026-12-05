@@ -19,7 +19,7 @@ import { courtQueueEntriesOf, courtStages, compareQueueDays } from './court_queu
 import { applyPatch, createPushLedger, matchInComp } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
 import { readSeqOf } from './read_seq.jsx';
-import { useCourtPaceLookup } from './court_pace.jsx';
+import { useCourtPaceLookup, paceClockNow } from './court_pace.jsx';
 // Imported DIRECTLY from the leaf rather than read off `window`. Two of the
 // call sites below sit inside a `try { } catch (_e) { }` that swallows, so a
 // missing global there would degrade into exactly the silent not-saved failure
@@ -100,7 +100,7 @@ function courtNextOf(waiting, court, skip = null) {
         original.set(copy, m);
         copies.push(copy);
     }
-    const { next } = courtStages(copies, court);
+    const { next } = courtStages(copies, court, paceClockNow().today);
     return next ? original.get(next) : null;
 }
 
@@ -954,8 +954,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // queue row (the decision for the other side, or Reinstate) rather than
     // having it offered as the next thing to start.
     const courtNext = useMemo(() => courtNextOf(courtScheduled, court), [courtScheduled, court]);
-    // The day the queue lists: Next's (the stages owner reads the first day
-    // that holds a match to fight), else the first waiting match's. The queue
+    // The day the queue lists: Next's (the stages owner reads the first day,
+    // today or later, that holds a match to fight), else the first waiting match's. The queue
     // lists that day and any earlier leftover (a barred match), never a later
     // day's matches, which the "Also waiting here" line counts instead.
     const queueDay = (courtNext || courtScheduled[0] || {}).date || "";
@@ -1319,7 +1319,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     onStart={(ev) => startSwitching(upNext, ev)}
                                     onEnterLineup={() => openLineup(upNext)}
                                     onCall={window.API && typeof window.API.sendAnnouncement === "function" ? (ev) => callToCourt(upNext, ev) : null}
-                                    onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && queueList.length > 1 ? () => moveMatch(upNext, "down") : null}
+                                    onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && queueList.length > 1 && matchKey(queueList[queueList.length - 1]) !== matchKey(upNext) ? () => moveMatch(upNext, "down") : null}
                                     fromComp={upNext.compId !== effectiveCompId ? (upNext.compName || "another competition") : ""}
                                 />
                             )}

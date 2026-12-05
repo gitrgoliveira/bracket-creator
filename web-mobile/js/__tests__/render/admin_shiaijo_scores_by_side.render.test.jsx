@@ -152,6 +152,25 @@ describe('the editor pool match list, scores by side', () => {
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
   });
 
+  it('keeps a team kiken mark beside the team name even with empty subResults', () => {
+    const { container, unmount } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
+      m={done({ compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka',
+        teamResult: { shiroIV: 3, akaIV: 0, shiroPW: 6, akaPW: 0 }, subResults: [] })} />);
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 3PW 6');
+    expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
+    expect(container.querySelector('.pool-match-numbered-row__side--aka').textContent).toContain('Kiken');
+    expect(chips(container).textContent).not.toContain('Kiken');
+    unmount();
+    const { container: noResult } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
+      m={done({ compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka', subResults: [] })} />);
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 0PW 0');
+    expect((noResult.textContent.match(/Kiken/g) || []).length).toBe(1);
+    expect(noResult.querySelector('.pool-match-numbered-row__side--aka').textContent).toContain('Kiken');
+    expect(chips(noResult).textContent).not.toContain('Kiken');
+  });
+
   it('keeps "vs" in the middle while the match is unscored', () => {
     const { container } = render(<PoolNumberedMatchRow scoresBySide isTeam={false} num={1} m={done({ status: 'scheduled' })} />);
     expect(chips(container)).toBeNull();

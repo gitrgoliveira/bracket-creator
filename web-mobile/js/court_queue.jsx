@@ -213,16 +213,20 @@ export function orderOnCourt(competitions, court) {
 
 // The stages of one shiaijo (FR14, FR15), asked by the public home's board and
 // by the court console's Next card (courtNextOf, admin_shiaijo.jsx), so
-// the two name the same match. Reads matches carrying the server's queuePosition, which it
-// numbers per day and court, and compDate, the day of the match's competition
-// (compMatches stamps it): now is the running match (the earlier scheduled time
-// when two run); next, getReady and goToCourt are the first three waiting ones in
-// queuePosition order, all of the first day that has a waiting match, so a later
-// day's match never takes a place of today's. A barred match (a side withdrawn or
-// barred) cannot be fought as scheduled and is skipped, and a waiting match with no
-// queuePosition sorts after every queued one, in the order given. A slot with no
-// match is null.
-export function courtStages(matches, court) {
+// the two name the same match. Reads matches carrying the server's queuePosition,
+// which it numbers per day and court, and compDate, the day of the match's
+// competition (compMatches stamps it): now is the running match (the earlier
+// scheduled time when two run); next, getReady and goToCourt are the first
+// three waiting ones in queuePosition order, all of one waiting day. When
+// `today` (DD-MM-YYYY) is given, the waiting day is the earliest day among
+// waiting matches whose compDate is blank or today-or-later, falling back to
+// the earliest earlier day only when none is left (matching viewerWindowDay
+// on the server, so an earlier-day leftover never displaces today's queue).
+// Without `today`, the waiting day is the earliest day overall. A barred match
+// (a side withdrawn or barred) cannot be fought as scheduled and is skipped,
+// and a waiting match with no queuePosition sorts after every queued one, in
+// the order given. A slot with no match is null.
+export function courtStages(matches, court, today = "") {
     const onCourt = [];
     (matches || []).forEach((m, i) => {
         if (m && (m.court || "") === (court || "")) onCourt.push({ m, i });
@@ -247,7 +251,17 @@ export function courtStages(matches, court) {
             if (px !== py) return px < py ? -1 : 1;
             return x.i - y.i;
         });
-    const waiting = queued.filter(({ m }) => compareQueueDays(m.compDate, queued[0].m.compDate) === 0);
+
+    const floor = (today || "").trim();
+    const first = floor
+        ? (queued.find(({ m }) => {
+            const d = (m.compDate || "").trim();
+            return d === "" || compareDmy(d, floor) >= 0;
+        }) || queued[0])
+        : queued[0];
+    const waiting = first
+        ? queued.filter(({ m }) => compareQueueDays(m.compDate, first.m.compDate) === 0)
+        : [];
 
     return {
         now: running[0]?.m || null,

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -246,6 +248,26 @@ func waitForPayload(t *testing.T, ch chan historyEntry, want string) bool {
 type fakeTournamentIDs struct{ id string }
 
 func (f *fakeTournamentIDs) TournamentID() (string, error) { return f.id, nil }
+
+// failingTournamentIDs is a source whose store cannot say which tournament is
+// open.
+type failingTournamentIDs struct{}
+
+func (failingTournamentIDs) TournamentID() (string, error) { return "", errors.New("store unreadable") }
+
+// A store that cannot say which tournament is open is a server fault: the
+// guard answers 500 and the request goes no further.
+func TestTournamentIDGuard_AnswersAServerErrorWhenTheOpenIDCannotBeRead(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	reached := false
+	r := gin.New()
+	r.Use(tournamentIDGuard(failingTournamentIDs{}))
+	r.GET("/api/viewer/tournament", func(c *gin.Context) { reached = true })
+
+	w := tournamentIDRequest(r, http.MethodGet, "/api/viewer/tournament", "", openTournamentTestID, nil)
+	assert.Equal(t, http.StatusInternalServerError, w.Code, w.Body.String())
+	assert.False(t, reached, "the request must not reach its handler")
+}
 
 func TestHub_AnnouncesOnlyAChangeOfTheTournamentID(t *testing.T) {
 	hub := NewHub()

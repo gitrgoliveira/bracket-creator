@@ -157,8 +157,8 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 	// check runs at once and may be writing a copy into the data folder,
 	// which must be settled before run returns (a test's TempDir cleanup
 	// found it still writing), and the folder lock must be let go. A clean
-	// shutdown closes it first, with its closing copy; this one then does
-	// nothing.
+	// shutdown closes it first, with its closing copy; this one then returns
+	// that close's stored error, so a failed close is logged here, once.
 	defer func() {
 		if err := app.abandon(); err != nil {
 			slog.Error("mobile-app: closing the data folder failed", "err", err)
@@ -215,7 +215,6 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 		// Every request has finished: close the folder, with its closing
 		// copy (appInstance.Close).
 		if err := app.Close(ctx); err != nil {
-			slog.Error("mobile-app: closing the data folder failed", "err", err)
 			return err
 		}
 		slog.Info("mobile-app: shutdown complete")

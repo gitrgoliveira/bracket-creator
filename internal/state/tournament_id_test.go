@@ -64,6 +64,24 @@ func TestNewStore_GivesEveryCopyOfATournamentTheSameID(t *testing.T) {
 	assert.NotEqual(t, first, open("Autumn Taikai"))
 }
 
+// The id migration caches the tournament it rewrote, and the next load is a
+// cache hit: an unknown mode a hand edit left in tournament.md must read as
+// officiated there, as it does on a load that parses the file.
+func TestNewStore_IDMigrationCachesTheTournamentWithAnUnknownModeNormalised(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "tournament.md"),
+		[]byte("---\nname: Hand Edited Taikai\nmode: bogus\ncourts:\n  - A\npassword: pw\n---\n"), 0o600))
+
+	s, err := NewStore(dir)
+	require.NoError(t, err)
+	tourn, err := s.LoadTournament()
+	require.NoError(t, err)
+	require.NotNil(t, tourn)
+	assert.True(t, IsClientUUID(tourn.ID), "the migration gave it an id: %q", tourn.ID)
+	assert.Equal(t, "Hand Edited Taikai", tourn.Name)
+	assert.Equal(t, TournamentModeOfficiated, tourn.Mode)
+}
+
 func TestNewStore_KeepsAStoredTournamentID(t *testing.T) {
 	dir := t.TempDir()
 	s, err := NewStore(dir)

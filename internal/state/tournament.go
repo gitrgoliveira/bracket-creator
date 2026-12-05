@@ -81,21 +81,25 @@ func (s *Store) LoadTournament() (*Tournament, error) {
 	// Fix 3332701952: previously only the successful-parse branch called
 	// this, leaving the fallback tournament with Mode=="" and zero schedule
 	// fields that would omit mode from JSON responses.
-	ApplyTournamentDefaults(&t)
-
-	// Normalize any unknown/invalid Mode value that may have been written to
-	// tournament.md outside the API (e.g. a manual edit). ApplyTournamentDefaults
-	// handles the empty-string case (→ "officiated"); this guard handles non-empty
-	// but unsupported values. Fix 3332772433: prevents unknown strings from leaking
-	// into JSON responses and violating the enum contract.
-	if t.Mode != TournamentModeOfficiated && t.Mode != TournamentModeSelfRun {
-		t.Mode = TournamentModeOfficiated
-	}
+	normalizeCachedTournament(&t)
 
 	s.cachedTourn = &t
 	s.tournMtime = mtime
 
 	return s.copyTournament(s.cachedTourn), nil
+}
+
+// normalizeCachedTournament is what every tournament put in the cache goes
+// through, so a cache hit answers what a disk parse would: the canonical
+// defaults, and an unknown Mode (a manual edit of tournament.md that
+// ApplyTournamentDefaults, which only fills an empty one, leaves alone)
+// read as officiated, so an unsupported string never leaks into a JSON
+// response and breaks the enum contract.
+func normalizeCachedTournament(t *Tournament) {
+	ApplyTournamentDefaults(t)
+	if t.Mode != TournamentModeOfficiated && t.Mode != TournamentModeSelfRun {
+		t.Mode = TournamentModeOfficiated
+	}
 }
 
 func (s *Store) copyTournament(t *Tournament) *Tournament {
@@ -141,7 +145,7 @@ func (s *Store) copyTournament(t *Tournament) *Tournament {
 // normalizes, so both readers agree without rewriting files.
 func (s *Store) seedTournamentCache(t *Tournament, path string) {
 	cp := s.copyTournament(t)
-	ApplyTournamentDefaults(cp)
+	normalizeCachedTournament(cp)
 	s.cachedTourn = cp
 	if info, err := s.root.stat(path); err == nil && info != nil {
 		s.tournMtime = info.ModTime().UnixNano()

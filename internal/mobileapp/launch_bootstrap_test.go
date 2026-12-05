@@ -63,39 +63,36 @@ func newTournamentBody() state.Tournament {
 func TestLaunchBootstrap_OnlyThisComputerCreatesTheTournament(t *testing.T) {
 	const local = "127.0.0.1:50000"
 	for _, tc := range []struct {
-		name               string
-		method             string
-		remoteAddr, host   string
-		origin             string
-		wantStatus         int
-		wantRefusedLocally bool
+		name             string
+		method           string
+		remoteAddr, host string
+		origin           string
+		forwarded        bool // the request claims, in X-Forwarded-For and X-Real-IP, to come from this computer
+		wantStatus       int
 	}{
-		{"a device in the hall", http.MethodPost, "192.168.1.40:50000", "192.168.1.10:8080", "", http.StatusForbidden, true},
-		{"a device in the hall, by PUT", http.MethodPut, "192.168.1.40:50000", "192.168.1.10:8080", "", http.StatusForbidden, true},
-		{"a forwarded header does not make a hall device local", http.MethodPost, "192.168.1.40:50000", "localhost:8080", "", http.StatusForbidden, true},
-		{"a page on another site in this computer's browser", http.MethodPost, local, "localhost:8080", "https://example.com", http.StatusForbidden, true},
-		{"another port on this computer is another site", http.MethodPost, local, "localhost:8080", "http://localhost:9999", http.StatusForbidden, true},
-		{"a DNS-rebound name reaching this computer", http.MethodPost, local, "rebound.example:8080", "http://rebound.example:8080", http.StatusForbidden, true},
-		{"this computer's own page", http.MethodPost, local, "localhost:8080", "http://localhost:8080", http.StatusCreated, false},
-		{"this computer with no Origin (not a browser page)", http.MethodPost, local, "127.0.0.1:8080", "", http.StatusCreated, false},
-		{"this computer over IPv6", http.MethodPost, "[::1]:50000", "[::1]:8080", "http://[::1]:8080", http.StatusCreated, false},
+		{"a device in the hall", http.MethodPost, "192.168.1.40:50000", "192.168.1.10:8080", "", false, http.StatusForbidden},
+		{"a device in the hall, by PUT", http.MethodPut, "192.168.1.40:50000", "192.168.1.10:8080", "", false, http.StatusForbidden},
+		{"a forwarded header does not make a hall device local", http.MethodPost, "192.168.1.40:50000", "localhost:8080", "", true, http.StatusForbidden},
+		{"a page on another site in this computer's browser", http.MethodPost, local, "localhost:8080", "https://example.com", false, http.StatusForbidden},
+		{"another port on this computer is another site", http.MethodPost, local, "localhost:8080", "http://localhost:9999", false, http.StatusForbidden},
+		{"a DNS-rebound name reaching this computer", http.MethodPost, local, "rebound.example:8080", "http://rebound.example:8080", false, http.StatusForbidden},
+		{"this computer's own page", http.MethodPost, local, "localhost:8080", "http://localhost:8080", false, http.StatusCreated},
+		{"this computer with no Origin (not a browser page)", http.MethodPost, local, "127.0.0.1:8080", "", false, http.StatusCreated},
+		{"this computer over IPv6", http.MethodPost, "[::1]:50000", "[::1]:8080", "http://[::1]:8080", false, http.StatusCreated},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, store := newLaunchTestRouter(t, RouterOptions{Launch: true, OpenFolder: "/tmp/x"})
 			req := launchRequest(tc.method, "/api/tournament", tc.remoteAddr, tc.host, tc.origin, newTournamentBody())
-			if tc.name == "a forwarded header does not make a hall device local" {
+			if tc.forwarded {
 				req.Header.Set("X-Forwarded-For", "127.0.0.1")
 				req.Header.Set("X-Real-IP", "127.0.0.1")
 			}
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, req)
-			if tc.method == http.MethodPut && tc.wantStatus == http.StatusCreated {
-				tc.wantStatus = http.StatusOK
-			}
 			require.Equal(t, tc.wantStatus, w.Code, w.Body.String())
 			saved, err := store.LoadTournament()
 			require.NoError(t, err)
-			if tc.wantRefusedLocally {
+			if tc.wantStatus == http.StatusForbidden {
 				var body map[string]any
 				require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 				assert.Equal(t, launchCreateLocalOnlyCode, body["code"])

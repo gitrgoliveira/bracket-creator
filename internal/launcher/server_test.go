@@ -468,6 +468,15 @@ func TestAFolderMadeForAFailedOpenIsTakenAwayAgain(t *testing.T) {
 	if pathTaken(made) {
 		t.Fatal("the folder this request made was left behind by the failed open")
 	}
+	// A missing parent the request made goes with it; the folder it sat in stays.
+	parent := filepath.Join(t.TempDir(), "Bracket Creator")
+	expectRefusal(t, f.openPath(t, filepath.Join(parent, "Spring Taikai"), true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if pathTaken(parent) {
+		t.Fatal("the parent folder this request made was left behind by the failed open")
+	}
+	if !pathTaken(filepath.Dir(parent)) {
+		t.Fatal("a folder that was already there was removed by the failed open")
+	}
 	kept := t.TempDir()
 	expectRefusal(t, f.openPath(t, kept, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
 	if !pathTaken(kept) {

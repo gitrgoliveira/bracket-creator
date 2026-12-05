@@ -25,7 +25,10 @@ const (
 )
 
 // tournamentIDSource reads the id of the tournament open on this server: ""
-// while none is stored (or its tournament.md names none). stored says a
+// while none is stored (or its tournament.md names none), and while only the
+// unclaimed "New Tournament" placeholder is stored: that is no tournament yet,
+// and the one created over it takes a new id (keptTournamentID), which a page
+// that learned the placeholder's would read as another tournament. stored says a
 // tournament is stored at all, so a missing tournament.md ("", false) is told
 // from one that names no id ("", true): a tournament.md the store could not
 // read, whose id the next start gives.
@@ -36,7 +39,8 @@ type tournamentIDSource interface {
 // storeTournamentIDs reads the id from the store's tournament.md, live, so a
 // tournament created or restored after the router was built is the one read.
 type storeTournamentIDs struct {
-	store *state.Store
+	store    *state.Store
+	verifier PasswordVerifier
 }
 
 // TournamentID implements tournamentIDSource.
@@ -44,6 +48,9 @@ func (s storeTournamentIDs) TournamentID() (string, bool, error) {
 	t, err := s.store.LoadTournament()
 	if err != nil || t == nil {
 		return "", false, err
+	}
+	if s.verifier != nil && tournamentUnclaimed(s.verifier, t) {
+		return "", true, nil
 	}
 	return t.ID, true, nil
 }

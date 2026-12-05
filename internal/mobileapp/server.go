@@ -189,7 +189,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// device holding another tournament's password is told which is wrong
 	// rather than asked to sign in (tournament_id.go). The hub's hello and
 	// auth-config read the same id.
-	tournamentIDs := storeTournamentIDs{store: store}
+	tournamentIDs := storeTournamentIDs{store: store, verifier: verifier}
 	r.Use(tournamentIDGuard(tournamentIDs))
 	hub.attachTournamentIDs(tournamentIDs)
 	opts.tournamentIDs = tournamentIDs

@@ -106,3 +106,15 @@ The release files are not code-signed. If Windows blocks `bracket-creator.exe`, 
 1. Right-click the zip and choose **Properties**.
 2. Tick **Unblock** and select **OK**.
 3. Extract it again.
+
+## Firewall and Wi-Fi
+
+Courts, screens and phones open the tournament by this computer's address, so they must be on the same Wi-Fi as this computer. A guest network that keeps devices apart will not work.
+
+If a device cannot open the address, this computer's firewall is the usual cause:
+
+* **Windows:** allow Bracket Creator on private networks when Windows asks. If you chose Cancel, open **Windows Security > Firewall & network protection > Allow an app through firewall** and tick **Private** for Bracket Creator.
+* **macOS:** choose **Allow** when macOS asks whether Bracket Creator may accept incoming connections. To change it later, open **System Settings > Network > Firewall > Options**.
+* **Linux:** allow the port the app uses, 8080 unless you chose another, in your firewall.
+
+The Court address window, opened from the app's menu, lists the addresses other devices can use.

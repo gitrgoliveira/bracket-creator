@@ -158,6 +158,27 @@ func TestAuthConfig_NamesTheOpenTournament(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `"tournamentId":""`)
 }
 
+// A stored unclaimed placeholder is no tournament yet: auth-config names no id
+// for it, so the page that creates the tournament learns the minted one rather
+// than reading it as another tournament and reloading (which drops its sign-in).
+func TestAuthConfig_NamesNoIDForTheUnclaimedPlaceholder(t *testing.T) {
+	store, err := state.NewStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.SaveTournament(&state.Tournament{ID: openTournamentTestID, Name: "New Tournament"}))
+	r, _ := newBackupRouter(t, store)
+	w := tournamentIDRequest(r, http.MethodGet, "/api/auth-config", "", "", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"tournamentId":""`)
+
+	body := map[string]any{"name": "Fresh Taikai", "date": "10-05-2026", "venue": "Hall", "courts": []string{"A"}, "password": backupTestPassword}
+	w = tournamentIDRequest(r, http.MethodPost, "/api/tournament", "", "", body)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	minted := storedTournamentID(t, store)
+	assert.NotEqual(t, openTournamentTestID, minted)
+	w = tournamentIDRequest(r, http.MethodGet, "/api/auth-config", "", "", nil)
+	assert.Contains(t, w.Body.String(), `"tournamentId":"`+minted+`"`)
+}
+
 // The first POST mints the id; a re-POST over the stored tournament keeps it,
 // whatever either body sends.
 func TestTournamentPost_MintsTheIDAndARePostKeepsIt(t *testing.T) {

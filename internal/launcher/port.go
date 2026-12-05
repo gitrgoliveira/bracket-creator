@@ -23,6 +23,9 @@ const (
 	// portSpan is how many ports a launch tries from a first port outside
 	// the default range.
 	portSpan = DefaultLastPort - DefaultFirstPort + 1
+	// maxPort is the highest port there is; a range from a first port near
+	// it stops there.
+	maxPort = 65535
 )
 
 // probeBudget is how long a launch spends, in all, asking the ports whether
@@ -81,7 +84,7 @@ type PortFinder struct {
 func NewPortFinder(first int) *PortFinder {
 	last := DefaultLastPort
 	if first < DefaultFirstPort || first > DefaultLastPort {
-		last = first + portSpan - 1
+		last = min(first+portSpan-1, maxPort)
 	}
 	probe := make([]int, 0, portSpan*2)
 	seen := map[int]bool{}

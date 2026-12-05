@@ -112,6 +112,9 @@ go/generate: ## Generate embedded build metadata and glossary data
 go/lint: go/fmt go/generate ## Run linters
 	@echo "Running linters..."
 	golangci-lint run ./cmd/... ./internal/... ./tests/... .
+	@# The embedded app and tray icons are generated from the logo; fail when
+	@# the committed ones have drifted from it or from the generator.
+	go run scripts/icons/gen.go -check
 
 # G204 (a subprocess launched with a non-constant argument) is excluded for
 # two files alone, the tree's two subprocess launches. internal/pdf/soffice.go

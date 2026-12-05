@@ -151,7 +151,7 @@ func networkAddresses(ctx context.Context, listenHost string, port int, lookup n
 		}
 		for _, addr := range iface.Addrs {
 			ip := addrIP(addr).To4()
-			if !hallAddress(ip) || seen[ip.String()] || (only != nil && !containsIP(only, ip)) {
+			if !HallAddress(ip) || seen[ip.String()] || (only != nil && !containsIP(only, ip)) {
 				continue
 			}
 			seen[ip.String()] = true
@@ -176,10 +176,12 @@ func addrIP(addr net.Addr) net.IP {
 	return nil
 }
 
-// hallAddress reports whether ip (IPv4, or nil) is one another device on the
+// HallAddress reports whether ip (IPv4, or nil) is one another device on the
 // network can open: not loopback, link-local (169.254/16, a network with no
-// DHCP), unspecified or multicast.
-func hallAddress(ip net.IP) bool {
+// DHCP), unspecified or multicast. It is the one owner of that rule: the
+// court address dialog's list and the launch mode's terminal and tray
+// addresses both ask it.
+func HallAddress(ip net.IP) bool {
 	return ip != nil && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() && !ip.IsUnspecified() && !ip.IsMulticast()
 }
 

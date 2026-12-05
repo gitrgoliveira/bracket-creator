@@ -89,8 +89,17 @@ type Server struct {
 	// channel rather than a mutex so a waiting request can give up when
 	// its caller goes away.
 	swap chan struct{}
-	// closed is set, under swap, by Close: no folder opens after it.
+	// stateMu guards closed and the store of a newly opened folder into
+	// current, so a folder opened while Close runs is never left open.
+	stateMu sync.Mutex
+	// closed is set, under stateMu, by Close: no folder opens after it.
 	closed bool
+
+	// closing ends when Close starts; a request that waits on the
+	// organiser (the folder window) ends with it, so quitting never waits
+	// for a window left open.
+	closing   context.Context
+	stopWaits context.CancelFunc
 
 	// recentLogOnce keeps an unreadable remembered-folder file to one log
 	// line per launch.
@@ -109,6 +118,7 @@ func NewServer(cfg Config) (*Server, error) {
 		cfg.Browse = NewBrowse(nil)
 	}
 	s := &Server{cfg: cfg, swap: make(chan struct{}, 1)}
+	s.closing, s.stopWaits = context.WithCancel(context.Background())
 	s.noFolder = newNoFolderEngine(cfg)
 	return s, nil
 }
@@ -139,21 +149,41 @@ func (s *Server) Folder() string {
 	return ""
 }
 
-// Close closes the open folder, if any, waiting first for a folder change
-// under way to finish, and opens none after it (Quit, Ctrl+C). ctx bounds
-// the wait for the change; the folder's own close waits for its requests
-// as it does in `mobile-app`.
+// Close closes the open folder, if any, and opens none after it (Quit,
+// Ctrl+C), then waits for a folder change under way to finish. The open
+// folder is closed first, without waiting for the change: a switch closes
+// the folder it leaves while holding the folder-change slot, so waiting for
+// it before closing the new folder could outlast ctx and leave the new
+// folder open, its closing copy never taken. ctx bounds the wait for the
+// change; the folder's own close waits for its requests as it does in
+// `mobile-app`. It also ends the folder window a Browse request waits on.
 func (s *Server) Close(ctx context.Context) error {
-	if err := s.acquire(ctx); err != nil {
-		return err
-	}
-	defer s.release()
+	s.stopWaits()
+	s.stateMu.Lock()
 	s.closed = true
 	cur := s.current.Swap(nil)
-	if cur == nil {
-		return nil
+	s.stateMu.Unlock()
+	var err error
+	if cur != nil {
+		err = cur.inst.Close(ctx)
 	}
-	return cur.inst.Close(ctx)
+	if aerr := s.acquire(ctx); aerr != nil {
+		return errors.Join(err, aerr)
+	}
+	s.release()
+	return err
+}
+
+// isClosed reports whether Close has run.
+func (s *Server) isClosed() bool {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	return s.closed
+}
+
+// errLauncherClosing refuses a folder change once Close has run.
+func errLauncherClosing() error {
+	return &launcherError{status: http.StatusServiceUnavailable, code: "launcher_closing", sentence: "Bracket Creator is closing, so no folder is opened."}
 }
 
 // acquire waits for the folder-change slot, or for ctx to end.

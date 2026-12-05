@@ -1,6 +1,7 @@
 package launcher
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -258,7 +259,12 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeBody(w, r, &req); err != nil {
 		return err
 	}
-	res, err := s.cfg.Browse.Pick(r.Context(), s.expandHome(cleanPathInput(req.Near)))
+	// The window closes when the page goes away or the program starts to
+	// close, so quitting never waits for it.
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	defer context.AfterFunc(s.closing, cancel)()
+	res, err := s.cfg.Browse.Pick(ctx, s.expandHome(cleanPathInput(req.Near)))
 	switch {
 	case errors.Is(err, ErrBrowseUnavailable):
 		return &launcherError{status: http.StatusConflict, code: "browse_unavailable", sentence: "This computer has no folder window to offer. Paste the folder's path into the box instead."}

@@ -87,6 +87,7 @@ func TestNewPortFinderRanges(t *testing.T) {
 		{8090, 8099, 20},
 		{9000, 9019, 40},
 		{8075, 8094, 25},
+		{65530, 65535, 26},
 	}
 	for _, tc := range cases {
 		f := NewPortFinder(tc.first)

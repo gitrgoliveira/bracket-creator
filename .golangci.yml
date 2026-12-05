@@ -45,8 +45,9 @@ linters:
           - errcheck
       # G204 flags a subprocess launched with any non-constant argument.
       # soffice.go runs LibreOffice at the path LocateSoffice resolves,
-      # converting a workbook this process wrote to its own temp folder. No rewrite of that call satisfies the rule. The
-      # Makefile's gosec targets exclude it for this file alone too.
+      # converting a workbook this process wrote to its own temp folder. No
+      # rewrite of that call satisfies the rule. The Makefile's gosec targets
+      # exclude it for this file alone too.
       - path: internal/pdf/soffice\.go
         linters:
           - gosec

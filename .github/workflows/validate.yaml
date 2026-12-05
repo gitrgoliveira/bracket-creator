@@ -116,6 +116,9 @@ jobs:
           # Runs the golangci-lint the steps above put on the PATH.
           install-mode: none
 
+      - name: Check the embedded icons are up to date
+        run: go run scripts/icons/gen.go -check
+
       #   ____             _
       #  |  _ \  ___   ___| | _____ _ __
       #  | | | |/ _ \ / __| |/ / _ \ '__|

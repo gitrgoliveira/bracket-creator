@@ -984,8 +984,12 @@ func (s *Store) stageTournamentMD(tokenDir string, ai *restoreArchiveInfo, passw
 	}
 	// An archive from before Tournament.ID names none: the restore's
 	// load-time migration gives it the id its settings derive, the one a
-	// second staging of this restore, a restore rolled forward after a crash
-	// and the folder the backup was taken from (on its next start) give it.
+	// second staging of this restore and a restore rolled forward after a
+	// crash give it. The folder the backup was taken from gives it the same
+	// one only while its settings are as they were in the backup: the id is
+	// derived from them, so a folder whose venue was edited after the backup
+	// derived another, and a backup restored into it takes the id from the
+	// backup's settings, not the folder's.
 	if t.ID == "" {
 		t.ID = derivedTournamentID(&t)
 	}

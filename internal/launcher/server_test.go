@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -28,6 +29,10 @@ type fakeInstance struct {
 	password string
 	pwErr    error
 	closes   atomic.Int32
+	// closeGate, when set, holds Close until it is closed; closeStarted
+	// tells a test Close was reached.
+	closeGate    chan struct{}
+	closeStarted chan struct{}
 }
 
 func (f *fakeInstance) Handler() http.Handler {
@@ -40,6 +45,10 @@ func (f *fakeInstance) CheckPassword(p string) (bool, error) {
 	return p == f.password, f.pwErr
 }
 func (f *fakeInstance) Close(context.Context) error {
+	if f.closeGate != nil {
+		close(f.closeStarted)
+		<-f.closeGate
+	}
 	f.closes.Add(1)
 	return nil
 }
@@ -542,6 +551,71 @@ func TestCloseGivesUpWhenAFolderChangeOutlastsItsContext(t *testing.T) {
 	}
 }
 
+func TestCloseClosesTheNewFolderWhileASwitchStillClosesTheOldOne(t *testing.T) {
+	f := newServerFixture(t, nil)
+	f.openPath(t, t.TempDir(), false, "")
+	old := f.opener.made[0]
+	old.closeGate, old.closeStarted = make(chan struct{}), make(chan struct{})
+
+	switched := make(chan *httptest.ResponseRecorder, 1)
+	go func() { switched <- f.openPath(t, t.TempDir(), false, "") }()
+	<-old.closeStarted // the new folder is open and the switch is closing the old one
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := f.srv.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Close = %v, want the wait for the switch to end", err)
+	}
+	if f.srv.Folder() != "" || f.opener.made[1].closes.Load() != 1 {
+		t.Fatal("quitting during a switch left the new folder open")
+	}
+	close(old.closeGate)
+	if rec := <-switched; rec.Code != http.StatusOK {
+		t.Fatalf("the switch: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAFolderOpenedWhileCloseRunsIsClosedAgain(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	var made *fakeInstance
+	f := newServerFixture(t, func(cfg *Config) {
+		cfg.Open = func(folder string) (Instance, error) {
+			close(started)
+			<-release
+			made = &fakeInstance{name: filepath.Base(folder)}
+			return made, nil
+		}
+	})
+	opened := make(chan *httptest.ResponseRecorder, 1)
+	go func() { opened <- f.openPath(t, t.TempDir(), false, "") }()
+	<-started
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if err := f.srv.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Close = %v, want the wait for the open to end", err)
+	}
+	close(release)
+	expectRefusal(t, <-opened, http.StatusServiceUnavailable, "launcher_closing")
+	if f.srv.Folder() != "" || made.closes.Load() != 1 {
+		t.Fatal("a folder opened as the program closed was left open")
+	}
+}
+
+func TestANewFolderIsMadeForItsOwnerAlone(t *testing.T) {
+	f := newServerFixture(t, nil)
+	folder := filepath.Join(t.TempDir(), "Spring Taikai")
+	if rec := f.openPath(t, folder, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
+	}
+	info, err := os.Stat(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && info.Mode().Perm() != 0o700 {
+		t.Fatalf("the new folder's permission is %o, want 700", info.Mode().Perm())
+	}
+}
+
 func TestStateTellsTheFolderPageWhatToDraw(t *testing.T) {
 	picker := &routePicker{available: true}
 	f := newServerFixture(t, func(c *Config) {
@@ -630,6 +704,26 @@ func TestBrowseOpensOneWindowAtATime(t *testing.T) {
 	close(picker.block)
 	if code := <-done; code != http.StatusOK {
 		t.Fatalf("the first window: %d", code)
+	}
+}
+
+func TestCloseEndsAFolderWindowThatIsStillOpen(t *testing.T) {
+	picker := &routePicker{available: true, block: make(chan struct{}), started: make(chan struct{})}
+	f := newServerFixture(t, func(c *Config) { c.Browse = NewBrowse(picker) })
+	done := make(chan int)
+	go func() {
+		rec := httptest.NewRecorder()
+		f.srv.ServeHTTP(rec, localRequest(http.MethodPost, "/api/launcher/browse", map[string]any{}))
+		done <- rec.Code
+	}()
+	<-picker.started
+	if err := f.srv.Close(context.Background()); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the folder window request was still waiting after Close")
 	}
 }
 

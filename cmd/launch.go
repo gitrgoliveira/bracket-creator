@@ -402,9 +402,9 @@ func trayIconsOf() resources.TrayIcons {
 
 // hallURLs are the addresses another device on the hall network opens to
 // reach this computer on port: the IPv4 address of every interface that is
-// up, leaving out loopback, link-local, unspecified and multicast addresses.
-// The same rule as GET /api/network/addresses for a server on every
-// interface, which the court address dialog shows once a folder is open.
+// up that mobileapp.HallAddress accepts, the rule GET /api/network/addresses
+// applies for a server on every interface, which the court address dialog
+// shows once a folder is open.
 func hallURLs(port int) []string {
 	ifaces, err := net.Interfaces()
 	if err != nil {
@@ -427,7 +427,7 @@ func hallURLs(port int) []string {
 				continue
 			}
 			ip := ipNet.IP.To4()
-			if ip == nil || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast() || seen[ip.String()] {
+			if !mobileapp.HallAddress(ip) || seen[ip.String()] {
 				continue
 			}
 			seen[ip.String()] = true

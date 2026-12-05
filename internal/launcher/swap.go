@@ -11,8 +11,10 @@ import (
 	"path/filepath"
 )
 
-// newFolderPerm is the permission a new tournament folder is made with.
-const newFolderPerm = 0o755
+// newFolderPerm is the permission a new tournament folder is made with: the
+// owner's alone, as state.NewStore makes a data folder, so other users of a
+// shared computer cannot list or read it.
+const newFolderPerm = 0o700
 
 // openResult is what a folder change did: the folder now open, and whether it
 // was open already (nothing was done).
@@ -37,8 +39,8 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 		return openResult{}, err
 	}
 	defer s.release()
-	if s.closed {
-		return openResult{}, &launcherError{status: http.StatusServiceUnavailable, code: "launcher_closing", sentence: "Bracket Creator is closing, so no folder is opened."}
+	if s.isClosed() {
+		return openResult{}, errLauncherClosing()
 	}
 
 	cur := s.current.Load()
@@ -60,7 +62,17 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 		slog.Warn("launch: a folder failed its checks", "folder", path, "err", err)
 		return openResult{}, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: err.Error(), folder: path}
 	}
+	s.stateMu.Lock()
+	if s.closed {
+		// Close ran while the folder was opening: it never saw this one.
+		s.stateMu.Unlock()
+		if err := inst.Close(context.Background()); err != nil {
+			slog.Warn("launch: the folder opened as the program closed did not close cleanly", "folder", path, "err", err)
+		}
+		return openResult{}, errLauncherClosing()
+	}
 	s.current.Store(&openFolder{path: path, inst: inst})
+	s.stateMu.Unlock()
 	slog.Info("launch: tournament folder open", "folder", path)
 	s.remember(path)
 

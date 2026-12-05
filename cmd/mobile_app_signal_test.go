@@ -36,7 +36,7 @@ func TestMobileAppOptions_ASignalShutsTheServerDownAndFreesTheFolder(t *testing.
 
 	url := fmt.Sprintf("http://127.0.0.1:%d/api/auth-config", port)
 	require.Eventually(t, func() bool {
-		resp, getErr := http.Get(url) //nolint:gosec // loopback test server
+		resp, getErr := http.Get(url)
 		if getErr != nil {
 			return false
 		}

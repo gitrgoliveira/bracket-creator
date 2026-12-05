@@ -51,6 +51,43 @@ func TestSuggestNewFolder_HomeDocumentsWhenNoKnownFolder(t *testing.T) {
 	}
 }
 
+func TestSuggestNewFolder_TranslatedDocumentsFolderOfALinuxDesktop(t *testing.T) {
+	home := t.TempDir()
+	config := filepath.Join(t.TempDir(), "config")
+	require.NoError(t, os.Mkdir(filepath.Join(home, "Documents"), 0o700))
+	require.NoError(t, os.Mkdir(filepath.Join(home, "Dokumente"), 0o700))
+	require.NoError(t, os.MkdirAll(config, 0o700))
+	dirs := "# written by the desktop\nXDG_DESKTOP_DIR=\"$HOME/Schreibtisch\"\nXDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(config, "user-dirs.dirs"), []byte(dirs), 0o600))
+	getenv := func(key string) string {
+		if key == "XDG_CONFIG_HOME" {
+			return config
+		}
+		return ""
+	}
+	s, err := SuggestNewFolder(SuggestEnv{HomeDir: homeIs(home), Now: fixedNow, Getenv: getenv})
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, "Dokumente", "Bracket Creator"), s.Parent)
+
+	// Without XDG_CONFIG_HOME the file is looked for in ~/.config.
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".config"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".config", "user-dirs.dirs"), []byte(dirs), 0o600))
+	s, err = SuggestNewFolder(SuggestEnv{HomeDir: homeIs(home), Now: fixedNow, Getenv: func(string) string { return "" }})
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, "Dokumente", "Bracket Creator"), s.Parent)
+}
+
+func TestSuggestNewFolder_AFolderTheDesktopNamesButIsNotThereIsIgnored(t *testing.T) {
+	home := t.TempDir()
+	require.NoError(t, os.Mkdir(filepath.Join(home, "Documents"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".config"), 0o700))
+	dirs := "XDG_DOCUMENTS_DIR=\"$HOME/Dokumente\"\n"
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".config", "user-dirs.dirs"), []byte(dirs), 0o600))
+	s, err := SuggestNewFolder(SuggestEnv{HomeDir: homeIs(home), Now: fixedNow, Getenv: func(string) string { return "" }})
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(home, "Documents", "Bracket Creator"), s.Parent)
+}
+
 func TestSuggestNewFolder_HomeWhenNoDocumentsFolder(t *testing.T) {
 	home := t.TempDir()
 	// A file named Documents is not a documents folder.

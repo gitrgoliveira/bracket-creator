@@ -27,7 +27,11 @@ GO_TEST_TIMEOUT ?= 30m
 # remove the pin with the fix.
 GORELEASER_VERSION := v2.20.3
 GO_SOURCES := $(shell find . -name "*.go" -type f)
-EMBEDDED_ASSETS := $(shell find ./web ./web-mobile -type f 2>/dev/null)
+# web-mobile/dist is left out: frontend/build empties and rebuilds it (and is
+# phony, so the binary is always relinked after it). Listed here, an old dist
+# file would be a prerequisite make found at read time and frontend/build
+# deleted, and the first build after a front-end change failed on it.
+EMBEDDED_ASSETS := $(shell find ./web ./web-mobile -path ./web-mobile/dist -prune -o -type f -print 2>/dev/null)
 
 # Build metadata (used by docker/build and make version; release uses VERSION)
 # Version stamping uses //go:embed in internal/cmd/version, not LDFLAGS.

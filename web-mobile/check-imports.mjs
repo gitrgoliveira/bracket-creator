@@ -38,7 +38,7 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from './check-helpers.mjs';
+import { stripComments, isMainModule } from './check-helpers.mjs';
 
 const JS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'js');
 
@@ -609,4 +609,4 @@ function main() {
   console.log('\nAll sibling imports OK.');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (isMainModule(import.meta.url)) main();

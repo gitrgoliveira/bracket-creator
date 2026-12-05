@@ -36,13 +36,11 @@
 //
 // WHY A SEPARATE LEAF, AND NOT bracket.jsx (the ONE statement of this — the
 // other sites point here; THREE earlier rationales have been wrong now, so
-// verify against the build before writing a fourth): Makefile `esbuild-jsx`
-// runs esbuild with --outdir and NO --bundle, a per-file JSX transform whose
-// imports stay as runtime ESM. And bracket.jsx is ALREADY in every page's
-// module graph — the single index.html unconditionally script-tags
-// /dist/admin_scoring_modal.js, which imports admin_scoring_team.jsx, which
-// imports ./bracket.jsx — so an import from match_scoreboard.jsx would resolve
-// to that cached module at roughly zero cost. The leaf is NOT a fetch saving.
+// verify against the build before writing a fourth): Makefile `frontend/build`
+// bundles every module of a page into one script. And bracket.jsx is ALREADY in
+// every page's bundle (both entries import it), so an import from
+// match_scoreboard.jsx would resolve to that one module at no cost. The leaf is
+// NOT a size saving.
 //
 // It is dependency hygiene, and that is the WHOLE of it: match_scoreboard is a
 // shared display module whose imports are deliberately small leaves
@@ -55,11 +53,9 @@
 // that reach it that way.
 //
 // The third rationale, deleted here, was "bracket's module identity is fragile
-// anyway — index.html ALSO script-tags /dist/bracket.js?v=6, so the file
-// evaluates twice". That was true when written and is not any more: the tag now
-// reads /dist/bracket.jsx, matching the "./bracket.jsx" import specifier, and
-// check-imports.mjs Phase 2 fails the build if a tag and an import ever
-// disagree again. Weigh a fold-back on the hygiene argument alone.
+// anyway — index.html ALSO script-tags bracket.js, so the file evaluates
+// twice". That is not true any more: index.html loads one bundle per page and
+// check-imports.mjs fails the build if the page names any other script. Weigh a fold-back on the hygiene argument alone.
 //
 // THE RULE: a result mark behaves like a point. It fills the next FREE slot in
 // the same outside-to-inside order a point would, so a 0-0 bout puts it in the

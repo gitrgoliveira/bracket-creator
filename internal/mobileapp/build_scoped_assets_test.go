@@ -208,3 +208,19 @@ func TestBuildScopedAssets_NoHashNoPrefix(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `href="/dist/app.css"`)
 	assert.Equal(t, "/logo.jpeg", getPath(r, "/api/branding/logo").Header().Get("Location"))
 }
+
+// A router built over no front end at all (resources.NewResources(nil, nil), as
+// the CLI tests wire it) has nothing to hash, so the default logo is the root
+// copy and the route redirects there instead of failing.
+func TestBuildScopedAssets_NilFrontEndRedirectsTheDefaultLogo(t *testing.T) {
+	store, err := state.NewStore(t.TempDir())
+	require.NoError(t, err)
+	hub := NewHub()
+	t.Cleanup(hub.Close)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, nil), nil, hub, false)
+	t.Cleanup(limiter.Close)
+
+	w := getPath(r, "/api/branding/logo")
+	assert.Equal(t, http.StatusFound, w.Code)
+	assert.Equal(t, "/logo.jpeg", w.Header().Get("Location"))
+}

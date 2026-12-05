@@ -1,12 +1,10 @@
 // viewer_utils.jsx: utility helpers extracted from viewer.jsx (mp-pxxc step 1).
 // Pure file split: no behaviour change.
 //
-// Sharing model: esbuild compiles each .jsx to dist/.js individually (no bundle);
-// the server rewrites `/dist/X.jsx` → the compiled `X.js`, so ES `import "./X.jsx"`
-// specifiers resolve in the browser. viewer.js is the SOLE viewer entry script in
-// index.html and imports this module: do NOT give it its own <script type="module">
-// tag, or the browser fetches it under a second URL (.js?v=N vs .jsx) and evaluates
-// it twice (double-load; same class as mp-zd1v).
+// Sharing model: `make frontend/build` bundles the whole module graph into one
+// script per page (bundle_viewer.jsx, bundle_operator.jsx), so this module is
+// ES-imported only and every importer shares the one instance of it. Give it no
+// script tag of its own.
 //
 // pool_ids.jsx and competition_shape.jsx are leaf modules (no imports, no side
 // effects), so importing them here does not introduce a load-order dependency

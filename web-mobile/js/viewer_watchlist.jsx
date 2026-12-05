@@ -1,12 +1,10 @@
 // viewer_watchlist.jsx: the watchlist personalisation UI, extracted from
 // viewer.jsx to keep that file's component count manageable (mp-42rg follow-up).
 //
-// Sharing model: this module keeps its OWN <script type="module"> tag in
-// index.html because viewer.js does NOT import it (unlike the other viewer_*
-// modules, which viewer.js is the sole entry for). It shares code with viewer.jsx
-// via `window.*` reads at RENDER time to break the runtime cycle with
-// viewer_home.jsx: NOT because ES imports would fail: the server rewrites
-// `/dist/X.jsx` → the compiled `X.js`, so `import "./X.jsx"` resolves fine.
+// Sharing model: both entry bundles import this module directly (bundle_viewer.jsx
+// and bundle_operator.jsx), ahead of viewer.jsx. It shares code with
+// viewer.jsx via `window.*` reads at RENDER time to break the runtime cycle with
+// viewer_home.jsx: NOT because ES imports would fail.
 //
 // This file and viewer_home.jsx form a runtime CYCLE: ViewerHome (in
 // viewer_home.jsx) renders WatchlistPanel (here), while these components

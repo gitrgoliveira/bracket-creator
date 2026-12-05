@@ -66,18 +66,13 @@ function countDocuments(page, pathname) {
 
 // Take what the console policy has heard off its list and hold it to what this
 // journey makes on purpose: a 404 for a file under /dist/<hash>/. A page that
-// stays stale (`deadPage`) also never gets its Preact (vendor.js is one of the
-// 404s), so the inline script that sets up createRoot on it throws once; that
-// uncaught error is the page without its runtime and is allowed there alone.
-async function expectOnlyStale404s(consoleCollector, hash, { deadPage = false } = {}) {
+// stays stale never gets its Preact (vendor.js is one of the 404s), and the
+// inline script that aliases it skips its setup, so nothing else is allowed.
+async function expectOnlyStale404s(consoleCollector, hash) {
   const errors = (await consoleCollector.drain()).filter((e) => e.type === 'error');
   const notFound = errors.filter((e) => e.kind === 'console');
   expect(notFound.length, `the stale directory ${hash} answered 404 to its files`).toBeGreaterThan(0);
   for (const e of errors) {
-    if (deadPage && e.kind === 'pageerror') {
-      expect(e.text, 'the page without its Preact').toBe("Cannot set properties of undefined (setting 'createRoot')");
-      continue;
-    }
     expect(e.text, `error from ${e.url}`).toMatch(/^Failed to load resource: the server responded with a status of 404\b/);
     expect(e.url, 'the 404 is for a file of the stale directory').toContain(`/dist/${hash}/`);
   }
@@ -147,7 +142,7 @@ test.describe('stale build reload', () => {
       expect(documents.count, 'no second reload: the stale directory is noted once per tab').toBe(2);
       expect(stale.count, 'both documents named the stale directory').toBe(2);
       await expect(page.locator('.viewer__body'), 'the page that cannot load its files shows no app').toHaveCount(0);
-      await expectOnlyStale404s(consoleCollector, hash, { deadPage: true });
+      await expectOnlyStale404s(consoleCollector, hash);
     });
   });
 });

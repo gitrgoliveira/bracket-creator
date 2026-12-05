@@ -13,15 +13,18 @@ documentation, for a contributor who runs, debugs and extends the journeys.
 `make e2e` builds `bin/bracket-creator` first, installs this directory's npm
 dependencies and its Chromium on first use (stamped inside `node_modules/`, so
 once per worktree), then runs `playwright test` here with `E2E_ARGS` passed
-through unchanged. It is not part of `make go/test` and does not run in CI. Run
+through unchanged. It is not part of `make go/test`. CI runs only the
+boot-every-surface (operator and public) and stale-build-reload journeys, in the
+release workflow's `boot-every-surface` job, before GoReleaser publishes. Run
 it before opening a PR that changes `web-mobile/`: the PR template asks.
 
 It needs Go (for the build), Node.js 20.15 or later in the 20 line, or 22.2 or
 later (the backup fixture uses `zlib.crc32`), with npm, and a network connection on
 every run: the first `make e2e/deps` (or `make e2e`) downloads the npm packages
-and Chromium, and each `make e2e` rebuilds the binary, whose `vendor-frontend`
-step downloads the vendored frontend libraries from unpkg every time and whose
-`esbuild-jsx` step runs esbuild through `npx --yes`. "Green" means no test
+and Chromium, and each `make e2e` rebuilds the binary, whose `frontend/build`
+step downloads the vendored frontend libraries from unpkg only when the staged
+files do not match their checksums and runs a pinned esbuild through `npx --yes`.
+"Green" means no test
 failed: the `test.fixme` steps of open beads (see
 [When a journey finds a bug](#when-a-journey-finds-a-bug)) are reported as
 skipped.

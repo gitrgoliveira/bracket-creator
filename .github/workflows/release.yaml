@@ -146,7 +146,7 @@ jobs:
       # release only needs its `url` + top-level `sha256` repointed at the new
       # tag. GoReleaser's `brews` section is NOT used on purpose: it would
       # replace the hand-maintained from-source formula (sandbox-safe Preact
-      # resource staging, esbuild JSX compile, embedded-asset test block) with
+      # resource staging, the frontend/build target, embedded-asset test block) with
       # a generated binary formula. The resource sha256 pins further down the
       # file only change when the vendor URLs in the Makefile change; this job
       # never touches them.

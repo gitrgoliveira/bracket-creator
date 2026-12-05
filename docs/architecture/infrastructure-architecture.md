@@ -18,7 +18,7 @@ flowchart TB
     end
     subgraph build["make go/build"]
         vendor["vendor-frontend<br/>Preact from unpkg<br/>sha256-checked<br/>→ vendor/"]
-        esbuild["esbuild<br/>→ dist/"]
+        esbuild["esbuild<br/>two bundles, vendor.js,<br/>app.css, fonts<br/>→ dist/"]
         gen["go generate<br/>glossary +<br/>version info"]
         embed["go:embed<br/>served files of<br/>web/ · web-mobile/"]
         gobuild["go build"]
@@ -35,13 +35,18 @@ flowchart TB
     gobuild --> bin
 ```
 
-- `make go/build` runs three preparation steps before `go build`:
+- `make go/build` runs one front end target, `make frontend/build`, before `go build`. The target
+  has three steps:
     - **vendor-frontend** downloads Preact and preact-router at pinned versions from unpkg and
-      checks each file against a pinned sha256. On a mismatch it deletes the downloads and fails
-      the build, so a changed upstream file can never be embedded.
-    - **esbuild** compiles the JSX sources into `web-mobile/dist/` on every build.
+      checks each file against a pinned sha256. It skips the download when the staged files
+      already match. On a mismatch it deletes the downloads and fails the build, so a changed
+      upstream file can never be embedded.
     - **go generate** writes the glossary data the frontend reads and the version, commit, and
       build-date files the `version` command reports.
+    - **esbuild**, at a pinned version, bundles the public pages into `bundle_viewer.js` and the
+      pages under `/admin` into `bundle_operator.js`. The same step writes `vendor.js` (the four
+      Preact files in order), `app.css` (the stylesheets, minified) and a copy of the fonts,
+      all into `web-mobile/dist/`, which it empties first.
 - `dist/` and `vendor/` are build outputs, gitignored except their `keep` placeholders and the
   self-hosted fonts under `vendor/fonts/`, which are tracked.
 - `go:embed` then bakes only the served files into the binary (the JSX sources and dev tooling
@@ -91,8 +96,9 @@ CI publishes **three images** to GHCR, each built for amd64 and arm64:
 - **Image tags.** A push to `main` publishes `:main`. A release tag `vX.Y.Z` publishes `:vX.Y.Z`,
   and moves the floating tags `:vX.Y`, `:vX` and `:latest` only when it is the newest stable
   release in that line (a prerelease moves none of them).
-- **Releases.** The same tag runs GoReleaser, which repeats the build preparation (go generate,
-  vendor-frontend, esbuild) and adds shell completions and man pages. It publishes archives for
+- **Releases.** The same tag runs GoReleaser, which builds the front end with
+  `make frontend/build`, the same target a local build uses, and adds shell completions and
+  man pages. It publishes archives for
   Linux, macOS, and Windows (zip on Windows), one universal macOS binary in place of the two
   per-architecture ones, and deb, rpm, and apk packages.
 - Two jobs follow the release:

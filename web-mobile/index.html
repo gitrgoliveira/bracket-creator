@@ -47,39 +47,44 @@
         console.log("PreactCompat loaded:", !!window.preactCompat);
         console.log("PreactRouter loaded:", !!window.preactRouter);
 
-        // Alias for React/ReactDOM compatibility
-        window.React = window.preactCompat;
-        window.ReactDOM = window.preactCompat;
+        // A stale tab's vendor.js answers 404 (its build directory is gone), so
+        // there is no Preact to alias; the reload bcModuleFailed starts brings
+        // the current build, and nothing here may throw before it does.
+        if (window.preactCompat) {
+            // Alias for React/ReactDOM compatibility
+            window.React = window.preactCompat;
+            window.ReactDOM = window.preactCompat;
 
-        // React 18 createRoot polyfill for Preact.
-        window.ReactDOM.createRoot = (container) => {
-            let mounted = false;
-            return {
-                render: (children) => {
-                    console.log("Mounting application...");
-                    // React's createRoot().render() REPLACES the container's
-                    // existing DOM. Preact's render() instead diffs/appends, so
-                    // the server-rendered static "Loading…" placeholder (the
-                    // .loading-page child of #root) survives the first mount and
-                    // re-appears when the user scrolls to the top. Clear it on the
-                    // initial mount so Preact owns #root outright; subsequent
-                    // renders diff Preact's own tree and must NOT be wiped.
-                    if (!mounted) {
-                        // replaceChildren() is the clean modern API, but fall
-                        // back to innerHTML on the off chance it's missing, this
-                        // is the critical mount path; it must never throw before
-                        // the app renders.
-                        if (typeof container.replaceChildren === "function") {
-                            container.replaceChildren();
-                        } else {
-                            container.innerHTML = "";
+            // React 18 createRoot polyfill for Preact.
+            window.ReactDOM.createRoot = (container) => {
+                let mounted = false;
+                return {
+                    render: (children) => {
+                        console.log("Mounting application...");
+                        // React's createRoot().render() REPLACES the container's
+                        // existing DOM. Preact's render() instead diffs/appends, so
+                        // the server-rendered static "Loading…" placeholder (the
+                        // .loading-page child of #root) survives the first mount and
+                        // re-appears when the user scrolls to the top. Clear it on the
+                        // initial mount so Preact owns #root outright; subsequent
+                        // renders diff Preact's own tree and must NOT be wiped.
+                        if (!mounted) {
+                            // replaceChildren() is the clean modern API, but fall
+                            // back to innerHTML on the off chance it's missing, this
+                            // is the critical mount path; it must never throw before
+                            // the app renders.
+                            if (typeof container.replaceChildren === "function") {
+                                container.replaceChildren();
+                            } else {
+                                container.innerHTML = "";
+                            }
+                            mounted = true;
                         }
-                        mounted = true;
+                        window.preact.render(children, container);
                     }
-                    window.preact.render(children, container);
-                }
+                };
             };
-        };
+        }
     </script>
 
 </head>

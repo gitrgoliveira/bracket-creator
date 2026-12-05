@@ -219,9 +219,11 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// alternate asset dir would silently share one validator, and every test
 	// touching the headers had to reset package state or leak a consumed memo
 	// into whatever ran next.
-	subFS, subErr := fs.Sub(res.GetMobileWebFS(), mobileWebRoot)
+	mobileFS := res.GetMobileWebFS()
+	subFS, subErr := fs.Sub(mobileFS, mobileWebRoot)
 	assetETag := sync.OnceValue(func() string {
-		if subErr != nil {
+		// A nil FS has nothing to hash, and fs.Sub accepts it without error.
+		if mobileFS == nil || subErr != nil {
 			return ""
 		}
 		return buildAssetETag(subFS)

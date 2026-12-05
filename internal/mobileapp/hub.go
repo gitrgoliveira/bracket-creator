@@ -270,6 +270,13 @@ type Hub struct {
 	// (AnnounceTournamentID), under tournamentIDMu.
 	announcedTournamentID string
 	tournamentIDMu        sync.Mutex
+
+	// listeners are the in-process listeners (Listen), told the type of
+	// every event once it is out. Under listenMu, a lock of their own so a
+	// listener never runs under mu.
+	listeners    map[uint64]func(EventType)
+	nextListener uint64
+	listenMu     sync.RWMutex
 }
 
 // sseSubscriber is who one event stream is answered for: the audience its
@@ -466,6 +473,15 @@ func (h *Hub) unsubscribeLocked(ch chan historyEntry) {
 // sequenced, there's no "stamp before lock, lock for fan-out" window
 // that would let two seqs land in history in reverse order.
 func (h *Hub) Broadcast(eventType EventType, data any) {
+	// The in-process listeners are told once the event is out and mu is
+	// released (deferred calls run last first), and only for an event that
+	// went out.
+	sent := false
+	defer func() {
+		if sent {
+			h.tellListeners(eventType)
+		}
+	}()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -518,6 +534,8 @@ func (h *Hub) Broadcast(eventType EventType, data any) {
 		h.history[(seq-1)%int64(h.HistorySize)] = entry
 	}
 
+	sent = true
+
 	// Fan out under the already-held write lock. Dead (full-buffer) clients
 	// are collected and unsubscribed after the range so the map is never
 	// mutated mid-iteration; no snapshot copy of the client set is needed.
@@ -536,6 +554,43 @@ func (h *Hub) Broadcast(eventType EventType, data any) {
 	if eventType == EventPasswordReset {
 		h.endOrganiserStreamsLocked()
 		h.tickets.passwordChanged()
+	}
+}
+
+// Listen registers fn as an in-process listener: it is told the type of
+// every event the hub broadcasts, after the event has gone out to the
+// streams, outside the hub's lock. Unlike Subscribe it holds no stream:
+// it is not counted against MaxClients, never dropped as a slow stream, and
+// still told after Close (a closed hub broadcasts to nobody, but its
+// listeners still learn that something changed). fn runs on the
+// broadcasting goroutine, so it must return at once (a non-blocking send
+// to a goroutine of its own) and must not call the hub's stop function it
+// was given. stop removes fn; once stop returns, fn is not running and is
+// never called again. Calling stop twice is harmless.
+func (h *Hub) Listen(fn func(EventType)) (stop func()) {
+	h.listenMu.Lock()
+	defer h.listenMu.Unlock()
+	if h.listeners == nil {
+		h.listeners = make(map[uint64]func(EventType))
+	}
+	h.nextListener++
+	id := h.nextListener
+	h.listeners[id] = fn
+	return func() {
+		h.listenMu.Lock()
+		defer h.listenMu.Unlock()
+		delete(h.listeners, id)
+	}
+}
+
+// tellListeners tells every in-process listener that an event of
+// eventType went out. listenMu is held for reading while they run, so a
+// stop waits for a listener that is running.
+func (h *Hub) tellListeners(eventType EventType) {
+	h.listenMu.RLock()
+	defer h.listenMu.RUnlock()
+	for _, fn := range h.listeners {
+		fn(eventType)
 	}
 }
 

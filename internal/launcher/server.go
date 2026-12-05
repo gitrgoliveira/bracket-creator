@@ -1,0 +1,236 @@
+package launcher
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"sync"
+	"sync/atomic"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/mobileapp"
+)
+
+// Instance is one open tournament folder as the launcher sees it: the
+// program's appInstance (cmd/app_instance.go), or a fake in tests.
+type Instance interface {
+	// Handler serves the folder's tournament: the whole app, its pages and
+	// its /api.
+	Handler() http.Handler
+	// HoldsTournament reports whether the folder holds a tournament, that
+	// is an admin password a switch to another folder must be given.
+	HoldsTournament() (bool, error)
+	// CheckPassword reports whether password is that tournament's admin
+	// password.
+	CheckPassword(password string) (bool, error)
+	// Close stops the folder's requests, waits for those running, and
+	// closes everything the folder holds, its lock last.
+	Close(ctx context.Context) error
+}
+
+// OpenFunc opens the tournament folder at folder, a full path to a folder
+// that exists, and runs the startup checks `mobile-app` runs. Its error is
+// shown to the organiser as it is written (the folder lock's sentence, the
+// folder checks' explanation), so it must read as a plain sentence.
+type OpenFunc func(folder string) (Instance, error)
+
+// Config is what a launch hands the launcher.
+type Config struct {
+	// Open opens a tournament folder. Required.
+	Open OpenFunc
+	// Recent is this computer's list of remembered folders. Required.
+	Recent *RecentFolders
+	// Browse runs the page's Browse button; nil is a computer with no
+	// folder window.
+	Browse *Browse
+	// Suggest is what the suggestion of a new tournament's folder asks of
+	// the computer.
+	Suggest SuggestEnv
+	// HomeDir expands a path the organiser starts with "~"; nil leaves such
+	// a path as written (and so refused as not a full path).
+	HomeDir func() (string, error)
+	// Assets serves the app's own files before a folder is open, the page
+	// carrying the launch tag (mobileapp.WithLaunchMeta); nil answers 404.
+	Assets http.Handler
+	// ScheduleEnabled is reported by auth-config before a folder is open,
+	// as the router reports it once one is (ENABLE_TOURNAMENT_SCHEDULE).
+	ScheduleEnabled bool
+	// LockedModeIgnored says locked mode was asked for (LOCK_PASSWORD,
+	// TOURNAMENT_PASSWORD_HASH), which a launch does not offer; the folder
+	// page says so and names `mobile-app --lock-password`.
+	LockedModeIgnored bool
+}
+
+// openFolder is the folder a launch has open and what serves it.
+type openFolder struct {
+	path string
+	inst Instance
+}
+
+// Server is the one http.Handler a launch serves on the hall network. The
+// folder page's routes (/api/launcher/...) are answered here, before any gin
+// engine, so the app's CORS answer never reaches them and only this computer
+// is ever answered. Every other request goes to the open folder's instance,
+// or, while none is open, to the launcher's own small engine: auth-config,
+// the server clock and the version (the page's first requests, which need no
+// folder), 503 tournament_not_open for any other /api path, and the app's own
+// files. Safe for concurrent use.
+type Server struct {
+	cfg      Config
+	noFolder http.Handler
+
+	current atomic.Pointer[openFolder]
+
+	// swap admits one folder change at a time (an open, a switch, the
+	// close at quit), so two never interleave their open and close; a
+	// channel rather than a mutex so a waiting request can give up when
+	// its caller goes away.
+	swap chan struct{}
+	// closed is set, under swap, by Close: no folder opens after it.
+	closed bool
+
+	// recentLogOnce keeps an unreadable remembered-folder file to one log
+	// line per launch.
+	recentLogOnce sync.Once
+}
+
+// NewServer returns the launcher's handler over cfg, with no folder open.
+func NewServer(cfg Config) (*Server, error) {
+	if cfg.Open == nil {
+		return nil, errors.New("launcher: no way to open a folder was given")
+	}
+	if cfg.Recent == nil {
+		return nil, errors.New("launcher: no remembered-folder list was given")
+	}
+	if cfg.Browse == nil {
+		cfg.Browse = NewBrowse(nil)
+	}
+	s := &Server{cfg: cfg, swap: make(chan struct{}, 1)}
+	s.noFolder = newNoFolderEngine(cfg)
+	return s, nil
+}
+
+// LauncherPathPrefix is where the folder page's routes live.
+const LauncherPathPrefix = "/api/launcher/"
+
+// ServeHTTP routes r: the folder page's routes first, whatever the state,
+// then the open folder, or the launcher's own answers while none is open.
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == strings.TrimSuffix(LauncherPathPrefix, "/") || strings.HasPrefix(r.URL.Path, LauncherPathPrefix) {
+		s.serveLauncher(w, r)
+		return
+	}
+	if cur := s.current.Load(); cur != nil {
+		cur.inst.Handler().ServeHTTP(w, r)
+		return
+	}
+	s.noFolder.ServeHTTP(w, r)
+}
+
+// Folder is the open tournament folder's path, "" while none is open (the
+// tray's folder entry).
+func (s *Server) Folder() string {
+	if cur := s.current.Load(); cur != nil {
+		return cur.path
+	}
+	return ""
+}
+
+// Close closes the open folder, if any, waiting first for a folder change
+// under way to finish, and opens none after it (Quit, Ctrl+C). ctx bounds
+// the wait for the change; the folder's own close waits for its requests
+// as it does in `mobile-app`.
+func (s *Server) Close(ctx context.Context) error {
+	if err := s.acquire(ctx); err != nil {
+		return err
+	}
+	defer s.release()
+	s.closed = true
+	cur := s.current.Swap(nil)
+	if cur == nil {
+		return nil
+	}
+	return cur.inst.Close(ctx)
+}
+
+// acquire waits for the folder-change slot, or for ctx to end.
+func (s *Server) acquire(ctx context.Context) error {
+	select {
+	case s.swap <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (s *Server) release() { <-s.swap }
+
+// tournamentNotOpenCode and tournamentNotOpenSentence answer an /api request
+// before a folder is open: a device in the hall shows its "not open yet"
+// page on it rather than an error.
+const (
+	tournamentNotOpenCode     = "tournament_not_open"
+	tournamentNotOpenSentence = "The tournament is not open yet. It opens once the organiser chooses its folder on the computer running Bracket Creator."
+)
+
+// newNoFolderEngine answers every request but the folder page's while no
+// folder is open. auth-config, /api/time and /api/version are the router's
+// own handlers, so their answers have one shape in every state.
+func newNoFolderEngine(cfg Config) http.Handler {
+	gin.SetMode(gin.ReleaseMode)
+	r := gin.New()
+	r.Use(gin.Recovery())
+	r.Use(func(c *gin.Context) {
+		c.Header(mobileapp.BuildHeader, mobileapp.AppBuild())
+		c.Next()
+	})
+	api := r.Group("/api")
+	mobileapp.RegisterAuthConfigHandlers(api, noFolderVerifier{}, mobileapp.RouterOptions{
+		ScheduleEnabled: cfg.ScheduleEnabled,
+		Launch:          true,
+	})
+	mobileapp.RegisterTimeHandlers(api)
+	mobileapp.RegisterVersionHandlers(api)
+	assets := cfg.Assets
+	r.NoRoute(func(c *gin.Context) {
+		if strings.HasPrefix(c.Request.URL.Path, "/api/") || c.Request.URL.Path == "/api" {
+			c.Header("Cache-Control", "no-store")
+			c.JSON(http.StatusServiceUnavailable, refusalBody(tournamentNotOpenCode, tournamentNotOpenSentence))
+			return
+		}
+		if assets == nil {
+			c.String(http.StatusNotFound, "Not found")
+			return
+		}
+		assets.ServeHTTP(c.Writer, c.Request)
+	})
+	return r
+}
+
+// noFolderVerifier is auth-config's view of a launch with no folder open: a
+// launch is always file mode (locked mode is not offered), and nothing can
+// be signed in to yet.
+type noFolderVerifier struct{}
+
+func (noFolderVerifier) Verify(string) (bool, error)   { return false, nil }
+func (noFolderVerifier) Mode() string                  { return "file" }
+func (noFolderVerifier) ResetEnabled() bool            { return true }
+func (noFolderVerifier) AllowsFileBootstrap() bool     { return true }
+func (noFolderVerifier) EnforceEmptyStoredGuard() bool { return true }
+func (noFolderVerifier) RedactStoredPassword() bool    { return false }
+
+// refusalBody is the shape every refusal of the app takes: the sentence the
+// page shows, twice, and the code it branches on.
+func refusalBody(code, sentence string) map[string]string {
+	return map[string]string{"error": sentence, "code": code, "message": sentence}
+}
+
+// logRecentUnreadable logs an unreadable remembered-folder file once.
+func (s *Server) logRecentUnreadable(err error) {
+	s.recentLogOnce.Do(func() {
+		slog.Warn("launch: the remembered-folder file cannot be read; it is replaced when a folder opens", "err", err)
+	})
+}

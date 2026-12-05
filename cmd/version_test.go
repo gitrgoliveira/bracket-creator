@@ -7,6 +7,12 @@ import (
 )
 
 func TestVersionCmd(t *testing.T) {
+	// The child runs from the root; name it, so the root never reads the test
+	// binary's own flags or, as a bare run, starts launch mode.
+	runs := stubLaunchRunner(t)
+	rootCmd.SetArgs([]string{"version"})
+	defer rootCmd.SetArgs(nil)
+	defer func() { assert.Equal(t, 0, *runs, "version started launch mode") }()
 	cmd := rootCmd
 	for _, c := range cmd.Commands() {
 		if c.Name() == "version" {

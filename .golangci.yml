@@ -44,11 +44,20 @@ linters:
           - gosec
           - errcheck
       # G204 flags a subprocess launched with any non-constant argument.
-      # soffice.go holds the tree's one subprocess: LibreOffice at the path
-      # LocateSoffice resolves, converting a workbook this process wrote to
-      # its own temp folder. No rewrite of that call satisfies the rule. The
+      # soffice.go runs LibreOffice at the path LocateSoffice resolves,
+      # converting a workbook this process wrote to its own temp folder. No rewrite of that call satisfies the rule. The
       # Makefile's gosec targets exclude it for this file alone too.
       - path: internal/pdf/soffice\.go
+        linters:
+          - gosec
+        text: G204
+      # internal/launcher/desktop/commands.go starts the system's own open
+      # command (open, xdg-open, rundll32, explorer) that the launcher package
+      # chose, on an http(s) address it parsed or a folder it checked exists.
+      # The program name and its argument vary by system, so no constant call
+      # exists. The Makefile's gosec targets exclude it for this file alone
+      # too, and the line carries a #nosec for CI's direct gosec scan.
+      - path: internal/launcher/desktop/commands\.go
         linters:
           - gosec
         text: G204

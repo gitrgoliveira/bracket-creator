@@ -340,117 +340,144 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	RegisterBrandingHandlers(adminBrandingBody, store, hub)
 
 	// Static files & SPA Fallback
+	if spa := spaHandler(res, store, opts.Launch); spa != nil {
+		r.NoRoute(spa)
+	}
+
+	return r, hub, apiLimiter
+}
+
+// NewSPAHandler serves the app's own files: index.html with its preview tags
+// (and the launch tag when launch is true), the compiled modules under /dist/
+// with their caching policy, a browser's ".jsx" import mapped to its compiled
+// module, and index.html for any other page path (the SPA fallback). It is
+// what the router answers for a path no route holds, and what the launcher
+// serves before a folder is open, where store is nil (the page then carries
+// the default preview). A path under /api/ is a 404 here, never the page.
+// With no web-mobile files embedded every path is a 404.
+func NewSPAHandler(res *resources.Resources, store *state.Store, launch bool) http.Handler {
+	e := gin.New()
+	if err := e.SetTrustedProxies(nil); err != nil {
+		slog.Error("mobile-app: clearing trusted proxies failed", "err", err)
+	}
+	if spa := spaHandler(res, store, launch); spa != nil {
+		e.NoRoute(spa)
+	}
+	return e
+}
+
+// spaHandler is NewSPAHandler's handler as the router registers it; nil
+// (logged) when the web-mobile files are not embedded.
+func spaHandler(res *resources.Resources, store *state.Store, launch bool) gin.HandlerFunc {
 	mobileFS := res.GetMobileWebFS()
 	subFS, err := fs.Sub(mobileFS, mobileWebRoot)
 	if err != nil {
 		log.Printf("Warning: web-mobile directory not found: %v", err)
-	} else {
-		// One validator per ROUTER, computed on first use rather than at
-		// startup, and captured by the handler below. sync.OnceValue keeps the
-		// laziness (nothing hashes unless a static asset is actually requested)
-		// without the package-level Once+string this used to need: those made a
-		// per-router value process-global, so a second FS root or an alternate
-		// asset dir would silently share one validator, and every test touching
-		// the headers had to reset package state or leak a consumed memo into
-		// whatever ran next.
-		assetETag := sync.OnceValue(func() string { return buildAssetETag(subFS) })
-		// A launch tells the page so in the page itself (WithLaunchMeta), so
-		// it knows before any request answers.
-		indexPage := func(data []byte) []byte {
-			if opts.Launch {
-				return WithLaunchMeta(data)
-			}
-			return data
-		}
-		// Custom handler to serve from embedded FS with SPA fallback
-		r.NoRoute(func(c *gin.Context) {
-			path := c.Request.URL.Path
-
-			// API routes should not fallback to index.html
-			if strings.HasPrefix(path, "/api/") {
-				c.JSON(http.StatusNotFound, gin.H{"error": "API route not found"})
-				return
-			}
-
-			// Try to serve file from embedded FS
-			filePath := strings.TrimPrefix(path, "/")
-			if filePath == "" {
-				filePath = "index.html"
-			}
-
-			// index.html gets server-rendered link-preview meta tags injected
-			// from live tournament state (mp-p9o8). Handle it before the generic
-			// file server so the static bytes are never served bare.
-			if filePath == "index.html" {
-				if data, rerr := fs.ReadFile(subFS, "index.html"); rerr == nil {
-					serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
-					return
-				}
-			}
-
-			// A module under a build's own directory, /dist/<prefix>/ (see
-			// staticCacheControlScoped): the current build's is served from
-			// dist/ with the prefix stripped, and any other is a 404, never the
-			// page, which a module import cannot use.
-			scoped := false
-			if rest, ok := strings.CutPrefix(filePath, "dist/"); ok {
-				if seg, tail, found := strings.Cut(rest, "/"); found && isAssetPrefixSegment(seg) {
-					if current := assetPrefix(assetETag()); current == "" || seg != current {
-						c.String(http.StatusNotFound, "Not found")
-						return
-					}
-					filePath, scoped = "dist/"+tail, true
-					c.Request.URL.Path = "/" + filePath
-				}
-			}
-
-			// Check if file exists in FS
-			_, err := fs.Stat(subFS, filePath)
-			if err == nil {
-				// File exists, serve it. http.ServeContent honours the ETag we
-				// set here against the request's If-None-Match, so an unchanged
-				// build answers 304 without a body.
-				setStaticCacheHeaders(c, assetETag(), filePath, scoped)
-				fileServer := http.FileServer(http.FS(subFS))
-				fileServer.ServeHTTP(c.Writer, c.Request)
-				return
-			}
-
-			// Browser-build rewrite: source .jsx files (web-mobile/js/*.jsx)
-			// import siblings via `./X.jsx` paths. esbuild compiles to
-			// .js (web-mobile/dist/*.js) but does NOT rewrite the import
-			// strings, so a browser's `import "./X.jsx"` falls through to
-			// here looking for a non-existent `dist/X.jsx`. Map to the
-			// compiled `.js` sibling. Without this rewrite the SPA fails
-			// to mount because every entry chunk has an unresolved
-			// `.jsx` import. Vitest tests pass because Node-side resolves
-			// `.jsx` to the source file directly.
-			if strings.HasPrefix(filePath, "dist/") && strings.HasSuffix(filePath, ".jsx") {
-				rewritten := strings.TrimSuffix(filePath, ".jsx") + ".js"
-				if _, err := fs.Stat(subFS, rewritten); err == nil {
-					setStaticCacheHeaders(c, assetETag(), rewritten, scoped)
-					c.Request.URL.Path = "/" + rewritten
-					http.FileServer(http.FS(subFS)).ServeHTTP(c.Writer, c.Request)
-					return
-				}
-			}
-
-			// If it's a sub-route (SPA), serve index.html
-			// (but only if it doesn't look like a file request with an extension)
-			ext := filepath.Ext(filePath)
-			if ext == "" || ext == ".html" {
-				data, err := fs.ReadFile(subFS, "index.html")
-				if err == nil {
-					serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
-					return
-				}
-			}
-
-			c.String(http.StatusNotFound, "Not found")
-		})
+		return nil
 	}
+	// One validator per handler, computed on first use rather than at
+	// startup, and captured by the handler below. sync.OnceValue keeps the
+	// laziness (nothing hashes unless a static asset is actually requested)
+	// without the package-level Once+string this used to need: those made a
+	// per-router value process-global, so a second FS root or an alternate
+	// asset dir would silently share one validator, and every test touching
+	// the headers had to reset package state or leak a consumed memo into
+	// whatever ran next.
+	assetETag := sync.OnceValue(func() string { return buildAssetETag(subFS) })
+	// A launch tells the page so in the page itself (WithLaunchMeta), so
+	// it knows before any request answers.
+	indexPage := func(data []byte) []byte {
+		if launch {
+			return WithLaunchMeta(data)
+		}
+		return data
+	}
+	// Custom handler to serve from embedded FS with SPA fallback
+	return func(c *gin.Context) {
+		path := c.Request.URL.Path
 
-	return r, hub, apiLimiter
+		// API routes should not fallback to index.html
+		if strings.HasPrefix(path, "/api/") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "API route not found"})
+			return
+		}
+
+		// Try to serve file from embedded FS
+		filePath := strings.TrimPrefix(path, "/")
+		if filePath == "" {
+			filePath = "index.html"
+		}
+
+		// index.html gets server-rendered link-preview meta tags injected
+		// from live tournament state (mp-p9o8). Handle it before the generic
+		// file server so the static bytes are never served bare.
+		if filePath == "index.html" {
+			if data, rerr := fs.ReadFile(subFS, "index.html"); rerr == nil {
+				serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
+				return
+			}
+		}
+
+		// A module under a build's own directory, /dist/<prefix>/ (see
+		// staticCacheControlScoped): the current build's is served from
+		// dist/ with the prefix stripped, and any other is a 404, never the
+		// page, which a module import cannot use.
+		scoped := false
+		if rest, ok := strings.CutPrefix(filePath, "dist/"); ok {
+			if seg, tail, found := strings.Cut(rest, "/"); found && isAssetPrefixSegment(seg) {
+				if current := assetPrefix(assetETag()); current == "" || seg != current {
+					c.String(http.StatusNotFound, "Not found")
+					return
+				}
+				filePath, scoped = "dist/"+tail, true
+				c.Request.URL.Path = "/" + filePath
+			}
+		}
+
+		// Check if file exists in FS
+		_, err := fs.Stat(subFS, filePath)
+		if err == nil {
+			// File exists, serve it. http.ServeContent honours the ETag we
+			// set here against the request's If-None-Match, so an unchanged
+			// build answers 304 without a body.
+			setStaticCacheHeaders(c, assetETag(), filePath, scoped)
+			fileServer := http.FileServer(http.FS(subFS))
+			fileServer.ServeHTTP(c.Writer, c.Request)
+			return
+		}
+
+		// Browser-build rewrite: source .jsx files (web-mobile/js/*.jsx)
+		// import siblings via `./X.jsx` paths. esbuild compiles to
+		// .js (web-mobile/dist/*.js) but does NOT rewrite the import
+		// strings, so a browser's `import "./X.jsx"` falls through to
+		// here looking for a non-existent `dist/X.jsx`. Map to the
+		// compiled `.js` sibling. Without this rewrite the SPA fails
+		// to mount because every entry chunk has an unresolved
+		// `.jsx` import. Vitest tests pass because Node-side resolves
+		// `.jsx` to the source file directly.
+		if strings.HasPrefix(filePath, "dist/") && strings.HasSuffix(filePath, ".jsx") {
+			rewritten := strings.TrimSuffix(filePath, ".jsx") + ".js"
+			if _, err := fs.Stat(subFS, rewritten); err == nil {
+				setStaticCacheHeaders(c, assetETag(), rewritten, scoped)
+				c.Request.URL.Path = "/" + rewritten
+				http.FileServer(http.FS(subFS)).ServeHTTP(c.Writer, c.Request)
+				return
+			}
+		}
+
+		// If it's a sub-route (SPA), serve index.html
+		// (but only if it doesn't look like a file request with an extension)
+		ext := filepath.Ext(filePath)
+		if ext == "" || ext == ".html" {
+			data, err := fs.ReadFile(subFS, "index.html")
+			if err == nil {
+				serveIndexHTML(c, indexPage(data), store, assetPrefix(assetETag()))
+				return
+			}
+		}
+
+		c.String(http.StatusNotFound, "Not found")
+	}
 }
 
 // LaunchMetaTag is the tag a launch's page carries in its <head>: the page

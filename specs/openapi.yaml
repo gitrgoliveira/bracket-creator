@@ -76,6 +76,15 @@ info:
     is not judged. `POST /api/write-sequence` forwards the header to every
     part. `X-Tournament-Id` is in the CORS allow-list.
 
+    **Launch mode before a folder is open.** A bare `bracket-creator` run
+    serves before the organiser has chosen the tournament folder (the
+    `launcher` routes). Until one is open, every `/api` path but
+    `/api/launcher/`, `GET /api/auth-config`, `GET /api/time` and
+    `GET /api/version` answers `503` with `code: tournament_not_open`
+    (`#/components/responses/TournamentNotOpen`); the app's own pages are
+    still served, and a hall device shows that the tournament is not open
+    yet.
+
     **The event seq header.** The four reads a page fetches again after an
     event (GET /api/viewer/tournament, /api/viewer/competitions,
     /api/viewer/competitions/{id} and /api/viewer/court/{court}/matches)
@@ -201,6 +210,13 @@ tags:
     description: Public read-only endpoints (mobile-app command, no auth required)
   - name: system
     description: Health and status endpoints
+  - name: launcher
+    description: |
+      The folder page of a bare `bracket-creator` run (launch mode): which
+      tournament folder the app opens. Answered by the launcher itself,
+      before any tournament route, and only to the computer running the app
+      (see `/api/launcher/state`). A `mobile-app` server has none of these
+      routes.
 
 paths:
 
@@ -988,6 +1004,297 @@ paths:
                           The open folder's path. Sent only when
                           `canChooseFolder` is true: another device is never
                           told a path on the organiser's computer.
+
+  /api/launcher/state:
+    get:
+      tags: [launcher]
+      summary: What the folder page draws itself from
+      description: |
+        Launch mode only. Every `/api/launcher/` route is answered by the
+        launcher before any tournament route, whether a folder is open or
+        not, and only to the folder page on the computer running the app:
+        the TCP peer must be a loopback address and the `Host` a loopback
+        name (never judged on a forwarded header, so a DNS-rebound page is
+        refused), an `Origin`, when sent, must be the server's own, and the
+        request must carry `X-Bracket-Launcher: 1`. A page of another site
+        cannot send that header without a preflight, and a preflight
+        (`OPTIONS`) is always refused, with no CORS grant. Any other caller
+        gets `403` `launcher_local_only`. A `POST` takes one JSON object
+        (`Content-Type: application/json`, `415` otherwise) of at most
+        16 KiB (`413` beyond it, `400` `launcher_bad_request` for a body
+        that does not parse). Every answer is `Cache-Control: no-store`, and
+        every refusal is `{"error": "<sentence>", "code": "<code>",
+        "message": "<the same sentence>"}`, with `folder` added where a
+        path is concerned; the page shows the sentence.
+
+        Before a folder is open the launcher also answers `GET
+        /api/auth-config` (with `launch.folderOpen` false and `tournamentId`
+        `""`), `GET /api/time` and `GET /api/version` itself, serves the
+        app's own files, and answers every other `/api` path `503`
+        `tournament_not_open`. Once a folder is open, everything but
+        `/api/launcher/` is that folder's tournament.
+      parameters:
+        - $ref: '#/components/parameters/LauncherHeader'
+      responses:
+        '200':
+          description: The folder page's state.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folderOpen, holdsTournament, recent, browseAvailable, lockedModeIgnored]
+                properties:
+                  folderOpen:
+                    type: boolean
+                  folder:
+                    type: string
+                    description: The open folder's path; absent while none is open.
+                  holdsTournament:
+                    type: boolean
+                    description: |
+                      The open folder holds a tournament, so switching to
+                      another folder asks its admin password
+                      (`POST /api/launcher/open`). A folder whose
+                      tournament cannot be read counts as holding one.
+                  recent:
+                    type: array
+                    description: |
+                      The folders this computer remembers (at most 5), most
+                      recently opened first. An unreadable list is answered
+                      empty.
+                    items:
+                      type: object
+                      required: [path, name, lastOpened, missing]
+                      properties:
+                        path:
+                          type: string
+                        name:
+                          type: string
+                          description: The folder's own name, the last part of `path`.
+                        lastOpened:
+                          type: string
+                          format: date-time
+                        missing:
+                          type: boolean
+                          description: |
+                            The folder is no longer there (moved, renamed, or on a
+                            drive not plugged in): shown, not openable, removable
+                            (`POST /api/launcher/forget`).
+                  suggestion:
+                    type: object
+                    description: |
+                      Where a new tournament's folder is offered:
+                      `Bracket Creator/Tournament <date>` in the documents
+                      folder, with ` (2)`, ` (3)` ... added when the name is
+                      taken. Absent when no folder can be suggested.
+                    required: [parent, name, path]
+                    properties:
+                      parent:
+                        type: string
+                      name:
+                        type: string
+                        example: Tournament 4 Dec 2026
+                      path:
+                        type: string
+                  browseAvailable:
+                    type: boolean
+                    description: |
+                      The computer has a folder window to offer
+                      (`POST /api/launcher/browse`); false on a Linux
+                      desktop with none of the qarma, zenity or matedialog
+                      programs, or with no display.
+                  lockedModeIgnored:
+                    type: boolean
+                    description: |
+                      Locked mode was asked for (`LOCK_PASSWORD`,
+                      `TOURNAMENT_PASSWORD_HASH`), which a launch does not
+                      offer; the page names `mobile-app --lock-password`.
+        '403':
+          $ref: '#/components/responses/LauncherLocalOnly'
+
+  /api/launcher/browse:
+    post:
+      tags: [launcher]
+      summary: Open this computer's own folder window
+      description: |
+        Opens the operating system's folder window on this computer, near
+        `near` (the path the page's box holds, or the nearest folder above
+        it that exists), and waits for the organiser. One window at a time.
+        The guards of `/api/launcher/state` apply.
+      parameters:
+        - $ref: '#/components/parameters/LauncherHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                near:
+                  type: string
+      responses:
+        '200':
+          description: |
+            The folder chosen, or `cancelled` true when the window was closed
+            without a choice (the page leaves its box as it was).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, cancelled]
+                properties:
+                  path:
+                    type: string
+                  cancelled:
+                    type: boolean
+        '403':
+          $ref: '#/components/responses/LauncherLocalOnly'
+        '409':
+          description: |
+            `browse_unavailable`: the computer has no folder window to offer,
+            so the path is pasted. `browse_busy`: the folder window is
+            already open (it may be behind the browser).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+
+  /api/launcher/open:
+    post:
+      tags: [launcher]
+      summary: Open a tournament folder, or switch to it
+      description: |
+        Opens the folder at `path` (a full path; surrounding quotes and a
+        leading `~` are accepted), making it first when `create` is true.
+        It passes the startup checks `mobile-app` applies, and the folder
+        lock: a folder another Bracket Creator has open fails its check
+        with the lock's sentence. With a folder already open, the new one is
+        opened and checked FIRST; only once it opens is the open one closed
+        (its running requests finish and its event streams end, so devices
+        connect again to the new tournament). A folder that fails its
+        checks leaves the open one open. Choosing the folder already open,
+        under any spelling, does nothing (`alreadyOpen` true). While the
+        open folder holds a tournament, the switch must send that
+        tournament's admin password as `X-Tournament-Password`. One folder
+        change runs at a time. The opened folder goes first in the
+        remembered list. The guards of `/api/launcher/state` apply.
+      parameters:
+        - $ref: '#/components/parameters/LauncherHeader'
+        - name: X-Tournament-Password
+          in: header
+          required: false
+          description: The open tournament's admin password, when switching away from it.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: string
+                create:
+                  type: boolean
+                  description: Make the folder first ("A new tournament").
+      responses:
+        '200':
+          description: The folder is open; the page then loads `/admin`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [folder, alreadyOpen]
+                properties:
+                  folder:
+                    type: string
+                  alreadyOpen:
+                    type: boolean
+        '400':
+          description: '`folder_path_not_full`: the path is not a full path.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '401':
+          description: |
+            `password_required` or `wrong_password`: switching away from the
+            open tournament needs its admin password. Nothing changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '403':
+          $ref: '#/components/responses/LauncherLocalOnly'
+        '404':
+          description: '`folder_missing`: there is no folder at the path (and `create` was false).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '422':
+          description: |
+            `folder_check_failed`: the folder could not be made, is a file,
+            or failed the startup checks or the folder lock. `error` says
+            what, in plain words; `folder` names the path. The folder open
+            before, if any, is still open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '503':
+          description: '`launcher_closing`: the app is quitting, so no folder is opened.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+
+  /api/launcher/forget:
+    post:
+      tags: [launcher]
+      summary: Remove a folder from the remembered list
+      description: |
+        Removes the folder (under any spelling) from this computer's
+        remembered list and answers the list. Nothing on disk is touched.
+        The guards of `/api/launcher/state` apply.
+      parameters:
+        - $ref: '#/components/parameters/LauncherHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path]
+              properties:
+                path:
+                  type: string
+      responses:
+        '200':
+          description: The remembered list, as `/api/launcher/state` answers it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recent]
+                properties:
+                  recent:
+                    type: array
+                    items:
+                      type: object
+        '400':
+          description: '`folder_path_not_full`: the path is not a full path.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '403':
+          $ref: '#/components/responses/LauncherLocalOnly'
 
   /api/register/competitions/{id}:
     parameters:
@@ -9200,6 +9507,17 @@ components:
         UI without authenticating.
 
   parameters:
+    LauncherHeader:
+      in: header
+      name: X-Bracket-Launcher
+      required: true
+      schema:
+        type: string
+        enum: ['1']
+      description: |
+        Every `/api/launcher/` request carries it. A page of another site
+        cannot send a custom header without a preflight, which the launcher
+        never grants.
     CompetitionId:
       in: path
       name: id
@@ -9333,6 +9651,29 @@ components:
                 enum: [create_local_only]
               message:
                 type: string
+    LauncherLocalOnly:
+      description: |
+        `launcher_local_only`: the request is not from the folder page on
+        the computer running the app (another device, a name other than a
+        loopback one, a page of another site, a preflight, or no
+        `X-Bracket-Launcher: 1`). The answer carries no CORS grant.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LauncherRefusal'
+    TournamentNotOpen:
+      description: |
+        Launch mode, before a tournament folder is open: every `/api` path
+        but `/api/launcher/`, `GET /api/auth-config`, `GET /api/time` and
+        `GET /api/version` answers `503` `tournament_not_open`, and a device
+        in the hall shows its "not open yet" page on it.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LauncherRefusal'
     Unauthorized:
       description: Missing or invalid X-Tournament-Password.
       content:
@@ -9963,6 +10304,38 @@ components:
       type: object
       properties:
         error:
+          type: string
+
+    LauncherRefusal:
+      type: object
+      description: |
+        A refusal of the launcher (launch mode): the sentence the page shows,
+        as `error` and again as `message`, the code it branches on, and the
+        path concerned where there is one.
+      required: [error, code, message]
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+          enum:
+            - launcher_local_only
+            - launcher_bad_request
+            - launcher_not_found
+            - launcher_method_not_allowed
+            - launcher_failed
+            - launcher_closing
+            - browse_unavailable
+            - browse_busy
+            - folder_path_not_full
+            - folder_missing
+            - folder_check_failed
+            - password_required
+            - wrong_password
+            - tournament_not_open
+        message:
+          type: string
+        folder:
           type: string
 
     DrawPlace:

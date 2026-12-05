@@ -1,0 +1,258 @@
+package launcher
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// fakeListener is a listener that was opened on a port in these tests.
+type fakeListener struct {
+	net.Listener
+	port int
+}
+
+// portFixture drives a PortFinder with no real port: the ports listed in
+// answering run a Bracket Creator (from the look numbered answerFrom on,
+// counting from 1), dialling the ports in dialled connects, and binding the
+// ports in bindFails fails.
+type portFixture struct {
+	answering  map[int]bool
+	answerFrom int32
+	dialled    map[int]bool
+	bindFails  map[int]bool
+	looks      atomic.Int32
+	listened   []int
+}
+
+func (p *portFixture) finder(first int) *PortFinder {
+	f := NewPortFinder(first)
+	f.ProbeBudget = time.Second
+	firstProbed := f.Probe[0]
+	f.Answers = func(_ context.Context, port int) bool {
+		if port == firstProbed {
+			p.looks.Add(1)
+		}
+		return p.answering[port] && p.looks.Load() >= p.answerFrom
+	}
+	f.Dial = func(_ context.Context, _, address string) (net.Conn, error) {
+		if p.dialled[portOf(address)] {
+			a, b := net.Pipe()
+			if err := b.Close(); err != nil {
+				return nil, err
+			}
+			return a, nil
+		}
+		return nil, errors.New("connection refused")
+	}
+	f.Listen = func(_, address string) (net.Listener, error) {
+		port := portOf(address)
+		if !strings.HasPrefix(address, "0.0.0.0:") {
+			return nil, fmt.Errorf("listened on %s, not the hall network", address)
+		}
+		p.listened = append(p.listened, port)
+		if p.bindFails[port] {
+			return nil, errors.New("address already in use")
+		}
+		return fakeListener{port: port}, nil
+	}
+	return f
+}
+
+func portOf(address string) int {
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		panic(err)
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+func TestNewPortFinderRanges(t *testing.T) {
+	cases := []struct {
+		first, last, probed int
+	}{
+		{8080, 8099, 20},
+		{8090, 8099, 20},
+		{9000, 9019, 40},
+		{8075, 8094, 25},
+	}
+	for _, tc := range cases {
+		f := NewPortFinder(tc.first)
+		if f.First != tc.first || f.Last != tc.last || len(f.Probe) != tc.probed || f.ListenHost != "0.0.0.0" {
+			t.Errorf("NewPortFinder(%d): %d..%d, %d probed, host %s", tc.first, f.First, f.Last, len(f.Probe), f.ListenHost)
+		}
+	}
+}
+
+func TestFindGoesToTheRunningBracketCreator(t *testing.T) {
+	p := &portFixture{answering: map[int]bool{8085: true, 8083: true}, answerFrom: 1}
+	choice, err := p.finder(8080).Find(context.Background())
+	if err != nil || choice.RunningURL != "http://localhost:8083/admin" || choice.Listener != nil {
+		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+	if len(p.listened) != 0 {
+		t.Fatal("a launch listened beside a running Bracket Creator")
+	}
+}
+
+func TestFindListensOnTheFirstFreePort(t *testing.T) {
+	p := &portFixture{dialled: map[int]bool{8080: true}, bindFails: map[int]bool{8081: true}}
+	choice, err := p.finder(8080).Find(context.Background())
+	if err != nil || choice.Port != 8082 || choice.RunningURL != "" {
+		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+	if got := choice.Listener.(fakeListener).port; got != 8082 {
+		t.Fatalf("listener on %d", got)
+	}
+	if fmt.Sprint(p.listened) != "[8081 8082]" {
+		t.Fatalf("binds tried: %v (a port that answers a dial is never bound)", p.listened)
+	}
+	if p.looks.Load() != 2 {
+		t.Fatalf("looked %d times for a running Bracket Creator, want 2", p.looks.Load())
+	}
+}
+
+func TestFindLooksAgainWhenTheBindIsLost(t *testing.T) {
+	// Two launches started together: neither answered the first look; this
+	// one lost the bind of 8080 to the other, which answers by the second.
+	p := &portFixture{answering: map[int]bool{8080: true}, answerFrom: 2, bindFails: map[int]bool{8080: true}}
+	choice, err := p.finder(8080).Find(context.Background())
+	if err != nil || choice.RunningURL != "http://localhost:8080/admin" {
+		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+}
+
+func TestFindLooksAgainOnce(t *testing.T) {
+	p := &portFixture{bindFails: map[int]bool{8080: true, 8081: true, 8082: true}}
+	choice, err := p.finder(8080).Find(context.Background())
+	if err != nil || choice.Port != 8083 {
+		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+	if p.looks.Load() != 2 {
+		t.Fatalf("looked %d times, want 2", p.looks.Load())
+	}
+}
+
+func TestFindWithEveryPortInUse(t *testing.T) {
+	busy := map[int]bool{}
+	for port := 9000; port <= 9019; port++ {
+		busy[port] = true
+	}
+	p := &portFixture{bindFails: busy}
+	_, err := p.finder(9000).Find(context.Background())
+	var none *NoFreePortError
+	if !errors.As(err, &none) || none.First != 9000 || none.Last != 9019 {
+		t.Fatalf("Find = %v", err)
+	}
+	if msg := err.Error(); !strings.Contains(msg, "9000 to 9019") || !strings.Contains(msg, "PORT") {
+		t.Fatalf("the message does not say what to do: %q", msg)
+	}
+}
+
+func TestFindStopsWhenItsContextEnds(t *testing.T) {
+	p := &portFixture{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := p.finder(8080).Find(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Find = %v", err)
+	}
+}
+
+func TestFindOnRealPorts(t *testing.T) {
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := free.Addr().(*net.TCPAddr).Port
+	if err := free.Close(); err != nil {
+		t.Fatal(err)
+	}
+	finder := func() *PortFinder {
+		f := NewPortFinder(port)
+		f.Last = port
+		f.ListenHost = "127.0.0.1"
+		f.Answers = func(context.Context, int) bool { return false }
+		return f
+	}
+
+	choice, err := finder().Find(context.Background())
+	if err != nil || choice.Port != port {
+		t.Fatalf("Find on a free port: %+v, %v", choice, err)
+	}
+	defer func() {
+		if err := choice.Listener.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	// The port now answers a dial, so a second launch passes it over.
+	if _, err := finder().Find(context.Background()); err == nil {
+		t.Fatal("a second launch bound the port the first holds")
+	}
+}
+
+func TestAuthConfigAnswersOnlyAsBracketCreator(t *testing.T) {
+	cases := map[string]http.HandlerFunc{
+		"auth-config": func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprint(w, `{"mode":"file","resetEnabled":true}`)
+		},
+		"not found": func(w http.ResponseWriter, r *http.Request) {
+			http.NotFound(w, r)
+		},
+		"not JSON": func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprint(w, "<html>")
+		},
+		"no mode": func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprint(w, `{}`)
+		},
+		"a redirect": func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/elsewhere", http.StatusFound)
+		},
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	for name, h := range cases {
+		srv := httptest.NewServer(h)
+		got := authConfigAnswers(context.Background(), client, srv.URL+"/api/auth-config")
+		srv.Close()
+		if got != (name == "auth-config") {
+			t.Errorf("%s: answers = %v", name, got)
+		}
+	}
+	if authConfigAnswers(context.Background(), client, "http://127.0.0.1:1/api/auth-config") {
+		t.Error("a closed port answered")
+	}
+	if authConfigAnswers(context.Background(), client, "http://[::1]:%zz/") {
+		t.Error("an address that does not parse answered")
+	}
+}
+
+func TestTheDefaultProbeFindsARunningBracketCreator(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/auth-config" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"mode":"file"}`)
+	}))
+	defer srv.Close()
+	port := srv.Listener.Addr().(*net.TCPAddr).Port
+
+	f := NewPortFinder(port)
+	f.Probe = []int{port}
+	choice, err := f.Find(context.Background())
+	if err != nil || choice.RunningURL != OrganiserURL(port) {
+		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+}

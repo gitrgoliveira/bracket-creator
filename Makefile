@@ -114,12 +114,15 @@ go/lint: go/fmt go/generate ## Run linters
 	golangci-lint run ./cmd/... ./internal/... ./tests/... .
 
 # G204 (a subprocess launched with a non-constant argument) is excluded for
-# internal/pdf/soffice.go alone: it is the tree's one subprocess, LibreOffice
-# at the path LocateSoffice resolves ($LIBREOFFICE_PATH, PATH, or a fixed
-# install location) converting a workbook this process wrote to its own temp
-# folder. gosec flags every non-constant argument, so no rewrite of that call
-# satisfies it. .golangci.yml carries the same exclusion, path-scoped alike.
-GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204
+# two files alone, the tree's two subprocess launches. internal/pdf/soffice.go
+# runs LibreOffice at the path LocateSoffice resolves ($LIBREOFFICE_PATH,
+# PATH, or a fixed install location) converting a workbook this process wrote
+# to its own temp folder. internal/launcher/desktop/commands.go runs the
+# system's own open command (open, xdg-open, rundll32, explorer) that
+# internal/launcher chose, on an address it parsed or a folder it checked.
+# gosec flags every non-constant argument, so no rewrite of either call
+# satisfies it. .golangci.yml carries the same exclusions, path-scoped alike.
+GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204;internal/launcher/desktop/commands\.go:G204
 
 go/sec: go/generate ## Run security scans (gosec)
 	@echo "Running security scans..."

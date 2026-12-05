@@ -37,6 +37,7 @@ func TestGetResources(t *testing.T) {
 // root command is invoked with --help (which cobra handles internally, returns
 // nil, and never calls os.Exit).
 func TestExecute(t *testing.T) {
+	stubLaunchRunner(t)
 	// Suppress cobra's output so help text doesn't pollute test logs.
 	rootCmd.SetOut(io.Discard)
 	rootCmd.SetErr(io.Discard)
@@ -56,6 +57,7 @@ func TestExecute(t *testing.T) {
 // TestExecuteWithResources verifies that ExecuteWithResources sets appResources
 // before delegating to cobra.
 func TestExecuteWithResources(t *testing.T) {
+	stubLaunchRunner(t)
 	originalResources := appResources
 	rootCmd.SetOut(io.Discard)
 	rootCmd.SetErr(io.Discard)

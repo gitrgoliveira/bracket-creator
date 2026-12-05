@@ -419,3 +419,122 @@ jobs:
 
       - name: Build and check docs (prose, strict build, links)
         run: make docs/build
+
+  # Linux menu entry.
+  #
+  # The deb, rpm and apk packages install packaging/linux/bracket-creator.desktop
+  # as the application menu entry (.goreleaser.yaml's nfpms contents). A desktop
+  # skips an entry it cannot read, with no message, so the file is checked here
+  # before a release can carry it: desktop-file-validate's errors fail the step,
+  # and so do its warnings and hints, which it prints but exits 0 on. The icon
+  # it names is checked too, since the package installs that file under the
+  # entry's Icon name.
+  linux-desktop-entry:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v7
+
+      - name: Install desktop-file-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends desktop-file-utils
+
+      - name: Validate the application menu entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          entry=packaging/linux/bracket-creator.desktop
+          out=$(desktop-file-validate "$entry" 2>&1) || { echo "$out"; exit 1; }
+          if [ -n "$out" ]; then
+            echo "$out"
+            echo "::error file=$entry::desktop-file-validate reported warnings or hints"
+            exit 1
+          fi
+          grep -qx 'Exec=bracket-creator' "$entry"
+          grep -qx 'Terminal=false' "$entry"
+          grep -qx 'Icon=bracket-creator' "$entry"
+          grep -q 'packaging/linux/bracket-creator.desktop' .goreleaser.yaml
+          grep -q 'logo/icons/app-256.png' .goreleaser.yaml
+          test -s logo/icons/app-256.png
+
+  # Cross-compiles.
+  #
+  # The tests above run on Linux only, while the launcher, the console code and
+  # the folder lock each have Windows and macOS files of their own
+  # (cmd/console_windows.go, the launcher's desktop layer, the Windows
+  # resource files beside main.go). goreleaser builds Windows and macOS with
+  # cgo off, so each of those targets is built and vetted here, test files
+  # included, before a release can find a file that does not compile.
+  # Building only: the Windows program itself is checked by the release
+  # packages workflow and by hand before a release, never here.
+  cross-compile:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+          cache: true
+
+      - name: Init project
+        run: go generate ./...
+
+      - name: Build and vet each target with cgo off
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          set -euo pipefail
+          for target in windows/amd64 windows/arm64 darwin/amd64 darwin/arm64; do
+            echo "::group::${target}"
+            GOOS="${target%/*}" GOARCH="${target#*/}" go build ./...
+            GOOS="${target%/*}" GOARCH="${target#*/}" go vet ./...
+            echo "::endgroup::"
+          done
+
+  # The macOS build with cgo.
+  #
+  # The menu-bar icon needs cgo on macOS, so the DMG's app is built with it on
+  # a Mac (packaging/macos/build-dmg.sh), unlike every goreleaser target. This
+  # job builds and vets the same way, runs the launcher's tests with cgo on,
+  # and checks the program it built really carries cgo, so a change that
+  # breaks the cgo build fails here rather than at the release.
+  macos-cgo:
+    permissions:
+      contents: read
+    runs-on: macos-15
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+          cache: true
+
+      - name: Init project
+        run: go generate ./...
+
+      - name: Build, vet and test the launcher with cgo
+        shell: bash
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          go build ./...
+          go vet ./...
+          go test ./internal/launcher/... -timeout=10m
+          go build -o "$RUNNER_TEMP/bracket-creator" .
+          if ! go version -m "$RUNNER_TEMP/bracket-creator" | grep -q 'CGO_ENABLED=1'; then
+            echo "::error::the macOS program was built without cgo, so it has no menu-bar icon"
+            exit 1
+          fi

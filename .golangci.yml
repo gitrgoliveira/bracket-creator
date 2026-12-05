@@ -62,6 +62,17 @@ linters:
         linters:
           - gosec
         text: G204
+      # cmd/console_windows.go starts the program's own file again
+      # (os.Executable), with the arguments it was given and no console, when
+      # a double-click on Windows before 24H2 left it alone in a command
+      # window. The arguments are the program's own, so no constant call
+      # exists (G204, and G702 for the same call seen as taint from os.Args).
+      # G103 is the one unsafe pointer GetConsoleProcessList's buffer needs.
+      # The Makefile's gosec targets exclude them for this file alone too.
+      - path: cmd/console_windows\.go
+        linters:
+          - gosec
+        text: "G103|G204|G702"
       # internal/launcher/suggest.go looks at the Documents folder that the
       # desktop's own user-dirs.dirs names (xdgDocuments): an absolute path
       # read from the organiser's configuration, only stat-ed, never written.

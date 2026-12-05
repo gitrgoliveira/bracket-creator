@@ -862,11 +862,13 @@ function loadWatchlist() {
 export function useWatchlist(roster) {
   const [list, setList] = useState(loadWatchlist);
   // A page whose first read came before the tournament id was known started
-  // from []; read again once it is known, so a later follow cannot write the
-  // short list over the stored one.
+  // from [], and a follow made then reached memory only (the write needs the
+  // id). Once the id is known the stored list is read and the early follows
+  // are ADDED to it and written, so neither a later follow nor the reread
+  // loses either side.
   const [readEarly] = useState(() => openTournamentId() === null);
   useEffect(() => {
-    if (readEarly) afterTournamentKnown(() => setList(loadWatchlist));
+    if (readEarly) afterTournamentKnown(() => persist((early) => mergeSharedWatchlist(loadWatchlist(), early)));
   }, []);
   const persist = (next) => {
     // Capture the normalized value from inside the updater so the LS write

@@ -62,12 +62,20 @@ type fakeOpener struct {
 	holds    bool
 	password string
 	failWith error
+	// leaves is a file the failing open writes into its folder first, as
+	// the lock the real checks take.
+	leaves string
 }
 
 func (o *fakeOpener) open(folder string) (Instance, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.failWith != nil {
+		if o.leaves != "" {
+			if err := os.WriteFile(filepath.Join(folder, o.leaves), nil, 0o600); err != nil {
+				return nil, err
+			}
+		}
 		return nil, o.failWith
 	}
 	inst := &fakeInstance{name: filepath.Base(folder), holds: o.holds, password: o.password}
@@ -510,6 +518,36 @@ func TestAFolderMadeForAFailedOpenIsTakenAwayAgain(t *testing.T) {
 	expectRefusal(t, f.openPath(t, kept, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
 	if !pathTaken(kept) {
 		t.Fatal("a folder that was already there was removed by the failed open")
+	}
+}
+
+func TestAnEmptyFolderIsLeftEmptyByAFailedOpenSoARetryIsNotRefused(t *testing.T) {
+	f := newServerFixture(t, nil)
+	f.opener.failWith = errors.New("not this one")
+	f.opener.leaves = ".server.lock"
+	empty := filepath.Join(t.TempDir(), "Made in the file manager")
+	if err := os.MkdirAll(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expectRefusal(t, f.openPath(t, empty, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if entries, err := os.ReadDir(empty); err != nil || len(entries) != 0 {
+		t.Fatalf("the failed open left %d entries in the folder (err %v)", len(entries), err)
+	}
+	f.opener.failWith = nil
+	if rec := f.openPath(t, empty, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("the retry on the same folder: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// An existing tournament folder opened with Another folder is never emptied.
+	held := t.TempDir()
+	note := filepath.Join(held, "notes.txt")
+	if err := os.WriteFile(note, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.opener.failWith = errors.New("not this one")
+	expectRefusal(t, f.openPath(t, held, false, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if _, err := os.Stat(note); err != nil {
+		t.Fatalf("a failed open of an existing folder removed its files: %v", err)
 	}
 }
 

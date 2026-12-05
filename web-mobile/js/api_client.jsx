@@ -226,12 +226,13 @@ afterLaunchBoot(() => afterTournamentKnown(function _rehydrateQueue() {
         // (_persistQueue stores nothing until then): stored with the load.
         const heldInMemory = _writeQueue.size > 0;
         const raw = localStorage.getItem(queueStorageKey());
-        if (!raw) {
+        const entries = raw ? JSON.parse(raw) : null;
+        if (!Array.isArray(entries)) {
+            // Nothing readable is stored (none, or not a queue): what was held
+            // in memory is stored now that the tournament is known.
             if (heldInMemory) _persistQueue();
             return;
         }
-        const entries = JSON.parse(raw);
-        if (!Array.isArray(entries)) return;
         let anyLoaded = false;
         // bc-qttl: every drop below is COUNTED and reported. These entries are
         // finished operator work that never reached the server, and the previous

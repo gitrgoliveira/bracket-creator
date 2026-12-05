@@ -54,6 +54,17 @@ describe('useWatchlist before the tournament id is known', () => {
         expect(seen.list).toEqual([...STORED, bob]);
     });
 
+    it('keeps a follow made before the id arrived, beside the stored list', async () => {
+        localStorage.setItem(`bc_watchlist:${ID}`, JSON.stringify(STORED));
+        const seen = mountHook();
+        const bob = { type: 'player', id: 'p2', name: 'Bob', dojo: 'Hagane' };
+        await act(async () => { seen.persist((prev) => [...prev, bob]); });
+        expect(seen.list).toEqual([bob]);
+
+        await act(async () => { scope.learnTournamentId(ID); });
+        expect(seen.list).toEqual([...STORED, bob]);
+    });
+
     it('shows the stored list at once when the id was already known', async () => {
         localStorage.setItem(`bc_watchlist:${ID}`, JSON.stringify(STORED));
         scope.learnTournamentId(ID);

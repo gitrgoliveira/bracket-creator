@@ -329,7 +329,7 @@ func (l *launch) trayHost(display launcher.Display) launcher.TrayHost {
 
 // stopLine says how to stop a launch: the icon's Quit is named only when the
 // icon will show, so a session with no display, a build with no tray and a
-// Linux desktop with no session bus are all told Ctrl+C alone.
+// Linux desktop with no session bus or no tray host are all told Ctrl+C alone.
 func stopLine(host launcher.TrayHost) string {
 	if host != nil && host.Available() {
 		return launchStopLine

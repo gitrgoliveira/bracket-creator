@@ -16,7 +16,7 @@ type Display struct {
 // and the other Unix systems a session with neither DISPLAY nor
 // WAYLAND_DISPLAY has no screen. Windows and macOS sessions otherwise always
 // have one. A Linux desktop with no tray host cannot be told apart here; the
-// tray then simply does not show.
+// tray's own Available says it (the terminal then names Ctrl+C alone).
 func DetectDisplay(goos string, getenv func(string) string) Display {
 	for _, name := range []string{"SSH_CONNECTION", "SSH_CLIENT", "SSH_TTY"} {
 		if getenv(name) != "" {

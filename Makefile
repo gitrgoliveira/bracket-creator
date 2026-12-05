@@ -49,7 +49,7 @@ endif
 SHA256_CHECK := $(if $(shell command -v sha256sum 2>/dev/null),sha256sum,shasum -a 256) -c --quiet -
 
 # Define phony targets
-.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile esbuild-jsx goreleaser/test package/macos windows/resources release version
+.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile esbuild-jsx goreleaser/test package/macos windows/resources windows/resources-check release version
 
 default: help ## Show help information (default)
 
@@ -115,6 +115,9 @@ go/lint: go/fmt go/generate ## Run linters
 	@# The embedded app and tray icons are generated from the logo; fail when
 	@# the committed ones have drifted from it or from the generator.
 	go run scripts/icons/gen.go -check
+	@# The Windows resource files embed that icon and the manifest; the same
+	@# check for them.
+	$(MAKE) windows/resources-check
 
 # G204 (a subprocess launched with a non-constant argument) is excluded for
 # three files alone, the tree's three subprocess launches. internal/pdf/soffice.go
@@ -566,13 +569,25 @@ package/macos: ## Build Bracket Creator.app and its DMG into bin/macos (macOS on
 # (winres/app.manifest: no command window on a double-click on Windows 11 24H2
 # and later, cmd/console.go) and its icon. They are committed, so every build,
 # goreleaser's included, picks them up with no step of its own; rerun this
-# after changing the manifest or the logo. The tool is run, never linked.
+# after changing the manifest or the logo; go/lint fails (windows/resources-check)
+# when they have not been. The tool is run, never linked.
 RSRC := github.com/akavel/rsrc@v0.10.2
+RSRC_ARCHES := amd64 arm64
 
 windows/resources: ## Rewrite rsrc_windows_amd64.syso and rsrc_windows_arm64.syso from winres/app.manifest and the app icon
-	for arch in amd64 arm64; do \
+	for arch in $(RSRC_ARCHES); do \
 		go run $(RSRC) -arch $$arch -manifest winres/app.manifest -ico logo/icons/app.ico -o rsrc_windows_$$arch.syso || exit 1; \
 	done
+
+# The committed files are rebuilt into bin/ and compared byte for byte.
+windows/resources-check: ## Fail when the committed rsrc_windows_*.syso differ from what winres/app.manifest and the app icon make
+	@mkdir -p bin/rsrc-check
+	@status=0; \
+	for arch in $(RSRC_ARCHES); do \
+		go run $(RSRC) -arch $$arch -manifest winres/app.manifest -ico logo/icons/app.ico -o bin/rsrc-check/rsrc_windows_$$arch.syso || { status=1; break; }; \
+		cmp -s bin/rsrc-check/rsrc_windows_$$arch.syso rsrc_windows_$$arch.syso || { echo "rsrc_windows_$$arch.syso is out of date: run 'make windows/resources' and commit it"; status=1; }; \
+	done; \
+	exit $$status
 
 release: ## Build for release (using goreleaser)
 	@if [ -z "$(VERSION)" ]; then \

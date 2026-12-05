@@ -61,14 +61,7 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 	inst, err := s.cfg.Open(path)
 	if err != nil {
 		slog.Warn("launch: a folder failed its checks", "folder", path, "err", err)
-		if madeRoot != "" {
-			// This request made the folder, and any missing parent above it,
-			// so everything under madeRoot (an empty folder, the lock the
-			// checks took) is this request's too.
-			if rmErr := os.RemoveAll(madeRoot); rmErr != nil {
-				slog.Warn("launch: the folder made for a failed open was not removed", "folder", madeRoot, "err", rmErr)
-			}
-		}
+		takeBackWhatTheOpenMade(path, create, madeRoot)
 		return openResult{}, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: err.Error(), folder: path}
 	}
 	s.stateMu.Lock()
@@ -96,6 +89,36 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 		}
 	}
 	return openResult{folder: path}, nil
+}
+
+// takeBackWhatTheOpenMade leaves a new tournament's folder as the request found
+// it after a failed open, so a retry on the same path is not refused as a
+// folder that holds something. Everything under madeRoot (the folder, any
+// missing parent above it, the lock the checks took) is this request's. When
+// the request made nothing, the folder was there and empty (prepareFolder
+// refuses any other), so only what the open wrote into it goes, and the
+// folder stays the organiser's. An existing tournament folder (create unset)
+// is never touched.
+func takeBackWhatTheOpenMade(path string, create bool, madeRoot string) {
+	if madeRoot != "" {
+		if err := os.RemoveAll(madeRoot); err != nil {
+			slog.Warn("launch: the folder made for a failed open was not removed", "folder", madeRoot, "err", err)
+		}
+		return
+	}
+	if !create {
+		return
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		slog.Warn("launch: the folder of a failed open could not be listed", "folder", path, "err", err)
+		return
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(path, e.Name())); err != nil {
+			slog.Warn("launch: what a failed open wrote was not removed", "folder", path, "name", e.Name(), "err", err)
+		}
+	}
 }
 
 // checkSwitchPassword asks for the open tournament's admin password before

@@ -2,5 +2,6 @@
 
 package desktop
 
-// trayBusAvailable is true off Linux: only the Linux tray needs a session bus.
-func trayBusAvailable() bool { return true }
+// trayHostAvailable is true off Linux: only the Linux tray needs a session bus
+// and a host on it.
+func trayHostAvailable() bool { return true }

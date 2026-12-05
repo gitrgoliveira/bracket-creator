@@ -52,6 +52,28 @@ function modeCrossesBundle(mode) {
   return (mode === "admin" ? "operator" : "viewer") !== loaded;
 }
 
+// The organiser's password rides across a crossing (modeCrossesBundle) in the
+// history entry of the page about to load, never in the URL or window.name,
+// so that page is signed in even where localStorage throws (storage turned
+// off). handCredentialAcross writes it into the entry of `url`, a new one, or
+// this one again when the address bar already shows it; the caller then
+// reloads. The page that loads takes it at once and clears the entry
+// (takeCrossingCredential), so a later back or forward signs nobody in.
+const CROSSING_CREDENTIAL = "bcCrossingCredential";
+
+export function handCredentialAcross(url, password) {
+  const state = password ? { [CROSSING_CREDENTIAL]: password } : null;
+  if (url === window.location.pathname) window.history.replaceState(state, "");
+  else window.history.pushState(state, "", url);
+}
+
+export function takeCrossingCredential() {
+  const state = window.history.state;
+  const password = (state && state[CROSSING_CREDENTIAL]) || "";
+  if (password) window.history.replaceState(null, "");
+  return password;
+}
+
 // bc-hnam: how long the page waits before reading again when a read as a new
 // audience failed (the reload effect in App).
 const AUDIENCE_RETRY_MS = 3000;
@@ -639,10 +661,14 @@ function App() {
   // logic entirely; the display surfaces require no auth and don't
   // touch viewerCompId / viewerScreen.
   const [mode, setMode] = useState(initialRoute.mode || "viewer");
+  // A password carried across from the other bundle's page signs this one in
+  // first (takeCrossingCredential), whatever localStorage holds or refuses.
+  const [crossingPassword] = useState(takeCrossingCredential);
   // Wrap localStorage reads in try/catch so private-browsing / enterprise
   // policy environments that throw on getItem don't crash the app on mount.
   // The write path (persistence effect below) already has its own try/catch.
   const [authed, setAuthed] = useState(() => {
+    if (crossingPassword) return true;
     try { return localStorage.getItem("bc_authed") === "true"; } catch { return false; }
   });
   // authedRef mirrors `authed` so the SSE handler: created once per
@@ -654,6 +680,7 @@ function App() {
   // localStorage-persist effect below.
   const authedRef = useRef(authed);
   const [password, setPassword] = useState(() => {
+    if (crossingPassword) return crossingPassword;
     try { return localStorage.getItem("bc_password") || ""; } catch { return ""; }
   });
   // A deep link to /admin without a sign-in opens the AuthModal at once.
@@ -845,14 +872,15 @@ function App() {
   // popstate dispatch.
   // A mode of the other bundle (modeCrossesBundle) loads its page afresh: the
   // page of the mode's URL, or this one again when the address bar already
-  // shows it (back or forward across /admin). The URL sync below stands aside.
+  // shows it (back or forward across /admin), carrying the organiser's
+  // password with it (handCredentialAcross). The URL sync below stands aside.
   useEffect(() => {
     if (!modeCrossesBundle(mode)) return;
     const here = window.location.pathname;
     const url = mode === "display" ? here : pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab);
-    if (url === here) window.location.reload();
-    else window.location.assign(url);
-  }, [mode, viewerScreen, viewerCompId, adminView, viewerTab]);
+    handCredentialAcross(url, authed ? password : "");
+    window.location.reload();
+  }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);
 
   useEffect(() => {
     // Display mode doesn't have an internal state machine: the URL is
@@ -911,7 +939,8 @@ function App() {
     // certain enterprise policies) localStorage.setItem throws a
     // SecurityError or QuotaExceededError. Without the guard, a storage
     // failure here would propagate out of the effect and crash the React
-    // tree. The credential is lost on page reload in those contexts, but
+    // tree. The credential is lost on page reload in those contexts (a load
+    // of the other bundle's page carries it: handCredentialAcross), but
     // the session continues: the user just re-authenticates after
     // closing the tab (same experience as if cookies were blocked).
     try {

@@ -646,8 +646,7 @@ const BOARD_STAGES = [
 
 // homeBoardCourts: the board's shiaijo, each with its stages, from matches
 // already cut to the under-way competitions and to both sides known. The
-// stages are courtStages' (court_queue.jsx), the one owner the court console's
-// Next card also asks. A shiaijo with nothing running and nothing waiting is
+// stages are courtStages' (court_queue.jsx), the one owner of the board's rule. A shiaijo with nothing running and nothing waiting is
 // left out; `courtFilter` ("all" or a court) narrows the board to one. The
 // order is the tournament's court list, then any other court a match names.
 // `comps` names the competitions on the card: the waiting ones in stage order,

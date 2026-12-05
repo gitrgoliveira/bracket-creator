@@ -12,7 +12,8 @@ import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
 } from './write_result.jsx';
-import { VersionBanner, outboxSurvivesReload } from './version_banner.jsx';
+import { VersionBanner } from './version_banner.jsx';
+import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, askBeforeCrossing } from './bundle_crossing.jsx';
 import { PublicHeldWrites } from './held_writes_panel.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { tapWords } from './match_history_view.jsx';
@@ -46,67 +47,12 @@ const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 // state from the URL.
 const AppRouter = window.AppRouter || null;
 
-// modeCrossesBundle: whether `mode` belongs to the other bundle than the one
-// this page runs (bc-slim FR1): admin mode to the operator bundle, every other
-// mode to the viewer bundle, as the server picks by path (router.jsx
-// bundleForPath). Such a mode is reached with a full page load, never rendered
-// here: the viewer bundle does not hold the operator's screens.
-function modeCrossesBundle(mode) {
-  const loaded = AppRouter && AppRouter.pageBundle ? AppRouter.pageBundle() : null;
-  if (!loaded) return false;
-  return (mode === "admin" ? "operator" : "viewer") !== loaded;
-}
-
-// The organiser's password rides across a crossing (modeCrossesBundle) in the
-// history entry of the page about to load, never in the URL or window.name,
-// so that page is signed in even where localStorage throws (storage turned
-// off). handCredentialAcross writes it into the entry of `url`, a new one, or
-// this one again when the address bar already shows it; the caller then
-// reloads. The page that loads takes it at once and clears the entry
-// (takeCrossingCredential), so a later back or forward signs nobody in.
-const CROSSING_CREDENTIAL = "bcCrossingCredential";
-
-export function handCredentialAcross(url, password) {
-  const state = password ? { [CROSSING_CREDENTIAL]: password } : null;
-  if (url === window.location.pathname) window.history.replaceState(state, "");
-  else window.history.pushState(state, "", url);
-}
-
-// crossingUrl is the URL of the page a crossing loads: the address bar's own
-// when it already shows a page of `mode` (back or forward across /admin, which
-// leaves a path the builder would spell differently, so no entry is added),
-// else the `built` one for the state the organiser moved to.
+// crossingUrl is the URL of the page a crossing (bundle_crossing.jsx) loads: the
+// address bar's own when it already shows a page of `mode` (back or forward
+// across /admin, which leaves a path the builder would spell differently, so no
+// entry is added), else the `built` one for the state the organiser moved to.
 export function crossingUrl(mode, here, built) {
   return mode === "display" || parsePath(here).mode === mode ? here : built;
-}
-
-export function takeCrossingCredential() {
-  const state = window.history.state;
-  const password = (state && state[CROSSING_CREDENTIAL]) || "";
-  if (password) window.history.replaceState(null, "");
-  return password;
-}
-
-// askBeforeCrossing answers whether a crossing (modeCrossesBundle) may load the
-// other bundle's page. The load keeps the outbox when it can be stored
-// (outboxSurvivesReload, the Reload banner's rule); where browser storage
-// refuses it, the writes this page still holds live only in its memory and the
-// load would lose them, so the organiser is asked first, as signing out asks
-// (onLogout), and may stay until they are saved.
-export async function askBeforeCrossing() {
-  if (outboxSurvivesReload()) return true;
-  const unsent = window.API.unsentWrites();
-  if (unsent.total === 0) return true;
-  const { n, one, noun } = queuedWritesNoun(unsent.terminal, unsent.total);
-  const message = `${n} ${noun} ${one ? "has" : "have"} not reached the server yet, and this device cannot keep ${one ? "it" : "them"} while the next page loads. Leaving this page discards ${one ? "it" : "them"} permanently. Stay on this page until the sync indicator shows everything saved.`;
-  return (typeof window.confirmDialog === "function")
-    ? window.confirmDialog({
-        message,
-        confirmLabel: "Leave and discard",
-        cancelLabel: "Stay on this page",
-        danger: true,
-      })
-    : window.confirm(message);
 }
 
 // bc-hnam: how long the page waits before reading again when a read as a new
@@ -934,6 +880,10 @@ function App() {
     askBeforeCrossing().then((go) => {
       crossingAskedRef.current = false;
       if (!go) {
+        // After a back or forward press the address bar still shows the other
+        // bundle's page: the URL sync replaces that entry with this page's path,
+        // keeping the history ahead of it, rather than pushing a new one.
+        if (modeCrossesBundle(parsePath(window.location.pathname).mode)) replaceNextUrlSyncRef.current = true;
         setMode(ownModeRef.current);
         return;
       }

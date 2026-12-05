@@ -47,15 +47,19 @@ export function compareCourtQueue(a, b) {
     return 0;
 }
 
+// compareQueueDays orders two days of a court queue: an undated competition
+// first, then chronologically.
+export function compareQueueDays(a, b) {
+    const da = (a || "").trim();
+    const db = (b || "").trim();
+    if (da === db) return 0;
+    if (da === "") return -1;
+    if (db === "") return 1;
+    return compareDmy(da, db);
+}
+
 export function compareCourtDayQueue(a, b) {
-    const da = (a?.date || "").trim();
-    const db = (b?.date || "").trim();
-    if (da !== db) {
-        if (da === "") return -1;
-        if (db === "") return 1;
-        return compareDmy(da, db);
-    }
-    return compareCourtQueue(a, b);
+    return compareQueueDays(a?.date, b?.date) || compareCourtQueue(a, b);
 }
 
 export function courtQueueKey(date, court) {
@@ -207,14 +211,17 @@ export function orderOnCourt(competitions, court) {
     return entries;
 }
 
-// The stages of one shiaijo (FR14, FR15): the one owner the public home's board and
-// the court console's Next card both ask, so they always agree. Reads matches carrying
-// the server's court-wide queuePosition (the window's and the aggregate's alike):
-// now is the running match (the earlier scheduled time when two run); next, getReady
-// and goToCourt are the first three waiting ones in queuePosition order. A barred
-// match (a side withdrawn or barred) cannot be fought as scheduled and is skipped,
-// and a waiting match with no queuePosition sorts after every queued one, in the order
-// given. A slot with no match is null.
+// The stages of one shiaijo (FR14, FR15), asked by the public home's board alone;
+// the court console's Next card follows its own rule (nextActiveAfter,
+// admin_shiaijo.jsx). Reads matches carrying the server's queuePosition, which it
+// numbers per day and court, and compDate, the day of the match's competition
+// (compMatches stamps it): now is the running match (the earlier scheduled time
+// when two run); next, getReady and goToCourt are the first three waiting ones in
+// queuePosition order, all of the first day that has a waiting match, so a later
+// day's match never takes a place of today's. A barred match (a side withdrawn or
+// barred) cannot be fought as scheduled and is skipped, and a waiting match with no
+// queuePosition sorts after every queued one, in the order given. A slot with no
+// match is null.
 export function courtStages(matches, court) {
     const onCourt = [];
     (matches || []).forEach((m, i) => {
@@ -230,14 +237,17 @@ export function courtStages(matches, court) {
             return x.i - y.i;
         });
 
-    const waiting = onCourt
+    const queued = onCourt
         .filter(({ m }) => m.status === 'scheduled' && !isBarredMatch(m))
         .sort((x, y) => {
+            const byDay = compareQueueDays(x.m.compDate, y.m.compDate);
+            if (byDay !== 0) return byDay;
             const px = Number(x.m.queuePosition) || Infinity;
             const py = Number(y.m.queuePosition) || Infinity;
             if (px !== py) return px < py ? -1 : 1;
             return x.i - y.i;
         });
+    const waiting = queued.filter(({ m }) => compareQueueDays(m.compDate, queued[0].m.compDate) === 0);
 
     return {
         now: running[0]?.m || null,

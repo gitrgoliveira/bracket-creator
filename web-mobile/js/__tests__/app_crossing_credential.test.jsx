@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { handCredentialAcross, takeCrossingCredential, crossingUrl, askBeforeCrossing } from '../app.jsx';
+import { crossingUrl } from '../app.jsx';
+import { handCredentialAcross, takeCrossingCredential, askBeforeCrossing, modeCrossesBundle } from '../bundle_crossing.jsx';
 import { setOutboxIdleProbe } from '../app_version.jsx';
 
 // A crossing between the viewer and the operator bundle is a full page load,
@@ -103,5 +104,32 @@ describe('asking before a crossing', () => {
     window.confirmDialog.mockResolvedValue(true);
     expect(await askBeforeCrossing()).toBe(true);
     expect(window.confirmDialog.mock.calls[0][0].message).toMatch(/^1 .* has not reached the server yet/);
+  });
+});
+
+// The page's bundle is read off the router, so a page with no bundle tag
+// crosses nowhere and each bundle sends the other's modes away.
+describe('which modes cross', () => {
+  let saved;
+  beforeEach(() => { saved = window.AppRouter; });
+  afterEach(() => { window.AppRouter = saved; });
+
+  it('crosses nowhere on a page with no bundle', () => {
+    window.AppRouter = { pageBundle: () => null };
+    expect(modeCrossesBundle('admin')).toBe(false);
+    expect(modeCrossesBundle('viewer')).toBe(false);
+    window.AppRouter = undefined;
+    expect(modeCrossesBundle('admin')).toBe(false);
+  });
+
+  it('sends admin mode to the operator bundle and every other mode to the viewer bundle', () => {
+    window.AppRouter = { pageBundle: () => 'viewer' };
+    expect(modeCrossesBundle('admin')).toBe(true);
+    expect(modeCrossesBundle('viewer')).toBe(false);
+    expect(modeCrossesBundle('display')).toBe(false);
+    window.AppRouter = { pageBundle: () => 'operator' };
+    expect(modeCrossesBundle('admin')).toBe(false);
+    expect(modeCrossesBundle('viewer')).toBe(true);
+    expect(modeCrossesBundle('display')).toBe(true);
   });
 });

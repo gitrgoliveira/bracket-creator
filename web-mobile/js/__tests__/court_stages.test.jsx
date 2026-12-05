@@ -83,6 +83,31 @@ describe('courtStages', () => {
         expect(courtStages(matches, 'A').now.id).toBe('early');
     });
 
+    it('fills the places from the first day that has a waiting match, never a later one', () => {
+        // The server numbers queue places per day and court, so day two's
+        // place 1 must not outrank day one's place 2.
+        const matches = [
+            waiting('tomorrow1', 1, { compDate: '07-12-2026' }),
+            waiting('today2', 2, { compDate: '06-12-2026' }),
+            waiting('today1', 1, { compDate: '06-12-2026' }),
+            waiting('tomorrow2', 2, { compDate: '07-12-2026' }),
+        ];
+        const stages = courtStages(matches, 'A');
+        expect(stages.next.id).toBe('today1');
+        expect(stages.getReady.id).toBe('today2');
+        expect(stages.goToCourt).toBeNull();
+    });
+
+    it('takes an undated competition as the first day', () => {
+        const matches = [
+            waiting('dated', 1, { compDate: '06-12-2026' }),
+            waiting('undated', 3),
+        ];
+        const stages = courtStages(matches, 'A');
+        expect(stages.next.id).toBe('undated');
+        expect(stages.getReady).toBeNull();
+    });
+
     it('treats an empty court as one unassigned court', () => {
         const matches = [{ id: 'x', status: 'scheduled', queuePosition: 1 }];
         expect(courtStages(matches, '').next.id).toBe('x');

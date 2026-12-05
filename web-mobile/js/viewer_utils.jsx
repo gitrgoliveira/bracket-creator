@@ -111,6 +111,8 @@ export function compMatches(c) {
   if (!c.status || c.status === "setup") return out;
 
   const compTMT = teamMatchTypeFor(c);
+  // The day the server numbers this competition's queue places on (courtStages).
+  const compDate = (c.date || c.config?.date || "").trim();
   const rawPoolMatches = c.poolMatches || (c.pools ? c.pools.flatMap(p => (p.matches || []).map(m => ({ ...m, phase: "pool", poolName: p.poolName || p.name, phaseName: p.poolName || p.name }))) : []);
   // Pool supplementary bouts (daihyosen "Pool X-DH-N" and tiebreaker
   // "Pool X-TB-N") are representative bouts scored as individual matches even in
@@ -130,7 +132,7 @@ export function compMatches(c) {
     // omit (or null) phase/poolName/phaseName, so if `...m` came last it would
     // clobber the derived pool name with undefined. derivedPool already prefers
     // m.poolName when present, so putting it last is both safe and authoritative.
-    out.push({ ...m, phase: "pool", poolName: derivedPool, phaseName: derivedPool, compId: c.id, compName: c.name, compFormat: c.format, compKind: isRepBout ? "" : c.kind, teamSize: isRepBout ? 0 : c.teamSize, compEngi: !!c.engi, teamMatchType: isRepBout ? "" : compTMT });
+    out.push({ ...m, phase: "pool", poolName: derivedPool, phaseName: derivedPool, compId: c.id, compName: c.name, compFormat: c.format, compKind: isRepBout ? "" : c.kind, teamSize: isRepBout ? 0 : c.teamSize, compEngi: !!c.engi, teamMatchType: isRepBout ? "" : compTMT, compDate });
   });
 
   // mp-9dz: a preview bracket on a mixed source carries pool-origin
@@ -163,6 +165,7 @@ export function compMatches(c) {
     teamSize: c.teamSize,
     compEngi: !!c.engi,
     teamMatchType: compTMT,
+    compDate,
   })));
 
   // Bronze (3rd-place) knockout: a sibling of bracket.rounds (naginata only),
@@ -186,6 +189,7 @@ export function compMatches(c) {
       teamSize: c.teamSize,
       compEngi: !!c.engi,
       teamMatchType: compTMT,
+      compDate,
     });
   }
 

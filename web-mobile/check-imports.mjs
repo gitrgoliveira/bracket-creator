@@ -182,6 +182,7 @@ const CHECK_MODULES = [
   'base_sender_lease.jsx',
   'blob_download.jsx',
   'bronze_feeders.jsx',
+  'bundle_crossing.jsx',
   'bundle_operator.jsx',
   'bundle_viewer.jsx',
   'calendar_move.jsx',

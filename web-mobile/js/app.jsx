@@ -12,7 +12,7 @@ import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
 } from './write_result.jsx';
-import { VersionBanner } from './version_banner.jsx';
+import { VersionBanner, outboxSurvivesReload } from './version_banner.jsx';
 import { PublicHeldWrites } from './held_writes_panel.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { tapWords } from './match_history_view.jsx';
@@ -80,6 +80,28 @@ export function takeCrossingCredential() {
   const password = (state && state[CROSSING_CREDENTIAL]) || "";
   if (password) window.history.replaceState(null, "");
   return password;
+}
+
+// askBeforeCrossing answers whether a crossing (modeCrossesBundle) may load the
+// other bundle's page. The load keeps the outbox when it can be stored
+// (outboxSurvivesReload, the Reload banner's rule); where browser storage
+// refuses it, the writes this page still holds live only in its memory and the
+// load would lose them, so the organiser is asked first, as signing out asks
+// (onLogout), and may stay until they are saved.
+export async function askBeforeCrossing() {
+  if (outboxSurvivesReload()) return true;
+  const unsent = window.API.unsentWrites();
+  if (unsent.total === 0) return true;
+  const { n, one, noun } = queuedWritesNoun(unsent.terminal, unsent.total);
+  const message = `${n} ${noun} ${one ? "has" : "have"} not reached the server yet, and this device cannot keep ${one ? "it" : "them"} while the next page loads. Leaving this page discards ${one ? "it" : "them"} permanently. Stay on this page until the sync indicator shows everything saved.`;
+  return (typeof window.confirmDialog === "function")
+    ? window.confirmDialog({
+        message,
+        confirmLabel: "Leave and discard",
+        cancelLabel: "Stay on this page",
+        danger: true,
+      })
+    : window.confirm(message);
 }
 
 // bc-hnam: how long the page waits before reading again when a read as a new
@@ -882,12 +904,30 @@ function App() {
   // page of the mode's URL, or this one again when the address bar already
   // shows a page of that mode (back or forward across /admin, crossingUrl), carrying the organiser's
   // password with it (handCredentialAcross). The URL sync below stands aside.
+  // Writes the load would lose are asked about first (askBeforeCrossing), once
+  // while the question is open; Stay goes back to the last mode this bundle
+  // showed (ownModeRef; when the first mode already crosses, the other one,
+  // which is this bundle's).
+  const ownModeRef = useRef(mode === "admin" ? "viewer" : "admin");
+  const crossingAskedRef = useRef(false);
   useEffect(() => {
-    if (!modeCrossesBundle(mode)) return;
-    const here = window.location.pathname;
-    const url = crossingUrl(mode, here, pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab));
-    handCredentialAcross(url, authed ? password : "");
-    window.location.reload();
+    if (!modeCrossesBundle(mode)) {
+      ownModeRef.current = mode;
+      return;
+    }
+    if (crossingAskedRef.current) return;
+    crossingAskedRef.current = true;
+    askBeforeCrossing().then((go) => {
+      crossingAskedRef.current = false;
+      if (!go) {
+        setMode(ownModeRef.current);
+        return;
+      }
+      const here = window.location.pathname;
+      const url = crossingUrl(mode, here, pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab));
+      handCredentialAcross(url, authed ? password : "");
+      window.location.reload();
+    });
   }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);
 
   useEffect(() => {

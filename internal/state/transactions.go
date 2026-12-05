@@ -130,6 +130,10 @@ type StoreTx interface {
 	// a lineup change of compID ordered by its arrival, from the store's own
 	// per-competition counter.
 	LineupArrivalStamp(compID string) int64
+	// LineupChangeStamp is Store.LineupChangeStamp: the stamp a lineup change
+	// of compID is ordered by, the device's own (at) when it sent one, never
+	// after the server's time as it lands.
+	LineupChangeStamp(compID string, at int64) int64
 	// ReplaceTeamLineupSlot sets every record of one lineup slot, the live
 	// one and the removed ones, in one staged write.
 	ReplaceTeamLineupSlot(compID, teamID, matchID string, round int, records []domain.TeamLineup, teamSize int) error
@@ -924,6 +928,12 @@ func (t *storeTx) RemoveTeamLineupAt(compID, teamID, matchID string, round int, 
 // counter is the store's, so it reads nothing the transaction staged.
 func (t *storeTx) LineupArrivalStamp(compID string) int64 {
 	return t.store.LineupArrivalStamp(compID)
+}
+
+// LineupChangeStamp is Store.LineupChangeStamp inside the transaction, on the
+// same counter as LineupArrivalStamp.
+func (t *storeTx) LineupChangeStamp(compID string, at int64) int64 {
+	return t.store.LineupChangeStamp(compID, at)
 }
 
 // ReplaceTeamLineupSlot sets the records of one lineup slot (a team's

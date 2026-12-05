@@ -1044,8 +1044,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			}
 			// The tournament id is never the body's: a save over a stored
 			// tournament keeps its id, and the bootstrap save (none stored)
-			// mints one (keptTournamentID).
-			desired.ID = keptTournamentID(current)
+			// mints one, as does a save over the unclaimed placeholder (keptTournamentID).
+			desired.ID = keptTournamentID(verifier, current)
 			// Preserve Theme.LogoPath (mp-scf): LogoPath has json:"-" so the
 			// bound body never carries it. The logo is managed via
 			// POST/DELETE /api/branding/logo; this PUT must not clear it.
@@ -1387,8 +1387,9 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 		// The tournament id is never the body's: a re-POST over a stored
 		// tournament keeps its competitions, so it is the same tournament and
-		// keeps its id; a first POST mints one (keptTournamentID).
-		t.ID = keptTournamentID(existingForPost)
+		// keeps its id; a first POST, or one over the unclaimed placeholder, mints
+		// one (keptTournamentID).
+		t.ID = keptTournamentID(verifier, existingForPost)
 
 		var confirm struct {
 			ConfirmPublicNames bool `json:"confirmPublicNames"`

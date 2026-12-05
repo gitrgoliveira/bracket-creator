@@ -5,6 +5,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"os"
 	"syscall"
@@ -53,7 +54,21 @@ func lockServerFile(folder string) (func() error, error) {
 		if errors.Is(lockErr, syscall.EWOULDBLOCK) {
 			return nil, errors.Join(errFolderInUse, f.Close())
 		}
+		if lockUnsupported(lockErr) {
+			// The folder opened fine before the lock existed, so a filesystem
+			// that cannot lock (NFS without lockd, some FUSE and SMB mounts)
+			// keeps working, without the guard against a second server.
+			slog.Warn("mobile-app: this data folder's filesystem does not support file locks, so a second server on the same folder cannot be detected; run only one server on it", "folder", folder, "err", lockErr)
+			return f.Close, nil
+		}
 		return nil, errors.Join(lockErr, f.Close())
 	}
 	return f.Close, nil
+}
+
+// lockUnsupported reports whether err says the filesystem cannot lock at all,
+// as opposed to another server holding the lock.
+func lockUnsupported(err error) bool {
+	return errors.Is(err, syscall.ENOLCK) || errors.Is(err, syscall.ENOTSUP) ||
+		errors.Is(err, syscall.EOPNOTSUPP) || errors.Is(err, syscall.ENOSYS)
 }

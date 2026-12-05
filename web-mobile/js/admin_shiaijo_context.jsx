@@ -29,10 +29,12 @@ export function shiaijoStandingsKind(match) {
 //   • pool phase  → live standings + results for the current pool, routed by
 //     shiaijoStandingsKind. Pools also show which pool is next on this
 //     court; leagues have no "next pool" concept.
+//     Both lists put each side's score in a tinted chip beside that side
+//     (scoresBySide), which the public pages sharing these viewers do not.
 //   • bracket phase → a bracket fragment with the anchored match highlighted.
 // `lead` replaces the heading's leading word when the anchored match is not the
-// live bout: "Up next" for a bout not yet fought, "Just played" for a finished
-// one the panel fell back to, "Correcting" for one the operator opened to fix.
+// live bout: "Next" for the court's next bout, "Coming up" for a later one not yet
+// fought, "Just played" for a finished one the panel fell back to, "Correcting" for one the operator opened to fix.
 // Without it the highlight reads as the bout now being fought (mp-jnvl). With
 // no lead the word names the panel's CONTENT - standings for a pool, the
 // bracket fragment for a knockout; "Context" said nothing and was dropped
@@ -149,6 +151,7 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
                                         onMatchClick={null}
                                         highlightPlayers={[]}
                                         showDataIssues
+                                        scoresBySide
                                     />
                                 </div>
                             ) : standingsLoader
@@ -170,6 +173,7 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
                                             onMatchClick={null}
                                             highlightPlayers={[]}
                                             showDataIssues
+                                            scoresBySide
                                         />
                                     </div>
                                 ) : (

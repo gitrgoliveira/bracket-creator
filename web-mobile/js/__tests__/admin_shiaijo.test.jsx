@@ -199,7 +199,7 @@ describe('ShiaijoQueueRow; completed result placement', () => {
     window.teamMatchMarks = orig.teamMatchMarks;
   });
 
-  it('puts the score in a centred result line below the names, not the corner', () => {
+  it('puts the score in a result line below the names, one cell per side, not the corner', () => {
     runtime.mount(ShiaijoQueueRow, {
       m: { id: 'm1', compId: 'c1', status: 'completed', teamSize: 0,
            sideA: { name: 'Mens Player 01' }, sideB: { name: 'Mens Player 03' } },
@@ -208,7 +208,9 @@ describe('ShiaijoQueueRow; completed result placement', () => {
     const tree = runtime.currentTree();
     const result = byClass(tree, 'shiaijo-qrow__result');
     expect(result.length).toBe(1);
-    expect(text(result[0])).toContain('·;MK');
+    // Each side's points sit in its own cell under its name (the rendered
+    // marks are pinned by admin_shiaijo_scores_by_side.render.test.jsx).
+    expect(byClass(result[0], 'shiaijo-qrow__pts').length).toBe(2);
     // The top-right state slot stays EMPTY on a completed row, and in
     // particular the score is NOT there: it belongs to the result line above.
     const state = byClass(tree, 'shiaijo-qrow__state');

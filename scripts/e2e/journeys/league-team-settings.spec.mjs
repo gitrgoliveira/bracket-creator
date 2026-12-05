@@ -168,7 +168,7 @@ function boutsFor(names, script, pair) {
 
 // Score every encounter of the league at the court console of its shiaijo, as
 // the court operator does (the admin pages are for corrections, operator
-// ruling 2026-11-27): the first encounter started from Up next, each next one
+// ruling 2026-11-27): the first encounter started from Next, each next one
 // started by Finish + Start Next, in the court's order. The Pools tab only
 // reads: the numbered rows before, the table after. `name` is the
 // competition's, chosen in the console's picker when the shiaijo holds more
@@ -182,7 +182,7 @@ async function playLeague(page, { id, court, name }, names, script) {
   if (await competitionPicker(page).count()) await pickCompetition(page, name);
   const ed = inlineEditor(page);
   for (let played = 1; played <= script.length; played += 1) {
-    // Finish + Start Next left the next encounter running; the first waits as Up next.
+    // Finish + Start Next left the next encounter running; the first waits as Next.
     if (!(await T.boutRow(ed, 1).isVisible().catch(() => false)) || (await ed.locator('.editor-head-pill').count()) > 0) {
       await T.startUpNextTeam(page);
     }

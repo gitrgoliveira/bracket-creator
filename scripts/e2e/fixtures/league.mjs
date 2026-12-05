@@ -400,7 +400,7 @@ export async function playTiebreakBout(page, { winner, waza = 'M' } = {}) {
   return finishMatch(page, EDITOR);
 }
 
-// The court console's bout between two of `among`, waiting as Up next or
+// The court console's bout between two of `among`, waiting as Next or
 // already running (a Finish + Start Next starts it), as its pairing.
 export async function courtBoutAmong(page, among) {
   let pair = null;
@@ -416,7 +416,7 @@ export async function courtBoutAmong(page, among) {
 // The court operator plays a tie-breaker bout (a daihyosen or an
 // ippon-shobu, on the individual board) on the console already open, and the
 // journey's camera takes the four named shots of it: `<flow>-console-up-next`
-// (the queue holding it, Up next or already running after the Finish + Start
+// (the queue holding it, Next or already running after the Finish + Start
 // Next before it), `-running`, `-before-finish` and `-after`. `winner` names
 // the competitor who takes it with one men, or `decide(page, pair)` records
 // the result instead (an encho and a hantei). Returns what the console said:

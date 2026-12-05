@@ -97,7 +97,7 @@ test.describe('smoke', () => {
       await shot(page, 'shiaijo-A');
     });
 
-    await test.step('bout 1: start from Up next, interrupted three ways, one ippon, Finish', async () => {
+    await test.step('bout 1: start from Next, interrupted three ways, one ippon, Finish', async () => {
       const pair = await startUpNext(page);
       const identity = await editorIdentity(page);
 

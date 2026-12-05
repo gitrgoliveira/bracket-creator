@@ -4,7 +4,7 @@
 // just-started match still read "scheduled" and the point stayed on this
 // board alone. A start that has landed now makes the editor treat the
 // scheduled snapshot it was made from as running: its own Start match, or
-// the host's (`started`, the court console's Up next card).
+// the host's (`started`, the court console's Next card).
 
 import React from 'react';
 import { render, act, fireEvent, screen } from '@testing-library/react';
@@ -109,7 +109,7 @@ describe('a point struck right after Start match saves at once (bc-strt)', () =>
     ]);
   });
 
-  it('individual: a start the host made (the Up next card) counts too', async () => {
+  it('individual: a start the host made (the Next card) counts too', async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     await act(async () => { render(el(individual(), onSubmit, { started: true })); });
     await strikeIndividualMen();

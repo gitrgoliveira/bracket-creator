@@ -5,7 +5,7 @@
 // on a slow link it reached the server before the finish and was refused
 // court_busy, and that match's own finish was dropped with it.
 //
-// m1 is finished on Shiaijo A; the Up next card holds m2 and nothing runs.
+// m1 is finished on Shiaijo A; the Next card holds m2 and nothing runs.
 
 import React from 'react';
 import { render, act, screen, cleanup } from '@testing-library/react';

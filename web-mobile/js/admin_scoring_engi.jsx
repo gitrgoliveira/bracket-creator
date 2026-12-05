@@ -142,7 +142,7 @@ export function engiBoardFor(m) {
 // EngiScoreEditorModal: full engi flag-counter editor.
 // Props mirror the individual ScoreEditorModal surface so the dispatch in
 // admin_scoring_individual.jsx can forward the same prop bag.
-export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSubmitAndNext: onSubmitAndNextProp, startsNext = true, prevMatch, nextMatch, onPrev, onNext, variant = "modal", canClose = true, password, selfReport, hostUnsavedRef = null, readOnly = false }) {
+export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSubmitAndNext: onSubmitAndNextProp, startsNext = true, prevMatch, nextMatch, onPrev, onNext, variant = "modal", canClose = true, password, selfReport, hostUnsavedRef = null, readOnly = false, headChip = null }) {
   const m = match;
   // bc-mrgc: names the groups each write changes, against the match this
   // editor renders from (see useChangedGroups).
@@ -570,6 +570,7 @@ export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, o
         <div style={{ flex: 1 }}>
           <div className="editor-modal__title">
             <span>Shiaijo {m.court} · {m.scheduledAt || "Now"}</span>
+            {headChip}
           </div>
           <div className="editor-modal__meta">{editorMetaText(m)}</div>
         </div>

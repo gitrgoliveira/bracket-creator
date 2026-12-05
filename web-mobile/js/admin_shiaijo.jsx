@@ -1,12 +1,13 @@
 // Dedicated table-operator console for a single shiaijo (court): Direction C.
 // Route: /admin/shiaijo/:court
 //
-// Two-column layout: a queue on the left (Up Next / Upcoming / Completed) and
+// Two-column layout: a queue on the left (Next / Upcoming / Completed) and
 // an inline scoring panel + collapsible context on the right. The operator
 // runs their court all day without leaving the page: Call to Court → Start
 // Match → score inline → Submit → auto-advance. Scoring renders the shared
 // ScoreEditorModal with variant="inline" (no overlay). Cross-competition: the
-// queue interleaves matches from every competition assigned to this court.
+// queue interleaves matches from every competition assigned to this court, in
+// court order, and Next is the court's next match of any competition (FR15).
 //
 // Data comes from window.tournamentMatches(tournament) (already cross-comp and
 // normalized in the admin console) filtered by court. The "Called" state is
@@ -14,7 +15,7 @@
 
 import { createTimerPool } from './timer_pool.jsx';
 import { Icon } from './icon.jsx';
-import { courtQueueEntriesOf } from './court_queue.jsx';
+import { courtQueueEntriesOf, courtStages, compareQueueDays } from './court_queue.jsx';
 import { applyPatch, createPushLedger, matchInComp } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
 import { readSeqOf } from './read_seq.jsx';
@@ -79,6 +80,41 @@ const NO_COMPETITIONS = [];
 
 // The match with id in one competition of the court feed, pool or knockout.
 
+// courtNextOf: the court's Next (FR15) as the stages owner reads it
+// (courtStages, court_queue.jsx), which the public home's board asks too, so
+// the console and the board name the same match. It is asked over the
+// console's own copy of the court, `waiting` (its scheduled matches in court
+// order, sortShiaijoMatches, the mirror of the server's queue), each numbered
+// here as the server numbers queuePosition (per court, barred matches
+// unnumbered), so a match this device has just started, finished, sent back
+// or moved is judged as the console shows it. `skip` leaves out the matches a
+// finish or decision has just taken out of the queue (the finished match
+// itself, a withdrawn competitor's). Answers the console's own match, or null.
+function courtNextOf(waiting, court, skip = null) {
+    const original = new Map();
+    const copies = [];
+    let position = 0;
+    for (const m of waiting) {
+        if (skip && skip(m)) continue;
+        const copy = { ...m, court, compDate: m.date || "", queuePosition: isBarredMatch(m) ? 0 : ++position };
+        original.set(copy, m);
+        copies.push(copy);
+    }
+    const { next } = courtStages(copies, court);
+    return next ? original.get(next) : null;
+}
+
+// The "Also waiting here" line: the competitions with matches waiting on this
+// shiaijo that the queue does not list (a later day's), most matches first,
+// with one noun at the end: "19 Men up to 2D, 13 Men 3D and up and 7 Women up
+// to 2D matches."
+function alsoWaitingText(entries) {
+    const parts = entries.map((e) => `${e.count} ${e.name}`);
+    const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
+    const one = entries.length === 1 && entries[0].count === 1;
+    return `${list} ${one ? "match" : "matches"}.`;
+}
+
 function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, onMoveCourt, onLogout, onViewerMode, password, showToast, tweaks, onSwitchCourt }) {
     // Normalize once: filterMatchesByCourt trims its param, so a bookmarked URL
     // with stray whitespace must use the trimmed value everywhere.
@@ -111,9 +147,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     }, []);
 
     // mp-9h1f: the operator console is court-first AND cross-competition (the
-    // running bout stays across comps per AC7, the switch nudge watches OTHER
-    // comps on the court per AC6, Submit+Next advances within the submitted
-    // comp). It therefore sources every competition with a match on THIS court
+    // running bout stays across comps per AC7, Next and the queue follow the
+    // court-wide order of every competition here (FR15), Submit+Next advances
+    // only within the submitted comp). It therefore sources every competition with a match on THIS court
     // from the dedicated court feed (GET /api/viewer/court/:court/matches) rather
     // than the whole-tournament aggregate. app.jsx skips its per-event aggregate
     // refetch while this view is active (so the operator's tablet stops
@@ -289,13 +325,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // The last Start the server refused, or the console refused for a start still
     // out that has since landed, as { key, compId, msg } for the match it was
     // refused for (null = none). It belongs to that match: it shows on that
-    // match's Up next card or queue row for as long as the match is still
+    // match's Next card or queue row for as long as the match is still
     // scheduled on this court, and goes when the match leaves scheduled or the
-    // court's (non-empty) list no longer holds it (the effect beside upNext
-    // below), when any competitor's eligibility changes in that competition (the
+    // court's (non-empty) list no longer holds it (the effect in useCourtStart,
+    // admin_shiaijo_start.jsx), when any competitor's eligibility changes in that competition (the
     // competitor_status_updated handler just below), which is what restoring a
     // withdrawn competitor broadcasts, or when the operator starts a match
-    // (startMatch). Up next changing by itself does not drop it. A refusal that
+    // (startMatch). Next changing by itself does not drop it. A refusal that
     // still applies comes straight back on the next tap. Before this it was a
     // bare string nothing cleared, so "kiken-voluntary at Pool A-2" outlived
     // the restore and then sat under the NEXT match (UAT, bc-tmfn). Declared
@@ -554,7 +590,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         [courtCompetitions, tournament.courts, court]
     );
     // A match this device finished or sent back reads so, until the feed says
-    // so itself (withOwnStatusMove): every list below (running, Up next,
+    // so itself (withOwnStatusMove): every list below (running, Next,
     // allDone, the advance target) agrees on it.
     const allMatches = useMemo(
         () => {
@@ -604,8 +640,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         }
     }, [courtMatchesRaw, tournament.competitions, ownMoveOf]);
     // Scheduled knockout bouts still waiting on a "Winner of rX-mY" feeder
-    // (mp-y3nk). Kept SEPARATE from allMatches / filteredScheduled so they never
-    // become upNext, never enter moveMatch reordering, and never carry a Start
+    // (mp-y3nk). Kept SEPARATE from allMatches / courtScheduled so they never
+    // become Next, never enter moveMatch reordering, and never carry a Start
     // button: a placeholder side has no participant to call to the court. They
     // are rendered as non-actionable "later" rows so a court whose only remaining
     // bout is a downstream final does not show a falsely-empty Upcoming list.
@@ -763,7 +799,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // bc-strt: the feed's copy of the match this console started (startMatch
     // pins it, `startedFrom`), until the refetch shows it running. ONE
     // predicate for startedHere below, the editor's `started` prop and the
-    // lists that hide the started match from Up next.
+    // lists that hide the started match from Next.
     const isStartedSnapshot = useCallback(
         (m) => !!m && !!startedFrom && startedFrom.key === matchKey(m) && startedFrom.at === m.modifiedAt,
         [startedFrom]
@@ -884,7 +920,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // bout even if the operator switches comp (AC7).
     // The match this console's own Start began is not waiting any more: while
     // the start is out (isStartedSnapshot, until the feed shows it running) the
-    // editor runs it, so it leaves Upcoming and Up next as a running match does.
+    // editor runs it, so it leaves Upcoming and Next as a running match does.
     // A start refused or discarded takes startedFrom back (startMatch's unpin),
     // and the match is in the list again.
     const filteredScheduled = useMemo(
@@ -905,6 +941,31 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         },
         [pendingPlaceholder, effectiveCompId]
     );
+    // The court's queue (FR15): every competition sharing the shiaijo, in
+    // court order, individual and team matches mixed. The started snapshot is
+    // the live bout, not waiting (as filteredScheduled above).
+    const courtScheduled = useMemo(
+        () => scheduled.filter((m) => !isStartedSnapshot(m)),
+        [scheduled, isStartedSnapshot]
+    );
+    // Next: the court's next match that can be fought, of any competition
+    // (courtNextOf, the stages owner the public board asks). A barred match
+    // (isBarredMatch, bc-cse) is skipped: the operator resolves it from its
+    // queue row (the decision for the other side, or Reinstate) rather than
+    // having it offered as the next thing to start.
+    const courtNext = useMemo(() => courtNextOf(courtScheduled, court), [courtScheduled, court]);
+    // The day the queue lists: Next's (the stages owner reads the first day
+    // that holds a match to fight), else the first waiting match's. The queue
+    // lists that day and any earlier leftover (a barred match), never a later
+    // day's matches, which the "Also waiting here" line counts instead.
+    const queueDay = (courtNext || courtScheduled[0] || {}).date || "";
+    const queueList = useMemo(
+        () => courtScheduled.filter((m) => compareQueueDays(m.date, queueDay) <= 0),
+        [courtScheduled, queueDay]
+    );
+    // Later: every competition's knockout bouts still waiting on a feeder
+    // (the court's whole queue, as Upcoming).
+    const courtPending = useMemo(() => sortShiaijoMatches(pendingPlaceholder), [pendingPlaceholder]);
 
     // The standings/context panel follows the court's current focus: not
     // strictly the running match: so it stays visible (and updates) after a
@@ -922,41 +983,49 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // says so outright, because the panel keeps the bout on screen (and, for
     // knockout, highlights it in the bracket) while the operator's attention is
     // elsewhere (mp-jnvl). Three cases: before the court's first bout the
-    // anchor is the one about to be FOUGHT ("Up next", operator ruling
-    // 2026-09-19 - the highlight means "play this next", so say that); after a
+    // anchor is the one about to be FOUGHT ("Next", operator ruling
+    // 2026-09-19 - the highlight means "play this next", so say that; "Coming
+    // up" when the court's Next is another competition's match); after a
     // bout it is the last result; and the operator can open a finished bout
     // deliberately to correct it, which is a different fact from falling back
     // to it.
     const contextLead = useMemo(() => {
-        if (contextMatch?.status === "scheduled") return "Up next";
+        if (contextMatch?.status === "scheduled") {
+            return courtNext && matchKey(courtNext) === matchKey(contextMatch) ? "Next" : "Coming up";
+        }
         if (contextMatch?.status !== "completed") return "";
         return contextMatch === correctingMatch ? "Correcting" : (selectedMatch ? "" : "Just played");
-    }, [contextMatch, correctingMatch, selectedMatch]);
+    }, [contextMatch, correctingMatch, selectedMatch, courtNext]);
 
-    // The rows the Completed section shows: the whole list once the operator
+    // The rows the Completed section shows, court-wide like Next and Upcoming
+    // (every competition on the shiaijo): the whole list once the operator
     // expands it, else the most recently played preview. Memoised because this
     // console re-renders on every SSE broadcast and a full-day court can hold
     // a hundred completed bouts.
     const completedShown = useMemo(
-        () => (showAllCompleted ? filteredCompleted : filteredCompleted.slice(-COMPLETED_PREVIEW)),
-        [showAllCompleted, filteredCompleted]
+        () => (showAllCompleted ? completed : completed.slice(-COMPLETED_PREVIEW)),
+        [showAllCompleted, completed]
     );
 
-    // Up Next = the first scheduled match in the selected competition that
-    // can actually be fought. A barred match (isBarredMatch, bc-cse) is
-    // skipped by every auto-pick: the operator resolves it directly from its
-    // queue row (the default-win action, or Reinstate) rather than having it
-    // offered as the next thing to start.
-    const upNext = filteredScheduled.find((m) => !isBarredMatch(m)) || null;
-    // The Up next card's alert line (startNoticeFor).
+    // The Next card's match (courtNext above) and its alert line
+    // (startNoticeFor).
+    const upNext = courtNext;
     const upNextNotice = upNext ? startNoticeFor(matchKey(upNext)) : null;
-    // Everything else in Upcoming: the whole scheduled list minus whichever
-    // match became Up Next (by key, not index: Up Next may not be [0] when a
-    // barred match sits ahead of it). Any barred match stays here, rendered
-    // as a normal row that shows its own resolution instead of Start.
+    // Everything else in Upcoming: the court's queue minus whichever match
+    // became Next (by key, not index: Next may not be [0] when a barred match
+    // sits ahead of it). Any barred match stays here, rendered as a normal row
+    // that shows its own resolution instead of Start.
     const upcomingQueueMatches = upNext
-        ? filteredScheduled.filter((m) => matchKey(m) !== matchKey(upNext))
-        : filteredScheduled;
+        ? queueList.filter((m) => matchKey(m) !== matchKey(upNext))
+        : queueList;
+    // A Start on another competition's match (Next or an Upcoming row)
+    // switches the console to that competition first (FR15), the switch the
+    // competition picker makes by hand, so what the console shows follows the
+    // bout the operator starts. The start itself is the usual tap (tapStart).
+    const startSwitching = (m, ev) => {
+        if (m && m.compId && m.compId !== effectiveCompId) setSelectedCompId(m.compId);
+        tapStart(m, ev);
+    };
 
     // "Which pool is next" for the context panel: the first upcoming pool on
     // this court (within the selected comp) whose pool differs from the one
@@ -970,79 +1039,60 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         return null;
     }, [contextMatch, filteredScheduled]);
 
-    // Auto-advance target after a submit: next non-completed match in the
-    // SUBMITTED match's competition (not the selected one). The scoring panel may
-    // be on a running bout from a different comp than the selector (AC7), so
-    // keying off m.compId keeps Submit+Next within the competition the operator
-    // just scored instead of hopping to the selected comp.
-    const nextActiveAfter = (m, withdrawn = null) => {
-        const pool = [...running, ...scheduled].filter((x) => x.compId === m.compId);
-        const idx = pool.findIndex((x) => matchKey(x) === matchKey(m));
-        if (idx < 0) return null;
-        // bc-cse: skip a barred match. Both Finish + Start Next and the
-        // after-decision advance feed this straight into a Start write, which
-        // the server would just refuse (409 ineligible_competitor); the
-        // barred match is left for its own queue row to resolve. `withdrawn`
-        // is a competitor the decision just barred (sideBarredByDecision):
-        // this court's list does not show their matches barred until it is
-        // refetched.
-        return pool.slice(idx + 1).find((x) => x.status !== "completed" && !isBarredMatch(x) && !involvesCompetitor(x, withdrawn)) || null;
+    // The court's Next once the match `m` in the editor has finished: the
+    // first match of the court's queue that can be fought, of any
+    // competition (courtNextOf). `withdrawn` is a competitor the decision just
+    // barred (sideBarredByDecision): this court's list does not show their
+    // matches barred until it is refetched, so they are passed over here
+    // (bc-cse: the server would refuse their start, 409
+    // ineligible_competitor). A correction (a completed match) advances
+    // nothing.
+    const nextAfter = (m, withdrawn = null) => {
+        if (!m || m.status === "completed") return null;
+        return courtNextOf(courtScheduled, court, (x) => matchKey(x) === matchKey(m) || involvesCompetitor(x, withdrawn));
     };
 
-    // The match a finish starts, if any: the advance target, when it is still
-    // scheduled. The editor's button reads "Finish + Start Next" only while this
-    // is non-null, and plain "Finish" on the court's last bout.
+    // The match a finish starts, if any: the court's Next, when it belongs to
+    // the finished match's own competition. Finish + Start Next never crosses
+    // competitions (operator ruling 2026-09-26, FR15): while Next is another
+    // competition's match the editor's button reads plain "Finish", and the
+    // line under the editor points at the Next card, whose Start switches the
+    // console first. Starting the following match of the console's own
+    // competition instead would skip the Next card on a court that alternates.
     const nextToStartAfter = (m, withdrawn = null) => {
-        const next = nextActiveAfter(m, withdrawn);
-        return next && next.status === "scheduled" ? next : null;
+        const next = nextAfter(m, withdrawn);
+        return next && next.compId === m.compId ? next : null;
     };
+    // The line under the editor while the court's Next is another
+    // competition's (FR15): the Finish there starts nothing.
+    const finishNoteMatch = selectedMatch ? nextAfter(selectedMatch) : null;
+    const finishNote = finishNoteMatch && finishNoteMatch.compId !== selectedMatch.compId
+        ? `Next is from ${finishNoteMatch.compName || "another competition"}. Start it from the Next card.`
+        : "";
 
-    // Amber nudge banner logic (AC6): fires ONLY when the SELECTED competition
-    // has no more matches to run on this court (it has finished, or hasn't
-    // started yet: no running and no scheduled bouts here) AND another
-    // competition still has scheduled matches on the court. That's the "you're
-    // on the wrong competition, switch" case. It deliberately does NOT turn
-    // amber just because another competition has an earlier match while this
-    // one is still active: the operator runs their current competition to
-    // completion first. In that case it is the quiet variant (alsoWaiting):
-    // neutral, "N <comp> matches also waiting on this court", still a tap to
-    // switch and never a switch by itself (operator request 2026-10-03, after
-    // a match moved here from another court was visible only through the
-    // picker). Never red/navy: the amber case uses --warn-* tokens only.
-    const nudgeBanner = useMemo(() => {
-        if (!effectiveCompId || !courtKnown) return null;
-
-        // Selected comp still has a running or scheduled match here: no
-        // "switch" nudge, but the other competition's matches are still named
-        // (alsoWaiting), quietly, because a match moved onto this court from
-        // another one was otherwise visible only through the competition
-        // picker (operator request 2026-10-03).
-        // The bout this console just started counts as running (liveBout: the
-        // started snapshot, which has left the scheduled list).
-        const selHasActive = running.some(m => m.compId === effectiveCompId) || (!!liveBout && liveBout.compId === effectiveCompId) || filteredScheduled.length > 0;
-
-        // Other competitions' scheduled matches still on this court. The bout
-        // this console just started (its started snapshot, still scheduled in
-        // the feed) is a live bout, never one waiting (stage 6 review 7).
-        const otherScheduled = allMatches.filter(
-            m => m.compId !== effectiveCompId && m.status === "scheduled" && !isStartedSnapshot(m)
-        );
-        if (otherScheduled.length === 0) return null;
-
+    // The "Also waiting here" line (FR15): the competitions with matches
+    // waiting on this court that the queue does not list (a later day's;
+    // every competition of the queue's day is in Next and Upcoming). Text
+    // only: Next and Upcoming follow the court-wide order and name their
+    // competition, and a Start on another competition's match switches the
+    // console first, so it carries no switch (round bc-slim-design-2: one
+    // quiet line instead of a row per competition above the editor).
+    const alsoWaiting = useMemo(() => {
+        if (!courtKnown) return "";
+        const listed = new Set(queueList.map((m) => m.compId));
         // Null-prototype: compId is user-controlled (a comp id of "__proto__"
         // must not pollute the map or collide with inherited keys).
         const byComp = Object.create(null);
-        for (const m of otherScheduled) {
-            if (!byComp[m.compId]) byComp[m.compId] = { id: m.compId, name: m.compName, count: 0 };
+        for (const m of courtScheduled) {
+            if (listed.has(m.compId)) continue;
+            if (!byComp[m.compId]) byComp[m.compId] = { id: m.compId, name: m.compName || m.compId, count: 0 };
             byComp[m.compId].count++;
         }
-        // EVERY other competition waiting here is named, each with its own
-        // switch, most matches first: a match moved onto this court may
-        // belong to the smaller one.
         const entries = Object.values(byComp);
+        if (entries.length === 0) return "";
         entries.sort((a, b) => b.count - a.count);
-        return { entries, alsoWaiting: selHasActive };
-    }, [allMatches, effectiveCompId, running, liveBout, filteredScheduled, courtKnown, isStartedSnapshot]);
+        return alsoWaitingText(entries);
+    }, [courtKnown, queueList, courtScheduled]);
 
     // Send back to queue, a court move and a queue reorder, with the console's
     // confirms (useCourtMoves, admin_shiaijo_moves.jsx). Called last of the
@@ -1050,13 +1100,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // the calls hook's withdrawCall.
     const { moveMatch, requestRevert, requestMoveCourt, confirms } = useCourtMoves({
         court, password, showToast, onMoveCourt, mountedRef, editorUnsavedRef, selectedMatch, sorted,
-        filteredScheduled, pickingRef, markSentBackHere, setPickedKey, setCorrectingKey, withdrawCall,
+        filteredScheduled: queueList, pickingRef, markSentBackHere, setPickedKey, setCorrectingKey, withdrawCall,
         pendingStartAsk, answerStartAsk, controlRef,
     });
 
     // allDone: selected comp has no more matches to run on this court (AC4).
     // Scoped to the SELECTED competition, not the whole court: another comp may
-    // still have matches here (the nudge banner surfaces that).
+    // still have matches here (the Next card shows the court's next one).
     // A pending placeholder final for this comp means the court is NOT done: it
     // has a downstream bout waiting on its feeders, so hold off the done state.
     // A match this console just started (liveBout: the started snapshot, which
@@ -1247,7 +1297,12 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <span>Queue</span>
                                 <span className="shiaijo-queue__head-action"><Icon name="chevron-left" size={12} className="icon-lead" />Hide</span>
                             </button>
-                            {filteredScheduled.length === 0 && filteredPending.length === 0 && filteredCompleted.length === 0 && (
+                            {alsoWaiting && (
+                                <p className="shiaijo-also" data-testid="shiaijo-also">
+                                    <span className="shiaijo-also__lead">Also waiting here:</span> {alsoWaiting}
+                                </p>
+                            )}
+                            {queueList.length === 0 && courtPending.length === 0 && completed.length === 0 && (
                                 <p className="shiaijo-queue__empty">Nothing else queued on this court.</p>
                             )}
                             {/* The queue's actions (Start, Call, Lineup, the moves, a
@@ -1261,10 +1316,11 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     upNext={upNext} paceLookup={paceLookup} notice={upNextNotice}
                                     starting={startingKey === matchKey(upNext)}
                                     called={isCalled(matchKey(upNext))} calling={callingKey === matchKey(upNext)}
-                                    onStart={(ev) => tapStart(upNext, ev)}
+                                    onStart={(ev) => startSwitching(upNext, ev)}
                                     onEnterLineup={() => openLineup(upNext)}
                                     onCall={window.API && typeof window.API.sendAnnouncement === "function" ? (ev) => callToCourt(upNext, ev) : null}
-                                    onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && filteredScheduled.length > 1 ? () => moveMatch(upNext, "down") : null}
+                                    onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && queueList.length > 1 ? () => moveMatch(upNext, "down") : null}
+                                    fromComp={upNext.compId !== effectiveCompId ? (upNext.compName || "another competition") : ""}
                                 />
                             )}
 
@@ -1277,9 +1333,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     label="Upcoming" subGroup matches={upcomingQueueMatches}
                                     courts={courts} onMoveCourt={requestMoveCourt}
                                     onMove={moveMatch} onEnterLineup={openLineup}
-                                    onPick={tapStart} noticeFor={(m) => startNoticeFor(matchKey(m))}
+                                    onPick={startSwitching} noticeFor={(m) => startNoticeFor(matchKey(m))}
                                     onCall={callToCourt} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
-                                    scheduled={filteredScheduled}
+                                    scheduled={queueList}
                                     password={password}
                                 />
                             )}
@@ -1291,17 +1347,17 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 not read as an empty queue. Non-actionable: the sides
                                 are placeholders, so no Start/Call/move affordances are
                                 passed. Phase 3 adds an opt-in "resolve to run now". */}
-                            {filteredPending.length > 0 && (
+                            {courtPending.length > 0 && (
                                 <div className="shiaijo-group shiaijo-pending">
                                     <div className="section-title">
                                         Later
-                                        <span className="shiaijo-count" aria-label={`${filteredPending.length} waiting on earlier matches`}>{filteredPending.length}</span>
+                                        <span className="shiaijo-count" aria-label={`${courtPending.length} waiting on earlier matches`}>{courtPending.length}</span>
                                     </div>
                                     <div className="shiaijo-pending__hint" style={{ fontSize: 12, color: "var(--ink-3)", marginBottom: 6 }}>
-                                        {filteredPending.length === 1 ? "This bout starts" : "These bouts start"} once the earlier matches that feed {filteredPending.length === 1 ? "it" : "them"} are scored.
+                                        {courtPending.length === 1 ? "This bout starts" : "These bouts start"} once the earlier matches that feed {courtPending.length === 1 ? "it" : "them"} are scored.
                                     </div>
                                     <div className="score-editor__list">
-                                        {filteredPending.map((m) => {
+                                        {courtPending.map((m) => {
                                             const bronze = m.id === BRONZE_MATCH_ID;
                                             return (
                                                 <ShiaijoQueueRow key={matchKey(m)} m={m} pending
@@ -1313,7 +1369,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 </div>
                             )}
 
-                            {filteredCompleted.length > 0 && (
+                            {completed.length > 0 && (
                                 <div className="shiaijo-completed">
                                     {/* Completed matches stay expanded: this is the operator's
                                         running record of what's been played on this court/pool today,
@@ -1325,7 +1381,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         "Show all" extends the list rather than inserting rows into the
                                         middle of it (operator ruling 2026-09-19). */}
                                     <div className="section-title">
-                                        Completed <span className="shiaijo-count" aria-label={`${filteredCompleted.length} matches`}>{filteredCompleted.length}</span>
+                                        Completed <span className="shiaijo-count" aria-label={`${completed.length} matches`}>{completed.length}</span>
                                     </div>
                                     <ShiaijoViewOnlyReason court={court} control={control} />
                                     <fieldset className="shiaijo-control-scope" disabled={!canWrite}>
@@ -1335,7 +1391,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                             noticeFor={(m) => refusalNotice(matchKey(m))}
                                         />
                                     </fieldset>
-                                    {filteredCompleted.length > COMPLETED_PREVIEW && (
+                                    {completed.length > COMPLETED_PREVIEW && (
                                         <button
                                             type="button"
                                             className="linklike shiaijo-completed__more"
@@ -1344,7 +1400,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         >
                                             {showAllCompleted
                                                 ? "Show fewer"
-                                                : `Show all ${filteredCompleted.length}`}
+                                                : `Show all ${completed.length}`}
                                         </button>
                                     )}
                                 </div>
@@ -1353,30 +1409,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
 
                         {/* ── Scoring / lineup + context (right) ──────── */}
                         <div className="shiaijo__main">
-                            {nudgeBanner && nudgeBanner.entries.map((e) => {
-                                const matches = `${e.count} ${e.count === 1 ? "match" : "matches"}`;
-                                const text = nudgeBanner.alsoWaiting
-                                    ? `${e.count} ${e.name} ${e.count === 1 ? "match" : "matches"} also waiting on this court.`
-                                    : `Switch to ${e.name}: ${matches} waiting on this court.`;
-                                return (
-                                    <button
-                                        type="button"
-                                        key={e.id}
-                                        className={`alert shiaijo-nudge ${nudgeBanner.alsoWaiting ? "shiaijo-nudge--also" : "alert--warn"}`}
-                                        data-testid="shiaijo-nudge"
-                                        onClick={() => setSelectedCompId(e.id)}
-                                        // The name carries the visible text (WCAG 2.5.3) and,
-                                        // on the quiet line, what the tap does.
-                                        aria-label={nudgeBanner.alsoWaiting ? `${text} Switch to ${e.name}` : text}
-                                    >
-                                        {!nudgeBanner.alsoWaiting && (
-                                            <span className="shiaijo-nudge__icon" aria-hidden="true"><Icon name="alert-circle" size={15} /></span>
-                                        )}
-                                        <span className="shiaijo-nudge__text">{text}</span>
-                                        <span className="shiaijo-nudge__cta" aria-hidden="true">Switch</span>
-                                    </button>
-                                );
-                            })}
                             {allDone && !correctingMatch && unsentResults > 0 && (
                                 <div className="empty" data-testid="court-done-unsent">
                                     <h3>Results still to send</h3>
@@ -1388,7 +1420,11 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     <h3>{selectedCompName ? `${selectedCompName} is complete on Shiaijo ${court}` : `All matches complete on Shiaijo ${court}`}</h3>
                                     <p style={{ fontSize: 13, color: "var(--ink-3)" }}>
                                         {filteredCompleted.length} match{filteredCompleted.length === 1 ? "" : "es"} scored.{" "}
-                                        {nudgeBanner ? "Another competition still has matches on this court: switch above." : "Nothing left to run on this court."}
+                                        {courtNext
+                                            ? `Next is from ${courtNext.compName || "another competition"}. Start it from the Next card.`
+                                            : (courtScheduled.length > 0 || courtPending.length > 0)
+                                                ? "Another competition still has matches on this court."
+                                                : "Nothing left to run on this court."}
                                     </p>
                                 </div>
                             )}
@@ -1427,7 +1463,14 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 // The line above it says why (FR9).
                                 <>
                                 <ShiaijoViewOnlyReason court={court} control={control} />
+                                {/* Now (FR15): the match this console officiates, the
+                                    court's running bout, marked in the running navy in
+                                    the editor's title row (headChip). A correction of a
+                                    finished match is not Now. */}
                                 <ScoreEditorModal
+                                    headChip={selectedMatch.status !== "completed" ? (
+                                        <span className="now-chip" data-testid="shiaijo-now"><span className="dot dot--running" aria-hidden="true"></span>Now</span>
+                                    ) : null}
                                     readOnly={!canWrite}
                                     hostUnsavedRef={editorUnsavedRef}
                                     // No subResults.length: see the same key in
@@ -1546,6 +1589,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     }}
                                     password={password}
                                 />
+                                {finishNote && (
+                                    <p className="shiaijo-finish-note" data-testid="shiaijo-finish-note">{finishNote}</p>
+                                )}
                                 </>
                             )}
 
@@ -1601,14 +1647,14 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     <h3>{idleViewOnly ? idleViewOnly.title : "Ready when you are"}</h3>
                                     <p style={{ fontSize: 13, color: "var(--ink-3)" }}>
                                         {/* bc-cse: when every scheduled match here is barred there
-                                            is no Up Next card at all (upNext skips a barred match on
+                                            is no Next card at all (courtNext skips a barred match on
                                             purpose), so telling the operator to use it points at
                                             something not on screen. Name the actual remedy instead:
                                             each barred row in the queue carries its own one-tap
                                             resolution (BarredMatchNotice). */}
-                                        {idleViewOnly ? idleViewOnly.body : !upNext && filteredScheduled.length > 0
+                                        {idleViewOnly ? idleViewOnly.body : !upNext && queueList.length > 0
                                             ? "Every scheduled match on this court is barred. Resolve a withdrawal in the queue to bring one back."
-                                            : "Start the next match from the Up Next card to begin scoring on this court."}
+                                            : "Start the next match from the Next card to begin scoring on this court."}
                                     </p>
                                 </div>
                             )}

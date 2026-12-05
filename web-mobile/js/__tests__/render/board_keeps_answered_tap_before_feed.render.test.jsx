@@ -24,7 +24,7 @@ const el = (match, props = {}) => <ScoreEditorModal match={match} onClose={vi.fn
 const queued = { status: 'scheduled', scoreVersion: 0, modifiedAt: 0 };
 
 describe('an answered tap stays on the board before the court\'s feed shows the start', () => {
-  it('individual, started from the console\'s Up next card: the answer\'s copy shows the tap', async () => {
+  it('individual, started from the console\'s Next card: the answer\'s copy shows the tap', async () => {
     const r = render(el(bout(queued), { started: true }));
     await act(async () => { fireEvent.click(letterBtn(shiroSide(r.container), 'M')); });
     expect(marks(r.container), 'the pending tap').toHaveLength(1);
@@ -45,7 +45,7 @@ describe('an answered tap stays on the board before the court\'s feed shows the 
     expect(marks(r.container)).toHaveLength(1);
   });
 
-  it('team, started from the console\'s Up next card: the answer\'s copy shows the tap on its bout', async () => {
+  it('team, started from the console\'s Next card: the answer\'s copy shows the tap on its bout', async () => {
     const r = render(el(teamBout({ ...queued, subResults: [] }), { started: true }));
     await act(async () => { fireEvent.click(ipponBtn(r.container, 1, 'aka', 'K')); });
     expect(boutMarks(r.container, 1, 'aka'), 'the pending tap').toEqual(['K']);

@@ -40,7 +40,7 @@ export const STUBBED_GLOBALS = {
   // Carries the id of the match the panel is scoring, so a test can tell
   // WHICH match the console selected (captured at import, so it cannot be
   // swapped per test).
-  ScoreEditorModal: (props) => { probe.props = props; return h('div', { 'data-testid': 'score-editor', 'data-match': props.match ? props.match.id : '' }); },
+  ScoreEditorModal: (props) => { probe.props = props; return h('div', { 'data-testid': 'score-editor', 'data-match': props.match ? props.match.id : '' }, props.headChip); },
   // A bare court control: one button per OTHER court, calling onChange the
   // way the real CourtPicker's option does (admin_shell.jsx), so the console's
   // move confirm can be reached without the real popover.

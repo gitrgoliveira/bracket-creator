@@ -211,9 +211,9 @@ export function orderOnCourt(competitions, court) {
     return entries;
 }
 
-// The stages of one shiaijo (FR14, FR15), asked by the public home's board alone;
-// the court console's Next card follows its own rule (nextActiveAfter,
-// admin_shiaijo.jsx). Reads matches carrying the server's queuePosition, which it
+// The stages of one shiaijo (FR14, FR15), asked by the public home's board and
+// by the court console's Next card (courtNextOf, admin_shiaijo.jsx), so
+// the two name the same match. Reads matches carrying the server's queuePosition, which it
 // numbers per day and court, and compDate, the day of the match's competition
 // (compMatches stamps it): now is the running match (the earlier scheduled time
 // when two run); next, getReady and goToCourt are the first three waiting ones in

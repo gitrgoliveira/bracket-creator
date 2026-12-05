@@ -1,5 +1,5 @@
 // The court operator's page, /admin/shiaijo/:court (admin_shiaijo.jsx): the
-// queue on the left (Up next, Upcoming, Completed) and the inline score
+// queue on the left (Next, Upcoming, Completed) and the inline score
 // editor on the right. Every selector for the court console's own surfaces
 // lives here; the editor's insides belong to the scoring fixtures.
 import { expect } from '@playwright/test';
@@ -67,7 +67,7 @@ export async function editorIdentity(page, root = INLINE_EDITOR) {
   };
 }
 
-// Start the Up next match the way the operator does, from its card, and
+// Start the Next match the way the operator does, from its card, and
 // return the pairing once the inline editor holds it. Only the card's own
 // "Start match" is used: every Upcoming row carries one too. The Start goes
 // through the outbox and never waits (bc-evts): the editor holds the match at

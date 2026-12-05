@@ -159,6 +159,41 @@ export function sidePointsFor(match, side, isTeam) {
   return { kind: "letters", text, mark };
 }
 
+// sidePointsBesideTeamMark: sidePointsFor for a row that already places a TEAM
+// match's own result mark (Kiken, Fus.) beside the team's name (teamNameMark,
+// bc-tmfn): the court console's Completed rows and its pool match list. The
+// team cell drops its mark there, so the same Kiken never shows twice on one
+// side; an individual cell keeps its mark, as nothing else carries it.
+export function sidePointsBesideTeamMark(match, side, isTeam) {
+  const points = sidePointsFor(match, side, isTeam);
+  return points && points.kind === "team" && points.mark ? { ...points, mark: "" } : points;
+}
+
+// SidePointsChips: a running or finished match's score as two tinted chips,
+// Shiro's on the left beside Shiro's name and Aka's on the right beside Aka's,
+// for a row whose middle column holds the score (the court console's pool
+// match list). Each chip is that side's own SidePoints in that side's tint, so
+// no figure reads as the other side's. A team chip stacks IV over PW. `null`
+// where there is nothing to show yet (a scheduled match): the caller keeps its
+// own middle ("vs"). `pointsFor` is sidePointsFor or sidePointsBesideTeamMark,
+// as the row decides where a team's mark goes.
+export function SidePointsChips({ match, isTeam, className = "", pointsFor = sidePointsFor }) {
+  const shiro = pointsFor(match, "shiro", isTeam);
+  const aka = pointsFor(match, "aka", isTeam);
+  if (!shiro || !aka) return null;
+  const chip = (side, points) => (
+    <span className={["pts-split__s", points.kind === "team" ? "pts-split__s--team" : "", sideFillClass(side, "mid")].filter(Boolean).join(" ")}>
+      <SidePoints side={side} points={points} />
+    </span>
+  );
+  return (
+    <span className={[className, "pts-split"].filter(Boolean).join(" ")} data-testid="pts-split">
+      {chip("shiro", shiro)}
+      {chip("aka", aka)}
+    </span>
+  );
+}
+
 // SidePoints: the marks of sidePointsFor, in the cell's own ink. Team: "IV n PW n",
 // the labels kept on every side. Individual: the letters, then the mark;
 // no points is a muted dash the screen reader hears as "no points". The

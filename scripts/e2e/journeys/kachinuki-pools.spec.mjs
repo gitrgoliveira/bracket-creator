@@ -87,7 +87,7 @@ test.describe('kachinuki in pools', () => {
 
   test.afterAll(() => audit.flush());
 
-  // Name the members of every team on the Up next card that has none yet.
+  // Name the members of every team on the Next card that has none yet.
   async function ensureLineups(page, pair) {
     const needing = [pair.shiro, pair.aka].filter((t) => !lineupDone.has(t));
     if (!needing.length) return;
@@ -347,7 +347,7 @@ test.describe('kachinuki in pools', () => {
       return [pair.shiro, pair.aka].sort();
     }, { message: 'the final seats the pool winners', timeout: EXPECT_TIMEOUT_MS }).toEqual(winners);
     const text = (await upNextCard(page).innerText()).replace(/\s+/g, ' ');
-    record({ journey: JOURNEY, step: 'knockout', action: 'Up next after the pools', winners, text,
+    record({ journey: JOURNEY, step: 'knockout', action: 'Next after the pools', winners, text,
       screenshot: await shot(page, 'final-seated') });
   });
 });

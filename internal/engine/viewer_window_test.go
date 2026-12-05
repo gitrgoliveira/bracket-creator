@@ -1,0 +1,437 @@
+package engine
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"testing"
+	"time"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	vwToday     = "05-12-2026"
+	vwTomorrow  = "06-12-2026"
+	vwYesterday = "04-12-2026"
+)
+
+// vwAt reads "DD-MM-YYYY" and "HH:MM" or "HH:MM:SS" as a time in time.Local,
+// the server's zone the window reads now in.
+func vwAt(t *testing.T, date, clock string) time.Time {
+	t.Helper()
+	layout := "02-01-2006 15:04"
+	if len(clock) == len("15:04:05") {
+		layout = "02-01-2006 15:04:05"
+	}
+	at, err := time.ParseInLocation(layout, date+" "+clock, time.Local)
+	require.NoError(t, err)
+	return at
+}
+
+func vwMatch(id, court string, status state.MatchStatus, scheduledAt string) state.MatchResult {
+	return state.MatchResult{ID: id, Court: court, Status: status, ScheduledAt: scheduledAt}
+}
+
+func vwBarred(m state.MatchResult) state.MatchResult {
+	m.IneligibleSides = &state.IneligibleSidesAnnotation{A: "kiken"}
+	return m
+}
+
+func vwComp(id, date, startTime string, matches ...state.MatchResult) ViewerWindowCompetition {
+	return ViewerWindowCompetition{
+		Comp:                &state.Competition{ID: id, Date: date, StartTime: startTime, Status: state.CompStatusPools},
+		PoolMatches:         matches,
+		PoolSlotMinutes:     10,
+		KnockoutSlotMinutes: 10,
+	}
+}
+
+// vwKept lists the ids the window keeps of one competition, sorted.
+func vwKept(w ViewerWindowMatches, compID string) []string {
+	ids := []string{}
+	for id, ok := range w[compID] {
+		if ok {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func TestViewerWindow_ThirtyMinuteEdge(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+		vwMatch("r", "A", state.MatchStatusRunning, "09:50"),
+		vwMatch("w1", "A", state.MatchStatusScheduled, "10:10"),
+		vwMatch("w2", "A", state.MatchStatusScheduled, "10:20"),
+		vwMatch("w3", "A", state.MatchStatusScheduled, "10:25"),
+		vwMatch("m29", "A", state.MatchStatusScheduled, "10:29"),
+		vwMatch("m30", "A", state.MatchStatusScheduled, "10:30"),
+		vwMatch("m31", "A", state.MatchStatusScheduled, "10:31"),
+	)}, now)
+	assert.Equal(t, []string{"m29", "m30", "r", "w1", "w2", "w3"}, vwKept(w, "c1"),
+		"29 and 30 minutes are in, 31 out")
+
+	t.Run("seconds on the clock do not move the edge", func(t *testing.T) {
+		// A court-less match takes no court's count, so only the edge keeps it.
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwMatch("m30", "", state.MatchStatusScheduled, "10:30"),
+			vwMatch("m31", "", state.MatchStatusScheduled, "10:31"),
+		)}, vwAt(t, vwToday, "10:00:59"))
+		assert.Equal(t, []string{"m30"}, vwKept(w, "c1"))
+	})
+
+	t.Run("an overdue waiting match is in", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwMatch("late", "", state.MatchStatusScheduled, "08:00"),
+		)}, now)
+		assert.True(t, w.Keeps("c1", "late"), "a court-less match enters by the edge alone")
+	})
+}
+
+func TestViewerWindow_LateCourtKeepsRunningAndNextThree(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+		vwMatch("b0", "B", state.MatchStatusCompleted, "09:00"),
+		vwMatch("b1", "B", state.MatchStatusRunning, "10:50"),
+		vwMatch("b2", "B", state.MatchStatusScheduled, "11:00"),
+		vwMatch("b3", "B", state.MatchStatusScheduled, "11:10"),
+		vwMatch("b4", "B", state.MatchStatusScheduled, "11:20"),
+		vwMatch("b5", "B", state.MatchStatusScheduled, "11:30"),
+		vwMatch("b6", "B", state.MatchStatusScheduled, "11:40"),
+	)}, now)
+	assert.Equal(t, []string{"b0", "b1", "b2", "b3", "b4"}, vwKept(w, "c1"),
+		"the running match and the next three, whatever their time; b0 is kept for the estimate")
+}
+
+func TestViewerWindow_BarredMatchIsSkipped(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+		vwBarred(vwMatch("w1", "A", state.MatchStatusScheduled, "12:00")),
+		vwMatch("w2", "A", state.MatchStatusScheduled, "12:10"),
+		vwMatch("w3", "A", state.MatchStatusScheduled, "12:20"),
+		vwMatch("w4", "A", state.MatchStatusScheduled, "12:30"),
+		vwMatch("w5", "A", state.MatchStatusScheduled, "12:40"),
+	)}, now)
+	assert.Equal(t, []string{"w2", "w3", "w4"}, vwKept(w, "c1"))
+
+	t.Run("a barred match within the edge is still in", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwBarred(vwMatch("w1", "A", state.MatchStatusScheduled, "10:05")),
+			vwMatch("w2", "A", state.MatchStatusScheduled, "12:10"),
+			vwMatch("w3", "A", state.MatchStatusScheduled, "12:20"),
+			vwMatch("w4", "A", state.MatchStatusScheduled, "12:30"),
+			vwMatch("w5", "A", state.MatchStatusScheduled, "12:40"),
+		)}, now)
+		assert.Equal(t, []string{"w1", "w2", "w3", "w4"}, vwKept(w, "c1"))
+	})
+}
+
+func TestViewerWindow_TwoCompetitionsShareACourt(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	w := ViewerWindow([]ViewerWindowCompetition{
+		vwComp("c1", vwToday, "09:00",
+			vwMatch("a1", "A", state.MatchStatusScheduled, "12:00"),
+			vwMatch("a2", "A", state.MatchStatusScheduled, "12:10"),
+			vwMatch("a3", "A", state.MatchStatusScheduled, "12:20"),
+		),
+		vwComp("c2", vwToday, "08:30",
+			vwMatch("b1", "A", state.MatchStatusScheduled, "12:10"),
+			vwMatch("b2", "A", state.MatchStatusScheduled, "12:15"),
+		),
+	}, now)
+	// Court A's queue: a1 12:00, b1 12:10 (c2 starts earlier), a2 12:10, b2, a3.
+	assert.Equal(t, []string{"a1", "a2"}, vwKept(w, "c1"))
+	assert.Equal(t, []string{"b1"}, vwKept(w, "c2"))
+}
+
+func TestViewerWindow_DayKey(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+
+	t.Run("tomorrow's matches stay out while today holds one", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00",
+				vwMatch("t0", "A", state.MatchStatusCompleted, "09:00"),
+				vwMatch("t1", "A", state.MatchStatusScheduled, "15:00"),
+			),
+			vwComp("tomorrow", vwTomorrow, "09:00",
+				vwMatch("n1", "A", state.MatchStatusScheduled, "09:00"),
+				vwMatch("n2", "A", state.MatchStatusScheduled, "10:10"),
+			),
+		}, now)
+		assert.Equal(t, []string{"t0", "t1"}, vwKept(w, "today"))
+		assert.Empty(t, vwKept(w, "tomorrow"), "the edge reads only today's matches, the count only the window's day")
+	})
+
+	t.Run("when today is done, tomorrow's first matches are in and today's finished ones out", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00",
+				vwMatch("t0", "A", state.MatchStatusCompleted, "09:00"),
+			),
+			vwComp("tomorrow", vwTomorrow, "09:00",
+				vwMatch("n1", "A", state.MatchStatusScheduled, "09:00"),
+				vwMatch("n2", "A", state.MatchStatusScheduled, "09:10"),
+				vwMatch("n3", "A", state.MatchStatusScheduled, "09:20"),
+				vwMatch("n4", "A", state.MatchStatusScheduled, "09:30"),
+			),
+		}, now)
+		assert.Empty(t, vwKept(w, "today"))
+		assert.Equal(t, []string{"n1", "n2", "n3"}, vwKept(w, "tomorrow"))
+	})
+
+	t.Run("a match left waiting on an earlier day does not take today's place", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("yesterday", vwYesterday, "09:00",
+				vwMatch("y0", "A", state.MatchStatusCompleted, "09:00"),
+				vwMatch("y1", "A", state.MatchStatusScheduled, "17:00"),
+			),
+			vwComp("today", vwToday, "09:00",
+				vwMatch("t1", "A", state.MatchStatusScheduled, "15:00"),
+			),
+		}, now)
+		assert.Empty(t, vwKept(w, "yesterday"))
+		assert.Equal(t, []string{"t1"}, vwKept(w, "today"))
+	})
+
+	t.Run("an undated competition is always in the window's day", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("undated", "", "09:00",
+				vwMatch("u0", "A", state.MatchStatusCompleted, "09:00"),
+				vwMatch("u1", "A", state.MatchStatusScheduled, "15:00"),
+			),
+			vwComp("today", vwToday, "09:00",
+				vwMatch("t1", "A", state.MatchStatusScheduled, "15:00"),
+			),
+		}, now)
+		assert.Equal(t, []string{"u0", "u1"}, vwKept(w, "undated"))
+		assert.Equal(t, []string{"t1"}, vwKept(w, "today"))
+	})
+
+	t.Run("a running match is in whatever its day", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", vwMatch("t1", "A", state.MatchStatusScheduled, "15:00")),
+			vwComp("tomorrow", vwTomorrow, "09:00", vwMatch("n1", "B", state.MatchStatusRunning, "09:00")),
+		}, now)
+		assert.Equal(t, []string{"n1"}, vwKept(w, "tomorrow"))
+	})
+}
+
+func TestViewerWindow_UntimedWaitingMatch(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+		vwMatch("u1", "A", state.MatchStatusScheduled, ""),
+		vwMatch("u2", "A", state.MatchStatusScheduled, ""),
+		vwMatch("u3", "A", state.MatchStatusScheduled, ""),
+		vwMatch("t1", "A", state.MatchStatusScheduled, "12:00"),
+	)}, now)
+	assert.Equal(t, []string{"t1", "u1", "u2"}, vwKept(w, "c1"),
+		"an untimed match counts in its queue place, after the timed ones")
+
+	t.Run("never by the edge", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwMatch("t1", "A", state.MatchStatusScheduled, "12:00"),
+			vwMatch("t2", "A", state.MatchStatusScheduled, "12:10"),
+			vwMatch("t3", "A", state.MatchStatusScheduled, "12:20"),
+			vwMatch("u1", "A", state.MatchStatusScheduled, ""),
+			vwMatch("u2", "", state.MatchStatusScheduled, ""),
+		)}, now)
+		assert.Equal(t, []string{"t1", "t2", "t3"}, vwKept(w, "c1"))
+	})
+}
+
+func TestViewerWindow_HiddenDraw(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	hidden := vwComp("hidden", vwToday, "08:00",
+		vwMatch("h1", "A", state.MatchStatusScheduled, "10:05"),
+		vwMatch("h2", "A", state.MatchStatusScheduled, "10:10"),
+	)
+	hidden.Hidden = true
+	w := ViewerWindow([]ViewerWindowCompetition{
+		hidden,
+		vwComp("c1", vwToday, "09:00",
+			vwMatch("a1", "A", state.MatchStatusScheduled, "12:00"),
+			vwMatch("a2", "A", state.MatchStatusScheduled, "12:10"),
+			vwMatch("a3", "A", state.MatchStatusScheduled, "12:20"),
+			vwMatch("a4", "A", state.MatchStatusScheduled, "12:30"),
+		),
+	}, now)
+	assert.Empty(t, vwKept(w, "hidden"))
+	assert.Equal(t, []string{"a1", "a2", "a3"}, vwKept(w, "c1"), "a hidden draw takes no place in the count")
+
+	t.Run("a hidden draw does not set the day", func(t *testing.T) {
+		hidden := vwComp("hidden", vwToday, "08:00", vwMatch("h1", "A", state.MatchStatusScheduled, "15:00"))
+		hidden.Hidden = true
+		w := ViewerWindow([]ViewerWindowCompetition{
+			hidden,
+			vwComp("tomorrow", vwTomorrow, "09:00", vwMatch("n1", "A", state.MatchStatusScheduled, "09:00")),
+		}, now)
+		assert.Equal(t, []string{"n1"}, vwKept(w, "tomorrow"))
+	})
+
+	t.Run("a competition in setup holds nothing", func(t *testing.T) {
+		setup := vwComp("setup", vwToday, "09:00", vwMatch("s1", "A", state.MatchStatusScheduled, "10:05"))
+		setup.Comp.Status = state.CompStatusSetup
+		w := ViewerWindow([]ViewerWindowCompetition{setup}, now)
+		assert.Empty(t, w)
+	})
+}
+
+// vwKnockout is an eight-competitor knockout with a bronze: quarterfinals
+// q0-q3, semifinals s0 (fed by q0, q1) and s1 (q2, q3), the final f.
+func vwKnockout(q, s [4]state.MatchStatus, final state.MatchStatus) ViewerWindowCompetition {
+	bm := func(id, court string, status state.MatchStatus, at string, feeders ...string) state.BracketMatch {
+		return state.BracketMatch{ID: id, Court: court, Status: status, ScheduledAt: at, Feeders: feeders}
+	}
+	c := vwComp("ko", vwToday, "09:00")
+	c.Comp.Status = state.CompStatusKnockout
+	c.Bracket = &state.Bracket{
+		Rounds: [][]state.BracketMatch{
+			{
+				bm("q0", "A", q[0], "09:00", "", ""),
+				bm("q1", "A", q[1], "09:10", "", ""),
+				bm("q2", "A", q[2], "09:20", "", ""),
+				bm("q3", "A", q[3], "09:30", "", ""),
+			},
+			{
+				bm("s0", "B", s[0], "14:00", "q0", "q1"),
+				bm("s1", "B", s[1], "14:10", "q2", "q3"),
+			},
+			{bm("f", "B", final, "15:00", "s0", "s1")},
+		},
+		ThirdPlaceMatch: &state.BracketMatch{ID: "bronze", Court: "B", Status: state.MatchStatusScheduled, ScheduledAt: "14:50"},
+	}
+	return c
+}
+
+func TestViewerWindow_BracketFeeders(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	// Court B's own count is spent on three earlier pool matches, so a
+	// bracket match there is in only as a fed match.
+	fillB := vwComp("pools", vwToday, "08:00",
+		vwMatch("p1", "B", state.MatchStatusScheduled, "11:00"),
+		vwMatch("p2", "B", state.MatchStatusScheduled, "11:10"),
+		vwMatch("p3", "B", state.MatchStatusScheduled, "11:20"),
+	)
+	done, sched, run := state.MatchStatusCompleted, state.MatchStatusScheduled, state.MatchStatusRunning
+
+	t.Run("the next round of a kept match, and only it", func(t *testing.T) {
+		ko := vwKnockout([4]state.MatchStatus{run, sched, done, done}, [4]state.MatchStatus{sched, sched}, sched)
+		w := ViewerWindow([]ViewerWindowCompetition{fillB, ko}, now)
+		// q0 running and q1 waiting are kept and feed s0; s1's feeders are
+		// finished (q2 and q3 are kept only for the estimate, unstamped), and
+		// the final and the bronze are further down the tree.
+		assert.Equal(t, []string{"q0", "q1", "q2", "q3", "s0"}, vwKept(w, "ko"))
+	})
+
+	t.Run("a kept semifinal feeds the final and the bronze", func(t *testing.T) {
+		ko := vwKnockout([4]state.MatchStatus{done, done, done, done}, [4]state.MatchStatus{run, sched}, sched)
+		w := ViewerWindow([]ViewerWindowCompetition{fillB, ko}, now)
+		// s1 waits behind court B's three pool matches; the quarterfinals are
+		// kept only for the estimate.
+		assert.Equal(t, []string{"bronze", "f", "q0", "q1", "q2", "q3", "s0"}, vwKept(w, "ko"))
+	})
+
+	t.Run("a hidden bracket match is never fed", func(t *testing.T) {
+		ko := vwKnockout([4]state.MatchStatus{run, sched, done, done}, [4]state.MatchStatus{sched, sched}, sched)
+		ko.Bracket.Rounds[1][0].Hidden = true
+		w := ViewerWindow([]ViewerWindowCompetition{fillB, ko}, now)
+		assert.False(t, w.Keeps("ko", "s0"))
+	})
+}
+
+func TestViewerWindow_EmptyAndKeepsOnNil(t *testing.T) {
+	assert.Empty(t, ViewerWindow(nil, time.Now()))
+	var w ViewerWindowMatches
+	assert.False(t, w.Keeps("c", "m"))
+}
+
+func TestNewViewerWindowCompetition_SlotsFromSlotMinutes(t *testing.T) {
+	comp := &state.Competition{ID: "c1", PoolMatchDurationSeconds: 120, KnockoutMatchDurationSeconds: 300}
+	c := NewViewerWindowCompetition(comp, nil, nil, nil, true)
+	pool, knockout := SlotMinutes(comp, nil)
+	assert.Equal(t, pool, c.PoolSlotMinutes)
+	assert.Equal(t, knockout, c.KnockoutSlotMinutes)
+	assert.Positive(t, c.PoolSlotMinutes)
+	assert.True(t, c.Hidden)
+	assert.Same(t, comp, c.Comp)
+}
+
+// paceFinishedCases is testdata/pace_finished_cases.json, which the JS test
+// pace_finished_cases.test.jsx reads too.
+type paceFinishedCases struct {
+	Date  string `json:"date"`
+	Court string `json:"court"`
+	Cases []struct {
+		Name         string `json:"name"`
+		Now          string `json:"now"`
+		Competitions []struct {
+			ID          string `json:"id"`
+			StartTime   string `json:"startTime"`
+			SlotMinutes int    `json:"slotMinutes"`
+		} `json:"competitions"`
+		Matches []struct {
+			ID            string            `json:"id"`
+			CompetitionID string            `json:"competitionId"`
+			Status        state.MatchStatus `json:"status"`
+			ScheduledAt   string            `json:"scheduledAt"`
+			FinishedAt    *string           `json:"finishedAt"`
+		} `json:"matches"`
+		Kept []string `json:"kept"`
+	} `json:"cases"`
+}
+
+func TestViewerWindow_PaceFinishedCases(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "pace_finished_cases.json"))
+	require.NoError(t, err)
+	var table paceFinishedCases
+	require.NoError(t, json.Unmarshal(raw, &table))
+	require.NotEmpty(t, table.Cases)
+
+	for _, tc := range table.Cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			comps := make([]ViewerWindowCompetition, 0, len(tc.Competitions))
+			index := map[string]int{}
+			for _, c := range tc.Competitions {
+				index[c.ID] = len(comps)
+				comps = append(comps, ViewerWindowCompetition{
+					Comp:                &state.Competition{ID: c.ID, Date: table.Date, StartTime: c.StartTime, Status: state.CompStatusPools},
+					PoolSlotMinutes:     c.SlotMinutes,
+					KnockoutSlotMinutes: c.SlotMinutes,
+				})
+			}
+			finished := map[string]bool{}
+			for _, m := range tc.Matches {
+				i, ok := index[m.CompetitionID]
+				require.True(t, ok, "match %s names an unknown competition", m.ID)
+				mr := vwMatch(m.ID, table.Court, m.Status, m.ScheduledAt)
+				if m.FinishedAt != nil {
+					mr.ModifiedAt = vwAt(t, table.Date, *m.FinishedAt).UnixMilli()
+				}
+				if m.Status != state.MatchStatusRunning && m.Status != state.MatchStatusScheduled {
+					finished[m.CompetitionID+"/"+m.ID] = true
+				}
+				comps[i].PoolMatches = append(comps[i].PoolMatches, mr)
+			}
+
+			w := ViewerWindow(comps, vwAt(t, table.Date, tc.Now))
+			got := []string{}
+			for key := range finished {
+				for compID, ids := range w {
+					for id := range ids {
+						if compID+"/"+id == key {
+							got = append(got, id)
+						}
+					}
+				}
+			}
+			sort.Strings(got)
+			want := append([]string{}, tc.Kept...)
+			sort.Strings(want)
+			assert.Equal(t, want, got)
+		})
+	}
+}

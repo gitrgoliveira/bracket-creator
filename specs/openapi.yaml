@@ -65,10 +65,10 @@ info:
     the same build. A tab running another build's bundle reloads, or tells the
     operator to; the server refuses nothing for its version.
 
-    **The event seq header.** The four reads a page fetches again after an
+    **The event seq header.** The five reads a page fetches again after an
     event (GET /api/viewer/tournament, /api/viewer/competitions,
-    /api/viewer/competitions/{id} and /api/viewer/court/{court}/matches)
-    carry `X-Event-Seq`, the newest event the answer already holds, so a page
+    /api/viewer/competitions/{id}, /api/viewer/court/{court}/matches and
+    /api/viewer/window) carry `X-Event-Seq`, the newest event the answer already holds, so a page
     skips a refetch for an event at or below it.
 
     **Compressed answers.** A JSON answer under /api/ of 1,024 bytes or more is
@@ -9005,6 +9005,105 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           description: No active tournament loaded.
+
+  /api/viewer/window:
+    get:
+      tags: [viewer]
+      summary: The public home's slim read, cut to what is on each court now and next
+      description: >
+        Returns every competition in the per-competition shape of GET
+        /api/viewer/court/{court}/matches (config, poolMatches, bracket and,
+        for a team competition, teamMembers, judged and masked for the caller
+        alike), with its matches cut to the window. The window keeps every
+        running match; every waiting match of a competition dated today whose
+        planned time is at most 30 minutes from the server's clock, overdue
+        ones included; per court of the window's day the next three waiting
+        matches in court order that no withdrawal bars; the next-round
+        bracket match a kept match feeds, with its "Winner of ..." sides; and
+        per court the finished matches the home's estimated start times read.
+        The window's day is the earliest date, today or later, that still
+        holds a running or waiting match. A draft whose draw the caller may
+        not see contributes no match. Each competition's `config.players` is
+        cut to the competitors its kept matches name; `playerCount` is the
+        whole roster's size and `matchCounts` counts the competition's
+        matches with both sides known, `done` of them completed, so its card
+        reads as it does over the full list. Every kept match keeps its
+        court-wide `queuePosition`, and a bracket keeps every round (empty
+        where nothing of it is kept), so round names read as on the full
+        bracket. Public, no auth.
+      parameters:
+        - $ref: '#/components/parameters/OptionalTournamentPassword'
+        - $ref: '#/components/parameters/RevealKey'
+      responses:
+        '401':
+          $ref: '#/components/responses/InvalidPassword'
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            X-Event-Seq:
+              $ref: '#/components/headers/EventSeq'
+          description: Every competition, its matches cut to the window.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [competitions]
+                properties:
+                  competitions:
+                    type: array
+                    items:
+                      type: object
+                      required: [config, poolMatches, bracket, matchCounts, playerCount]
+                      properties:
+                        config:
+                          $ref: '#/components/schemas/Competition'
+                        namesHidden:
+                          type: boolean
+                          description: >
+                            `true` when this competition's entry is masked for
+                            the caller (it hides its names). Absent otherwise.
+                        revealedCompetitors:
+                          type: array
+                          items:
+                            type: string
+                          description: >
+                            On a masked entry, the ids of the participants the
+                            caller's own per-person reveal links reveal (a team's
+                            id for a team's link), sorted. Absent when none.
+                        poolMatches:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/MatchResult'
+                        bracket:
+                          anyOf:
+                            - $ref: '#/components/schemas/Bracket'
+                            - type: "null"
+                        teamMembers:
+                          type: object
+                          description: >
+                            A team competition's members by team id, as GET
+                            /api/viewer/competitions carries them. Absent for an
+                            individual competition.
+                          additionalProperties:
+                            type: array
+                            items:
+                              $ref: '#/components/schemas/TeamMember'
+                        matchCounts:
+                          type: object
+                          required: [done, total]
+                          properties:
+                            done:
+                              type: integer
+                              description: Matches with both sides known that are completed.
+                            total:
+                              type: integer
+                              description: Matches with both sides known, over the whole competition.
+                        playerCount:
+                          type: integer
+                          description: The size of the whole roster, before the cut.
+        '500':
+          $ref: '#/components/responses/InternalError'
 
 components:
 

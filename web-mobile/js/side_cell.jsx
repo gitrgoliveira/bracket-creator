@@ -126,7 +126,7 @@ export function SideCell({ side, className = "", density = "", fill = true, poin
 //                                    decision's winner ("○○"), an engi side's
 //                                    flag count; text "" means no points
 // `mark` is the side's RESULT mark (Kiken, Fus., Ht) from sideMarks placed by
-// the winner, "" for none. `side` is "shiro" (sideB) or "aka" (sideA).
+// the winner, "" for none; a tied individual match marks BOTH sides "X". `side` is "shiro" (sideB) or "aka" (sideA).
 // `isTeam` is the caller's own team signal where it has a better one than the
 // match's teamResult or bouts.
 export function sidePointsFor(match, side, isTeam) {
@@ -134,7 +134,13 @@ export function sidePointsFor(match, side, isTeam) {
   const team = isTeam === undefined
     ? !!match.teamResult || (Array.isArray(match.subResults) && match.subResults.length > 0)
     : isTeam;
-  const mark = matchSideMarks(match)[side] || "";
+  // A tied individual match (hikiwake, by decision or a quick score's score.type)
+  // has no winner to carry a mark, and a split row has no middle to carry the X,
+  // so each side's cell carries it (operator answer, bc-slim): a tie with no
+  // points no longer reads as a match nobody scored. A team row gets none, as
+  // its encounter is an aggregate, not a fight.
+  const tie = !team && match.status === "completed" && (match.decision === "hikiwake" || match.score?.type === "hikiwake");
+  const mark = tie ? "X" : (matchSideMarks(match)[side] || "");
   if (team) {
     const f = teamSideFigures(match)[side];
     return { kind: "team", iv: f.iv, pw: f.pw, mark };

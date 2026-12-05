@@ -61,6 +61,16 @@ describe('a side cell carries its own score', () => {
     expect(screen.getByTestId('side-pts-shiro').className).toContain('side-pts--none');
   });
 
+  it('shows a tied individual match as an X on each side, so it never reads as unscored', () => {
+    const m = { status: 'completed', sideA: AKA, sideB: SHIRO, winner: null, decision: 'hikiwake', ipponsA: [], ipponsB: [] };
+    render(<Row match={m} />);
+    for (const side of ['shiro', 'aka']) {
+      const cell = screen.getByTestId(`side-pts-${side}`);
+      expect(cell.className).toContain('side-pts--none');
+      expect(cell.querySelector('.side-pts__k').textContent).toBe('X');
+    }
+  });
+
   it('keeps the score after the name, inside the tinted cell, with the cell side label first', () => {
     const m = { status: 'completed', sideA: AKA, sideB: SHIRO, winner: SHIRO, decision: 'fought', ipponsB: ['M'], ipponsA: [] };
     const { container } = render(<Row match={m} />);

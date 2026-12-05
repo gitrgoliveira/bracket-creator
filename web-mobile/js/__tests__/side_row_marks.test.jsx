@@ -97,6 +97,18 @@ describe('sidePointsFor, individual', () => {
     const m = indiv({ decision: 'fusenpai', winner: AKA, encho: { periodCount: 1 } });
     expect(sidePointsFor(m, 'aka').text).toBe('○');
   });
+  it('marks both sides X when the match is tied, with or without points', () => {
+    const noPoints = indiv({ decision: 'hikiwake' });
+    expect(sidePointsFor(noPoints, 'shiro')).toEqual({ kind: 'letters', text: '', mark: 'X' });
+    expect(sidePointsFor(noPoints, 'aka')).toEqual({ kind: 'letters', text: '', mark: 'X' });
+    const level = indiv({ decision: 'fought', score: { type: 'hikiwake' }, ipponsB: ['M'], ipponsA: ['K'] });
+    expect(sidePointsFor(level, 'shiro')).toEqual({ kind: 'letters', text: 'M', mark: 'X' });
+    expect(sidePointsFor(level, 'aka')).toEqual({ kind: 'letters', text: 'K', mark: 'X' });
+  });
+  it('marks no X on a match that is not a tie', () => {
+    expect(sidePointsFor(indiv({ status: 'running', ipponsB: ['M'] }), 'shiro').mark).toBe('');
+    expect(sidePointsFor(indiv({ decision: 'fought', winner: AKA, ipponsA: ['M'] }), 'aka').mark).toBe('');
+  });
   it('shows an engi side its flag count', () => {
     const m = indiv({ flagsA: 1, flagsB: 2, winner: SHIRO });
     expect(sidePointsFor(m, 'shiro').text).toBe('2');
@@ -117,6 +129,11 @@ describe('sidePointsFor, team', () => {
   });
   it('lets the caller override the team signal', () => {
     expect(sidePointsFor(team(), 'shiro', false).kind).toBe('letters');
+  });
+  it('gives a tied team match no X', () => {
+    const m = team({ decision: 'hikiwake', winner: null, teamResult: { shiroIV: 1, akaIV: 1, shiroPW: 2, akaPW: 2 } });
+    expect(sidePointsFor(m, 'shiro').mark).toBe('');
+    expect(sidePointsFor(m, 'aka').mark).toBe('');
   });
   it('carries a decision mark on the side it names', () => {
     const m = team({ decision: 'fusensho', winner: { id: 't-aka', name: 'Aka Team' } });

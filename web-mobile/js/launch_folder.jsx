@@ -87,7 +87,7 @@ export function storedAdminPassword() {
 }
 
 const PASSWORD_CODES = new Set(['password_required', 'wrong_password']);
-const FOLDER_CODES = new Set(['folder_missing', 'folder_check_failed', 'folder_path_not_full']);
+const FOLDER_CODES = new Set(['folder_missing', 'folder_exists', 'folder_check_failed', 'folder_path_not_full']);
 
 const BROWSE_HINT = 'Browse opens this computer’s own folder window. You can also paste the full path.';
 const BROWSING_HINT = 'The folder window is open on this computer. If you cannot see it, look behind the browser window.';

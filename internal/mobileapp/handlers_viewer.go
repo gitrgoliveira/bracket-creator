@@ -972,8 +972,18 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			// a hash that never reads the password.
 			publicT := *t
 			publicT.Password = ""
+			versioned := withTournamentVersion(&publicT)
+			// An unclaimed "New Tournament" placeholder names no id here, as
+			// auth-config and the X-Tournament-Id guard name none for it
+			// (tournament_id.go): the page that learned its derived id would
+			// read the id minted for the tournament created over it as another
+			// tournament and reload, dropping its sign-in. The version was
+			// taken first, from the stored settings.
+			if tournamentUnclaimed(names.verifier, t) {
+				publicT.ID = ""
+			}
 			setEventSeq(c, seq)
-			c.JSON(http.StatusOK, withTournamentVersion(&publicT))
+			c.JSON(http.StatusOK, versioned)
 		} else {
 			// No tournament configured yet is a normal bootstrap state, not an
 			// error: return 200 with a null body so the SPA opens the create-

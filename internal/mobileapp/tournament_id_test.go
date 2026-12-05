@@ -179,6 +179,27 @@ func TestAuthConfig_NamesNoIDForTheUnclaimedPlaceholder(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `"tournamentId":"`+minted+`"`)
 }
 
+// The public tournament read names no id for the stored unclaimed placeholder
+// either, so the page learns the id of the tournament created over it first,
+// and a stored tournament still names its own.
+func TestViewerTournament_NamesNoIDForTheUnclaimedPlaceholder(t *testing.T) {
+	store, err := state.NewStore(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.SaveTournament(&state.Tournament{ID: openTournamentTestID, Name: "New Tournament"}))
+	r, _ := newBackupRouter(t, store)
+	w := tournamentIDRequest(r, http.MethodGet, "/api/viewer/tournament", "", "", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Empty(t, decodeMap(t, w)["id"], "the placeholder's derived id is not told")
+
+	body := map[string]any{"name": "Fresh Taikai", "date": "10-05-2026", "venue": "Hall", "courts": []string{"A"}, "password": backupTestPassword}
+	w = tournamentIDRequest(r, http.MethodPost, "/api/tournament", "", "", body)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	minted := storedTournamentID(t, store)
+	w = tournamentIDRequest(r, http.MethodGet, "/api/viewer/tournament", "", "", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, minted, decodeMap(t, w)["id"])
+}
+
 // The first POST mints the id; a re-POST over the stored tournament keeps it,
 // whatever either body sends.
 func TestTournamentPost_MintsTheIDAndARePostKeepsIt(t *testing.T) {

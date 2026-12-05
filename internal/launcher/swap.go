@@ -114,13 +114,22 @@ func checkSwitchPassword(inst Instance, password string) error {
 	return nil
 }
 
-// prepareFolder makes the folder at path when create is set, and otherwise
-// requires one to be there. madeRoot is the topmost folder this call made (the
+// prepareFolder makes the folder at path when create is set (refusing one that
+// already holds something), and otherwise requires one to be there. madeRoot is the topmost folder this call made (the
 // folder itself, or the first missing parent above it), "" when it made none,
 // so a failed open can take away everything the call made.
 func prepareFolder(path string, create bool) (madeRoot string, err error) {
 	if create {
 		madeRoot = topmostMissing(path)
+		if madeRoot == "" {
+			// The path is taken. An empty folder is fine (the operator made
+			// it in the file manager), but one with anything in it is last
+			// year's tournament or an unrelated folder, which a new
+			// tournament must not open or fill.
+			if entries, rerr := os.ReadDir(path); rerr == nil && len(entries) > 0 {
+				return "", &launcherError{status: http.StatusConflict, code: "folder_exists", sentence: "There is already a folder with things in it here. To open the tournament in it, choose Another folder. For a new tournament, give it a name that is not used yet.", folder: path}
+			}
+		}
 		if err = os.MkdirAll(path, newFolderPerm); err != nil {
 			return "", &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "The folder could not be made: " + err.Error(), folder: path}
 		}

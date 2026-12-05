@@ -15,6 +15,9 @@ import (
 // themselves, from the manifest in rsrc_windows_*.syso (winres/app.manifest);
 // on older Windows the program finds it is alone in a window Windows made for
 // it, starts a copy of itself with no console and ends, so the window closes.
+// The choice looks only at the console, never at the command: any start that
+// gets a console window of its own is detached, as the manifest does on 24H2,
+// so a Win+R or shortcut run of mobile-app or of a CLI command is too.
 // It also holds the mutex the installer looks for. Elsewhere it does nothing.
 func PrepareConsole() {
 	prepareConsoleOn(systemConsole())
@@ -37,7 +40,10 @@ type consoleState struct {
 // shouldRestartDetached is the one choice: restart with no console only when
 // Windows made a console window for this program alone (a double-click, the
 // Start menu, a shortcut, the installer's last page, on Windows before 24H2),
-// and never in the copy such a restart started.
+// and never in the copy such a restart started. It does not look at which
+// command runs, because the manifest that does the same on 24H2 cannot: a
+// server started this way has no window and no Ctrl+C, so a start that must
+// keep its window is typed into a command window.
 func shouldRestartDetached(s consoleState) bool {
 	return !s.Restarted && s.Procs == 1 && s.HasWindow
 }

@@ -405,6 +405,35 @@ func TestOpenMakesOrFindsTheFolderAndServesIt(t *testing.T) {
 	}
 }
 
+func TestOpenCreateRefusesAFolderThatHoldsSomething(t *testing.T) {
+	f := newServerFixture(t, nil)
+	held := filepath.Join(t.TempDir(), "Last Year")
+	if err := os.MkdirAll(held, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	note := filepath.Join(held, "notes.txt")
+	if err := os.WriteFile(note, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expectRefusal(t, f.openPath(t, held, true, ""), http.StatusConflict, "folder_exists")
+	if f.opener.count() != 0 {
+		t.Fatal("a folder with things in it was opened as a new tournament")
+	}
+	if _, err := os.Stat(note); err != nil {
+		t.Fatalf("the refused folder was changed: %v", err)
+	}
+
+	// An empty folder the organiser made in the file manager is accepted, and
+	// is theirs to keep if the checks fail.
+	empty := filepath.Join(t.TempDir(), "Empty")
+	if err := os.MkdirAll(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if rec := f.openPath(t, empty, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("an empty folder: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestOpenTakesAPathAsTheOrganiserPastesIt(t *testing.T) {
 	f := newServerFixture(t, nil)
 	folder := filepath.Join(f.home, "Tournaments", "Autumn")

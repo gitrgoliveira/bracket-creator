@@ -164,6 +164,19 @@ describe('another folder', () => {
         expect(onOpened).not.toHaveBeenCalled();
         expect(primary()).toBeEnabled();
     });
+
+    it('says a folder that already holds something is refused, with its path', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('There is already a folder with things in it here.', { code: 'folder_exists', status: 409, folder: '/Users/me/Documents' });
+        });
+        const { onOpened } = await mount(STATE, { open });
+        fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
+        fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: '/Users/me/Documents' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(screen.getByRole('alert')).toHaveTextContent('/Users/me/Documents: There is already a folder with things in it here.');
+        expect(onOpened).not.toHaveBeenCalled();
+    });
 });
 
 describe('opening', () => {

@@ -111,6 +111,8 @@ Start the program each of these four ways, and for each one watch the screen and
 | Command Prompt | The program shares the prompt's window. Note whether the prompt waited while the program ran, as a typed command does. |
 | PowerShell | The same as Command Prompt. |
 
+The program decides by the console it finds, never by the command it was given. On a Windows before 24H2 it restarts with no console, and on 24H2 and later the manifest has the same effect, for any start that gets a console window of its own. A Windows+R or shortcut run of `mobile-app` or of another command is detached too, with no window and no Ctrl+C, so note that if you try one. A run typed into a command window keeps its window.
+
 Do the double-click and Start menu tries twice more with the default terminal changed. Open **Settings**, **System**, **For developers**, **Terminal**, and choose **Windows Console Host**, then **Windows Terminal**. On a Windows without that setting, open Windows Terminal and use **Settings**, **Startup**, **Default terminal application**. Put the setting back when you are done. Press Windows+R and type `winver` to record the Windows version, because Windows 11 24H2 and later treats a program's console settings differently from older versions.
 
 There is no Windows 10 for Arm for the public, so the virtual machine cannot run it. Try a Windows 10 PC for that check, if you have one.

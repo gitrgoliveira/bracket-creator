@@ -1237,6 +1237,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LauncherRefusal'
+        '409':
+          description: |
+            `folder_exists`: `create` was set, but a folder with something in
+            it is already at the path. Nothing was changed; the page tells
+            the person to open it as an existing folder or name another.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
         '422':
           description: |
             `folder_check_failed`: the folder could not be made, is a file,
@@ -10329,6 +10338,7 @@ components:
             - browse_busy
             - folder_path_not_full
             - folder_missing
+            - folder_exists
             - folder_check_failed
             - password_required
             - wrong_password

@@ -61,7 +61,7 @@ jobs:
       - name: Run Gosec Security Scanner
         uses: securego/gosec@master
         with:
-          args: "-no-fail -exclude-rules=internal/pdf/soffice\\.go:G204;internal/launcher/desktop/commands\\.go:G204;internal/launcher/suggest\\.go:G703;cmd/folder_lock\\.go:G703 -fmt sarif -out results.sarif ./..."
+          args: "-no-fail -exclude-rules=internal/pdf/soffice\\.go:G204;internal/launcher/desktop/commands\\.go:G204;cmd/console_windows\\.go:G103,G204,G702;internal/launcher/suggest\\.go:G703;cmd/folder_lock\\.go:G703 -fmt sarif -out results.sarif ./..."
 
       - name: Upload SARIF file
         uses: github/codeql-action/upload-sarif@v4
@@ -459,6 +459,20 @@ jobs:
           grep -q 'packaging/linux/bracket-creator.desktop' .goreleaser.yaml
           grep -q 'logo/icons/app-256.png' .goreleaser.yaml
           test -s logo/icons/app-256.png
+
+  # The macOS packaging script runs only on a Mac, at release time, so a
+  # mistake in it would otherwise first show there. shellcheck is on the
+  # runner image; the script is linted here, though it is not run.
+  shellcheck-packaging:
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Source
+        uses: actions/checkout@v7
+
+      - name: Lint the macOS packaging script
+        run: shellcheck packaging/macos/build-dmg.sh
 
   # Cross-compiles.
   #

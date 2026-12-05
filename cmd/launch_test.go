@@ -103,7 +103,10 @@ func TestRoot_MousetrapIsOff(t *testing.T) {
 	assert.Empty(t, cobra.MousetrapHelpText)
 }
 
-func TestPrepareConsole_DoesNothingYet(t *testing.T) {
+// TestPrepareConsole_ReturnsInATestRun pins that a run with no console of its
+// own (a test) is neither restarted nor ended; the restart's choices are
+// pinned by the prepareConsoleOn tests in console_test.go.
+func TestPrepareConsole_ReturnsInATestRun(t *testing.T) {
 	assert.NotPanics(t, PrepareConsole)
 }
 

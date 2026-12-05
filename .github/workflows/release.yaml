@@ -149,7 +149,10 @@ jobs:
       # resource staging, the frontend/build target, embedded-asset test block) with
       # a generated binary formula. The resource sha256 pins further down the
       # file only change when the vendor URLs in the Makefile change; this job
-      # never touches them.
+      # never touches them. It does check that the formula builds the front
+      # end with `make frontend/build`: a formula that still compiles each
+      # file itself would embed a page that asks for bundles it never built,
+      # so the job stops before bumping it.
       - name: Push url/sha256 bump to gitrgoliveira/homebrew-tap
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -171,6 +174,10 @@ jobs:
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
           cd tap
           FORMULA=Formula/bracket-creator.rb
+          if ! grep -Fq "frontend/build" "$FORMULA"; then
+            echo "::error::${FORMULA} does not build the front end with 'make frontend/build' (it still compiles each .jsx file itself), so a build of ${TAG} would have no bundles and show a blank page. Change its install step to run 'make frontend/build ESBUILD=<esbuild formula binary>', then rerun this job."
+            exit 1
+          fi
           # Anchor both edits to their exact lines and verify each landed
           # before pushing, so a formula-format drift aborts the job instead
           # of shipping a half-edited formula.

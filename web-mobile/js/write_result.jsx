@@ -769,15 +769,26 @@ export function isCourtResultWrite(d) {
 // device stays visible after the editor that held it has closed (the court
 // console moves on to the next match by itself). `status` is the sync status
 // (subscribeSyncStatus), `counts` this tab's queue (subscribeUnsentWrites).
-// null when nothing is held, and for auth-required, whose "Sign in to save"
-// button already says it.
+// The open tournament's own writes are said by the sync status; null when
+// none are held, and for auth-required, whose "Sign in to save" button
+// already says them. The writes held for other tournaments and those saved
+// before the update (`counts.others`, bc-dclk FR15) wait whatever the status,
+// so they are said apart ("· 2 more not sent", or alone "2 results not sent"),
+// and the indicator stays to open the held-writes panel on them.
 export function heldWritesText(status, counts) {
-    const { total = 0, terminal = 0 } = counts || {};
-    if (!(total > 0) || status === 'auth-required') return null;
-    const { n, noun } = queuedWritesNoun(terminal, total, { finished: false });
-    if (status === 'offline') return `Offline: ${n} ${noun} not sent`;
-    if (status === 'server-error') return `Not saving: ${n} ${noun}`;
-    return `Sending ${n} ${noun}…`;
+    const { total = 0, terminal = 0, others } = counts || {};
+    let own = null;
+    if (total > 0 && status !== 'auth-required') {
+        const { n, noun } = queuedWritesNoun(terminal, total, { finished: false });
+        if (status === 'offline') own = `Offline: ${n} ${noun} not sent`;
+        else if (status === 'server-error') own = `Not saving: ${n} ${noun}`;
+        else own = `Sending ${n} ${noun}…`;
+    }
+    const otherTotal = others && Number(others.total) > 0 ? Number(others.total) : 0;
+    if (otherTotal === 0) return own;
+    if (own) return `${own} · ${otherTotal} more not sent`;
+    const { n, noun } = queuedWritesNoun(others.terminal, otherTotal, { finished: false });
+    return `${n} ${noun} not sent`;
 }
 
 

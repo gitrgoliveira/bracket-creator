@@ -12,6 +12,7 @@ import { useUnsavedInput } from './app_version.jsx';
 import { isNoConnection, REGISTRATION_NOT_CONFIRMED } from './write_result.jsx';
 import { engiShape, engiEntryProblem, engiNameFieldLabel } from './engi_entry.jsx';
 import { TEAMS_ENTERED_BY_ORGANIZER } from './competition_shape.jsx';
+import { requestHeaders, apiFetch } from './api_client_requests.jsx';
 
 const { useState, useEffect, useRef } = React;
 
@@ -73,7 +74,7 @@ function RegistrationForm({ compId, onBack }) {
       return;
     }
     const ac = new AbortController();
-    fetch(`/api/register/competitions/${encodeURIComponent(compId)}`, { signal: ac.signal })
+    apiFetch(`/api/register/competitions/${encodeURIComponent(compId)}`, { headers: requestHeaders(), signal: ac.signal })
       .then(async (res) => {
         if (ac.signal.aborted) return;
         if (res.status === 404) {
@@ -128,9 +129,9 @@ function RegistrationForm({ compId, onBack }) {
         body.displayName = displayName.trim();
       }
 
-      const res = await fetch(`/api/register/competitions/${encodeURIComponent(compId)}`, {
+      const res = await apiFetch(`/api/register/competitions/${encodeURIComponent(compId)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: requestHeaders({ json: true }),
         body: JSON.stringify(body),
       });
       if (!mountedRef.current) return;

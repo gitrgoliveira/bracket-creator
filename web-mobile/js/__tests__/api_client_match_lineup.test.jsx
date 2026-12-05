@@ -9,6 +9,17 @@ import { API } from '../api_client.jsx';
 import { FETCH_TIMEOUT_MS } from '../write_result.jsx';
 import { lineupReadFailure, LINEUP_READ_NO_ANSWER } from '../lineup_resolver.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 // Minimal fetch stub that records the most recent call.
 function mockFetch(status, body) {
   return vi.fn(() =>
@@ -243,7 +254,7 @@ describe('API.putMatchLineup: memberIds (bc-pnum gap closure)', () => {
   let originalFetch;
   beforeEach(() => {
     originalFetch = global.fetch;
-    localStorage.removeItem('bc_write_queue_v2');
+    localStorage.removeItem(`bc_write_queue_v2:${TOURNAMENT_ID}`);
   });
   afterEach(async () => {
     global.fetch = originalFetch;
@@ -273,7 +284,7 @@ describe('API.putMatchLineup: memberIds (bc-pnum gap closure)', () => {
     global.fetch = vi.fn(() => Promise.reject(new TypeError('network error')));
     const result = await API.putMatchLineup('c1', 't-queue', 'm-queue', { senpo: 'Bob' }, 'pw', { senpo: 'mem-9' });
     expect(result.pending).toBe(true);
-    const raw = localStorage.getItem('bc_write_queue_v2');
+    const raw = localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`);
     expect(raw).not.toBeNull();
     const entries = JSON.parse(raw);
     const found = entries.find(([key]) => key.includes('m-queue'));
@@ -333,7 +344,7 @@ describe('API.queuedLineupSave', () => {
   let originalFetch;
   beforeEach(() => {
     originalFetch = global.fetch;
-    localStorage.removeItem('bc_write_queue_v2');
+    localStorage.removeItem(`bc_write_queue_v2:${TOURNAMENT_ID}`);
     API.clearQueue();
   });
   afterEach(async () => {
@@ -385,19 +396,19 @@ describe('API.queuedLineupSave', () => {
   it('asks about the very queue entry a save is queued under: an entry of its match (bc-evts M5)', async () => {
     offline();
     await API.putMatchLineup('c1', 't-q', 'm-q', { senpo: 'Bob' }, 'pw');
-    const keys = JSON.parse(localStorage.getItem('bc_write_queue_v2')).map(([key]) => key);
+    const keys = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`)).map(([key]) => key);
     expect(keys.some((key) => key.startsWith('c1:m-q\u001f'))).toBe(true);
   });
 
   it('still sees a save a build before bc-evts M5 queued under the lineup\'s own base', async () => {
     offline();
-    localStorage.setItem('bc_write_queue_v2', JSON.stringify([['lineup:c1:t-q:match:m-q', {
+    localStorage.setItem(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify([['lineup:c1:t-q:match:m-q', {
       compID: 'c1', matchID: 'm-q', kind: 'lineup', terminal: true, method: 'PUT', enqueuedAt: Date.now(),
       url: '/api/competitions/c1/teams/t-q/match-lineups/m-q', password: 'pw',
       payload: { teamId: 't-q', competitionId: 'c1', matchId: 'm-q', positions: { senpo: 'Bob' } },
     }]]));
     window.dispatchEvent(new StorageEvent('storage', {
-      key: 'bc_write_queue_v2', oldValue: null, newValue: localStorage.getItem('bc_write_queue_v2'),
+      key: `bc_write_queue_v2:${TOURNAMENT_ID}`, oldValue: null, newValue: localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`),
     }));
     expect(API.queuedLineupSave('c1', 't-q', { matchId: 'm-q' })).toBe(true);
   });

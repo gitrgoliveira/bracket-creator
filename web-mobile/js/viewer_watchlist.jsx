@@ -569,8 +569,9 @@ function WatchlistPanel({ tournament, roster, rosterLoaded = true, watchlist, se
   // roster, so with no roster there is nothing to be absent from and the honest
   // answer is silence. Reachable and browser-checked: a tournament with no
   // competitions yet (the roster is built from t.competitions) plus a watchlist
-  // carried over from a previous event, which is the normal shape of
-  // bc_watchlist -- one localStorage key per BROWSER, not per tournament.
+  // the reader kept while its competitions were there (bc_watchlist is kept
+  // per tournament, tournament_scope.jsx, so a list never comes from another
+  // event; one whose competitions were removed since still reads this way).
   const entryUnresolved = (entry) => {
     // rosterLoaded is the other half of roster.length. A non-empty roster only
     // means SOME competition's participants loaded; if another one's failed,

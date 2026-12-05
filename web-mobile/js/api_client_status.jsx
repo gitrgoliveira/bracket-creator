@@ -13,7 +13,12 @@ import {
     tapsShareReason,
 } from './write_result.jsx';
 import { scoreRowMatchLabel } from './pool_ids.jsx';
-import { _revKey, _notifyQueueAlert, _writeQueue, _dequeue, _baseOf } from './api_client_queue.jsx';
+import {
+    _revKey, _notifyQueueAlert, _writeQueue, _dequeue, _baseOf, QUEUE_STORAGE_NAME, _parseStoredQueue, _byEntryOrder,
+} from './api_client_queue.jsx';
+import {
+    openTournamentId, storedTournamentIds, scopeKey, isTournamentId, UNKNOWN_TOURNAMENT,
+} from './tournament_scope.jsx';
 import {
     _publishOwnStatus, _forgetOwnStatusAnswersWhere, _clearOwnStatusAnswers, _revertLocalFields,
     _CHECKIN_KINDS, _checkInsOf,
@@ -392,20 +397,28 @@ export function _unsentCounts() {
         if (_keepsFailing(d)) failing++;
         if (d.held) held++;
     }
-    return { total, terminal, authBlocked, failing, held };
+    // The writes held for other tournaments (and those saved before the
+    // update) are never this tab's to send: counted apart, and only when
+    // there are any (_otherHeldCounts, bc-dclk FR15).
+    const others = _otherHeldCounts();
+    return { total, terminal, authBlocked, failing, held, ...(others.total > 0 ? { others } : {}) };
 }
 function _publishUnsentWrites() {
     const next = _unsentCounts();
+    const otherTotal = (c) => (c.others ? c.others.total : 0);
+    const otherTerminal = (c) => (c.others ? c.others.terminal : 0);
     if (next.total === _lastUnsent.total && next.terminal === _lastUnsent.terminal
         && next.authBlocked === _lastUnsent.authBlocked && next.failing === _lastUnsent.failing
-        && next.held === _lastUnsent.held) return;
+        && next.held === _lastUnsent.held
+        && otherTotal(next) === otherTotal(_lastUnsent) && otherTerminal(next) === otherTerminal(_lastUnsent)) return;
     _lastUnsent = next;
     for (const fn of _unsentListeners) {
         try { fn({ ...next }); } catch (_e) { /* swallow */ }
     }
 }
 /**
- * Subscribe to the held-writes count ({total, terminal, authBlocked}). Replays
+ * Subscribe to the held-writes count ({total, terminal, authBlocked, failing,
+ * held}, and `others` while other tournaments' writes are held, _otherHeldCounts). Replays
  * the current count on subscribe. Returns an unsubscribe function.
  */
 export function subscribeUnsentWrites(fn) {
@@ -477,4 +490,144 @@ export function _forgetMatchCopiesOf(prefix) {
 export function _forgetAllMatchCopies() {
     _latestDerived.clear();
     _turnedAwaySeen.clear();
+}
+
+// ---------------------------------------------------------------------------
+// The writes held for other tournaments (bc-dclk FR15)
+// ---------------------------------------------------------------------------
+// Each tournament keeps its own stored queue (`bc_write_queue_v2:<id>`,
+// api_client_queue.jsx), and only the open tournament's is loaded and sent.
+// Another tournament's waits on the device until that tournament is open
+// again, and the writes a build before the tournament id saved wait under
+// `unknown` until the operator sends them to the open tournament or discards
+// them (assumption 20). They are read here, and only here, for the held-writes
+// panel, the counts and the sign-out question; nothing here sends one.
+
+// The names of the tournaments this device holds writes for, by id: a device
+// record (it names tournaments, never what is in them), kept while a
+// tournament is open (API.noteTournamentName, app.jsx) and only for the
+// tournaments that still hold a stored queue here, so the panel can name a
+// tournament that is not open.
+export const TOURNAMENT_NAMES_KEY = 'bc_tournament_names_v1';
+
+function _storedTournamentNames() {
+    try {
+        const v = JSON.parse(localStorage.getItem(TOURNAMENT_NAMES_KEY) || '{}');
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    } catch (_e) {
+        return {};
+    }
+}
+
+// _tournamentNameOf: the name this device last saw for tournament `id`, or ''.
+export function _tournamentNameOf(id) {
+    const v = isTournamentId(id) ? _storedTournamentNames()[id] : undefined;
+    return typeof v === 'string' ? v : '';
+}
+
+function _storedQueueIds() {
+    try { return storedTournamentIds(QUEUE_STORAGE_NAME); } catch (_e) { return []; }
+}
+
+// _noteTournamentName: the open tournament is called `name`. Kept beside the
+// names of the tournaments that still hold writes here; the rest are dropped.
+export function _noteTournamentName(id, name) {
+    const n = typeof name === 'string' ? name.trim() : '';
+    if (!n || !isTournamentId(id) || id !== openTournamentId()) return;
+    const names = _storedTournamentNames();
+    const keep = new Set(_storedQueueIds());
+    keep.add(id);
+    const next = {};
+    for (const [k, v] of Object.entries(names)) {
+        if (keep.has(k) && typeof v === 'string') next[k] = v;
+    }
+    next[id] = n;
+    if (JSON.stringify(next) === JSON.stringify(names)) return;
+    try {
+        localStorage.setItem(TOURNAMENT_NAMES_KEY, JSON.stringify(next));
+    } catch (_e) { /* storage refused: the panel names it "another tournament" */ }
+    _forgetOtherHeldRead();
+}
+
+// The last read of the other tournaments' queues, for the counts every queue
+// change recomputes: read again once it is older than OTHER_HELD_FRESH_MS, or
+// the open tournament changed, or this tab moved or discarded them
+// (_forgetOtherHeldRead). Nothing this tab sends changes them, so a count may
+// lag another tab's change by that long; the panel always reads them afresh.
+const OTHER_HELD_FRESH_MS = 2000;
+let _otherHeldRead = null;
+
+export function _forgetOtherHeldRead() {
+    _otherHeldRead = null;
+}
+
+// _elsewhereItem: one write held for another tournament, as the panel lists
+// it: what API.heldWrites() says of a write, where it is only by the label it
+// was queued with (a match label this page learned names the OPEN
+// tournament's match, which may share the id), and waiting for its
+// tournament, never failing or waiting on a sign-in here.
+function _elsewhereItem(key, d, id) {
+    const { cycled: _cycled, parked: _parked, ...item } = _heldWriteItem(key, d);
+    return {
+        ...item,
+        where: typeof d.label === 'string' ? d.label : '',
+        keepsFailing: false,
+        authBlocked: false,
+        held: true,
+        tournamentId: id,
+        beforeUpdate: id === UNKNOWN_TOURNAMENT,
+    };
+}
+
+/**
+ * _otherTournamentsHeld: the writes this device holds for tournaments that
+ * are not open, one group per tournament, the writes saved before the update
+ * (`unknown`) first, then by name: { id, name, beforeUpdate, items }, items
+ * in replay order. Empty while the page does not know its own tournament,
+ * since it cannot tell then which queue is another's.
+ */
+export function _otherTournamentsHeld({ fresh = false } = {}) {
+    const open = openTournamentId();
+    if (open === null) return [];
+    const now = Date.now();
+    if (!fresh && _otherHeldRead && _otherHeldRead.open === open && now - _otherHeldRead.at < OTHER_HELD_FRESH_MS) {
+        return _otherHeldRead.groups;
+    }
+    const groups = [];
+    for (const id of _storedQueueIds()) {
+        if (id === open) continue;
+        let raw = null;
+        try { raw = localStorage.getItem(scopeKey(QUEUE_STORAGE_NAME, id)); } catch (_e) { raw = null; }
+        const entries = [..._parseStoredQueue(raw).entries()]
+            .filter(([, d]) => !!d && typeof d === 'object')
+            .sort(_byEntryOrder);
+        if (entries.length === 0) continue;
+        groups.push({
+            id,
+            name: _tournamentNameOf(id),
+            beforeUpdate: id === UNKNOWN_TOURNAMENT,
+            items: entries.map(([key, d]) => _elsewhereItem(key, d, id)),
+        });
+    }
+    groups.sort((a, b) => (a.beforeUpdate !== b.beforeUpdate ? (a.beforeUpdate ? -1 : 1)
+        : (a.name.localeCompare(b.name) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))));
+    _otherHeldRead = { at: now, open, groups };
+    return groups;
+}
+
+/**
+ * _otherHeldCounts: how many writes the other tournaments hold here, and how
+ * many of them are finished results (isFinishedResultWrite), in all and per
+ * tournament: { total, terminal, tournaments: [{ id, name, beforeUpdate,
+ * total, terminal }] }.
+ */
+export function _otherHeldCounts(groups = _otherTournamentsHeld()) {
+    let total = 0, terminal = 0;
+    const tournaments = groups.map((g) => {
+        const t = g.items.filter(isFinishedResultWrite).length;
+        total += g.items.length;
+        terminal += t;
+        return { id: g.id, name: g.name, beforeUpdate: g.beforeUpdate, total: g.items.length, terminal: t };
+    });
+    return { total, terminal, tournaments };
 }

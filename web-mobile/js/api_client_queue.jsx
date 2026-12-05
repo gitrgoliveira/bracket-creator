@@ -13,6 +13,7 @@ import { CLOCK_SKEW as TAP_CLOCK_SKEW } from './score_events.jsx';
 import { mintedAddId } from './minted_members.jsx';
 import { _randomId } from './api_client_ids.jsx';
 import { _inFlight, _minted, store, _discardedWhileOut, late } from './api_client_store.jsx';
+import { scopeKey, UNKNOWN_TOURNAMENT, tournamentStorage } from './tournament_scope.jsx';
 
 // ---------------------------------------------------------------------------
 // C2: Monotonic per-match revision counter
@@ -160,14 +161,59 @@ export function _revKey(compID, matchID) { return `${compID}:${matchID}`; }
  * `method`/`url` are present only on terminal entries; running entries omit them.
  */
 
-// The outbox's own key (bc-evts stage 3 review 3, F4). It was 'bc_write_queue',
-// which a tab of an older build open across the upgrade shares: that tab read
-// this build's entries (tap events it does not know), rewrote them into its own
-// score writes and pruned the shared key on a 4xx, so new taps went out of
-// order or were lost. What an older build leaves under the old key is taken
-// over (_takeOverLegacyQueue), on load and whenever an older tab writes it.
-export const QUEUE_STORAGE_KEY = 'bc_write_queue_v2';
+// The outbox's own key (bc-evts stage 3 review 3, F4), one stored queue per
+// tournament (bc-dclk FR15): `bc_write_queue_v2:<tournament id>`
+// (tournament_scope.jsx scopeKey). Only the open tournament's is loaded and
+// sent; the others wait on the device until their tournament is open again.
+// queueStorageKey() is null until the page knows the open tournament, and
+// nothing is stored or read before then (the entries made meanwhile are held
+// in memory and stored by the load, api_client.jsx).
+export const QUEUE_STORAGE_NAME = 'bc_write_queue_v2';
+export function queueStorageKey() { return scopeKey(QUEUE_STORAGE_NAME); }
+// The writes saved by a build before the tournament id: they carry no
+// tournament, and competition ids are made from names, so they are never sent
+// by themselves (assumption 20). They are held under `unknown`, where the
+// held-writes panel offers to send them to the open tournament or discard them.
+export const UNKNOWN_QUEUE_STORAGE_KEY = scopeKey(QUEUE_STORAGE_NAME, UNKNOWN_TOURNAMENT);
+// The keys those builds stored their queue under: this one's name with no
+// tournament, and the one before it ('bc_write_queue', F4).
 export const LEGACY_QUEUE_STORAGE_KEY = 'bc_write_queue';
+export const PRE_ID_QUEUE_STORAGE_KEYS = Object.freeze([QUEUE_STORAGE_NAME, LEGACY_QUEUE_STORAGE_KEY]);
+
+// _holdPreIdQueue: the load-time migration of a queue a build before the
+// tournament id stored under `storageKey` (one of PRE_ID_QUEUE_STORAGE_KEYS):
+// its entries move, verbatim, to the held `unknown` queue (a key both hold
+// keeps the later write), and the old key goes. `raw` is what the key holds
+// (read here when not given). On load the key is removed; when a tab of an
+// older build still open writes it (`fromOtherTab`), it is handed back EMPTY
+// instead, so that tab drops what moved rather than sending it itself, as the
+// F4 hand-back did. Returns how many entries moved; nothing moves, and the old
+// key stays, when the held queue cannot be written.
+export function _holdPreIdQueue(storageKey, raw, { fromOtherTab = false } = {}) {
+    try {
+        const text = raw === undefined ? localStorage.getItem(storageKey) : raw;
+        if (text === null) return 0;
+        // A value that is not a list is left where it is: unreadable, it is
+        // not a queue this build may claim to have moved.
+        if (!Array.isArray(JSON.parse(text))) return 0;
+        const moving = _parseStoredQueue(text);
+        if (moving.size > 0) {
+            const held = _parseStoredQueue(localStorage.getItem(UNKNOWN_QUEUE_STORAGE_KEY));
+            for (const [k, d] of moving) {
+                if (!_enqueuedAfter(held.get(k), d && d.enqueuedAt)) held.set(k, d);
+            }
+            localStorage.setItem(UNKNOWN_QUEUE_STORAGE_KEY, JSON.stringify([...held.entries()]));
+        }
+        if (fromOtherTab) {
+            if (moving.size > 0) localStorage.setItem(storageKey, '[]');
+        } else {
+            localStorage.removeItem(storageKey);
+        }
+        return moving.size;
+    } catch (_e) {
+        return 0; // storage refused: the old key is kept and moved on a later load
+    }
+}
 
 // Defense-in-depth allowlist for outbox replay. Every entry the queue holds (a
 // score write, a decision, a tap, a reopen, a send back, a court
@@ -337,6 +383,11 @@ export let _settledLeftStored = false;
  * @returns {boolean}
  */
 export function _persistQueue() {
+    // No tournament known yet (tournament_scope.jsx): nothing is stored, and
+    // the entries queued meanwhile are stored by the load once it is known
+    // (api_client.jsx). Storage is not full, so nothing is announced.
+    const storageKey = queueStorageKey();
+    if (storageKey === null) return _writeQueue.size === 0;
     // Storage still holds a write this tab settled: if the write that takes
     // it out is refused, a reload would read it back and send it again (P2).
     let settledStillStored = false;
@@ -376,7 +427,7 @@ export function _persistQueue() {
             // review 9, P1). "[]" tells them every write they shared is gone.
             // Only a key that is there: after clearQueue's wipe, a flush still
             // out must not store the queue again.
-            if (localStorage.getItem(QUEUE_STORAGE_KEY) !== null) localStorage.setItem(QUEUE_STORAGE_KEY, '[]');
+            if (localStorage.getItem(storageKey) !== null) localStorage.setItem(storageKey, '[]');
             _settled.clear();
             _settledLeftStored = false;
             _storageFullAnnounced = false;
@@ -398,7 +449,7 @@ export function _persistQueue() {
                 ...(d.payload && d.payload.forceDownstreamReopen ? { payload: late._withoutDownstreamConfirmation(d.payload) } : {}),
             }]
         );
-        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(entries));
+        localStorage.setItem(storageKey, JSON.stringify(entries));
         // Only once the write has landed: a failed one must still prune these
         // entries next time, or a settled write would come back from storage.
         _settled.clear();
@@ -619,7 +670,8 @@ function _kickFollowersOf(keys) {
 // next rehydrate to judge.
 export function _storedQueue() {
     try {
-        return _parseStoredQueue(localStorage.getItem(QUEUE_STORAGE_KEY));
+        const storageKey = queueStorageKey();
+        return storageKey === null ? new Map() : _parseStoredQueue(localStorage.getItem(storageKey));
     } catch (_e) {
         return new Map();
     }
@@ -646,10 +698,13 @@ const ANSWER_SWEEP_MS = 30_000;
 let _answersSweptAt = 0;
 // Names this tab's own records, which it never reads back.
 const _answerTab = _randomId();
+// The open tournament's records only (tournament_scope.jsx): an entry key
+// names a competition and a match, which another tournament can share.
+const _answers = tournamentStorage(() => localStorage);
 
 function _answerKeys() {
     try {
-        return Object.keys(localStorage).filter((k) => k.startsWith(ANSWER_STORAGE_PREFIX));
+        return _answers.keys().filter((k) => k.startsWith(ANSWER_STORAGE_PREFIX));
     } catch (_e) {
         return [];
     }
@@ -660,16 +715,16 @@ function _sweepAnswers(now) {
     _answersSweptAt = now;
     for (const k of _answerKeys()) {
         let at = 0;
-        try { at = JSON.parse(localStorage.getItem(k)).at; } catch (_e) { /* unreadable: swept */ }
+        try { at = JSON.parse(_answers.getItem(k)).at; } catch (_e) { /* unreadable: swept */ }
         if (!(now - at < ANSWER_KEEP_MS)) {
-            try { localStorage.removeItem(k); } catch (_e) { /* unreadable storage */ }
+            try { _answers.removeItem(k); } catch (_e) { /* unreadable storage */ }
         }
     }
 }
 
 export function _removeSharedAnswers() {
     for (const k of _answerKeys()) {
-        try { localStorage.removeItem(k); } catch (_e) { /* unreadable storage */ }
+        try { _answers.removeItem(k); } catch (_e) { /* unreadable storage */ }
     }
 }
 
@@ -684,7 +739,7 @@ export function _shareAnswer(key, d, outcome) {
         const shared = 'error' in outcome
             ? { error: { message: String(outcome.error && outcome.error.message), props: { ...outcome.error } } }
             : { value: outcome.value };
-        localStorage.setItem(ANSWER_STORAGE_PREFIX + key, JSON.stringify({
+        _answers.setItem(ANSWER_STORAGE_PREFIX + key, JSON.stringify({
             at: now, tab: _answerTab, enqueuedAt: d.enqueuedAt, outcome: shared,
         }));
     } catch (_e) { /* storage refused or the answer is not plain data */ }
@@ -695,7 +750,7 @@ export function _shareAnswer(key, d, outcome) {
 export function _sharedAnswerFor(key, d) {
     let a;
     try {
-        a = JSON.parse(localStorage.getItem(ANSWER_STORAGE_PREFIX + key));
+        a = JSON.parse(_answers.getItem(ANSWER_STORAGE_PREFIX + key));
     } catch (_e) {
         return undefined;
     }
@@ -865,9 +920,10 @@ export function _pendingAnswer(key, settled) {
 // persisting this tab's scrubbed queue alone would leave the revoked
 // plaintext password in storage under the other tab's entries.
 export function _parkStoredEntries() {
-    // What an older build still holds under the old key carries the revoked
-    // password too: taken over first, so it is parked with the rest (F4).
-    try { late._takeOverLegacyQueue(localStorage.getItem(LEGACY_QUEUE_STORAGE_KEY)); } catch (_e) { /* unreadable storage */ }
+    // The open tournament's queue only: another tournament's writes carry that
+    // tournament's password, which this refusal says nothing about (FR15).
+    const storageKey = queueStorageKey();
+    if (storageKey === null) return;
     const stored = _storedQueue();
     if (stored.size === 0) return;
     for (const d of stored.values()) {
@@ -876,7 +932,7 @@ export function _parkStoredEntries() {
         d.authBlocked = true;
     }
     try {
-        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify([...stored.entries()]));
+        localStorage.setItem(storageKey, JSON.stringify([...stored.entries()]));
     } catch (_e) { /* unwritable storage: the persist that follows reports it */ }
 }
 

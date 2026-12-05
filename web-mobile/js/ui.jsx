@@ -575,7 +575,28 @@ function ShiaijoCountNotes({ error, hint }) {
 // note says "scan this QR code", which is a lie on the very sheet that drops
 // the QR for an over-long URL; the function form lets a caller word its note
 // for the case actually rendered without measuring the URL a second time.
+//
+// The sheet's two halves are exported on their own (ShareLinkBody, the QR and
+// the URL; CopyLinkButton, the primary) for the one dialog that shows a link
+// in some states and a sentence in others (court_address.jsx, the Court
+// address dialog): it keeps ONE Modal across its states, since a Modal that
+// is swapped for another loses the control focus goes back to on close.
 function ShareLinkModal({ title, url, onClose, onCopy, children }) {
+  return (
+    <Modal title={title} onClose={onClose} footer={<>
+      <CopyLinkButton url={url} onCopy={onCopy} />
+      <button type="button" className="btn" onClick={onClose}>Close</button>
+    </>}>
+      <ShareLinkBody url={url}>{children}</ShareLinkBody>
+    </Modal>
+  );
+}
+
+// ShareLinkBody: the sheet's QR (when the URL fits one), the URL as selectable
+// text, and `children` (a node, or a function of showQR) under them.
+// `qrClassName` is added to the QR's own class, for a dialog that draws it
+// larger.
+function ShareLinkBody({ url, children, qrClassName }) {
   const canvasRef = React.useRef(null);
   const showQR = React.useMemo(() => window.qrFits(url), [url]);
 
@@ -596,18 +617,21 @@ function ShareLinkModal({ title, url, onClose, onCopy, children }) {
   }, [url, showQR]);
 
   return (
-    <Modal title={title} onClose={onClose} footer={<>
-      <button type="button" className="btn btn--primary" onClick={() => {
-        copyToClipboard(url).then(() => onCopy && onCopy(true)).catch(() => onCopy && onCopy(false));
-      }}>Copy link</button>
-      <button type="button" className="btn" onClick={onClose}>Close</button>
-    </>}>
-      <div className="share-link">
-        {showQR && <canvas ref={canvasRef} className="share-link__qr" role="img" aria-label={`QR code for ${url}`} />}
-        <div className="share-link__url" data-testid="share-link-url">{url}</div>
-        {typeof children === "function" ? children(showQR) : children}
-      </div>
-    </Modal>
+    <div className="share-link">
+      {showQR && <canvas ref={canvasRef} className={`share-link__qr${qrClassName ? ` ${qrClassName}` : ""}`} role="img" aria-label={`QR code for ${url}`} />}
+      <div className="share-link__url" data-testid="share-link-url">{url}</div>
+      {typeof children === "function" ? children(showQR) : children}
+    </div>
+  );
+}
+
+// CopyLinkButton: the sheet's primary, copying `url` and telling `onCopy`
+// whether it worked.
+function CopyLinkButton({ url, onCopy, disabled }) {
+  return (
+    <button type="button" className="btn btn--primary" disabled={disabled} onClick={() => {
+      copyToClipboard(url).then(() => onCopy && onCopy(true)).catch(() => onCopy && onCopy(false));
+    }}>Copy link</button>
   );
 }
 
@@ -719,7 +743,7 @@ function isInteractiveTarget(el) {
   return tag === "input" || tag === "textarea" || tag === "select" || tag === "button" || tag === "a" || !!el.isContentEditable;
 }
 
-export { FieldError, StatusBadge, formatDate, Toast, StableInput, pluralize, useEscapeToClose, useClickOutside, isTextEntry, isInteractiveTarget, formatAdminHeaderSub, formatViewerHeaderMeta, confirmDialog, promptDialog, DialogHost, Icon, LoadingSpinner, EmptyState, ShiaijoCountNotes, Modal };
+export { FieldError, StatusBadge, formatDate, Toast, StableInput, pluralize, useEscapeToClose, useClickOutside, isTextEntry, isInteractiveTarget, formatAdminHeaderSub, formatViewerHeaderMeta, confirmDialog, promptDialog, DialogHost, Icon, LoadingSpinner, EmptyState, ShiaijoCountNotes, Modal, ShareLinkBody, CopyLinkButton };
 
 // copyToClipboard: the clipboard half of ShareLinkModal above, the one sheet
 // that copies anything. It lived in admin_shell.jsx until the watchlist

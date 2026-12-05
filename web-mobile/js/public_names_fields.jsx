@@ -10,6 +10,7 @@ import { PillGroup } from './competition_fields.jsx';
 import { FORMAT_SWISS, isTeamCompetition, tournamentShowsEveryName } from './competition_shape.jsx';
 import { useStableId } from './stable_id.jsx';
 import { andList } from './list_phrase.jsx';
+import { requestHeaders, apiFetch } from './api_client_requests.jsx';
 
 // ---------------------------------------------------------------------------
 // Competitor names on the public pages (bc-hnam, bc-anon). One option per
@@ -112,8 +113,8 @@ export function formatRevealExpiry(expiresAt) {
 // The organiser's read of a competition's reveal links (keys and expiry).
 // Organiser only, so it sends the password; the answer is never cached.
 export async function fetchRevealLinks(compId, password) {
-  const res = await fetch(`/api/competitions/${encodeURIComponent(compId)}/reveal-links`, {
-    headers: { "X-Tournament-Password": password || "" },
+  const res = await apiFetch(`/api/competitions/${encodeURIComponent(compId)}/reveal-links`, {
+    headers: requestHeaders({ password, always: true }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -125,8 +126,8 @@ export async function fetchRevealLinks(compId, password) {
 // One competitor's own reveal link, read when the organiser taps Reveal link
 // beside their name; the server logs each read. Organiser only.
 export async function fetchCompetitorRevealLink(compId, participantId, password) {
-  const res = await fetch(`/api/competitions/${encodeURIComponent(compId)}/reveal-links/${encodeURIComponent(participantId)}`, {
-    headers: { "X-Tournament-Password": password || "" },
+  const res = await apiFetch(`/api/competitions/${encodeURIComponent(compId)}/reveal-links/${encodeURIComponent(participantId)}`, {
+    headers: requestHeaders({ password, always: true }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));

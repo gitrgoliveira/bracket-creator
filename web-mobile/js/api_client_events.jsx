@@ -16,7 +16,10 @@ import { noteServerBuild } from './app_version.jsx';
 import { forgetFirstResultAgreement } from './first_result_confirm.jsx';
 import { _tellTurnedAway } from './api_client_taps.jsx';
 import { _forgetShownMatches, _forgetAllShownMatches } from './api_client_status.jsx';
-import { _fetchJson, readHeaders, readsEveryName, setReadAudience, noteRefusedCredential } from './api_client_requests.jsx';
+import {
+    _fetchJson, readHeaders, readsEveryName, readsWithCredential, setReadAudience, noteRefusedCredential,
+    noteTournamentNamed,
+} from './api_client_requests.jsx';
 import {
     requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut, onRequestAnswered, REQUEST_DEADLINE_MAX_MS,
 } from './request_deadline.jsx';
@@ -248,7 +251,7 @@ function _startTry() {
     const headers = readHeaders();
     // A tournament that shows every name (a self-run one) gives no ticket:
     // every device opens the public stream, as it always did.
-    const noTicket = readsEveryName() || Object.keys(headers).length === 0;
+    const noTicket = readsEveryName() || !readsWithCredential();
     // Whether the tournament shows every name is not known yet (its first
     // read has not answered): no ticket is asked for until it is, since a
     // self-run tournament gives none (setAudienceAndReconnect connects then).
@@ -513,8 +516,19 @@ function _openTry(t, url) {
                 _relearnClockThrottled();
             }
         }
-        // S2: the stream's first frame names the server's build.
-        if (parsed && parsed.type === 'heartbeat' && parsed.hello) noteServerBuild(parsed.build);
+        // S2: the stream's first frame names the server's build, and the
+        // tournament it holds (bc-dclk FR15): another tournament than this
+        // page's reloads the page (noteTournamentNamed). So does a
+        // tournament_updated naming one: the server announces so when the
+        // tournament it holds becomes another (a restore of another
+        // tournament's backup).
+        if (parsed && parsed.type === 'heartbeat' && parsed.hello) {
+            noteServerBuild(parsed.build);
+            noteTournamentNamed(parsed.tournamentId);
+        }
+        if (parsed && parsed.type === 'tournament_updated' && parsed.data && parsed.data.tournamentId) {
+            noteTournamentNamed(parsed.data.tournamentId);
+        }
         if (parsed && (parsed.type === 'draw_generated' || parsed.type === 'draw_discarded')) {
             _forgetShownMatches(parsed.data && parsed.data.competitionId);
             // An agreement to start the competition was given for the draw

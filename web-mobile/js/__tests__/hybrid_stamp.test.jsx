@@ -21,6 +21,17 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _origFetch;
@@ -230,7 +241,7 @@ describe('a queued write keeps its floor when it is re-stamped', () => {
         global.fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
         await API.recordScore('c1', 'm1', { status: 'completed', winner: 'A', ipponsA: ['M', 'M'] }, 'pw', { id: 'm1', compId: 'c1', status: 'running', modifiedAt: seen });
         await flushMicrotasks();
-        const stored = JSON.parse(localStorage.getItem('bc_write_queue_v2'));
+        const stored = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`));
         expect(stored[0][1].seenModifiedAt).toBe(seen);
         // Back online, the server refuses the first replay for clock skew
         // (its clock is behind this device's); the re-stamp is floored.
@@ -312,7 +323,7 @@ describe('a queued write that takes another\'s place keeps the later floor', () 
         await flushMicrotasks();
         await API.recordScore('c1', 'm1', { status: 'running', ipponsA: ['M', 'K'], seenModifiedAt: low }, 'pw', null);
         await flushMicrotasks();
-        const stored = JSON.parse(localStorage.getItem('bc_write_queue_v2'));
+        const stored = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`));
         expect(stored).toHaveLength(1);
         expect(stored[0][1].seenModifiedAt).toBe(high);
     });

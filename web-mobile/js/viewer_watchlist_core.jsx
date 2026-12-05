@@ -23,6 +23,7 @@ import { parseWatchlistTokens, resolveFreshTokens, WATCHLIST_PARAM } from './wat
 import { isBarredMatch } from './ineligible_match.jsx';
 import { checkInApplies } from './competition_shape.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
+import { tournamentStorage } from './tournament_scope.jsx';
 
 const { useState, useEffect } = React;
 
@@ -128,10 +129,15 @@ export function matchInvolvesWatchedSet(m, watched) {
 }
 
 // LocalStorage keys for FR-020 / FR-024. Centralised so every writer and
-// reader shares the same keys.
+// reader shares the same keys. Kept per tournament (bc-dclk FR15,
+// tournament_scope.jsx): an entry names a competitor or a dojo of one
+// tournament, so the list a reader keeps for one event is not the next one's.
 const LS_MY_PLAYER_ID = "bc_my_player_id";
 const LS_MY_PLAYER_NAME = "bc_my_player_name";
 const LS_WATCHLIST = "bc_watchlist";
+// The open tournament's view of localStorage; it throws (read as storage
+// unavailable) while the page does not yet know its tournament.
+const _local = tournamentStorage(() => window.localStorage);
 
 export const WATCHLIST_MAX = 50;
 
@@ -401,7 +407,8 @@ const sharedLinkValue = (search) => new URLSearchParams(search || "").get(WATCHL
 
 export function sessionStore() {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    // The open tournament's ledger (bc-dclk FR15): a token names a competitor.
+    return typeof window === "undefined" ? null : tournamentStorage(window.sessionStorage);
   } catch (_e) {
     return null; // storage blocked (private mode, cookies off): no reload protection
   }
@@ -814,7 +821,7 @@ export function useWatchlist(roster) {
     if (typeof window === "undefined") return [];
     let raw = null;
     try {
-      const stored = window.localStorage.getItem(LS_WATCHLIST);
+      const stored = _local.getItem(LS_WATCHLIST);
       raw = stored ? JSON.parse(stored) : [];
     } catch (_e) {
       raw = [];
@@ -823,8 +830,8 @@ export function useWatchlist(roster) {
     // then delete the legacy keys so the migration never repeats.
     let legacyId = "", legacyName = "";
     try {
-      legacyId = window.localStorage.getItem(LS_MY_PLAYER_ID) || "";
-      legacyName = window.localStorage.getItem(LS_MY_PLAYER_NAME) || "";
+      legacyId = _local.getItem(LS_MY_PLAYER_ID) || "";
+      legacyName = _local.getItem(LS_MY_PLAYER_NAME) || "";
     } catch (_e) { /* storage unavailable */ }
     const { list: migrated, migrated: didMigrate } = migrateWatchlistOnLoad(raw, legacyId, legacyName);
     // Persist the migrated list; track whether the write actually landed.
@@ -833,7 +840,7 @@ export function useWatchlist(roster) {
     let persisted = !didMigrate;
     if (didMigrate) {
       try {
-        window.localStorage.setItem(LS_WATCHLIST, JSON.stringify(migrated));
+        _local.setItem(LS_WATCHLIST, JSON.stringify(migrated));
         persisted = true;
       } catch (_e) { /* keep the legacy keys as a fallback: see below */ }
     }
@@ -844,8 +851,8 @@ export function useWatchlist(roster) {
     // threw: gating on `persisted` prevents that asymmetric loss.
     if ((legacyId || legacyName) && persisted) {
       try {
-        window.localStorage.removeItem(LS_MY_PLAYER_ID);
-        window.localStorage.removeItem(LS_MY_PLAYER_NAME);
+        _local.removeItem(LS_MY_PLAYER_ID);
+        _local.removeItem(LS_MY_PLAYER_NAME);
       } catch (_e) { /* storage unavailable */ }
     }
     return migrated;
@@ -866,7 +873,7 @@ export function useWatchlist(roster) {
       return normalized;
     });
     if (changed && typeof window !== "undefined") {
-      try { window.localStorage.setItem(LS_WATCHLIST, JSON.stringify(normalized)); } catch (_e) { /* ignore */ }
+      try { _local.setItem(LS_WATCHLIST, JSON.stringify(normalized)); } catch (_e) { /* ignore */ }
     }
   };
   useEffect(() => {

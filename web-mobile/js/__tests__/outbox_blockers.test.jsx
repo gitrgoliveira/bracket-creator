@@ -7,6 +7,17 @@
 // refusing names that write, and offers to discard it.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let API;
 let _lsStore;
 let _orig;
@@ -44,7 +55,7 @@ afterEach(() => {
 
 async function flushMicrotasks() { for (let i = 0; i < 30; i++) await Promise.resolve(); }
 async function tick(ms = 0) { await vi.advanceTimersByTimeAsync(ms); await flushMicrotasks(); }
-const stored = () => JSON.parse(_lsStore.bc_write_queue_v2 || '[]');
+const stored = () => JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]');
 const answer = (status, body) => Promise.resolve({
     ok: status >= 200 && status < 300, status, headers: { get: () => null },
     json: async () => body, text: async () => JSON.stringify(body),
@@ -316,7 +327,7 @@ describe('a queue whose entries wait on each other is stuck, and says so (H1)', 
             if (k === key('mc')) d.after = key('ma');
         }
         API.clearQueue();
-        _lsStore.bc_write_queue_v2 = JSON.stringify(q);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(q);
         // The page is loaded again over what was stored.
         await load();
         await flushMicrotasks();
@@ -364,7 +375,7 @@ describe('asking what holds a match back reads the queue once (H2)', () => {
         const o0 = q.filter(([k]) => k.startsWith('c1:o0\u001f')).map(([k]) => k).pop();
         for (const [k, d] of q) if (k.startsWith('c1:big\u001f')) d.after = o0;
         API.clearQueue();
-        _lsStore.bc_write_queue_v2 = JSON.stringify(q);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(q);
         await load();
         await flushMicrotasks();
         expect(stored().length).toBe(640);
@@ -428,7 +439,7 @@ describe('a refused add another tab sent takes its id off this tab too (H3)', ()
     // tab sent the add and wrote what came of it to the minted-member records
     // (minted_members.jsx) first, then the queue without the add: this tab
     // follows the records, whichever copies of the writes it holds.
-    const MINTED_KEY = 'bc_minted_members_v1';
+    const MINTED_KEY = `bc_minted_members_v1:${TOURNAMENT_ID}`;
     const otherTabWrites = (key, raw) => {
         const oldValue = key in _lsStore ? _lsStore[key] : null;
         if (raw === null) delete _lsStore[key]; else _lsStore[key] = raw;
@@ -447,7 +458,7 @@ describe('a refused add another tab sent takes its id off this tab too (H3)', ()
             otherTabWrites(MINTED_KEY, JSON.stringify({ [member.id]: { c: 'c1', t: 't1', s: 'dropped', at: Date.now() } }));
             // ... and the queue no longer holds the add (that tab's copy of
             // the score write left as it was).
-            otherTabWrites('bc_write_queue_v2', JSON.stringify(JSON.parse(_lsStore.bc_write_queue_v2).filter(([, d]) => d.kind !== 'member')));
+            otherTabWrites(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify(JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).filter(([, d]) => d.kind !== 'member')));
             await flushMicrotasks();
         } finally {
             window.removeEventListener('team-member-dropped', onDrop);
@@ -473,7 +484,7 @@ describe('a refused add another tab sent takes its id off this tab too (H3)', ()
         try {
             // Kept there: the record is forgotten, then the add leaves the queue.
             otherTabWrites(MINTED_KEY, null);
-            otherTabWrites('bc_write_queue_v2', JSON.stringify(JSON.parse(_lsStore.bc_write_queue_v2).filter(([, d]) => d.kind !== 'member')));
+            otherTabWrites(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify(JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).filter(([, d]) => d.kind !== 'member')));
             await flushMicrotasks();
         } finally {
             window.removeEventListener('team-member-dropped', onDrop);
@@ -502,7 +513,7 @@ describe('the write a match waits on is named by where it is (H5)', () => {
         const key = (m) => q.find(([k]) => k.startsWith(`c1:${m}\u001f`))[0];
         for (const [k, d] of q) d.after = k === key('ma') ? key('mb') : key('ma');
         API.clearQueue();
-        _lsStore.bc_write_queue_v2 = JSON.stringify(q);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(q);
         await load();
         await reconnect();
         const blocker = API.heldWriteBlocker('c1', 'ma');
@@ -543,7 +554,7 @@ describe('a match that does not say its phase is not labelled (H5)', () => {
         const key = (m) => q.find(([k]) => k.startsWith(`c1:${m}\u001f`))[0];
         for (const [k, d] of q) d.after = k === key('m-2') ? key('m-3') : key('m-2');
         API.clearQueue();
-        _lsStore.bc_write_queue_v2 = JSON.stringify(q);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(q);
         await load();
         await reconnect();
         expect(API.heldWriteBlocker('c1', 'm-2')).toMatchObject({ matchID: 'm-3', where: '' });
@@ -605,8 +616,8 @@ describe('settling a tap batch stores the queue once (J2, stage 3 review 6)', ()
         expect(stored()).toHaveLength(40);
         let writes = 0;
         const { setItem, removeItem } = global.localStorage;
-        global.localStorage.setItem = (k, v) => { if (k === 'bc_write_queue_v2') writes++; setItem(k, v); };
-        global.localStorage.removeItem = (k) => { if (k === 'bc_write_queue_v2') writes++; removeItem(k); };
+        global.localStorage.setItem = (k, v) => { if (k === `bc_write_queue_v2:${TOURNAMENT_ID}`) writes++; setItem(k, v); };
+        global.localStorage.removeItem = (k) => { if (k === `bc_write_queue_v2:${TOURNAMENT_ID}`) writes++; removeItem(k); };
         const sent = server((req) => answer(200, { outcomes: req.body.events.map((e) => ({ id: e.id, outcome: 'applied' })) }));
         await reconnect();
         expect(sent, 'the 40 taps go in one POST').toHaveLength(1);
@@ -718,7 +729,7 @@ describe('a regenerated or discarded draw forgets the match labels learned for i
 describe('a refused add takes its id off every tab\'s copies, whichever copies the tab held (J5)', () => {
     // What is known of a minted member is kept in browser storage beside the
     // queue (minted_members.jsx), so every tab gates and strips the same way.
-    const MINTED_KEY = 'bc_minted_members_v1';
+    const MINTED_KEY = `bc_minted_members_v1:${TOURNAMENT_ID}`;
     const records = () => JSON.parse(_lsStore[MINTED_KEY] || '{}');
     const storageEvent = (key, oldValue, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { key, oldValue, newValue }));
 
@@ -735,14 +746,14 @@ describe('a refused add takes its id off every tab\'s copies, whichever copies t
         const addKey = stored().find(([, d]) => d.kind === 'member')[0];
         const theirs = JSON.parse(JSON.stringify(aEntry).replace('PLACEHOLDER', member.id));
         theirs.after = addKey;
-        const before = _lsStore.bc_write_queue_v2;
+        const before = _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`];
         // Stored by the other tab; this tab has not heard of it yet.
-        _lsStore.bc_write_queue_v2 = JSON.stringify([...stored(), [aKey, theirs]]);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([...stored(), [aKey, theirs]]);
         const sent = server((req) => (req.method === 'POST' ? answer(409, { error: 'team_member_limit', message: 'No room.' }) : answer(200, { ...MATCH })));
         await reconnect();
         expect(sent.some((r) => r.method === 'POST'), 'the add went and was refused').toBe(true);
         // Now the other tab's write reaches this tab.
-        storageEvent('bc_write_queue_v2', before, _lsStore.bc_write_queue_v2);
+        storageEvent(`bc_write_queue_v2:${TOURNAMENT_ID}`, before, _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]);
         await flushMicrotasks();
         await reconnect();
         expect(sent.filter((r) => r.method === 'POST'), 'the refused add is not sent again').toHaveLength(1);
@@ -757,19 +768,19 @@ describe('a refused add takes its id off every tab\'s copies, whichever copies t
         const res = await API.recordScore('c1', 'm1', scoreWithRepPick(member.id), 'pw', MATCH);
         res.settled.catch(() => {});
         await flushMicrotasks();
-        const oldRaw = _lsStore.bc_write_queue_v2;
+        const oldRaw = _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`];
         const oldRecords = _lsStore[MINTED_KEY];
         // The other tab refused the add before it held this write: the stored copy is unstripped.
         const recs = JSON.stringify({ [member.id]: { c: 'c1', t: 't1', s: 'dropped', at: Date.now() } });
         _lsStore[MINTED_KEY] = recs;
         const newRaw = JSON.stringify(JSON.parse(oldRaw).filter(([, d]) => d.kind !== 'member'));
-        _lsStore.bc_write_queue_v2 = newRaw;
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = newRaw;
         const dropped = [];
         const onDrop = (e) => dropped.push(e.detail);
         window.addEventListener('team-member-dropped', onDrop);
         try {
             storageEvent(MINTED_KEY, oldRecords, recs);
-            storageEvent('bc_write_queue_v2', oldRaw, newRaw);
+            storageEvent(`bc_write_queue_v2:${TOURNAMENT_ID}`, oldRaw, newRaw);
             await flushMicrotasks();
         } finally {
             window.removeEventListener('team-member-dropped', onDrop);
@@ -809,7 +820,7 @@ describe('a long single-match queue is checked for wait cycles without deep recu
         }
         API.clearQueue();
         // Newest first: the search along the chain starts from its far end.
-        _lsStore.bc_write_queue_v2 = JSON.stringify(big.toReversed());
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(big.toReversed());
         await load();
         const failures = [];
         const onFail = (e) => failures.push(e);
@@ -845,7 +856,7 @@ describe('settling a tap batch is linear in the queue (K6)', () => {
             big.push([`${base}\u001fevt:e${i}`, d]);
         }
         API.clearQueue();
-        _lsStore.bc_write_queue_v2 = JSON.stringify(big);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(big);
         // Every queued entry read from storage counts the reads of its `after`.
         let afterReads = 0;
         const realParse = JSON.parse;
@@ -886,7 +897,7 @@ describe('settling a tap batch is linear in the queue (K6)', () => {
 // Stage 3 review 7, K2: a tap this tab has settled is out of storage before
 // anything awaits, and is never taken up again from another tab's write.
 describe('a settled tap is never sent again because another tab wrote the queue (K2)', () => {
-    const storageEvent = (oldValue, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { key: 'bc_write_queue_v2', oldValue, newValue }));
+    const storageEvent = (oldValue, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { key: `bc_write_queue_v2:${TOURNAMENT_ID}`, oldValue, newValue }));
     const otherTabEntry = (list) => {
         const [k0, d0] = list[0];
         return [k0.split('\u001f')[0].replace('m1', 'm9') + '\u001fx',
@@ -911,10 +922,10 @@ describe('a settled tap is never sent again because another tab wrote the queue 
         const ids = stored().map(([, d]) => d.payload && d.payload.id);
         expect(ids, 'the settled tap is out of storage while the clock is read').not.toContain(t1.id);
         // Another tab writes the queue meanwhile, from what storage holds.
-        const oldRaw = _lsStore.bc_write_queue_v2;
+        const oldRaw = _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`];
         const list = JSON.parse(oldRaw);
-        _lsStore.bc_write_queue_v2 = JSON.stringify([...list, otherTabEntry(list)]);
-        storageEvent(oldRaw, _lsStore.bc_write_queue_v2);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([...list, otherTabEntry(list)]);
+        storageEvent(oldRaw, _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]);
         await flushMicrotasks();
         releaseTime();
         for (let i = 0; i < 6; i++) await tick(2000);
@@ -936,7 +947,7 @@ describe('a settled tap is never sent again because another tab wrote the queue 
         expect(stored(), 'settled and stored so').toEqual([]);
         // The other tab held a copy and writes it back with a write of its own.
         const newRaw = JSON.stringify([...stale, otherTabEntry(stale)]);
-        _lsStore.bc_write_queue_v2 = newRaw;
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = newRaw;
         storageEvent(JSON.stringify([]), newRaw);
         await flushMicrotasks();
         await reconnect();
@@ -951,7 +962,7 @@ describe('a settled tap is never sent again because another tab wrote the queue 
 describe('a discarded add that went out is checked against the team\'s members (K1)', () => {
     const EVENTS = '/api/competitions/c1/matches/m1/score-events';
     const TEAM_MEMBERS = '/api/competitions/c1/team-members';
-    const MINTED_KEY = 'bc_minted_members_v1';
+    const MINTED_KEY = `bc_minted_members_v1:${TOURNAMENT_ID}`;
     const records = () => JSON.parse(_lsStore[MINTED_KEY] || '{}');
     const pick = (memberId) => ({ kind: 'rep.pick', pos: -1, side: 'a', memberId });
     let warned = null;
@@ -1075,7 +1086,7 @@ describe('a discarded add that went out is checked against the team\'s members (
 describe('an add discarded while its request is out is judged once the request ends (L1)', () => {
     const EVENTS = '/api/competitions/c1/matches/m1/score-events';
     const TEAM_MEMBERS = '/api/competitions/c1/team-members';
-    const MINTED_KEY = 'bc_minted_members_v1';
+    const MINTED_KEY = `bc_minted_members_v1:${TOURNAMENT_ID}`;
     const records = () => JSON.parse(_lsStore[MINTED_KEY] || '{}');
     const pick = (memberId) => ({ kind: 'rep.pick', pos: -1, side: 'a', memberId });
     let warned = null;
@@ -1164,7 +1175,7 @@ describe('a discarded add is checked through the door its caller may read (L3)',
     const EVENTS = '/api/competitions/c1/matches/m1/score-events';
     const TEAM_MEMBERS = '/api/competitions/c1/team-members';
     const VIEWER = '/api/viewer/competitions/c1';
-    const MINTED_KEY = 'bc_minted_members_v1';
+    const MINTED_KEY = `bc_minted_members_v1:${TOURNAMENT_ID}`;
     const pick = (memberId) => ({ kind: 'rep.pick', pos: -1, side: 'a', memberId });
     let warned = null;
     beforeEach(() => { warned = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
@@ -1221,7 +1232,7 @@ describe('a discarded add is checked through the door its caller may read (L3)',
 // cover a stale copy another tab writes back, then forgotten; an entry with no
 // stamp is never remembered so that it blocks a later copy.
 describe('what this tab settled is remembered for a while only (L5)', () => {
-    const storageEvent = (oldValue, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { key: 'bc_write_queue_v2', oldValue, newValue }));
+    const storageEvent = (oldValue, newValue) => window.dispatchEvent(Object.assign(new Event('storage'), { key: `bc_write_queue_v2:${TOURNAMENT_ID}`, oldValue, newValue }));
     let warned = null;
     beforeEach(() => { warned = vi.spyOn(console, 'warn').mockImplementation(() => {}); });
     afterEach(() => { warned.mockRestore(); });
@@ -1240,7 +1251,7 @@ describe('what this tab settled is remembered for a while only (L5)', () => {
         global.fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
         await tick(2 * 60 * 60 * 1000);
         const newRaw = JSON.stringify(stale);
-        _lsStore.bc_write_queue_v2 = newRaw;
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = newRaw;
         storageEvent(JSON.stringify([]), newRaw);
         await flushMicrotasks();
         expect(API.unsentWrites().total, 'the record of the settle is gone').toBe(1);
@@ -1252,12 +1263,12 @@ describe('what this tab settled is remembered for a while only (L5)', () => {
         const [[key, d]] = stored();
         API.clearQueue();
         const { enqueuedAt: _at, ...unstamped } = d;
-        _lsStore.bc_write_queue_v2 = JSON.stringify([[key, unstamped]]);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([[key, unstamped]]);
         await load();
         await flushMicrotasks();
         expect(stored(), 'the unstamped entry is dropped as unreadable').toEqual([]);
         const newRaw = JSON.stringify([[key, d]]);
-        _lsStore.bc_write_queue_v2 = newRaw;
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = newRaw;
         storageEvent(JSON.stringify([]), newRaw);
         await flushMicrotasks();
         expect(API.unsentWrites().total, 'the stamped copy is taken up').toBe(1);

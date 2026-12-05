@@ -228,6 +228,8 @@ js/check-imports: web-mobile/node_modules/.package-lock.json ## Check named impo
 	@node web-mobile/check-write-result.mjs
 	@echo "Checking the competitor-number match rule is asked, not re-derived..."
 	@node web-mobile/check-competitor-search.mjs
+	@echo "Checking every request header is built by its one owner..."
+	@node web-mobile/check-request-headers.mjs
 	@echo "Checking no lint-disable comments exist in tracked Go or JS sources..."
 	@node web-mobile/check-no-disable-comments.mjs
 

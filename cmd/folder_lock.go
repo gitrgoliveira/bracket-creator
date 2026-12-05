@@ -30,8 +30,9 @@ var errFolderInUse error = folderInUseError{}
 // The system drops it when the process ends, so a crash leaves nothing stale
 // behind: the file stays, unlocked, and the next server takes it.
 //
-// A server takes it (launch mode or `mobile-app`, through openApp); the CLI
-// `backup` and `restore`, which run with the server stopped, do not.
+// A server takes it (launch mode or `mobile-app`, through openApp), and so do
+// the CLI `backup` and `restore`, which run with the server stopped: one
+// pointed at a folder a server has open is refused.
 type folderLock struct {
 	unlock  func() error
 	once    sync.Once

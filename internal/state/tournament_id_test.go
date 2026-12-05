@@ -162,6 +162,32 @@ func TestRestore_GivesAnOlderBackupsTournamentAnID(t *testing.T) {
 	assert.Equal(t, id, loadTournamentID(t, srcReopened), "the backup and its folder are one tournament")
 }
 
+// A tournament saved before the id that still carries v2.3.0's ceremony blocks
+// gets the same id from a restore of its backup and from its own folder: the
+// folder takes its id before the ceremony upgrade rewrites the blocks as
+// pauses, as the restore does from the archive.
+func TestRestore_AnOlderBackupWithCeremonyBlocksGetsTheIDItsFolderGets(t *testing.T) {
+	src, srcDir := newRestoreTestStore(t)
+	require.NoError(t, src.SaveTournament(&Tournament{Name: "Old Taikai", Courts: []string{"A", "B"}, Password: "src-pw", OpeningBlockLegacy: "20m", ClosingBlockLegacy: "15m"}))
+	a := archiveOf(t, src, ScopeTournament, "")
+	require.NotContains(t, string(a.Files["tournament.md"]), "\nid:", "an archive from before the id")
+
+	dst, _ := newRestoreTestStore(t)
+	require.NoError(t, dst.SaveTournament(&Tournament{Name: "Dst", Courts: []string{"A", "B"}, Password: "pw"}))
+	_, err := dst.Restore(RestoreRequest{Archive: a})
+	require.NoError(t, err)
+	restored := loadTournamentID(t, dst)
+	require.True(t, IsClientUUID(restored), restored)
+
+	srcReopened, err := NewStore(srcDir)
+	require.NoError(t, err)
+	assert.Equal(t, restored, loadTournamentID(t, srcReopened), "the backup and its folder are one tournament")
+	tourn, err := srcReopened.LoadTournament()
+	require.NoError(t, err)
+	assert.Empty(t, tourn.OpeningBlockLegacy, "the ceremony upgrade still ran")
+	assert.NotEmpty(t, tourn.Pauses)
+}
+
 // The id a restore gives an archive that names none is made from the
 // archive's tournament settings: a second staging of one restore (restoreSwap,
 // after a settings save landed), a restore rolled forward after a crash and a

@@ -201,16 +201,18 @@ func NewStore(folder string) (*Store, error) {
 	// prevents NewStore from succeeding.
 	s.sweepLegacyUpgrades()
 
-	if err := s.upgradeLegacyCeremonies(); err != nil {
-		slog.Warn("state: startup ceremony upgrade failed; it runs again on the next start", "err", err)
-	}
-
-	// After the ceremony upgrade, which reads the legacy keys this write
-	// carries along unchanged. A tournament the store could not give an id
-	// is still served: with no id, no request is refused as naming another
-	// tournament, and the next start tries again.
+	// Before the ceremony upgrade, so the id derives from the settings as a
+	// backup of this folder holds them (a restore derives it from the archive
+	// before its own upgrade): the write carries the legacy keys along
+	// unchanged, for the upgrade that reads them next. A tournament the store
+	// could not give an id is still served: with no id, no request is refused
+	// as naming another tournament, and the next start tries again.
 	if err := s.ensureTournamentID(); err != nil {
 		slog.Warn("state: could not give the tournament its id; it is tried again on the next start", "err", err)
+	}
+
+	if err := s.upgradeLegacyCeremonies(); err != nil {
+		slog.Warn("state: startup ceremony upgrade failed; it runs again on the next start", "err", err)
 	}
 
 	return s, nil

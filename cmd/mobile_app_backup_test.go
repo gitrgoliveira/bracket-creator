@@ -37,7 +37,7 @@ func testDataFiles(t *testing.T, dir string) map[string]string {
 			return rerr
 		}
 		slash := filepath.ToSlash(rel)
-		if slash == "." {
+		if slash == "." || slash == state.ServerLockName {
 			return nil
 		}
 		if backup.IsExcludedPath(slash) {

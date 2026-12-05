@@ -110,7 +110,7 @@ func resolveLockedMode(cmd *cobra.Command, flagValue bool) (bool, error) {
 	return v, nil
 }
 
-func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
+func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) (runErr error) {
 	lockedMode, err := resolveLockedMode(cmd, o.lockedMode)
 	if err != nil {
 		return err
@@ -158,10 +158,11 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 	// which must be settled before run returns (a test's TempDir cleanup
 	// found it still writing), and the folder lock must be let go. A clean
 	// shutdown closes it first, with its closing copy; this one then returns
-	// that close's stored error, so a failed close is logged here, once.
+	// that close's stored error. A failed close that run already returns
+	// (cobra prints it) is not logged again; any other is logged here.
 	defer func() {
-		if err := app.abandon(); err != nil {
-			slog.Error("mobile-app: closing the data folder failed", "err", err)
+		if closeErr := app.abandon(); closeErr != nil && !errors.Is(runErr, closeErr) {
+			slog.Error("mobile-app: closing the data folder failed", "err", closeErr)
 		}
 	}()
 	slog.Info("mobile-app: starting", "bind", o.bindAddress, "port", o.port, "tournamentDataDir", app.Store().GetFolder())

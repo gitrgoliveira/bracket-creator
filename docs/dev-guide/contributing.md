@@ -81,6 +81,40 @@ An explicit `--folder`, `--port`, or `--bind` flag still overrides the env var.
 
 Editing these frontend sources and refreshing the browser does **not** pick up changes. The browser still gets the embedded bundle from the last binary build.
 
+### Test the Windows build from a Mac
+
+A change to how the program starts on Windows needs a real Windows to try it. On a Mac with an Apple chip, a Windows 11 virtual machine does the job. It runs Windows 11 for Arm, which also runs ordinary x64 programs through emulation. Allow about an hour for the first set-up, most of it waiting for downloads.
+
+Set up the virtual machine once:
+
+1. Install a virtualiser. [UTM](https://getutm.app/) is free and open source, and the steps below use it. VMware Fusion Pro is free for personal use. Parallels Desktop has a 14-day trial and then costs money.
+2. Download the Windows 11 for Arm disk image (ISO) from [Microsoft's download page](https://www.microsoft.com/en-us/software-download/windows11arm64). Use Chrome or Firefox, because Safari sometimes fails on that page. The file is about 6 GB.
+3. In UTM, create a machine with **Virtualize**, then **Windows**. Give it 8 GB of memory, 4 CPU cores and a 64 GB disk. Keep **Install drivers and SPICE tools** ticked, pick the ISO, and choose a shared folder on the Mac.
+4. Install Windows. Choose **I don't have a product key**, which runs for testing with a watermark. If the installer insists on a Microsoft account while offline, press Shift+F10, type `start ms-cxh:localonly` and press Enter to make a local account.
+5. Let the guest tools install after the first sign-in. UTM's [Windows guide](https://docs.getutm.app/guides/windows/) covers the black screen that can follow on Windows 11 24H2 and later.
+
+Build the program on the Mac and copy it in through the shared folder. The normal build first prepares the frontend and the generated files, and the second command then builds the Windows program from them:
+
+```sh
+make go/build
+GOOS=windows GOARCH=arm64 go build -buildvcs=false -o bin/bracket-creator.exe .   # GOARCH=amd64 for the x64 build, run under emulation
+```
+
+Copy the program to the Desktop in Windows before you run it. A program run from the shared network drive draws extra questions from Windows, and its log may not be writable there. The program is not signed, so Windows may say "Windows protected your PC". Click **More info**, then **Run anyway**, and note that it happened.
+
+Start the program each of these four ways, and for each one watch the screen and the taskbar from the start until the program is running:
+
+| Way to start | What to note |
+|---|---|
+| Double-click in File Explorer | Whether a command window showed: none, a flash that closed by itself within a second or two, or one that stayed open. |
+| Start menu | The same. Pin the program to Start (right-click, **Show more options**, **Pin to Start**), then open its tile. |
+| Command Prompt | The program shares the prompt's window. Note whether the prompt waited while the program ran, as a typed command does. |
+| PowerShell | The same as Command Prompt. |
+
+Do the double-click and Start menu tries twice more with the default terminal changed. Open **Settings**, **System**, **For developers**, **Terminal**, and choose **Windows Console Host**, then **Windows Terminal**. On a Windows without that setting, open Windows Terminal and use **Settings**, **Startup**, **Default terminal application**. Put the setting back when you are done. Press Windows+R and type `winver` to record the Windows version, because Windows 11 24H2 and later treats a program's console settings differently from older versions.
+
+There is no Windows 10 for Arm for the public, so the virtual machine cannot run it. Try a Windows 10 PC for that check, if you have one.
+
 ### Run the end-to-end journeys
 
 The end-to-end journeys drive the tournament app in a real browser, the way a court operator and a spectator use it. The operator gets an iPad-sized touch screen and the public pages get a phone. Run them before you open a pull request that changes `web-mobile/`. The pull request template asks for it.

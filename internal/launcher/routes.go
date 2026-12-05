@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
-	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
@@ -98,31 +97,13 @@ func launcherGuard(r *http.Request) error {
 	if r.Method == http.MethodOptions {
 		return refuse
 	}
-	if !sameOrigin(r) {
+	if !mobileapp.IsSameOrigin(r) {
 		return refuse
 	}
 	if r.Header.Get(LauncherHeader) != "1" {
 		return refuse
 	}
 	return nil
-}
-
-// sameOrigin reports whether r carries no Origin or this server's own: the
-// scheme of the connection and the Host the request named.
-func sameOrigin(r *http.Request) bool {
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
-	if origin == "" {
-		return true
-	}
-	u, err := url.Parse(origin)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	}
-	return strings.EqualFold(u.Scheme, scheme) && strings.EqualFold(u.Host, r.Host)
 }
 
 // decodeBody reads r's JSON body into v: application/json only, at most

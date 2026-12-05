@@ -173,7 +173,7 @@ func FromThisComputer(r *http.Request) bool {
 // POST or PUT /api/tournament through with no password (that request sets
 // it), so without this a device in the hall could set the admin password
 // first. The request must come from this computer (FromThisComputer) AND
-// from the app's own page (isSameOriginReset): CORS answers every origin, so
+// from the app's own page (IsSameOrigin): CORS answers every origin, so
 // any web page open in the organiser's browser could otherwise post to
 // localhost and claim the folder. Every other request, and the same request
 // once the tournament exists, passes untouched to AuthMiddleware.
@@ -192,7 +192,7 @@ func launchBootstrapGuard(verifier PasswordVerifier, store *state.Store) gin.Han
 			c.Next()
 			return
 		}
-		if !FromThisComputer(c.Request) || !isSameOriginReset(c) {
+		if !FromThisComputer(c.Request) || !IsSameOrigin(c.Request) {
 			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
 				"error":   launchCreateLocalOnlySentence,
 				"code":    launchCreateLocalOnlyCode,

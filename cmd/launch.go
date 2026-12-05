@@ -100,6 +100,7 @@ const (
 	launchStartingLine = "Starting the Bracket Creator tournament app. To list its commands instead, run: bracket-creator --help"
 	launchLockedLine   = "Locked mode (LOCK_PASSWORD, TOURNAMENT_PASSWORD_HASH) is not offered when Bracket Creator is started without a command, so those settings are ignored. To run with a locked password, start it with: bracket-creator mobile-app --lock-password"
 	launchStopLine     = "Stop it with Ctrl+C here, or with Quit in the Bracket Creator icon's menu."
+	launchStopLineBare = "Stop it with Ctrl+C here."
 	launchNoPortTitle  = "Bracket Creator cannot start"
 )
 
@@ -223,10 +224,11 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	organiser := launcher.OrganiserURL(choice.Port)
 	l.sayAddresses(organiser, choice.Port)
 	l.openBrowser(display, organiser)
-	l.say(launchStopLine)
+	host := l.trayHost(display)
+	l.say(stopLine(host))
 
 	tray, err := launcher.NewTray(launcher.TrayConfig{
-		Host:   l.trayHost(display),
+		Host:   host,
 		Server: server,
 		Opener: launcher.NewOpener(l.goos, l.starter),
 		Port:   choice.Port,
@@ -250,6 +252,21 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	}
 	stop()
 	return errors.Join(err, l.shutdown(srv, server, serveDone))
+}
+
+// everyWriter writes each line to every writer, whichever of them fail: an
+// io.MultiWriter stops at the first failure, and a double-click has no
+// console, so a failing stderr must not keep the line from the launch log.
+type everyWriter []io.Writer
+
+func (ws everyWriter) Write(p []byte) (int, error) {
+	var errs []error
+	for _, w := range ws {
+		if _, err := w.Write(p); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return len(p), errors.Join(errs...)
 }
 
 // shutdown stops the server and closes the open folder: the folder stops
@@ -310,6 +327,16 @@ func (l *launch) trayHost(display launcher.Display) launcher.TrayHost {
 	return l.tray
 }
 
+// stopLine says how to stop a launch: the icon's Quit is named only when the
+// icon will show, so a session with no display, a build with no tray and a
+// Linux desktop with no session bus are all told Ctrl+C alone.
+func stopLine(host launcher.TrayHost) string {
+	if host != nil && host.Available() {
+		return launchStopLine
+	}
+	return launchStopLineBare
+}
+
 // openBrowser opens url in the default browser, or, in a session with no
 // display, says where to open it.
 func (l *launch) openBrowser(display launcher.Display, url string) {
@@ -355,7 +382,7 @@ func (l *launch) openLog() func() {
 	// handler, and putting the previous logger back does not undo that, so
 	// the log package's own writer and flags are put back by hand.
 	previous, logWriter, logFlags := slog.Default(), log.Writer(), log.Flags()
-	slog.SetDefault(slog.New(slog.NewTextHandler(io.MultiWriter(os.Stderr, f), nil)))
+	slog.SetDefault(slog.New(slog.NewTextHandler(everyWriter{os.Stderr, f}, nil)))
 	return func() {
 		slog.SetDefault(previous)
 		log.SetOutput(logWriter)

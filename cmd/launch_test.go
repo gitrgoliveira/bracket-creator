@@ -152,18 +152,20 @@ func (d *fakeDialogs) ShowError(title, text string) error {
 	return nil
 }
 
-// fakeTrayHost is a tray that cannot show an icon: the tray then waits for
-// the launch to end. It records whether it was asked at all.
+// fakeTrayHost is a tray that cannot show an icon (unless shows is set, for
+// the words alone): the tray then waits for the launch to end. It records
+// whether it was asked at all.
 type fakeTrayHost struct {
 	mu    sync.Mutex
 	asked bool
+	shows bool
 }
 
 func (h *fakeTrayHost) Available() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.asked = true
-	return false
+	return h.shows
 }
 func (*fakeTrayHost) Run([]byte, []byte, string, []int, func(), func(int)) {}
 func (*fakeTrayHost) Set(int, string, bool, bool)                          {}
@@ -355,7 +357,8 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 	assert.Contains(t, out, launchStartingLine)
 	assert.Contains(t, out, "Organiser page on this computer: http://localhost:"+port+"/admin")
 	assert.Contains(t, out, "Courts and screens on the hall network: http://192.0.2.10:"+port)
-	assert.Contains(t, out, launchStopLine)
+	assert.Contains(t, out, launchStopLineBare, "the test's tray shows no icon, so Quit is not named")
+	assert.NotContains(t, out, launchStopLine)
 	assert.Contains(t, out, "Bracket Creator has stopped.")
 	assert.NotContains(t, out, launchLockedLine)
 	assert.Less(t, strings.Index(out, launchStartingLine), strings.Index(out, "Organiser page"))
@@ -366,6 +369,24 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(logged), launchStartingLine)
 	assert.Contains(t, string(logged), "Bracket Creator has stopped.")
+}
+
+func TestStopLine_NamesTheIconsQuitOnlyWhenTheIconShows(t *testing.T) {
+	assert.Equal(t, launchStopLine, stopLine(&fakeTrayHost{shows: true}))
+	assert.Equal(t, launchStopLineBare, stopLine(&fakeTrayHost{}), "a build or session that cannot draw the icon")
+	assert.Equal(t, launchStopLineBare, stopLine(nil), "a session with no display has no tray host")
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, errors.New("no console") }
+
+func TestEveryWriter_AFailingWriterDoesNotKeepTheLineFromTheOthers(t *testing.T) {
+	var kept bytes.Buffer
+	n, err := everyWriter{failingWriter{}, &kept}.Write([]byte("a line\n"))
+	assert.Equal(t, "a line\n", kept.String(), "the launch log still gets the line when stderr cannot be written")
+	assert.Equal(t, len("a line\n"), n)
+	assert.EqualError(t, err, "no console")
 }
 
 func TestLaunch_GoesToTheBracketCreatorAlreadyRunning(t *testing.T) {
@@ -404,6 +425,8 @@ func TestLaunch_WithNoDisplayOpensNothingAndSaysWhere(t *testing.T) {
 	assert.Equal(t, 0, tl.starter.count(), "no browser on a session with no display")
 	assert.False(t, tl.tray.wasAsked(), "no tray on a session with no display")
 	assert.Contains(t, tl.out.String(), "No browser was opened: this is an SSH session")
+	assert.Contains(t, tl.out.String(), launchStopLineBare)
+	assert.NotContains(t, tl.out.String(), launchStopLine)
 
 	tl = newTestLaunch(t)
 	tl.env["SSH_TTY"] = "/dev/ttys001"

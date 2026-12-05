@@ -100,8 +100,12 @@ func TestNetworkAddresses_NoNetwork(t *testing.T) {
 }
 
 func TestNetworkAddresses_Errors(t *testing.T) {
-	_, err := networkAddresses(context.Background(), "nowhere.test", 8080, hallNetwork())
-	assert.Error(t, err, "a listen name that does not resolve")
+	// A listen name that no longer resolves lists no addresses, as with no network.
+	got, err := networkAddresses(context.Background(), "nowhere.test", 8080, hallNetwork())
+	require.NoError(t, err)
+	assert.False(t, got.LocalhostOnly)
+	assert.NotNil(t, got.Addresses)
+	assert.Empty(t, got.Addresses)
 
 	broken := networkLookup{interfaces: func() ([]netInterface, error) { return nil, errors.New("boom") }}
 	_, err = networkAddresses(context.Background(), "0.0.0.0", 8080, broken)
@@ -145,7 +149,8 @@ func TestNetworkAddressesHandler(t *testing.T) {
 	registerNetworkHandlers(r.Group("/api"), RouterOptions{ListenAddress: "nowhere.test", Port: 8081}, hallNetwork())
 	w = httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/network/addresses", nil))
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.Equal(t, http.StatusOK, w.Code, "a name that no longer resolves is no addresses, not a server fault")
+	assert.JSONEq(t, `{"port":8081,"localhostOnly":false,"addresses":[]}`, w.Body.String())
 }
 
 // The route is the organiser's: mounted behind the sign-in, and kept there in

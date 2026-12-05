@@ -181,7 +181,7 @@ Use the command line in either of these cases:
 - The app will not start.
 - You need to restore data onto a new computer before starting the app there.
 
-Always stop the `mobile-app` server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk and cannot coordinate with a running server. If a competition has a change that could not be written to disk, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the change's log file by renaming it so its name no longer ends in `.json`, as [Write guarantees](../../architecture/data-model.md#5-write-guarantees) explains. The lines the command prints above the refusal name that file.
+Always stop the `mobile-app` server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk. If a server has the folder open, the command stops with "This folder is already open in another Bracket Creator on this computer" and changes nothing. If a competition has a change that could not be written to disk, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the change's log file by renaming it so its name no longer ends in `.json`, as [Write guarantees](../../architecture/data-model.md#5-write-guarantees) explains. The lines the command prints above the refusal name that file.
 
 ### Command-line backup
 

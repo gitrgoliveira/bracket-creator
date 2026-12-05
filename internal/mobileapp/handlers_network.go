@@ -104,7 +104,7 @@ func registerNetworkHandlers(r *gin.RouterGroup, opts RouterOptions, lookup netw
 //   - One IPv4 address: that address alone.
 //   - An IPv6 address: none, since the list is of IPv4 addresses.
 //   - Another name: the addresses it resolves to, as for an address (all
-//     loopback is LocalhostOnly).
+//     loopback is LocalhostOnly); none when the name no longer resolves.
 func networkAddresses(ctx context.Context, listenHost string, port int, lookup networkLookup) (networkAddressesResponse, error) {
 	resp := networkAddressesResponse{Port: port, Addresses: []networkAddress{}}
 	host := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(listenHost), "["), "]")
@@ -123,7 +123,10 @@ func networkAddresses(ctx context.Context, listenHost string, port int, lookup n
 			ips, err := lookup.resolve(rctx, host)
 			cancel()
 			if err != nil {
-				return resp, err
+				// The name resolved when the server started, so a failure now is
+				// the network (the hall's DNS down): no addresses, as with no
+				// network, never a server fault.
+				return resp, nil
 			}
 			only = ips
 		}

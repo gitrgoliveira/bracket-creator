@@ -53,13 +53,21 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 			return openResult{}, err
 		}
 	}
-	if err := prepareFolder(path, create); err != nil {
+	made, err := prepareFolder(path, create)
+	if err != nil {
 		return openResult{}, err
 	}
 
 	inst, err := s.cfg.Open(path)
 	if err != nil {
 		slog.Warn("launch: a folder failed its checks", "folder", path, "err", err)
+		if made {
+			// This request made the folder, so everything in it (an empty
+			// folder, the lock the checks took) is this request's too.
+			if rmErr := os.RemoveAll(path); rmErr != nil {
+				slog.Warn("launch: the folder made for a failed open was not removed", "folder", path, "err", rmErr)
+			}
+		}
 		return openResult{}, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: err.Error(), folder: path}
 	}
 	s.stateMu.Lock()
@@ -106,24 +114,26 @@ func checkSwitchPassword(inst Instance, password string) error {
 }
 
 // prepareFolder makes the folder at path when create is set, and otherwise
-// requires one to be there.
-func prepareFolder(path string, create bool) error {
+// requires one to be there. made says whether this call made the folder, so a
+// failed open can take it away again.
+func prepareFolder(path string, create bool) (made bool, err error) {
 	if create {
-		if err := os.MkdirAll(path, newFolderPerm); err != nil {
-			return &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "The folder could not be made: " + err.Error(), folder: path}
+		made = !pathTaken(path)
+		if err = os.MkdirAll(path, newFolderPerm); err != nil {
+			return false, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "The folder could not be made: " + err.Error(), folder: path}
 		}
-		return nil
+		return made, nil
 	}
 	info, err := os.Stat(path)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return &launcherError{status: http.StatusNotFound, code: "folder_missing", sentence: "There is no folder at this path. Check it, or choose A new tournament to make the folder.", folder: path}
+		return false, &launcherError{status: http.StatusNotFound, code: "folder_missing", sentence: "There is no folder at this path. Check it, or choose A new tournament to make the folder.", folder: path}
 	case err != nil:
-		return &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "The folder cannot be read: " + err.Error(), folder: path}
+		return false, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "The folder cannot be read: " + err.Error(), folder: path}
 	case !info.IsDir():
-		return &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "This path is a file, not a folder. Choose the folder that holds the tournament.", folder: path}
+		return false, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "This path is a file, not a folder. Choose the folder that holds the tournament.", folder: path}
 	}
-	return nil
+	return false, nil
 }
 
 // remember puts path first in the remembered list; a failure to write the

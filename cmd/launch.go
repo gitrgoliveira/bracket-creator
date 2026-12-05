@@ -213,6 +213,9 @@ func (l *launch) run(parent context.Context) (runErr error) {
 		case sig := <-sigCh:
 			slog.Info("launch: stopping", "signal", sig.String())
 			stop()
+			// A second Ctrl+C during the shutdown gets the default handling,
+			// which ends the program at once.
+			l.stopNotify(sigCh)
 		case <-ctx.Done():
 		}
 	}()

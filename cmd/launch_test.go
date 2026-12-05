@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -202,6 +203,7 @@ type testLaunch struct {
 	dialogs *fakeDialogs
 	tray    *fakeTrayHost
 	signals chan chan<- os.Signal
+	stops   atomic.Int32 // calls of stopNotify
 	first   int
 	choice  func() (launcher.PortChoice, error)
 	opened  []appOptions
@@ -244,7 +246,7 @@ func newTestLaunch(t *testing.T) *testLaunch {
 		homeDir:     func() (string, error) { return tl.dir, nil },
 		hallURLs:    func(port int) []string { return []string{"http://192.0.2.10:" + strconv.Itoa(port)} },
 		notify:      func(c chan<- os.Signal) { tl.signals <- c },
-		stopNotify:  func(chan<- os.Signal) {},
+		stopNotify:  func(chan<- os.Signal) { tl.stops.Add(1) },
 		readEnv:     func() (serverEnv, error) { return serverEnv{maxSSEClients: 10}, nil },
 		shutdownFor: 5 * time.Second,
 	}
@@ -342,6 +344,7 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 
 	tl.interrupt(t)
 	require.NoError(t, waitFor(t, done, "the launch to stop"))
+	assert.Equal(t, int32(2), tl.stops.Load(), "Ctrl+C stops listening for signals at once, so a second one ends the program; the return stops it again")
 
 	// The folder was closed: its lock is free again.
 	app, err := openApp(folder, appOptions{})

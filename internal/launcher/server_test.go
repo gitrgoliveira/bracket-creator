@@ -429,6 +429,21 @@ func TestAFolderThatFailsItsChecksLeavesTheOpenOneOpen(t *testing.T) {
 	}
 }
 
+func TestAFolderMadeForAFailedOpenIsTakenAwayAgain(t *testing.T) {
+	f := newServerFixture(t, nil)
+	f.opener.failWith = errors.New("not this one")
+	made := filepath.Join(t.TempDir(), "Spring Taikai")
+	expectRefusal(t, f.openPath(t, made, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if pathTaken(made) {
+		t.Fatal("the folder this request made was left behind by the failed open")
+	}
+	kept := t.TempDir()
+	expectRefusal(t, f.openPath(t, kept, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if !pathTaken(kept) {
+		t.Fatal("a folder that was already there was removed by the failed open")
+	}
+}
+
 func TestSwitchingAwayFromATournamentAsksItsPassword(t *testing.T) {
 	f := newServerFixture(t, nil)
 	f.opener.holds = true

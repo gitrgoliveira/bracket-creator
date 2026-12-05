@@ -107,16 +107,16 @@ func TestSuggestNewFolder_NeverAnExistingFolder(t *testing.T) {
 	assert.Equal(t, "Tournament 4 Dec 2026 (3)", s.Name)
 }
 
-func TestSuggestNewFolder_GivesUpCountingAfterMaxTries(t *testing.T) {
+func TestSuggestNewFolder_KeepsCountingPastNinetyNine(t *testing.T) {
 	home := t.TempDir()
 	parent := filepath.Join(home, "Bracket Creator")
 	require.NoError(t, os.MkdirAll(filepath.Join(parent, "Tournament 4 Dec 2026"), 0o700))
-	for n := 2; n <= maxSuggestTries; n++ {
+	for n := 2; n <= 100; n++ {
 		require.NoError(t, os.Mkdir(filepath.Join(parent, "Tournament 4 Dec 2026 ("+strconv.Itoa(n)+")"), 0o700))
 	}
 	s, err := SuggestNewFolder(SuggestEnv{HomeDir: homeIs(home), Now: fixedNow})
 	require.NoError(t, err)
-	assert.Equal(t, "Tournament 4 Dec 2026", s.Name, "the plain name is offered; the page explains a taken folder")
+	assert.Equal(t, "Tournament 4 Dec 2026 (101)", s.Name, "the suggestion is never a taken folder")
 }
 
 func TestSuggestNewFolder_UsesTheClock(t *testing.T) {

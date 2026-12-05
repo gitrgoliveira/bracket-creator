@@ -91,7 +91,9 @@ func (f folderSource) TournamentName() (string, error) {
 
 // RunningMatches counts the running matches of every competition: its pool
 // (and league and Swiss) matches, its knockout rounds and the 3rd-place
-// match beside them, as state.Store.RunningMatchOnCourt reads them.
+// match beside them, as state.Store.RunningMatchOnCourt reads them. A
+// competition whose files cannot be read is left out of the count and logged,
+// so one damaged competition does not freeze the count of the others.
 func (f folderSource) RunningMatches() (int, error) {
 	ids, err := f.store.ListCompetitions()
 	if err != nil {
@@ -99,32 +101,44 @@ func (f folderSource) RunningMatches() (int, error) {
 	}
 	running := 0
 	for _, id := range ids {
-		matches, err := f.store.LoadPoolMatches(id)
+		n, err := f.competitionRunning(id)
 		if err != nil {
-			return 0, err
+			slog.Debug("launch: the tray could not count one competition's running matches", "competition", id, "err", err)
+			continue
 		}
-		for i := range matches {
-			if matches[i].Status == state.MatchStatusRunning {
+		running += n
+	}
+	return running, nil
+}
+
+// competitionRunning counts the running matches of one competition.
+func (f folderSource) competitionRunning(id string) (int, error) {
+	matches, err := f.store.LoadPoolMatches(id)
+	if err != nil {
+		return 0, err
+	}
+	running := 0
+	for i := range matches {
+		if matches[i].Status == state.MatchStatusRunning {
+			running++
+		}
+	}
+	bracket, err := f.store.LoadBracket(id)
+	if err != nil {
+		return 0, err
+	}
+	if bracket == nil {
+		return running, nil
+	}
+	for _, round := range bracket.Rounds {
+		for i := range round {
+			if round[i].Status == state.MatchStatusRunning {
 				running++
 			}
 		}
-		bracket, err := f.store.LoadBracket(id)
-		if err != nil {
-			return 0, err
-		}
-		if bracket == nil {
-			continue
-		}
-		for _, round := range bracket.Rounds {
-			for i := range round {
-				if round[i].Status == state.MatchStatusRunning {
-					running++
-				}
-			}
-		}
-		if bm := bracket.ThirdPlaceMatch; bm != nil && bm.Status == state.MatchStatusRunning {
-			running++
-		}
+	}
+	if bm := bracket.ThirdPlaceMatch; bm != nil && bm.Status == state.MatchStatusRunning {
+		running++
 	}
 	return running, nil
 }

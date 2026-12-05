@@ -18,9 +18,6 @@ const SuggestParentName = "Bracket Creator"
 // same in every country.
 const suggestDateLayout = "2 Jan 2006"
 
-// maxSuggestTries bounds the " (2)", " (3)" ... search for a name not taken.
-const maxSuggestTries = 99
-
 // Suggestion is the folder a new tournament is offered in: the folder name,
 // prefilled and editable on the page, inside Parent.
 type Suggestion struct {
@@ -66,9 +63,6 @@ func SuggestNewFolder(env SuggestEnv) (Suggestion, error) {
 	base := "Tournament " + now().Format(suggestDateLayout)
 	name := base
 	for n := 2; pathTaken(filepath.Join(parent, name)); n++ {
-		if n > maxSuggestTries {
-			return Suggestion{Parent: parent, Name: base}, nil
-		}
 		name = fmt.Sprintf("%s (%d)", base, n)
 	}
 	return Suggestion{Parent: parent, Name: name}, nil

@@ -164,15 +164,33 @@ func TestFolderSourceCountsRunningMatches(t *testing.T) {
 	store.tErr = boom
 	_, err = src.TournamentName()
 	assert.ErrorIs(t, err, boom)
-	store.bracketErr = boom
-	_, err = src.RunningMatches()
-	assert.ErrorIs(t, err, boom)
-	store.poolErr = boom
-	_, err = src.RunningMatches()
-	assert.ErrorIs(t, err, boom)
 	store.listErr = boom
 	_, err = src.RunningMatches()
 	assert.ErrorIs(t, err, boom)
+}
+
+// perCompetitionErrStore fails the loads of one competition only.
+type perCompetitionErrStore struct {
+	*fakeFolderStore
+	bad string
+}
+
+func (s perCompetitionErrStore) LoadPoolMatches(id string) ([]state.MatchResult, error) {
+	if id == s.bad {
+		return nil, errors.New("unreadable")
+	}
+	return s.fakeFolderStore.LoadPoolMatches(id)
+}
+
+func TestFolderSourceCountsTheReadableCompetitionsWhenOneCannotBeRead(t *testing.T) {
+	running := state.MatchStatusRunning
+	store := perCompetitionErrStore{bad: "broken", fakeFolderStore: &fakeFolderStore{
+		comps: []string{"broken", "mens"},
+		pools: map[string][]state.MatchResult{"mens": {{Status: running}, {Status: running}}},
+	}}
+	n, err := NewFolderSource(store, mobileapp.NewHubWithLimits(0, 0)).RunningMatches()
+	require.NoError(t, err)
+	assert.Equal(t, 2, n, "the unreadable competition does not stop the others being counted")
 }
 
 func TestHubListenIsToldAfterEachBroadcast(t *testing.T) {

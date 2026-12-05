@@ -214,3 +214,47 @@ func TestRequestBaseURL(t *testing.T) {
 		})
 	}
 }
+
+// bc-slim FR1: the page names ONE app script, the viewer bundle; a page under
+// /admin gets the operator bundle in its place, with the same test the page's
+// router makes (a path starting "/admin"), so a page never loads one bundle
+// while its router asks for the other.
+func TestWithBundle(t *testing.T) {
+	page := `<script type="module" src="/dist/bundle_viewer.js" onerror="bcModuleFailed(this)"></script>`
+	assert.Equal(t, page, withBundle(page, false), "a viewer page keeps the viewer bundle")
+	assert.Equal(t,
+		`<script type="module" src="/dist/bundle_operator.js" onerror="bcModuleFailed(this)"></script>`,
+		withBundle(page, true), "an operator page runs the operator bundle")
+
+	for path, operator := range map[string]bool{
+		"/":                    false,
+		"/display":             false,
+		"/competition/x/pools": false,
+		"/reset":               false,
+		"/admin":               true,
+		"/admin/":              true,
+		"/admin/shiaijo/A":     true,
+		"/admin/competition/x": true,
+	} {
+		assert.Equal(t, operator, isOperatorPath(path), path)
+	}
+}
+
+// Every file of the built front end the page names, script or stylesheet or
+// icon, moves under the build's own directory, src and href alike.
+func TestWithAssetPrefix_RewritesSrcAndHref(t *testing.T) {
+	page := `<link rel="icon" href="/dist/favicon.jpeg"><link rel="stylesheet" href="/dist/app.css">` +
+		`<script src="/dist/vendor.js"></script><script type="module" src="/dist/bundle_viewer.js"></script>` +
+		`<a href="/admin">admin</a>`
+	got := withAssetPrefix(page, "0123456789abcdef")
+	for _, want := range []string{
+		`href="/dist/0123456789abcdef/favicon.jpeg"`,
+		`href="/dist/0123456789abcdef/app.css"`,
+		`src="/dist/0123456789abcdef/vendor.js"`,
+		`src="/dist/0123456789abcdef/bundle_viewer.js"`,
+		`href="/admin"`,
+	} {
+		assert.Contains(t, got, want)
+	}
+	assert.Equal(t, page, withAssetPrefix(page, ""), "no hash, no prefix")
+}

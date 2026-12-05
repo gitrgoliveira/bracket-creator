@@ -49,7 +49,7 @@ endif
 SHA256_CHECK := $(if $(shell command -v sha256sum 2>/dev/null),sha256sum,shasum -a 256) -c --quiet -
 
 # Define phony targets
-.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile esbuild-jsx goreleaser/test release version
+.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile frontend/build vendor-frontend goreleaser/test release version
 
 default: help ## Show help information (default)
 
@@ -244,34 +244,68 @@ go/test-race: go/lint ## Run tests with race detection
 	
 go/build: $(BIN_PATH)/$(BIN_NAME) ## Build the application locally
 
-vendor-frontend:
-	@echo "Downloading frontend dependencies..."
-	@mkdir -p web-mobile/vendor
-	@curl -fsSL https://unpkg.com/preact@10.29.8/dist/preact.min.js -o web-mobile/vendor/preact.min.js
-	@curl -fsSL https://unpkg.com/preact@10.29.8/hooks/dist/hooks.umd.js -o web-mobile/vendor/hooks.umd.js
-	@curl -fsSL https://unpkg.com/preact@10.29.8/compat/dist/compat.umd.js -o web-mobile/vendor/compat.umd.js
-	@curl -fsSL https://unpkg.com/preact-router@4.1.2/dist/preact-router.umd.js -o web-mobile/vendor/preact-router.umd.js
-	@# The binary embeds these files, so a file unpkg serves changed under the
-	@# same version must fail the build rather than ship. On a mismatch the
-	@# downloads are removed, so a later plain `go build` cannot embed them.
-	@# Bump the hashes with the URLs (and the Homebrew formula's resources).
-	@printf '%s  %s\n' \
-		25aa00978fef96e4fd0020cc723a41c3b1a1e81c9c087eff26a77e07a4867e8e web-mobile/vendor/preact.min.js \
-		5c29238e5dc99df306d7f7fff038591a397cfcfabb59f81fbdef43d670aa0566 web-mobile/vendor/hooks.umd.js \
-		a4a23b4cbe4d8062a9c1ccddc09386357bce3168a12f917fbef1a4543b88d4fa web-mobile/vendor/compat.umd.js \
-		4807939f589eb35ce3e8d907361789ac835dc3f809bef3cda06df13b762a4d0a web-mobile/vendor/preact-router.umd.js \
-		| $(SHA256_CHECK) || { rm -f web-mobile/vendor/*.js; echo "vendor-frontend: checksum mismatch, downloads removed" >&2; exit 1; }
+# The four Preact files the page runs, concatenated in this order into
+# dist/vendor.js. The binary embeds what they become, so a file unpkg serves
+# changed under the same version must fail the build rather than ship: each is
+# checked against its hash. Bump the hashes with the URLs (and the Homebrew
+# formula's resources).
+VENDOR_JS := web-mobile/vendor/preact.min.js web-mobile/vendor/hooks.umd.js web-mobile/vendor/compat.umd.js web-mobile/vendor/preact-router.umd.js
+VENDOR_SUMS := printf '%s  %s\n' \
+	25aa00978fef96e4fd0020cc723a41c3b1a1e81c9c087eff26a77e07a4867e8e web-mobile/vendor/preact.min.js \
+	5c29238e5dc99df306d7f7fff038591a397cfcfabb59f81fbdef43d670aa0566 web-mobile/vendor/hooks.umd.js \
+	a4a23b4cbe4d8062a9c1ccddc09386357bce3168a12f917fbef1a4543b88d4fa web-mobile/vendor/compat.umd.js \
+	4807939f589eb35ce3e8d907361789ac835dc3f809bef3cda06df13b762a4d0a web-mobile/vendor/preact-router.umd.js
 
-esbuild-jsx: ## Pre-compile JSX files to web-mobile/dist/
-	@echo "Pre-compiling JSX files..."
+# Downloads the Preact files only when the staged ones do not match their
+# hashes, so a build with them already in place (a packager that staged them,
+# a second build) needs no network. On a mismatch after the download the files
+# are removed, so a later plain `go build` cannot embed them.
+vendor-frontend: ## Stage the Preact files in web-mobile/vendor/ (downloads only what is missing or wrong)
+	@if $(VENDOR_SUMS) | $(SHA256_CHECK) >/dev/null 2>&1; then \
+		echo "Frontend dependencies already staged."; \
+	else \
+		echo "Downloading frontend dependencies..."; \
+		mkdir -p web-mobile/vendor && \
+		curl -fsSL https://unpkg.com/preact@10.29.8/dist/preact.min.js -o web-mobile/vendor/preact.min.js && \
+		curl -fsSL https://unpkg.com/preact@10.29.8/hooks/dist/hooks.umd.js -o web-mobile/vendor/hooks.umd.js && \
+		curl -fsSL https://unpkg.com/preact@10.29.8/compat/dist/compat.umd.js -o web-mobile/vendor/compat.umd.js && \
+		curl -fsSL https://unpkg.com/preact-router@4.1.2/dist/preact-router.umd.js -o web-mobile/vendor/preact-router.umd.js && \
+		$(VENDOR_SUMS) | $(SHA256_CHECK) || { rm -f $(VENDOR_JS); echo "vendor-frontend: download failed or checksum mismatch, downloads removed" >&2; exit 1; }; \
+	fi
+
+# The esbuild program frontend/build runs. A packager with no npx sets it to a
+# staged esbuild: make frontend/build ESBUILD=/path/to/esbuild
+ESBUILD ?= npx --yes esbuild
+
+# frontend/build: the one build of web-mobile/dist/, which the binary embeds
+# whole and the server serves under /dist/<content hash>/ (bc-slim FR1, FR4,
+# FR6). .goreleaser.yaml and the Homebrew formula call this target rather than
+# carrying their own esbuild line.
+#   bundle_viewer.js    every public page (js/bundle_viewer.jsx)
+#   bundle_operator.js  every page under /admin (js/bundle_operator.jsx)
+#   vendor.js           the four Preact files above, in order
+#   app.css             css/styles.css then css/posters.css, minified
+#   fonts/              vendor/fonts, which app.css names relatively
+#   favicon.jpeg, logo.jpeg  the page's icon and default logo, hashed with the rest
+# go/generate runs first, so a regenerated glossary is in the bundles. The
+# folder is emptied first (all but the tracked placeholder): a file an older
+# build left would be embedded, hashed and served.
+frontend/build: vendor-frontend go/generate ## Build the front end into web-mobile/dist/ (two bundles, vendor.js, app.css, fonts)
+	@echo "Building the front end..."
 	@mkdir -p web-mobile/dist
-	npx --yes esbuild web-mobile/js/*.jsx \
+	@find web-mobile/dist -mindepth 1 -maxdepth 1 ! -name keep -exec rm -rf {} +
+	$(ESBUILD) web-mobile/js/bundle_viewer.jsx web-mobile/js/bundle_operator.jsx \
+		--bundle --format=esm --minify --keep-names --log-level=warning \
 		--outdir=web-mobile/dist --loader:.jsx=jsx \
 		--jsx-factory=React.createElement --jsx-fragment=React.Fragment
+	@# Each vendor file ends with a source-map comment naming a map that is not
+	@# shipped; the comments go, and a newline keeps the files apart.
+	@for f in $(VENDOR_JS); do grep -v '^//# sourceMappingURL=' "$$f"; echo; done > web-mobile/dist/vendor.js
+	@cat web-mobile/css/styles.css web-mobile/css/posters.css | $(ESBUILD) --loader=css --minify --log-level=warning > web-mobile/dist/app.css
+	@cp -R web-mobile/vendor/fonts web-mobile/dist/fonts
+	@cp web-mobile/favicon.jpeg web-mobile/logo.jpeg web-mobile/dist/
 
-# go/generate is listed after esbuild-jsx so generation still runs once the
-# dist/ directory exists, matching the order when it was inline in this recipe.
-$(BIN_PATH)/$(BIN_NAME): vendor-frontend esbuild-jsx go/generate $(GO_SOURCES) $(EMBEDDED_ASSETS)
+$(BIN_PATH)/$(BIN_NAME): frontend/build $(GO_SOURCES) $(EMBEDDED_ASSETS)
 	@echo "Building $(BIN_NAME) version $(VERSION)..."
 	@mkdir -p $(BIN_PATH)
 	@# -buildvcs=false: version/commit/build-date are already embedded via `go generate`

@@ -28,6 +28,8 @@
 // a quiet line (#453); Correct is refused while a bout is live and Start while
 // a correction is open (#462, bc-crpn), so S4 opens its correction by sending
 // the live bout back first; the withdrawal prompt picks no side (bc-dsid).
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '../fixtures/test.mjs';
 import { journeyShots } from '../fixtures/shots.mjs';
 import { auditLog } from '../fixtures/audit.mjs';
@@ -129,20 +131,49 @@ async function liveOnConsole() {
   return l ? { comp: compOfMeta(l.meta), ...l } : null;
 }
 
+// The app's own pace rule as one ES module: court_pace.jsx (with the server
+// clock leaf it reads, whose offset the page sets) bundled from the source by
+// the esbuild the build uses (the Makefile's ESBUILD, `npx --yes esbuild`
+// unless the environment names another). The page's bundles keep their modules
+// inside them, so the rule cannot be imported from the page's build directory;
+// built here, it is the same source the bundles hold. Built once per run.
+let paceModuleSource = null;
+function paceModule() {
+  if (paceModuleSource) return paceModuleSource;
+  const [cmd, ...pre] = (process.env.ESBUILD || 'npx --yes esbuild').split(/\s+/).filter(Boolean);
+  const js = fileURLToPath(new URL('../../../web-mobile/js/', import.meta.url));
+  paceModuleSource = execFileSync(cmd, [...pre,
+    '--bundle', '--format=esm', '--log-level=warning',
+    '--loader=jsx', '--loader:.jsx=jsx', '--sourcefile=pace_entry.jsx',
+    '--jsx-factory=React.createElement', '--jsx-fragment=React.Fragment',
+  ], {
+    // The entry comes on stdin, whose imports esbuild resolves from the cwd.
+    input: "export * from './court_pace.jsx';\nexport { setServerClockOffsetMs } from './server_clock.jsx';\n",
+    encoding: 'utf8',
+    cwd: js,
+  });
+  return paceModuleSource;
+}
+
 // What the court's pace makes of `court`'s waiting matches right now, worked
-// out in `page` by the app's own rule: court_pace.jsx, imported from the
-// build's directory the page loaded (the same URL app.jsx imports it by, so the
-// same module and the same server clock), over the competitions as the server
-// holds them (fetchCompetitions, the viewer's input to courtPaceLookup) and the
-// page's clock (paceClockNow). Each waiting match gets its display at this
-// minute and the next, since a screen loaded after this read computes its own
-// at one of the two (its pace tick is 60 s). `match` is the one with
-// competition `compId` planned at `planned`.
+// out in `page` by the app's own rule (paceModule), in the server's clock frame
+// as the page learns it (GET /api/time, half the round trip added, as
+// api_client_clock.jsx does), over the competitions as the server holds them
+// (fetchCompetitions, the viewer's input to courtPaceLookup) and the page's
+// clock (paceClockNow). Each waiting match gets its display at this minute and
+// the next, since a screen loaded after this read computes its own at one of
+// the two (its pace tick is 60 s). `match` is the one with competition
+// `compId` planned at `planned`.
 async function paceExpected(page, { court, compId, planned }) {
   await expect.poll(() => page.evaluate(() => typeof window.API?.fetchCompetitions === 'function')).toBe(true);
-  return page.evaluate(async ({ court, compId, planned }) => {
-    const src = [...document.querySelectorAll('script[type="module"][src*="/dist/"]')][0].src;
-    const pace = await import(new URL('court_pace.jsx', src).href);
+  return page.evaluate(async ({ court, compId, planned, code }) => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const pace = await import(url);
+    URL.revokeObjectURL(url);
+    const t0 = Date.now();
+    const time = await (await fetch('/api/time')).json();
+    const t1 = Date.now();
+    pace.setServerClockOffsetMs((time.nowMs + Math.round((t1 - t0) / 2)) - t1);
     const comps = await window.API.fetchCompetitions();
     const clock = pace.paceClockNow();
     const waiting = pace.courtPaceEntriesOf(comps)
@@ -157,7 +188,7 @@ async function paceExpected(page, { court, compId, planned }) {
       match: one ? { matchId: one.matchId, displays: displays(one) } : null,
       waiting: waiting.map((e) => ({ competitionId: e.competitionId, matchId: e.matchId, scheduledAt: e.scheduledAt, displays: displays(e) })),
     };
-  }, { court, compId, planned });
+  }, { court, compId, planned, code: paceModule() });
 }
 
 // Finish the running SI bout (starting Up next when the court is idle) for the

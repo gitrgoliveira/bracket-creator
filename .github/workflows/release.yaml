@@ -6,7 +6,48 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+*"
 
 jobs:
+  # The release check for the front end (bc-slim): build the app as `make
+  # go/build` does, boot EVERY page of it in a real browser (the operator's
+  # under the operator bundle, the public ones under the viewer bundle), and
+  # prove a stale tab reloads exactly once. Any console error on any page, a
+  # page that loads the wrong bundle, or a reload that loops fails this job,
+  # and GoReleaser waits for it, so a build with a broken screen is never
+  # published. The journeys are scripts/e2e's own; the rest of that suite is
+  # not run here.
+  boot-every-surface:
+    name: Boot every surface
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+      - name: Install the e2e harness and its browser
+        run: |
+          set -euo pipefail
+          make e2e/deps
+          npm --prefix scripts/e2e exec -- playwright install-deps chromium
+      - name: Boot every surface and reload a stale tab
+        run: |
+          make e2e E2E_ARGS="journeys/boot-every-surface.spec.mjs journeys/boot-every-surface.public.spec.mjs journeys/stale-build-reload.spec.mjs"
+      - name: Keep the traces of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot-every-surface-traces
+          path: scripts/e2e/output/
+          if-no-files-found: ignore
+
   goreleaser:
+    needs: boot-every-surface
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -61,10 +102,12 @@ jobs:
           # The slim image's dpkg path-exclude filter strips manpages/docs at
           # unpack time; remove it so the test sees the package's real payload.
           # Beyond `version`, the debian check also starts the mobile app and
-          # fetches its UI assets (dist/app.js, dist/glossary_data.js and the
-          # four vendor/*.js Preact files): a goreleaser build that embeds no
-          # Preact (web-mobile/vendor's gitignored files were never fetched)
-          # still runs `version` fine but serves a blank UI, which this catches.
+          # fetches its built front end (make frontend/build: the two bundles,
+          # vendor.js with the four Preact files, app.css and a font) and checks
+          # each page names its own bundle: a goreleaser build that embeds no
+          # front end, or no Preact (web-mobile/vendor's gitignored files were
+          # never fetched), still runs `version` fine but serves a blank UI,
+          # which this catches.
           docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" debian:stable-slim bash -c "
             set -e
             rm -f /etc/dpkg/dpkg.cfg.d/docker
@@ -80,12 +123,13 @@ jobs:
               curl -fsS -o /dev/null http://localhost:18080/api/auth-config && break
               sleep 1
             done
-            curl -fsS -o /dev/null http://localhost:18080/dist/app.js
-            curl -fsS -o /dev/null http://localhost:18080/dist/glossary_data.js
-            curl -fsS -o /dev/null http://localhost:18080/vendor/preact.min.js
-            curl -fsS -o /dev/null http://localhost:18080/vendor/hooks.umd.js
-            curl -fsS -o /dev/null http://localhost:18080/vendor/compat.umd.js
-            curl -fsS -o /dev/null http://localhost:18080/vendor/preact-router.umd.js
+            curl -fsS -o /dev/null http://localhost:18080/dist/bundle_viewer.js
+            curl -fsS -o /dev/null http://localhost:18080/dist/bundle_operator.js
+            curl -fsS -o /dev/null http://localhost:18080/dist/app.css
+            curl -fsS -o /dev/null http://localhost:18080/dist/fonts/archivo/archivo-latin.woff2
+            test \$(curl -fsS http://localhost:18080/dist/vendor.js | wc -c) -gt 20000
+            curl -fsS http://localhost:18080/ | grep -q 'bundle_viewer.js\"'
+            curl -fsS http://localhost:18080/admin | grep -q 'bundle_operator.js\"'
             kill \$pid 2>/dev/null || true
           "
           docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" fedora:latest bash -c \

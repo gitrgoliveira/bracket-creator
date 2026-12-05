@@ -41,6 +41,17 @@ const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 // state from the URL.
 const AppRouter = window.AppRouter || null;
 
+// modeCrossesBundle: whether `mode` belongs to the other bundle than the one
+// this page runs (bc-slim FR1): admin mode to the operator bundle, every other
+// mode to the viewer bundle, as the server picks by path (router.jsx
+// bundleForPath). Such a mode is reached with a full page load, never rendered
+// here: the viewer bundle does not hold the operator's screens.
+function modeCrossesBundle(mode) {
+  const loaded = AppRouter && AppRouter.pageBundle ? AppRouter.pageBundle() : null;
+  if (!loaded) return false;
+  return (mode === "admin" ? "operator" : "viewer") !== loaded;
+}
+
 // bc-hnam: how long the page waits before reading again when a read as a new
 // audience failed (the reload effect in App).
 const AUDIENCE_RETRY_MS = 3000;
@@ -832,12 +843,24 @@ function App() {
   // also notifying any mounted Routers: letting <Router>-driven
   // listeners react to programmatic navigation without a separate
   // popstate dispatch.
+  // A mode of the other bundle (modeCrossesBundle) loads its page afresh: the
+  // page of the mode's URL, or this one again when the address bar already
+  // shows it (back or forward across /admin). The URL sync below stands aside.
+  useEffect(() => {
+    if (!modeCrossesBundle(mode)) return;
+    const here = window.location.pathname;
+    const url = mode === "display" ? here : pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab);
+    if (url === here) window.location.reload();
+    else window.location.assign(url);
+  }, [mode, viewerScreen, viewerCompId, adminView, viewerTab]);
+
   useEffect(() => {
     // Display mode doesn't have an internal state machine: the URL is
     // already at /display?... and DisplayRoute reads the query params
     // on its own. Skip URL syncing here to avoid stripping the
     // query string (pathFromState only emits the path, not the query).
     if (mode === "display") return;
+    if (modeCrossesBundle(mode)) return;
     const url = pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab);
     if (window.location.pathname !== url) {
       // Consume the replace flag only when we actually rewrite, so a no-op
@@ -945,7 +968,10 @@ function App() {
       // load-bearing fix anyway.
     }
     if (mode === "admin") {
-      setMode("viewer");
+      // On the operator bundle's page the prompt opens over the viewer home
+      // at /admin, as a sign-in deep link does: leaving admin mode would load
+      // the viewer page, which would not open it.
+      if (!modeCrossesBundle("viewer")) setMode("viewer");
       setAuthPrompt(true);
       authPromptRef.current = true;
     }
@@ -1984,6 +2010,8 @@ function App() {
     setAnnouncements(prev => prev.filter(a => a.id !== id));
   }, []);
 
+  // A mode of the other bundle is on its way (the full load above).
+  if (modeCrossesBundle(mode)) return <window.LoadingSpinner text="Loading..." />;
   if (loading && !selectedCompData) return <window.LoadingSpinner text="Loading..." />;
   // bc-hnam: data read as another audience is never shown; it is being read
   // again as this one (the reload effect above).

@@ -38,12 +38,14 @@ import { PUBLIC_DRAW_PREPARING } from './draw_visibility.jsx';
 
 // The one line the picker and the hero-empty state show while a competition's
 // participants failed to load (rosterAvailable:false on the aggregate, see
-// rosterFullyLoaded). Everything else those two say is a claim ABOUT the
+// rosterFullyLoaded), or while the home holds only its window and the whole
+// list is on its way (viewer_home.jsx), so it says "have not loaded" and fits
+// both. Everything else those two say is a claim ABOUT the
 // roster, and with part of it missing the honest answer is this rather than
 // silence: silence looked like a control that had stopped working (bc-wlhc),
 // and the chips' own silence already covers the per-entry claim.
 export const ROSTER_NOT_LOADED =
-  "Some competitor lists could not be loaded, so not everyone can be found here yet.";
+  "Some competitor lists have not loaded, so not everyone can be found here yet.";
 
 const { useState, useMemo, useCallback, useRef } = React;
 const pluralize = window.pluralize;

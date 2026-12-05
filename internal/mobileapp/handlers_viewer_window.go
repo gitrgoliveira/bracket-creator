@@ -39,9 +39,10 @@ import (
 // queue is numbered before the cut. The mask, the judge and the single-flight
 // are the list's.
 
-// viewerWindowNow is the window's clock: the server's, in its local zone (the
-// hosting docs ask for TZ to be the venue's). A variable only so a test can
-// fix it; production never sets it.
+// viewerWindowNow is the window's clock: the server's, in its local zone, so
+// the host's TZ must be the venue's (specs/openapi.yaml says so on the
+// window's route). A variable only so a test can fix it; production never
+// sets it.
 var viewerWindowNow = time.Now
 
 // viewerWindowCounts is a competition's match counts on the window

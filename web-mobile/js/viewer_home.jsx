@@ -150,8 +150,15 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
   const [primaryKey, setPrimaryKey] = usePrimaryWatch();
   // Derived beside the roster because it qualifies it: a non-empty roster does
   // not mean every competition's participants loaded, and only the panel's
-  // "not in this tournament" claim depends on the difference.
-  const rosterLoaded = useMemo(() => rosterFullyLoaded(t.competitions), [t.competitions]);
+  // "not in this tournament" claim and the shared link's settling depend on the
+  // difference. The window (windowCompetitions) lists only the competitors its
+  // kept matches name, so while `t` holds the window and not the whole
+  // tournament (app.jsx's fullList) the roster is not loaded either: a ?w=
+  // competitor missing from the window stays outstanding until the whole list
+  // arrives, instead of settling, leaving the address bar and dropping out.
+  const rosterLoaded = useMemo(
+    () => comps !== windowCompetitions && rosterFullyLoaded(comps),
+    [comps, windowCompetitions]);
 
   // bc-wlpl: the viewer's one deep link, `?w=` -- a shared list, a printed
   // tag's QR (a one-entry list) and the home address bar are all this. A

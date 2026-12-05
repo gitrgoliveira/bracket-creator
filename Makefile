@@ -533,7 +533,7 @@ e2e/deps: $(E2E_BROWSER_STAMP) ## Install the e2e harness and its Chromium (once
 # E2E_ARGS is handed to `playwright test` as is: a spec path, --grep, --headed,
 # --project, ... e.g. make e2e E2E_ARGS='journeys/smoke.spec.mjs --headed'
 e2e: go/build $(E2E_BROWSER_STAMP) ## Run the local e2e journeys (E2E_ARGS= passes a spec, --grep or --headed to playwright)
-	@cd $(E2E_DIR) && npx playwright test $(E2E_ARGS)
+	@cd $(E2E_DIR) && ESBUILD='$(ESBUILD)' npx playwright test $(E2E_ARGS)
 
 run: go/build ## Run the application locally
 	@echo "Running $(BIN_NAME)..."

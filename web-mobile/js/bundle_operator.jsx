@@ -1,7 +1,9 @@
 // The operator bundle: the one app script a page under /admin loads. It
 // carries the viewer code too (settled S2: each page loads exactly one app
-// script), so the console can open any public view without a second download,
-// and its shared modules run once. `make frontend/build` bundles it to
+// script), so a module both bundles share runs once and the sign-in prompt can
+// open over the viewer home at /admin without a second download. Any other
+// public view is a full load of the viewer bundle (app.jsx modeCrossesBundle).
+// `make frontend/build` bundles it to
 // dist/bundle_operator.js and the server names it on every /admin page
 // (serveIndexHTML).
 //

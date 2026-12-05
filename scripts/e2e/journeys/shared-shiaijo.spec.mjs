@@ -133,8 +133,8 @@ async function liveOnConsole() {
 
 // The app's own pace rule as one ES module: court_pace.jsx (with the server
 // clock leaf it reads, whose offset the page sets) bundled from the source by
-// the esbuild the build uses (the Makefile's ESBUILD, `npx --yes esbuild`
-// unless the environment names another). The page's bundles keep their modules
+// the esbuild the build uses (`make e2e` passes the Makefile's pinned ESBUILD;
+// run on its own, the journey falls back to `npx --yes esbuild`). The page's bundles keep their modules
 // inside them, so the rule cannot be imported from the page's build directory;
 // built here, it is the same source the bundles hold. Built once per run.
 let paceModuleSource = null;

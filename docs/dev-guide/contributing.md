@@ -75,8 +75,8 @@ An explicit `--folder`, `--port`, or `--bind` flag still overrides the env var.
 
 **Important:** `web-mobile/` is a Preact/JSX frontend compiled by esbuild into `web-mobile/dist/` and then embedded into the Go binary at build time. Any change to the `web-mobile/js/` sources (`.js` or `.jsx`) or `web-mobile/css/*.css` requires the following:
 
-1. Rebuild the JS bundle: `cd web-mobile && npm run build` (or `npx esbuild ...`; refer to the project `Makefile`)
-2. Rebuild the binary: `make go/build`
+1. Rebuild the front end: `make frontend/build`
+2. Rebuild the binary: `make go/build` (it runs step 1 too)
 3. Restart the server: `make run-mobile`
 
 Editing these frontend sources and refreshing the browser does **not** pick up changes. The browser still gets the embedded bundle from the last binary build.

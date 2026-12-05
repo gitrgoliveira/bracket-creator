@@ -24,10 +24,10 @@ type Tray struct {
 // NewTray returns the system's tray, not yet shown.
 func NewTray() *Tray { return &Tray{} }
 
-// Available reports whether this build can show a tray icon. True here; a
-// Linux desktop with no tray host still shows nothing, which cannot be told
-// from the program.
-func (*Tray) Available() bool { return true }
+// Available reports whether this build can show a tray icon: always, except on
+// a Linux session with no D-Bus session bus. A Linux desktop with a bus but no
+// tray host still shows nothing, which cannot be told from the program.
+func (*Tray) Available() bool { return trayBusAvailable() }
 
 // Run shows the icon and blocks until Quit. icon is the picture for this
 // system (an ICO on Windows, a PNG elsewhere); a non-nil templateIcon is the

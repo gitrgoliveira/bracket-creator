@@ -523,6 +523,11 @@ func TestAppInstance_AsTheLauncherSeesIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok, "an empty folder has no password to match")
 
+	require.NoError(t, app.store.SaveTournament(&state.Tournament{Name: "Spring Taikai"}))
+	holds, err = app.HoldsTournament()
+	require.NoError(t, err)
+	assert.False(t, holds, "a tournament nobody has set a password for has none to ask")
+
 	require.NoError(t, app.store.SaveTournament(&state.Tournament{Name: "Spring Taikai", Password: "kote"}))
 	holds, err = app.HoldsTournament()
 	require.NoError(t, err)

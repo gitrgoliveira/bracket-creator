@@ -235,13 +235,14 @@ func (s *Server) recentView() []recentEntryView {
 }
 
 // holdsTournament asks inst whether a switch away must be given its admin
-// password; a folder that cannot say counts as holding one, so a read fault
-// never opens the way to a switch without it.
+// password. A folder that cannot say has no password that can be checked
+// either, so it counts as holding none: asking would leave the organiser
+// unable to switch without quitting.
 func holdsTournament(inst Instance) bool {
 	holds, err := inst.HoldsTournament()
 	if err != nil {
-		slog.Warn("launch: whether the open folder holds a tournament cannot be read; its password is asked", "err", err)
-		return true
+		slog.Warn("launch: whether the open folder holds a tournament cannot be read; no password is asked", "err", err)
+		return false
 	}
 	return holds
 }

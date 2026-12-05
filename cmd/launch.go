@@ -437,14 +437,16 @@ func hallURLs(port int) []string {
 	return urls
 }
 
-// HoldsTournament reports whether the folder holds a tournament (launch
-// mode asks for its admin password before switching to another folder).
+// HoldsTournament reports whether the folder holds a tournament someone has
+// claimed with an admin password (launch mode asks for it before switching to
+// another folder). A folder with no tournament, or one nobody has set a
+// password for yet, has none to ask for.
 func (a *appInstance) HoldsTournament() (bool, error) {
 	t, err := a.store.LoadTournament()
 	if err != nil {
 		return false, err
 	}
-	return t != nil, nil
+	return t != nil && t.Password != "", nil
 }
 
 // CheckPassword reports whether password is the folder's tournament admin

@@ -472,14 +472,16 @@ func TestSwitchingAwayFromAnEmptyFolderAsksNoPassword(t *testing.T) {
 	}
 }
 
-func TestAFolderThatCannotSayAsksThePassword(t *testing.T) {
+func TestAFolderThatCannotSayAsksNoPassword(t *testing.T) {
 	f := newServerFixture(t, nil)
 	first := t.TempDir()
 	f.openPath(t, first, false, "")
 	f.opener.made[0].holdsErr = errors.New("unreadable")
-	expectRefusal(t, f.openPath(t, t.TempDir(), false, ""), http.StatusUnauthorized, "password_required")
-	if m := decodeMap(t, f.do(localRequest(http.MethodGet, "/api/launcher/state", nil))); m["holdsTournament"] != true {
+	if m := decodeMap(t, f.do(localRequest(http.MethodGet, "/api/launcher/state", nil))); m["holdsTournament"] != false {
 		t.Fatalf("state: %v", m)
+	}
+	if rec := f.openPath(t, t.TempDir(), false, ""); rec.Code != http.StatusOK {
+		t.Fatalf("switch from a folder that cannot say: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

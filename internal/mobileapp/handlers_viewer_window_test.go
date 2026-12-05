@@ -256,7 +256,11 @@ func TestViewerWindow_HiddenDraftAnswersThePublicNoMatch(t *testing.T) {
 	assert.Equal(t, 6, *public["draft"].PlayerCount, "the roster's size is shown before a draw too")
 
 	organiser, _ := windowItemsOf(t, store, names, organiserAudience())
-	assert.Equal(t, []string{"Pool A-0", "Pool A-1"}, matchIDs(organiser["draft"].PoolMatches))
+	// The organiser's counts hold the draft's matches. The window keeps none of
+	// them: a draw-ready draft in an officiated tournament is not called, so
+	// the board lists none of its matches and they take no place among a
+	// court's next three.
+	assert.Empty(t, organiser["draft"].PoolMatches)
 	assert.Equal(t, viewerWindowCounts{Total: 2}, *organiser["draft"].MatchCounts)
 }
 

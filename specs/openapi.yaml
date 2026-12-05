@@ -9018,7 +9018,8 @@ paths:
         running match; every waiting match of a competition dated today whose
         planned time is at most 30 minutes from the server's clock, overdue
         ones included; per court of the window's day the next three waiting
-        matches in court order that no withdrawal bars; the next-round
+        matches in court order that no withdrawal bars and whose sides are both
+        known, of a competition whose matches are called; the next-round
         bracket match a kept match feeds, with its "Winner of ..." sides; and
         per court the finished matches the home's estimated start times read.
         The window's day is the earliest date, today or later, that still

@@ -113,6 +113,26 @@ describe('the window read (viewer_window.jsx)', () => {
         slim.dispose();
     });
 
+    it('keeps reading on its 18 minute tick after a read failed', async () => {
+        let asked = 0;
+        const slim = createSlimRead({
+            schedule: (run, ms) => setTimeout(run, ms),
+            fetch: () => { asked += 1; return Promise.reject(new Error('offline')); },
+            take: () => (value) => value,
+            maxDelayMs: 2000,
+            random: () => 0,
+            refreshMs: WINDOW_REFRESH_MS,
+            onError: () => {},
+        });
+        slim.seed(10);
+        await vi.advanceTimersByTimeAsync(WINDOW_REFRESH_MS + HELD_PUSH_WAIT_MS + 20000);
+        const afterFirstTick = asked;
+        expect(afterFirstTick).toBeGreaterThan(0);
+        await vi.advanceTimersByTimeAsync(WINDOW_REFRESH_MS + HELD_PUSH_WAIT_MS + 20000);
+        expect(asked).toBeGreaterThan(afterFirstTick);
+        slim.dispose();
+    });
+
     it('counts the 18 minutes from the last answer shown', async () => {
         const { slim, sent } = harness();
         slim.seed(10);
@@ -162,6 +182,24 @@ describe('the window read (viewer_window.jsx)', () => {
         expect(slimReadAction({ type: 'schedule_updated', seq: 4, data: {} }, held)).toEqual({ apply: false, refetch: true });
         expect(slimReadAction({ type: 'draw_generated', seq: 5, data: { competitionId: 'c1' } }, held)).toEqual({ apply: false, refetch: true });
         expect(slimReadAction({ type: 'announcement', seq: 6, data: [] }, held)).toEqual({ apply: false, refetch: false });
+    });
+
+    it('keeps the server\'s queue numbers on a slim list, and restamps the whole one', () => {
+        const held = () => [{
+            ...windowList()[0],
+            poolMatches: [
+                match('Pool A-1', { queuePosition: 4 }),
+                match('Pool A-2', { queuePosition: 5 }),
+            ],
+        }];
+        const done = pushOf(11, match('Pool A-1', { status: 'completed', modifiedAt: 2500, scoreVersion: 3 }));
+        const slim = patchHeldList(held(), done);
+        expect(matchInComp(slim[0], 'Pool A-1').status).toBe('completed');
+        // The match ahead left the court's queue, so the held one moves up one
+        // from the SERVER's number; the other matches ahead (not held) still count.
+        expect(matchInComp(slim[0], 'Pool A-2').queuePosition).toBe(4);
+        const whole = patchHeldList(held(), done, { full: true });
+        expect(matchInComp(whole[0], 'Pool A-2').queuePosition).toBe(1);
     });
 
     it('patches a follower\'s aggregate and the window with the same event', () => {

@@ -201,7 +201,7 @@ describe('the public home board (P3.4)', () => {
     const quiet = { ...men, poolMatches: [] };
     home([{ ...teams, poolMatches: [] }, quiet]);
     expect(screen.getByTestId('home-board-none').textContent).toBe(
-      "No matches on any shiaijo in the next 30 minutes. Each competition's page has its full schedule.");
+      "No match is running or waiting on any shiaijo right now. Each competition's page has its full schedule.");
     expect(screen.queryByTestId('home-next')).toBeNull();
   });
 

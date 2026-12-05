@@ -21,7 +21,10 @@ import (
 //     untimed match never enters this way.
 //  3. Per court of the window's day, the first ViewerWindowWaitingPerCourt
 //     waiting matches in queue order that are not barred (a barred match is
-//     skipped, as the court console skips it); an untimed match counts here in
+//     skipped, as the court console skips it) and that the board can list (both
+//     sides known, the competition's matches called: a "Winner of ..." or "Pool
+//     A-1st" match, and one of a competition in setup or draw-ready in an
+//     officiated tournament, are skipped); an untimed match counts here in
 //     its queue place. With the running match this is the court's Now, Next,
 //     Get ready and Go to court.
 //  4. The next-round bracket match a match kept by 1 to 3 feeds (the match
@@ -51,8 +54,9 @@ const (
 	// ViewerWindowEdgeMinutes: a waiting match of today planned at most this
 	// many minutes from now is in the window (rule 2).
 	ViewerWindowEdgeMinutes = 30
-	// ViewerWindowWaitingPerCourt: how many waiting, unbarred matches each
-	// court of the window's day keeps whatever their time (rule 3).
+	// ViewerWindowWaitingPerCourt: how many waiting, unbarred, listable
+	// matches (both sides known, competition called) each court of the
+	// window's day keeps whatever their time (rule 3).
 	ViewerWindowWaitingPerCourt = 3
 )
 
@@ -75,6 +79,23 @@ type ViewerWindowCompetition struct {
 	// stamps them).
 	PoolSlotMinutes     int
 	KnockoutSlotMinutes int
+	// SelfRun: the tournament is self-run, where a draw-ready competition's
+	// competitors start it themselves, so its matches are called already.
+	SelfRun bool
+}
+
+// matchesCalled reports whether the competition's matches are called to a
+// shiaijo yet (the page's competitionUnderWay): not while it is in setup, and
+// not while it is draw-ready in an officiated tournament, where it waits for
+// the organiser.
+func (c ViewerWindowCompetition) matchesCalled() bool {
+	switch c.Comp.Status {
+	case state.CompStatusSetup, "":
+		return false
+	case state.CompStatusDrawReady:
+		return c.SelfRun
+	}
+	return true
 }
 
 // NewViewerWindowCompetition builds a competition's window input, its slots
@@ -88,6 +109,7 @@ func NewViewerWindowCompetition(comp *state.Competition, poolMatches []state.Mat
 		Hidden:              hidden,
 		PoolSlotMinutes:     pool,
 		KnockoutSlotMinutes: knockout,
+		SelfRun:             tournament != nil && tournament.Mode == state.TournamentModeSelfRun,
 	}
 }
 
@@ -114,6 +136,10 @@ type windowEntry struct {
 	state.CourtQueueEntry
 	modifiedAt int64
 	slot       int
+	// listable: the page can list the match as next on its shiaijo, because
+	// its competition's matches are called and both its sides are known.
+	// Rule 3 counts only these, so the three it keeps are three the board shows.
+	listable bool
 }
 
 // ViewerWindow returns the matches the window keeps at now (rules above).
@@ -157,8 +183,8 @@ func ViewerWindow(comps []ViewerWindowCompetition, now time.Time) ViewerWindowMa
 		}
 		waiting := 0
 		for _, idx := range queue {
-			e := queueEntries[idx]
-			if e.Status != state.MatchStatusScheduled || e.Barred {
+			e := entries[idx]
+			if e.Status != state.MatchStatusScheduled || e.Barred || !e.listable {
 				continue
 			}
 			if waiting == ViewerWindowWaitingPerCourt {
@@ -188,19 +214,30 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 			continue
 		}
 		bracketMatches := state.BracketMatchesInDrawOrder(c.Bracket)
+		called := c.matchesCalled()
 		for i, e := range own {
 			we := windowEntry{CourtQueueEntry: e}
 			if i < len(c.PoolMatches) {
-				we.modifiedAt = c.PoolMatches[i].ModifiedAt
+				m := &c.PoolMatches[i]
+				we.modifiedAt = m.ModifiedAt
 				we.slot = c.PoolSlotMinutes
+				we.listable = called && sidesKnown(m.SideA, m.SideAID, m.SideB, m.SideBID)
 			} else {
-				we.modifiedAt = bracketMatches[i-len(c.PoolMatches)].ModifiedAt
+				m := bracketMatches[i-len(c.PoolMatches)]
+				we.modifiedAt = m.ModifiedAt
 				we.slot = c.KnockoutSlotMinutes
+				we.listable = called && sidesKnown(m.SideA, m.SideAID, m.SideB, m.SideBID)
 			}
 			entries = append(entries, we)
 		}
 	}
 	return entries
+}
+
+// sidesKnown reports whether both sides of a match are competitors, not a
+// "Winner of ..." or "Pool A-1st" placeholder still to be resolved.
+func sidesKnown(nameA, idA, nameB, idB string) bool {
+	return state.SideResolved(nameA, idA) && state.SideResolved(nameB, idB)
 }
 
 // viewerWindowDay is the window's day: the earliest readable date, today or

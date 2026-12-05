@@ -277,8 +277,10 @@ function applyPatch(prev, event) {
 // competition the court-wide numbers count (the tournament's, a display's
 // tree), and re-stamps those numbers through withCourtQueuePositions when the
 // patch moved a match into or out of a queue. Returns the list unchanged when
-// nothing in it changed.
-function applyPatchToCompetitions(competitions, compId, event, idOf = resolveCompId) {
+// nothing in it changed. A list CUT to part of the tournament (the home's
+// window, a court feed) passes restamp: false: numbers counted over a cut list
+// would be wrong, so it keeps the server's until its next fetch.
+function applyPatchToCompetitions(competitions, compId, event, idOf = resolveCompId, { restamp = true } = {}) {
     if (!Array.isArray(competitions)) return competitions;
     let changed = false;
     let queueMoved = false;
@@ -290,7 +292,7 @@ function applyPatchToCompetitions(competitions, compId, event, idOf = resolveCom
         return res.next;
     });
     if (!changed) return competitions;
-    return queueMoved ? withCourtQueuePositions(next) : next;
+    return queueMoved && restamp ? withCourtQueuePositions(next) : next;
 }
 
 // patchCompetition is applyPatch's body: the patched competition, and whether

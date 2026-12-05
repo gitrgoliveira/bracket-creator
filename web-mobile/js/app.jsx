@@ -1815,7 +1815,7 @@ function App() {
         // again as the list was.
         const followFullList = () => {
             if (!fullGate) return;
-            if (event.type === "match_updated") setFullList((prev) => patchHeldList(prev, event));
+            if (event.type === "match_updated") setFullList((prev) => patchHeldList(prev, event, { full: true }));
             fullGate.event(event.seq);
         };
         // another competition's event: refetch the open competition only when the two share a day (and, when `courts` is given, a court on that day)

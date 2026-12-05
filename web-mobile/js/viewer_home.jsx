@@ -719,8 +719,8 @@ function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
         <div className="court-board__head"><h2 className="section-title" id="home-now-title">Now</h2></div>
         <div className="court-board__none" data-testid="home-board-none">
           {courtFilter === "all"
-            ? "No matches on any shiaijo in the next 30 minutes. Each competition's page has its full schedule."
-            : `No matches on Shiaijo ${courtFilter} in the next 30 minutes. Each competition's page has its full schedule.`}
+            ? "No match is running or waiting on any shiaijo right now. Each competition's page has its full schedule."
+            : `No match is running or waiting on Shiaijo ${courtFilter} right now. Each competition's page has its full schedule.`}
         </div>
       </section>
     );

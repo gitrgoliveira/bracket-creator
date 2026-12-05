@@ -33,7 +33,7 @@ func vwAt(t *testing.T, date, clock string) time.Time {
 }
 
 func vwMatch(id, court string, status state.MatchStatus, scheduledAt string) state.MatchResult {
-	return state.MatchResult{ID: id, Court: court, Status: status, ScheduledAt: scheduledAt}
+	return state.MatchResult{ID: id, Court: court, Status: status, ScheduledAt: scheduledAt, SideA: "A", SideAID: "a", SideB: "B", SideBID: "b"}
 }
 
 func vwBarred(m state.MatchResult) state.MatchResult {
@@ -456,4 +456,49 @@ func TestViewerWindow_PaceGroupsKeyTheCourtAsStored(t *testing.T) {
 	w := ViewerWindow([]ViewerWindowCompetition{comp}, vwAt(t, vwToday, "12:00"))
 
 	assert.Equal(t, []string{"a2", "b1", "w1"}, vwKept(w, "c1"))
+}
+
+// Rule 3 counts only matches the board can list: both sides known, and the
+// competition's matches called. A placeholder among a court's first waiting
+// matches must not take one of the three places.
+func TestViewerWindow_NextThreeCountOnlyListableMatches(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+	placeholder := vwMatch("b2", "B", state.MatchStatusScheduled, "11:00")
+	placeholder.SideA, placeholder.SideAID = "Pool A-1st", ""
+	w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+		vwMatch("b1", "B", state.MatchStatusRunning, "10:50"),
+		placeholder,
+		vwMatch("b3", "B", state.MatchStatusScheduled, "11:10"),
+		vwMatch("b4", "B", state.MatchStatusScheduled, "11:20"),
+		vwMatch("b5", "B", state.MatchStatusScheduled, "11:30"),
+		vwMatch("b6", "B", state.MatchStatusScheduled, "11:40"),
+	)}, now)
+	assert.Equal(t, []string{"b1", "b3", "b4", "b5"}, vwKept(w, "c1"),
+		"the placeholder match is not one of the next three; the fourth listable one is")
+
+	waiting := vwComp("c2", vwToday, "09:00",
+		vwMatch("d1", "D", state.MatchStatusScheduled, "11:00"))
+	for name, tc := range map[string]struct {
+		status  state.CompetitionStatus
+		selfRun bool
+		kept    bool
+	}{
+		"setup":                  {state.CompStatusSetup, false, false},
+		"draw-ready, officiated": {state.CompStatusDrawReady, false, false},
+		"draw-ready, self-run":   {state.CompStatusDrawReady, true, true},
+		"under way":              {state.CompStatusPools, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := waiting
+			comp := *waiting.Comp
+			comp.Status = tc.status
+			c.Comp, c.SelfRun = &comp, tc.selfRun
+			got := vwKept(ViewerWindow([]ViewerWindowCompetition{c}, now), "c2")
+			if tc.kept {
+				assert.Equal(t, []string{"d1"}, got)
+			} else {
+				assert.Empty(t, got)
+			}
+		})
+	}
 }

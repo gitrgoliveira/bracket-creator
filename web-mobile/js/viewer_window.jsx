@@ -126,10 +126,13 @@ export function slimReadAction(event, held, { court = null } = {}) {
 
 // patchHeldList applies a match_updated to a held competitions list through
 // patch.jsx's applier (the one every host uses), answering the same list when
-// it changed nothing.
-export function patchHeldList(list, event) {
+// it changed nothing. A slim list (the window, a court feed) holds a few of the
+// tournament's matches, so the court-wide queue numbers are not counted over
+// it: its held numbers stay the server's until the refetch. The whole list
+// (full: true) is re-stamped as every host does.
+export function patchHeldList(list, event, { full = false } = {}) {
     if (!Array.isArray(list) || !event || !event.data) return list;
-    return applyPatchToCompetitions(list, event.data.competitionId, event);
+    return applyPatchToCompetitions(list, event.data.competitionId, event, resolveCompId, { restamp: full });
 }
 
 // createSlimRead: a refetch gate (createRefetchGate, whose options it takes:
@@ -154,7 +157,11 @@ export function createSlimRead({
         if (timer !== null) clearTimer(timer);
         timer = setTimer(() => {
             timer = null;
-            if (!disposed) gate.now();
+            if (disposed) return;
+            // Armed again before the fetch, so one that fails does not end the
+            // time-based refresh: the next tick asks once more.
+            arm();
+            gate.now();
         }, refreshMs);
     };
     const gate = createRefetchGate({

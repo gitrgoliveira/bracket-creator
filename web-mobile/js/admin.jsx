@@ -134,7 +134,7 @@ function mergeCompetitionsIntoTournament(currentT, mutator) {
 // single place editMatchScore below -- and therefore every score-editor host
 // and both editor bodies -- gets this behaviour; see write_result.jsx's doc
 // comment for why the shared loop lives there rather than being defined
-// once per script-tagged host.
+// once per host.
 
 // Pure helper for the "merge a tournament-level patch onto the latest
 // tournament state" pattern used by AdminApp.updateTournament. Same

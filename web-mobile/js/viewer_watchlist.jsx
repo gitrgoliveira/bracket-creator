@@ -12,21 +12,18 @@
 // entryKey, …). The cycle is safe
 // because every cross-boundary helper is read from `window` at RENDER time
 // (inside the component body), by which point both scripts have evaluated and
-// populated `window`. Only React (a vendor global) and pluralize (from ui.js,
-// loaded before this file) are read at module-eval time.
+// populated `window`. Only React (a vendor global) and pluralize (from ui.jsx,
+// imported before this file) are read at module-eval time.
 //
 // numbered_name.jsx, side_cell.jsx, competitor_search.jsx and
 // watchlist_link.jsx are the ES imports here, and all are safe where a window
-// read would be pointless: none is script-tagged, so these imports and every
-// other module's resolve to the same /dist/<name>.jsx URL and the browser
-// evaluates each once. None is on `window` at all, so there is nothing to
-// read.
+// read would be pointless: none is on `window` at all, so there is nothing to
+// read, and a bundle evaluates each module once.
 //
 // watchlist_link.jsx is the one that is not a bare leaf: it imports
 // competitor_identity.jsx, which has no imports of its own. That is still
-// safe, because the leaf wording above is a sufficient condition and not the
-// real one -- what matters is that the chain is ACYCLIC and no module in it is
-// script-tagged, so none of it can be evaluated twice or mid-cycle.
+// safe, because what matters is that the chain is ACYCLIC, so none of it can
+// be evaluated mid-cycle.
 import { NumberedName } from './numbered_name.jsx';
 import { Icon } from './icon.jsx';
 import { sideWord, sideFillClass } from './side_cell.jsx';
@@ -431,8 +428,8 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
 //
 // ShareLinkModal is read from `window` at RENDER time, which is this file's
 // convention for anything outside its leaf imports (see the header). ui.jsx is
-// script-tagged ahead of this module, exactly as the /display overlay consumes
-// renderQR.
+// imported ahead of this module by both bundles, exactly as the /display
+// overlay consumes renderQR.
 function WatchlistShareModal({ base, watchlist, roster, onClose }) {
   // "" / "ok" / "fail", not a boolean. `onCopy={setCopied}` looked complete
   // and could not say FAILED: ShareLinkModal calls onCopy(false) when the

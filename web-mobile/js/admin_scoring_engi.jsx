@@ -7,7 +7,7 @@
 // admin_scoring_individual.jsx's "{sideB} vs {sideA}" dialog label).
 // The winner is the side with more flags.
 // Exported: EngiScoreEditorModal.
-// Loaded via admin_scoring_individual.jsx (NOT a separate script tag).
+// Loaded via admin_scoring_individual.jsx (not an entry of a bundle).
 //
 // Mirrors ScoreEditorModal's chrome/correction/dismiss conventions (variant
 // modal/inline wrapper, editor-modal__head/body/foot, ReasonPrompt-gated

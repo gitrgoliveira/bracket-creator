@@ -390,7 +390,7 @@ export function diffAnnouncementSnapshot(seenRef, list) {
 // Delegates the query-string parse to the shared AppRouter.parseSearch (the one
 // canonical implementation in router.jsx) rather than re-rolling the loop, via
 // the module-level AppRouter binding (same pattern as AppRouter.route() below).
-// router.js is script-tagged before app.js in index.html, so window.AppRouter
+// Both bundles import router.jsx before app.jsx, so window.AppRouter
 // is always set by the time this module evaluates; the fallback only guards a
 // non-browser/never-rendered context and degrades to the default court.
 function parseCourtFromSearch() {

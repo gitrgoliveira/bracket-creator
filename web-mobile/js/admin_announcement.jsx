@@ -7,7 +7,7 @@
 import { useStableId } from './stable_id.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 // announcementExpiredToast lives in write_result.jsx because the court console
-// says it too, and this file is loaded by its own script tag, never imported.
+// says it too, and the court console does not import this file.
 import { isOffline, savedOfflineSentence, announcementExpiredToast } from './write_result.jsx';
 
 const { useState, useEffect, useCallback } = React;

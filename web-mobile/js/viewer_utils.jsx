@@ -8,7 +8,7 @@
 //
 // pool_ids.jsx and competition_shape.jsx are leaf modules (no imports, no side
 // effects), so importing them here does not introduce a load-order dependency
-// or a double-eval risk.
+// or a cycle.
 import { isTeamCompetition } from './competition_shape.jsx';
 import { isSupplementaryBout, teamMatchTypeFor, poolNameOf, swissRoundLabel, poolMatchNumberOf } from './pool_ids.jsx';
 
@@ -54,9 +54,9 @@ if (typeof window !== 'undefined') {
 }
 
 // Lazy window proxy for the shared DD-MM-YYYY date comparator. window.compareDmy
-// is attached by admin_helpers.jsx, whose <script> tag loads AFTER viewer.js:
-// safe because this proxy is only invoked at render time (after every module tag
-// has executed). Kept here so both viewer_schedule.jsx and viewer_home.jsx import
+// is attached by admin_helpers.jsx, which the bundles import AFTER viewer.jsx:
+// safe because this proxy is only invoked at render time (after every module
+// has evaluated). Kept here so both viewer_schedule.jsx and viewer_home.jsx import
 // a single source rather than re-declaring it.
 export const compareDmy = (a, b) => window.compareDmy(a, b);
 

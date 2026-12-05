@@ -22,10 +22,9 @@ import { useCourtPaceLookup } from './court_pace.jsx';
 // Imported DIRECTLY from the leaf rather than read off `window`. Two of the
 // call sites below sit inside a `try { } catch (_e) { }` that swallows, so a
 // missing global there would degrade into exactly the silent not-saved failure
-// these predicates exist to remove. write_result.jsx is import-only (never
-// script-tagged), so the double-module-eval trap that keeps this file off
-// api_client.jsx does not apply to it — the same move admin_scoring_shared.jsx
-// already makes.
+// these predicates exist to remove. write_result.jsx is an import-only leaf,
+// so importing it is safe from this file — the same move
+// admin_scoring_shared.jsx already makes.
 import {
     writeDidNotLand, writeKeepsEditorOpen, writeWasSuperseded, BRONZE_MATCH_ID,
     writePending, writeWasRefused, writeQueueKey, writeCourtNotHeld,
@@ -869,8 +868,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // unchanged. enrichPoolMatchWithComp is exposed by admin_pools.jsx via
     // window.enrichPoolMatchWithComp; isSupplementaryBout via window.isSupplementaryBout.
     // These globals are assigned at module evaluation time, so they are always
-    // present when admin_shiaijo.jsx executes (admin_pools.js loads first per
-    // the <script> order in index.html).
+    // present when admin_shiaijo.jsx executes (bundle_operator.jsx imports
+    // admin_pools.jsx first).
     const editorMatch = useMemo(() => {
         if (!selectedMatch) return selectedMatch;
         if (window.isSupplementaryBout && window.isSupplementaryBout(selectedMatch.id) && window.enrichPoolMatchWithComp) {

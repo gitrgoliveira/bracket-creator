@@ -4,7 +4,7 @@
 // web-mobile/admin_split_plan.md.
 
 // The held-writes copy (bc-offl). write_result.jsx is an import-only leaf, so
-// this script-tagged module can import it without a double evaluation.
+// this module can import it without pulling in the write queue.
 import { heldWritesText, shownMessage } from './write_result.jsx';
 import { HeldWritesPanel } from './held_writes_panel.jsx';
 import { publishHeight } from './published_height.jsx';

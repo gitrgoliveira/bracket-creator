@@ -1,15 +1,11 @@
 // Thin entry for admin_schedule: imports submodules, re-exports ES surface,
 // and assigns window.* for non-module consumers. (mp-d7tl)
-// Double-eval guard (mp-zd1v): this file IS loaded via its own
-// <script type="module" src="/dist/admin_schedule.js?v=5"> tag in index.html,
-// and is NOT ES-imported by admin.js or any other module: consumers like
-// admin.js read the window.* globals assigned below. The SUBMODULES
-// (admin_schedule_utils, _pacing, _lineup, _export, _score_editor, _page) have
-// NO <script> tags of their own; they evaluate only via the import chain from
-// this file. So everything loads exactly once per tab.
-// Do NOT add a <script> tag for a submodule, and do NOT add an ES `import` of
-// this file anywhere: either would register a second module-URL identity and
-// double-eval, re-running all window.* assignments.
+// Load order: bundle_operator.jsx imports this file, and the submodules
+// (admin_schedule_utils, _pacing, _lineup, _export, _score_editor, _page) are
+// reached only through the imports below. Consumers like admin.jsx read the
+// window.* globals assigned here, so the bundle's import order (this file
+// before admin.jsx) is what makes them available. Each module evaluates once
+// per bundle, so the window.* assignments run once per tab.
 
 import {
   timeEdited, timeToMinutes, allMatchesCompleted,

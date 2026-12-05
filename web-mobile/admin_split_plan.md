@@ -1,6 +1,6 @@
 # admin.jsx split plan
 
-`web-mobile/js/admin.jsx` is 3538 lines / 31 top-level components. Build wiring uses a `window.*` global pattern; `make go/build` runs `esbuild web-mobile/js/*.jsx` and `index.html` loads each compiled `dist/*.js` separately. Splitting has **no module-graph cost**: each new file adds `<script type="module">` tags in `index.html` and `window.X = X` exports.
+`web-mobile/js/admin.jsx` is 3538 lines / 31 top-level components. Build wiring uses a `window.*` global pattern; `make frontend/build` bundles `web-mobile/js/bundle_viewer.jsx` and `web-mobile/js/bundle_operator.jsx`, and `index.html` loads one of them per page. Splitting has **no module-graph cost**: each new file adds an `import` line to the operator bundle's entry and `window.X = X` exports.
 
 The biggest gotcha is that several "shell" components (`AdminTopbar`, `Breadcrumbs`, `CourtPicker`) are referenced by code in 4+ proposed files. They must live in a file that **loads before** every page-level file. That forces a revision to the starting split sketched in the task brief; see [§1](#1-proposed-file-structure) and [§3](#3-load-order).
 
@@ -47,32 +47,32 @@ LOC estimates from line-range arithmetic on the current file.
 
 ## 3. Load order
 
-Module scripts are deferred and execute in document order, so the existing `<script type="module">` mechanism preserves order naturally. Required order in `web-mobile/index.html` (deps before users):
+A bundle evaluates its modules once, in the order of its entry file's imports, so the order of the `import` lines in `web-mobile/js/bundle_operator.jsx` (deps before users) is the load order:
 
-```html
-<script type="module" src="/dist/api.js?v=5"></script>
-<script type="module" src="/dist/data.js?v=5"></script>
-<script type="module" src="/dist/bracket.js?v=5"></script>
-<script type="module" src="/dist/ui.js?v=5"></script>
-<script type="module" src="/dist/viewer.js?v=5"></script>
-<!-- admin layer: leaf-first -->
-<script type="module" src="/dist/admin_helpers.js?v=5"></script>
-<script type="module" src="/dist/admin_shell.js?v=5"></script>
-<script type="module" src="/dist/admin_scoring_modal.js?v=5"></script>
-<script type="module" src="/dist/admin_participants.js?v=5"></script>
-<script type="module" src="/dist/admin_pools.js?v=5"></script>
-<script type="module" src="/dist/admin_schedule.js?v=5"></script>
-<script type="module" src="/dist/admin_competition.js?v=5"></script>
-<script type="module" src="/dist/admin_setup.js?v=5"></script>
-<script type="module" src="/dist/admin.js?v=5"></script>
-<script type="module" src="/dist/app.js?v=5"></script>
+```js
+import './api_client.jsx';
+import './data.jsx';
+import './bracket.jsx';
+import './ui.jsx';
+import './viewer.jsx';
+// admin layer: leaf-first
+import './admin_helpers.jsx';
+import './admin_shell.jsx';
+import './admin_scoring_modal.jsx';
+import './admin_participants.jsx';
+import './admin_pools.jsx';
+import './admin_schedule.jsx';
+import './admin_competition.jsx';
+import './admin_setup.jsx';
+import './admin.jsx';
+import './app.jsx';
 ```
 
-Bump the `?v=` query param to bust browser cache of the old `admin.js`. Confirmed no TDZ risk: every `const X = window.X` alias at a module's top resolves because all dependency files appear earlier in the document.
+The list is abridged; the entry file holds the full one, and `check-imports.mjs` fails the build when it disagrees with the viewer bundle's order. Confirmed no TDZ risk: every `const X = window.X` alias at a module's top resolves because all dependency files are imported earlier.
 
 ## 4. Build wiring
 
-The esbuild glob in `Makefile:104` is `web-mobile/js/*.jsx`, so any new `.jsx` files are picked up automatically with **no Makefile change**. The `EMBEDDED_ASSETS` variable in `Makefile:8` watches `web-mobile/` so `go/build` re-runs when sources change. No other changes needed.
+esbuild takes only the two bundle entries, so a new `.jsx` file is built when an entry (or a module an entry imports) imports it, with **no Makefile change**. A file nothing imports is not shipped.
 
 One caveat: `npm run lint` (config in `web-mobile/`) may flag new files if eslint config is path-scoped; verify after first split PR lands.
 
@@ -94,7 +94,7 @@ One file per PR, each independently mergeable. After each step `make go/build &&
 
 Steps 1–3 can ship serially; 4–8 are independent and parallelizable once 1–3 are in.
 
-After every step: bump `?v=` in `index.html` script tags and run `make js/validate && make go/test`.
+After every step: run `make js/validate && make go/test`.
 
 ## 6. Test impact
 
@@ -117,7 +117,7 @@ No existing tests import from `admin.jsx`. The split is test-neutral. **Opportun
 ### Decisions (maintainer-confirmed)
 
 - **`window.*` reference style**; per-file aliases at the top of each new file (`const AdminTopbar = window.AdminTopbar;`). Matches the existing pattern at [admin.jsx:90](web-mobile/js/admin.jsx:90) and [admin.jsx:604](web-mobile/js/admin.jsx:604). The codebase mixes inline `<window.X />` (e.g. [viewer.jsx:300](web-mobile/js/viewer.jsx:300)) with aliasing; standardizing on aliases inside the new admin layer keeps JSX readable and surfaces load-order requirements explicitly at the top of each file.
-- **`?v=` cache-busting**; single bump from `?v=4` to `?v=5` after the 9-PR migration lands. Production embeds (`//go:embed web-mobile/*` via [main.go:14](main.go:14), served from [server.go:62](internal/mobileapp/server.go:62)) refresh on every Go build, so this is a dev-side courtesy only.
+- **Cache-busting**; the page names its bundle under the build's own content-hashed directory (`/dist/<hash>/`), so no `?v=` query is kept; a rebuild changes the directory.
 - **`admin_shell.jsx` scope**; combined file (~310 LOC) holding chrome (`Breadcrumbs`, `AdminTopbar`, `CourtPicker`) and dashboard (`AdminDashboard`, `CompCard`, `initialSectionFor`). Re-split only if the dashboard grows past the 700-line cap.
 
 ### Resolved by inspection

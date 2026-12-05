@@ -7,7 +7,7 @@
 //   streaming_overlay.jsx  : OBS/vMix streaming overlay (StreamingOverlay)
 //
 // This file keeps DisplayRoute (the router-level entry) and sets the
-// window.* globals consumed by the legacy script-tag surface, then
+// window.* globals consumed by the modules that read them off `window`, then
 // re-exports the full public surface so existing
 //   import { X } from './display.jsx'
 // call sites (tests, viewer.jsx, app.jsx) continue to work unchanged.

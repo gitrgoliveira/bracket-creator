@@ -43,9 +43,7 @@
 // is exactly the comparison nobody makes.
 //
 // Loaded the same way duration.jsx and competition_shape.jsx are: ES-imported
-// by both screens, never script-tagged in index.html, so the browser keeps
-// ONE module instance (see the double-module-eval trap in
-// web-mobile/js/README-style notes on the viewer split). `React` is the
+// by both screens, so the bundle keeps ONE module instance. `React` is the
 // global the surrounding admin bundle already relies on.
 //
 // Every control here is tied to its visible label (bc-lbla): a text or number

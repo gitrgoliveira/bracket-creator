@@ -306,8 +306,13 @@ frontend/build: vendor-frontend go/generate ## Build the front end into web-mobi
 		--jsx-factory=React.createElement --jsx-fragment=React.Fragment
 	@# Each vendor file ends with a source-map comment naming a map that is not
 	@# shipped; the comments go, and a newline keeps the files apart.
-	@for f in $(VENDOR_JS); do grep -v '^//# sourceMappingURL=' "$$f"; echo; done > web-mobile/dist/vendor.js
-	@cat web-mobile/css/styles.css web-mobile/css/posters.css | $(ESBUILD) --loader=css --minify --log-level=warning > web-mobile/dist/app.css
+	@# grep exits 1 for a file with nothing left to print and 2 for a file it cannot
+	@# read; only the first is fine. A pipe's status is its last command's, so the
+	@# stylesheets go through a file and a failed cat stops the build.
+	@for f in $(VENDOR_JS); do grep -v '^//# sourceMappingURL=' "$$f" || [ $$? -eq 1 ] || exit 1; echo; done > web-mobile/dist/vendor.js
+	@cat web-mobile/css/styles.css web-mobile/css/posters.css > web-mobile/dist/app.src.css \
+		&& $(ESBUILD) --loader=css --minify --log-level=warning < web-mobile/dist/app.src.css > web-mobile/dist/app.css \
+		&& rm web-mobile/dist/app.src.css
 	@cp -R web-mobile/vendor/fonts web-mobile/dist/fonts
 	@cp web-mobile/favicon.jpeg web-mobile/logo.jpeg web-mobile/dist/
 

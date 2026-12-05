@@ -435,3 +435,25 @@ func TestViewerWindow_PaceFinishedCases(t *testing.T) {
 		})
 	}
 }
+
+// A court is keyed as stored (state.CourtQueues, courtQueueKey in the
+// browser), so "A" and "A " are two pace groups: each keeps back to its own
+// last finished match the pace estimate reads.
+func TestViewerWindow_PaceGroupsKeyTheCourtAsStored(t *testing.T) {
+	finished := func(id, court, plannedAt, finishedAt string) state.MatchResult {
+		m := vwMatch(id, court, state.MatchStatusCompleted, plannedAt)
+		m.ModifiedAt = vwAt(t, vwToday, finishedAt).UnixMilli()
+		return m
+	}
+	comp := vwComp("c1", vwToday, "09:00",
+		finished("a1", "A", "09:00", "09:12"),
+		finished("a2", "A", "09:10", "09:22"),
+		finished("b1", "A ", "09:20", "09:32"),
+		// A waiting match gives the window its day.
+		vwMatch("w1", "B", state.MatchStatusScheduled, "15:00"),
+	)
+
+	w := ViewerWindow([]ViewerWindowCompetition{comp}, vwAt(t, vwToday, "12:00"))
+
+	assert.Equal(t, []string{"a2", "b1", "w1"}, vwKept(w, "c1"))
+}

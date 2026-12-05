@@ -281,11 +281,11 @@ func keepPaceFinished(entries []windowEntry, inDay func(string) bool, loc *time.
 		if e.Status == state.MatchStatusRunning || e.Status == state.MatchStatusScheduled {
 			continue
 		}
-		court := strings.TrimSpace(e.Court)
-		if court == "" || !inDay(e.Date) {
+		// The court is keyed as stored, as state.CourtQueues keys it; only a blank one is skipped.
+		if strings.TrimSpace(e.Court) == "" || !inDay(e.Date) {
 			continue
 		}
-		key := state.CourtKey{Date: strings.TrimSpace(e.Date), Court: court}
+		key := state.CourtKey{Date: strings.TrimSpace(e.Date), Court: e.Court}
 		groups[key] = append(groups[key], i)
 	}
 	for _, group := range groups {

@@ -7,7 +7,6 @@ import (
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
-	"github.com/gitrgoliveira/bracket-creator/internal/helper"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
@@ -94,7 +93,7 @@ func buildViewerWindowPayload(store *state.Store, names *publicNames, aud audien
 func countWindowMatches(poolMatches []state.MatchResult, bracket *state.Bracket) viewerWindowCounts {
 	var counts viewerWindowCounts
 	count := func(sideA, sideAID, sideB, sideBID string, status state.MatchStatus) {
-		if !windowSideKnown(sideA, sideAID) || !windowSideKnown(sideB, sideBID) {
+		if !state.SideResolved(sideA, sideAID) || !state.SideResolved(sideB, sideBID) {
 			return
 		}
 		counts.Total++
@@ -110,15 +109,6 @@ func countWindowMatches(poolMatches []state.MatchResult, bracket *state.Bracket)
 		count(m.SideA, m.SideAID, m.SideB, m.SideBID, m.Status)
 	})
 	return counts
-}
-
-// windowSideKnown is the card's hasBothSides for one side (admin_helpers.jsx;
-// state's BracketMatch.hasBothCompetitors asks the same): a side with an id is
-// a competitor, and so is a named side a repair has not reached, unless the
-// name is a "Winner of ..." or "Pool A-1st" placeholder. An empty side (a bye)
-// is not.
-func windowSideKnown(name, id string) bool {
-	return id != "" || (name != "" && !helper.IsWinnerOfPlaceholder(name) && !helper.IsPoolFinalistPlaceholder(name))
 }
 
 // forEachBracketMatch calls fn on every match of bracket, the rounds in order

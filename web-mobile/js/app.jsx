@@ -67,6 +67,14 @@ export function handCredentialAcross(url, password) {
   else window.history.pushState(state, "", url);
 }
 
+// crossingUrl is the URL of the page a crossing loads: the address bar's own
+// when it already shows a page of `mode` (back or forward across /admin, which
+// leaves a path the builder would spell differently, so no entry is added),
+// else the `built` one for the state the organiser moved to.
+export function crossingUrl(mode, here, built) {
+  return mode === "display" || parsePath(here).mode === mode ? here : built;
+}
+
 export function takeCrossingCredential() {
   const state = window.history.state;
   const password = (state && state[CROSSING_CREDENTIAL]) || "";
@@ -872,12 +880,12 @@ function App() {
   // popstate dispatch.
   // A mode of the other bundle (modeCrossesBundle) loads its page afresh: the
   // page of the mode's URL, or this one again when the address bar already
-  // shows it (back or forward across /admin), carrying the organiser's
+  // shows a page of that mode (back or forward across /admin, crossingUrl), carrying the organiser's
   // password with it (handCredentialAcross). The URL sync below stands aside.
   useEffect(() => {
     if (!modeCrossesBundle(mode)) return;
     const here = window.location.pathname;
-    const url = mode === "display" ? here : pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab);
+    const url = crossingUrl(mode, here, pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab));
     handCredentialAcross(url, authed ? password : "");
     window.location.reload();
   }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);

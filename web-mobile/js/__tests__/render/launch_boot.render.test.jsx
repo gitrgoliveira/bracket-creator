@@ -8,7 +8,8 @@
 import React from 'react';
 import { render, screen, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { LaunchBoot } from '../../launch_folder.jsx';
+import { LaunchBoot, storedAdminPassword } from '../../launch_folder.jsx';
+import { _resetTournamentScopeForTests } from '../../tournament_scope.jsx';
 import {
     afterLaunchBoot, LAUNCH_POLL_MS, LAUNCH_FOLDER_PATH, _resetLaunchForTests,
 } from '../../launch_api.jsx';
@@ -123,5 +124,24 @@ describe('a launch page', () => {
         await settle();
         await settle();
         expect(screen.getByTestId('launch-folder-page')).toBeInTheDocument();
+    });
+
+    it('teaches the folder page the open tournament, so switching can send the stored admin password', async () => {
+        const id = '7e570000-0000-4000-8000-000000000001';
+        _resetTournamentScopeForTests();
+        try {
+            localStorage.setItem(`bc_password:${id}`, 'sensei');
+            expect(storedAdminPassword()).toBe('');
+            stubFetch({ ...launch(true, true), tournamentId: id });
+            window.history.pushState(null, '', LAUNCH_FOLDER_PATH);
+            render(<LaunchBoot launch renderApp={app} />);
+            await settle();
+            await settle();
+            expect(screen.getByTestId('launch-folder-page')).toBeInTheDocument();
+            expect(storedAdminPassword()).toBe('sensei');
+        } finally {
+            localStorage.clear();
+            _resetTournamentScopeForTests();
+        }
     });
 });

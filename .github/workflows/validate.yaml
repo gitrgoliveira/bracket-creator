@@ -55,10 +55,13 @@ jobs:
       #   ___) |  __/ (__| |_| | |  | | |_| |_| |
       #  |____/ \___|\___|\__,_|_|  |_|\__|\__, |
       #                                    |___/
+      # The exclusions are the Makefile's GOSEC_EXCLUDE_RULES (its comment says
+      # why each holds); keep the two lists alike. The action splits args on
+      # spaces and does not unquote, so the value carries no quotes.
       - name: Run Gosec Security Scanner
         uses: securego/gosec@master
         with:
-          args: "-no-fail -fmt sarif -out results.sarif ./..."
+          args: "-no-fail -exclude-rules=internal/pdf/soffice\\.go:G204;internal/launcher/desktop/commands\\.go:G204;internal/launcher/suggest\\.go:G703;cmd/folder_lock\\.go:G703 -fmt sarif -out results.sarif ./..."
 
       - name: Upload SARIF file
         uses: github/codeql-action/upload-sarif@v4

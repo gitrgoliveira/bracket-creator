@@ -25,7 +25,7 @@ import {
     fetchLaunchAuthConfig, LAUNCH_POLL_MS,
 } from './launch_api.jsx';
 import { LaunchNotOpen } from './launch_not_open.jsx';
-import { storedCredential } from './tournament_scope.jsx';
+import { storedCredential, learnTournamentId } from './tournament_scope.jsx';
 
 const { useState, useEffect, useRef, useCallback } = React;
 
@@ -451,6 +451,10 @@ export function LaunchBoot({ renderApp, launch = isLaunchMode() }) {
         }
         const phase = launchBootPhase(cfg, window.location.pathname);
         if (phase === 'app') openLaunchBoot();
+        // The folder page runs with no App mounted, so nothing else teaches it
+        // the open tournament; storedAdminPassword reads the credential kept
+        // under that id.
+        if (phase === 'folder') learnTournamentId(cfg.tournamentId);
         setBoot((prev) => (prev.phase === 'app' ? prev : { phase, cfg }));
     }, []);
     useEffect(() => { if (launch) ask(); }, [launch, ask]);

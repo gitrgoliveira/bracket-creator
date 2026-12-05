@@ -436,12 +436,6 @@ export const outboxApi = {
         if (moved > 0) _flushQueue();
         return moved;
     },
-    // mp-gpra (security): clearQueue: drop all queued writes (in-memory + the
-    // persisted queue, an older build's key included) and reset sync state. Called on logout /
-    // password_reset so a stale plaintext password and any pending writes don't
-    // linger in localStorage past credential revocation: bringing the stored queue
-    // to the same lifecycle as bc_password. Pending offline writes are discarded:
-    // on a password_reset they would 401 on retry anyway, and logout is explicit.
     /**
      * bc-qttl: how much unconfirmed operator work the queue is still holding.
      * Read by the logout gate, which must not let a sign-out silently destroy
@@ -599,6 +593,15 @@ export const outboxApi = {
         _recomputeSyncStatus();
         return parked;
     },
+    // mp-gpra (security): clearQueue drops every queued write (in memory, and
+    // the open tournament's stored queue) and resets sync state. Called on
+    // logout / password_reset so a stale plaintext password and pending writes
+    // don't linger in localStorage past credential revocation: the stored queue
+    // follows the same lifecycle as bc_password. Pending offline writes are
+    // discarded: on a password_reset they would 401 on retry anyway, and logout
+    // is explicit. Other tournaments' queues, the held `unknown` queue and
+    // those saved before the update stay, each waiting for its own choice
+    // (bc-dclk FR15).
     clearQueue() {
         // bc-qttl: announce what is being destroyed. This is a credential
         // revocation, so these writes genuinely cannot be delivered (the password

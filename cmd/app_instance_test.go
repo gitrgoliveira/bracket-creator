@@ -142,6 +142,26 @@ func TestAppInstance_ARequestStillRunningAtTheDeadlineFailsAs503(t *testing.T) {
 	require.NoError(t, other.abandon())
 }
 
+// abandon waits for no request: it is deferred after a Shutdown that already
+// gave the requests their whole timeout, so a request still running must not
+// hold the exit up again. The store closes under it.
+func TestAppInstance_AbandonWaitsForNoRequest(t *testing.T) {
+	app := openTestApp(t, t.TempDir())
+	require.True(t, app.enter())
+	defer app.leave()
+
+	abandoned := make(chan error, 1)
+	go func() { abandoned <- app.abandon() }()
+	select {
+	case err := <-abandoned:
+		require.NoError(t, err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("abandon waited for a request in flight")
+	}
+	_, err := app.Store().LoadTournament()
+	assert.True(t, errors.Is(err, state.ErrStoreClosed), "want ErrStoreClosed, got %v", err)
+}
+
 // While the store is open a server error stays a server error, and other
 // answers pass through as they are.
 func TestAppResponseWriter_KeepsAnswersWhileTheStoreIsOpen(t *testing.T) {

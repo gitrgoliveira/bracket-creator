@@ -277,9 +277,15 @@ func (a *appInstance) Close(ctx context.Context) error {
 }
 
 // abandon closes the folder like Close but takes no closing copy: the server
-// never served it (its listener failed), as before this was shared.
+// never served it (its listener failed), as before this was shared. It waits
+// for no request: a caller that deferred it after a timed-out Shutdown has
+// already given the requests the whole httpShutdownTimeout, so one still
+// running fails on the closed store, answered 503, and the process exits at
+// once.
 func (a *appInstance) abandon() error {
-	return a.close(context.Background(), false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	return a.close(ctx, false)
 }
 
 func (a *appInstance) close(ctx context.Context, closingCopy bool) error {

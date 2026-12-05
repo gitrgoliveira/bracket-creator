@@ -443,8 +443,10 @@ every public page, including the display surfaces. `bundle_operator.jsx` holds t
 `/admin` and also carries the viewer code, so a page loads exactly one app script. The server
 names the bundle, `vendor.js` and `app.css` in the page it serves, and serves them under
 `/dist/<content hash>/`, so a browser caches each build for good and fetches the new files after
-a release. Going from a public page to `/admin`, or back, is a full page load, which the router
-(`crossesBundle` in `router.jsx`) starts in place of an in-page route change.
+a release. Going from a public page to `/admin`, or back, is a full page load. The router
+(`crossesBundle` in `router.jsx`) starts it in place of an in-page route change, and the app's own
+mode changes, such as signing in or Viewer mode, start it from the `modeCrossesBundle` effect in
+`app.jsx`.
 
 `app.jsx` is the root shell. It reads the route and switches between the public viewer, the
 operator console and the display surface inside the bundle the page loaded. Every surface

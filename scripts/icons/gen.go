@@ -18,9 +18,11 @@
 //     installer and the Start menu.
 //   - The tray icons: the navy mark alone, cropped, with the cream made
 //     transparent. tray.ico (Windows notification area) and tray.png (Linux
-//     StatusNotifierItem) keep the navy; tray-template.png is the same shape
-//     in black for the macOS menu bar, which the system tints for light and
-//     dark mode (a template image).
+//     StatusNotifierItem) keep the navy and add a thin cream outline, so the
+//     mark shows on a dark taskbar or panel as well as a light one;
+//     tray-template.png is the same shape in black, with no outline, for the
+//     macOS menu bar, which the system tints for light and dark mode (a
+//     template image).
 //
 // The script is tagged ignore, so it is not part of any package and go mod
 // tidy does not see its import of golang.org/x/image (already in the build
@@ -57,11 +59,13 @@ const (
 )
 
 // The share of each side left empty around the mark: the app icon keeps some
-// cream around it, the tray icons use as much of their small square as they
-// can.
+// cream around it, the macOS tray icon uses as much of its small square as it
+// can, and the outlined Windows and Linux tray icons keep the room their
+// outline needs (see outlineRadius).
 const (
-	appPadding  = 0.10
-	trayPadding = 0.02
+	appPadding         = 0.10
+	trayPadding        = 0.02
+	trayOutlinePadding = 0.08
 )
 
 var (
@@ -133,6 +137,7 @@ func build(srcPath string) ([]output, error) {
 	}
 	appMask := lg.squareAround(appPadding)
 	trayMask := lg.squareAround(trayPadding)
+	trayOutlineMask := lg.squareAround(trayOutlinePadding)
 
 	var files []output
 	appBySize := map[int]*image.NRGBA{}
@@ -171,7 +176,7 @@ func build(srcPath string) ([]output, error) {
 
 	var trayICO []*image.NRGBA
 	for _, size := range trayICOSizes {
-		trayICO = append(trayICO, lg.compose(scaleMask(trayMask, size), nil, lg.navy))
+		trayICO = append(trayICO, lg.outlined(scaleMask(trayOutlineMask, size)))
 	}
 	ico, err = encodeICO(trayICO)
 	if err != nil {
@@ -179,16 +184,16 @@ func build(srcPath string) ([]output, error) {
 	}
 	files = append(files, output{
 		name:    "tray.ico",
-		purpose: "Windows notification area: the navy mark, transparent background (" + sizeList(trayICOSizes) + ", PNG-in-ICO)",
+		purpose: "Windows notification area: the navy mark with a cream outline, transparent background (" + sizeList(trayICOSizes) + ", PNG-in-ICO)",
 		data:    ico,
 	})
-	data, err := encodePNG(lg.compose(scaleMask(trayMask, trayPNGSize), nil, lg.navy))
+	data, err := encodePNG(lg.outlined(scaleMask(trayOutlineMask, trayPNGSize)))
 	if err != nil {
 		return nil, err
 	}
 	files = append(files, output{
 		name:    "tray.png",
-		purpose: fmt.Sprintf("Linux tray (StatusNotifierItem): the navy mark, transparent background (%d px)", trayPNGSize),
+		purpose: fmt.Sprintf("Linux tray (StatusNotifierItem): the navy mark with a cream outline, transparent background (%d px)", trayPNGSize),
 		data:    data,
 	})
 	data, err = encodePNG(lg.compose(scaleMask(trayMask, trayTemplateSize), nil, color.NRGBA{A: 0xff}))
@@ -390,6 +395,46 @@ func (lg *logo) compose(mask *image.Alpha, background *color.NRGBA, ink color.NR
 				G: round8(float64(background.G)*(1-f) + float64(ink.G)*f),
 				B: round8(float64(background.B)*(1-f) + float64(ink.B)*f),
 				A: 0xff,
+			})
+		}
+	}
+	return img
+}
+
+// outlineRadius is the width in pixels of the outline around a size by size
+// tray icon: one sixteenth of the side, at least one pixel, which fits inside
+// the room trayOutlinePadding leaves.
+func outlineRadius(size int) int {
+	return max(1, size/16)
+}
+
+// outlined paints the navy mark with a cream outline around it. The mask
+// holds the mark's alpha; the outline is every pixel within outlineRadius of
+// it, as wide as the mark's edge is soft. The result is transparent beyond the
+// outline, so the icon reads on a dark panel (the cream) and a light one (the
+// navy).
+func (lg *logo) outlined(mask *image.Alpha) *image.NRGBA {
+	r := outlineRadius(mask.Rect.Dx())
+	img := image.NewNRGBA(mask.Rect)
+	for y := mask.Rect.Min.Y; y < mask.Rect.Max.Y; y++ {
+		for x := mask.Rect.Min.X; x < mask.Rect.Max.X; x++ {
+			reach := uint8(0)
+			for dy := -r; dy <= r; dy++ {
+				for dx := -r; dx <= r; dx++ {
+					if dx*dx+dy*dy <= r*r {
+						reach = max(reach, mask.AlphaAt(x+dx, y+dy).A)
+					}
+				}
+			}
+			if reach == 0 {
+				continue
+			}
+			f := float64(mask.AlphaAt(x, y).A) / float64(reach)
+			img.SetNRGBA(x, y, color.NRGBA{
+				R: round8(float64(lg.cream.R)*(1-f) + float64(lg.navy.R)*f),
+				G: round8(float64(lg.cream.G)*(1-f) + float64(lg.navy.G)*f),
+				B: round8(float64(lg.cream.B)*(1-f) + float64(lg.navy.B)*f),
+				A: reach,
 			})
 		}
 	}

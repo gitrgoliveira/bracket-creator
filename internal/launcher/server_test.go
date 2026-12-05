@@ -294,6 +294,37 @@ func TestLauncherRoutesAnswerTheFolderPageOnThisComputerOnly(t *testing.T) {
 	}
 }
 
+// TestLauncherRoutesComeBeforeTheOpenFolder pins that the folder routes are
+// the launcher's whatever the state: once a folder is open, its app (whose
+// CORS answers every origin) never sees them, so their guards still hold and
+// another device cannot switch the folder.
+func TestLauncherRoutesComeBeforeTheOpenFolder(t *testing.T) {
+	f := newServerFixture(t, nil)
+	first := filepath.Join(t.TempDir(), "first")
+	if rec := f.openPath(t, first, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body.String())
+	}
+
+	remote := localRequest(http.MethodPost, "/api/launcher/open", map[string]any{"path": filepath.Join(t.TempDir(), "second"), "create": true})
+	remote.RemoteAddr = "192.168.1.20:40000"
+	remote.Host = "192.168.1.5:8080"
+	expectRefusal(t, f.do(remote), http.StatusForbidden, localOnlyCode)
+
+	rebound := localRequest(http.MethodGet, "/api/launcher/state", nil)
+	rebound.Host = "evil.example:8080"
+	expectRefusal(t, f.do(rebound), http.StatusForbidden, localOnlyCode)
+
+	if f.opener.count() != 1 || f.srv.Folder() != first {
+		t.Fatalf("a refused request changed the folder: %d opened, %q open", f.opener.count(), f.srv.Folder())
+	}
+	if rec := f.do(localRequest(http.MethodGet, "/api/launcher/state", nil)); rec.Code != http.StatusOK || decodeMap(t, rec)["folder"] != first {
+		t.Fatalf("the folder page's state did not come from the launcher: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := f.do(httptest.NewRequest(http.MethodGet, "/api/tournament", nil)); rec.Body.String() != "instance:first" {
+		t.Fatalf("the open folder did not answer its own route: %q", rec.Body.String())
+	}
+}
+
 func TestLauncherRoutesTakeOneSmallJSONBody(t *testing.T) {
 	f := newServerFixture(t, nil)
 

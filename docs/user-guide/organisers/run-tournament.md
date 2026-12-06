@@ -105,6 +105,15 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 - It makes every shareable link work.
 - It populates the public info page in the viewer and on spectator display screens.
 
+A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning reads "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
+
+<figure class="bc-fig" markdown="span">
+  ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that the address only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
+  <figcaption>A local Public URL: the warning shows under the field as you type.</figcaption>
+</figure>
+
+--8<-- "qr-address-warning.md"
+
 Save closes the form at once. If the details were saved on another device after you opened them, the save is refused when it reaches the server. What you see then depends on whether you opened the form again:
 
 - If you did not, an alert says "Tournament settings were not saved: they were changed on another device. Open them and save again." The app then shows the current details.
@@ -126,6 +135,68 @@ The same **Edit details** page also has branding and sponsor fields, below tourn
 ## QR-code posters
 
 Click **Posters** on the dashboard to print a poster for the viewer home and one for each shiai-jo, each with a QR code that opens the right page on a spectator's phone. Refer to [Print QR-code posters](posters.md) for the choices, saving and printing. The codes open the **Public URL** set above. When it is not set and the page is open at an address phones may not reach, such as `localhost`, the poster page warns you.
+
+## Printed QR codes and the network
+
+Posters and competitor tags carry QR codes that open the tournament's **Public URL**. A code on paper cannot change, so the screens you print from tell you which address the codes will open, let you test it with a phone, and warn you when the address has changed since you printed. Every one of these is a warning: nothing stops you printing.
+
+### The address the codes open
+
+On **Posters**, in **Export PDFs** and on a competition's **Export & print** tab, a line names the address the printed codes will open: "QR codes on these tags open `https://taikai.example.org`. That address must still reach this server during the tournament." On **Posters** it says posters. The line shows only when the printout will carry QR codes. In **Export PDFs**, the **All** and **Tags** rows also say which address their codes open, or **Without QR codes**.
+
+### Test with your phone
+
+Under the address line, **Test with your phone** shows a QR code made for the test, with a badge that reads **Not tested on this network** or **Tested on this network**. Scan the code with a phone on the network attendees will use: the venue Wi-Fi for a server in the hall, or mobile data for an address on the internet. A phone that reaches the address opens the public viewer page. The phone shows nothing else, so read the result on the computer: the badge turns to **Tested on this network** without a reload, and the line under it says when, for example "A phone opened this address from this network at 18:42."
+
+<figure class="bc-fig" markdown="span">
+  ![The address line and the phone test on the Posters page: the posters open http://192.168.1.40:8080, a test QR code beside the heading Test with your phone, the badge Tested on this network, the time a phone opened the address, and the New code button.](../../screenshots/qr-posters-phone-test.png)
+  <figcaption>A passed phone test: the badge reads Tested on this network.</figcaption>
+</figure>
+
+- A code works once, for 10 minutes. After that the line says "This code has expired." Click **New code** for another.
+- If the phone opens nothing, the address does not work from that network. Fix the Public URL before you print.
+- The badge goes back to **Not tested on this network** when the Public URL changes or this computer's network address changes.
+- An address too long for a QR code gets no test code. The line says "This address is too long to put in a QR code. Shorten the Public URL in Edit details."
+
+### When this computer moves to another network
+
+When the Public URL's host is an IP address that this computer no longer has, the dashboard, **Posters**, **Export PDFs** and the **Export & print** tab show a banner. It says "This computer has moved to another network.", names the old address and the new one, and ends "Anything printed with the old address won't open. Update the Public URL and reprint." A Public URL with a name, such as `https://kendo.example.org`, is never judged this way, and neither is a blank one.
+
+<figure class="bc-fig" markdown="span">
+  ![The banner on the dashboard: this computer has moved to another network, the Public URL points at http://192.168.1.40:8080 but this computer is now at http://10.0.0.23:8080, with the buttons Edit details, Test with your phone and This address is right.](../../screenshots/qr-dashboard-moved.png)
+  <figcaption>The banner names the old address and the address this computer has now.</figcaption>
+</figure>
+
+The banner has three buttons:
+
+- **Edit details** opens the tournament details, where you set the new Public URL.
+- **Test with your phone** goes to the screen's phone test. The dashboard has none of its own, so there it opens the test in a dialog. A passed test hides the banner.
+- **This address is right** hides the banner without a test. Use it when the address belongs to something in front of this computer, such as a router or a Docker host that passes it on. It does not mark the address as tested.
+
+Once hidden, the banner comes back when the Public URL or this computer's address changes.
+
+### Printouts made with another address
+
+The app remembers each printout that carried QR codes, with the address its codes open and the day it was made:
+
+- Posters printed with **Print this poster** or **Print all posters**, or with the browser's own print command on the Posters page.
+- The workbook from **Download blank template (.xlsx)** on the **Export & print** tab.
+- **Tags** and **All** from **Export PDFs**.
+- Tags from the [`print`](../commands/print.md) command with `--tournament-data`.
+
+Nothing is recorded for a printout with no QR code on it. The records are kept with the tournament, so they travel in its backups.
+
+When a printout's address differs from the one the same printout would carry now, **Edit details**, **Posters**, **Export PDFs** and the **Export & print** tab list it under **Printed with another address**. While the moved-network banner shows, **Export PDFs** and the **Export & print** tab show the banner in the list's place.
+
+<figure class="bc-fig" markdown="span">
+  ![The list Printed with another address: posters and tags for Men's Individual were printed on 3 Dec with http://192.168.1.40:8080, reprint them, with the button I have reprinted them.](../../screenshots/qr-reprint-list.png)
+  <figcaption>Each line names what was printed, the day and the old address.</figcaption>
+</figure>
+
+Reprint what the list names, then click **I have reprinted them** to clear it. Printing again with the new address does not clear the list by itself, because the old paper may still be on the walls.
+
+- On **Edit details** the list compares with the Public URL as you type it. Until you save, it says "Save the new Public URL first. Then you can mark these as reprinted."
+- Posters printed while the Public URL was blank are listed only once a Public URL is set. Until then each device would compare them with its own address.
 
 ## Announcements
 
@@ -558,9 +629,32 @@ The lean container image omits LibreOffice and returns a clear message when a PD
 
 The dialog's warning box and the `SKIPPED-COMPETITIONS.txt` file in the download name it with the fix. An example fix is setting the expected number of participants in its Settings. Every other competition still prints.
 
-When the **Public URL** is set and competitors have assigned numbers, each printed tag includes a QR code. The code opens the viewer and adds that competitor to the scanner's watchlist. Refer to [Hosting](../install/hosting.md) for guidance on setting the public URL.
+When the **Public URL** is set and competitors have assigned numbers, each printed tag includes a QR code, unless you untick **Print QR codes on the tags** (refer to [Tags without QR codes](#tags-without-qr-codes)). The code opens the viewer and adds that competitor to the scanner's watchlist. Refer to [Hosting](../install/hosting.md) for guidance on setting the public URL.
 
 In a competition whose names are hidden with **a link per person**, a competitor's tag carries that competitor's own link in place of the watchlist link. Scanning it follows the competitor and shows their name on that phone. Competitors on a competition with another choice keep the watchlist code. The **Participants** tab also offers **Reveal link** next to a name. It shows that competitor's link as a QR code on screen for them to scan. Refer to [Hide competitor names from the public](hide-competitor-names.md#hand-out-the-links).
+
+--8<-- "qr-address-warning.md"
+
+#### Tags without QR codes
+
+**QR codes on tags** holds the **Print QR codes on the tags** tick box. **Export PDFs** shows it under the list of downloads. A competition's **Export & print** tab shows it under **Download blank template (.xlsx)**, once the Public URL is set. It shows only where the tags can carry codes: a competition with a draw whose competitors have numbers, and not Swiss. **Export PDFs** also leaves team competitions out, as the **Tags** PDF does.
+
+- The box is ticked whenever the Public URL is set, each time you open the screen: the app does not remember an untick.
+- Untick it to print the tags with no QR code. The group then says "The tags will print without QR codes.", and in **Export PDFs** the **Tags** and **All** rows say **Without QR codes**. Nothing is recorded for tags printed this way.
+- While the Public URL is blank, the box is unticked and switched off, with "Set the Public URL in Edit details to print QR codes."
+- In a competition whose names are hidden with **a link per person**, unticking the box shows a note: those competitors then get their link from the **Reveal link** button on the **Participants** tab.
+
+The [`print`](../commands/print.md) command's `--no-qr` flag prints tags without QR codes in the same way.
+
+<figure class="bc-fig" markdown="span">
+  ![The Export PDFs dialog: the All and Tags rows say QR codes open http://192.168.1.40:8080, and under the list the group QR codes on tags holds the address line, the phone test and the ticked box Print QR codes on the tags.](../../screenshots/qr-export-pdfs.png)
+  <figcaption>Export PDFs with the box ticked: the tags carry QR codes, and the rows name the address.</figcaption>
+</figure>
+
+<figure class="bc-fig" markdown="span">
+  ![The Export PDFs dialog with the box Print QR codes on the tags unticked: the All and Tags rows say Without QR codes, and the group says the tags will print without QR codes.](../../screenshots/qr-export-pdfs-off.png)
+  <figcaption>The same dialog with the box unticked: the tags print with no QR code.</figcaption>
+</figure>
 
 ## Data format
 

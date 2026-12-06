@@ -54,6 +54,10 @@ Steps 1 to 5 run the whole tournament in the app. To run the day from paper inst
 
 Neither export covers a Swiss competition; follow its live standings instead. Refer to [Export and print](../organisers/run-tournament.md#export-and-print).
 
+Competitor tags and the venue posters carry QR codes once the tournament has a **Public URL**. Set it on **Edit details** before you print. The print screens name the address the codes open and offer **Test with your phone**. They also warn you if the computer has moved to another network since you printed (refer to [Printed QR codes and the network](../organisers/run-tournament.md#printed-qr-codes-and-the-network)).
+
+--8<-- "qr-address-warning.md"
+
 On the day you need:
 
 - **A3 printer**: for team and competitor name sheets

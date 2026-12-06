@@ -127,7 +127,7 @@ func (e *Engine) poolCompletion(loader poolStandingsLoader, compID string, comp 
 		playerCount[p.PoolName] = len(p.Players)
 	}
 	for _, m := range matches {
-		pn, ok := poolNameFromMatchID(m.ID)
+		pn, ok := PoolNameFromMatchID(m.ID)
 		if !ok {
 			continue
 		}

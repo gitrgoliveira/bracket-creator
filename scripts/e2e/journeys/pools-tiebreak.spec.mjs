@@ -142,7 +142,7 @@ async function readDrawnPools(page, compId, want, names = NAMES) {
 }
 
 // The competitor the tie-break bout is between: the pairing on court `court`'s
-// console, whether the bout waits as Up next or already runs in the editor.
+// console, whether the bout waits as Next or already runs in the editor.
 async function tieBreakPairingOn(page, court, between) {
   await openShiaijo(page, court);
   let pair = null;
@@ -301,7 +301,7 @@ test.describe('pools: minimum pool size and a tie-break bout', () => {
   test('score the tie-break bout: the winner ranks above the loser', async ({ page }) => {
     await login(page);
     const pair = await tieBreakPairing(page);
-    // The bout starts from its Up next card unless a Finish + Start Next already did.
+    // The bout starts from its Next card unless a Finish + Start Next already did.
     const running = await ensureRunning(page);
     expect(running, 'the tie-break bout runs on the court').toEqual(pair);
     record({ journey: JOURNEY, step: 'tie-break', action: 'running on the court console', pair,
@@ -1019,7 +1019,7 @@ test.describe('pools: a tie-break bout both of whose sides withdrew earlier', ()
     await expect(notice).toContainText(TEXT.bothBarred);
     // The reason line names both ways on and forces neither.
     await expect(row.locator('.shiaijo-qrow__reason')).toContainText(TEXT.barredReason);
-    expect(await upNextCard(page).count(), 'a bout neither side can fight is never Up next').toBe(0);
+    expect(await upNextCard(page).count(), 'a bout neither side can fight is never Next').toBe(0);
     record({ journey: JOURNEY_BARRED, step: 'court', action: 'the console with the barred tie-break bout', pair: tbPair,
       court: await courtState(page), screenshot: await shot(page, 'barred-tiebreak-console-up-next', { fullPage: true }) });
     await notice.scrollIntoViewIfNeeded();

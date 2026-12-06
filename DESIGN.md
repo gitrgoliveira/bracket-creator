@@ -29,7 +29,7 @@ The repo ships two frontends, both embedded into the Go binary at build time:
 
 | Surface | Path | Purpose | Stack |
 |---|---|---|---|
-| **Mobile app** | [web-mobile/](web-mobile/) | Tournament admin + spectator/player viewer for the `mobile-app` command. **Primary surface.** | Preact, with JSX compiled to `React.createElement` via esbuild's classic transform (see [Makefile:esbuild-jsx](Makefile#L110)). Single >10,000-line `styles.css`. |
+| **Mobile app** | [web-mobile/](web-mobile/) | Tournament admin + spectator/player viewer for the `mobile-app` command. **Primary surface.** | Preact, with JSX compiled to `React.createElement` via esbuild's classic transform (see the `frontend/build` target in the [Makefile](Makefile)). Single >10,000-line `styles.css`. |
 | **Bracket generator** | [web/](web/) | One-shot Excel-bracket generator served by the `serve` command. | Bootstrap 5.3 + plain JS, ~350 lines of overrides |
 
 When extending the design system, **mobile-app is the canonical surface**. The bracket generator is a form; keep it functional and visually simple, don't import mobile-app patterns.
@@ -516,7 +516,7 @@ Shared primitives live in [web-mobile/js/ui.jsx](web-mobile/js/ui.jsx) and are a
 
 ### Build pipeline
 
-`make go/build` runs esbuild on `web-mobile/js/*.jsx` → `web-mobile/dist/*.js`, then `//go:embed web-mobile/*` baked into the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
+`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`), then `//go:embed web-mobile/*` baked into the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
 
 ## 8. Bracket generator (`web/`)
 

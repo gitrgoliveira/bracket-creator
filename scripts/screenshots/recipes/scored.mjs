@@ -32,6 +32,9 @@ const SWISS_TEAM = 'swiss-teams';
 const SWISS_ENGI = 'swiss-engi';
 const POOLS_COMP = 'women-up-to-2d';
 const LEAGUE_COMP = 'team-league';
+// The court console's Next card (admin_shiaijo_start.jsx), the one match the
+// operator starts or calls to court.
+const NEXT_CARD = '[data-testid="shiaijo-next"] .shiaijo-upnext__card';
 
 // The league's six encounters, by who wins (or 'draw'): Kenshinkan A and
 // Mumeishi beat the same two teams by the same score and draw with each other,
@@ -561,7 +564,7 @@ export const families = {
   // A team league (teamSize 3, one shiaijo, four teams) whose six regular
   // encounters are all scored through the team sheet and leave two teams level
   // for 1st place: the desk shows "Tie-breaker required", and once the organiser
-  // runs the tie-breaker, the court console lists the daihyosen as Up next.
+  // runs the tie-breaker, the court console lists the daihyosen as Next.
   // The league-tiebreak-banner capture must run BEFORE the console one: the
   // console's drive taps Run tie-breaker, which is what puts the bout on the court.
   leagueTie: {
@@ -628,9 +631,9 @@ export const recipes = [
   },
   {
     // The court console after the organiser taps Run tie-breaker: the daihyosen
-    // sits in Up next with the line saying why it is being fought. The drive
+    // is the console's Next card, with the line saying why it is being fought. The drive
     // runs the tie-breaker through the Pools tab, as the organiser does.
-    name: 'court-tiebreak-up-next',
+    name: 'court-tiebreak-up-next', // the name stays: docs pages link the file
     family: 'leagueTie',
     route: `/admin/competition/${LEAGUE_COMP}/pools`,
     viewport: { width: 1180, height: 640 },
@@ -644,18 +647,18 @@ export const recipes = [
         page.locator('button').filter({ hasText: /^Run tie-breaker$/ }).first().click(),
       ]);
       await page.goto(`${base}/admin/shiaijo/A`, { waitUntil: 'domcontentloaded' });
-      await page.locator('.shiaijo-upnext__card').first().waitFor({ state: 'visible', timeout: 15000 });
+      await page.locator(NEXT_CARD).first().waitFor({ state: 'visible', timeout: 15000 });
       await settle(page, 500);
     },
     assert: async ({ page }) => {
-      const text = (await page.locator('.shiaijo-upnext__card').first().innerText()).replace(/\s+/g, ' ');
+      const text = (await page.locator(NEXT_CARD).first().innerText()).replace(/\s+/g, ' ');
       for (const team of TIED_AT_FIRST) {
         if (!text.includes(team)) {
-          throw new Error(`${LEAGUE_COMP}: the Up next card does not hold ${team}: ${text}`);
+          throw new Error(`${LEAGUE_COMP}: the Next card does not hold ${team}: ${text}`);
         }
       }
       if (!/Tie-breaker for 1st place/.test(text)) {
-        throw new Error(`${LEAGUE_COMP}: the Up next card does not say it is the 1st place tie-breaker: ${text}`);
+        throw new Error(`${LEAGUE_COMP}: the Next card does not say it is the 1st place tie-breaker: ${text}`);
       }
     },
   },

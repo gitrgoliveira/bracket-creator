@@ -3,17 +3,18 @@
 
 import { poolLabel, tournamentMatches, compMatches, compareDmy } from './viewer_utils.jsx';
 import { matchParticipantIds, matchParticipantNames, useWatchlist, resolveEntryPlayerIds, resolveWatchedPlayers, findPrimaryEntry, buildRoster, buildWatchedSets, matchInvolvesWatchedSet, normalizeEntryKey } from './viewer_watchlist_core.jsx';
-import { withNumber, teamNameMark } from './match_scoreboard.jsx';
+import { withNumber } from './match_scoreboard.jsx';
 import { Icon } from './icon.jsx';
-import { SideCell } from './side_cell.jsx';
+import { SideCell, sidePointsFor } from './side_cell.jsx';
+import { isTeamCompetition } from './competition_shape.jsx';
 import { MatchViewerModal, localQueueLabelCompact, useLiveMatch, matchInList } from './viewer_match.jsx';
 import { sameCompetitor, competitorKey } from './competitor_identity.jsx';
 import { competitorMatchesQuery, matchMentions } from './competitor_search.jsx';
 import { resultRecencyDesc } from './result_recency.jsx';
 import { barredNameMark } from './barred_chip.jsx';
-import { matchShowsScore } from './match_shows_score.jsx';
 import { withCourtQueuePositions } from './court_queue.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
+import { OfflineBanner } from './offline_banner.jsx';
 
 const { useState, useMemo, useRef } = React;
 const EmptyState = window.EmptyState;
@@ -315,31 +316,17 @@ export function TWMatch({ m, highlight, onClick, paceLookup }) {
   // already false.
   const aWin = sameCompetitor(m.winner, m.sideA);
   const bWin = sameCompetitor(m.winner, m.sideB);
-  // Live, not just final: a running team match's score lives in subResults,
-  // not the match-level ippon arrays, so window.matchScoreStr(m) is the only
-  // way to surface it while play is in progress. Deliberately the FULL score
-  // string for any match kind, matching VSchedItem (viewer_match.jsx), which
-  // already shows a running individual match's ippon letters.
-  //
-  // matchStateCell (bracket.jsx) is scoped NARROWER -- team aggregate only --
-  // and the difference is not layout: VSchedItem sits its score between the
-  // two competitor names just as matchStateCell's caller does. It is that
-  // matchStateCell is the SHARED primitive several lists route through, so a
-  // side mark reaching its centre is a rule violation wherever it renders,
-  // while these two schedule rows are single surfaces already shipping that
-  // shape for completed matches. Do not "unify" them without re-reading the
-  // closed-set ruling in CLAUDE.md.
-  // matchShowsScore is the gate: a queued match keeps its score but reads as
-  // not started (bc-sbq).
-  const scoreStr = matchShowsScore(m) ? window.matchScoreStr(m) : null;
-  // bc-tmfn: a TEAM row's score cell (window.matchScoreStr → teamIVPWScore)
-  // is deliberately free of marks, so the match-level Kiken/Fus. a default
-  // win closed a team match with rides beside the withdrawn team's NAME
-  // instead -- the ONE shared computation (window.teamMatchMarks,
-  // bracket.jsx), which derives its own team-row signal from m.subResults
-  // (bc-cse) so an individual match's own mark, already inline in its
-  // scoreStr above, is never doubled here.
-  const { shiro: teamShiroMark, aka: teamAkaMark } = window.teamMatchMarks ? window.teamMatchMarks(m) : { shiro: "", aka: "" };
+  // Scores by side: each side's own marks sit in that side's tinted cell
+  // (SideCell points, from sidePointsFor), so no figure can be read as the
+  // other side's and the row has no third score column. sidePointsFor is the
+  // one owner of what a cell shows: a team's IV and PW (zero on both for a
+  // match just started), an individual's waza letters or a muted dash, and the
+  // result mark (Kiken, Fus., Ht) on the side it names, so the old name-side
+  // team mark is gone (it would double it). A queued match shows no score
+  // (bc-sbq): sidePointsFor answers null unless the match runs or has finished.
+  // The team signal is the match's competition's, as compMatches stamps it (a
+  // representative bout carries none, being an individual bout).
+  const isTeam = isTeamCompetition({ kind: m.compKind, teamSize: m.teamSize });
   // FR-025: per-court queue position: see VSchedItem for the contract.
   // Short pill form here because the tw-match row is denser than the
   // upcoming-list row in the per-competition viewer. Wording is owned
@@ -355,7 +342,7 @@ export function TWMatch({ m, highlight, onClick, paceLookup }) {
   // button to keyboard / screen-reader users (a no-op button is confusing).
   const Tag = onClick ? "button" : "div";
   return (
-    <Tag className={`tw-match ${m.status === "running" ? "tw-match--running" : ""} ${m.status === "completed" ? "tw-match--done" : ""} ${highlight ? "tw-match--highlight" : ""}`} {...(onClick ? { type: "button", onClick } : {})} style={{ textAlign: "left", border: "none", background: m.status === "completed" ? undefined : "none", cursor: onClick ? "pointer" : "default" }}>
+    <Tag className={`tw-match tw-match--by-side ${m.status === "running" ? "tw-match--running" : ""} ${m.status === "completed" ? "tw-match--done" : ""} ${highlight ? "tw-match--highlight" : ""}`} {...(onClick ? { type: "button", onClick } : {})} style={{ textAlign: "left", border: "none", background: m.status === "completed" ? undefined : "none", cursor: onClick ? "pointer" : "default" }}>
       <div className="tw-match__meta">
         <div className="tw-match__time">
           <PaceTime display={d} fallback={m.scheduledAt || "-"} />
@@ -371,33 +358,17 @@ export function TWMatch({ m, highlight, onClick, paceLookup }) {
         {/* Side by CELL TINT, matching the admin twin in admin_schedule_page.jsx
             (bc-sccl); the S/A squares are gone and sr-only labels carry the side
             in text. */}
-        {/* bc-cse: teamNameMark puts the mark in its own ELEMENT --
-            baking the mark into the plain string left it inside the SAME
-            text run .tw-match__name ellipsises, so a long name clipped it
-            away exactly like the other three hosts fixed alongside this one
-            (see viewer_match.jsx's VSchedItem comment). The mark is now a
-            real sibling element, flex:none via msb-name--labelled, and the
-            name string is wrapped in msb-name__text so only IT ellipsises. */}
-        <SideCell side="shiro" density="mid" className={`tw-match__name msb-name--labelled ${bWin ? "tw-match__name--w" : ""}`}>
-          {barredNameMark(m, "shiro", teamNameMark("shiro", teamShiroMark, <span className="msb-name__text">{withNumber(m.sideB)}</span>))}
+        {/* bc-cse: the side's score and result mark are their own ELEMENT
+            (SidePoints, flex:none), never part of the name's text run, so a
+            long name ellipsises (msb-name__text) and never clips them away
+            (see viewer_match.jsx's VSchedItem comment). */}
+        <SideCell side="shiro" density="mid" className={`tw-match__name msb-name--labelled ${bWin ? "tw-match__name--w" : ""}`} points={sidePointsFor(m, "shiro", isTeam)}>
+          {barredNameMark(m, "shiro", <span className="msb-name__text">{withNumber(m.sideB)}</span>)}
         </SideCell>
-        <SideCell side="aka" density="mid" className={`tw-match__name msb-name--labelled ${aWin ? "tw-match__name--w" : ""}`}>
-          {barredNameMark(m, "aka", teamNameMark("aka", teamAkaMark, <span className="msb-name__text">{withNumber(m.sideA)}</span>))}
+        <SideCell side="aka" density="mid" className={`tw-match__name msb-name--labelled ${aWin ? "tw-match__name--w" : ""}`} points={sidePointsFor(m, "aka", isTeam)}>
+          {barredNameMark(m, "aka", <span className="msb-name__text">{withNumber(m.sideA)}</span>)}
         </SideCell>
         <div className="tw-match__comp">{m.compName}</div>
-      </div>
-      <div style={{ textAlign: "right", fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre-line" }}>
-        {scoreStr}
-        {/* No separate "BYE" span here. Two independent reasons: this list is
-            filtered through hasBothSides (see ScheduleViewer.allMatches), which
-            rejects a match with an absent side, and a bye is exactly that; and
-            score.type === "bye" is client-only sample data (data.jsx) that no
-            live surface produces. Were one to arrive anyway, scoreStr above
-            already reads "BYE" (matchScoreStr → formatIpponsScore), so the span
-            only ever risked printing the word twice. */}
-        {/* No centre "●" dot: a running match is signalled by the row's
-            .tw-match--running highlight (accent ring). The labelled "● NOW"
-            badge elsewhere is a separate status affordance. */}
       </div>
     </Tag>
   );
@@ -550,7 +521,7 @@ export function ScheduleViewer({ tournament, tweaks, paceLookup }) {
             <div key={cc} className="tw-court">
               <div className="tw-court__head">
                 <div>
-                  <div className="tw-court__title">Shiaijo {cc}</div>
+                  <h2 className="tw-court__title">Shiaijo {cc}</h2>
                   <div className="tw-court__sub">{list.length} match{list.length === 1 ? "" : "es"}{runningOn ? ", in progress" : ""}</div>
                 </div>
                 {runningOn && <span className="bc-running">● Now</span>}
@@ -571,7 +542,7 @@ export function ScheduleViewer({ tournament, tweaks, paceLookup }) {
 }
 
 // Tournament-wide schedule wrapper for the viewer (its own screen)
-export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup }) {
+export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting = false, readFailed = false, sseConnected = true }) {
   const comps = useMemo(() => withCourtQueuePositions(tournament?.competitions || []), [tournament?.competitions]);
   const tourneyWithQueue = useMemo(() => (tournament ? { ...tournament, competitions: comps } : tournament), [tournament, comps]);
   // A match opens on the live row its competition holds. Only that
@@ -600,7 +571,21 @@ export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup }) {
           </div>
         </div>
         <div className="viewer__body">
-          <ScheduleViewer tournament={tourneyWithQueue} tweaks={extendedTweaks} paceLookup={paceLookup} />
+          {waiting ? (
+            <>
+              {!sseConnected && <OfflineBanner />}
+              {readFailed ? (
+                <EmptyState
+                  title="Schedule not loaded"
+                  message="The schedule cannot load right now. It will load again by itself once the connection is back."
+                />
+              ) : (
+                <window.LoadingSpinner text="Loading..." />
+              )}
+            </>
+          ) : (
+            <ScheduleViewer tournament={tourneyWithQueue} tweaks={extendedTweaks} paceLookup={paceLookup} />
+          )}
           {window.VersionFooter && <window.VersionFooter />}
         </div>
       </div>

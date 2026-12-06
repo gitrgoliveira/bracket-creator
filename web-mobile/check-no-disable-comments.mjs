@@ -41,7 +41,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve, dirname, relative, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { printViolations } from './check-helpers.mjs';
+import { printViolations, isMainModule } from './check-helpers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const REPO = resolve(ROOT, '..');
@@ -132,7 +132,7 @@ export function findViolations(files = trackedSources()) {
   return violations;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   const args = process.argv.slice(2).map((f) => resolve(f));
   const violations = findViolations(args.length > 0 ? args : undefined);
   if (violations.length === 0) {

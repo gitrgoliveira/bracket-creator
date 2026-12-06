@@ -194,13 +194,13 @@ test.describe('knockout-mixed-team', () => {
     });
 
     // ---- Entry point 2: the at-court match panel (match override)
-    await test.step('F3 EP2 match panel from Up next: the lineup in force and where it comes from', async () => {
+    await test.step('F3 EP2 match panel from Next: the lineup in force and where it comes from', async () => {
       await openShiaijo(page, 'A');
       await T.openPanelFromUpNext(page);
       const shiroBoxes = await Promise.all(['Senpo', 'Chuken', 'Taisho'].map((l) => T.panelInput(page, 0, l).inputValue()));
       const shiroSource = (await T.panelSource(page, 0).innerText()).trim();
       await shot(page, 'f3-panel-lineup-in-force');
-      record({ step: 'EP2 open panel', action: 'Enter lineup (Up next)', variant: 'correct', shiroSource, shiroBoxes,
+      record({ step: 'EP2 open panel', action: 'Enter lineup (Next)', variant: 'correct', shiroSource, shiroBoxes,
         startingLineupOnLineupsPage: ['Aoki', 'Baba', 'Chiba'], note: 'bc-lpfb when the boxes are empty' });
     });
 
@@ -465,7 +465,7 @@ test.describe('knockout-mixed-team', () => {
       const i = matchesText.indexOf('Pool A');
       record({ step: 'pool kiken chain', action: 'Pools tab after the withdrawal', variant: 'consistency',
         poolA: matchesText.slice(i, i + 700), note: 'the remaining match stays scheduled: the Remaining matches panel is gone ("do not cascade"), and the match is closed from its own notice' });
-      // The operator carries on at the court: Up next now holds the
+      // The operator carries on at the court: Next now holds the
       // withdrawn team's remaining match.
       await openShiaijo(page, 'A');
       const upNext = await sides(upNextCard(page)).catch(() => null);
@@ -562,7 +562,7 @@ test.describe('knockout-mixed-team', () => {
     const ed = inlineEditor(page);
     let sf1;
 
-    await test.step('start the first semifinal from Up next (double tap on Start match)', async () => {
+    await test.step('start the first semifinal from Next (double tap on Start match)', async () => {
       sf1 = await sides(upNextCard(page));
       const start = upNextCard(page).getByRole('button', { name: 'Start match' });
       const startBox = await tapSize(start);
@@ -570,7 +570,7 @@ test.describe('knockout-mixed-team', () => {
       await expect(T.boutRow(ed, 1)).toBeVisible();
       await running(page, ed);
       const identity = (await ed.locator('.editor-modal__meta').first().innerText()).trim();
-      // Up next moves on once the list has refetched after the start: wait for
+      // Next moves on once the list has refetched after the start: wait for
       // it to leave the pairing just started before reading where it settled.
       await expect.poll(async () => {
         const now = await sides(upNextCard(page)).catch(() => null);
@@ -578,7 +578,7 @@ test.describe('knockout-mixed-team', () => {
       }).toBe(true);
       const upNextNow = await untilStable(() => sides(upNextCard(page)).catch(() => null));
       await shot(page, 'sf1-started');
-      record({ step: 'start SF1', action: 'Start match (Up next)', variant: 'V2 doubleTap', ...dbl, startTapBox: startBox, editorHolds: identity,
+      record({ step: 'start SF1', action: 'Start match (Next)', variant: 'V2 doubleTap', ...dbl, startTapBox: startBox, editorHolds: identity,
         upNextAfter: upNextNow, errorsShown: await page.locator('.alert--error, [role="alert"]').allInnerTexts() });
       expect(await sides(ed)).toEqual(sf1);
     });
@@ -977,7 +977,7 @@ test.describe('knockout-mixed-team', () => {
 
     await test.step('Final: fusenpai (a team did not show up)', async () => {
       await openShiaijo(page, 'D');
-      // The final was sent back to the queue; start it again from Up next.
+      // The final was sent back to the queue; start it again from Next.
       // After the correction it holds SF2's Shiro, who won by Aka's kiken.
       const finalPair = await sides(upNextCard(page));
       await T.startUpNextTeam(page);

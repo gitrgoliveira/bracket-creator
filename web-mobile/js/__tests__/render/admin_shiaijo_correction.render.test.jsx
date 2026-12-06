@@ -75,7 +75,7 @@ describe('a running match and an open correction never coexist on the console (b
     } finally { c2.restore(); }
   });
 
-  it('c) Start is refused while a correction is open, on the Up next card and on an Upcoming row', async () => {
+  it('c) Start is refused while a correction is open, on the Next card and on an Upcoming row', async () => {
     const m1 = courtMatch('m1', 'completed', { modifiedAt: 1000 });
     const m2 = courtMatch('m2', 'scheduled');
     const m3 = courtMatch('m3', 'scheduled');

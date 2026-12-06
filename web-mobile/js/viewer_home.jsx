@@ -1,17 +1,21 @@
 // ViewerHome: top-level home component + routing helpers.
 // Extracted from viewer.jsx (mp-pxxc step 10).
 
-import { competitionKindLabel, compMatches, tournamentMatches, TournamentInfo, compareDmy } from './viewer_utils.jsx';
+import { competitionKindLabel, compMatches, tournamentMatches, TournamentInfo, compareDmy, poolLabel } from './viewer_utils.jsx';
 import { matchParticipantIds, mergeSharedWatchlist, resolveEntryPlayerIds, resolveWatchedPlayers, findPrimaryEntry, heroEntry, sharedLinkPass, readSharedLedger, writeSharedLedger, clearSharedLedger, sessionStore, buildPrimaryNextMatch, buildPrimaryLastResult, buildRoster, rosterFullyLoaded, useWatchlist, buildWatchedSets, matchInvolvesWatchedSet } from './viewer_watchlist_core.jsx';
 import { runOnce, notifEnable, notifDisable, useChimeMuted, isFollowedMatchOnDeck, useFollowedMatchAlert, useSecondaryWatchAlert, MyMatchAlertBanner } from './viewer_alerts.jsx';
 import { notificationSupported } from './viewer_notifications.jsx';
-import { VSchedItem, MatchViewerModal, useLiveMatch, matchInList } from './viewer_match.jsx';
+import { MatchViewerModal, useLiveMatch, matchInList } from './viewer_match.jsx';
 import { buildWatchlistUpcoming, usePrimaryWatch, WATCHED_UPCOMING_LIST_MAX } from './viewer_schedule.jsx';
 import { mirrorWatchlistParam } from './watchlist_link.jsx';
-import { isBarredMatch } from './ineligible_match.jsx';
-import { isTeamCompetition, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
+import { courtStages } from './court_queue.jsx';
+import { SideCell, sidePointsFor } from './side_cell.jsx';
+import { withNumber } from './match_scoreboard.jsx';
+import { paceDisplayOf, PaceTime, paceClockNow } from './court_pace.jsx';
+import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
 import { Icon } from './icon.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
+import { OfflineBanner } from './offline_banner.jsx';
 
 const { useState, useMemo, useRef, useEffect } = React;
 const StatusBadge = window.StatusBadge;
@@ -105,7 +109,7 @@ function mirrorWatchlistToAddressBar(watchlist, roster) {
 const NO_COMPETITIONS = [];
 const NoWatchlistPanel = () => null;
 
-export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOpenSchedule, onRegister, onOpenResults, sseConnected = true, paceLookup }) {
+export function ViewerHome({ tournament, windowCompetitions = null, onSelectCompetition, onAdminClick, onOpenSchedule, onRegister, onOpenResults, sseConnected = true, paceLookup }) {
   // WatchlistPanel lives in viewer_watchlist.jsx; read it at render time so the
   // viewer.jsx <-> viewer_watchlist.jsx runtime cycle is load-order independent.
   // Fall back to a no-op if viewer_watchlist.js fails to load so the rest of
@@ -147,8 +151,15 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
   const [primaryKey, setPrimaryKey] = usePrimaryWatch();
   // Derived beside the roster because it qualifies it: a non-empty roster does
   // not mean every competition's participants loaded, and only the panel's
-  // "not in this tournament" claim depends on the difference.
-  const rosterLoaded = useMemo(() => rosterFullyLoaded(t.competitions), [t.competitions]);
+  // "not in this tournament" claim and the shared link's settling depend on the
+  // difference. The window (windowCompetitions) lists only the competitors its
+  // kept matches name, so while `t` holds the window and not the whole
+  // tournament (app.jsx's fullList) the roster is not loaded either: a ?w=
+  // competitor missing from the window stays outstanding until the whole list
+  // arrives, instead of settling, leaving the address bar and dropping out.
+  const rosterLoaded = useMemo(
+    () => comps !== windowCompetitions && rosterFullyLoaded(comps),
+    [comps, windowCompetitions]);
 
   // bc-wlpl: the viewer's one deep link, `?w=` -- a shared list, a printed
   // tag's QR (a one-entry list) and the home address bar are all this. A
@@ -253,23 +264,27 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
   // Every door on this page shows the live row from this list.
   const [selectedMatch, openMatch, closeMatch] = useLiveMatch((id, compId) => matchInList(allMatches, id, compId));
   const bothSidesMatches = useMemo(() => allMatches.filter(hasBothSides), [allMatches]);
-  // Under-way set: gates the home NOW / Up-next strips. Setup is excluded,
-  // and so is draw-ready in an officiated tournament (no match has been
-  // called); a self-run draw-ready competition is under way, since its
-  // competitors start it (competitionUnderWay, competition_shape.jsx, the one
-  // owner). (The competition detail view still shows its Pools/Bracket tabs;
-  // that is governed separately by isPreStart in ViewerCompetition.)
-  const runningCompIds = useMemo(() => new Set((t.competitions || []).filter(c => competitionUnderWay(c, t)).map(c => c.id)), [t]);
-  // Apply hasBothSides here too: pre-fix, a bracket match marked
-  // `running` while one side was still an unresolved "Winner of rX-mY"
-  // placeholder would appear in the public NOW strip, even though
-  // the upcoming list / cards / detail view all reject placeholder
-  // sides. Mirrors the upNext filter below.
-  const running = allMatches.filter((m) => m.status === "running" && hasBothSides(m) && runningCompIds.has(m.compId) && (courtFilter === "all" || m.court === courtFilter));
-  // A barred match (ineligible_match.jsx) cannot be fought as scheduled, so
-  // it is excluded from Up next: mirrors ViewerCompetition's upcomingMatches.
-  let upNext = allMatches.filter((m) => m.status === "scheduled" && hasBothSides(m) && !isBarredMatch(m) && runningCompIds.has(m.compId) && (courtFilter === "all" || m.court === courtFilter));
-  if (courtFilter === "all") upNext = upNext.slice(0, 3);
+  // The board (FR14): what runs and what comes next on each shiaijo. It reads
+  // the window (windowCompetitions, app.jsx) whenever the home holds one, even
+  // while a follower's watchlist also holds the whole tournament in `t`, and
+  // otherwise the competitions the home holds (a load not yet switched to the
+  // window answers them whole, in the same item shape).
+  const boardComps = windowCompetitions || comps;
+  // The board floors on today, read here so a day that turns over redraws it.
+  const { today } = paceClockNow();
+  const board = useMemo(() => {
+    // Under-way set: setup is excluded, and so is draw-ready in an officiated
+    // tournament (no match has been called); a self-run draw-ready competition
+    // is under way, since its competitors start it (competitionUnderWay,
+    // competition_shape.jsx, the one owner). The competition page still shows
+    // its Pools/Bracket tabs; that is governed separately by isPreStart in
+    // ViewerCompetition.
+    const underWay = boardComps.filter((c) => competitionUnderWay(c, t));
+    // hasBothSides: a match one of whose sides is still a "Winner of ..." or
+    // "Pool A-1st" placeholder sends nobody to a shiaijo yet.
+    const matches = tournamentMatches({ competitions: underWay }).filter(hasBothSides);
+    return { shown: underWay.length > 0, courts: homeBoardCourts(matches, t.courts, courtFilter, today) };
+  }, [boardComps, t, courtFilter, today]);
 
   // mp-xhaa: resolve the watchlist to a flat player set (dojo entries expand to
   // current members), then derive the primary entity and its hero match.
@@ -316,22 +331,14 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
   }, [watchlist, primaryKey, roster, bothSidesMatches, primaryEntry, primaryNextMatch]);
 
   // Compact list of running and upcoming watched matches: shown when ≥2 entities
-  // are watched (coach multi-watch). Includes running matches so they can be
-  // excluded from the global-NOW hero section (mp-42rg de-dup). Bounded so it
-  // stays glanceable on a phone.
+  // are watched (coach multi-watch). Bounded so it stays glanceable on a phone.
+  // The board's Now section still shows a watched running match: it holds one
+  // row per shiaijo, and leaving one out would read as that shiaijo being
+  // between matches.
   const watchedUpcoming = useMemo(
     () => buildWatchlistUpcoming(resolvedWatched, bothSidesMatches, WATCHED_UPCOMING_LIST_MAX),
     [resolvedWatched, bothSidesMatches]
   );
-
-  // mp-42rg: de-duplicate the global NOW section: exclude matches already
-  // visible in the watched-upcoming list so the same card doesn't appear
-  // twice on a phone viewport. When every running match is tracked, the
-  // hero-running section disappears entirely (hybrid approach).
-  const globalRunning = useMemo(() => {
-    const watchedIds = new Set(watchedUpcoming.map((m) => `${m.compId}:${m.id}`));
-    return running.filter((m) => !watchedIds.has(`${m.compId}:${m.id}`));
-  }, [running, watchedUpcoming]);
 
   // On-deck matches for NON-primary watched players (the quiet, rate-limited
   // banner path). A match that involves the primary is handled by the loud
@@ -419,12 +426,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
 
         <div className="viewer__body">
           {/* T063: SSE connection indicator, visible only when the connection drops. */}
-          {!sseConnected && (
-            <div className="sse-offline-banner" role="status" aria-live="polite">
-              <span className="sse-offline-banner__dot" aria-hidden="true" />
-              Connection interrupted. Reconnecting… Scores may be out of date.
-            </div>
-          )}
+          {!sseConnected && <OfflineBanner />}
           <TournamentInfo tournament={t} />
           <div className="viewer__court-filter">
              <select className="input" aria-label="Filter by shiaijo" value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)}>
@@ -476,21 +478,16 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
             onFirstAdd={chimeMuted ? handleBellToggle : undefined}
           />
 
-          {globalRunning.length > 0 && (
-            <div className="hero-running">
-              <div className="hero-running__lbl"><span className="dot dot--running"></span> Now · {pluralize(globalRunning.length, "match", "matches")}</div>
-              <div className="vsched hero-running__vsched">
-                {globalRunning.slice(0, 3).map((m) => <VSchedItem key={`${m.compId}:${m.id}`} m={m} tweaks={{ showDojo: true }} showCompetition onClick={() => openMatch(m)} />)}
-              </div>
-            </div>
-          )}
+          {board.shown && <HomeBoard courts={board.courts} courtFilter={courtFilter} paceLookup={paceLookup} onOpen={openMatch} />}
 
           <div className="viewer-nav-row">
             <button type="button" className="viewer-nav-card" onClick={onOpenSchedule}>
               <span className="viewer-nav-card__icon"><Icon name="calendar" size={20} /></span>
               <div className="viewer-nav-card__text">
                 <div className="viewer-nav-card__title">Full schedule</div>
-                <div className="viewer-nav-card__sub">{pluralize(bothSidesMatches.length, "match", "matches")} · {pluralize((tournament.courts || []).length, "court", "courts")}</div>
+                {/* The home holds the window, not every match, so the card
+                    names what the page behind it lists rather than a count. */}
+                <div className="viewer-nav-card__sub">Every match</div>
               </div>
               <span className="viewer-nav-card__chev"><Icon name="arrow-right" size={14} /></span>
             </button>
@@ -501,7 +498,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
                 <span className="viewer-nav-card__icon"><Icon name="medal" size={20} /></span>
                 <div className="viewer-nav-card__text">
                   <div className="viewer-nav-card__title">Results</div>
-                  <div className="viewer-nav-card__sub">All placings</div>
+                  <div className="viewer-nav-card__sub">Placings</div>
                 </div>
                 <span className="viewer__results-badge" aria-label={`${completedCount} completed`}>{completedCount}</span>
                 <span className="viewer-nav-card__chev"><Icon name="arrow-right" size={14} /></span>
@@ -528,10 +525,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
               <div className="vlist">
                 {(displayEntriesByDate[d] || []).map((entry) => {
                   const c = entry.comp;
-                  const matches = compMatches(c).filter(hasBothSides);
-                  const total = matches.length;
-                  const done = matches.filter((m) => m.status === "completed").length;
-                  const runningCount = matches.filter((m) => m.status === "running").length;
+                  const { done, total } = competitionMatchCounts(c);
                   const pct = total ? Math.round((done / total) * 100) : 0;
                   const showRegister = shouldShowRegister(t, c, !!onRegister);
                   return (
@@ -544,7 +538,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
                               {[
                                 competitionKindLabel(c),
                                 c.teamSize > 1 ? `${c.teamSize}-person` : "",
-                                `${c.players.length} ${isTeamCompetition(c) ? "teams" : "players"}`,
+                                `${competitorCount(c)} ${isTeamCompetition(c) ? "teams" : "players"}`,
                                 formatLabel(c.format),
                                 c.startTime ? `starts ${c.startTime}` : "",
                               ].filter(Boolean).join(", ")}
@@ -558,7 +552,7 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
                           <div className="vlist-item__progress">
                             <div className="vlist-item__bar"><div style={{ '--bar-fill': pct / 100 }}></div></div>
                             <div className="vlist-item__pct">
-                              {runningCount > 0 ? <span className="bc-running-count">● {runningCount} now</span> : pluralize(done, "match", "matches") + " / " + total}
+                              {pluralize(done, "match", "matches") + " / " + total}
                             </div>
                           </div>
                         )}
@@ -587,15 +581,6 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
               </div>
             </div>
           ))}
-
-          {upNext.length > 0 && (
-            <>
-              <div className="section-title viewer__upnext-title">Up next · {upNext.length}</div>
-              <div className="vsched">
-                {upNext.map((m) => <VSchedItem key={`${m.compId}:${m.id}`} m={m} tweaks={{ showDojo: true }} showCompetition onClick={() => openMatch(m)} paceLookup={paceLookup} />)}
-              </div>
-            </>
-          )}
 
           {/* mp-c38: sponsor logos, viewer page only. Hidden when none configured. */}
           {window.SponsorStrip && <window.SponsorStrip sponsors={t && t.sponsors} />}
@@ -635,6 +620,167 @@ export function ViewerHome({ tournament, onSelectCompetition, onAdminClick, onOp
       </div>
       {selectedMatch && <MatchViewerModal match={selectedMatch} onClose={closeMatch} tournament={t} paceLookup={paceLookup} />}
     </main>
+  );
+}
+
+// competitionMatchCounts: a competition card's "8 matches / 36", over its
+// matches with both sides known. The window carries the count beside the
+// competition (matchCounts), since it holds only the window's matches; the
+// whole-tournament list, which a follower's home holds, carries the matches
+// themselves and no count.
+function competitionMatchCounts(c) {
+  if (c.matchCounts) return c.matchCounts;
+  const matches = compMatches(c).filter(hasBothSides);
+  return { done: matches.filter((m) => m.status === "completed").length, total: matches.length };
+}
+
+// The three stages of a shiaijo's card after Now, nearest to fighting first.
+// Each label is a step quieter than the one before (styles.css, .slot-lbl).
+const BOARD_STAGES = [
+  { key: "next", label: "Next", cls: "slot-lbl--next" },
+  { key: "getReady", label: "Get ready", cls: "slot-lbl--ready" },
+  { key: "goToCourt", label: "Go to court", cls: "slot-lbl--court" },
+];
+
+// homeBoardCourts: the board's shiaijo, each with its stages, from matches
+// already cut to the under-way competitions and to both sides known. The
+// stages are courtStages' (court_queue.jsx), the one owner of the board's rule. A shiaijo with nothing running and nothing waiting is
+// left out; `courtFilter` ("all" or a court) narrows the board to one. The
+// order is the tournament's court list, then any other court a match names.
+// `comps` names the competitions on the card: the waiting ones in stage order,
+// then the running one's.
+export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all", today = paceClockNow().today) {
+  const order = tournamentCourts || [];
+  const named = new Set();
+  matches.forEach((m) => {
+    if ((m.status === "running" || m.status === "scheduled") && m.court) named.add(m.court);
+  });
+  const courts = [...named].sort((x, y) => {
+    const ix = order.indexOf(x);
+    const iy = order.indexOf(y);
+    if (ix !== iy) return (ix === -1 ? Infinity : ix) < (iy === -1 ? Infinity : iy) ? -1 : 1;
+    return x.localeCompare(y);
+  });
+  return courts
+    .filter((court) => courtFilter === "all" || court === courtFilter)
+    .map((court) => {
+      const stages = courtStages(matches, court, today);
+      const comps = [];
+      [stages.next, stages.getReady, stages.goToCourt, stages.now].forEach((m) => {
+        if (m && !comps.includes(m.compName)) comps.push(m.compName);
+      });
+      return { court, ...stages, comps };
+    })
+    .filter((c) => c.now || c.next);
+}
+
+// BoardSlot: one match on the board, the schedule's row (.tw-match) with the
+// stage word where the schedule prints its queue place. A running match's
+// row carries each side's score in that side's own cell (sidePointsFor); a
+// waiting match has none. The time is the projected one where the pace has
+// drifted (PaceTime), else the planned one.
+//
+// The team signal is the match's competition's, as compMatches stamps it on
+// the match (a representative bout carries none, being an individual bout):
+// a team match just started has no bouts and no teamResult yet, and must still
+// read "IV 0 PW 0" rather than an individual's "no points".
+function BoardSlot({ m, label, labelClass, live = false, showComp, paceLookup, onOpen }) {
+  const isTeam = isTeamCompetition({ kind: m.compKind, teamSize: m.teamSize });
+  return (
+    <button type="button" className={`tw-match court-slot${live ? " tw-match--running" : ""}`} onClick={() => onOpen(m)}>
+      <div className="tw-match__meta">
+        <div className={`slot-lbl ${labelClass}`}>
+          {live && <span className="dot dot--running" aria-hidden="true" />}
+          {label}
+        </div>
+        <div className="tw-match__time">
+          <PaceTime display={paceDisplayOf(paceLookup, m.compId, m.id)} fallback={m.scheduledAt || "-"} />
+        </div>
+        <div className="tw-match__phase">{m.phase === "pool" ? poolLabel(m) : m.round}</div>
+      </div>
+      <div className="tw-match__players">
+        <SideCell side="shiro" density="mid" className="tw-match__name msb-name--labelled" points={sidePointsFor(m, "shiro", isTeam)}>
+          <span className="msb-name__text">{withNumber(m.sideB)}</span>
+        </SideCell>
+        <SideCell side="aka" density="mid" className="tw-match__name msb-name--labelled" points={sidePointsFor(m, "aka", isTeam)}>
+          <span className="msb-name__text">{withNumber(m.sideA)}</span>
+        </SideCell>
+        {showComp && <div className="tw-match__comp">{m.compName}</div>}
+      </div>
+    </button>
+  );
+}
+
+// HomeBoard: the home's four stages (FR14). One Now section holds every
+// shiaijo's running match with its live score, so a spectator follows every
+// live score in one place; a shiaijo between matches keeps a row there. Below
+// it, one card per shiaijo with Next, Get ready and Go to court. A card row
+// names its competition only where its card spans more than one, and a Now
+// row names its competition when the board as a whole spans more than one.
+function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
+  if (courts.length === 0) {
+    return (
+      <section className="court-board" aria-labelledby="home-now-title">
+        <div className="court-board__head"><h2 className="section-title" id="home-now-title">Now</h2></div>
+        <div className="court-board__none" data-testid="home-board-none">
+          {courtFilter === "all"
+            ? "No match is running or waiting on any shiaijo right now. Each competition's page has its full schedule."
+            : `No match is running or waiting on Shiaijo ${courtFilter} right now. Each competition's page has its full schedule.`}
+        </div>
+      </section>
+    );
+  }
+  const boardComps = new Set(courts.flatMap((c) => c.comps));
+  return (
+    <>
+      <section className="court-board now-board" aria-labelledby="home-now-title" data-testid="home-now">
+        <div className="court-board__head">
+          <h2 className="section-title" id="home-now-title">Now</h2>
+          {/* Says "every shiaijo" only while the board shows every one. */}
+          {courtFilter === "all" && <span className="court-board__live">Live scores, every shiaijo</span>}
+        </div>
+        <div className="tw-court">
+          <div className="now-board__list">
+            {courts.map((c) => (c.now ? (
+              <BoardSlot key={c.court} m={c.now} live label={`Shiaijo ${c.court}`} labelClass="slot-lbl--now"
+                showComp={boardComps.size > 1} paceLookup={paceLookup} onOpen={onOpen} />
+            ) : (
+              <div key={c.court} className="tw-match court-slot court-slot--empty">
+                <div className="tw-match__meta"><div className="slot-lbl slot-lbl--idle">Shiaijo {c.court}</div></div>
+                <div className="court-slot__empty">Between matches</div>
+              </div>
+            )))}
+          </div>
+        </div>
+      </section>
+      <section className="court-board" aria-labelledby="home-next-title" data-testid="home-next">
+        <div className="court-board__head"><h2 className="section-title" id="home-next-title">Next on each shiaijo</h2></div>
+        <div className="tw-courts">
+          {courts.map((c) => {
+            const slots = BOARD_STAGES.filter((s) => c[s.key]);
+            return (
+              <section key={c.court} className="tw-court court-board__court" aria-labelledby={`home-court-${c.court}`} data-testid={`home-court-${c.court}`}>
+                <div className="tw-court__head">
+                  <div>
+                    <h3 className="tw-court__title" id={`home-court-${c.court}`}>Shiaijo {c.court}</h3>
+                    <div className="tw-court__sub">{c.comps.join(", ")}</div>
+                  </div>
+                </div>
+                <div className="tw-court__list">
+                  {slots.map((s) => (
+                    <BoardSlot key={s.key} m={c[s.key]} label={s.label} labelClass={s.cls}
+                      showComp={c.comps.length > 1} paceLookup={paceLookup} onOpen={onOpen} />
+                  ))}
+                  {slots.length < BOARD_STAGES.length && (
+                    <div className="court-board__note">Nothing else waiting on this shiaijo.</div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      </section>
+    </>
   );
 }
 

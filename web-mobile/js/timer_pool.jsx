@@ -8,9 +8,8 @@
 // tab's lifetime (mp-wng6).
 //
 // Leaf module by design: app.jsx, admin.jsx, and admin_shiaijo.jsx all import
-// it. It must NOT live in app.jsx: the admin modules importing app.jsx would
-// evaluate it a second time under a different URL (script tag app.js?v=N vs
-// bare import app.js), the mp-zd1v double-load class.
+// it. It must NOT live in app.jsx: app.jsx mounts the page as it loads, so the
+// admin modules importing it would run that mount.
 export function createTimerPool() {
   const pending = new Set();
   return {

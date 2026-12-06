@@ -200,7 +200,7 @@ func tieBreakOwed(comp *state.Competition, pools []helper.Pool, bracket *state.B
 	for _, p := range pools {
 		var existing []state.MatchResult
 		for _, m := range matches {
-			if pn, ok := poolNameFromMatchID(m.ID); !ok || pn != p.PoolName {
+			if pn, ok := PoolNameFromMatchID(m.ID); !ok || pn != p.PoolName {
 				continue
 			}
 			if (daihyosen && IsPoolDaihyosenMatchID(m.ID)) || (!daihyosen && IsTiebreakerMatchID(m.ID)) {

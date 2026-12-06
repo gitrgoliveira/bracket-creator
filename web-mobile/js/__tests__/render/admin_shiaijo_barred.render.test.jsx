@@ -7,7 +7,7 @@ import { scoreRowMatchName } from '../../pool_ids.jsx';
 setupShiaijoConsole();
 
 // bc-cse: a scheduled match a competitor is barred from (withdrew earlier)
-// cannot be fought. No auto-pick may offer it (Up Next, Finish + Start Next);
+// cannot be fought. No auto-pick may offer it (Next, Finish + Start Next);
 // its queue row shows why and a one-tap way to resolve it instead of a Start
 // button the server would just refuse.
 describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
@@ -24,7 +24,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     court: 'A', scheduledAt: '09:10', sideA: side('s', 'Sato'), sideB: side('k', 'Kato'),
   };
 
-  it('Up Next skips it, its queue row offers the fusensho action instead of Start, and no Reinstate for a non-reinstateable withdrawal', async () => {
+  it('Next skips it, its queue row offers the fusensho action instead of Start, and no Reinstate for a non-reinstateable withdrawal', async () => {
     window.tournamentMatches = () => [barredMatch(), openMatch];
     window.filterMatchesByCourt = (m) => m;
     const recordDecision = vi.fn().mockResolvedValue({ applied: true });
@@ -34,7 +34,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
       let utils;
       await act(async () => { utils = renderPage(makeMinimalTournament()); });
 
-      // Up Next skips the barred match and offers the next fightable one.
+      // Next skips the barred match and offers the next fightable one.
       const card = utils.container.querySelector('.shiaijo-upnext__card');
       expect(card.textContent).toContain('Sato');
       expect(card.textContent).not.toContain('Umi');
@@ -101,9 +101,9 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     expect(ret).toEqual(answer);
   });
 
-  // bc-aadv: Finish + Start Next keeps a refused start on the Up next card,
+  // bc-aadv: Finish + Start Next keeps a refused start on the Next card,
   // instead of swallowing the error silently.
-  it('Finish + Start Next keeps a refused start on the Up next card', async () => {
+  it('Finish + Start Next keeps a refused start on the Next card', async () => {
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
@@ -119,13 +119,13 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     await act(async () => { await probe.props.onSubmitAndNext({ status: 'completed', winner: side('p1', 'Yamada') }); });
     // The finishing write succeeds; the start-next write fails.
     expect(onEditScore).toHaveBeenCalledTimes(2);
-    // The error is recorded on the Up next card.
+    // The error is recorded on the Next card.
     const errorEl = utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
     expect(errorEl).toBeTruthy();
     expect(errorEl.textContent).toContain('Sato is fighting on Shiaijo B.');
   });
 
-  it('onAfterDecision keeps a refused start on the Up next card', async () => {
+  it('onAfterDecision keeps a refused start on the Next card', async () => {
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
@@ -140,13 +140,13 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     await act(async () => { await probe.props.onAfterDecision({ winner: side('p1', 'Yamada') }); });
     // The start-next write fails.
     expect(onEditScore).toHaveBeenCalledTimes(1);
-    // The error is recorded on the Up next card.
+    // The error is recorded on the Next card.
     const errorEl = utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
     expect(errorEl).toBeTruthy();
     expect(errorEl.textContent).toContain('Could not start the match');
   });
 
-  it('clock_skew on the auto-start is reported on the Up next card', async () => {
+  it('clock_skew on the auto-start is reported on the Next card', async () => {
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
@@ -162,16 +162,16 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     await act(async () => { await probe.props.onSubmitAndNext({ status: 'completed', winner: side('p1', 'Yamada') }); });
     // The finishing write succeeds; the start-next write returns clock_skew.
     expect(onEditScore).toHaveBeenCalledTimes(2);
-    // The clock-skew error is recorded on the Up next card.
+    // The clock-skew error is recorded on the Next card.
     const errorEl = utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
     expect(errorEl).toBeTruthy();
     expect(errorEl.textContent).toContain(CLOCK_SKEW_REASON_TEXT);
   });
 
-  // A Finish + Start Next that asks for Up next while a start of ANOTHER match
+  // A Finish + Start Next that asks for Next while a start of ANOTHER match
   // is still out is refused by the one-start guard. That refusal must say so on
-  // Up next, not vanish (bc-aadv).
-  it('Finish + Start Next says why Up next was not started while another match is being started', async () => {
+  // Next, not vanish (bc-aadv).
+  it('Finish + Start Next says why Next was not started while another match is being started', async () => {
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
@@ -196,7 +196,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
       expect(onEditScore.mock.calls.map((c) => c[1])).toEqual(['m-later']);
       expect(probe.props.match?.id).toBe('m-run');
       await act(async () => { await probe.props.onSubmitAndNext({ status: 'completed', winner: side('p1', 'Yamada') }); });
-      // The finish landed and no second start went out: Up next was refused.
+      // The finish landed and no second start went out: Next was refused.
       expect(onEditScore.mock.calls.map((c) => c[1])).toEqual(['m-later', 'm-run']);
       const note = utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
       expect(note).toBeTruthy();
@@ -212,7 +212,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
   // the present-tense sentence goes once it lands. The match the operator asked
   // for was never started, though, and nothing else says so: the refusal is kept
   // on the refused match in the past tense (bc-aadv).
-  it('the Up next note for a refused advance becomes a past-tense note once the blocking start lands', async () => {
+  it('the Next note for a refused advance becomes a past-tense note once the blocking start lands', async () => {
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
@@ -255,7 +255,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     window.filterMatchesByCourt = (m) => m;
     const prevRevert = window.API.revertMatchToQueue;
     window.API.revertMatchToQueue = vi.fn().mockResolvedValue({});
-    // Up next's own start hangs; the finish of the running bout lands.
+    // Next's own start hangs; the finish of the running bout lands.
     const onEditScore = vi.fn((_compId, matchId) => (matchId === 'm-open' ? new Promise(() => {}) : Promise.resolve({ status: 'ok' })));
     try {
       let utils;
@@ -306,10 +306,10 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
   });
 
   // bc-cse: when EVERY scheduled match on the court is barred there is no
-  // Up Next card at all (upNext skips a barred match on purpose), so
+  // Next card at all (upNext skips a barred match on purpose), so
   // telling the operator to use it points at something not on screen. The
   // placeholder must name the real remedy instead.
-  it('placeholder names the real remedy when every scheduled match is barred (no Up Next card)', async () => {
+  it('placeholder names the real remedy when every scheduled match is barred (no Next card)', async () => {
     window.tournamentMatches = () => [barredMatch()];
     window.filterMatchesByCourt = (m) => m;
     let utils;
@@ -318,12 +318,12 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     expect(utils.container.textContent).toContain(
       'Every scheduled match on this court is barred. Resolve a withdrawal in the queue to bring one back.'
     );
-    expect(utils.container.textContent).not.toContain('Start the next match from the Up Next card');
+    expect(utils.container.textContent).not.toContain('Start the next match from the Next card');
   });
 
   // bc-cse: the ordinary placeholder still applies when there is nothing
   // scheduled for a reason OTHER than "everything is barred" -- here, a
-  // pending placeholder final with no real Up Next yet (same fixture shape
+  // pending placeholder final with no real Next yet (same fixture shape
   // as the "Later" row test above).
   it('placeholder keeps the ordinary copy when nothing is scheduled for an unrelated reason', async () => {
     const completedFeeder = {
@@ -342,7 +342,7 @@ describe('a barred match is skipped by every auto-pick (bc-cse)', () => {
     window.filterMatchesByCourt = (m) => m;
     let utils;
     await act(async () => { utils = renderPage(makeMinimalTournament()); });
-    expect(utils.container.textContent).toContain('Start the next match from the Up Next card');
+    expect(utils.container.textContent).toContain('Start the next match from the Next card');
     expect(utils.container.textContent).not.toContain('Every scheduled match on this court is barred');
   });
 

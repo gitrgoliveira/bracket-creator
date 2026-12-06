@@ -41,6 +41,15 @@ export { isCoarse };
 //   request     which request was refused (method and body), for an entry that
 //               is about one kind of write only
 //   whileOffline  only while the page's context is offline (or just back)
+// Where a console message from the app's own code comes from: one of the two
+// bundles (make frontend/build), served under /dist/<build hash>/
+// (index_meta.go withAssetPrefix). A module's code no longer has a URL of its
+// own, so an entry names the bundle the module ships in (the operator's
+// screens only in the operator bundle; app.jsx and the viewer code in both)
+// and stays narrow by its message.
+const OPERATOR_BUNDLE = /\/dist\/(?:[0-9a-f]+\/)?bundle_operator\.js$/;
+const ANY_BUNDLE = /\/dist\/(?:[0-9a-f]+\/)?bundle_(?:viewer|operator)\.js$/;
+
 const CONSOLE_ALLOWLIST = [
   {
     reason: 'A journey takes the device offline on purpose (clumsy interrupt "offline", the offline-finish journeys); the browser logs each /api request it could not send.',
@@ -51,8 +60,7 @@ const CONSOLE_ALLOWLIST = [
   {
     reason: 'The court console logs its queue refresh failing while the journey has the device offline (fetchCourtMatches in api_client_competitions.jsx, logged by refreshCourt in admin_shiaijo.jsx); it refreshes again once back online.',
     text: /^Failed to fetch court matches TypeError: Failed to fetch\b/,
-    // The build serves its modules under /dist/<build hash>/ (index_meta.go withAssetPrefix).
-    url: /\/dist\/(?:[0-9a-f]+\/)?admin_shiaijo\.js$/,
+    url: OPERATOR_BUNDLE,
     whileOffline: true,
   },
   {
@@ -88,19 +96,19 @@ const CONSOLE_ALLOWLIST = [
   {
     reason: 'A public page logs its tournament reload failing while the journey has the phone offline (the self-run offline journeys; load in app.jsx, which keeps the last good data and lets the connection indicator report the outage); it reloads again once back online.',
     text: /^Failed to load tournament TypeError: Failed to fetch\b/,
-    url: /\/dist\/(?:[0-9a-f]+\/)?app\.jsx?$/,
+    url: ANY_BUNDLE,
     whileOffline: true,
   },
   {
     reason: 'A public page logs its tournament refetch failing while the journey has the phone offline (the self-run offline journeys; the refetch gate\'s onError in app.jsx, which keeps the last good data); it refetches again once back online.',
     text: /^Tournament refresh failed: TypeError: Failed to fetch\b/,
-    url: /\/dist\/(?:[0-9a-f]+\/)?app\.jsx?$/,
+    url: ANY_BUNDLE,
     whileOffline: true,
   },
   {
     reason: 'A competition page logs its refetch gates failing while the journey has the tablet offline (concurrent-taps case i, the Scores page finishing offline; the onError of the details and list gates in admin.jsx, which keep the last good data); they refetch again once back online.',
     text: /^Failed to refresh competition(?:s| details) TypeError: Failed to fetch\b/,
-    url: /\/dist\/(?:[0-9a-f]+\/)?admin\.jsx?$/,
+    url: OPERATOR_BUNDLE,
     whileOffline: true,
   },
   // The self-run public journey (self-run-public.public.spec.mjs) makes these

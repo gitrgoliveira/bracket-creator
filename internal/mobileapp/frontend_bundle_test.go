@@ -9,29 +9,51 @@ import (
 )
 
 func TestFrontendBundleMissing(t *testing.T) {
+	built := func(except string) fstest.MapFS {
+		files := fstest.MapFS{}
+		for _, name := range frontendBuildFiles {
+			if name != except {
+				files["web-mobile/"+name] = &fstest.MapFile{Data: []byte("// " + name)}
+			}
+		}
+		return files
+	}
 	tests := []struct {
 		name    string
 		fsys    fs.FS
 		missing bool
 	}{
 		{
-			name: "both dist and vendor present",
-			fsys: fstest.MapFS{
-				"web-mobile/dist/app.js":          &fstest.MapFile{Data: []byte("// app")},
-				"web-mobile/vendor/preact.min.js": &fstest.MapFile{Data: []byte("// preact")},
-			},
+			name:    "every built file present",
+			fsys:    built(""),
 			missing: false,
 		},
 		{
-			name: "dist only, vendor still a placeholder",
-			fsys: fstest.MapFS{
-				"web-mobile/dist/app.js": &fstest.MapFile{Data: []byte("// app")},
-			},
+			name:    "no viewer bundle",
+			fsys:    built("dist/bundle_viewer.js"),
 			missing: true,
 		},
 		{
-			name: "vendor only, dist still a placeholder",
+			name:    "no operator bundle",
+			fsys:    built("dist/bundle_operator.js"),
+			missing: true,
+		},
+		{
+			name:    "no vendor runtime",
+			fsys:    built("dist/vendor.js"),
+			missing: true,
+		},
+		{
+			name:    "no stylesheet",
+			fsys:    built("dist/app.css"),
+			missing: true,
+		},
+		{
+			// The files the build before the bundles wrote: a page needs the
+			// bundles, so a checkout holding only these has not been built.
+			name: "an older build's per-module files only",
 			fsys: fstest.MapFS{
+				"web-mobile/dist/app.js":          &fstest.MapFile{Data: []byte("// app")},
 				"web-mobile/vendor/preact.min.js": &fstest.MapFile{Data: []byte("// preact")},
 			},
 			missing: true,

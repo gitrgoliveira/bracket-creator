@@ -43,7 +43,7 @@
 // the bounce of the tap that opened it (useOpenedTapGuard), so a double tap on
 // Start never answers it.
 //
-// Import-only (never script-tagged), like the leaves it reads.
+// Import-only, like the leaves it reads.
 
 import { competitionHasRecordedResult } from './recorded_result.jsx';
 import { drawHiddenFromPublic, startHiddenDrawMessage } from './draw_visibility.jsx';

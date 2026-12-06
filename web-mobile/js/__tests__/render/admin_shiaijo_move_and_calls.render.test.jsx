@@ -55,9 +55,9 @@ describe('court move confirm snapshot (P1-T6)', () => {
   });
 
   // Since commit d8390747, `filteredScheduled` filters out `isStartedSnapshot(m)`,
-  // so a match this console just started leaves Up next and Upcoming as soon as
+  // so a match this console just started leaves Next and Upcoming as soon as
   // `startedFrom` is set. No queue row offers it a court move.
-  it('a match this console just started leaves Up next and Upcoming, so no queue row offers it a court move', async () => {
+  it('a match this console just started leaves Next and Upcoming, so no queue row offers it a court move', async () => {
     const onEditScore = vi.fn().mockResolvedValue({ applied: true, pending: true, key: 'k-start', settled: new Promise(() => {}) });
     const onMoveCourt = vi.fn().mockResolvedValue(true);
     const m2 = courtMatch('m2', 'scheduled', { modifiedAt: 100 });
@@ -70,7 +70,7 @@ describe('court move confirm snapshot (P1-T6)', () => {
       await act(async () => {});
       expect(c.editorMatch()).toBe('m3');
 
-      // The match leaves Up next and Upcoming: no queue row offers it a move
+      // The match leaves Next and Upcoming: no queue row offers it a move
       expect(rowOf(c, 'Aka m3')).toBeFalsy();
       expect(onMoveCourt).not.toHaveBeenCalled();
     } finally {

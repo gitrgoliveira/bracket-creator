@@ -13,15 +13,18 @@ documentation, for a contributor who runs, debugs and extends the journeys.
 `make e2e` builds `bin/bracket-creator` first, installs this directory's npm
 dependencies and its Chromium on first use (stamped inside `node_modules/`, so
 once per worktree), then runs `playwright test` here with `E2E_ARGS` passed
-through unchanged. It is not part of `make go/test` and does not run in CI. Run
+through unchanged. It is not part of `make go/test`. CI runs only the
+boot-every-surface (operator and public) and stale-build-reload journeys, in the
+release workflow's `boot-every-surface` job, before GoReleaser publishes. Run
 it before opening a PR that changes `web-mobile/`: the PR template asks.
 
 It needs Go (for the build), Node.js 20.15 or later in the 20 line, or 22.2 or
 later (the backup fixture uses `zlib.crc32`), with npm, and a network connection on
 every run: the first `make e2e/deps` (or `make e2e`) downloads the npm packages
-and Chromium, and each `make e2e` rebuilds the binary, whose `vendor-frontend`
-step downloads the vendored frontend libraries from unpkg every time and whose
-`esbuild-jsx` step runs esbuild through `npx --yes`. "Green" means no test
+and Chromium, and each `make e2e` rebuilds the binary, whose `frontend/build`
+step downloads the vendored frontend libraries from unpkg only when the staged
+files do not match their checksums and runs a pinned esbuild through `npx --yes`.
+"Green" means no test
 failed: the `test.fixme` steps of open beads (see
 [When a journey finds a bug](#when-a-journey-finds-a-bug)) are reported as
 skipped.
@@ -123,7 +126,11 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             batch POSTed to score-events), to observe a
                             race with its echo (below)
     fixtures/shared-court.mjs  two competitions on one shiaijo and a moved
-                            match: seeding, the competition picker, the nudges
+                            match: seeding, the competition picker, the Next
+                            card's From line, the Also waiting here line
+    fixtures/self-run.mjs   a self-run tournament as a competitor meets it:
+                            the public page's four doors to a match, Report
+                            result and the overlay editors
     fixtures/public.mjs     the public viewer and the TV board; the readers of
                             the watch picker and the schedule filter's options
                             (pickerEntries); schedule rows; the watchlist hero;
@@ -141,6 +148,10 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             browser's dialog stubbed (printWithoutDialog),
                             and a PDF reader for pages, page size and fill
                             colours (readPdf)
+    fixtures/boot.mjs       the boot journeys' shared harness: BOOT_ROSTER,
+                            watch (everything a page does wrong while it boots,
+                            and which bundle it ran), and the one-load,
+                            one-bundle rule each opened URL is held to
     fixtures/archive.mjs    zip reader and writer, CSV parser and formatter
     fixtures/text.mjs       escape: the one regexp escape for a pattern built
                             from the app's text
@@ -223,7 +234,8 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
       moved-match                 a waiting match moved to another shiaijo
                                   reaches that court's console without a reload
       shared-shiaijo              two competitions on one shiaijo: the picker,
-                                  the nudge lines, correcting across them
+                                  the court-wide Next and queue, the Also
+                                  waiting here line, correcting across them
       engi                        an engi (kata pairs) knockout scored in flags,
                                   the bc-evts tap-back guard, and an engi
                                   league tie at 1st decided by flags on the
@@ -286,12 +298,54 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   the TV board until Publish draw; Unpublish
                                   takes it away again; starting a hidden draw
                                   asks first and makes it public.
+      boot-every-surface          the operator bundle carries every screen: each
+                                  operator page opened with a full page load
+                                  loads once, fetches the operator bundle and
+                                  never the viewer one, and logs no error
+      boot-every-surface.public   the same for the viewer bundle on a
+                                  spectator's phone: the home, schedule,
+                                  results, glossary, both displays, the
+                                  overlay, a competition's tabs, the watchlist
+                                  and, on a self-run tournament, the public
+                                  score sheet; never the operator bundle
+      stale-build-reload          a tab loaded before an upgrade names a build
+                                  directory the server no longer has: it
+                                  reloads exactly once, on the public and the
+                                  operator page, and a page that stays stale
+                                  is left alone with no reload loop
+      operator-stored-copy        the tablet's stored copy in the real
+                                  IndexedDB: a reload with the reads refused
+                                  opens the dashboard from the copy with its
+                                  time, and when the link returns the event
+                                  stream resumes from the copy's place
+      operator-stored-copy-screens
+                                  every operator screen opened with the reads
+                                  refused: each opens from the copy and says
+                                  "as of" its time (the calendar too, from
+                                  the last one the tablet read, look only)
       draw-swap                   two competitors swapping places before the
                                   start: picked on Pools in swap mode, checked,
                                   swapped anyway into a shared pool while an
                                   open phone follows; the Draw review card's
                                   suggested swap undoing it; a hidden knockout
                                   draw swapped on the Bracket.
+      clumsy-double-tap           the double-tap helper itself on a page of its
+                                  own, no server: a first tap that makes no
+                                  click fails at once with the helper's
+                                  sentence
+      concurrent-taps             two tablets on one running match: the court
+                                  console scores it while the Scores page
+                                  corrects its mistakes, and the result holds
+                                  every tap of both
+      public-names.public         names hidden on the public pages (a phone,
+                                  no sign-in): numbers and dojos only, a
+                                  competitor's reveal link showing that name
+                                  alone, a competition link every name, and a
+                                  self-run tournament showing every name
+      two-tabs                    two tabs of one browser share one outbox and
+                                  only the tab holding the lease sends: a
+                                  court call is one POST and its withdrawal
+                                  one DELETE
     output/                 screenshots, audit.json and traces (below);
                             gitignored
 

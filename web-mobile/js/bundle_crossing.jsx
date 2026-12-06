@@ -1,0 +1,70 @@
+// bundle_crossing.jsx: moving between the two bundles (bc-slim FR1).
+//
+// The viewer bundle holds the public screens and the operator bundle the
+// console, and the server picks one by path (router.jsx bundleForPath). A mode
+// of the other bundle is reached with a full page load, never rendered by the
+// page that is open. This module owns the parts of that load that touch no
+// App state: which modes cross, the organiser's password riding along, and the
+// question asked when the load would lose writes. App's effect decides when to
+// cross; crossingUrl (app.jsx) names where, since it reads the path parser.
+
+import { queuedWritesNoun } from './write_result.jsx';
+import { outboxSurvivesReload } from './version_banner.jsx';
+
+// modeCrossesBundle: whether `mode` belongs to the other bundle than the one
+// this page runs: admin mode to the operator bundle, every other mode to the
+// viewer bundle. A page with no bundle tag (the tests) crosses nowhere.
+export function modeCrossesBundle(mode) {
+  const router = window.AppRouter;
+  const loaded = router && router.pageBundle ? router.pageBundle() : null;
+  if (!loaded) return false;
+  return (mode === "admin" ? "operator" : "viewer") !== loaded;
+}
+
+// The organiser's password rides across a crossing in the history entry of the
+// page about to load, never in the URL or window.name, so that page is signed
+// in even where localStorage throws (storage turned off). handCredentialAcross
+// writes it into the entry of `url`, a new one, or this one again when the
+// address bar already shows it; the caller then reloads. The page that loads
+// takes it at once and clears the entry (takeCrossingCredential), so a later
+// back or forward signs nobody in.
+const CROSSING_CREDENTIAL = "bcCrossingCredential";
+
+export function handCredentialAcross(url, password) {
+  const state = password ? { [CROSSING_CREDENTIAL]: password } : null;
+  if (url === window.location.pathname) window.history.replaceState(state, "");
+  else window.history.pushState(state, "", url);
+}
+
+export function takeCrossingCredential() {
+  const state = window.history.state;
+  const password = (state && state[CROSSING_CREDENTIAL]) || "";
+  if (password) window.history.replaceState(null, "");
+  return password;
+}
+
+// askBeforeCrossing answers whether a crossing may load the other bundle's
+// page. It asks only when the load would lose writes, a looser rule than the
+// Reload banner's. The load keeps the outbox when it can be stored
+// (outboxSurvivesReload); where browser storage refuses it, the writes this
+// page still holds live only in its memory and the load would lose them, so the
+// organiser is asked first, as signing out asks (onLogout), and may stay until
+// they are saved. With none unsent it goes even where Reload waits for the
+// outbox to be idle: storage may still hold a write this page already saved
+// (_settledLeftStored), which the next page sends again under its own id and
+// stamp, a repeat the server orders against what it holds, so nothing is lost.
+export async function askBeforeCrossing() {
+  if (outboxSurvivesReload()) return true;
+  const unsent = window.API.unsentWrites();
+  if (unsent.total === 0) return true;
+  const { n, one, noun } = queuedWritesNoun(unsent.terminal, unsent.total);
+  const message = `${n} ${noun} ${one ? "has" : "have"} not reached the server yet, and this device cannot keep ${one ? "it" : "them"} while the next page loads. Leaving this page discards ${one ? "it" : "them"} permanently. Stay on this page until the sync indicator shows everything saved.`;
+  return (typeof window.confirmDialog === "function")
+    ? window.confirmDialog({
+        message,
+        confirmLabel: "Leave and discard",
+        cancelLabel: "Stay on this page",
+        danger: true,
+      })
+    : window.confirm(message);
+}

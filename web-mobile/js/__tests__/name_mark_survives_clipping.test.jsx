@@ -93,35 +93,40 @@ describe('a team-match name mark survives clipping (bc-cse #4)', () => {
     });
   });
 
-  describe('TWMatch (viewer_schedule.jsx): .tw-match__name becomes a flex row, the mark its own element', () => {
-    let runtime, TWMatch;
+  describe('TWMatch (viewer_schedule.jsx): .tw-match__name is a flex row, the mark its own element beside the score', () => {
+    let runtime, TWMatch, SidePoints;
 
     beforeEach(async () => {
       runtime = makeReactive();
       global.React = runtime.React;
-      global.window.matchScoreStr = vi.fn(() => '');
       global.window.queueLabelCompact = null;
-      global.window.teamMatchMarks = vi.fn(() => ({ shiro: '', aka: 'Fus.' }));
       vi.resetModules();
       ({ TWMatch } = await import('../viewer_schedule.jsx'));
+      ({ SidePoints } = await import('../side_cell.jsx'));
     });
 
     afterEach(() => {
       runtime.unmount();
       global.React = realReact;
-      delete global.window.matchScoreStr;
       delete global.window.queueLabelCompact;
-      delete global.window.teamMatchMarks;
       vi.restoreAllMocks();
       vi.resetModules();
     });
 
-    it('carries msb-name--labelled, and the mark is a real sb-result-mark sibling of an msb-name__text span -- not appended to the string', () => {
+    // The row puts each side's score in that side's own cell (scores by side),
+    // and a team match's result mark rides at the end of that score
+    // (SidePoints), no longer beside the name: so the name string, in its own
+    // msb-name__text span, is the one thing that ellipsises, and the mark,
+    // drawn by SidePoints as its own element in a flex-shrink:0 .side-pts, is
+    // never part of that run.
+    it('carries msb-name--labelled, and the mark is its own element in the side\'s score, never in the msb-name__text string', () => {
       const m = {
-        id: 'm2', status: 'completed', court: 'A', decision: 'fusenpai', decisionBy: 'aka',
+        id: 'm2', status: 'completed', court: 'A', compKind: 'team', decision: 'fusenpai', decisionBy: 'aka',
         subResults: [{ position: 1 }],
         sideA: { id: 'p-aka', name: 'A VERY LONG AKA COMPETITOR NAME', number: 'K1' },
         sideB: { id: 'p-shiro', name: 'ITO KEN', number: 'K2' },
+        // Aka did not appear, so Shiro won: the mark is placed by the winner.
+        winner: { id: 'p-shiro', name: 'ITO KEN', number: 'K2' },
       };
       const tree = runtime.mount(TWMatch, { m });
 
@@ -129,13 +134,19 @@ describe('a team-match name mark survives clipping (bc-cse #4)', () => {
       expect(cells.length).toBeGreaterThanOrEqual(2);
       for (const cell of cells) expect(hasClass(cell, 'msb-name--labelled')).toBe(true);
 
-      // Aka carries the Fus. mark. It must be its own element (this is the
-      // regression fix #4 closes for THIS host specifically: baking the mark
-      // into the plain string, rather than a separate sb-result-mark
-      // element, used to clip it away).
-      const marks = findAll(tree, n => hasClass(n, 'sb-result-mark'));
+      // The name-side mark is gone: it would double the one in the score.
+      expect(findAll(tree, n => hasClass(n, 'sb-result-mark'))).toHaveLength(0);
+
+      // Aka's cell carries the Fus. mark in its score; Shiro's carries none.
+      const sideCell = (side) => cells.find(n => n.props?.side === side);
+      const akaPoints = sideCell('aka').props.points;
+      expect(akaPoints.mark).toBe('Fus.');
+      expect(sideCell('shiro').props.points.mark).toBe('');
+
+      // SidePoints draws the mark as its own element inside .side-pts.
+      const drawn = runtime.mount(SidePoints, { side: 'aka', points: akaPoints });
+      const marks = findAll(drawn, n => hasClass(n, 'side-pts__k') && n.props?.children === 'Fus.');
       expect(marks).toHaveLength(1);
-      expect(marks[0].props.children).toBe('Fus.');
 
       // The name+number STRING sits in its own msb-name__text sibling, so it
       // alone ellipsises; the mark never shares that text run.
@@ -144,6 +155,10 @@ describe('a team-match name mark survives clipping (bc-cse #4)', () => {
       const akaText = textEls.find(n => String(n.children || n.props?.children).includes('AKA COMPETITOR'));
       expect(akaText).toBeTruthy();
       expect(String(akaText.children || akaText.props?.children)).not.toContain('Fus.');
+    });
+
+    it('the score that carries the mark never shrinks (flex-shrink: 0)', () => {
+      expect(cssBlock(readStylesheet(), '.side-pts')).toMatch(/flex-shrink:\s*0/);
     });
   });
 });

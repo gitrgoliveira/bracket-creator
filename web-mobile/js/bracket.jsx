@@ -22,7 +22,7 @@ import { sameCompetitor } from './competitor_identity.jsx';
 // window.BracketTree, which this module's body reassigns). This file imports
 // them for its own use, keeps their `window.*` lines and re-exports the names,
 // so every importer of bracket.jsx and every window reader is unchanged.
-import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks } from './side_marks.jsx';
+import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks, isDrawResult } from './side_marks.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { WinnerTick } from './side_cell.jsx';
 import { creditedBoutSide, isTeamDefaultWinDecision } from './team_default_credit.jsx';
@@ -254,11 +254,6 @@ function middleMark(decision, encho) {
   if (decision === "daihyosen") return "(DH)";
   return enchoLabel(encho);
 }
-
-// isDrawResult: a result is a draw when the recorded decision OR the
-// client-derived score.type says hikiwake (quick-score paths set only
-// score.type, so both sources count).
-const isDrawResult = (decision, score) => isHikiwakeBC(decision) || isHikiwakeBC(score?.type);
 
 // isDefaultWinBC: the decisions that award the match points without a
 // technique. Delegates to team_default_credit.jsx's isTeamDefaultWinDecision,
@@ -1421,15 +1416,20 @@ function matchScoreStr(m) {
 // A running TEAM match has no such risk (its aggregate is mark-free), so it
 // gets the live update the underlying bug is actually about; a running
 // individual match keeps the plain "vs" middle until it completes.
+// isTeam: the row's own team signal. A team row's completed centre is the
+// mark-free IV/PW aggregate or the plain middle, never an individual score
+// string, so a team match a kiken, fusenpai or fusensho closed before any bout
+// (no aggregate) does not print maru circles and a second Kiken/Fus. beside
+// the one the team's name already carries.
 // Everything else → the plain "vs" (matchShowsScore, match_shows_score.jsx): a queued match
 // keeps its score, including an overtime whose (E) boutMiddle would otherwise
 // print, and must still read as not started (bc-sbq). The row's .is-running
 // highlight is the "now" signal, NOT a centre glyph, and the labelled
 // "● NOW" badge elsewhere is a separate affordance.
-function matchStateCell(m) {
+function matchStateCell(m, isTeam) {
   if (!matchShowsScore(m)) return "vs";
   const mid = boutMiddle(m.decision, m.encho, m.score);
-  if (m.status === "completed") return matchScoreStr(m) || mid;
+  if (m.status === "completed") return (isTeam ? teamIVPWScore(m) : matchScoreStr(m)) || mid;
   return teamIVPWScore(m) || mid;
 }
 

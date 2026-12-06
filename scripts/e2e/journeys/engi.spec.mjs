@@ -127,8 +127,8 @@ test.describe('engi', () => {
     await login(page);
     await openShiaijo(page, 'A');
     // The previous test's Finish + Start Next left the second semi-final running;
-    // when this test runs alone the Up next card shows instead. Wait for either,
-    // and start the Up next match only when the editor is not the one showing.
+    // when this test runs alone the Next card shows instead. Wait for either,
+    // and start the Next match only when the editor is not the one showing.
     const upNextStart = upNextCard(page).getByRole('button', { name: 'Start match' });
     await expect(engiEditor(page).or(upNextStart)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     if (!(await engiEditor(page).isVisible())) await startUpNextEngi(page);
@@ -212,7 +212,7 @@ test.describe('engi', () => {
       [key(CAS, DEE), { [CAS]: 3, [DEE]: 2 }],
     ]);
     // A side's first member as the console shows it: the editor's pair line,
-    // or the first member of the whole pair name the Up next card carries.
+    // or the first member of the whole pair name the Next card carries.
     const start = upNextCard(page).getByRole('button', { name: 'Start match' });
     const offeredPair = () => sides(upNextCard(page))
       .then((p) => ({ shiro: first(p.shiro), aka: first(p.aka) })).catch(() => null);
@@ -220,7 +220,7 @@ test.describe('engi', () => {
     const editorOrCard = async () => ((await start.isVisible().catch(() => false))
       ? offeredPair()
       : engiPair(page).catch(() => null));
-    // The Up next card offers Start match beside a RUNNING bout too (starting it
+    // The Next card offers Start match beside a RUNNING bout too (starting it
     // sends the running one back to the queue), so a visible card does not say
     // no bout runs. The editor holds the running bout unless it holds the very
     // pair the card offers, which is a bout not started yet.
@@ -265,7 +265,7 @@ test.describe('engi', () => {
 
     const shots = {};
     let tbPair;
-    await test.step('the court console: the tie-breaker is Up next, runs, is decided 2-1 in flags for Ann, and finishes', async () => {
+    await test.step('the court console: the tie-breaker is Next, runs, is decided 2-1 in flags for Ann, and finishes', async () => {
       await openShiaijo(page, 'B');
       await expect.poll(async () => {
         const p = await editorOrCard();
@@ -294,7 +294,7 @@ test.describe('engi', () => {
       await expect(completedRows(page)).toHaveCount(7);
       shots.after = await shot(page, `${flow}-console-after`, { fullPage: true });
       record({ journey: 'engi', flow, action: 'the tie-breaker on the court console', upNext, pair: tbPair, total, shots });
-      expect(upNext === '' || /tie-?break/i.test(upNext), 'the Up next card says it is a tie-breaker').toBe(true);
+      expect(upNext === '' || /tie-?break/i.test(upNext), 'the Next card says it is a tie-breaker').toBe(true);
       expect(total).toBe(`Total: 3, ${tbPair.shiro === ANN ? 'Shiro' : 'Aka'} wins`);
     });
 

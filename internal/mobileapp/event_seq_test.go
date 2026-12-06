@@ -15,14 +15,15 @@ import (
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
-// eventSeqReads are the four reads a page fetches again after an event
-// (bc-sseq FR3): the tournament, the competitions list, one competition and
-// the court feed.
+// eventSeqReads are the reads a page fetches again after an event (bc-sseq
+// FR3): the tournament, the competitions list, one competition, the court feed
+// and the viewer window.
 var eventSeqReads = []string{
 	"/api/viewer/tournament",
 	"/api/viewer/competitions",
 	"/api/viewer/competitions/alpha",
 	"/api/viewer/court/A/matches",
+	"/api/viewer/window",
 }
 
 func eventSeqGet(t *testing.T, rig *backupTestRig, path, password, acceptEncoding string) *httptest.ResponseRecorder {
@@ -39,9 +40,9 @@ func eventSeqGet(t *testing.T, rig *backupTestRig, path, password, acceptEncodin
 	return w
 }
 
-// Every one of the four reads names the hub's head seq, for the organiser
+// Every one of the reads names the hub's head seq, for the organiser
 // and the public alike, from 0 before the first event on.
-func TestEventSeq_TheFourReadsNameTheHubsHeadSeq(t *testing.T) {
+func TestEventSeq_EveryReadNamesTheHubsHeadSeq(t *testing.T) {
 	rig := newBackupRig(t)
 	for _, want := range []int64{0, 3} {
 		for headSeq(rig.hub) < want {
@@ -68,6 +69,7 @@ func TestEventSeq_IsExposedToTheBrowser(t *testing.T) {
 		exposed = append(exposed, strings.TrimSpace(tok))
 	}
 	assert.Contains(t, exposed, eventSeqHeader)
+	assert.Contains(t, exposed, eventRunHeader)
 	assert.Contains(t, exposed, BuildHeader)
 }
 

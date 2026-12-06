@@ -26,7 +26,7 @@ export const editor = (page, root) => (root ? page.locator(root) : inlineEditor(
 
 // ---------------------------------------------------------------- lineup --
 
-// The per-match lineup panel (fixtures/team.mjs): opened from the Up next
+// The per-match lineup panel (fixtures/team.mjs): opened from the Next
 // card, a side found by the team name it shows, where its lineup comes from,
 // and Close.
 export const openLineupFromUpNext = T.openPanelFromUpNext;
@@ -180,7 +180,7 @@ export async function endMatch(page) {
 
 // ------------------------------------------------------------ pool play --
 
-// Start the Up next kachinuki encounter from its card and return the pairing
+// Start the Next kachinuki encounter from its card and return the pairing
 // (Shiro, Aka team names) once the sheet is running. The individual board's
 // startUpNext (fixtures/shiaijo.mjs) waits for `.sb-side--*`, which this sheet
 // does not have.

@@ -85,7 +85,7 @@ import { numberOf, prefixOf, nameHidden } from './competitor_identity.jsx';
 //
 // This module owns the RULE and nothing else. Importing the leaf costs it no
 // leaf-ness of its own: competitor_identity.jsx has no imports, and the chain
-// stays acyclic and script-tag free.
+// stays acyclic.
 
 // matchesCompetitorNumber: THE number rule, stated once. `q` is already
 // trimmed and lowercased by the caller (every call site computes exactly that

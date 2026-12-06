@@ -166,7 +166,7 @@ describe('running court move confirmation across all doors', () => {
     const moveDialog = (container) =>
       container.querySelector('.shiaijo-move-confirm[role="dialog"]');
 
-    it('a match this console has just started leaves Up next and the queue, and is not offered a court move on any queue row', async () => {
+    it('a match this console has just started leaves Next and the queue, and is not offered a court move on any queue row', async () => {
       const onMoveCourt = vi.fn().mockResolvedValue(true);
       const onEditScore = vi.fn().mockResolvedValue({
         applied: true,
@@ -212,7 +212,7 @@ describe('running court move confirmation across all doors', () => {
       );
       await act(async () => { startBtn.click(); });
 
-      // After starting, m3 leaves Up next and Upcoming: no queue row offers it a move
+      // After starting, m3 leaves Next and Upcoming: no queue row offers it a move
       expect(rowOf(utils.container, 'Aka m3')).toBeUndefined();
       expect(onMoveCourt).not.toHaveBeenCalled();
     });

@@ -14,9 +14,10 @@
 // missing; they are imported from here instead. side_marks_leaf.node.test.jsx pins
 // the one-import rule.
 //
-// bracket.jsx imports these six, keeps every `window.X = X` line (the display
-// and viewer bundles read them) and re-exports the names, so every importer of
-// bracket.jsx keeps working.
+// bracket.jsx imports the helpers it uses from here (joinSp, placeMarks,
+// sideMarks, winnerSideLR, teamMatchMarks, isDrawResult), keeps every
+// `window.X = X` line (the display and viewer bundles read them) and
+// re-exports the names, so every importer of bracket.jsx keeps working.
 
 import { sameCompetitor } from './competitor_identity.jsx';
 
@@ -24,6 +25,13 @@ import { sameCompetitor } from './competitor_identity.jsx';
 // bracket.jsx's isHikiwakeBC). The kiken family is the wire's `kiken`,
 // `kiken-voluntary` and `kiken-injury`: see specs/openapi.yaml.
 export function isKikenDecisionBC(v) { return v === "kiken" || v === "kiken-voluntary" || v === "kiken-injury"; }
+
+// isDrawResult: a result is a draw when the recorded decision OR the
+// client-derived score.type says hikiwake (quick-score paths set only
+// score.type, so both sources count).
+export function isDrawResult(decision, score) {
+  return decision === "hikiwake" || score?.type === "hikiwake";
+}
 
 // joinSp: join a score fragment and a result mark with a space, skipping
 // empties ("M" + "Ht" → "M Ht", "" + "Kiken" → "Kiken"). The JS twin of
@@ -123,4 +131,33 @@ export function winnerSideLR(m) {
   if (sameCompetitor(m.winner, m.sideB)) return "left";
   if (sameCompetitor(m.winner, m.sideA)) return "right";
   return null;
+}
+
+// matchSideMarks: the RESULT mark each side's own cell carries, for a match of
+// ANY kind -- the generalisation of teamMatchMarks (which stays, for the callers
+// that render a team side's name apart from its score). Where teamMatchMarks
+// refuses an individual match (its score string already carries the marks
+// inline), a row that splits the score by side has no such string, so it asks
+// here. { shiro: "", aka: "" } until the match is completed and a winner is
+// attributable (no winner, no mark: the closed-set rule never falls back to the
+// shared centre). Shiro is sideB, Aka is sideA, as in every score string.
+export function matchSideMarks(match) {
+  if (!match || match.status !== "completed") return { shiro: "", aka: "" };
+  const marks = sideMarks(match.decision, !!match.decidedByHantei);
+  const side = winnerSideLR(match);
+  const [shiro, aka] = placeMarks(marks, side === "left", side === "right");
+  return { shiro, aka };
+}
+
+// teamSideFigures: each side's IV and PW for a team row. The SERVER's figure
+// (Go attaches teamResult to every team match, from the one state.TeamResultFrom
+// the standings read), so a match just started, which has no bouts yet, reads
+// zero on both sides rather than nothing. Orientation as everywhere: shiro is
+// sideB's. Plain numbers; the labels are the caller's.
+export function teamSideFigures(match) {
+  const tr = match && typeof match.teamResult === "object" ? match.teamResult : null;
+  return {
+    shiro: { iv: tr?.shiroIV || 0, pw: tr?.shiroPW || 0 },
+    aka: { iv: tr?.akaIV || 0, pw: tr?.akaPW || 0 },
+  };
 }

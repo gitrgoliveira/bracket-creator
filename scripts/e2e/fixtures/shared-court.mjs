@@ -1,7 +1,8 @@
 // Two competitions on one shiaijo (bc-shcr) and a match moved between two
 // courts (bc-mvsj): the seeding both journeys share, and the court console's
-// cross-competition surfaces (the competition picker, the nudge lines, the
-// "Another bout is running" alert, the done state) as one readable state.
+// cross-competition surfaces (the competition picker, the Next card's From
+// line, the "Also waiting here" line, the "Another bout is running" alert, the
+// done state) as one readable state.
 //
 // Seeding is UI-only, as every journey's is (README "Seeding goes through the
 // interface"): the first-run form, the create wizard for EVERY competition
@@ -17,7 +18,7 @@ import { EXPECT_TIMEOUT_MS, OPERATOR_DEVICE, PUBLIC_DEVICE } from './devices.mjs
 import { rendered } from './pace.mjs';
 import { ensureCoarse } from './pointer.mjs';
 import { INLINE_EDITOR } from './scoring.mjs';
-import { UP_NEXT, WAITING_ROWS, inlineEditor, waitingRows } from './shiaijo.mjs';
+import { UP_NEXT, WAITING_ROWS, inlineEditor, sides, waitingRows } from './shiaijo.mjs';
 import * as T from './team.mjs';
 
 // A device of its own: an operator iPad (pointer verified coarse, as the
@@ -154,22 +155,23 @@ export async function pickCompetition(page, name) {
   await expect.poll(() => officiatingName(page)).toBe(name);
 }
 
-// The nudge lines (data-testid shiaijo-nudge): the quiet "also waiting" line
-// while the shown competition still has work here, the amber "Switch to" once
-// it has none. Each is a button that switches only when tapped.
-export const nudges = (page) => page.getByTestId('shiaijo-nudge');
-export async function nudgeLines(page) {
-  return nudges(page).evaluateAll((els) => els.map((e) => ({
-    text: (e.querySelector('.shiaijo-nudge__text') || e).textContent.trim(),
-    quiet: e.classList.contains('shiaijo-nudge--also'),
-    amber: e.classList.contains('alert--warn'),
-  })));
-}
+// The court's queue is court-wide (FR15): every competition's waiting matches
+// are listed in court order, so the console no longer nudges toward another
+// competition. Two quiet lines remain. The "Also waiting here" line (data-testid
+// shiaijo-also) names only competitions the queue does not list (a later day),
+// and the Next card's From line (data-testid shiaijo-next-other) says that the
+// court's Next belongs to another competition and that its Start switches the
+// console first. Each reader answers the line's text, or null when absent.
+export const alsoWaitingLine = (page) => page.getByTestId('shiaijo-also');
+export const nextFromLine = (page) => page.getByTestId('shiaijo-next-other');
+const lineText = async (loc) => ((await loc.count()) ? (await loc.first().innerText()).replace(/\s+/g, ' ').trim() : null);
+export const alsoWaitingText = (page) => lineText(alsoWaitingLine(page));
+export const nextFromText = (page) => lineText(nextFromLine(page));
 
 // Everything the console says about what this court is doing, in one record
-// for an audit row: the competition shown and the picker's choices, Up next,
-// the queue, the live bout in the editor, the nudge lines, the "Another bout
-// is running" alert and the done state.
+// for an audit row: the competition shown and the picker's choices, Next (with
+// its From line), the queue, the live bout in the editor, the "Also waiting
+// here" line, the "Another bout is running" alert and the done state.
 export async function courtState(page) {
   return page.evaluate(({ UP_NEXT, WAITING_ROWS, INLINE_EDITOR }) => {
     const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null);
@@ -194,9 +196,8 @@ export async function courtState(page) {
         pill: text(ed.querySelector('.editor-head-pill')),
         names: names(ed).slice(0, 2),
       } : null,
-      nudges: [...document.querySelectorAll('[data-testid="shiaijo-nudge"]')].map((e) => ({
-        text: text(e.querySelector('.shiaijo-nudge__text')), quiet: e.classList.contains('shiaijo-nudge--also'),
-      })),
+      nextFrom: text(document.querySelector('[data-testid="shiaijo-next-other"]')),
+      alsoWaiting: text(document.querySelector('[data-testid="shiaijo-also"]')),
       alsoRunning: alsoRunning ? text(alsoRunning) : null,
       done: empty ? text(empty) : null,
       idle: !!document.querySelector('.shiaijo__placeholder'),
@@ -213,12 +214,35 @@ export async function liveBout(page) {
   return { meta: s.editor.meta, court: s.editor.court, shiro: s.editor.names[0], aka: s.editor.names[1] };
 }
 
+// Start the first waiting bout of competition `comp` on the court console, from
+// its own place in the queue (the Next card or its Upcoming row, whichever
+// holds it first), and return its pairing once it runs; a bout already running
+// is returned as it is. The queue is court-wide (FR15): the Next card holds the
+// court's next match whichever competition it belongs to, so starting "the Next
+// card" can start another competition's match. A row names its competition in
+// its head ("10:28, Shared Individual, Match 3 of 3"); a barred row's Start is
+// off and is passed over. Null when no `comp` bout is waiting with a Start on.
+export async function startWaitingOf(page, comp) {
+  const live = await liveBout(page);
+  if (live) return { shiro: live.shiro, aka: live.aka };
+  const row = page.locator(`${UP_NEXT}, ${WAITING_ROWS}`).filter({ hasText: `${comp}, Match` })
+    .filter({ has: page.getByRole('button', { name: 'Start match', disabled: false }) }).first();
+  if (!(await row.count())) return null;
+  const pair = await sides(row);
+  await row.getByRole('button', { name: 'Start match' }).tap();
+  await expect.poll(async () => {
+    const l = await liveBout(page);
+    return !!l && l.shiro === pair.shiro && l.aka === pair.aka;
+  }, { timeout: EXPECT_TIMEOUT_MS }).toBe(true);
+  return pair;
+}
+
 // Correct a completed bout on the court console while a bout of EITHER
 // competition is live there: individual.mjs correctCompleted, reading the live
 // bout with liveBout, since the default reader sees the individual board only.
 export const correctAcross = (page, pair) => correctCompleted(page, pair, { readLive: liveBout });
 
-// A waiting row of the queue (Upcoming, not the Up next card) naming both
+// A waiting row of the queue (Upcoming, not the Next card) naming both
 // competitors of a pairing.
 export const upcomingRow = (page, { shiro, aka }) => waitingRows(page)
   .filter({ hasText: shiro }).filter({ hasText: aka }).first();
@@ -273,7 +297,7 @@ export async function runningOnCourt(page, court) {
 
 // Play the running TEAM match on the court console for its Shiro team (one men
 // on every numbered bout) and Finish (+ Start Next) through the two-tap guard.
-// Starts the Up next team match first when the court is idle. Returns the
+// Starts the Next team match first when the court is idle. Returns the
 // pairing played.
 export async function playTeamMatch(page, { teamSize = 3 } = {}) {
   const ed = inlineEditor(page);

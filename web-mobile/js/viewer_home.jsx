@@ -15,6 +15,7 @@ import { paceDisplayOf, PaceTime, paceClockNow } from './court_pace.jsx';
 import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
 import { Icon } from './icon.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
+import { OfflineBanner } from './offline_banner.jsx';
 
 const { useState, useMemo, useRef, useEffect } = React;
 const StatusBadge = window.StatusBadge;
@@ -425,12 +426,7 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
 
         <div className="viewer__body">
           {/* T063: SSE connection indicator, visible only when the connection drops. */}
-          {!sseConnected && (
-            <div className="sse-offline-banner" role="status" aria-live="polite">
-              <span className="sse-offline-banner__dot" aria-hidden="true" />
-              Connection interrupted. Reconnecting… Scores may be out of date.
-            </div>
-          )}
+          {!sseConnected && <OfflineBanner />}
           <TournamentInfo tournament={t} />
           <div className="viewer__court-filter">
              <select className="input" aria-label="Filter by shiaijo" value={courtFilter} onChange={(e) => setCourtFilter(e.target.value)}>

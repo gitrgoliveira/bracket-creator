@@ -14,6 +14,7 @@ import { resultRecencyDesc } from './result_recency.jsx';
 import { barredNameMark } from './barred_chip.jsx';
 import { withCourtQueuePositions } from './court_queue.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
+import { OfflineBanner } from './offline_banner.jsx';
 
 const { useState, useMemo, useRef } = React;
 const EmptyState = window.EmptyState;
@@ -541,7 +542,7 @@ export function ScheduleViewer({ tournament, tweaks, paceLookup }) {
 }
 
 // Tournament-wide schedule wrapper for the viewer (its own screen)
-export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup }) {
+export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting = false, readFailed = false, sseConnected = true }) {
   const comps = useMemo(() => withCourtQueuePositions(tournament?.competitions || []), [tournament?.competitions]);
   const tourneyWithQueue = useMemo(() => (tournament ? { ...tournament, competitions: comps } : tournament), [tournament, comps]);
   // A match opens on the live row its competition holds. Only that
@@ -570,7 +571,21 @@ export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup }) {
           </div>
         </div>
         <div className="viewer__body">
-          <ScheduleViewer tournament={tourneyWithQueue} tweaks={extendedTweaks} paceLookup={paceLookup} />
+          {waiting ? (
+            <>
+              {!sseConnected && <OfflineBanner />}
+              {readFailed ? (
+                <EmptyState
+                  title="Schedule not loaded"
+                  message="The schedule cannot load right now. It will load again by itself once the connection is back."
+                />
+              ) : (
+                <window.LoadingSpinner text="Loading..." />
+              )}
+            </>
+          ) : (
+            <ScheduleViewer tournament={tourneyWithQueue} tweaks={extendedTweaks} paceLookup={paceLookup} />
+          )}
           {window.VersionFooter && <window.VersionFooter />}
         </div>
       </div>

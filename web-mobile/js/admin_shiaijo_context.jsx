@@ -91,6 +91,25 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
         ? detail.pools.find((p) => p.poolName === match.poolName)
         : null;
 
+    // Overlay running matches from the live court feed: poolSig ignores a
+    // running match's live score so standings do not refetch on every mark,
+    // which otherwise leaves detail.poolMatches showing the score as of load.
+    // Finished matches change poolSig and are refetched instead.
+    const poolMatchesLive = useMemo(() => {
+        if (!detail || !Array.isArray(detail.poolMatches)) return detail && detail.poolMatches;
+        const live = comp && Array.isArray(comp.poolMatches) ? comp.poolMatches : null;
+        if (!live) return detail.poolMatches;
+        const runningById = new Map();
+        for (const m of live) {
+            if (m && m.status === "running") runningById.set(m.id, m);
+        }
+        if (runningById.size === 0) return detail.poolMatches;
+        return detail.poolMatches.map((d) => {
+            const l = runningById.get(d.id);
+            return l ? { ...d, ...l } : d;
+        });
+    }, [detail, comp]);
+
     // Shared loading placeholder for the self-fetching standings viewers
     // (swiss + league branches below).
     const standingsLoader = (
@@ -167,7 +186,7 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
                                         <PoolsViewer
                                             pools={[currentPool]}
                                             standings={detail.standings}
-                                            poolMatches={detail.poolMatches}
+                                            poolMatches={poolMatchesLive}
                                             competition={comp || detail}
                                             tweaks={tweaks || { showDojo: true }}
                                             onMatchClick={null}

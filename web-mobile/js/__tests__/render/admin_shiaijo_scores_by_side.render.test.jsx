@@ -12,13 +12,13 @@ import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 
 let restoreGlobals;
-let ShiaijoQueueRow, PoolNumberedMatchRow, ShiaijoContext;
+let ShiaijoQueueRow, PoolNumberedMatchRow, PoolsViewer, ShiaijoContext;
 
 beforeAll(async () => {
   // bracket.jsx sets the window.* score helpers the public middle reads
   // (matchStateCell); imported first so the stubs below still win.
   await import('../../bracket.jsx');
-  ({ PoolNumberedMatchRow } = await import('../../viewer_standings.jsx'));
+  ({ PoolNumberedMatchRow, PoolsViewer } = await import('../../viewer_standings.jsx'));
   restoreGlobals = installWindowStubs({
     CourtPicker: () => null,
     Icon: ({ name }) => <span>{name}</span>,
@@ -219,5 +219,52 @@ describe('the court console context passes scoresBySide to its lists', () => {
     render(<ShiaijoContext match={done({ compFormat: 'league' })} competitions={[{ id: 'c1', poolMatches: [] }]} court="A" open onToggle={() => {}} />);
     expect(screen.getByTestId('league-viewer')).toBeTruthy();
     expect(seen.league.scoresBySide).toBe(true);
+  });
+});
+
+describe('the court console pool list overlays live running scores from the court feed', () => {
+  let restore;
+  const staleDetailMatch = done({
+    id: 'Pool A-1',
+    status: 'running',
+    winner: null,
+    ipponsA: [],
+    ipponsB: [],
+  });
+  const liveFeedMatch = done({
+    id: 'Pool A-1',
+    status: 'running',
+    winner: null,
+    ipponsA: ['D'],
+    ipponsB: ['M', 'K'],
+  });
+
+  beforeAll(() => {
+    restore = installWindowStubs({
+      leagueAwareLabel: (_f, name, fallback) => name || fallback,
+      PoolsViewer,
+      API: {
+        fetchCompetitionDetails: async () => ({
+          pools: [{ poolName: 'Pool A', players: [SHIRO, AKA] }],
+          standings: {},
+          poolMatches: [staleDetailMatch],
+        }),
+      },
+    });
+  });
+  afterAll(() => restore());
+
+  it('shows live ippons from the court feed when the cached detail still has none', async () => {
+    render(
+      <ShiaijoContext
+        match={liveFeedMatch}
+        competitions={[{ id: 'c1', name: 'Cup', poolMatches: [liveFeedMatch] }]}
+        court="A"
+        open
+        onToggle={() => {}}
+      />
+    );
+    await waitFor(() => expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro points: MK'));
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka points: D');
   });
 });

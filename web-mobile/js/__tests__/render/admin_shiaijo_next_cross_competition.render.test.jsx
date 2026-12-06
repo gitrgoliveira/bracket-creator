@@ -21,6 +21,15 @@ const row = (id, status, at, comp, over = {}) => ({
   ...over,
 });
 
+const pendingRow = (id, at, comp, over = {}) => row(id, 'scheduled', at, comp, {
+  phase: 'bracket',
+  poolName: '',
+  round: 'Final',
+  sideA: courtSide('', 'Winner of r1-m0'),
+  sideB: courtSide('', 'Winner of r1-m1'),
+  ...over,
+});
+
 // The competitions the court feed answers: what the queue's day and the draw
 // order are read from (courtQueueEntriesOf), and what the public board's
 // window would carry for the same shiaijo.
@@ -287,6 +296,47 @@ describe('the queue lists the whole shiaijo (FR15)', () => {
       expect(line.textContent).toBe('Also waiting here: 2 Women up to 2D matches.');
       expect(line.querySelector('button'), 'text only, no switch').toBeNull();
       expect(c.utils.queryByTestId('shiaijo-nudge')).toBeNull();
+    } finally { c.restore(); }
+  });
+
+  it('keeps a next-day pending knockout bout out of Later and counts it in Also waiting here', async () => {
+    const rows = [
+      ...alternating(),
+      pendingRow('m-final', '15:00', men),
+      pendingRow('w-final', '15:00', { compId: 'women', compName: 'Women up to 2D' }, {
+        sideA: courtSide('', 'Winner of r2-m0'),
+        sideB: courtSide('', 'Winner of r2-m1'),
+      }),
+    ];
+    const c = await mountAlternating(rows, { dates: { women: '07-06-2026' } });
+    try {
+      const later = c.utils.container.querySelector('.shiaijo-pending');
+      expect(later).toBeTruthy();
+      expect(later.querySelector('.shiaijo-count').textContent).toBe('1');
+      expect(later.textContent).toContain('Winner of r1-m0');
+      expect(later.textContent).toContain('Winner of r1-m1');
+      expect(later.textContent).not.toContain('Winner of r2-m0');
+      expect(later.textContent).not.toContain('Women up to 2D');
+      expect(c.utils.getByTestId('shiaijo-also').textContent).toBe('Also waiting here: 1 Women up to 2D match.');
+    } finally { c.restore(); }
+  });
+
+  it('lists the first day under Later when a court has only pending knockout bouts', async () => {
+    const rows = [
+      pendingRow('m-final', '15:00', men),
+      pendingRow('w-final', '15:00', { compId: 'women', compName: 'Women up to 2D' }, {
+        sideA: courtSide('', 'Winner of r2-m0'),
+        sideB: courtSide('', 'Winner of r2-m1'),
+      }),
+    ];
+    const c = await mountAlternating(rows, { dates: { women: '07-06-2026' } });
+    try {
+      const later = c.utils.container.querySelector('.shiaijo-pending');
+      expect(later).toBeTruthy();
+      expect(later.querySelector('.shiaijo-count').textContent).toBe('1');
+      expect(later.textContent).toContain('Winner of r1-m0');
+      expect(later.textContent).not.toContain('Winner of r2-m0');
+      expect(c.utils.getByTestId('shiaijo-also').textContent).toBe('Also waiting here: 1 Women up to 2D match.');
     } finally { c.restore(); }
   });
 

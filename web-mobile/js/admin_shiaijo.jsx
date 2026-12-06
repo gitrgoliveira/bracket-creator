@@ -641,37 +641,37 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             : [],
         [courtCompetitions, tournament.courts, court]
     );
+    const entryMeta = useMemo(() => {
+        const map = new Map();
+        for (const comp of courtCompetitions) {
+            for (const e of courtQueueEntriesOf(comp)) {
+                map.set(`${e.competitionId}/${e.matchId}`, {
+                    competitionId: e.competitionId,
+                    competitionStartTime: e.competitionStartTime,
+                    date: e.date,
+                    drawIndex: e.drawIndex,
+                });
+            }
+        }
+        return map;
+    }, [courtCompetitions]);
     // A match this device finished or sent back reads so, until the feed says
     // so itself (withOwnStatusMove): every list below (running, Next,
     // allDone, the advance target) agrees on it.
     const allMatches = useMemo(
-        () => {
-            const entryMeta = new Map();
-            for (const comp of courtCompetitions) {
-                const entries = courtQueueEntriesOf(comp);
-                for (const e of entries) {
-                    entryMeta.set(`${e.competitionId}/${e.matchId}`, {
-                        competitionId: e.competitionId,
-                        competitionStartTime: e.competitionStartTime,
-                        date: e.date,
-                        drawIndex: e.drawIndex,
-                    });
-                }
-            }
-            return courtMatchesRaw.filter(hasBothSides).map((m) => {
-                const moved = withOwnStatusMove(m, ownMoveOf(m));
-                const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
-                return {
-                    ...moved,
-                    competitionId: meta.competitionId || m.compId || "",
-                    competitionStartTime: meta.competitionStartTime || "",
-                    date: meta.date || "",
-                    drawIndex: meta.drawIndex ?? 0,
-                };
-            });
-        },
+        () => courtMatchesRaw.filter(hasBothSides).map((m) => {
+            const moved = withOwnStatusMove(m, ownMoveOf(m));
+            const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
+            return {
+                ...moved,
+                competitionId: meta.competitionId || m.compId || "",
+                competitionStartTime: meta.competitionStartTime || "",
+                date: meta.date || "",
+                drawIndex: meta.drawIndex ?? 0,
+            };
+        }),
         // ownMoveOf: a move queued, answered, refused or discarded.
-        [courtMatchesRaw, courtCompetitions, ownMoveOf]
+        [courtMatchesRaw, entryMeta, ownMoveOf]
     );
     // A move the server answered ends once the feed shows it on a copy not
     // older than the move, or a later change made elsewhere: the owner
@@ -706,8 +706,19 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         return (compId) => byComp.get(compId) || [];
     }, [courtCompetitions]);
     const pendingPlaceholder = useMemo(
-        () => courtMatchesRaw.filter((m) => window.isPendingBracketMatch(m, roundsFor(m.compId))),
-        [courtMatchesRaw, roundsFor]
+        () => courtMatchesRaw
+            .filter((m) => window.isPendingBracketMatch(m, roundsFor(m.compId)))
+            .map((m) => {
+                const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
+                return {
+                    ...m,
+                    competitionId: meta.competitionId || m.compId || "",
+                    competitionStartTime: meta.competitionStartTime || "",
+                    date: meta.date || m.date || m.compDate || "",
+                    drawIndex: meta.drawIndex ?? 0,
+                };
+            }),
+        [courtMatchesRaw, roundsFor, entryMeta]
     );
     // A "Later" row shows the placeholder sides of a bout whose feeders are not
     // in yet, so its names go through the shared slot rule (bracket.jsx) and read
@@ -1007,18 +1018,24 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // having it offered as the next thing to start.
     const { today } = paceClockNow();
     const courtNext = useMemo(() => courtNextOf(courtScheduled, court, null, today), [courtScheduled, court, today]);
+    // Later: every competition's knockout bouts still waiting on a feeder
+    // (the court's whole queue, as Upcoming). Computed ahead of queueDay so a
+    // court with only pending bouts still lists its first day.
+    const allPending = useMemo(() => sortShiaijoMatches(pendingPlaceholder), [pendingPlaceholder]);
     // The day the queue lists: Next's (the stages owner reads the first day,
-    // today or later, that holds a match to fight), else the first waiting match's. The queue
-    // lists that day and any earlier leftover (a barred match), never a later
-    // day's matches, which the "Also waiting here" line counts instead.
-    const queueDay = (courtNext || courtScheduled[0] || {}).date || "";
+    // today or later, that holds a match to fight), else the first waiting or
+    // pending match's. Both Upcoming and Later list that day and any earlier
+    // leftover (a barred match), never a later day's matches, which the
+    // "Also waiting here" line counts instead.
+    const queueDay = (courtNext || courtScheduled[0] || allPending[0] || {}).date || "";
     const queueList = useMemo(
         () => courtScheduled.filter((m) => compareQueueDays(m.date, queueDay) <= 0),
         [courtScheduled, queueDay]
     );
-    // Later: every competition's knockout bouts still waiting on a feeder
-    // (the court's whole queue, as Upcoming).
-    const courtPending = useMemo(() => sortShiaijoMatches(pendingPlaceholder), [pendingPlaceholder]);
+    const courtPending = useMemo(
+        () => allPending.filter((m) => compareQueueDays(m.date, queueDay) <= 0),
+        [allPending, queueDay]
+    );
 
     // The standings/context panel follows the court's current focus: not
     // strictly the running match: so it stays visible (and updates) after a
@@ -1124,8 +1141,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         : "";
 
     // The "Also waiting here" line (FR15): the competitions with matches
-    // waiting on this court that the queue does not list (a later day's;
-    // every competition of the queue's day is in Next and Upcoming). Text
+    // waiting on this court that the queue does not list (a later day's,
+    // including later days' pending knockout bouts; every competition of the
+    // queue's day is in Next, Upcoming and Later). Text
     // only: Next and Upcoming follow the court-wide order and name their
     // competition, and a Start on another competition's match switches the
     // console first, so it carries no switch (round bc-slim-design-2: one
@@ -1136,7 +1154,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         // Null-prototype: compId is user-controlled (a comp id of "__proto__"
         // must not pollute the map or collide with inherited keys).
         const byComp = Object.create(null);
-        for (const m of courtScheduled) {
+        for (const m of [...courtScheduled, ...allPending.filter((m) => compareQueueDays(m.date, queueDay) > 0)]) {
             if (listed.has(m.compId)) continue;
             if (!byComp[m.compId]) byComp[m.compId] = { id: m.compId, name: m.compName || m.compId, count: 0 };
             byComp[m.compId].count++;
@@ -1145,7 +1163,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         if (entries.length === 0) return "";
         entries.sort((a, b) => b.count - a.count);
         return alsoWaitingText(entries);
-    }, [courtKnown, queueList, courtScheduled]);
+    }, [courtKnown, queueList, courtScheduled, allPending, queueDay]);
 
     // Send back to queue, a court move and a queue reorder, with the console's
     // confirms (useCourtMoves, admin_shiaijo_moves.jsx). Called last of the

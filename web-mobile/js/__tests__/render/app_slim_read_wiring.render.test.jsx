@@ -311,4 +311,33 @@ describe('the public home slim-read wiring', () => {
     expect(homeNames()).toEqual(['Window Cup']);
     expect(windowNames()).toEqual(['Window Cup']);
   });
+
+  it('renders ViewerSchedule with waiting true while the whole read is held and false once it lands', async () => {
+    await act(async () => { setWantFull(false); });
+    await settle();
+
+    let releaseFull;
+    holdFull = new Promise((r) => { releaseFull = r; });
+    try {
+      await act(async () => { home.props.onOpenSchedule(); });
+      await settle();
+
+      expect(screen.getByTestId('viewer-schedule')).toBeInTheDocument();
+      expect(schedule.props.waiting).toBe(true);
+
+      holdFull = null;
+      const done = releaseFull;
+      releaseFull = null;
+      await act(async () => { done(); });
+      await settle();
+
+      expect(schedule.props.waiting).toBe(false);
+
+      await act(async () => { schedule.props.onBack(); });
+      await settle();
+    } finally {
+      holdFull = null;
+      if (releaseFull) releaseFull();
+    }
+  });
 });

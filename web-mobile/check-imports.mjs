@@ -225,6 +225,7 @@ const CHECK_MODULES = [
   'minted_members.jsx',
   'notification_keys.jsx',
   'numbered_name.jsx',
+  'offline_banner.jsx',
   'operator_snapshot.jsx',
   'own_status.jsx',
   'patch.jsx',

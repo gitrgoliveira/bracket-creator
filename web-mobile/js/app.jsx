@@ -702,6 +702,9 @@ function App() {
   // Whether the last read as audienceNow failed: the spinner then says the
   // page is trying again (the reload effect below).
   const [audienceReadFailed, setAudienceReadFailed] = useState(false);
+  // Whether the last list-gate read failed, so a waiting screen (e.g. Schedule
+  // before the whole tournament arrives) can explain the stall while offline.
+  const [listReadFailed, setListReadFailed] = useState(false);
   // Set before any effect reads (a layout effect runs first), and the event
   // stream reopened with a ticket for it when it changed. Until the first read
   // of the tournament answers (`undefined`), whether it shows every name is not
@@ -1168,6 +1171,7 @@ function App() {
     // bc-slim: a list read for another screen (the window, a court feed or
     // the whole tournament) is not this one's: the change of kind reads again.
     if (t && t.listKind && t.listKind !== listKindRef.current) return READ_SUPERSEDED;
+    setListReadFailed(false);
     if (!t) {
       setTournament(null);
       return true;
@@ -1697,7 +1701,10 @@ function App() {
         maxDelayMs: 2000,
         // Read at each schedule, so a test's Math.random stub reaches it.
         random: () => Math.random(),
-        onError: (err) => console.error('Tournament refresh failed:', err),
+        onError: (err) => {
+            console.error('Tournament refresh failed:', err);
+            setListReadFailed(true);
+        },
     };
     const listIsSlim = isSlimListKind(listKind);
     const listGate = listIsSlim
@@ -2461,16 +2468,17 @@ function App() {
           onTabChange={handleTabChange}
           paceLookup={paceLookup}
         />
-      ) : viewerScreen === "schedule" && !listShowsWhole ? (
+      ) : viewerScreen === "schedule" ? (
         // bc-slim: the schedule lists every match, so it waits for the whole
         // tournament it reads when it opens, never showing the home's window.
-        <window.LoadingSpinner text="Loading..." />
-      ) : viewerScreen === "schedule" ? (
         <window.ViewerSchedule
           tournament={tournament}
           onBack={() => setViewerScreen("home")}
           tweaks={THEME}
           paceLookup={paceLookup}
+          waiting={!listShowsWhole}
+          readFailed={listReadFailed}
+          sseConnected={sseConnected}
         />
       ) : viewerScreen === "glossary" ? (
         // U1 /glossary: the kendo-term reference page. Lives in

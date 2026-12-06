@@ -818,6 +818,11 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	if runErr != nil {
 		return w2.plan, fmt.Errorf("restore stopped part way; it completes when the server next starts: %w", runErr)
 	}
+	if w2.tournament && len(w2.removed) > 0 {
+		if derr := s.dropPrintRecordsOfLocked(w2.removed...); derr != nil {
+			slog.Warn("state: the print records of removed competitions were not dropped", "ids", w2.removed, "error", derr)
+		}
+	}
 	if ferr := s.finishRestoreToken(tokenDir); ferr != nil {
 		// The swap is complete; the next start removes what is left.
 		slog.Warn("state: restore done, but its staging folder was not removed", "dir", tokenDir, "err", ferr)

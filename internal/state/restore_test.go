@@ -1655,3 +1655,37 @@ func TestRestore_ACrashAfterEachStepConvergesOnThePrintRecords(t *testing.T) {
 		assertNoStaging(t, dir)
 	}
 }
+
+func TestRestore_RemoveDropsTheRemovedCompetitionsPrintRecords(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+	addr := "http://192.168.1.20:8080"
+	menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
+	lateTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "late"}
+	posters := qrRecord(addr, 102)
+	for _, r := range []PrintRecord{menTags, lateTags, posters} {
+		_, err := src.RecordPrint(r)
+		require.NoError(t, err)
+	}
+	a := archiveOf(t, src, ScopeTournament, "")
+	require.Contains(t, a.Files, QRAddressFilename)
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, dst, "late", "Late", "L", MatchStatusScheduled, "B")
+	_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
+	require.NoError(t, err)
+
+	_, err = dst.Restore(RestoreRequest{
+		Archive: a,
+		Decisions: map[string]RestoreDecision{
+			"men":  {Action: RestoreReplace},
+			"late": {Action: RestoreRemove},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{posters, menTags}, dst.LoadPrintRecords())
+	assertNoStaging(t, dir)
+}

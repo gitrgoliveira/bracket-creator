@@ -175,3 +175,55 @@ func TestPrintRecords_TravelInATournamentSnapshotAndMoveItsFingerprint(t *testin
 	require.NoError(t, err)
 	assert.NotContains(t, comp.Files, QRAddressFilename, "a competition archive never carries the print records")
 }
+
+func TestDeleteCompetition_DropsItsPrintRecords(t *testing.T) {
+	t.Run("keeps other competitions and posters", func(t *testing.T) {
+		s, dir := newRestoreTestStore(t)
+		addRestoreComp(t, s, "comp-a", "Comp A", "A", MatchStatusScheduled, "A")
+		addRestoreComp(t, s, "comp-b", "Comp B", "B", MatchStatusScheduled, "B")
+
+		addr := "http://192.168.1.20:8080"
+		aWorkbook := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "comp-a"}
+		aPDF := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "comp-a"}
+		bWorkbook := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 102, CompetitionID: "comp-b"}
+		posters := PrintRecord{Kind: PrintKindPosters, Address: addr, At: 103}
+		for _, r := range []PrintRecord{aWorkbook, aPDF, bWorkbook, posters} {
+			_, err := s.RecordPrint(r)
+			require.NoError(t, err)
+		}
+
+		require.NoError(t, s.DeleteCompetition("comp-a"))
+		assert.Equal(t, []PrintRecord{posters, bWorkbook}, s.LoadPrintRecords())
+
+		require.NoError(t, s.DeleteCompetition("comp-b"))
+		assert.Equal(t, []PrintRecord{posters}, s.LoadPrintRecords())
+		_, err := os.Stat(filepath.Join(dir, QRAddressFilename))
+		assert.NoError(t, err, "qr-address.json stays when the posters record remains")
+	})
+
+	t.Run("removes file when no record is left", func(t *testing.T) {
+		s, dir := newRestoreTestStore(t)
+		addRestoreComp(t, s, "comp-a", "Comp A", "A", MatchStatusScheduled, "A")
+
+		_, err := s.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: "http://192.168.1.20:8080", At: 100, CompetitionID: "comp-a"})
+		require.NoError(t, err)
+
+		require.NoError(t, s.DeleteCompetition("comp-a"))
+		assert.Empty(t, s.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+		assert.True(t, os.IsNotExist(err), "deleting the last competition holding records removes qr-address.json")
+	})
+}
+
+func TestDeleteCompetition_RecreatedSameNameInheritsNoRecords(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	_, err := s.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: "http://192.168.1.20:8080", At: 100, CompetitionID: "men"})
+	require.NoError(t, err)
+
+	require.NoError(t, s.DeleteCompetition("men"))
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	assert.Empty(t, s.LoadPrintRecords())
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err))
+}

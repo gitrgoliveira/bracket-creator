@@ -18,7 +18,8 @@ import (
 // organiser can be told which printouts to make again when the address
 // changes. It is a tournament record: every whole-tournament backup carries
 // it and a whole-tournament restore replaces it (or removes it when the
-// archive has none). A competition restore leaves it alone.
+// archive has none). A competition restore leaves it alone. A competition's
+// tags records go with it when it is deleted or removed by a restore.
 const QRAddressFilename = backup.QRAddressFilename
 
 // The kinds of printout that carry QR codes.
@@ -206,6 +207,23 @@ func (s *Store) ClearPrintRecords(clear []PrintRecord) (bool, error) {
 		return false, nil
 	}
 	return true, s.saveOrRemovePrintRecordsLocked(kept)
+}
+
+// dropPrintRecordsOfLocked removes every record naming one of the competitions
+// ids, and writes the file only when something went (or removes it when none is
+// left). The caller holds s.mu and s.tournamentMu for writing.
+func (s *Store) dropPrintRecordsOfLocked(ids ...string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	list := s.loadPrintRecordsLocked()
+	kept := slices.DeleteFunc(slices.Clone(list), func(r PrintRecord) bool {
+		return r.CompetitionID != "" && slices.Contains(ids, r.CompetitionID)
+	})
+	if len(kept) == len(list) {
+		return nil
+	}
+	return s.saveOrRemovePrintRecordsLocked(kept)
 }
 
 // ClearQRAddress removes qr-address.json: a new tournament made on this data

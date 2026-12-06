@@ -72,7 +72,7 @@ A password change waits for tournament settings saves still held on this device.
 
 ### When the venue link drops
 
-The console keeps a copy of the tournament on the tablet. Each time it reads the tournament from the server, it saves what it read with the time: the competitions, each competition's details and each shiai-jo's matches. The copy lives in that browser's own storage, so only a tablet that has opened the console has one. It is removed when you sign out.
+The console keeps a copy of the tournament on the tablet. Each time it reads the tournament from the server, it saves what it read with the time: the competitions, each competition's details, each shiai-jo's matches and the competition calendar. The copy lives in that browser's own storage, so only a tablet that has opened the console has one. It is removed when you sign out.
 
 If the console loads but the server does not answer the reads that follow, it opens every screen from the copy instead of an empty page, and it never shows the copy as current:
 
@@ -80,6 +80,7 @@ If the console loads but the server does not answer the reads that follow, it op
 - A strip reads "Offline. Showing this tablet's copy from 13:52. Results you record are kept here and sent when the link is back." Tap **Retry now** on it to try at once.
 - Scores and the other changes in the held list above are kept on the tablet and sent in the order you made them when the link returns.
 - The direct actions listed earlier are not held, and a screen that has to ask the server for something it does not hold cannot show it.
+- The competition calendar opens from the last one this tablet read, with a line giving the time it was saved. It is for looking at only: competitions cannot be moved until the connection is back, and the calendar is read again as soon as it is. A tablet that never opened the calendar has none saved, and shows *Could not load the calendar.* instead.
 
 When the link returns, the console asks the server only for what changed since the copy was saved, when the server still remembers it. The server remembers the last 200 changes, which is a few minutes of busy scoring across several shiai-jo. This covers a short drop. After a longer outage, or after the server was restarted, the console reads the whole tournament again, which takes a little longer on a weak link. While it catches up, the top bar reads "Connected, as of" with the time. A change to a competition you are not looking at marks that competition as out of date on the tablet. It is read when you open it, or in the background once the link has been quiet for about 10 seconds.
 

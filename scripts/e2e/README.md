@@ -321,8 +321,8 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
       operator-stored-copy-screens
                                   every operator screen opened with the reads
                                   refused: each opens from the copy and says
-                                  "as of" its time (the calendar, which the
-                                  server computes, shows its own error)
+                                  "as of" its time (the calendar too, from
+                                  the last one the tablet read, look only)
       draw-swap                   two competitors swapping places before the
                                   start: picked on Pools in swap mode, checked,
                                   swapped anyway into a shared pool while an

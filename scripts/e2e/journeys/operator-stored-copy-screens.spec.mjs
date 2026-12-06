@@ -12,9 +12,10 @@
 // Then every read the app makes is refused (what a venue link that is down
 // does) and each screen is opened afresh with a full page load.
 //
-// The one screen the copy cannot draw is the calendar: the server computes it
-// (a replay of every competition's matches over the courts and the day), so
-// offline it shows its own "Could not load the calendar." under the same pill.
+// The calendar is the server's computation (a replay of every competition's
+// matches over the courts and the day), so the tablet keeps the last answer it
+// read: offline it draws that, with a line saying it is the tablet's copy and
+// no Move button.
 import { test, expect } from '../fixtures/test.mjs';
 import { BOOT_ROSTER } from '../fixtures/boot.mjs';
 import { createTournament } from '../fixtures/setup.mjs';
@@ -73,7 +74,7 @@ test('with the reads failing, every operator screen opens from the stored copy w
   const indiv = `/admin/competition/${encodeURIComponent(ids.individual)}`;
   screen('/admin', h1(CUP));
   screen('/admin/schedule', h1('Tournament schedule'));
-  screen('/admin/calendar', (p) => p.locator('.cal-grid-frame'), (p) => p.getByText('Could not load the calendar.'));
+  screen('/admin/calendar', (p) => p.locator('.cal-grid-frame'), (p) => [p.locator('.cal-grid-frame'), p.getByTestId('cal-stored-line')]);
   screen('/admin/score-editor', h1('Score editor'));
   screen('/admin/import', h1('Import competitions'));
   screen('/admin/backup', h1('Backup and restore'));

@@ -314,6 +314,71 @@ describe('the stored copy (operator_snapshot.jsx)', () => {
     });
 });
 
+describe('the stored calendar', () => {
+    const calendar = (name = 'Open Individual') => ({ days: [{ day: 1, date: '16-05-2026' }], courts: ['A'], competitions: [{ id: 'c1', name }] });
+
+    it('is stored after a read of it, with its time, and found by the next page load', async () => {
+        const now = clock();
+        const backend = memoryBackend();
+        const first = createOperatorSnapshot({ backend, now });
+        await first.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+        await first.keepCalendar(calendar(), { audience: AUDIENCE });
+        await first.flushed();
+
+        const next = createOperatorSnapshot({ backend, now });
+        expect(await next.openCalendar(AUDIENCE)).toEqual({ data: calendar(), takenAt: now() });
+    });
+
+    it('is shown as stored, whatever the stream does, until a read of it lands', async () => {
+        const now = clock();
+        const backend = memoryBackend();
+        const first = createOperatorSnapshot({ backend, now });
+        await first.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+        await first.keepCalendar(calendar(), { audience: AUDIENCE });
+        await first.flushed();
+
+        const snap = createOperatorSnapshot({ backend, now });
+        now.advance(60_000);
+        await snap.openCalendar(AUDIENCE);
+        expect(snap.showsStoredCopy()).toBe(true);
+        expect(snap.asOf()).toBe(now() - 60_000);
+        snap.streamOpened('R1');
+        expect(snap.showsStoredCopy()).toBe(true);
+
+        await snap.keepCalendar(calendar('Read again'), { audience: AUDIENCE });
+        expect(snap.showsStoredCopy()).toBe(false);
+        expect((await snap.openCalendar(AUDIENCE)).data.competitions[0].name).toBe('Read again');
+    });
+
+    it('stops counting as shown when the page is left', async () => {
+        const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+        await snap.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+        await snap.keepCalendar(calendar(), { audience: AUDIENCE });
+        await snap.openCalendar(AUDIENCE);
+        expect(snap.showsStoredCopy()).toBe(true);
+        snap.closeCalendar();
+        expect(snap.showsStoredCopy()).toBe(false);
+    });
+
+    it('is never stored before a list, nor for another audience, and a copy with none opens nothing', async () => {
+        const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+        expect(snap.keepCalendar(calendar(), { audience: AUDIENCE })).toBeUndefined();
+        await snap.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+        expect(snap.keepCalendar(calendar(), { audience: 'viewer' })).toBeUndefined();
+        expect(await snap.openCalendar(AUDIENCE)).toBeNull();
+    });
+
+    it('survives the list being read again, and goes with another audience\'s list', async () => {
+        const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+        await snap.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+        await snap.keepCalendar(calendar(), { audience: AUDIENCE });
+        await snap.keepList(tournament(), { seq: 20, run: 'R1', audience: AUDIENCE });
+        expect(await snap.openCalendar(AUDIENCE)).not.toBeNull();
+        await snap.keepList(tournament(), { seq: 30, run: 'R1', audience: 'viewer' });
+        expect(await snap.openCalendar('viewer')).toBeNull();
+    });
+});
+
 // The stream's half: api_client_events.jsx sends the place a stored copy
 // holds, with its run, and says whether the stream open now resumed.
 class FakeEventSource {

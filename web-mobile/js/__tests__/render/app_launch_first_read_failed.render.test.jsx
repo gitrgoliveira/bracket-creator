@@ -7,7 +7,7 @@
 // A `mobile-app` page keeps its old boot; that path is pinned elsewhere
 // (app_failed_reload_keeps_tournament and create_tournament_labels).
 import React from 'react';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle } from '../helpers/mount_app.js';
 import { LAUNCH_POLL_MS } from '../../launch_api.jsx';
@@ -43,6 +43,9 @@ beforeAll(async () => {
     if (url === '/api/auth-config') {
       return { ok: true, status: 200, json: async () => ({ mode: 'file', resetEnabled: true, tournamentId: '', launch: { folderOpen: true, canChooseFolder: true, folder: '/t' } }) };
     }
+    if (url === '/api/launcher/state') {
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ folderOpen: true, recent: [], stopOffered: true }) };
+    }
     return { ok: false, status: 404, json: async () => ({}) };
   });
   meta = document.createElement('meta');
@@ -65,6 +68,9 @@ afterAll(() => {
 describe('the organiser computer when the first read failed', () => {
   it('waits rather than offering to create a tournament', () => {
     expect(screen.getByTestId('launch-not-open')).toHaveTextContent('Waiting for the tournament');
+    // The tournament is open already, so the page does not say it waits for that.
+    expect(screen.getByTestId('launch-not-open')).toHaveTextContent('This page tries again by itself.');
+    expect(screen.getByTestId('launch-not-open')).not.toHaveTextContent('once it is open');
     expect(screen.queryByText('Welcome to Bracket Creator')).toBeNull();
   });
 
@@ -74,5 +80,14 @@ describe('the organiser computer when the first read failed', () => {
     await settle();
     expect(screen.queryByTestId('launch-not-open')).toBeNull();
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
+  });
+
+  // An operator who opened the wrong folder is not stranded on the form.
+  it('offers the way back to the folder page, and the Stop button, beside the create form', async () => {
+    const away = screen.getByTestId('create-tournament-away');
+    expect(away).toHaveTextContent('/t');
+    expect(within(away).getByRole('button', { name: 'Open another tournament' })).toBeInTheDocument();
+    await settle();
+    expect(await within(away).findByRole('button', { name: 'Stop Bracket Creator' })).toBeInTheDocument();
   });
 });

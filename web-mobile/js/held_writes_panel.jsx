@@ -218,7 +218,7 @@ function heldElsewhereWhere(held) {
   const where = typeof held.where === 'string' ? held.where.trim() : '';
   const what = where || (held.matchID ? matchLabel({ id: held.matchID }) : '');
   const comp = held.compID || '';
-  return comp && what ? `${comp} · ${what}` : (comp || what);
+  return comp && what ? `${what} in ${comp}` : (comp || what);
 }
 
 // HeldWritesPanel: every write held on this device, opened from the topbar's

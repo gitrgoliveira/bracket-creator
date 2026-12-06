@@ -37,7 +37,8 @@ import {
 } from './tournament_scope.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
 // bc-dclk: launch mode (a bare `bracket-creator` run) boots behind auth-config.
-import { LaunchBoot } from './launch_folder.jsx';
+import { LaunchBoot, StopLaunchButton, useStopOffered } from './launch_folder.jsx';
+import { goToFolderPage } from './launch_api.jsx';
 import { LaunchNotOpen } from './launch_not_open.jsx';
 // bc-dclk: the tray's "Show court address (QR)" opens /admin?show=court-address.
 import { CourtAddressModal, takeCourtAddressLink } from './court_address.jsx';
@@ -2528,6 +2529,13 @@ function CreateTournament({ onCreated, authConfig }) {
 
   const isSelfRun = mode === "self-run";
 
+  // bc-dclk: on the computer running a launch, an empty folder shows this form
+  // and nothing else, so the way back to the folder page (and, where no tray
+  // icon can show, the Stop button) is offered here as on the dashboard.
+  const launch = authConfig && authConfig.launch;
+  const canOpenAnother = !!(launch && launch.canChooseFolder === true);
+  const stopOffered = useStopOffered(canOpenAnother);
+
   const submit = async (e) => {
     e.preventDefault();
     setError("");
@@ -2687,6 +2695,17 @@ function CreateTournament({ onCreated, authConfig }) {
           </button>
         </form>
       </div>
+      {canOpenAnother && (
+        <div className="create-away" data-testid="create-tournament-away">
+          <div className="field__hint">
+            {typeof launch.folder === "string" && launch.folder
+              ? <>This tournament will be kept in <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
+              : "Not the folder you meant?"}
+          </div>
+          <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
+          {stopOffered && <StopLaunchButton />}
+        </div>
+      )}
       <VersionFooter />
     </div>
   );

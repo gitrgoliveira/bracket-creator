@@ -87,7 +87,9 @@ export function storedAdminPassword() {
     return storedCredential().password;
 }
 
-const PASSWORD_CODES = new Set(['password_required', 'wrong_password']);
+export const FOLDER_PAGE_TITLE = 'Open a tournament - Bracket Creator';
+
+const PASSWORD_CODES =new Set(['password_required', 'wrong_password']);
 const FOLDER_CODES = new Set(['folder_missing', 'folder_exists', 'folder_check_failed', 'folder_path_not_full']);
 
 const BROWSE_HINT = 'Browse opens this computer’s own folder window. You can also paste the full path.';
@@ -126,6 +128,12 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     const [password, setPassword] = useState('');
     const mounted = useRef(true);
     useEffect(() => () => { mounted.current = false; }, []);
+    // The tab says what the page is for, not the tournament open behind it.
+    useEffect(() => {
+        const before = document.title;
+        document.title = FOLDER_PAGE_TITLE;
+        return () => { document.title = before; };
+    }, []);
     const [pendingFocus, setPendingFocus] = useState(null);
     const recentRadioRefs = useRef(new Map());
     const groupLegendRef = useRef(null);
@@ -134,6 +142,13 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         setPendingFocus(null);
         if (pendingFocus.kind === 'radio') {
             const el = recentRadioRefs.current.get(pendingFocus.path);
+            if (el && !el.disabled) {
+                el.focus();
+                return;
+            }
+        }
+        if (pendingFocus.kind === 'id') {
+            const el = document.getElementById(pendingFocus.id);
             if (el && !el.disabled) {
                 el.focus();
                 return;
@@ -165,14 +180,14 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
 
     if (loadError && !st) {
         return (
-            <div className="folder-page">
+            <main className="folder-page">
                 <Brand />
                 <h1 className="folder-page__title">Open a tournament</h1>
                 <div className="alert alert--error" role="alert">{loadError}</div>
                 <div className="folder-page__actions">
                     <button type="button" className="btn btn--primary btn--lg btn--full" onClick={() => load({ first: true })}>Try again</button>
                 </div>
-            </div>
+            </main>
         );
     }
     if (!st) {
@@ -268,15 +283,22 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             setOpening(false);
             const code = e && e.code;
             const text = (e && e.message) || 'The folder could not be opened.';
+            // Opening disabled the focused button, so focus fell to the page:
+            // it goes to the control the refusal is about, once re-enabled.
             if (PASSWORD_CODES.has(code)) {
                 setAskPassword(true);
                 setError({ at: 'password', text });
+                setPendingFocus({ kind: 'id', id: 'launch-password' });
             } else if (FOLDER_CODES.has(code)) {
                 setError({ at: key, text, folder: e.folder || t.path });
                 // A recent folder may have gone since the page drew it.
                 if (choice.kind === 'recent') load();
+                setPendingFocus(choice.kind === 'recent'
+                    ? { kind: 'radio', path: choice.path }
+                    : { kind: 'id', id: choice.kind === 'other' ? 'launch-other-path' : 'launch-new-name' });
             } else {
                 setError({ at: 'page', text });
+                setPendingFocus({ kind: 'id', id: 'launch-open-button' });
             }
         }
     };
@@ -292,7 +314,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                         <span className="folder-choice__path">{entry.path}</span>
                         <span className="folder-choice__missing">Not found. The folder was moved, renamed or is on a drive that is not plugged in. Removing it from the list deletes nothing.</span>
                     </span>
-                    <button type="button" className="btn btn--ghost folder-choice__remove" onClick={() => forget(entry.path)}>Remove from list</button>
+                    <button type="button" className="btn btn--ghost folder-choice__remove" aria-label={`Remove from list, ${entry.name}`} onClick={() => forget(entry.path)}>Remove from list</button>
                 </div>
             );
         }
@@ -413,7 +435,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     );
 
     return (
-        <div className="folder-page" data-testid="launch-folder-page">
+        <main className="folder-page" data-testid="launch-folder-page">
             <Brand />
             <form noValidate onSubmit={submit}>
                 <h1 className="folder-page__title">Open a tournament</h1>
@@ -459,7 +481,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                 )}
                 {errorAt('page') && <div className="alert alert--error" role="alert">{errorAt('page').text}</div>}
                 <div className="folder-page__actions">
-                    <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={!ready}
+                    <button id="launch-open-button" type="submit" className="btn btn--primary btn--lg btn--full" disabled={!ready}
                         aria-busy={opening ? 'true' : undefined}>
                         {primaryLabel({ choice, recent, otherPath, opening, openFolder })}
                     </button>
@@ -472,7 +494,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             </form>
             <p className="folder-page__note">Only this computer can see this page. Courts, screens and phones connect once a tournament is open.</p>
             {st.stopOffered && <StopLaunchButton api={api} />}
-        </div>
+        </main>
     );
 }
 

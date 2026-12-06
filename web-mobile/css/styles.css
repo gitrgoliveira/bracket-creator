@@ -13722,7 +13722,24 @@ button.bc-side.swap-pick.swap-pick--worse {
 }
 .folder-where__path {
   font-family: var(--font-mono);
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
+}
+/* The box a refused check names looks refused too, not only its error line. */
+.path-pick .input[aria-invalid="true"],
+.folder-where--typed .input[aria-invalid="true"],
+.folder-choice__fields .input[aria-invalid="true"],
+.folder-page__password .input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+/* The way back from the create-tournament form of a launch's empty folder. */
+.create-away {
+  max-width: 600px;
+  margin: 16px auto 0;
+  text-align: center;
+}
+.create-away .btn {
+  margin-top: 8px;
 }
 .folder-page__password {
   margin-bottom: 20px;

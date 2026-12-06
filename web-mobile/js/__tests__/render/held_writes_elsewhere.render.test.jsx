@@ -86,13 +86,13 @@ describe('HeldWritesPanel: writes held for other tournaments', () => {
     expect(rows).toHaveLength(2);
     expect(rows[0].getAttribute('data-tournament')).toBe('unknown');
     expect(rows[0].textContent).toContain(HELD_BEFORE_UPDATE_LINE);
-    expect(within(rows[0]).getByTestId('held-write-elsewhere').textContent).toBe('c1 · Pool A match 3: Decision: waiting to be sent');
+    expect(within(rows[0]).getByTestId('held-write-elsewhere').textContent).toBe('Pool A match 3 in c1: Decision: waiting to be sent');
     expect(rows[1].getAttribute('data-tournament')).toBe(OTHER);
     expect(rows[1].textContent).toContain('Saved for Spring Taikai: sent when that tournament is open here again.');
     const otherRows = within(rows[1]).getAllByTestId('held-write-elsewhere');
     expect(otherRows).toHaveLength(2);
-    expect(otherRows[0].textContent).toBe('c1 · Final: Decision: waiting to be sent');
-    expect(otherRows[1].textContent).toBe('c1 · Semi-final: Court move: waiting to be sent');
+    expect(otherRows[0].textContent).toBe('Final in c1: Decision: waiting to be sent');
+    expect(otherRows[1].textContent).toBe('Semi-final in c1: Court move: waiting to be sent');
     // Only the writes saved before the update can be sent to the open tournament.
     expect(within(rows[0]).getByTestId('held-writes-send-before-update').textContent).toBe('Send to Autumn Cup');
     expect(within(rows[1]).queryByTestId('held-writes-send-before-update')).toBeNull();

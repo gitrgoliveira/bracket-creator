@@ -15,26 +15,29 @@ import { LAUNCH_POLL_MS } from './launch_api.jsx';
 
 const { useEffect, useRef } = React;
 
+const WAIT_UNTIL_OPEN = 'This page shows the tournament by itself once it is open.';
+
 // The words of each reason the page is shown for.
 export const NOT_OPEN_WORDS = {
     // No folder open yet, or auth-config did not answer.
     notOpen: {
         title: 'The tournament is not open yet',
         lead: 'The organiser opens it on the computer running Bracket Creator.',
+        wait: WAIT_UNTIL_OPEN,
     },
     // A folder is open but holds no tournament yet.
     notCreated: {
         title: 'The tournament is not open yet',
         lead: 'The organiser is setting it up on the computer running Bracket Creator.',
+        wait: WAIT_UNTIL_OPEN,
     },
     // The first read of the tournament failed.
     unread: {
         title: 'Waiting for the tournament',
         lead: 'The tournament could not be read just now.',
+        wait: 'This page tries again by itself.',
     },
 };
-
-const WAIT_LINE = 'This page shows the tournament by itself once it is open.';
 
 // An hourglass (lucide), drawn here so the page needs no other module.
 function Hourglass() {
@@ -75,7 +78,7 @@ export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POL
                 <div className="not-open__icon"><Hourglass /></div>
                 <h1 className="not-open__title">{words.title}</h1>
                 <p>{words.lead}</p>
-                <p className="not-open__wait" role="status">{WAIT_LINE}</p>
+                <p className="not-open__wait" role="status">{words.wait}</p>
             </div>
         </main>
     );

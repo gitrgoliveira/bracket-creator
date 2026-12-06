@@ -9,7 +9,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { LaunchFolderPage, primaryLabel, initialChoice, joinPath, folderName } from '../../launch_folder.jsx';
+import { LaunchFolderPage, FOLDER_PAGE_TITLE, primaryLabel, initialChoice, joinPath, folderName } from '../../launch_folder.jsx';
 import { LauncherError } from '../../launch_api.jsx';
 
 // The admin password is kept per tournament (tournament_scope.jsx): the page
@@ -53,6 +53,24 @@ const primary = () => screen.getByRole('button', { name: /^(Open|Back to|Make|Op
 afterEach(() => {
     cleanup();
     window.localStorage.clear();
+});
+
+describe('the page itself', () => {
+    it('is the main landmark of the document and titles the tab for what it is', async () => {
+        document.title = 'Audit Cup';
+        await mount({ folderOpen: false, holdsTournament: false, recent: RECENT, browseAvailable: true, lockedModeIgnored: false });
+        expect(screen.getByRole('main')).toBe(screen.getByTestId('launch-folder-page'));
+        expect(document.title).toBe(FOLDER_PAGE_TITLE);
+        cleanup();
+        expect(document.title).toBe('Audit Cup');
+    });
+
+    it('names each Remove from list button for its folder', async () => {
+        const second = { ...RECENT[2], path: '/Volumes/USB/Winter Cup', name: 'Winter Cup' };
+        await mount({ folderOpen: false, holdsTournament: false, recent: [RECENT[0], RECENT[2], second], browseAvailable: true, lockedModeIgnored: false });
+        expect(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Remove from list, Winter Cup' })).toBeInTheDocument();
+    });
 });
 
 describe('the pure helpers', () => {
@@ -100,7 +118,7 @@ describe('returning', () => {
             { forget: vi.fn(async () => ({ recent: RECENT.slice(0, 2) })) });
         expect(screen.getByRole('radio', { name: 'Autumn Cup, not found' })).toBeDisabled();
         expect(screen.getByText(/Removing it from the list deletes nothing/)).toBeInTheDocument();
-        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' }));
         await settle();
         expect(api.forget).toHaveBeenCalledWith('/Volumes/USB/Autumn Cup');
         expect(screen.queryByText('Autumn Cup')).toBeNull();
@@ -165,6 +183,19 @@ describe('another folder', () => {
         expect(primary()).toBeEnabled();
     });
 
+    it('puts focus back in the path box when the check refuses the folder', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('No folder here.', { code: 'folder_missing', status: 422, folder: '/nowhere' });
+        });
+        await mount(STATE, { open });
+        fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
+        fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: '/nowhere' } });
+        screen.getByLabelText('Folder path').focus();
+        fireEvent.click(primary());
+        await settle();
+        expect(document.activeElement).toBe(screen.getByLabelText('Folder path'));
+    });
+
     it('says a folder that already holds something is refused, with its path', async () => {
         const open = vi.fn(async () => {
             throw new LauncherError('There is already a folder with things in it here.', { code: 'folder_exists', status: 409, folder: '/Users/me/Documents' });
@@ -224,6 +255,26 @@ describe('switching while a tournament is open', () => {
         expect(open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'guess' });
         expect(screen.getByRole('alert')).toHaveTextContent('That is not the admin password');
         expect(onOpened).not.toHaveBeenCalled();
+    });
+
+    it('puts focus in the password box when the password is refused', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('That is not the admin password of the tournament that is open.', { code: 'wrong_password', status: 401 });
+        });
+        await mount(OPEN, { open });
+        fireEvent.change(screen.getByLabelText('Admin password of the tournament open now'), { target: { value: 'guess' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(document.activeElement).toBe(screen.getByLabelText('Admin password of the tournament open now'));
+    });
+
+    it('puts focus on the Open button when the page itself refuses', async () => {
+        const open = vi.fn(async () => { throw new LauncherError('Something went wrong.', { code: 'internal', status: 500 }); });
+        await mount({ folderOpen: false, holdsTournament: false, recent: RECENT.slice(0, 1), browseAvailable: true, lockedModeIgnored: false }, { open });
+        primary().focus();
+        fireEvent.click(primary());
+        await settle();
+        expect(document.activeElement).toBe(primary());
     });
 
     it('drops the wrong-password message when the folder that is open is picked instead', async () => {
@@ -381,7 +432,7 @@ describe('remove from list focus', () => {
         const list = [RECENT[0], MISSING_ONE, THIRD];
         await mount({ folderOpen: false, holdsTournament: false, recent: list, browseAvailable: true, lockedModeIgnored: false },
             { forget: vi.fn(async () => ({ recent: [RECENT[0], THIRD] })) });
-        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' }));
         await settle();
         expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Third Cup/ }));
     });
@@ -389,7 +440,7 @@ describe('remove from list focus', () => {
     it('moves focus to the previous remaining radio when the last missing row is removed', async () => {
         await mount({ folderOpen: false, holdsTournament: false, recent: RECENT, browseAvailable: true, lockedModeIgnored: false },
             { forget: vi.fn(async () => ({ recent: RECENT.slice(0, 2) })) });
-        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' }));
         await settle();
         expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Club shiai/ }));
     });
@@ -397,7 +448,7 @@ describe('remove from list focus', () => {
     it('moves focus to the group legend when no recent radio remains (remaining missing row or empty list)', async () => {
         await mount({ folderOpen: false, holdsTournament: false, recent: [MISSING_ONE, MISSING_TWO], browseAvailable: true, lockedModeIgnored: false },
             { forget: vi.fn(async () => ({ recent: [MISSING_TWO] })) });
-        fireEvent.click(screen.getAllByRole('button', { name: 'Remove from list' })[0]);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' }));
         await settle();
         const recentLegend = screen.getByText('Recent tournaments');
         expect(recentLegend).toHaveAttribute('tabindex', '-1');
@@ -406,7 +457,7 @@ describe('remove from list focus', () => {
         cleanup();
         await mount({ folderOpen: false, holdsTournament: false, recent: [MISSING_ONE], browseAvailable: true, lockedModeIgnored: false },
             { forget: vi.fn(async () => ({ recent: [] })) });
-        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list, Autumn Cup' }));
         await settle();
         const startLegend = screen.getByText('Where to start');
         expect(startLegend).toHaveAttribute('tabindex', '-1');

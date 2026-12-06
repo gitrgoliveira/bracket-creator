@@ -46,8 +46,39 @@ jobs:
           path: scripts/e2e/output/
           if-no-files-found: ignore
 
+  # Release guard for the Homebrew tap (bc-slim): check HOMEBREW_TAP_TOKEN and
+  # `make frontend/build` before GoReleaser publishes, stopping a stale release.
+  homebrew-formula-guard:
+    name: Check the Homebrew formula
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check tap token and formula
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-*)
+              echo "Prerelease tag ${TAG}; skipping the Homebrew formula check."
+              exit 0
+              ;;
+          esac
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or bump Formula/bracket-creator.rb manually (url + sha256)."
+            exit 1
+          fi
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
+          FORMULA=Formula/bracket-creator.rb
+          if ! grep -Fq "frontend/build" "tap/${FORMULA}"; then
+            echo "::error::${FORMULA} does not build the front end with 'make frontend/build' (it still compiles each .jsx file itself), so a build of ${TAG} would have no bundles and show a blank page. Change its install step to run 'make frontend/build ESBUILD=<esbuild formula binary>', then rerun this job."
+            exit 1
+          fi
+
   goreleaser:
-    needs: boot-every-surface
+    needs: [boot-every-surface, homebrew-formula-guard]
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -142,17 +173,18 @@ jobs:
     runs-on: ubuntu-latest
     needs: goreleaser
     steps:
-      # The tap formula (gitrgoliveira/homebrew-tap) builds from source, so a
-      # release only needs its `url` + top-level `sha256` repointed at the new
-      # tag. GoReleaser's `brews` section is NOT used on purpose: it would
-      # replace the hand-maintained from-source formula (sandbox-safe Preact
-      # resource staging, the frontend/build target, embedded-asset test block) with
-      # a generated binary formula. The resource sha256 pins further down the
-      # file only change when the vendor URLs in the Makefile change; this job
-      # never touches them. It does check that the formula builds the front
-      # end with `make frontend/build`: a formula that still compiles each
-      # file itself would embed a page that asks for bundles it never built,
-      # so the job stops before bumping it.
+      # The tap formula (gitrgoliveira/homebrew-tap) builds from source, so this
+      # job only repoints its `url` + top-level `sha256` at the new tag.
+      # GoReleaser's `brews` section is NOT used on purpose: it would replace
+      # the hand-maintained from-source formula (sandbox-safe Preact resource
+      # staging, the frontend/build target, embedded-asset test block) with a
+      # generated binary formula. The resource sha256 pins further down the file
+      # only change when the vendor URLs in the Makefile change; this job never
+      # touches them. The checks that HOMEBREW_TAP_TOKEN is set and that the
+      # formula builds the front end with `make frontend/build` run in the
+      # `homebrew-formula-guard` job BEFORE GoReleaser publishes, so a stale
+      # formula or a missing token stops the release before anything is
+      # published.
       - name: Push url/sha256 bump to gitrgoliveira/homebrew-tap
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -165,19 +197,11 @@ jobs:
               exit 0
               ;;
           esac
-          if [ -z "${TAP_TOKEN}" ]; then
-            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or bump Formula/bracket-creator.rb manually (url + sha256)."
-            exit 1
-          fi
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz" -o src.tar.gz
           SHA="$(sha256sum src.tar.gz | cut -d' ' -f1)"
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
           cd tap
           FORMULA=Formula/bracket-creator.rb
-          if ! grep -Fq "frontend/build" "$FORMULA"; then
-            echo "::error::${FORMULA} does not build the front end with 'make frontend/build' (it still compiles each .jsx file itself), so a build of ${TAG} would have no bundles and show a blank page. Change its install step to run 'make frontend/build ESBUILD=<esbuild formula binary>', then rerun this job."
-            exit 1
-          fi
           # Anchor both edits to their exact lines and verify each landed
           # before pushing, so a formula-format drift aborts the job instead
           # of shipping a half-edited formula.

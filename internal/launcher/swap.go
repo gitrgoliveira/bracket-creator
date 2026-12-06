@@ -61,7 +61,11 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 	inst, err := s.cfg.Open(path)
 	if err != nil {
 		slog.Warn("launch: a folder failed its checks", "folder", path, "err", err)
-		takeBackWhatTheOpenMade(path, create, madeRoot)
+		if !errors.Is(err, ErrFolderInUse) {
+			// Another server holding the folder owns the lock and everything
+			// in it, so leave the folder as it is.
+			takeBackWhatTheOpenMade(path, create, madeRoot)
+		}
 		return openResult{}, &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: err.Error(), folder: path}
 	}
 	s.stateMu.Lock()
@@ -98,7 +102,8 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 // the request made nothing, the folder was there and empty (prepareFolder
 // refuses any other), so only what the open wrote into it goes, and the
 // folder stays the organiser's. An existing tournament folder (create unset)
-// is never touched.
+// is never touched, and this function is not called when another server holds
+// the folder.
 func takeBackWhatTheOpenMade(path string, create bool, madeRoot string) {
 	if madeRoot != "" {
 		if err := os.RemoveAll(madeRoot); err != nil {

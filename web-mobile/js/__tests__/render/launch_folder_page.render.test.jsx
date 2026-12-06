@@ -226,6 +226,17 @@ describe('switching while a tournament is open', () => {
         expect(onOpened).not.toHaveBeenCalled();
     });
 
+    it('needs no password to go back to the folder that is open', async () => {
+        const { api } = await mount(OPEN);
+        fireEvent.click(screen.getByRole('radio', { name: /Spring Taikai/ }));
+        expect(screen.queryByLabelText('Admin password of the tournament open now')).toBeNull();
+        expect(primary()).toHaveTextContent(/^Back to/);
+        expect(primary()).toBeEnabled();
+        fireEvent.click(primary());
+        await settle();
+        expect(api.open).toHaveBeenCalledWith(RECENT[0].path, { create: false, password: '' });
+    });
+
     it('needs no password while the open folder holds no tournament', async () => {
         const { api } = await mount({ ...OPEN, holdsTournament: false });
         expect(screen.queryByLabelText('Admin password of the tournament open now')).toBeNull();

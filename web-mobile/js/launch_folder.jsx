@@ -165,7 +165,6 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     const recent = Array.isArray(st.recent) ? st.recent : [];
     const openFolder = st.folderOpen ? (st.folder || '') : '';
     const switching = !!st.folderOpen && !!st.holdsTournament;
-    const showPassword = switching && (askPassword || !storedAdminPassword());
     const key = choiceKey(choice);
     const errorAt = (k) => (error && error.at === k ? error : null);
 
@@ -211,6 +210,11 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         return { path: joinPath(newParent, newName.trim()), create: true };
     };
 
+    // The server answers the folder already open without asking a password.
+    const t0 = target();
+    const leaving = switching && !(t0 && t0.path === openFolder);
+    const showPassword = leaving && (askPassword || !storedAdminPassword());
+
     const ready = !!choice && !opening && !browsing
         && !(choice.kind === 'other' && !otherPath.trim())
         && !(choice.kind === 'new' && (!newName.trim() || !newParent))
@@ -223,7 +227,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         setOpening(true);
         setError(null);
         try {
-            const sent = switching ? (password || storedAdminPassword()) : '';
+            const sent = leaving ? (password || storedAdminPassword()) : '';
             await api.open(t.path, { create: t.create, password: sent });
             if (!mounted.current) return;
             onOpened();

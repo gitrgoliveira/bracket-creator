@@ -6,23 +6,17 @@ import (
 	"os"
 	"sync"
 
+	"github.com/gitrgoliveira/bracket-creator/internal/launcher"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
-// folderInUseMessage is what a server is told when another server, in this
-// process or another one on this computer, already holds the folder's lock.
-const folderInUseMessage = "This folder is already open in another Bracket Creator on this computer"
+// folderInUseMessage is the launcher's sentence when another server holds the
+// folder's lock.
+const folderInUseMessage = launcher.FolderInUseMessage
 
-// folderInUseError is errFolderInUse's type: the sentence is shown to the
-// person who started the server, so it starts with a capital letter, which a
-// plain errors.New string may not.
-type folderInUseError struct{}
-
-func (folderInUseError) Error() string { return folderInUseMessage }
-
-// errFolderInUse is the error lockFolder wraps when another server holds the
-// folder: errors.Is tells it from a folder that could not be opened at all.
-var errFolderInUse error = folderInUseError{}
+// errFolderInUse is the launcher's sentinel error when another server holds
+// the folder.
+var errFolderInUse = launcher.ErrFolderInUse
 
 // folderLock is the lock a server holds on its data folder while the folder
 // is open: state.ServerLockName in the folder, locked by the system

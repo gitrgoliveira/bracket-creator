@@ -37,6 +37,23 @@ type Instance interface {
 // folder checks' explanation), so it must read as a plain sentence.
 type OpenFunc func(folder string) (Instance, error)
 
+// FolderInUseMessage is what a server is told when another server, in this
+// process or another one on this computer, already holds the folder's lock.
+const FolderInUseMessage = "This folder is already open in another Bracket Creator on this computer"
+
+// folderInUseError is ErrFolderInUse's type: the sentence is shown to the
+// person who started the server, so it starts with a capital letter, which a
+// plain errors.New string may not.
+type folderInUseError struct{}
+
+func (folderInUseError) Error() string { return FolderInUseMessage }
+
+// ErrFolderInUse is the error a failed open wraps when another server holds the
+// folder: errors.Is tells it from a folder that could not be opened at all, and
+// the launcher then leaves the folder as it is, since what is in it belongs to
+// that server.
+var ErrFolderInUse error = folderInUseError{}
+
 // Config is what a launch hands the launcher.
 type Config struct {
 	// Open opens a tournament folder. Required.

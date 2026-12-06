@@ -551,6 +551,33 @@ func TestAnEmptyFolderIsLeftEmptyByAFailedOpenSoARetryIsNotRefused(t *testing.T)
 	}
 }
 
+func TestAFolderAnotherServerHoldsIsLeftAsItIsByAFailedOpen(t *testing.T) {
+	f := newServerFixture(t, nil)
+	empty := filepath.Join(t.TempDir(), "Made in the file manager")
+	if err := os.MkdirAll(empty, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.opener.failWith = fmt.Errorf("%w: %s", ErrFolderInUse, empty)
+	f.opener.leaves = ".server.lock"
+	expectRefusal(t, f.openPath(t, empty, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if _, err := os.Stat(filepath.Join(empty, ".server.lock")); err != nil {
+		t.Fatalf("the failed open removed the other server's lock: %v", err)
+	}
+	if info, err := os.Stat(empty); err != nil || !info.IsDir() {
+		t.Fatalf("the failed open removed the folder: %v", err)
+	}
+
+	made := filepath.Join(t.TempDir(), "New one")
+	f.opener.failWith = fmt.Errorf("%w: %s", ErrFolderInUse, made)
+	expectRefusal(t, f.openPath(t, made, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if info, err := os.Stat(made); err != nil || !info.IsDir() {
+		t.Fatalf("the failed open removed the folder another server holds: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(made, ".server.lock")); err != nil {
+		t.Fatalf("the failed open removed the other server's lock in the new folder: %v", err)
+	}
+}
+
 func TestSwitchingAwayFromATournamentAsksItsPassword(t *testing.T) {
 	f := newServerFixture(t, nil)
 	f.opener.holds = true

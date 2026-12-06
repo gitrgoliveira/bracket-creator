@@ -15,8 +15,8 @@ The viewer brings together everything you need to follow the day in one place:
 - The elimination bracket filling in as matches are completed.
 
 <figure class="bc-fig" markdown="span">
-  ![Public viewer on a phone: tournament header, a watchlist, the full schedule, and a card per competition tagged with its status.](../../screenshots/viewer-home.png){ .bc-phone }
-  <figcaption>The public home: the watchlist, the full schedule, and one card per competition.</figcaption>
+  ![Public viewer on a phone: tournament header, a watchlist, the Now board with a row per shiai-jo, the next three matches on each shiai-jo, links to the full schedule and the results, and a card per competition tagged with its status.](../../screenshots/viewer-home.png){ .bc-phone }
+  <figcaption>The public home: the watchlist, what is on each shiai-jo now and next, and one card per competition.</figcaption>
 </figure>
 
 Tap a competition to see its schedule, standings, and bracket. Aka (red) and Shiro (white) sides are colour-coded throughout.

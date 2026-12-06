@@ -371,7 +371,7 @@ A league has no knockout, so its table is its result. One rule, the same for tea
 
 Once the tie-breaker is run, it joins the shiai-jo's queue like any other match. On the court console it waits as Up next with a **DH** mark and a line saying which place it settles. The court operator starts it and scores it there.
 
-![The court console of Shiaijo A with the tie-breaker as Up next: a DH mark, Mumeishi against Kenshinkan A, the line "Tie-breaker for 1st place. They finished level, so this bout separates them.", and Start match and Call to court buttons, with the six finished encounters listed below.](../../screenshots/court-tiebreak-up-next.png)
+![The court console of Shiaijo A with the tie-breaker as Next: a DH mark, Mumeishi against Kenshinkan A, the line "Tie-breaker for 1st place. They finished level, so this bout separates them.", and Start match and Call to court buttons, with the six finished encounters listed below.](../../screenshots/court-tiebreak-up-next.png)
 
 The league finishes once every tie at a place that cannot be shared has a winner, or its lots are entered.
 

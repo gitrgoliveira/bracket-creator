@@ -867,9 +867,6 @@ export function useWatchlist(roster) {
   // are ADDED to it and written, so neither a later follow nor the reread
   // loses either side.
   const [readEarly] = useState(() => openTournamentId() === null);
-  useEffect(() => {
-    if (readEarly) afterTournamentKnown(() => persist((early) => mergeSharedWatchlist(loadWatchlist(), early)));
-  }, []);
   const persist = (next) => {
     // Capture the normalized value from inside the updater so the LS write
     // can happen outside (side effects must not live in state updaters).
@@ -889,6 +886,9 @@ export function useWatchlist(roster) {
       try { _local.setItem(LS_WATCHLIST, JSON.stringify(normalized)); } catch (_e) { /* ignore */ }
     }
   };
+  useEffect(() => {
+    if (readEarly) afterTournamentKnown(() => persist((early) => mergeSharedWatchlist(loadWatchlist(), early)));
+  }, [readEarly]);
   useEffect(() => {
     // Asked of the list as rendered, and only a changing answer reaches the
     // setter, so a list with nothing to drop never causes a render.

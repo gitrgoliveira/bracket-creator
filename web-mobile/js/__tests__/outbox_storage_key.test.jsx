@@ -11,6 +11,7 @@
 // tab drops every entry of its own that the stored list no longer holds, so it
 // stops sending what moved, where a removal would only make it drop the
 // entries it took up from other tabs).
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 // bc-dclk FR15: the outbox and every per-device record are kept per
 // tournament, and the page learns which one is open before they load

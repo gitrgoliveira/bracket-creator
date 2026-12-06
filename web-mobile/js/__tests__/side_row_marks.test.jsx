@@ -111,8 +111,8 @@ describe('sidePointsFor, individual', () => {
   });
   it('shows an engi side its flag count', () => {
     const m = indiv({ flagsA: 1, flagsB: 2, winner: SHIRO });
-    expect(sidePointsFor(m, 'shiro').text).toBe('2');
-    expect(sidePointsFor(m, 'aka').text).toBe('1');
+    expect(sidePointsFor(m, 'shiro')).toMatchObject({ text: '2', flags: true });
+    expect(sidePointsFor(m, 'aka')).toMatchObject({ text: '1', flags: true });
   });
 });
 

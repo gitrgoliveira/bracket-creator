@@ -126,35 +126,6 @@ export function shiaijoMatchNo(m) {
     return label ? `, ${label}` : "";
 }
 
-// shiaijoScoreCell: decide what the queue row's middle score column shows.
-// Exported so the team-vs-individual routing is unit-testable. A team
-// encounter's headline number is Individual Victories (IV); it must always
-// carry the IV label and never appear as a bare figure (which could be read
-// as wins or points). Engi (flag-count scoring) is the ONLY competition type
-// where the headline figure is a number at all; it also carries an explicit
-// label so it isn't mistaken for an ippon count. Every other individual bout
-// shows the self-explanatory ippon LETTERS, never digits.
-// Returns one of: {kind:"team",iv} | {kind:"engi",flags} | {kind:"ippon",ippon} | {kind:"vs"} | {kind:"none"}.
-export function shiaijoScoreCell(m) {
-    if (!m) return { kind: "none" };
-    if (m.status === "scheduled") return { kind: "vs" };
-    if (m.status !== "completed" && m.status !== "running") return { kind: "none" };
-    const flags = window.engiFlagScore ? window.engiFlagScore(m) : null;
-    if (flags) return { kind: "engi", flags };
-    const isTeam = isTeamMatch(m);
-    if (isTeam) {
-        const iv = window.teamIVPWScore ? window.teamIVPWScore(m) : (window.teamIVScore ? window.teamIVScore(m) : null);
-        return iv ? { kind: "team", iv } : { kind: "none" };
-    }
-    const ipponsA = m.ipponsA || [];
-    const ipponsB = m.ipponsB || [];
-    const s = window.formatIpponsScore
-        ? window.formatIpponsScore(ipponsB, ipponsA, m.score, m.decision, m.encho, m.decidedByHantei,
-            winnerSideLR(m))
-        : "";
-    return s ? { kind: "ippon", ippon: s } : { kind: "none" };
-}
-
 // A queued match row: plain info (the court reassign and reorder controls
 // work) but the row itself can't be opened in the scoring panel: you start a
 // match from the Next card or the row's Start match, not by clicking it. The console never shows a

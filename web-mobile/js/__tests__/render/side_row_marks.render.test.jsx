@@ -80,6 +80,12 @@ describe('a side cell carries its own score', () => {
     expect(cell.textContent.startsWith('Shiro: Shiro Person')).toBe(true);
   });
 
+  it('labels an engi flag count so it is not read as an ippon count', () => {
+    const m = { status: 'completed', flagsA: 1, flagsB: 2 };
+    const { container } = render(<SidePoints side="shiro" points={sidePointsFor(m, 'shiro')} />);
+    expect(container.textContent).toBe('Shiro flags: Flags 2');
+  });
+
   it('draws nothing for a scheduled match, and nothing without points', () => {
     const m = { status: 'scheduled', sideA: AKA, sideB: SHIRO };
     const { container } = render(<Row match={m} />);

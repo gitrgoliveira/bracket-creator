@@ -124,7 +124,9 @@ export function SideCell({ side, className = "", density = "", fill = true, poin
 //   { kind: "letters", text, mark }  an individual match: the side's waza
 //                                    letters ("M", "KM"), the maru of a
 //                                    decision's winner ("○○"), an engi side's
-//                                    flag count; text "" means no points
+//                                    flag count (flags: true, labelled by
+//                                    SidePoints so it is not read as an ippon
+//                                    count); text "" means no points
 // `mark` is the side's RESULT mark (Kiken, Fus., Ht) from sideMarks placed by
 // the winner, "" for none; a tied individual match marks BOTH sides "X". `side` is "shiro" (sideB) or "aka" (sideA).
 // `isTeam` is the caller's own team signal where it has a better one than the
@@ -147,7 +149,7 @@ export function sidePointsFor(match, side, isTeam) {
   }
   const shiro = side === "shiro";
   if (match.flagsA != null || match.flagsB != null) {
-    return { kind: "letters", text: String((shiro ? match.flagsB : match.flagsA) || 0), mark };
+    return { kind: "letters", text: String((shiro ? match.flagsB : match.flagsA) || 0), flags: true, mark };
   }
   let text = realIppons(shiro ? match.ipponsB : match.ipponsA).join("");
   // A decision awards its winner the match's points as maru; a result recorded
@@ -195,8 +197,8 @@ export function SidePointsChips({ match, isTeam, className = "", pointsFor = sid
 }
 
 // SidePoints: the marks of sidePointsFor, in the cell's own ink. Team: "IV n PW n",
-// the labels kept on every side. Individual: the letters, then the mark;
-// no points is a muted dash the screen reader hears as "no points". The
+// the labels kept on every side; engi: "Flags n", labelled for the same reason.
+// Individual: the letters, then the mark; no points is a muted dash the screen reader hears as "no points". The
 // screen-reader word names the figure ("Shiro score: ", "Shiro points: ") ahead
 // of it, beside the cell's own SideLabel.
 export function SidePoints({ side, points }) {
@@ -218,6 +220,15 @@ export function SidePoints({ side, points }) {
       <span className="side-pts side-pts--none" data-testid={`side-pts-${side}`}>
         <span className="sr-only">{word}: no points</span>
         <span aria-hidden="true">–</span>
+        {mark}
+      </span>
+    );
+  }
+  if (points.flags) {
+    return (
+      <span className="side-pts" data-testid={`side-pts-${side}`}>
+        <span className="sr-only">{word} flags: </span>
+        <span><span className="side-pts__k" aria-hidden="true">Flags</span> {points.text}</span>
         {mark}
       </span>
     );

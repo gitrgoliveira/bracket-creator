@@ -1,66 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { makeReactive } from './helpers/reactive_react.js';
 import { parsePath, pathFromState } from '../app.jsx';
-import { sortShiaijoMatches, partitionShiaijoMatches, shiaijoScoreCell, isTeamMatch, groupQueueMatches } from '../admin_shiaijo_queue.jsx';
+import { sortShiaijoMatches, partitionShiaijoMatches, isTeamMatch, groupQueueMatches } from '../admin_shiaijo_queue.jsx';
 import { shiaijoStandingsKind } from '../admin_shiaijo_context.jsx';
 import { propagateBracketWinnerLocal, applyBronzeLoserLocal, withOwnBracketAdvances } from '../admin_shiaijo_feed.jsx';
 import { makeReconnectRefetcher } from '../refetch_gate.jsx';
 import { swissRoundLabel } from '../pool_ids.jsx';
-
-// A team encounter's score must never be shown as a bare number; it always
-// carries an IV (Individual Victories) label, since a raw figure could read as
-// wins or points. Engi (flag-count scoring) is the ONLY competition type where
-// the headline figure is a number at all, and it too carries an explicit
-// label. Every other individual bout shows the self-explanatory ippon LETTERS.
-describe('shiaijoScoreCell; team and engi numbers are never context-free', () => {
-  const orig = {};
-  beforeEach(() => {
-    orig.iv = window.teamIVScore; orig.ivpw = window.teamIVPWScore; orig.fmt = window.formatIpponsScore; orig.engi = window.engiFlagScore;
-    // teamIVPWScore is the PRIMARY path shiaijoScoreCell takes (it only falls
-    // back to teamIVScore when the former is absent), and bracket.js publishes
-    // both on every page, so production always uses it. Stubbing only the
-    // fallback made these cases pass just because bracket.jsx was not in this
-    // file's module graph — an accident that ended the moment anything in the
-    // graph imported it.
-    window.teamIVPWScore = (m) => (m.subResults && m.subResults.length ? '2–1' : null);
-    window.teamIVScore = (m) => (m.subResults && m.subResults.length ? '2–1' : null);
-    window.formatIpponsScore = () => 'M–K';
-    window.engiFlagScore = (m) => (m.flagsA != null || m.flagsB != null ? `${m.flagsB || 0}–${m.flagsA || 0}` : null);
-  });
-  afterEach(() => {
-    window.teamIVScore = orig.iv; window.teamIVPWScore = orig.ivpw; window.formatIpponsScore = orig.fmt; window.engiFlagScore = orig.engi;
-  });
-
-  it('routes a completed team match to a labeled IV cell', () => {
-    expect(shiaijoScoreCell({ status: 'completed', compKind: 'team', teamSize: 5, subResults: [{}] }))
-      .toEqual({ kind: 'team', iv: '2–1' });
-  });
-
-  it('shows nothing (not a bare number) for a running team match with no decided bouts', () => {
-    expect(shiaijoScoreCell({ status: 'running', teamSize: 5, subResults: [] }))
-      .toEqual({ kind: 'none' });
-  });
-
-  it('routes an individual match to the self-explanatory ippon score', () => {
-    expect(shiaijoScoreCell({ status: 'completed', teamSize: 0 }))
-      .toEqual({ kind: 'ippon', ippon: 'M–K' });
-  });
-
-  it('routes a completed engi match to a labeled flags cell, not a bare number', () => {
-    expect(shiaijoScoreCell({ status: 'completed', teamSize: 0, flagsA: 2, flagsB: 3 }))
-      .toEqual({ kind: 'engi', flags: '3–2' });
-  });
-
-  it('engi flags take priority over the ippon fallback when both are present', () => {
-    expect(shiaijoScoreCell({ status: 'completed', teamSize: 0, flagsA: 1, flagsB: 0 }))
-      .toEqual({ kind: 'engi', flags: '0–1' });
-  });
-
-  it('shows "vs" for a scheduled match regardless of team size', () => {
-    expect(shiaijoScoreCell({ status: 'scheduled', teamSize: 5 })).toEqual({ kind: 'vs' });
-    expect(shiaijoScoreCell({ status: 'scheduled', teamSize: 0 })).toEqual({ kind: 'vs' });
-  });
-});
 
 // Standings ordering is decided by FORMAT, not surface (mp-ahu6): a league's
 // court-side standings must render through the rank-ordered viewer, exactly

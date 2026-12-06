@@ -198,11 +198,13 @@ export function SidePointsChips({ match, isTeam, className = "", pointsFor = sid
   );
 }
 
-// SidePoints: the marks of sidePointsFor, in the cell's own ink. Team: "IV n PW n",
-// the labels kept on every side; engi: "Flags n", labelled for the same reason.
-// Individual: the letters, then the mark; no points is a muted dash the screen reader hears as "no points". The
-// screen-reader word names the figure ("Shiro score: ", "Shiro points: ") ahead
-// of it, beside the cell's own SideLabel.
+// SidePoints: the marks of sidePointsFor, in the cell's own ink. Team: visible
+// "IV n PW n" (labels kept on every side, hidden from assistive technology),
+// spoken as "<side> score: individual victories n, points won n"; engi:
+// "Flags n", labelled for the same reason. Individual: the letters, then the
+// mark; no points is a muted dash the screen reader hears as "no points". The
+// screen-reader word names the figure ("Shiro score: ...", "Shiro points: ")
+// ahead of it, beside the cell's own SideLabel.
 export function SidePoints({ side, points }) {
   if (!points) return null;
   const word = sideWord(side);
@@ -210,9 +212,11 @@ export function SidePoints({ side, points }) {
   if (points.kind === "team") {
     return (
       <span className="side-pts" data-testid={`side-pts-${side}`}>
-        <span className="sr-only">{word} score: </span>
-        <span><span className="side-pts__k">IV</span> {points.iv}</span>
-        <span><span className="side-pts__k">PW</span> {points.pw}</span>
+        <span className="sr-only">{word} score: individual victories {points.iv}, points won {points.pw}</span>
+        <span className="side-pts__vis" aria-hidden="true">
+          <span><span className="side-pts__k">IV</span> {points.iv}</span>
+          <span><span className="side-pts__k">PW</span> {points.pw}</span>
+        </span>
         {mark}
       </span>
     );

@@ -53,8 +53,8 @@ describe('the public schedule row puts each side\'s score in its own cell', () =
       teamResult: { shiroIV: 2, akaIV: 1, shiroPW: 3, akaPW: 1 },
     };
     const { container } = render(<TWMatch m={m} />);
-    expect(cell(container, 'shiro').querySelector('.side-pts').textContent).toBe('Shiro score: IV 2PW 3');
-    expect(cell(container, 'aka').querySelector('.side-pts').textContent).toBe('Aka score: IV 1PW 1');
+    expect(cell(container, 'shiro').querySelector('.side-pts').textContent).toBe('Shiro score: individual victories 2, points won 3IV 2PW 3');
+    expect(cell(container, 'aka').querySelector('.side-pts').textContent).toBe('Aka score: individual victories 1, points won 1IV 1PW 1');
   });
 
   it('shows a team match just started as IV 0 PW 0 on each side, not "no points"', () => {
@@ -91,7 +91,7 @@ describe('the public schedule row puts each side\'s score in its own cell', () =
     };
     const { container } = render(<TWMatch m={m} />);
     const aka = cell(container, 'aka');
-    expect(aka.querySelector('.side-pts').textContent).toBe('Aka score: IV 0PW 0Kiken');
+    expect(aka.querySelector('.side-pts').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0Kiken');
     expect(aka.querySelector('.msb-name__text').textContent).not.toContain('Kiken');
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
   });

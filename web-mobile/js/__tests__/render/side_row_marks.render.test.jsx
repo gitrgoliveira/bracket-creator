@@ -23,8 +23,8 @@ describe('a side cell carries its own score', () => {
       teamResult: { shiroIV: 1, akaIV: 0, shiroPW: 2, akaPW: 1 }, subResults: [{}],
     };
     render(<Row match={m} />);
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 1PW 2');
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 1');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 1, points won 2IV 1PW 2');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 1IV 0PW 1');
   });
 
   it('shows a team match just started as IV 0 PW 0 on each side', () => {
@@ -32,6 +32,19 @@ describe('a side cell carries its own score', () => {
     render(<Row match={m} />);
     expect(screen.getByTestId('side-pts-shiro').textContent).toContain('IV 0');
     expect(screen.getByTestId('side-pts-aka').textContent).toContain('PW 0');
+  });
+
+  it('reads a team side score aloud in full and hides the visible IV/PW figures from assistive technology', () => {
+    const m = {
+      status: 'completed', sideA: AKA, sideB: SHIRO, winner: SHIRO, decision: 'fought',
+      teamResult: { shiroIV: 2, akaIV: 1, shiroPW: 3, akaPW: 1 }, subResults: [{}],
+    };
+    render(<Row match={m} />);
+    const shiro = screen.getByTestId('side-pts-shiro');
+    expect(shiro.querySelector('.sr-only').textContent).toBe('Shiro score: individual victories 2, points won 3');
+    const vis = shiro.querySelector('[aria-hidden="true"]');
+    expect(vis).not.toBeNull();
+    expect(vis.textContent).toBe('IV 2PW 3');
   });
 
   it('shows an individual side its letters, and a muted dash that reads "no points" for none', () => {

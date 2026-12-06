@@ -52,15 +52,29 @@ function courtHarness(court = 'A') {
 }
 
 describe('the single-court display reads its own shiaijo', () => {
-    it('reads the court feed, never the whole tournament or the window', () => {
+    it('reads the court feed, never the whole tournament or the window', async () => {
         const kind = slimListKind({ mode: 'display', displayCourt: 'A', displayOverlay: false });
         expect(courtOfListKind(kind)).toBe('A');
         const api = { fetchCompetitions: vi.fn(), fetchCourtMatches: vi.fn(() => 'feed') };
         const readWindow = vi.fn();
-        expect(readListOfKind(kind, { api, readWindow })).toBe('feed');
+        await expect(readListOfKind(kind, { api, readWindow })).resolves.toBe('feed');
         expect(api.fetchCourtMatches).toHaveBeenCalledWith('A');
         expect(api.fetchCompetitions).not.toHaveBeenCalled();
         expect(readWindow).not.toHaveBeenCalled();
+    });
+
+    it('treats a 404 court feed as an answered empty feed', async () => {
+        const kind = slimListKind({ mode: 'display', displayCourt: 'C', displayOverlay: false });
+        const err = Object.assign(new Error('court_not_found'), { status: 404 });
+        const api = { fetchCompetitions: vi.fn(), fetchCourtMatches: vi.fn(() => Promise.reject(err)) };
+        await expect(readListOfKind(kind, { api, readWindow: vi.fn() })).resolves.toEqual([]);
+    });
+
+    it('still rejects when the court feed fails with 500', async () => {
+        const kind = slimListKind({ mode: 'display', displayCourt: 'C', displayOverlay: false });
+        const err = Object.assign(new Error('server error'), { status: 500 });
+        const api = { fetchCompetitions: vi.fn(), fetchCourtMatches: vi.fn(() => Promise.reject(err)) };
+        await expect(readListOfKind(kind, { api, readWindow: vi.fn() })).rejects.toBe(err);
     });
 
     it('keeps the whole tournament for the lobby and the overlay', () => {

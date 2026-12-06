@@ -61,8 +61,8 @@ describe('a Completed console row, scores by side', () => {
       compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'fought',
       teamResult: { shiroIV: 2, akaIV: 1, shiroPW: 3, akaPW: 1 }, subResults: [{}],
     }));
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 2PW 3');
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 1PW 1');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 2, points won 3IV 2PW 3');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 1, points won 1IV 1PW 1');
     expect(result(container).querySelectorAll('[data-testid^="side-pts-"]')).toHaveLength(2);
   });
 
@@ -71,7 +71,7 @@ describe('a Completed console row, scores by side', () => {
       compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka',
       teamResult: { shiroIV: 3, akaIV: 0, shiroPW: 6, akaPW: 0 }, subResults: [{}],
     }));
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
   });
 
@@ -132,13 +132,13 @@ describe('the editor pool match list, scores by side', () => {
   it('gives a team side its IV and PW, and a team match just started reads zero on each side', () => {
     const { container, unmount } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
       m={done({ winner: SHIRO, decision: 'fought', teamResult: { shiroIV: 2, akaIV: 1, shiroPW: 3, akaPW: 1 }, subResults: [{}] })} />);
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 2PW 3');
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 1PW 1');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 2, points won 3IV 2PW 3');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 1, points won 1IV 1PW 1');
     expect(chips(container).children[0].className).toContain('pts-split__s--team');
     unmount();
     render(<PoolNumberedMatchRow scoresBySide isTeam num={1} m={done({ status: 'running', winner: null })} />);
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 0PW 0');
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 0, points won 0IV 0PW 0');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
   });
 
   it('marks a decision on its winner and X on both sides of a tie', () => {
@@ -157,8 +157,8 @@ describe('the editor pool match list, scores by side', () => {
     const { container } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
       m={done({ compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka',
         teamResult: { shiroIV: 3, akaIV: 0, shiroPW: 6, akaPW: 0 }, subResults: [{}] })} />);
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 3PW 6');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 3, points won 6IV 3PW 6');
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
   });
 
@@ -166,16 +166,16 @@ describe('the editor pool match list, scores by side', () => {
     const { container, unmount } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
       m={done({ compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka',
         teamResult: { shiroIV: 3, akaIV: 0, shiroPW: 6, akaPW: 0 }, subResults: [] })} />);
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 3PW 6');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 3, points won 6IV 3PW 6');
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
     expect(container.querySelector('.pool-match-numbered-row__side--aka').textContent).toContain('Kiken');
     expect(chips(container).textContent).not.toContain('Kiken');
     unmount();
     const { container: noResult } = render(<PoolNumberedMatchRow scoresBySide isTeam num={1}
       m={done({ compKind: 'team', teamSize: 3, winner: SHIRO, decision: 'kiken', decisionBy: 'aka', subResults: [] })} />);
-    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
-    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 0PW 0');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 0, points won 0IV 0PW 0');
     expect((noResult.textContent.match(/Kiken/g) || []).length).toBe(1);
     expect(noResult.querySelector('.pool-match-numbered-row__side--aka').textContent).toContain('Kiken');
     expect(chips(noResult).textContent).not.toContain('Kiken');

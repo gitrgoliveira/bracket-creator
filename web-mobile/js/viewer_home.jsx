@@ -502,7 +502,7 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
                 <span className="viewer-nav-card__icon"><Icon name="medal" size={20} /></span>
                 <div className="viewer-nav-card__text">
                   <div className="viewer-nav-card__title">Results</div>
-                  <div className="viewer-nav-card__sub">All placings</div>
+                  <div className="viewer-nav-card__sub">Placings</div>
                 </div>
                 <span className="viewer__results-badge" aria-label={`${completedCount} completed`}>{completedCount}</span>
                 <span className="viewer-nav-card__chev"><Icon name="arrow-right" size={14} /></span>

@@ -124,8 +124,8 @@ describe('the public home board (P3.4)', () => {
 
     const a = slotRow(now, 'Shiaijo A');
     expect(a.className).toContain('tw-match--running');
-    expect(within(a).getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 1PW 2');
-    expect(within(a).getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 1');
+    expect(within(a).getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 1, points won 2IV 1PW 2');
+    expect(within(a).getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 1IV 0PW 1');
     // The running matches span two competitions, so each row names its own.
     expect(a.querySelector('.tw-match__comp').textContent).toBe('Teams');
 
@@ -155,8 +155,8 @@ describe('the public home board (P3.4)', () => {
     const started = { ...teams, poolMatches: teams.poolMatches.map((m) => (m.status === 'running' ? { ...m, teamResult: undefined } : m)) };
     home([started, men]);
     const a = slotRow(nowSection(), 'Shiaijo A');
-    expect(within(a).getByTestId('side-pts-shiro').textContent).toBe('Shiro score: IV 0PW 0');
-    expect(within(a).getByTestId('side-pts-aka').textContent).toBe('Aka score: IV 0PW 0');
+    expect(within(a).getByTestId('side-pts-shiro').textContent).toBe('Shiro score: individual victories 0, points won 0IV 0PW 0');
+    expect(within(a).getByTestId('side-pts-aka').textContent).toBe('Aka score: individual victories 0, points won 0IV 0PW 0');
   });
 
   it('each shiaijo\'s card lists Next, Get ready and Go to court in the court-wide order, skipping a barred match', () => {

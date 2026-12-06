@@ -77,12 +77,19 @@ export function isSlimListKind(kind) {
 }
 
 // readListOfKind sends the read of a list kind: the window (`readWindow`), a
-// shiaijo's court feed (api.fetchCourtMatches) or the whole tournament
-// (api.fetchCompetitions), and no other.
+// shiaijo's court feed (api.fetchCourtMatches, treating a 404 as an answered
+// empty feed) or the whole tournament (api.fetchCompetitions), and no other.
 export function readListOfKind(kind, { api, readWindow }) {
     if (kind === LIST_WINDOW) return readWindow();
     const court = courtOfListKind(kind);
-    if (court !== null) return api.fetchCourtMatches(court);
+    if (court !== null) {
+        // A shiaijo the tournament lacks has an empty feed, so the board shows
+        // its empty state instead of loading for ever.
+        return Promise.resolve(api.fetchCourtMatches(court)).catch((e) => {
+            if (e && e.status === 404) return [];
+            throw e;
+        });
+    }
     return api.fetchCompetitions();
 }
 

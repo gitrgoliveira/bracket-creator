@@ -2776,6 +2776,11 @@ a:hover {
   font-weight: 600;
   color: var(--ink-2);
 }
+/* Keeps the visible IV/PW spans as direct flex/grid children of .side-pts while
+   hiding both together from assistive technology (SidePoints, side_cell.jsx). */
+.side-pts__vis {
+  display: contents;
+}
 .side-pts--none {
   color: var(--ink-3);
   font-weight: 600;

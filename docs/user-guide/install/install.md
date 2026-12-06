@@ -74,7 +74,7 @@ Each release attaches `bracket-creator_<version>_darwin_universal.dmg` to the [r
 
 The app carries a signature made by the build, not by an Apple developer account, and is not notarised. macOS therefore asks you to allow it once in System Settings; [Download](download.md#macos-the-disk-image) shows how. After each upgrade it asks again for access to the Documents folder and for incoming connections.
 
-The disk image is the only macOS route with a menu-bar icon. A Homebrew install and the plain macOS archive are built without it, and stop with Ctrl+C in the terminal they were started from.
+The disk image is the only macOS route with a menu-bar icon. A Homebrew install and the plain macOS archive are built without it. Stop one with Ctrl+C in the terminal it was started from, or select **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac.
 
 ## Homebrew
 
@@ -86,7 +86,7 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 
-The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). Typed with no command, `bracket-creator` opens the folder page in the browser. A Homebrew install has no menu-bar icon, so stop it with Ctrl+C in its terminal.
+The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). Typed with no command, `bracket-creator` opens the folder page in the browser. A Homebrew install has no menu-bar icon, so stop it with Ctrl+C in its terminal, or with **Stop Bracket Creator** at the bottom of the folder page, in a browser on this Mac.
 
 ## Linux packages (deb, rpm, apk)
 

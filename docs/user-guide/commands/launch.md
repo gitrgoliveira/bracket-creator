@@ -6,7 +6,7 @@ Running `bracket-creator` with no command opens the tournament app the way a dou
 bracket-creator
 ```
 
-It takes no flags and no arguments: a word after it that is not a command is an error. `bracket-creator --help` still lists the commands.
+It takes no flags and no arguments: a word after it that is not a command is an error. `bracket-creator --help` lists the commands.
 
 ## What it does
 
@@ -29,7 +29,7 @@ The folder page opens only on the computer running Bracket Creator. It offers th
 
 Once a folder opens, the browser goes to the organiser page. **Open another tournament** on the organiser page brings the folder page back. Switching closes the open tournament on every court, screen and phone, which then follow the new one. While matches are running, the folder page warns how many before you confirm. It asks for the admin password only when this browser is not already signed in to the open tournament. The new folder is opened and checked before the old one closes, so a mistyped path never leaves you with nothing open.
 
-Each tournament has an id of its own, written to `tournament.md`. A device keeps the results it saved while offline with the tournament they belong to. If the computer opens a different tournament before they are sent, the device holds them, and sends them when their own tournament is open again. [Upgrading](../install/install.md#upgrading) covers results saved before a device knew the id.
+Each tournament has an id of its own, written to `tournament.md`. A device keeps the results it saved while offline with the tournament they belong to. If the computer opens a different tournament before they are sent, the device holds them, and sends them when their own tournament is open again. The count of held results in the top bar of the organiser page opens the list **Held on this device**, which names each tournament and offers **Discard** for a group you no longer want sent. [Upgrading](../install/install.md#upgrading) covers results saved before a device knew the id.
 
 A folder is served by one Bracket Creator at a time. While one has it open, a second copy, a `mobile-app` on the same folder, or the command-line `backup` and `restore` stop with "This folder is already open in another Bracket Creator on this computer". The lock ends when the app stops, even after a crash.
 
@@ -76,7 +76,7 @@ A copy that shows the icon has no Stop button: its **Quit Bracket Creator** does
 | `TRUSTED_PROXIES` | As for [mobile-app](mobile-app.md#environment-variables). |
 | `SSE_MAX_CLIENTS` | The most devices that can follow live updates at once, 5000 unless set. |
 
-`TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. If `LOCK_PASSWORD` or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
+`TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. If `LOCK_PASSWORD` is set to anything but `false`, or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
 
 ## Files it keeps
 

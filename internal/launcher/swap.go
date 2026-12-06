@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
 // newFolderPerm is the permission a new tournament folder is made with: the
@@ -151,10 +153,11 @@ func prepareFolder(path string, create bool) (madeRoot string, err error) {
 		madeRoot = topmostMissing(path)
 		if madeRoot == "" {
 			// The path is taken. An empty folder is fine (the operator made
-			// it in the file manager), but one with anything in it is last
-			// year's tournament or an unrelated folder, which a new
-			// tournament must not open or fill.
-			if entries, rerr := os.ReadDir(path); rerr == nil && len(entries) > 0 {
+			// it in the file manager, which may have put its own bookkeeping
+			// file in it), but one with anything else in it is last year's
+			// tournament or an unrelated folder, which a new tournament must
+			// not open or fill.
+			if entries, rerr := os.ReadDir(path); rerr == nil && holdsContent(entries) {
 				return "", &launcherError{status: http.StatusConflict, code: "folder_exists", sentence: "There is already a folder with things in it here. To open the tournament in it, choose Another folder. For a new tournament, give it a name that is not used yet.", folder: path}
 			}
 		}
@@ -173,6 +176,21 @@ func prepareFolder(path string, create bool) (madeRoot string, err error) {
 		return "", &launcherError{status: http.StatusUnprocessableEntity, code: "folder_check_failed", sentence: "This path is a file, not a folder. Choose the folder that holds the tournament.", folder: path}
 	}
 	return "", nil
+}
+
+// fileManagerFiles are the files Finder and Explorer put in a folder they
+// have shown, which do not make it a folder with things in it.
+var fileManagerFiles = []string{".DS_Store", "desktop.ini", "Thumbs.db"}
+
+// holdsContent reports whether entries hold anything beyond the file
+// manager's own bookkeeping files.
+func holdsContent(entries []os.DirEntry) bool {
+	for _, e := range entries {
+		if !slices.ContainsFunc(fileManagerFiles, func(name string) bool { return strings.EqualFold(name, e.Name()) }) {
+			return true
+		}
+	}
+	return false
 }
 
 // topmostMissing is the topmost folder on the way to path that does not exist

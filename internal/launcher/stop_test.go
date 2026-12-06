@@ -105,12 +105,14 @@ func TestStopIsAnsweredToThisComputerOnly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := localRequest(http.MethodPost, "/api/launcher/stop", map[string]any{"running": 99})
 			adjust(r)
-			expectRefusal(t, f.do(r), http.StatusForbidden, localOnlyCode)
+			m := expectRefusal(t, f.do(r), http.StatusForbidden, localOnlyCode)
+			assert.Equal(t, stopLocalOnlySentence, m["error"], "a stop is refused in the words of a stop")
 		})
 	}
 	remote := localRequest(http.MethodGet, "/api/launcher/state", nil)
 	remote.RemoteAddr = "192.168.1.20:40000"
-	expectRefusal(t, f.do(remote), http.StatusForbidden, localOnlyCode)
+	m := expectRefusal(t, f.do(remote), http.StatusForbidden, localOnlyCode)
+	assert.Equal(t, localOnlySentence, m["error"], "the folder page's other routes keep the folder sentence")
 	assert.Zero(t, f.quits.Load(), "nothing from another device stops the app")
 }
 

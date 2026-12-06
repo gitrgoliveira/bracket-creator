@@ -442,6 +442,34 @@ func TestOpenCreateRefusesAFolderThatHoldsSomething(t *testing.T) {
 	}
 }
 
+func TestOpenCreateAcceptsAFolderHoldingOnlyFileManagerFiles(t *testing.T) {
+	f := newServerFixture(t, nil)
+	viewed := filepath.Join(t.TempDir(), "Viewed")
+	if err := os.MkdirAll(viewed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".DS_Store", "desktop.ini", "Thumbs.db"} {
+		if err := os.WriteFile(filepath.Join(viewed, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if rec := f.openPath(t, viewed, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("a folder with only the file manager's files: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Anything else beside them still makes it a folder with things in it.
+	held := filepath.Join(t.TempDir(), "Held")
+	if err := os.MkdirAll(held, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".DS_Store", "notes.txt"} {
+		if err := os.WriteFile(filepath.Join(held, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	expectRefusal(t, f.openPath(t, held, true, ""), http.StatusConflict, "folder_exists")
+}
+
 func TestOpenTakesAPathAsTheOrganiserPastesIt(t *testing.T) {
 	f := newServerFixture(t, nil)
 	folder := filepath.Join(f.home, "Tournaments", "Autumn")

@@ -32,6 +32,9 @@ const passwordHeader = "X-Tournament-Password"
 const (
 	localOnlyCode     = "launcher_local_only"
 	localOnlySentence = "The tournament folder is chosen on the computer running Bracket Creator."
+	// stopLocalOnlySentence is the refusal of the stop route, which stops the
+	// app rather than choosing a folder.
+	stopLocalOnlySentence = "Bracket Creator is stopped on the computer running it."
 
 	badRequestCode = "launcher_bad_request"
 
@@ -90,8 +93,13 @@ func (s *Server) serveLauncher(w http.ResponseWriter, r *http.Request) {
 // DNS rebinding is refused), a page of another site (its Origin is not this
 // server), a preflight (never granted, so a page of another site never sends
 // the request it asked about), and a request without the launcher header.
+// The refusal's sentence is the stop route's own on that route.
 func launcherGuard(r *http.Request) error {
-	refuse := &launcherError{status: http.StatusForbidden, code: localOnlyCode, sentence: localOnlySentence}
+	sentence := localOnlySentence
+	if r.URL.Path == LauncherPathPrefix+"stop" {
+		sentence = stopLocalOnlySentence
+	}
+	refuse := &launcherError{status: http.StatusForbidden, code: localOnlyCode, sentence: sentence}
 	if !mobileapp.FromThisComputer(r) {
 		return refuse
 	}

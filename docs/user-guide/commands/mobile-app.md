@@ -8,6 +8,8 @@ bracket-creator mobile-app backup [flags]
 bracket-creator mobile-app restore FILE [flags]
 ```
 
+Typed with no command, `bracket-creator` starts [launch mode](launch.md) instead, with its folder page, which is what a double-click opens.
+
 Refer to the [Tournament app guide](../organisers/run-tournament.md) for a full walkthrough of the UI, and [Backup and restore](../organisers/backup-and-restore.md) for operational routines and recovery procedures.
 
 ## Flags

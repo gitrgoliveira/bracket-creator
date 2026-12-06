@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
+	"strings"
 
 	"github.com/ncruces/zenity"
 )
@@ -27,6 +29,11 @@ func (Dialogs) Available() bool {
 func (Dialogs) PickFolder(ctx context.Context, title, startDir string) (string, error) {
 	opts := []zenity.Option{zenity.Directory(), zenity.Title(title), zenity.Context(ctx)}
 	if startDir != "" {
+		// On Linux a path without a trailing slash makes the window open at
+		// the folder's parent with the folder selected, not inside it.
+		if runtime.GOOS == "linux" && !strings.HasSuffix(startDir, "/") {
+			startDir += "/"
+		}
 		opts = append(opts, zenity.Filename(startDir))
 	}
 	path, err := zenity.SelectFile(opts...)

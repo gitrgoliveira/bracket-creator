@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/launcher"
@@ -109,6 +110,9 @@ const (
 // the hall network, opens the organiser page, and shows the tray until
 // Ctrl+C or Quit, which stop the server and close the folder the same way.
 func (l *launch) run(parent context.Context) (runErr error) {
+	// Before the first engine is built, so gin never prints its debug-mode
+	// warning in a terminal a launch is run from.
+	gin.SetMode(gin.ReleaseMode)
 	if closeLog := l.openLog(); closeLog != nil {
 		defer closeLog()
 	}

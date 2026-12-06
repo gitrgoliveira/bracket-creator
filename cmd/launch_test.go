@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -378,6 +379,17 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 // (the test's tray cannot draw one), the folder page is told to offer the
 // Stop button, and the button stops the launch as Ctrl+C and the tray's Quit
 // do: the server stops and the folder closes.
+func TestLaunch_SetsReleaseModeBeforeTheFirstEngine(t *testing.T) {
+	gin.SetMode(gin.DebugMode)
+	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
+	tl := newTestLaunch(t)
+	done := tl.start()
+	waitFor(t, tl.starter.opened, "the browser to open")
+	assert.Equal(t, gin.ReleaseMode, gin.Mode())
+	tl.interrupt(t)
+	require.NoError(t, waitFor(t, done, "the launch to end"))
+}
+
 func TestLaunch_StopButtonStopsALaunchWithNoTrayIcon(t *testing.T) {
 	tl := newTestLaunch(t)
 	done := tl.start()

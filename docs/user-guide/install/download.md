@@ -37,7 +37,7 @@ Use the zip when you cannot install programs on the computer, or for a Windows o
 
 3. Double-click `bracket-creator.exe`. It is not code-signed, so Windows may say **Windows protected your PC**. Select **More info**, then **Run anyway**.
 
-4. Windows asks whether to allow Bracket Creator on networks. Tick both **Private networks** and **Public networks**, then select **Allow access**. Windows often treats a venue's Wi-Fi as public, and the courts cannot connect if only private is ticked.
+4. Windows asks whether to allow Bracket Creator on networks. Windows 11 asks whether to allow public and private networks to access the app, with only an **Allow** button: select it. The rule it makes covers the network you are on now. Windows 10 shows two boxes: tick both **Private networks** and **Public networks**, then select **Allow access**. A venue's Wi-Fi is often treated as public, and the courts cannot connect if only private is allowed. If courts on the other kind of network cannot connect, open **Windows Security > Firewall & network protection > Allow an app through firewall** and tick both **Private** and **Public** for Bracket Creator.
 
 The browser opens at the folder page and the icon appears beside the clock, as with the installer. To open it on another day, double-click `bracket-creator.exe` again.
 
@@ -125,7 +125,7 @@ Each release on the [release page](https://github.com/gitrgoliveira/bracket-crea
 
 Then open **Bracket Creator** from your desktop's application menu, or type `bracket-creator` in a terminal. The browser opens at the folder page.
 
-Where the desktop has a tray, the Bracket Creator icon appears there, with the same menu as on Windows and macOS. Ubuntu, KDE Plasma, Xfce and Cinnamon show it. Plain GNOME, as on Fedora, shows no tray icons unless the AppIndicator extension is installed, and the app runs without the icon then. To stop a copy that has no icon, start it from a terminal and press Ctrl+C there, or end `bracket-creator` in the system monitor.
+Where the desktop has a tray, the Bracket Creator icon appears there, with the same menu as on Windows and macOS. Ubuntu, KDE Plasma, Xfce and Cinnamon show it. Plain GNOME, as on Fedora, shows no tray icons unless the AppIndicator extension is installed, and the app runs without the icon then. To stop a copy that has no icon, select **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on that computer.
 
 The folder page's **Browse** button opens the desktop's own folder window, through the `zenity` program (or `qarma` or `matedialog`). The Debian and Fedora packages ask for `zenity`, so it is usually installed with them. Without any of the three, for example on a plain KDE desktop, **Browse** is greyed out: paste the folder's path instead, or install `zenity`.
 
@@ -167,9 +167,9 @@ Courts, screens and phones open the tournament by this computer's address, so th
 If a device cannot open the address, this computer's firewall is the usual cause:
 
 * **Windows, installed:** the installer's firewall rule covers it. If a device still cannot connect, reinstall to put the rule back.
-* **Windows, from the zip:** allow Bracket Creator on private and public networks when Windows asks. If you chose Cancel, open **Windows Security > Firewall & network protection > Allow an app through firewall**, select **Change settings**, and tick **Private** and **Public** for Bracket Creator.
+* **Windows, from the zip:** allow Bracket Creator when Windows asks (on Windows 10, on private and public networks). If you chose Cancel, or courts on the other kind of network cannot connect, open **Windows Security > Firewall & network protection > Allow an app through firewall**, select **Change settings**, and tick **Private** and **Public** for Bracket Creator.
 * **macOS:** choose **Allow** when macOS asks whether Bracket Creator may accept incoming connections. To change it later, open **System Settings > Network > Firewall > Options**.
-* **Fedora and RHEL:** firewalld blocks the port until you open it. Run `sudo firewall-cmd --add-port=8080/tcp`, then `sudo firewall-cmd --permanent --add-port=8080/tcp` to keep it after a restart.
+* **Fedora and RHEL:** Fedora Workstation's default firewall zone lets phones in with no command. Where the zone blocks the port (Fedora Server, RHEL, or a zone you changed), run `sudo firewall-cmd --add-port=8080/tcp`, then `sudo firewall-cmd --permanent --add-port=8080/tcp` to keep it after a restart.
 * **Other Linux:** allow the port in your firewall, if one is on. Ubuntu's firewall is off unless you turned it on.
 
 Bracket Creator uses port 8080 when it is free. When another program holds it, it takes the next free port up to 8099, and the address it shows names that port; open that one in the firewall instead.

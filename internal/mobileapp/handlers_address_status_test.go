@@ -377,3 +377,58 @@ func TestAddressCheck_ClearedWhenTheTournamentIsReplaced(t *testing.T) {
 		assert.Equal(t, state.AddressCheck{}, store.LoadAddressCheck())
 	})
 }
+
+// A new tournament made on a data folder clears any print records left by a
+// previous one; a re-POST over an existing tournament keeps them.
+func TestPrintRecords_ClearedForNewTournament(t *testing.T) {
+	record := state.PrintRecord{Kind: state.PrintKindPosters, Address: "http://192.168.1.20:8080", At: 1}
+	postTournament := func(t *testing.T, r *gin.Engine, password string) *httptest.ResponseRecorder {
+		t.Helper()
+		body, err := json.Marshal(map[string]any{"name": "Fresh Taikai", "date": "01-06-2026", "password": "pw", "courts": []string{"A"}})
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPost, "/api/tournament", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if password != "" {
+			req.Header.Set("X-Tournament-Password", password)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	t.Run("a new tournament clears them", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := state.NewStore(dir)
+		require.NoError(t, err)
+		_, err = store.RecordPrint(record)
+		require.NoError(t, err)
+		require.NotEmpty(t, store.LoadPrintRecords())
+
+		r, _ := newBackupRouter(t, store)
+		w := postTournament(t, r, "")
+		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+		assert.Empty(t, store.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, state.QRAddressFilename))
+		assert.ErrorIs(t, err, os.ErrNotExist)
+	})
+
+	t.Run("a re-POST over an existing tournament keeps them", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := state.NewStore(dir)
+		require.NoError(t, err)
+		r, _ := newBackupRouter(t, store)
+
+		w := postTournament(t, r, "")
+		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+
+		_, err = store.RecordPrint(record)
+		require.NoError(t, err)
+		require.Equal(t, []state.PrintRecord{record}, store.LoadPrintRecords())
+
+		w = postTournament(t, r, "pw")
+		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+		assert.Equal(t, []state.PrintRecord{record}, store.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, state.QRAddressFilename))
+		assert.NoError(t, err)
+	})
+}

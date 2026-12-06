@@ -457,9 +457,10 @@ func TestSentinelReasonsContainNoDelimiterPipe(t *testing.T) {
 // team workbook (the Tags PDF leaves it out) and tags with no code record
 // nothing, and so does an empty address.
 func TestRecordTagsPDFPrintouts_ByTheRules(t *testing.T) {
+	const address = "https://kendo.example"
 	sources := []pdf.SourceWorkbook{
-		{CompetitionID: "indiv", TagCodes: 3},
-		{CompetitionID: "teams", IsTeam: true, TagCodes: 3},
+		{CompetitionID: "indiv", TagCodes: 3, TagAddress: address},
+		{CompetitionID: "teams", IsTeam: true, TagCodes: 3, TagAddress: address},
 		{CompetitionID: "nocodes", TagCodes: 0},
 	}
 	newStore := func(t *testing.T) *state.Store {
@@ -470,21 +471,22 @@ func TestRecordTagsPDFPrintouts_ByTheRules(t *testing.T) {
 
 	t.Run("no Tags PDF, no record", func(t *testing.T) {
 		store := newStore(t)
-		recordTagsPDFPrintouts(store, "https://kendo.example", sources, map[string]string{"registration": "r.pdf"})
+		recordTagsPDFPrintouts(store, sources, map[string]string{"registration": "r.pdf"})
 		assert.Empty(t, store.LoadPrintRecords())
 	})
 	t.Run("Tags PDF records each non-team competition with codes", func(t *testing.T) {
 		store := newStore(t)
-		recordTagsPDFPrintouts(store, "https://kendo.example", sources, map[string]string{"tags": "t.pdf"})
+		recordTagsPDFPrintouts(store, sources, map[string]string{"tags": "t.pdf"})
 		records := store.LoadPrintRecords()
 		require.Len(t, records, 1)
 		assert.Equal(t, state.PrintKindTagsPDF, records[0].Kind)
 		assert.Equal(t, "indiv", records[0].CompetitionID)
-		assert.Equal(t, "https://kendo.example", records[0].Address)
+		assert.Equal(t, address, records[0].Address)
 	})
 	t.Run("no address, no record", func(t *testing.T) {
 		store := newStore(t)
-		recordTagsPDFPrintouts(store, "", sources, map[string]string{"tags": "t.pdf"})
+		noAddr := []pdf.SourceWorkbook{{CompetitionID: "indiv", TagCodes: 3}}
+		recordTagsPDFPrintouts(store, noAddr, map[string]string{"tags": "t.pdf"})
 		assert.Empty(t, store.LoadPrintRecords())
 	})
 }

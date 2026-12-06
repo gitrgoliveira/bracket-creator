@@ -29,6 +29,9 @@ type SourceWorkbook struct {
 	// carry a QR code (helper.CreateTagsSheetWithReveal's count), 0 when the
 	// tags were printed without codes or the workbook has no Tags sheet.
 	TagCodes int
+	// TagAddress is the Public URL those QR codes point at, empty when
+	// TagCodes is 0.
+	TagAddress string
 }
 
 func (s SourceWorkbook) titleOrStem() string {

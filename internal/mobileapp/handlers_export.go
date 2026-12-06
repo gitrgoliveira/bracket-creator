@@ -34,13 +34,13 @@ func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine) gin.Handl
 		if !ok {
 			return
 		}
-		address := tagsQRAddress(store, noQR)
 		// The engine decides which template the competition gets: its stored
 		// draw, or, with no draw yet (setup, or a draw another device
 		// discarded), the blank layout the draw would print, its places empty.
 		// Export PDFs prints the same workbook. The engine reads the
-		// competition once and answers an unknown one as a not-found error.
-		data, tagCodes, err := eng.ExportCompetitionXlsxWith(id, engine.ExportOptions{NoQR: noQR})
+		// competition and tournament once and answers an unknown one as a
+		// not-found error.
+		data, tagCodes, tagAddress, err := eng.ExportCompetitionXlsxWith(id, engine.ExportOptions{NoQR: noQR})
 		if err != nil {
 			// Swiss (no static bracket), a stored bracket that no longer
 			// matches the competition's current settings, and a competition
@@ -56,7 +56,7 @@ func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine) gin.Handl
 			return
 		}
 		if tagCodes > 0 {
-			recordTagsPrintout(store, state.PrintKindTagsWorkbook, id, address)
+			recordTagsPrintout(store, state.PrintKindTagsWorkbook, id, tagAddress)
 		}
 
 		filename := fmt.Sprintf("bracket-%s.xlsx", id)
@@ -79,27 +79,6 @@ func exportQROption(c *gin.Context) (noQR, ok bool) {
 	}
 	c.JSON(http.StatusBadRequest, gin.H{"error": `qr must be "on" or "off"`})
 	return false, false
-}
-
-// tagsQRAddress is the address the tags' QR codes will point at: the
-// tournament's Public URL, or none when the caller asked for tags without
-// codes. It is read before the export, as the CLI print reads it, and a
-// tournament that cannot be read answers none: the export reads it again and
-// answers its own error, and a missing address only means nothing is
-// recorded, never a failed download.
-func tagsQRAddress(store *state.Store, noQR bool) string {
-	if noQR {
-		return ""
-	}
-	tourn, err := store.LoadTournament()
-	if err != nil {
-		slog.Warn("mobile-app: the tournament could not be read, so the printed tags will not be recorded", "err", err)
-		return ""
-	}
-	if tourn == nil {
-		return ""
-	}
-	return tourn.PublicURL
 }
 
 // recordTagsPrintout records one printout of a competition's tags carrying

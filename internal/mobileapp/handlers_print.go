@@ -106,7 +106,6 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 		// whole booklet; skipped is reported to the operator below via both a
 		// response header and a text entry inside the ZIP, since a streamed
 		// application/zip response has no JSON body to carry a warning in.
-		address := tagsQRAddress(store, noQR)
 		sources, skipped, err := eng.ExportTournamentWorkbooksWith(workDir, engine.ExportOptions{NoQR: noQR})
 		if err != nil {
 			internalError(c, err, "export workbooks")
@@ -146,7 +145,7 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 			})
 			return
 		}
-		recordTagsPDFPrintouts(store, address, sources, produced)
+		recordTagsPDFPrintouts(store, sources, produced)
 
 		// Emit ZIP entries in a stable order (pdf.Groups order) so the archive
 		// is deterministic across runs; `produced` is a map and would otherwise
@@ -198,18 +197,18 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 }
 
 // recordTagsPDFPrintouts records a `tags-pdf` printout for every competition
-// whose tags in the Tags PDF just produced carry QR codes pointing at
-// address. Nothing is recorded unless the Tags PDF is among the PDFs
-// produced (a type other than "tags" or "all", or no tags to print), and only
-// the workbooks pdf.TagCodesPrinted names count: a team workbook the PDF
-// leaves out, or tags that drew no code, point at no address. A record that
-// cannot be written is logged and never fails the print.
-func recordTagsPDFPrintouts(store *state.Store, address string, sources []pdf.SourceWorkbook, produced map[string]string) {
+// whose tags in the Tags PDF just produced carry QR codes, using the Public URL
+// its workbook's codes point at (src.TagAddress). Nothing is recorded unless the
+// Tags PDF is among the PDFs produced (a type other than "tags" or "all", or no
+// tags to print), and only the workbooks pdf.TagCodesPrinted names count: a team
+// workbook the PDF leaves out, or tags that drew no code, point at no address.
+// A record that cannot be written is logged and never fails the print.
+func recordTagsPDFPrintouts(store *state.Store, sources []pdf.SourceWorkbook, produced map[string]string) {
 	if _, ok := produced["tags"]; !ok {
 		return
 	}
 	for _, src := range pdf.TagCodesPrinted(sources) {
-		recordTagsPrintout(store, state.PrintKindTagsPDF, src.CompetitionID, address)
+		recordTagsPrintout(store, state.PrintKindTagsPDF, src.CompetitionID, src.TagAddress)
 	}
 }
 

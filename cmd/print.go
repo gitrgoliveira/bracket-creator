@@ -116,11 +116,9 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 	// reportErr holds a warning or notice that could not be written. The
 	// command goes on, and returns it joined with its outcome.
 	var reportErr error
-	// store and qrAddress are set in --tournament-data mode only: the folder
-	// the printed tags are recorded in, and the Public URL their QR codes
-	// point at, read before the workbooks are exported from it.
+	// store is set in --tournament-data mode only: the folder the printed tags
+	// are recorded in.
 	var store *state.Store
-	var qrAddress string
 
 	if o.inputDir != "" {
 		var err error
@@ -138,13 +136,6 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 				return fmt.Errorf("failed to initialize state store at %q: %w\n%s", o.tournamentData, err, hint)
 			}
 			return fmt.Errorf("failed to initialize state store at %q: %w", o.tournamentData, err)
-		}
-		tourn, err := store.LoadTournament()
-		if err != nil {
-			return fmt.Errorf("load tournament: %w", err)
-		}
-		if tourn != nil && !o.noQR {
-			qrAddress = tourn.PublicURL
 		}
 		eng := engine.New(store)
 
@@ -197,28 +188,31 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 	produced, genErr := o.generatePDFs(cmd, gen, sources, sourcesLabel)
 	var recordErr error
 	if store != nil {
-		recordErr = recordTagsPrinted(cmd, store, qrAddress, sources, produced)
+		recordErr = recordTagsPrinted(cmd, store, sources, produced)
 	}
 	return errors.Join(reportErr, genErr, recordErr)
 }
 
 // recordTagsPrinted records a tags-cli printout for every competition whose
-// tags in the Tags PDF just written carry QR codes, with the address those
-// codes point at, so the app lists them for reprinting when the Public URL
-// changes. It records only when the Tags PDF was produced (--type tags or
-// all), and only the workbooks pdf.TagCodesPrinted names (a team workbook,
-// tags printed with --no-qr or with no Public URL draw no code). A record
-// that cannot be written never fails the print: the PDFs are made, and the
-// operator is warned. The error returned is only a warning that could not be
-// written.
-func recordTagsPrinted(cmd *cobra.Command, store *state.Store, address string, sources []pdf.SourceWorkbook, produced map[string]string) error {
-	if _, ok := produced["tags"]; !ok || address == "" {
+// tags in the Tags PDF just written carry QR codes, with the address each
+// workbook's codes point at (src.TagAddress), so the app lists them for
+// reprinting when the Public URL changes. It records only when the Tags PDF was
+// produced (--type tags or all), and only the workbooks pdf.TagCodesPrinted
+// names that carry a TagAddress (a team workbook, tags printed with --no-qr or
+// with no Public URL draw no code). A record that cannot be written never fails
+// the print: the PDFs are made, and the operator is warned. The error returned
+// is only a warning that could not be written.
+func recordTagsPrinted(cmd *cobra.Command, store *state.Store, sources []pdf.SourceWorkbook, produced map[string]string) error {
+	if _, ok := produced["tags"]; !ok {
 		return nil
 	}
 	at := time.Now().UnixMilli()
 	for _, src := range pdf.TagCodesPrinted(sources) {
+		if src.TagAddress == "" {
+			continue
+		}
 		_, err := store.RecordPrint(state.PrintRecord{
-			Kind: state.PrintKindTagsCLI, CompetitionID: src.CompetitionID, Address: address, At: at,
+			Kind: state.PrintKindTagsCLI, CompetitionID: src.CompetitionID, Address: src.TagAddress, At: at,
 		})
 		if err == nil {
 			continue

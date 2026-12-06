@@ -636,9 +636,9 @@ func TestPrintNoQRRefusedWithInput(t *testing.T) {
 func TestRecordTagsPrinted(t *testing.T) {
 	const address = "http://192.168.1.20:8080"
 	sources := []pdf.SourceWorkbook{
-		{Title: "Men", CompetitionID: "men", TagCodes: 12},
+		{Title: "Men", CompetitionID: "men", TagCodes: 12, TagAddress: address},
 		{Title: "Women", CompetitionID: "women", TagCodes: 0},
-		{Title: "Teams", CompetitionID: "teams", TagCodes: 5, IsTeam: true},
+		{Title: "Teams", CompetitionID: "teams", TagCodes: 5, TagAddress: address, IsTeam: true},
 	}
 	tagsWritten := map[string]string{"tags": "/out/print_tags.pdf"}
 
@@ -648,18 +648,18 @@ func TestRecordTagsPrinted(t *testing.T) {
 		require.NoError(t, err)
 		return s
 	}
-	run := func(t *testing.T, s *state.Store, address string, produced map[string]string) string {
+	run := func(t *testing.T, s *state.Store, srcs []pdf.SourceWorkbook, produced map[string]string) string {
 		t.Helper()
 		cmd := newPrintCmd()
 		stderr := &bytes.Buffer{}
 		cmd.SetErr(stderr)
-		require.NoError(t, recordTagsPrinted(cmd, s, address, sources, produced))
+		require.NoError(t, recordTagsPrinted(cmd, s, srcs, produced))
 		return stderr.String()
 	}
 
 	t.Run("the tags PDF written records the competitions that drew codes", func(t *testing.T) {
 		s := newStore(t)
-		assert.Empty(t, run(t, s, address, map[string]string{"names": "/out/n.pdf", "tags": "/out/t.pdf"}))
+		assert.Empty(t, run(t, s, sources, map[string]string{"names": "/out/n.pdf", "tags": "/out/t.pdf"}))
 		records := s.LoadPrintRecords()
 		require.Len(t, records, 1)
 		assert.Equal(t, state.PrintKindTagsCLI, records[0].Kind)
@@ -670,11 +670,11 @@ func TestRecordTagsPrinted(t *testing.T) {
 
 	t.Run("printing again moves the time and adds no line", func(t *testing.T) {
 		s := newStore(t)
-		run(t, s, address, tagsWritten)
+		run(t, s, sources, tagsWritten)
 		first := s.LoadPrintRecords()
 		require.Len(t, first, 1)
 		time.Sleep(2 * time.Millisecond)
-		run(t, s, address, tagsWritten)
+		run(t, s, sources, tagsWritten)
 		again := s.LoadPrintRecords()
 		require.Len(t, again, 1)
 		assert.Greater(t, again[0].At, first[0].At)
@@ -684,15 +684,16 @@ func TestRecordTagsPrinted(t *testing.T) {
 		dir := t.TempDir()
 		s, err := state.NewStore(dir)
 		require.NoError(t, err)
-		run(t, s, address, map[string]string{"names": "/out/n.pdf"})
-		run(t, s, address, nil)
+		run(t, s, sources, map[string]string{"names": "/out/n.pdf"})
+		run(t, s, sources, nil)
 		assert.Empty(t, s.LoadPrintRecords())
 		assert.NoFileExists(t, filepath.Join(dir, state.QRAddressFilename))
 	})
 
 	t.Run("no address printed records nothing", func(t *testing.T) {
 		s := newStore(t)
-		run(t, s, "", tagsWritten)
+		noAddr := []pdf.SourceWorkbook{{Title: "Men", CompetitionID: "men", TagCodes: 12}}
+		assert.Empty(t, run(t, s, noAddr, tagsWritten))
 		assert.Empty(t, s.LoadPrintRecords())
 	})
 
@@ -702,8 +703,11 @@ func TestRecordTagsPrinted(t *testing.T) {
 		stderr := &bytes.Buffer{}
 		cmd.SetErr(stderr)
 		// No competition id: the store refuses the record.
-		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3}, {Title: "Men", CompetitionID: "men", TagCodes: 1}}
-		require.NoError(t, recordTagsPrinted(cmd, s, address, bad, tagsWritten))
+		bad := []pdf.SourceWorkbook{
+			{Title: "Loose", TagCodes: 3, TagAddress: address},
+			{Title: "Men", CompetitionID: "men", TagCodes: 1, TagAddress: address},
+		}
+		require.NoError(t, recordTagsPrinted(cmd, s, bad, tagsWritten))
 		assert.Contains(t, stderr.String(), `warning: the tags of "Loose" were printed`)
 		records := s.LoadPrintRecords()
 		require.Len(t, records, 1, "the other competition is still recorded")
@@ -714,8 +718,8 @@ func TestRecordTagsPrinted(t *testing.T) {
 		s := newStore(t)
 		cmd := newPrintCmd()
 		cmd.SetErr(&failAfterWriter{})
-		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3}}
-		err := recordTagsPrinted(cmd, s, address, bad, tagsWritten)
+		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3, TagAddress: address}}
+		err := recordTagsPrinted(cmd, s, bad, tagsWritten)
 		require.ErrorIs(t, err, errOutputClosed)
 	})
 }

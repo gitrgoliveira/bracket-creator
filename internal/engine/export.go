@@ -57,7 +57,7 @@ func tagReveal(comp *state.Competition, tourn *state.Tournament) *helper.TagReve
 // The finish /create gives its workbook is given here too (finishTemplate), so
 // the CLI's template and the app's differ only in the draw they print.
 func (e *Engine) ExportCompetitionXlsx(id string) ([]byte, error) {
-	data, _, err := e.ExportCompetitionXlsxWith(id, ExportOptions{})
+	data, _, _, err := e.ExportCompetitionXlsxWith(id, ExportOptions{})
 	return data, err
 }
 
@@ -72,16 +72,18 @@ type ExportOptions struct {
 
 // ExportCompetitionXlsxWith is ExportCompetitionXlsx with the caller's
 // options, also answering tagCodes, how many competitors' tags drew a QR code
-// (helper.CreateTagsSheetWithReveal's count). It is 0 for the blank layout
-// (no Tags sheet), for opts.NoQR, and for a tournament with no Public URL, so
-// a caller records a printout only when tagCodes is above 0.
-func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data []byte, tagCodes int, err error) {
+// (helper.CreateTagsSheetWithReveal's count), and tagAddress, the Public URL
+// those QR codes point at (read from the same tournament load used to draw
+// them). tagCodes is 0 and tagAddress is empty for the blank layout (no Tags
+// sheet), for opts.NoQR, and for a tournament with no Public URL, so a caller
+// records a printout only when tagCodes is above 0.
+func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data []byte, tagCodes int, tagAddress string, err error) {
 	comp, err := e.store.LoadCompetition(id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	if comp == nil {
-		return nil, 0, notFoundErrorf("competition %s not found", id)
+		return nil, 0, "", notFoundErrorf("competition %s not found", id)
 	}
 
 	// Swiss has no pools and no static bracket (results are per-round pairings
@@ -92,23 +94,23 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// internal/export.BuildResultsWorkbook. A dedicated Swiss sheet is tracked
 	// as follow-up work (mp-4n9n).
 	if comp.Format == state.CompFormatSwiss {
-		return nil, 0, ErrSwissExportUnsupported
+		return nil, 0, "", ErrSwissExportUnsupported
 	}
 
 	if state.CanGenerateDraw(comp.Status) {
 		tourn, err := e.store.LoadTournament()
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, "", err
 		}
 		// The blank layout has no Tags sheet (nobody to name), so it draws
 		// no code.
 		data, err := e.blankLayoutXlsx(comp, tourn)
-		return data, 0, err
+		return data, 0, "", err
 	}
 
 	pools, err := e.store.LoadPools(id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// bc-pnum review: report, never fail, an unnumbered POOLED
@@ -136,7 +138,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// print one; a missing file (no draw yet) is not an error.
 	poolMatches, err := e.store.LoadPoolMatches(id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	AttachPoolMatches(pools, poolMatches)
 	// Where each pool is ACTUALLY being fought, so it bands under that shiaijo.
@@ -151,7 +153,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// -- so a competition with no tournament record yet still exports.
 	tourn, err := e.store.LoadTournament()
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// The shiaijo BY NAME, for every sheet that prints one. The count is read
@@ -162,7 +164,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 
 	f, err := excel.NewFileFromScratch()
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	defer func() {
 		// The workbook's bytes are already taken by then, so a close failure
@@ -185,7 +187,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// never had a bracket are unaffected; only a corrupt/unreadable file fails.
 	bracket, err := e.store.LoadBracket(id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// Elimination leaves for the knockout phase, shared with the results workbook
@@ -199,7 +201,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// no-ops on empty input, so this is safe for a fixed-format competition.
 	kachinukiMatches, err := e.collectKachinukiMatches(id, comp)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// Representative Bouts sheet's bouts. Opt-in the same way: only a
@@ -207,7 +209,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// any.
 	representativeBouts, err := e.collectRepresentativeBouts(id, comp)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// The shared sheet pipeline (mp-yuy8): Data, Pool Draw, Pool Matches,
@@ -223,7 +225,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// whether that sheet exists at all.
 	_, namesToPrintPlayers, err := e.RenderCompetitionWorkbook(f, comp, pools, bracket, courts, courtOfPool, draw, kachinukiMatches, representativeBouts)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 
 	// Tags sheet, the stored-draw export's own extra: pass publicURL so numbered
@@ -251,23 +253,27 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	}
 	tagCodes, err = helper.CreateTagsSheetWithReveal(f, tagsPools, publicURL, comp.EffectiveNumberPrefix(), tagReveal(comp, tourn))
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
 	finishTemplate(f, comp, pools, draw, numCourts)
 
 	var buf bytes.Buffer
 	if err := f.Write(&buf); err != nil {
-		return nil, 0, err
+		return nil, 0, "", err
 	}
-	return buf.Bytes(), tagCodes, nil
+	if tagCodes > 0 {
+		tagAddress = publicURL
+	}
+	return buf.Bytes(), tagCodes, tagAddress, nil
 }
 
 // ExportTournamentWorkbooksWith is ExportTournamentWorkbooks with the
 // caller's options, applied to every competition's workbook. Each source
-// carries its competition id and the codes its Tags sheet drew
-// (pdf.SourceWorkbook.CompetitionID, TagCodes), so a caller that printed the
-// Tags PDF records one printout per workbook pdf.TagCodesPrinted names.
-// Skips and errors are ExportTournamentWorkbooks' own (see its contract).
+// carries its competition id, the codes its Tags sheet drew, and the Public URL
+// those codes point at (pdf.SourceWorkbook.CompetitionID, TagCodes, TagAddress),
+// so a caller that printed the Tags PDF records one printout per workbook
+// pdf.TagCodesPrinted names. Skips and errors are ExportTournamentWorkbooks'
+// own (see its contract).
 func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions, compIDs ...string) ([]pdf.SourceWorkbook, []SkippedCompetition, error) {
 	ids := compIDs
 	if len(ids) == 0 {
@@ -297,7 +303,7 @@ func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions
 			title = id
 		}
 
-		data, tagCodes, err := e.ExportCompetitionXlsxWith(id, opts)
+		data, tagCodes, tagAddress, err := e.ExportCompetitionXlsxWith(id, opts)
 		if err != nil {
 			// A competition this pipeline cannot render is SKIPPED, never
 			// fatal: one such competition must not make an otherwise
@@ -324,6 +330,7 @@ func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions
 			IsTeam:        comp.IsTeam(),
 			CompetitionID: id,
 			TagCodes:      tagCodes,
+			TagAddress:    tagAddress,
 		})
 	}
 	return sources, skipped, nil

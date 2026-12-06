@@ -148,14 +148,16 @@ func drawnTagsCompetition(t *testing.T, publicURL string) (*Engine, string) {
 func TestExportCompetitionXlsxWith_NoQRPrintsTagsWithoutCodes(t *testing.T) {
 	eng, compID := drawnTagsCompetition(t, "https://example.com")
 
-	on, codes, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{})
+	on, codes, addr, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, 8, codes, "one code per numbered competitor")
+	assert.Equal(t, "https://example.com", addr)
 	assert.Equal(t, 2*codes, tagPictureCount(t, on), "two printed copies per code")
 
-	off, codes, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{NoQR: true})
+	off, codes, addr, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{NoQR: true})
 	require.NoError(t, err)
 	assert.Zero(t, codes, "NoQR draws no code")
+	assert.Empty(t, addr)
 	assert.Zero(t, tagPictureCount(t, off))
 
 	sheets := func(data []byte) []string {
@@ -178,9 +180,10 @@ func TestExportCompetitionXlsxWith_NoQRPrintsTagsWithoutCodes(t *testing.T) {
 // code is pinned in helper's TestCreateTagsSheetWithReveal_CountsCodesDrawn.)
 func TestExportCompetitionXlsxWith_NoCodesWithoutPublicURL(t *testing.T) {
 	eng, compID := drawnTagsCompetition(t, "")
-	data, codes, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{})
+	data, codes, addr, err := eng.ExportCompetitionXlsxWith(compID, ExportOptions{})
 	require.NoError(t, err)
 	assert.Zero(t, codes)
+	assert.Empty(t, addr)
 	assert.Zero(t, tagPictureCount(t, data))
 }
 
@@ -193,9 +196,10 @@ func TestExportCompetitionXlsxWith_BlankLayoutDrawsNoCode(t *testing.T) {
 		c.NumberPrefix = "K"
 		c.ExpectedParticipants = 8
 	})
-	data, codes, err := eng.ExportCompetitionXlsxWith("setup", ExportOptions{})
+	data, codes, addr, err := eng.ExportCompetitionXlsxWith("setup", ExportOptions{})
 	require.NoError(t, err)
 	assert.Zero(t, codes)
+	assert.Empty(t, addr)
 	assert.Zero(t, tagPictureCount(t, data))
 }
 
@@ -223,18 +227,22 @@ func TestExportTournamentWorkbooksWith_CarriesIdsTeamAndCodes(t *testing.T) {
 	assert.Equal(t, "indiv", sources[0].CompetitionID)
 	assert.False(t, sources[0].IsTeam)
 	assert.Equal(t, 3, sources[0].TagCodes)
+	assert.Equal(t, "https://example.com", sources[0].TagAddress)
 	assert.Equal(t, filepath.Join(tmpDir, "indiv.xlsx"), sources[0].Path)
 	assert.Equal(t, "teams", sources[1].CompetitionID)
 	assert.True(t, sources[1].IsTeam)
+	assert.Equal(t, "https://example.com", sources[1].TagAddress)
 
 	printed := pdf.TagCodesPrinted(sources)
 	require.Len(t, printed, 1, "the Tags PDF leaves the team workbook out")
 	assert.Equal(t, "indiv", printed[0].CompetitionID)
+	assert.Equal(t, "https://example.com", printed[0].TagAddress)
 
 	off, _, err := eng.ExportTournamentWorkbooksWith(t.TempDir(), ExportOptions{NoQR: true}, "indiv", "teams")
 	require.NoError(t, err)
 	for _, src := range off {
 		assert.Zerof(t, src.TagCodes, "%s drew codes with NoQR", src.CompetitionID)
+		assert.Emptyf(t, src.TagAddress, "%s carried an address with NoQR", src.CompetitionID)
 		data, err := os.ReadFile(src.Path)
 		require.NoError(t, err)
 		assert.Zerof(t, tagPictureCount(t, data), "%s printed codes with NoQR", src.CompetitionID)
@@ -249,6 +257,7 @@ func TestExportTournamentWorkbooksWith_CarriesIdsTeamAndCodes(t *testing.T) {
 		assert.Equal(t, sources[i].CompetitionID, plain[i].CompetitionID)
 		assert.Equal(t, sources[i].IsTeam, plain[i].IsTeam)
 		assert.Equal(t, sources[i].TagCodes, plain[i].TagCodes)
+		assert.Equal(t, sources[i].TagAddress, plain[i].TagAddress)
 	}
 }
 

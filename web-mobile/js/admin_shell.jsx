@@ -787,9 +787,9 @@ function skippedCompetitionNames(skipped, comps) {
 // (not just a toast, which disappears before the operator can read a list of
 // competition names) naming each skipped competition and why.
 //
-// Printed QR address safety (FR5, FR8 to FR11, FR14). `qr` is the dashboard's
-// address status (useAddressStatus), read again as the dialog opens; without
-// it (a host that passes none) no banner, reprint list or phone test shows.
+// Printed QR address safety (FR5, FR8 to FR11, FR14). The dialog is always
+// given the dashboard's address status `qr` (useAddressStatus), and reads it
+// again as it opens.
 // Between the intro and the list sits the moved-network banner, or else the
 // reprint list. The Tags and All rows name the address their QR codes open,
 // or say "Without QR codes", when some competition's tags carry codes; the

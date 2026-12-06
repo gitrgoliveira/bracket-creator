@@ -174,6 +174,10 @@ var sseEventCatalogue = map[EventType]sseEventSpec{
 	// status again on the type alone, so every other stream, a self-run
 	// tournament's included, is sent it with no data.
 	EventAddressChecked: {class: sseEventOrganiserOnly},
+	// The stored address confirmation or print records changed: the organiser's
+	// pages read the address status again on the type alone, so every other
+	// stream, a self-run tournament's included, is sent it with no data.
+	EventAddressStatusUpdated: {class: sseEventOrganiserOnly},
 }
 
 // eventCompetitionID is the competition a masked event names: its data's

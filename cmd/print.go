@@ -199,9 +199,10 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 // reprinting when the Public URL changes. It records only when the Tags PDF was
 // produced (--type tags or all), and only the workbooks pdf.TagCodesPrinted
 // names that carry a TagAddress (a team workbook, tags printed with --no-qr or
-// with no Public URL draw no code). A record that cannot be written never fails
-// the print: the PDFs are made, and the operator is warned. The error returned
-// is only a warning that could not be written.
+// with no Public URL draw no code). A competition deleted meanwhile is skipped
+// silently; any other record that cannot be written never fails the print: the
+// PDFs are made, and the operator is warned. The error returned is only a
+// warning that could not be written.
 func recordTagsPrinted(cmd *cobra.Command, store *state.Store, sources []pdf.SourceWorkbook, produced map[string]string) error {
 	if _, ok := produced["tags"]; !ok {
 		return nil
@@ -214,7 +215,7 @@ func recordTagsPrinted(cmd *cobra.Command, store *state.Store, sources []pdf.Sou
 		_, err := store.RecordPrint(state.PrintRecord{
 			Kind: state.PrintKindTagsCLI, CompetitionID: src.CompetitionID, Address: src.TagAddress, At: at,
 		})
-		if err == nil {
+		if err == nil || errors.Is(err, state.ErrCompetitionNotFound) {
 			continue
 		}
 		if _, werr := fmt.Fprintf(cmd.ErrOrStderr(),

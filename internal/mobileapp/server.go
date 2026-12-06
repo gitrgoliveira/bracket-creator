@@ -241,7 +241,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// server (bc-qrmv, bc-qrpr), and the phone test's live codes (bc-qrpt).
 	// Both are held here so a whole-tournament replacement (a new tournament,
 	// a restore) forgets this computer's address checks, codes included.
-	addresses := newAddressStatus(store, listInterfaceAddresses)
+	addresses := newAddressStatus(store, listInterfaceAddresses, hub)
 	checkCodes := newCheckCodeRegistry()
 	addressChecks := addressChecksReset{codes: checkCodes, checks: addresses}
 	registerCheckRoute(r, checkCodes, store, hub)
@@ -284,7 +284,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 
 	// PDF export, POST body is effectively empty (type in URL param only);
 	// uses DefaultMaxBodyBytes for consistency with the other admin JSON tier.
-	RegisterPrintHandlers(adminSmallBody, store, eng)
+	RegisterPrintHandlers(adminSmallBody, store, eng, hub)
 	RegisterExportResultsHandlers(adminSmallBody, store, eng)
 	// Backups (bc-bkrs): after the confirm middleware above, so the delete is judged.
 	RegisterBackupHandlers(adminSmallBody, store)

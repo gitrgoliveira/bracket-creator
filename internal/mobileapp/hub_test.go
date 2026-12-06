@@ -870,7 +870,7 @@ func TestSSEEventCatalogue_ClassifiesEveryEventType(t *testing.T) {
 			}
 		}
 	}
-	require.Len(t, declared, 18, "the package declares 18 event types")
+	require.Len(t, declared, 19, "the package declares 19 event types")
 	for et := range declared {
 		spec, ok := sseEventCatalogue[et]
 		if assert.True(t, ok, "event type %q is not classified in sseEventCatalogue", et) {

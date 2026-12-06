@@ -1052,6 +1052,19 @@ func TestPublicNamesLeak(t *testing.T) {
 		assert.Contains(t, organiserBody, `"tested":true`)
 	})
 
+	t.Run("an address-status update reaches the organiser's stream only", func(t *testing.T) {
+		public := w.openStream(t, "")
+		organiser := w.openStream(t, "?ticket="+url.QueryEscape(w.ticket(t, map[string]string{"X-Tournament-Password": leakPassword})))
+		w.hub.Broadcast(EventAddressStatusUpdated, gin.H{"secret": "never-public"})
+		w.settle(t, public, organiser)
+		_, publicBody := public.close(t)
+		_, organiserBody := organiser.close(t)
+		assert.Contains(t, publicBody, string(EventAddressStatusUpdated), "the public stream still sees the event's type, which a self-run organiser's page re-reads on")
+		assert.NotContains(t, publicBody, "never-public", "but not its data")
+		assert.Contains(t, organiserBody, string(EventAddressStatusUpdated))
+		assert.Contains(t, organiserBody, "never-public")
+	})
+
 	t.Run("a reveal ticket's stream reveals its own names only", func(t *testing.T) {
 		id := "individual-competition"
 		tk := w.ticket(t, revealHeader(revealPair(id, w.competitionKey(t, id))))

@@ -21,6 +21,13 @@ import (
 // tournament's public stream still delivers, with no data.
 const EventAddressChecked EventType = "address_checked"
 
+// EventAddressStatusUpdated announces that the stored address confirmation or
+// print records changed. It carries no data (never an address) and is
+// organiser only (sseEventCatalogue): the organiser's pages read the address
+// status again on its type alone, which a self-run tournament's public stream
+// still delivers, with no data.
+const EventAddressStatusUpdated EventType = "address_status_updated"
+
 const (
 	// checkCodeBytes is a code's randomness: 128 bits.
 	checkCodeBytes = 16

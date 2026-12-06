@@ -255,10 +255,11 @@ export function useQrCodesOn(publicURL) {
 // ---------------------------------------------------------------------------
 
 // The events that make a screen read the status again, by type alone: a
-// phone test passed (organiser only, so a self-run organiser's public stream
-// carries it with no data), the tournament changed (a Public URL saved on
-// another device), and a stream that missed events.
-const REFRESH_EVENTS = new Set(['address_checked', 'tournament_updated', 'resync_required']);
+// phone test passed, the stored address confirmation or print records changed
+// (both organiser only, so a self-run organiser's public stream carries them
+// with no data), the tournament changed (a Public URL saved on another
+// device), and a stream that missed events.
+const REFRESH_EVENTS = new Set(['address_checked', 'address_status_updated', 'tournament_updated', 'resync_required']);
 
 // useAddressStatus: the address status a screen judges by, read when the
 // screen opens, again whenever the saved Public URL in hand changes (a save

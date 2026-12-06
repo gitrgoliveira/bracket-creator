@@ -47,7 +47,7 @@ func newCheckRig(t *testing.T, mode string) *checkRig {
 		hub:   &recordingBroadcaster{},
 		clock: time.UnixMilli(1_800_000_000_000),
 	}
-	a := newAddressStatus(store, func() ([]interfaceAddress, error) { return rig.ifs.list() })
+	a := newAddressStatus(store, func() ([]interfaceAddress, error) { return rig.ifs.list() }, rig.hub)
 	a.now = func() time.Time { return rig.clock }
 	rig.codes = newCheckCodeRegistry()
 	rig.codes.now = func() time.Time { return rig.clock }

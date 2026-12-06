@@ -3166,7 +3166,7 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 
 	// The workbook download, with the `qr` option and the tags-workbook
 	// record: see exportCompetitionWorkbook (handlers_export.go).
-	r.GET("/competitions/:id/export", exportCompetitionWorkbook(store, eng))
+	r.GET("/competitions/:id/export", exportCompetitionWorkbook(store, eng, hub))
 
 	r.PUT("/competitions/:id/pools/:poolId/override-rank", func(c *gin.Context) {
 		id, ok := requireValidCompID(c)

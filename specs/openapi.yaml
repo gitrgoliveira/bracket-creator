@@ -467,6 +467,14 @@ paths:
           self-run tournament's included, is sent the event with no data, so
           the organiser's pages read `GET /api/tournament/address-status`
           again on the event's type alone and never read its data.
+        - `address_status_updated`: the stored address confirmation or print
+          records changed (`POST /api/tournament/address-confirm`, `POST` or
+          `DELETE /api/tournament/print-records`, `GET /api/competitions/{id}/export`,
+          or `POST /api/print/{type}`). `data: null` (never carries an
+          address). Organiser only: every other stream, a self-run
+          tournament's included, is sent the event with no data, so the
+          organiser's pages read `GET /api/tournament/address-status` again
+          on the event's type alone.
         - `resync_required` and `heartbeat`: stream control frames. A
           `resync_required` says the replay ring cannot close the gap since
           `Last-Event-ID`, so the client refetches everything.

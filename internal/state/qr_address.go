@@ -281,9 +281,10 @@ func (s *Store) saveOrRemovePrintRecordsLocked(list []PrintRecord) error {
 
 // RecordPrint records one printout carrying QR codes. A record of the same
 // printout (kind, competition and address) is replaced when r is later, so a
-// printout made again moves its time and never adds a line. It reports
-// whether the file changed: a record no later than the stored one writes
-// nothing.
+// printout made again moves its time and never adds a line. A tags record for
+// an absent competition folder returns ErrCompetitionNotFound and writes
+// nothing. It reports whether the file changed: a record no later than the
+// stored one writes nothing.
 func (s *Store) RecordPrint(r PrintRecord) (bool, error) {
 	if err := r.Validate(); err != nil {
 		return false, err
@@ -292,6 +293,14 @@ func (s *Store) RecordPrint(r PrintRecord) (bool, error) {
 	defer s.mu.Unlock()
 	s.tournamentMu.Lock()
 	defer s.tournamentMu.Unlock()
+	if r.Kind != PrintKindPosters {
+		if _, err := s.root.stat(s.compPath(r.CompetitionID)); err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return false, fmt.Errorf("%w: %q (%w)", ErrCompetitionNotFound, r.CompetitionID, err)
+			}
+			return false, err
+		}
+	}
 	list, err := s.loadPrintRecordsForWriteLocked()
 	if err != nil {
 		return false, err

@@ -27,6 +27,7 @@ type addressRig struct {
 	store *state.Store
 	dir   string
 	ifs   *stubInterfaces
+	hub   *recordingBroadcaster
 	clock time.Time
 }
 
@@ -43,9 +44,10 @@ func newAddressRig(t *testing.T, mode, publicURL string) *addressRig {
 	rig := &addressRig{
 		store: store, dir: dir,
 		ifs:   &stubInterfaces{addrs: append(loopbackAddrs(), upAddr("192.168.1.20"), upAddr("fe80::1"), upAddr("2001:db8::7"))},
+		hub:   &recordingBroadcaster{},
 		clock: time.UnixMilli(1_800_000_000_000),
 	}
-	a := newAddressStatus(store, func() ([]interfaceAddress, error) { return rig.ifs.list() })
+	a := newAddressStatus(store, func() ([]interfaceAddress, error) { return rig.ifs.list() }, rig.hub)
 	a.now = func() time.Time { return rig.clock }
 	r := gin.New()
 	RegisterAddressStatusHandlers(adminGroup(r, DefaultMaxBodyBytes, NewFileVerifier(store), store), a)
@@ -319,6 +321,49 @@ func TestPrintRecords_Refusals(t *testing.T) {
 	w = rig.do(t, addressTestPassword, http.MethodDelete, "/api/tournament/print-records", map[string]any{"records": many})
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 	assert.Empty(t, rig.store.LoadPrintRecords())
+}
+
+func TestAddressStatus_BroadcastsOnlyOnChange(t *testing.T) {
+	const u = "http://192.168.1.21:8080"
+	rig := newAddressRig(t, state.TournamentModeOfficiated, u)
+
+	require.Equal(t, http.StatusOK, rig.confirm(t, u).Code)
+	assert.Equal(t, []EventType{EventAddressStatusUpdated}, rig.hub.events)
+
+	rig.clock = rig.clock.Add(time.Minute)
+	require.Equal(t, http.StatusOK, rig.confirm(t, u).Code)
+	assert.Len(t, rig.hub.events, 1, "an unchanged repeat confirm broadcasts nothing")
+
+	postRecord := func() {
+		w := rig.do(t, addressTestPassword, http.MethodPost, "/api/tournament/print-records", map[string]any{"kind": "posters", "address": u})
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+	postRecord()
+	assert.Len(t, rig.hub.events, 2)
+
+	postRecord()
+	assert.Len(t, rig.hub.events, 2, "a posters record at the same time broadcasts nothing")
+
+	rig.clock = rig.clock.Add(time.Minute)
+	postRecord()
+	assert.Len(t, rig.hub.events, 3, "a later posters record moves the stored time and broadcasts")
+
+	stored := rig.store.LoadPrintRecords()
+	require.Len(t, stored, 1)
+	stale := stored[0]
+	stale.At--
+	del := func(records []state.PrintRecord) {
+		w := rig.do(t, addressTestPassword, http.MethodDelete, "/api/tournament/print-records", map[string]any{"records": records})
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	}
+	del([]state.PrintRecord{stale})
+	assert.Len(t, rig.hub.events, 3, "an unmatched clear broadcasts nothing")
+
+	del(stored)
+	assert.Len(t, rig.hub.events, 4)
+
+	del(stored)
+	assert.Len(t, rig.hub.events, 4, "a repeat clear broadcasts nothing")
 }
 
 // The pass and the confirmation describe this computer's network: a whole-

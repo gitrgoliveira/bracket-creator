@@ -48,7 +48,7 @@ func setupPrintTestRouter(t *testing.T) (*gin.Engine, *state.Store, *engine.Engi
 	admin := r.Group("/api")
 	admin.Use(MaxBodyBytes(DefaultMaxBodyBytes))
 	admin.Use(AuthMiddleware(NewFileVerifier(store), store))
-	RegisterPrintHandlers(admin, store, eng)
+	RegisterPrintHandlers(admin, store, eng, stubBroadcaster{})
 
 	return r, store, eng, dir
 }
@@ -466,28 +466,43 @@ func TestRecordTagsPDFPrintouts_ByTheRules(t *testing.T) {
 	newStore := func(t *testing.T) *state.Store {
 		store, err := state.NewStore(t.TempDir())
 		require.NoError(t, err)
+		require.NoError(t, store.SaveCompetition(&state.Competition{ID: "indiv", Name: "Indiv"}))
 		return store
 	}
 
 	t.Run("no Tags PDF, no record", func(t *testing.T) {
 		store := newStore(t)
-		recordTagsPDFPrintouts(store, sources, map[string]string{"registration": "r.pdf"})
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"registration": "r.pdf"})
 		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
 	})
 	t.Run("Tags PDF records each non-team competition with codes", func(t *testing.T) {
 		store := newStore(t)
-		recordTagsPDFPrintouts(store, sources, map[string]string{"tags": "t.pdf"})
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"tags": "t.pdf"})
 		records := store.LoadPrintRecords()
 		require.Len(t, records, 1)
 		assert.Equal(t, state.PrintKindTagsPDF, records[0].Kind)
 		assert.Equal(t, "indiv", records[0].CompetitionID)
 		assert.Equal(t, address, records[0].Address)
+		assert.Equal(t, []EventType{EventAddressStatusUpdated}, hub.events)
 	})
 	t.Run("no address, no record", func(t *testing.T) {
 		store := newStore(t)
+		hub := &recordingBroadcaster{}
 		noAddr := []pdf.SourceWorkbook{{CompetitionID: "indiv", TagCodes: 3}}
-		recordTagsPDFPrintouts(store, noAddr, map[string]string{"tags": "t.pdf"})
+		recordTagsPDFPrintouts(store, hub, noAddr, map[string]string{"tags": "t.pdf"})
 		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
+	})
+	t.Run("competition deleted meanwhile records and broadcasts nothing", func(t *testing.T) {
+		store := newStore(t)
+		require.NoError(t, store.DeleteCompetition("indiv"))
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"tags": "t.pdf"})
+		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
 	})
 }
 

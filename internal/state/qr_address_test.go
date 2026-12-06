@@ -59,6 +59,8 @@ func TestPrintRecords_AnUnknownOrIncompleteRecordIsRefused(t *testing.T) {
 
 func TestPrintRecords_ARecordIsUpsertedOnKindCompetitionAndAddress(t *testing.T) {
 	s, dir := newRestoreTestStore(t)
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, s, "women", "Women", "W", MatchStatusScheduled, "B")
 	old := "http://192.168.1.20:8080"
 	first := PrintRecord{Kind: PrintKindTagsWorkbook, Address: old, At: 100, CompetitionID: "men"}
 	changed, err := s.RecordPrint(first)
@@ -105,6 +107,7 @@ func TestPrintRecords_ARecordIsUpsertedOnKindCompetitionAndAddress(t *testing.T)
 
 func TestPrintRecords_ClearRemovesOnlyTheExactRecordsListed(t *testing.T) {
 	s, dir := newRestoreTestStore(t)
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
 	a := PrintRecord{Kind: PrintKindPosters, Address: "http://192.168.1.20:8080", At: 100}
 	b := PrintRecord{Kind: PrintKindTagsPDF, Address: "http://192.168.1.20:8080", At: 100, CompetitionID: "men"}
 	for _, r := range []PrintRecord{a, b} {
@@ -158,6 +161,35 @@ func TestPrintRecords_AFileThatDoesNotParseReadsAsNone(t *testing.T) {
 	kept, err := os.ReadFile(filepath.Join(dir, corrupt[0]))
 	require.NoError(t, err)
 	assert.Equal(t, []byte("{not json"), kept)
+}
+
+func TestPrintRecords_TagsRecordForAbsentCompetitionIsRefused(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	changed, err := s.RecordPrint(PrintRecord{
+		Kind: PrintKindTagsWorkbook, Address: "http://10.0.0.2:8080", At: 100, CompetitionID: "men",
+	})
+	require.ErrorIs(t, err, ErrCompetitionNotFound)
+	assert.False(t, changed)
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err), "a refused tags record writes nothing")
+
+	posters := PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 100}
+	changed, err = s.RecordPrint(posters)
+	require.NoError(t, err)
+	assert.True(t, changed, "posters records name no competition and are unaffected")
+
+	before := readQRFile(t, dir)
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	require.NoError(t, s.DeleteCompetition("men"))
+
+	for _, kind := range []string{PrintKindTagsPDF, PrintKindTagsCLI} {
+		changed, err = s.RecordPrint(PrintRecord{
+			Kind: kind, Address: "http://10.0.0.2:8080", At: 200, CompetitionID: "men",
+		})
+		require.ErrorIs(t, err, ErrCompetitionNotFound, kind)
+		assert.False(t, changed, kind)
+	}
+	assert.Equal(t, before, readQRFile(t, dir), "refused records leave qr-address.json unchanged")
 }
 
 func TestPrintRecords_AProblemWithTheFileIsLoggedOncePerState(t *testing.T) {

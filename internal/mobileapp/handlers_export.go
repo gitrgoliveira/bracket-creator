@@ -24,7 +24,7 @@ import (
 // codes point at, so the app can list it for reprinting if that address
 // changes. That makes this GET a write (it moves the backup fingerprint), but
 // a record that cannot be written is logged and never fails the download.
-func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine) gin.HandlerFunc {
+func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine, hub Broadcaster) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		id, ok := requireValidCompID(c)
 		if !ok {
@@ -56,7 +56,7 @@ func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine) gin.Handl
 			return
 		}
 		if tagCodes > 0 {
-			recordTagsPrintout(store, state.PrintKindTagsWorkbook, id, tagAddress)
+			recordTagsPrintout(store, hub, state.PrintKindTagsWorkbook, id, tagAddress)
 		}
 
 		filename := fmt.Sprintf("bracket-%s.xlsx", id)
@@ -82,19 +82,31 @@ func exportQROption(c *gin.Context) (noQR, ok bool) {
 }
 
 // recordTagsPrintout records one printout of a competition's tags carrying
-// QR codes that point at address. A record that cannot be written is logged
-// and never fails the download or print it describes: the organiser then is
-// not told to reprint these tags if the address changes, which the log says.
-// An empty address records nothing (paper with no code points nowhere).
-func recordTagsPrintout(store *state.Store, kind, compID, address string) {
+// QR codes that point at address, and broadcasts address_status_updated when
+// the stored records changed. A competition deleted meanwhile is logged and
+// skipped; any other record that cannot be written is logged at ERROR and
+// never fails the download or print it describes: the organiser then is not
+// told to reprint these tags if the address changes, which the log says. An
+// empty address records nothing (paper with no code points nowhere).
+func recordTagsPrintout(store *state.Store, hub Broadcaster, kind, compID, address string) {
 	if address == "" {
 		return
 	}
-	if _, err := store.RecordPrint(state.PrintRecord{
+	changed, err := store.RecordPrint(state.PrintRecord{
 		Kind: kind, CompetitionID: compID, Address: address, At: time.Now().UnixMilli(),
-	}); err != nil {
+	})
+	if err != nil {
+		if errors.Is(err, state.ErrCompetitionNotFound) {
+			slog.Info("mobile-app: competition was deleted while its tags were built; print record skipped",
+				"kind", kind, "competition", compID)
+			return
+		}
 		slog.Error("mobile-app: the tags were printed, but the address their QR codes point at was not recorded; they will not be listed for reprinting if the Public URL changes",
 			"kind", kind, "competition", compID, "err", err)
+		return
+	}
+	if changed && hub != nil {
+		hub.Broadcast(EventAddressStatusUpdated, nil)
 	}
 }
 

@@ -48,7 +48,7 @@ var printTypeList = func() string {
 // a `tags-pdf` printout with the Public URL its codes point at
 // (recordTagsPDFPrintouts); a record that cannot be written never fails the
 // print.
-func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.Engine) {
+func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.Engine, hub Broadcaster) {
 	r.POST("/print/:type", func(c *gin.Context) {
 		printType := c.Param("type")
 
@@ -145,7 +145,7 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 			})
 			return
 		}
-		recordTagsPDFPrintouts(store, sources, produced)
+		recordTagsPDFPrintouts(store, hub, sources, produced)
 
 		// Emit ZIP entries in a stable order (pdf.Groups order) so the archive
 		// is deterministic across runs; `produced` is a map and would otherwise
@@ -203,12 +203,12 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 // tags to print), and only the workbooks pdf.TagCodesPrinted names count: a team
 // workbook the PDF leaves out, or tags that drew no code, point at no address.
 // A record that cannot be written is logged and never fails the print.
-func recordTagsPDFPrintouts(store *state.Store, sources []pdf.SourceWorkbook, produced map[string]string) {
+func recordTagsPDFPrintouts(store *state.Store, hub Broadcaster, sources []pdf.SourceWorkbook, produced map[string]string) {
 	if _, ok := produced["tags"]; !ok {
 		return
 	}
 	for _, src := range pdf.TagCodesPrinted(sources) {
-		recordTagsPrintout(store, state.PrintKindTagsPDF, src.CompetitionID, src.TagAddress)
+		recordTagsPrintout(store, hub, state.PrintKindTagsPDF, src.CompetitionID, src.TagAddress)
 	}
 }
 

@@ -68,6 +68,27 @@ describe('publicURLIsLocal (asks isNonPublicOrigin, FR3)', () => {
         expect(publicURLIsLocal('   ')).toBe(false);
         expect(publicURLIsLocal('192.168.1.20')).toBe(false);
     });
+    it('judges link-local, carrier-grade NAT and IPv6 local ranges as local', () => {
+        for (const u of [
+            'http://169.254.10.1',
+            'http://100.64.0.1',
+            'http://100.127.255.1',
+            'http://[fd12:3456::1]',
+            'http://[fe80::1]',
+        ]) {
+            expect(publicURLIsLocal(u), u).toBe(true);
+        }
+        for (const u of [
+            'http://100.63.0.1',
+            'http://100.128.0.1',
+            'http://169.253.0.1',
+            'http://[2001:db8::1]',
+            'https://fcc.example.org',
+            'http://fe80.example.org',
+        ]) {
+            expect(publicURLIsLocal(u), u).toBe(false);
+        }
+    });
 });
 
 describe('computerMoved', () => {

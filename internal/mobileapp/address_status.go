@@ -191,11 +191,18 @@ type addressStatusStore interface {
 type addressStatus struct {
 	store addressStatusStore
 	list  interfaceLister
+	hub   Broadcaster
 	now   func() time.Time
 }
 
-func newAddressStatus(store addressStatusStore, list interfaceLister) *addressStatus {
-	return &addressStatus{store: store, list: list, now: time.Now}
+func newAddressStatus(store addressStatusStore, list interfaceLister, hub Broadcaster) *addressStatus {
+	return &addressStatus{store: store, list: list, hub: hub, now: time.Now}
+}
+
+func (a *addressStatus) broadcastUpdated() {
+	if a.hub != nil {
+		a.hub.Broadcast(EventAddressStatusUpdated, nil)
+	}
 }
 
 // publicURL is the tournament's saved Public URL, "" when there is none.

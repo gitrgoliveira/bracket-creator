@@ -325,6 +325,16 @@ describe('useAddressStatus', () => {
         expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
     });
 
+    it('reads the status again on an address_status_updated event', async () => {
+        req.fetchAddressStatus.mockResolvedValueOnce(status());
+        req.fetchAddressStatus.mockResolvedValueOnce(status({ confirmation: { publicURL: OLD, addresses: ['10.0.4.37'], at: 1 } }));
+        render(<Probe publicURL={OLD} />);
+        expect(await screen.findByTestId('qr-moved-banner')).toBeInTheDocument();
+        await act(async () => listeners.forEach((l) => l({ type: 'address_status_updated' })));
+        await waitFor(() => expect(screen.queryByTestId('qr-moved-banner')).not.toBeInTheDocument());
+        expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
+    });
+
     it('ignores other events and reads again when the Public URL changes', async () => {
         req.fetchAddressStatus.mockResolvedValue(status());
         const { rerender } = render(<Probe publicURL={OLD} />);

@@ -264,9 +264,12 @@ export const linkBase = (t) => {
 };
 
 // isNonPublicOrigin returns true when the given origin looks like a device-local
-// or LAN address that won't be reachable by remote attendees. Used to warn the
-// operator when publicURL is unset and the fallback origin would produce
-// unworkable QR codes / share links (mp-s1gl).
+// or LAN address that won't be reachable by remote attendees: loopback, .local
+// mDNS, RFC 1918 private IPv4 (10/8, 172.16/12, 192.168/16), link-local IPv4
+// (169.254.0.0/16), carrier-grade NAT (100.64.0.0/10), IPv6 unique-local
+// (fc00::/7), IPv6 link-local (fe80::/10), or any origin with an explicit port.
+// Used to warn the operator when publicURL is unset and the fallback origin
+// would produce unworkable QR codes / share links (mp-s1gl).
 //
 // Treats falsy / "null" (opaque-origin sandboxed iframe) as non-public so the
 // warning degrades gracefully and never renders "null/register/..." links.
@@ -285,6 +288,10 @@ export const isNonPublicOrigin = (origin) => {
   if (host.startsWith("10.")) return true;
   if (host.startsWith("192.168.")) return true;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
+  if (/^169\.254\.\d+\.\d+$/.test(host)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host)) return true;
+  if (/^\[f[cd][0-9a-f]{2}:/i.test(host)) return true;
+  if (/^\[fe[89ab][0-9a-f]:/i.test(host)) return true;
   if (hasPort) return true;
   return false;
 };

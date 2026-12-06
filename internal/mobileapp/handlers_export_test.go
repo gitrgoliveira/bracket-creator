@@ -3,6 +3,7 @@ package mobileapp
 import (
 	"archive/zip"
 	"bytes"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -72,6 +73,12 @@ func setupExportTestRouter(t *testing.T) *gin.Engine {
 // production auth.
 func qrExportFixture(t *testing.T, publicURL string) (*gin.Engine, *state.Store, string) {
 	t.Helper()
+	r, store, dir, _ := qrExportFixtureWithHub(t, publicURL)
+	return r, store, dir
+}
+
+func qrExportFixtureWithHub(t *testing.T, publicURL string) (*gin.Engine, *state.Store, string, *Hub) {
+	t.Helper()
 	dir := t.TempDir()
 	store, err := state.NewStore(dir)
 	require.NoError(t, err)
@@ -109,11 +116,13 @@ func qrExportFixture(t *testing.T, publicURL string) (*gin.Engine, *state.Store,
 	admin := r.Group("/api")
 	admin.Use(MaxBodyBytes(DefaultMaxBodyBytes))
 	admin.Use(AuthMiddleware(NewFileVerifier(store), store))
+	hub := NewHub()
+	t.Cleanup(hub.Close)
 	// The production registration, so the tests reach the route the app
 	// serves rather than a copy of it.
-	RegisterCompetitionHandlers(admin, store, eng, NewHub())
-	RegisterPrintHandlers(admin, store, eng)
-	return r, store, dir
+	RegisterCompetitionHandlers(admin, store, eng, hub)
+	RegisterPrintHandlers(admin, store, eng, hub)
+	return r, store, dir, hub
 }
 
 // getWorkbookExport downloads a competition's workbook with query (empty or
@@ -239,6 +248,54 @@ func TestExportWorkbook_RefusalsRecordNothing(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, getWorkbookExport(t, r, "nope", "").Code)
 	assert.Equal(t, http.StatusUnprocessableEntity, getWorkbookExport(t, r, "sw", "").Code)
 	assert.Empty(t, store.LoadPrintRecords())
+}
+
+func TestExportWorkbook_BroadcastsAddressStatusUpdatedOnTagsRecord(t *testing.T) {
+	r, _, _, hub := qrExportFixtureWithHub(t, "http://192.168.1.20:8080")
+	ch := hub.Subscribe()
+	defer hub.Unsubscribe(ch)
+
+	w := getWorkbookExport(t, r, "indiv", "?qr=off")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	select {
+	case msg := <-ch:
+		t.Fatalf("unexpected broadcast for qr=off: %s", msg.typ)
+	default:
+	}
+
+	w = getWorkbookExport(t, r, "indiv", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	select {
+	case msg := <-ch:
+		ev := decodeHubEvent(t, msg)
+		assert.Equal(t, EventAddressStatusUpdated, ev.Type)
+		assert.Nil(t, ev.Data)
+		assert.NotContains(t, msg.payload, "192.168.1.20")
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("expected address_status_updated broadcast")
+	}
+	select {
+	case msg := <-ch:
+		t.Fatalf("expected only one broadcast, got %s", msg.typ)
+	default:
+	}
+}
+
+func TestRecordTagsPrintout_DeletedCompetitionSkipsWithoutErrorOrBroadcast(t *testing.T) {
+	_, store, _, _ := qrExportFixtureWithHub(t, "http://192.168.1.20:8080")
+	require.NoError(t, store.DeleteCompetition("indiv"))
+
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	rec := &recordingBroadcaster{}
+	recordTagsPrintout(store, rec, state.PrintKindTagsWorkbook, "indiv", "http://192.168.1.20:8080")
+	assert.Empty(t, store.LoadPrintRecords())
+	assert.Empty(t, rec.events)
+	assert.Contains(t, logs.String(), "deleted")
+	assert.NotContains(t, logs.String(), "will not be listed for reprinting")
 }
 
 // TestExportResultsHandler_AuthRequired verifies the admin password gate.

@@ -646,6 +646,7 @@ func TestRecordTagsPrinted(t *testing.T) {
 		t.Helper()
 		s, err := state.NewStore(t.TempDir())
 		require.NoError(t, err)
+		require.NoError(t, s.SaveCompetition(&state.Competition{ID: "men", Name: "Men"}))
 		return s
 	}
 	run := func(t *testing.T, s *state.Store, srcs []pdf.SourceWorkbook, produced map[string]string) string {
@@ -721,6 +722,13 @@ func TestRecordTagsPrinted(t *testing.T) {
 		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3, TagAddress: address}}
 		err := recordTagsPrinted(cmd, s, bad, tagsWritten)
 		require.ErrorIs(t, err, errOutputClosed)
+	})
+
+	t.Run("a competition deleted meanwhile is skipped silently", func(t *testing.T) {
+		s := newStore(t)
+		require.NoError(t, s.DeleteCompetition("men"))
+		assert.Empty(t, run(t, s, sources, tagsWritten))
+		assert.Empty(t, s.LoadPrintRecords())
 	})
 }
 

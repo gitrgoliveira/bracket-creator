@@ -1730,17 +1730,16 @@ func TestRestore_ACrashAfterEachStepConvergesOnThePrintRecords(t *testing.T) {
 }
 
 func TestRestore_RemoveDropsTheRemovedCompetitionsPrintRecords(t *testing.T) {
-	src, _ := newRestoreTestStore(t)
+	src, srcDir := newRestoreTestStore(t)
 	restoreTestTournament(t, src, "pw")
 	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
 	addr := "http://192.168.1.20:8080"
 	menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
 	lateTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "late"}
 	posters := qrRecord(addr, 102)
-	for _, r := range []PrintRecord{menTags, lateTags, posters} {
-		_, err := src.RecordPrint(r)
-		require.NoError(t, err)
-	}
+	raw, err := encodePrintRecords([]PrintRecord{menTags, lateTags, posters})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(srcDir, QRAddressFilename), raw, 0o600))
 	a := archiveOf(t, src, ScopeTournament, "")
 	require.Contains(t, a.Files, QRAddressFilename)
 
@@ -1748,7 +1747,7 @@ func TestRestore_RemoveDropsTheRemovedCompetitionsPrintRecords(t *testing.T) {
 	restoreTestTournament(t, dst, "pw")
 	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
 	addRestoreComp(t, dst, "late", "Late", "L", MatchStatusScheduled, "B")
-	_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
+	_, err = dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
 	require.NoError(t, err)
 
 	_, err = dst.Restore(RestoreRequest{
@@ -1830,23 +1829,22 @@ func TestRestore_RecoveryDropsRemovedCompetitionsPrintRecords(t *testing.T) {
 	addr := "http://192.168.1.20:8080"
 
 	t.Run("tournament restore rolled forward drops removed competition's record", func(t *testing.T) {
-		src, _ := newRestoreTestStore(t)
+		src, srcDir := newRestoreTestStore(t)
 		restoreTestTournament(t, src, "pw")
 		addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
 		menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
 		lateTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "late"}
 		posters := qrRecord(addr, 102)
-		for _, r := range []PrintRecord{menTags, lateTags, posters} {
-			_, err := src.RecordPrint(r)
-			require.NoError(t, err)
-		}
+		raw, err := encodePrintRecords([]PrintRecord{menTags, lateTags, posters})
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(filepath.Join(srcDir, QRAddressFilename), raw, 0o600))
 		a := archiveOf(t, src, ScopeTournament, "")
 
 		dst, dir := newRestoreTestStore(t)
 		restoreTestTournament(t, dst, "pw")
 		addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
 		addRestoreComp(t, dst, "late", "Late", "L", MatchStatusScheduled, "B")
-		_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
+		_, err = dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
 		require.NoError(t, err)
 
 		t.Cleanup(func() { afterRestoreStep = nil })

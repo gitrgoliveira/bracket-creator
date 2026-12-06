@@ -89,12 +89,16 @@ func RegisterAddressStatusHandlers(r *gin.RouterGroup, a *addressStatus) {
 			respondAddressError(c, http.StatusConflict, addressCodePublicURLChanged, "The Public URL was changed on another device. Check the new address and confirm it again.")
 			return
 		}
-		if _, err := a.store.SaveAddressConfirmation(state.AddressConfirmation{
+		changed, err := a.store.SaveAddressConfirmation(state.AddressConfirmation{
 			PublicURL: publicURL, Addresses: lists.current, At: a.now().UnixMilli(),
-		}); err != nil {
+		})
+		if err != nil {
 			slog.Error("mobile-app: the address confirmation was not saved", "err", err)
 			respondAddressError(c, http.StatusInternalServerError, addressCodeWriteFailed, "The confirmation could not be saved. Try again.")
 			return
+		}
+		if changed {
+			a.broadcastUpdated()
 		}
 		c.JSON(http.StatusOK, a.answer(publicURL, lists))
 	})
@@ -119,11 +123,15 @@ func RegisterAddressStatusHandlers(r *gin.RouterGroup, a *addressStatus) {
 			respondAddressError(c, http.StatusBadRequest, printRecordCodeBadRequest, "The posters' address must be a web address starting with http:// or https://. Reload the page and try again.")
 			return
 		}
-		if _, err := a.store.RecordPrint(state.PrintRecord{
+		changed, err := a.store.RecordPrint(state.PrintRecord{
 			Kind: state.PrintKindPosters, Address: address, At: a.now().UnixMilli(),
-		}); err != nil {
+		})
+		if err != nil {
 			respondPrintRecordsWriteError(c, err)
 			return
+		}
+		if changed {
+			a.broadcastUpdated()
 		}
 		c.JSON(http.StatusOK, gin.H{"records": a.printRecords()})
 	})
@@ -140,9 +148,13 @@ func RegisterAddressStatusHandlers(r *gin.RouterGroup, a *addressStatus) {
 			respondAddressError(c, http.StatusBadRequest, printRecordCodeBadRequest, "The page must name the printouts that were reprinted. Reload the page and try again.")
 			return
 		}
-		if _, err := a.store.ClearPrintRecords(*body.Records); err != nil {
+		changed, err := a.store.ClearPrintRecords(*body.Records)
+		if err != nil {
 			respondPrintRecordsWriteError(c, err)
 			return
+		}
+		if changed {
+			a.broadcastUpdated()
 		}
 		c.JSON(http.StatusOK, gin.H{"records": a.printRecords()})
 	})

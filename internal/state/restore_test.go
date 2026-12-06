@@ -1689,3 +1689,141 @@ func TestRestore_RemoveDropsTheRemovedCompetitionsPrintRecords(t *testing.T) {
 	assert.Equal(t, []PrintRecord{posters, menTags}, dst.LoadPrintRecords())
 	assertNoStaging(t, dir)
 }
+
+func TestRestore_UndoOfCompetitionScopeRestoreDropsRemovedPrintRecords(t *testing.T) {
+	addr := "http://192.168.1.20:8080"
+
+	t.Run("copy then undo drops only the removed competition's records", func(t *testing.T) {
+		s, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, s, "pw")
+		addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+		a := archiveOf(t, s, ScopeCompetition, "men")
+
+		var sc safetyCopy
+		_, err := s.Restore(RestoreRequest{
+			Archive:    a,
+			BeforeSwap: sc.hook(t),
+			Decisions:  map[string]RestoreDecision{"men": {Action: RestoreCopy, CopyName: "Men two"}},
+		})
+		require.NoError(t, err)
+
+		menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
+		copyTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "men-two"}
+		posters := qrRecord(addr, 102)
+		for _, r := range []PrintRecord{menTags, copyTags, posters} {
+			_, err := s.RecordPrint(r)
+			require.NoError(t, err)
+		}
+
+		_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+		require.NoError(t, err)
+
+		ids, err := s.ListCompetitions()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"men"}, ids)
+		assert.Equal(t, []PrintRecord{posters, menTags}, s.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+
+	t.Run("create then undo removes qr-address.json and a later same-named competition inherits none", func(t *testing.T) {
+		src, _ := newRestoreTestStore(t)
+		addRestoreComp(t, src, "extra", "Extra", "E", MatchStatusScheduled, "A")
+		a := archiveOf(t, src, ScopeCompetition, "extra")
+
+		dst, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, dst, "pw")
+
+		var sc safetyCopy
+		_, err := dst.Restore(RestoreRequest{Archive: a, BeforeSwap: sc.hook(t)})
+		require.NoError(t, err)
+
+		_, err = dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "extra"})
+		require.NoError(t, err)
+
+		_, err = dst.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+		require.NoError(t, err)
+
+		assert.Empty(t, dst.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+		assert.True(t, os.IsNotExist(err))
+
+		addRestoreComp(t, dst, "extra", "Extra", "E", MatchStatusScheduled, "A")
+		assert.Empty(t, dst.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+}
+
+func TestRestore_RecoveryDropsRemovedCompetitionsPrintRecords(t *testing.T) {
+	addr := "http://192.168.1.20:8080"
+
+	t.Run("tournament restore rolled forward drops removed competition's record", func(t *testing.T) {
+		src, _ := newRestoreTestStore(t)
+		restoreTestTournament(t, src, "pw")
+		addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+		menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
+		lateTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "late"}
+		posters := qrRecord(addr, 102)
+		for _, r := range []PrintRecord{menTags, lateTags, posters} {
+			_, err := src.RecordPrint(r)
+			require.NoError(t, err)
+		}
+		a := archiveOf(t, src, ScopeTournament, "")
+
+		dst, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, dst, "pw")
+		addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+		addRestoreComp(t, dst, "late", "Late", "L", MatchStatusScheduled, "B")
+		_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 200, CompetitionID: "late"})
+		require.NoError(t, err)
+
+		t.Cleanup(func() { afterRestoreStep = nil })
+		afterRestoreStep = func(int, restoreStep) error { return errInjectedCrash }
+		_, err = dst.Restore(RestoreRequest{
+			Archive: a,
+			Decisions: map[string]RestoreDecision{
+				"men":  {Action: RestoreReplace},
+				"late": {Action: RestoreRemove},
+			},
+		})
+		require.ErrorIs(t, err, errInjectedCrash)
+		afterRestoreStep = nil
+
+		recovered, err := NewStore(dir)
+		require.NoError(t, err)
+		assert.Equal(t, []PrintRecord{posters, menTags}, recovered.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+
+	t.Run("competition-scope undo rolled forward drops removed competition's record", func(t *testing.T) {
+		s, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, s, "pw")
+		addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+		a := archiveOf(t, s, ScopeCompetition, "men")
+
+		var sc safetyCopy
+		_, err := s.Restore(RestoreRequest{
+			Archive:    a,
+			BeforeSwap: sc.hook(t),
+			Decisions:  map[string]RestoreDecision{"men": {Action: RestoreCopy, CopyName: "Men two"}},
+		})
+		require.NoError(t, err)
+
+		menTags := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"}
+		copyTags := PrintRecord{Kind: PrintKindTagsPDF, Address: addr, At: 101, CompetitionID: "men-two"}
+		for _, r := range []PrintRecord{menTags, copyTags} {
+			_, err := s.RecordPrint(r)
+			require.NoError(t, err)
+		}
+
+		t.Cleanup(func() { afterRestoreStep = nil })
+		afterRestoreStep = func(int, restoreStep) error { return errInjectedCrash }
+		_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+		require.ErrorIs(t, err, errInjectedCrash)
+		afterRestoreStep = nil
+
+		recovered, err := NewStore(dir)
+		require.NoError(t, err)
+		assert.Equal(t, []PrintRecord{menTags}, recovered.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+}

@@ -141,6 +141,24 @@ describe('AdminExport QR address safety', () => {
     expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
   });
 
+  it('names another competition in the reprint list rather than its id', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      records: [{ kind: 'tags-pdf', competitionId: 'women-open', address: OLD, at: Date.now() }],
+    }));
+    const t = {
+      id: 't1',
+      publicURL: NEW,
+      competitions: [
+        { id: 'c1', name: 'Open Men' },
+        { id: 'women-open', name: 'Women Open' },
+      ],
+    };
+    await mount(comp(), t);
+    const list = screen.getByTestId('qr-reprint-list');
+    expect(list).toHaveTextContent('Tags for Women Open');
+    expect(list).not.toHaveTextContent('women-open');
+  });
+
   it('shows neither when the status read fails', async () => {
     req.fetchAddressStatus.mockRejectedValue(new Error('down'));
     await mount(comp(), { id: 't1', publicURL: NEW });

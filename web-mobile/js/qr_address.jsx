@@ -574,6 +574,8 @@ export function PhoneTest({ qr, address }) {
         };
     }, [base, fits, round, password]);
 
+    if (!base) return null;
+
     const tested = addressTested(qr && qr.status, base);
     let hint;
     if (!fits) hint = PHONE_TEST_TOO_LONG;

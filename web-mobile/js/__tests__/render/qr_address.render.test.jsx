@@ -24,7 +24,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 const {
     MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
     useQrCodesOn, useAddressStatus, recordPosters,
-    MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, TAGS_WITHOUT_CODES,
+    MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG, TAGS_WITHOUT_CODES,
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
     ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, NEW_CODE_LABEL,
 } = await import('../../qr_address.jsx');
@@ -209,6 +209,17 @@ describe('PhoneTest', () => {
         await screen.findByTestId('qr-test-code');
         expect(screen.getByTestId('qr-test-badge')).toHaveTextContent(TESTED_LABEL);
         expect(screen.getByTestId('qr-test-hint')).toHaveTextContent('A phone opened this address from this network at 09:05.');
+    });
+
+    it('draws nothing and does not call the address too long when there is no address', async () => {
+        const { container, rerender } = render(<PhoneTest qr={qrOf(status())} address="" />);
+        expect(container).toBeEmptyDOMElement();
+        expect(screen.queryByText(PHONE_TEST_TOO_LONG)).toBeNull();
+        expect(req.makeCheckCode).not.toHaveBeenCalled();
+
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        rerender(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        expect(await screen.findByTestId('qr-test-code')).toHaveAttribute('data-text', `${NEW}/check/abc`);
     });
 });
 

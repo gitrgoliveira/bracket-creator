@@ -605,9 +605,10 @@ func (s *Store) PlanRestore(req RestoreRequest) (RestorePlan, error) {
 //     failure from here to the journal removes the staging folder.
 //  3. Lock, in the one order every arm takes: compRenameMu, courtCheckMu, the
 //     affected competitions' write locks in sorted id order, s.mu, then
-//     tournamentMu for a tournament restore. Then judge the plan again under
-//     the locks (plan_changed, copy_name_taken, matches_running), and stage
-//     tournament.md again when its password changed meanwhile.
+//     tournamentMu for a tournament restore or one that removes a competition.
+//     Then judge the plan again under the locks (plan_changed,
+//     copy_name_taken, matches_running), and stage tournament.md again when
+//     its password changed meanwhile.
 //  4. Settle every affected competition's pending WAL, so a restart cannot
 //     replay old intents over the restored files.
 //  5. BeforeSwap, fed by snapshotLocked under the locks already held.
@@ -720,7 +721,8 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if w.tournament {
+	tournamentLocked := w.tournament || len(w.removed) > 0
+	if tournamentLocked {
 		s.tournamentMu.Lock()
 		defer s.tournamentMu.Unlock()
 	}
@@ -738,6 +740,10 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	}
 	if err := w2.refusal(req); err != nil {
 		return w2.plan, err
+	}
+	if !tournamentLocked && (w2.tournament || len(w2.removed) > 0) {
+		s.tournamentMu.Lock()
+		defer s.tournamentMu.Unlock()
 	}
 	if w2.tournament {
 		if p2 := mergedPassword(req, live2); p2 != password {
@@ -818,7 +824,7 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	if runErr != nil {
 		return w2.plan, fmt.Errorf("restore stopped part way; it completes when the server next starts: %w", runErr)
 	}
-	if w2.tournament && len(w2.removed) > 0 {
+	if len(w2.removed) > 0 {
 		if derr := s.dropPrintRecordsOfLocked(w2.removed...); derr != nil {
 			slog.Warn("state: the print records of removed competitions were not dropped", "ids", w2.removed, "error", derr)
 		}

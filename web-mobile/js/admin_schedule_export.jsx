@@ -142,7 +142,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
     {computerMoved(qr.status) ? (
       <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={scrollToPhoneTest} />
     ) : (
-      <ReprintList qr={qr} publicURL={publicURL} competitions={[{ id: cid, name: c.name ?? cfg.name }]} />
+      <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
     )}
     <div className="row">
       <div className="card">

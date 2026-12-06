@@ -378,8 +378,9 @@ func TestAddressCheck_ClearedWhenTheTournamentIsReplaced(t *testing.T) {
 	})
 }
 
-// A new tournament made on a data folder clears any print records left by a
-// previous one; a re-POST over an existing tournament keeps them.
+// A new tournament made on a data folder (first POST or first PUT) clears any
+// print records left by a previous one; a re-POST or PUT over an existing
+// tournament keeps them.
 func TestPrintRecords_ClearedForNewTournament(t *testing.T) {
 	record := state.PrintRecord{Kind: state.PrintKindPosters, Address: "http://192.168.1.20:8080", At: 1}
 	postTournament := func(t *testing.T, r *gin.Engine, password string) *httptest.ResponseRecorder {
@@ -387,6 +388,23 @@ func TestPrintRecords_ClearedForNewTournament(t *testing.T) {
 		body, err := json.Marshal(map[string]any{"name": "Fresh Taikai", "date": "01-06-2026", "password": "pw", "courts": []string{"A"}})
 		require.NoError(t, err)
 		req := httptest.NewRequest(http.MethodPost, "/api/tournament", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		if password != "" {
+			req.Header.Set("X-Tournament-Password", password)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+	putTournament := func(t *testing.T, r *gin.Engine, name, password, version string) *httptest.ResponseRecorder {
+		t.Helper()
+		payload := map[string]any{"name": name, "date": "01-06-2026", "courts": []string{"A"}, "tournamentVersion": version}
+		if password == "" {
+			payload["password"] = "pw"
+		}
+		body, err := json.Marshal(payload)
+		require.NoError(t, err)
+		req := httptest.NewRequest(http.MethodPut, "/api/tournament", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		if password != "" {
 			req.Header.Set("X-Tournament-Password", password)
@@ -427,6 +445,51 @@ func TestPrintRecords_ClearedForNewTournament(t *testing.T) {
 
 		w = postTournament(t, r, "pw")
 		require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+		assert.Equal(t, []state.PrintRecord{record}, store.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, state.QRAddressFilename))
+		assert.NoError(t, err)
+	})
+
+	t.Run("a first PUT over a stale folder clears them", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := state.NewStore(dir)
+		require.NoError(t, err)
+		_, err = store.RecordPrint(record)
+		require.NoError(t, err)
+		require.NotEmpty(t, store.LoadPrintRecords())
+		_, err = store.SaveAddressPass(state.AddressPass{Address: "http://192.168.1.20:8080", Addresses: []string{"192.168.1.20"}, At: 1})
+		require.NoError(t, err)
+		_, err = store.SaveAddressConfirmation(state.AddressConfirmation{PublicURL: "http://192.168.1.20:8080", Addresses: []string{"192.168.1.20"}, At: 1})
+		require.NoError(t, err)
+
+		r, _ := newBackupRouter(t, store)
+		w := putTournament(t, r, "Fresh Taikai", "", "initial")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Empty(t, store.LoadPrintRecords())
+		_, err = os.Stat(filepath.Join(dir, state.QRAddressFilename))
+		assert.ErrorIs(t, err, os.ErrNotExist)
+		assert.Equal(t, state.AddressCheck{}, store.LoadAddressCheck())
+	})
+
+	t.Run("a PUT over an existing tournament keeps them", func(t *testing.T) {
+		dir := t.TempDir()
+		store, err := state.NewStore(dir)
+		require.NoError(t, err)
+		r, _ := newBackupRouter(t, store)
+
+		w := putTournament(t, r, "Fresh Taikai", "", "initial")
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+
+		_, err = store.RecordPrint(record)
+		require.NoError(t, err)
+		require.Equal(t, []state.PrintRecord{record}, store.LoadPrintRecords())
+
+		stored, err := store.LoadTournament()
+		require.NoError(t, err)
+		require.NotNil(t, stored)
+
+		w = putTournament(t, r, "Updated Taikai", "pw", state.TournamentVersion(stored))
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 		assert.Equal(t, []state.PrintRecord{record}, store.LoadPrintRecords())
 		_, err = os.Stat(filepath.Join(dir, state.QRAddressFilename))
 		assert.NoError(t, err)

@@ -42,21 +42,37 @@ const CourtPicker = window.CourtPicker;
 export function sortShiaijoMatches(matches) {
     const groupRank = (s) => (s === "running" || s === "scheduled" ? 0 : s === "completed" ? 1 : 2);
 
-    const toEntry = (m) => ({
+    return [...matches].sort((a, b) => {
+        const ra = groupRank(a.status);
+        const rb = groupRank(b.status);
+        if (ra !== rb) return ra - rb;
+        return compareCourtDayQueue(queueEntry(a), queueEntry(b));
+    });
+}
+
+// A console match as the court-day queue comparator reads it.
+function queueEntry(m) {
+    return {
         competitionId: m.competitionId || m.compId || "",
         competitionStartTime: m.competitionStartTime || "",
         date: m.date || "",
         status: m.status || "",
         scheduledAt: m.scheduledAt || "",
         drawIndex: m.drawIndex ?? 0,
-    });
+    };
+}
 
-    return [...matches].sort((a, b) => {
-        const ra = groupRank(a.status);
-        const rb = groupRank(b.status);
-        if (ra !== rb) return ra - rb;
-        return compareCourtDayQueue(toEntry(a), toEntry(b));
-    });
+// timeSwapMoves: whether swapping the times of a waiting match and its
+// neighbour in the court's queue (direction "up": the neighbour is above it,
+// "down": below) puts the match on the neighbour's side of it. A swap moves
+// nothing when the two share a time (a court shared by competitions timed into
+// the same slots, or two matches with no time) or when either is on another
+// day, which the queue sorts on before the time.
+export function timeSwapMoves(m, neighbour, direction) {
+    const after = compareCourtDayQueue(
+        queueEntry({ ...m, scheduledAt: neighbour.scheduledAt }),
+        queueEntry({ ...neighbour, scheduledAt: m.scheduledAt }));
+    return direction === "up" ? after < 0 : after > 0;
 }
 
 // Completed bouts read in the order they were PLAYED, oldest first, which is

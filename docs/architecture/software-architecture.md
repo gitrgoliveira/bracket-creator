@@ -444,7 +444,7 @@ every public page, including the display surfaces. `bundle_operator.jsx` holds t
 names the bundle, `vendor.js` and `app.css` in the page it serves, and serves them under
 `/dist/<content hash>/`, so a browser caches each build for good and fetches the new files after
 a release. Going from a public page to `/admin`, or back, is a full page load. The router
-(`crossesBundle` in `router.jsx`) starts it in place of an in-page route change, and the app's own
+(`crossesBundle` in `router.jsx`) starts it in place of an in-page route change. The app's own
 mode changes, such as signing in or Viewer mode, start it from an effect in `app.jsx` that asks
 `modeCrossesBundle` (`bundle_crossing.jsx`, which also carries the sign-in across the load).
 

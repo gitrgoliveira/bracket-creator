@@ -159,6 +159,66 @@ describe('Next comes from the court-wide order (FR15)', () => {
   });
 });
 
+// Move up and Move down reorder the court-wide queue by swapping the two
+// matches' times, which moves nothing when they share a time or sit on
+// different days: the console says so and sends nothing, never "Moved".
+describe('Move up and Move down over the court-wide queue', () => {
+  const upcomingRow = (c, name) => [...c.utils.container.querySelectorAll('.shiaijo-group .shiaijo-qrow')]
+    .find((r) => r.textContent.includes(name));
+  const tap = async (c, name, label) => {
+    window.API.updateMatchTime.mockClear();
+    await act(async () => { within(upcomingRow(c, name)).getByRole('button', { name: label }).click(); });
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  };
+
+  it("swaps the times with another competition's match above when the times differ", async () => {
+    const rows = [
+      row('m1', 'scheduled', '13:00', men),
+      row('m2', 'scheduled', '13:30', men),
+      row('t3', 'scheduled', '13:40', teams),
+    ];
+    const c = await mountAlternating(rows);
+    try {
+      await tap(c, 'Shiro t3', 'Move up');
+      expect(window.API.updateMatchTime.mock.calls.map((call) => call.slice(0, 3))).toEqual([
+        ['teams', 't3', '13:30'], ['men', 'm2', '13:40'],
+      ]);
+      expect(c.showToast).toHaveBeenLastCalledWith('Moved Shiro t3 earlier in the queue');
+    } finally { c.restore(); }
+  });
+
+  it('sends nothing and says why when the match above has the same time', async () => {
+    const rows = [
+      row('m1', 'scheduled', '13:00', men),
+      row('m2', 'scheduled', '13:30', men),
+      row('t3', 'scheduled', '13:30', teams),
+    ];
+    const c = await mountAlternating(rows);
+    try {
+      await tap(c, 'Shiro t3', 'Move up');
+      expect(window.API.updateMatchTime).not.toHaveBeenCalled();
+      expect(c.showToast).toHaveBeenLastCalledWith(
+        'Shiro t3 cannot move earlier here: it has the same time as the match above it. Change its time on the Schedule page.', 'error');
+    } finally { c.restore(); }
+  });
+
+  it("sends nothing and says why when the match below is on another day", async () => {
+    const today = paceClockNow().today;
+    const rows = [
+      row('m1', 'scheduled', '09:00', men),
+      row('t1', 'scheduled', '10:00', teams),
+      row('t2', 'scheduled', '10:15', teams),
+    ];
+    const c = await mountAlternating(rows, { dates: { men: '01-01-2020', teams: today } });
+    try {
+      await tap(c, 'Shiro m1', 'Move down');
+      expect(window.API.updateMatchTime).not.toHaveBeenCalled();
+      expect(c.showToast).toHaveBeenLastCalledWith(
+        'Shiro m1 cannot move later here: the match below it is on another day. Change its time on the Schedule page.', 'error');
+    } finally { c.restore(); }
+  });
+});
+
 describe('Start match on another competition switches the console first (FR15)', () => {
   it('switches to the Next match\'s competition and starts it', async () => {
     const rows = [

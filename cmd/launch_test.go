@@ -375,21 +375,33 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 	assert.Contains(t, string(logged), "Bracket Creator has stopped.")
 }
 
-// TestLaunch_StopButtonStopsALaunchWithNoTrayIcon: where no tray icon shows
-// (the test's tray cannot draw one), the folder page is told to offer the
-// Stop button, and the button stops the launch as Ctrl+C and the tray's Quit
-// do: the server stops and the folder closes.
+// TestLaunch_SetsReleaseModeBeforeTheFirstEngine pins that run switches gin to
+// release mode at the very start (observed at openLog, before any engine is
+// built), so a terminal launch never prints gin's debug-mode warning.
 func TestLaunch_SetsReleaseModeBeforeTheFirstEngine(t *testing.T) {
 	gin.SetMode(gin.DebugMode)
 	t.Cleanup(func() { gin.SetMode(gin.TestMode) })
 	tl := newTestLaunch(t)
+	origLogPath := tl.l.logPath
+	var (
+		once          sync.Once
+		modeAtOpenLog string
+	)
+	tl.l.logPath = func() (string, error) {
+		once.Do(func() { modeAtOpenLog = gin.Mode() })
+		return origLogPath()
+	}
 	done := tl.start()
 	waitFor(t, tl.starter.opened, "the browser to open")
-	assert.Equal(t, gin.ReleaseMode, gin.Mode())
 	tl.interrupt(t)
 	require.NoError(t, waitFor(t, done, "the launch to end"))
+	assert.Equal(t, gin.ReleaseMode, modeAtOpenLog)
 }
 
+// TestLaunch_StopButtonStopsALaunchWithNoTrayIcon: where no tray icon shows
+// (the test's tray cannot draw one), the folder page is told to offer the
+// Stop button, and the button stops the launch as Ctrl+C and the tray's Quit
+// do: the server stops and the folder closes.
 func TestLaunch_StopButtonStopsALaunchWithNoTrayIcon(t *testing.T) {
 	tl := newTestLaunch(t)
 	done := tl.start()

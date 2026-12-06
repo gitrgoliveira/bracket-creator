@@ -415,7 +415,6 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                         <FolderError error={errorAt('password')} />
                     </div>
                 )}
-                {!showPassword && errorAt('password') && <FolderError error={errorAt('password')} />}
                 {errorAt('page') && <div className="alert alert--error" role="alert">{errorAt('page').text}</div>}
                 <div className="folder-page__actions">
                     <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={!ready}

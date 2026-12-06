@@ -468,6 +468,13 @@ func TestOpenCreateAcceptsAFolderHoldingOnlyFileManagerFiles(t *testing.T) {
 		}
 	}
 	expectRefusal(t, f.openPath(t, held, true, ""), http.StatusConflict, "folder_exists")
+
+	// A directory carrying one of those names is content, not a file-manager file.
+	dirNamed := filepath.Join(t.TempDir(), "DirNamed")
+	if err := os.MkdirAll(filepath.Join(dirNamed, ".DS_Store"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	expectRefusal(t, f.openPath(t, dirNamed, true, ""), http.StatusConflict, "folder_exists")
 }
 
 func TestOpenTakesAPathAsTheOrganiserPastesIt(t *testing.T) {
@@ -576,6 +583,31 @@ func TestAnEmptyFolderIsLeftEmptyByAFailedOpenSoARetryIsNotRefused(t *testing.T)
 	expectRefusal(t, f.openPath(t, held, false, ""), http.StatusUnprocessableEntity, "folder_check_failed")
 	if _, err := os.Stat(note); err != nil {
 		t.Fatalf("a failed open of an existing folder removed its files: %v", err)
+	}
+}
+
+func TestAFailedOpenKeepsFileManagerFilesAndRemovesWhatItWrote(t *testing.T) {
+	f := newServerFixture(t, nil)
+	f.opener.failWith = errors.New("not this one")
+	f.opener.leaves = ".server.lock"
+	viewed := filepath.Join(t.TempDir(), "Viewed in Finder")
+	if err := os.MkdirAll(viewed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dsStore := filepath.Join(viewed, ".DS_Store")
+	if err := os.WriteFile(dsStore, []byte("finder"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	expectRefusal(t, f.openPath(t, viewed, true, ""), http.StatusUnprocessableEntity, "folder_check_failed")
+	if _, err := os.Stat(dsStore); err != nil {
+		t.Fatalf("the failed open removed the file manager's file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(viewed, ".server.lock")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the failed open left .server.lock behind: err %v", err)
+	}
+	f.opener.failWith = nil
+	if rec := f.openPath(t, viewed, true, ""); rec.Code != http.StatusOK {
+		t.Fatalf("the retry on the same folder: %d %s", rec.Code, rec.Body.String())
 	}
 }
 

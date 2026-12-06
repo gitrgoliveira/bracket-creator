@@ -226,6 +226,20 @@ describe('switching while a tournament is open', () => {
         expect(onOpened).not.toHaveBeenCalled();
     });
 
+    it('drops the wrong-password message when the folder that is open is picked instead', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('That is not the admin password of the tournament that is open.', { code: 'wrong_password', status: 401 });
+        });
+        await mount(OPEN, { open });
+        fireEvent.change(screen.getByLabelText('Admin password of the tournament open now'), { target: { value: 'guess' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(screen.getByRole('alert')).toHaveTextContent('That is not the admin password of the tournament that is open.');
+        fireEvent.click(screen.getByRole('radio', { name: /Spring Taikai/ }));
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByLabelText('Admin password of the tournament open now')).toBeNull();
+    });
+
     it('needs no password to go back to the folder that is open', async () => {
         const { api } = await mount(OPEN);
         fireEvent.click(screen.getByRole('radio', { name: /Spring Taikai/ }));

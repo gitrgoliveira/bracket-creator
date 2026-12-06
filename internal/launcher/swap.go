@@ -101,11 +101,11 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 // it after a failed open, so a retry on the same path is not refused as a
 // folder that holds something. Everything under madeRoot (the folder, any
 // missing parent above it, the lock the checks took) is this request's. When
-// the request made nothing, the folder was there and empty (prepareFolder
-// refuses any other), so only what the open wrote into it goes, and the
-// folder stays the organiser's. An existing tournament folder (create unset)
-// is never touched, and this function is not called when another server holds
-// the folder.
+// the request made nothing, the folder was there and held at most the file
+// manager's own files (prepareFolder refuses any other), so only what the open
+// wrote into it goes, and the folder and any file-manager files already there
+// stay. An existing tournament folder (create unset) is never touched, and this
+// function is not called when another server holds the folder.
 func takeBackWhatTheOpenMade(path string, create bool, madeRoot string) {
 	if madeRoot != "" {
 		if err := os.RemoveAll(madeRoot); err != nil {
@@ -122,6 +122,9 @@ func takeBackWhatTheOpenMade(path string, create bool, madeRoot string) {
 		return
 	}
 	for _, e := range entries {
+		if isFileManagerFile(e) {
+			continue
+		}
 		if err := os.RemoveAll(filepath.Join(path, e.Name())); err != nil {
 			slog.Warn("launch: what a failed open wrote was not removed", "folder", path, "name", e.Name(), "err", err)
 		}
@@ -182,11 +185,17 @@ func prepareFolder(path string, create bool) (madeRoot string, err error) {
 // have shown, which do not make it a folder with things in it.
 var fileManagerFiles = []string{".DS_Store", "desktop.ini", "Thumbs.db"}
 
+// isFileManagerFile reports whether e is a file (not a directory) that Finder
+// or Explorer puts in a folder it has shown.
+func isFileManagerFile(e os.DirEntry) bool {
+	return !e.IsDir() && slices.ContainsFunc(fileManagerFiles, func(name string) bool { return strings.EqualFold(name, e.Name()) })
+}
+
 // holdsContent reports whether entries hold anything beyond the file
 // manager's own bookkeeping files.
 func holdsContent(entries []os.DirEntry) bool {
 	for _, e := range entries {
-		if !slices.ContainsFunc(fileManagerFiles, func(name string) bool { return strings.EqualFold(name, e.Name()) }) {
+		if !isFileManagerFile(e) {
 			return true
 		}
 	}

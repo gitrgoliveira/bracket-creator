@@ -5,7 +5,7 @@ import { competitionHasRecordedResult } from './recorded_result.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { canShuffleUnseeded } from './competition_shape.jsx';
 import {
-  MovedBanner, ReprintList, TagsQrGroup, PhoneTestDialog, REVEAL_LINK_NOTE_HERE,
+  MovedBanner, PaperWarning, ReprintList, TagsQrGroup, PhoneTestDialog, REVEAL_LINK_NOTE_HERE,
   tagsCarryCodes, revealNoteCompetitions, computerMoved, qrOption,
   useAddressStatus, useQrCodesOn, scrollToPhoneTest,
 } from './qr_address.jsx';
@@ -147,7 +147,12 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
     {computerMoved(qr.status) ? (
       <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={testPhone} />
     ) : (
-      <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
+      <>
+        {showQrGroup && codesOn && (
+          <PaperWarning url={publicURL} className="qr-page-banner" onEditDetails={onEditTournament} />
+        )}
+        <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
+      </>
     )}
     {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} onClose={() => setPhoneTestOpen(false)} />}
     <div className="row">

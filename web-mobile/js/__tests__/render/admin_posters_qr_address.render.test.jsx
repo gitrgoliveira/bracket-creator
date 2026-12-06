@@ -25,7 +25,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 
 const { AdminPostersPage, PRINTING_CLASS } = await import('../../admin_posters.jsx');
 const { POSTER_RULES } = await import('../../posters_model.jsx');
-const { MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, UNTESTED_LABEL, TESTED_LABEL } = await import('../../qr_address.jsx');
+const { MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, UNTESTED_LABEL, TESTED_LABEL, EDIT_DETAILS_LABEL } = await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
 const VENUE = 'http://10.0.4.37:8093';
@@ -104,6 +104,17 @@ describe('the banners above the picker', () => {
     expect(banner.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('hides the reprint list while the moved banner shows', async () => {
+    const records = [
+      { kind: 'posters', address: 'http://192.168.1.5:8093', at: Date.UTC(2026, 11, 3, 12) },
+    ];
+    req.fetchAddressStatus.mockResolvedValue(status({ held: false, addresses: ['10.0.4.37'], records }));
+    await mount();
+    await screen.findByTestId('qr-moved-banner');
+    expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+  });
+
   it('Edit details leaves for Edit details, and Test with your phone brings the phone test into view', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ held: false, addresses: ['10.0.4.37'] }));
     await mount();
@@ -121,6 +132,16 @@ describe('the banners above the picker', () => {
     expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(PAPER_WARNING);
     expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
     expect(screen.queryByTestId('posters-address-warning')).toBeNull();
+  });
+
+  it('gives the paper warning an Edit details button that opens Edit details', async () => {
+    await mount();
+    const paper = screen.getByTestId('qr-paper-warning');
+    expect(paper).toHaveTextContent(PAPER_WARNING);
+    const btn = screen.getByRole('button', { name: EDIT_DETAILS_LABEL });
+    expect(paper).toContainElement(btn);
+    await tap(EDIT_DETAILS_LABEL);
+    expect(onEditTournament).toHaveBeenCalledTimes(1);
   });
 
   it('shows the paper warning while the status cannot be read, since it judges the saved Public URL alone', async () => {

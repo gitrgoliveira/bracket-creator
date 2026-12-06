@@ -429,13 +429,17 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
           </div>
         </div>
 
-        {/* The computer moved, or else the saved Public URL is a local address
-            (FR5, FR2): one banner, never both. The blank-URL warning below
-            needs a blank Public URL, so it never shows with either. */}
-        {moved
-          ? <MovedBanner qr={qr} onEditDetails={editDetails} onTestPhone={scrollToPhoneTest} />
-          : <PaperWarning url={t.publicURL} className="qr-page-banner" />}
-        <ReprintList qr={qr} publicURL={t.publicURL} competitions={t.competitions} />
+        {/* The moved banner replaces both the paper warning and the reprint list
+            (FR5, FR2, FR8). The blank-URL warning below needs a blank Public URL,
+            so it never shows with either. */}
+        {moved ? (
+          <MovedBanner qr={qr} onEditDetails={editDetails} onTestPhone={scrollToPhoneTest} />
+        ) : (
+          <>
+            <PaperWarning url={t.publicURL} className="qr-page-banner" onEditDetails={editDetails} />
+            <ReprintList qr={qr} publicURL={t.publicURL} competitions={t.competitions} />
+          </>
+        )}
 
         {showAddressWarning && (
           <div className="alert alert--warn poster-no-print" role="note" data-testid="posters-address-warning">

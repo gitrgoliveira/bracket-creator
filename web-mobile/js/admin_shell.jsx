@@ -22,7 +22,7 @@ import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, d
 import {
   useAddressStatus, useQrCodesOn, computerMoved, tagsCarryCodes, tagsCanCarryCodes,
   revealNoteCompetitions, revealLinkNote, qrOption, scrollToPhoneTest,
-  MovedBanner, ReprintList, PhoneTest, PhoneTestDialog, TagsQrGroup, QrRowAddress,
+  MovedBanner, PaperWarning, ReprintList, PhoneTest, PhoneTestDialog, TagsQrGroup, QrRowAddress,
 } from './qr_address.jsx';
 
 const { useState, useMemo, useEffect, useRef, useLayoutEffect } = React;
@@ -877,7 +877,12 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
         {moved ? (
           <MovedBanner qr={qr} className="" onEditDetails={onEditTournament} onTestPhone={testPhone} />
         ) : (
-          <ReprintList qr={qr} publicURL={publicURL} competitions={comps} className="" />
+          <>
+            {rowsNameAddress && codesOn && (
+              <PaperWarning url={publicURL} className="" onEditDetails={onEditTournament} />
+            )}
+            <ReprintList qr={qr} publicURL={publicURL} competitions={comps} className="" />
+          </>
         )}
         {phoneTestOpen && !groupTestShown && (
           <div className="qr-group qr-group--dialog">

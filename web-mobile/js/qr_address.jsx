@@ -431,13 +431,22 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
 }
 
 // PaperWarning: the Public URL (as saved, or as typed) is a local address
-// (FR1, FR2). Shows only when publicURLIsLocal holds.
-export function PaperWarning({ url, className = '', id }) {
+// (FR1, FR2). Shows only when publicURLIsLocal holds. With onEditDetails, the
+// banner adds an Edit details button inside .qr-banner__body.
+export function PaperWarning({ url, className = '', id, onEditDetails }) {
     if (!publicURLIsLocal(url)) return null;
+    const text = <p className="qr-banner__text">{PAPER_WARNING}</p>;
     return (
         <div id={id} className={`alert alert--warn qr-banner qr-banner--paper${className ? ` ${className}` : ''}`} data-testid="qr-paper-warning">
             <span className="qr-banner__icon"><Icon name="printer" size={16} /></span>
-            <p className="qr-banner__text">{PAPER_WARNING}</p>
+            {onEditDetails ? (
+                <div className="qr-banner__body">
+                    {text}
+                    <div className="qr-banner__actions">
+                        <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                    </div>
+                </div>
+            ) : text}
         </div>
     );
 }
@@ -551,8 +560,8 @@ function TestCode({ text, address, expired }) {
 }
 
 // PhoneTest: a one-time code for `address` (the base address the printout
-// carries) drawn as a QR beside "Test with your phone", the badge, one hint
-// and New code (FR14). Opening the code on a phone shows the public viewer
+// carries) under the heading "Test with your phone": a QR beside the badge, one
+// hint and New code (FR14). Opening the code on a phone shows the public viewer
 // page on that address and turns the badge to Tested over the address_checked
 // event. A code lasts 10 minutes (the server says how long, expiresInMs);
 // while it is made the square shows a spinner and New code waits, a code
@@ -611,6 +620,7 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
 
     return (
         <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID} tabIndex={-1} role="group" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : TEST_PHONE_LABEL}>
+            {title && <Heading id={titleId} className="qr-phone-test__title">{TEST_PHONE_LABEL}</Heading>}
             {code && (phase === 'ready' || phase === 'expired') ? (
                 <TestCode text={`${base}/check/${code}`} address={base} expired={phase === 'expired'} />
             ) : (
@@ -619,7 +629,6 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
                 </div>
             )}
             <div className="qr-phone-test__body">
-                {title && <Heading id={titleId} className="qr-phone-test__title">{TEST_PHONE_LABEL}</Heading>}
                 <div className="qr-phone-test__status" role="status">
                     <TestBadge tested={tested} />
                     <p className={`qr-phone-test__hint${phase === 'error' ? ' qr-phone-test__hint--error' : ''}`} data-testid="qr-test-hint">{hint}</p>
@@ -690,6 +699,7 @@ export function PhoneTestDialog({ qr, address, onClose }) {
             footer={<button type="button" className="btn" onClick={onClose}>Close</button>}
         >
             <div className="qr-group qr-group--dialog" data-testid="qr-phone-test-dialog">
+                <p className="qr-address" data-testid="qr-phone-test-address">This code opens <strong><code>{baseOf(address)}</code></strong>. A phone can open it only while this computer is still at that address.</p>
                 <PhoneTest qr={qr} address={address} title={false} />
             </div>
         </Modal>

@@ -285,4 +285,29 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(spacedWrapper.classList.contains('qr-field-notes--spaced')).toBe(true);
     expect(spacedWrapper.getAttribute('style')).toBeNull();
   });
+
+  it('hides the paper warning while moved until the typed Public URL matches a current address', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
+    }));
+    const { container, queryByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    expect(queryByTestId('qr-paper-warning')).toBeNull();
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint');
+
+    await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this address' })); });
+    expect(urlInput(container).value).toBe(NEW);
+    const warning = queryByTestId('qr-paper-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.querySelector('button')).toBeNull();
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
+  });
+
+  it('shows the paper warning with no Edit details button when not moved and Public URL is local', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ held: true }));
+    const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: NEW }));
+    const warning = queryByTestId('qr-paper-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.querySelector('button')).toBeNull();
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
+  });
 });

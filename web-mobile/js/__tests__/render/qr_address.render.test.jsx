@@ -145,6 +145,22 @@ describe('PaperWarning', () => {
         expect(el).toHaveAttribute('id', 'paper-note');
         expect(el.getAttribute('role')).toBeNull();
     });
+
+    it('renders no button when onEditDetails is omitted', () => {
+        render(<PaperWarning url={OLD} />);
+        expect(screen.getByTestId('qr-paper-warning').querySelector('button')).toBeNull();
+    });
+
+    it('renders an Edit details button inside qr-banner__body when onEditDetails is given', () => {
+        const onEdit = vi.fn();
+        render(<PaperWarning url={OLD} onEditDetails={onEdit} />);
+        const el = screen.getByTestId('qr-paper-warning');
+        expect(el.querySelector('.qr-banner__body')).not.toBeNull();
+        const btn = screen.getByRole('button', { name: EDIT_DETAILS_LABEL });
+        expect(el).toContainElement(btn);
+        fireEvent.click(btn);
+        expect(onEdit).toHaveBeenCalledTimes(1);
+    });
 });
 
 describe('ReprintList', () => {
@@ -269,6 +285,20 @@ describe('PhoneTest', () => {
         expect(container.querySelector('.qr-phone-test__title')).toBeNull();
     });
 
+    it('places the title as the first child of qr-phone-test before the code and labels the group', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        const group = screen.getByTestId('qr-phone-test');
+        const heading = screen.getByRole('heading', { level: 2, name: TEST_PHONE_LABEL });
+        expect(group.firstElementChild).toBe(heading);
+        expect(group).toHaveAttribute('aria-labelledby', heading.id);
+        const empty = screen.getByTestId('qr-test-code-empty');
+        expect(heading.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        const code = await screen.findByTestId('qr-test-code');
+        expect(group.firstElementChild).toBe(heading);
+        expect(heading.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('wraps the badge and hint in a polite status live region without redundant aria-live', async () => {
         req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
         const { container } = render(<PhoneTest qr={qrOf(status())} address={NEW} />);
@@ -383,6 +413,16 @@ describe('PostersQrGroup and PhoneTestDialog', () => {
         await screen.findByTestId('qr-test-code');
         expect(screen.getAllByText(TEST_PHONE_LABEL)).toHaveLength(1);
         expect(screen.getByTestId('qr-phone-test-dialog').querySelector('.qr-phone-test__title')).toBeNull();
+    });
+
+    it('names the base address above the phone test in PhoneTestDialog', async () => {
+        render(<PhoneTestDialog qr={qrOf(status())} address={`${OLD}/`} onClose={vi.fn()} />);
+        const line = screen.getByTestId('qr-phone-test-address');
+        expect(line).toHaveTextContent(`This code opens ${OLD}. A phone can open it only while this computer is still at that address.`);
+        expect(line.querySelector('strong code')).toHaveTextContent(OLD);
+        const test = screen.getByTestId('qr-phone-test');
+        expect(line.compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await screen.findByTestId('qr-test-code');
     });
 });
 

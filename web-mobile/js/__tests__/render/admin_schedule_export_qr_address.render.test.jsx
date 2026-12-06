@@ -21,7 +21,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 vi.mock('../../blob_download.jsx', () => ({ downloadBlob: vi.fn() }));
 
 const { AdminExport } = await import('../../admin_schedule_export.jsx');
-const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, REPRINT_TITLE, TEST_PHONE_LABEL } =
+const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, TEST_PHONE_LABEL, EDIT_DETAILS_LABEL } =
   await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -130,6 +130,7 @@ describe('AdminExport QR address safety', () => {
     fireEvent.click(screen.getByText('Edit details'));
     expect(onEdit).toHaveBeenCalled();
     expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
   });
 
   it('scrolls to the group\'s own phone test from the moved banner, with no dialog', async () => {
@@ -160,6 +161,22 @@ describe('AdminExport QR address safety', () => {
     await mount(comp(), { id: 't1', publicURL: NEW });
     expect(screen.getByText(REPRINT_TITLE)).toBeTruthy();
     expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+  });
+
+  it('shows the paper warning with an Edit details button for a local Public URL when codes are on, and hides it when unticked', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status());
+    const onEdit = vi.fn();
+    await mount(comp(), { id: 't1', publicURL: NEW }, { onEditTournament: onEdit });
+    const paper = screen.getByTestId('qr-paper-warning');
+    expect(paper).toHaveClass('qr-page-banner');
+    expect(paper).toHaveTextContent(PAPER_WARNING);
+    const btn = Array.from(paper.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL);
+    expect(btn).toBeTruthy();
+    fireEvent.click(btn);
+    expect(onEdit).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId('qr-on-switch'));
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
   });
 
   it('names another competition in the reprint list rather than its id', async () => {

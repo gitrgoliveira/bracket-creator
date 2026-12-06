@@ -29,7 +29,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 }));
 
 const {
-  useAddressStatus, MOVED_TITLE, REPRINT_TITLE, CODES_ON_LABEL, TAGS_WITHOUT_CODES, ROW_WITHOUT_CODES,
+  useAddressStatus, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, CODES_ON_LABEL, TAGS_WITHOUT_CODES, ROW_WITHOUT_CODES,
   SET_PUBLIC_URL_HINT, TEST_PHONE_LABEL, EDIT_DETAILS_LABEL,
 } = await import('../../qr_address.jsx');
 
@@ -126,6 +126,7 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     const banner = await screen.findByTestId('qr-moved-banner');
     expect(banner).toHaveTextContent(MOVED_TITLE);
     expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
     // Between the intro paragraph and the first download row.
     const intro = Array.from(document.querySelectorAll('.modal__body p'))
       .find((p) => p.textContent.includes('Generates print-ready PDFs'));
@@ -147,6 +148,21 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     expect(list).toHaveTextContent(`Tags for Men up to 2D were printed on`);
     expect(list).toHaveTextContent(OLD);
     expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+  });
+
+  it('shows the paper warning with an Edit details button for a local Public URL when codes are on, and hides it when unticked', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status());
+    const onEditTournament = vi.fn();
+    await mount({ publicURL: NEW, onEditTournament });
+    const paper = screen.getByTestId('qr-paper-warning');
+    expect(paper).toHaveTextContent(PAPER_WARNING);
+    const btn = Array.from(paper.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL);
+    expect(btn).toBeTruthy();
+    fireEvent.click(btn);
+    expect(onEditTournament).toHaveBeenCalledTimes(1);
+
+    await act(async () => { fireEvent.click(tickBox()); });
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
   });
 
   it('shows neither when the status could not be read', async () => {

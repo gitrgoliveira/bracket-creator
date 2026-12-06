@@ -13642,6 +13642,7 @@ button.bc-side.swap-pick.swap-pick--worse {
   gap: 8px;
 }
 .qr-phone-test__title {
+  grid-column: 1 / -1;
   margin: 0;
   font-weight: 600;
   font-size: var(--fs-title-card);
@@ -13690,6 +13691,11 @@ button.bc-side.swap-pick.swap-pick--worse {
 @media (max-width: 520px) {
   .qr-phone-test {
     grid-template-columns: 1fr;
+  }
+  /* Stack banner buttons full width on a phone while labels stay nowrap. */
+  .qr-banner__actions {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

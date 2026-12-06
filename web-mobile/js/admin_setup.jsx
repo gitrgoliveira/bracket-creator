@@ -350,7 +350,11 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
   const moved = computerMoved(addressQr.status);
   const currentAddresses = moved ? currentAddressURLs(addressQr.status) : [];
-  const paperWarns = publicURLIsLocal(publicURL);
+  // Hide the paper warning while moved and the typed address is not a current
+  // one: "only works on the network this computer is on now" would contradict
+  // the current-address line above it.
+  const typedIsCurrent = currentAddresses.some((u) => addressKeyOf(u) === addressKeyOf(publicURL));
+  const paperWarns = publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent);
   const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
   const addressWarns = paperWarns || reprintShows;
   // A warning must never sit behind a collapsed card: open it when one shows.
@@ -747,7 +751,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
               )}
               {addressWarns && (
                 <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
-                  <PaperWarning id="edit-public-url-paper-warning" url={publicURL} />
+                  {paperWarns && <PaperWarning id="edit-public-url-paper-warning" url={publicURL} />}
                   <ReprintList
                     qr={addressQr}
                     publicURL={publicURL}

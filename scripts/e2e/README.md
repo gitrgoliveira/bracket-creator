@@ -318,6 +318,11 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   opens the dashboard from the copy with its
                                   time, and when the link returns the event
                                   stream resumes from the copy's place
+      operator-stored-copy-screens
+                                  every operator screen opened with the reads
+                                  refused: each opens from the copy and says
+                                  "as of" its time (the calendar, which the
+                                  server computes, shows its own error)
       draw-swap                   two competitors swapping places before the
                                   start: picked on Pools in swap mode, checked,
                                   swapped anyway into a shared pool while an

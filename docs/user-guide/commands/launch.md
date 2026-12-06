@@ -27,9 +27,11 @@ The folder page opens only on the computer running Bracket Creator. It offers th
 * **Another folder.** A tournament folder copied from another computer or a backup drive. Paste its full path, or select **Browse** to pick it in the computer's own folder window.
 * **A new tournament.** A new, empty folder, suggested inside `Documents/Bracket Creator` with today's date. You set the tournament's name, date and password on the next page. Start next year's event here too, not from a copy of an old folder. A copy is the same tournament as the folder it came from, so a tablet still holding unsent changes from the old event would send them to the copy.
 
-Once a folder opens, the browser goes to the organiser page. **Open another tournament** on the organiser page brings the folder page back. Switching away from a tournament asks for its admin password, and the new folder is opened and checked before the old one closes, so a mistyped path never leaves you with nothing open.
+Once a folder opens, the browser goes to the organiser page. **Open another tournament** on the organiser page brings the folder page back. Switching closes the open tournament on every court, screen and phone, which then follow the new one. While matches are running, the folder page warns how many before you confirm. It asks for the admin password only when this browser is not already signed in to the open tournament. The new folder is opened and checked before the old one closes, so a mistyped path never leaves you with nothing open.
 
-A folder is served by one Bracket Creator at a time. A second copy, or a `mobile-app` started on the same folder, stops with "This folder is already open in another Bracket Creator on this computer".
+Each tournament has an id of its own, written to `tournament.md`. A device keeps the results it saved while offline with the tournament they belong to. If the computer opens a different tournament before they are sent, the device holds them, and sends them when their own tournament is open again. [Upgrading](../install/install.md#upgrading) covers results saved before a device knew the id.
+
+A folder is served by one Bracket Creator at a time. While one has it open, a second copy, a `mobile-app` on the same folder, or the command-line `backup` and `restore` stop with "This folder is already open in another Bracket Creator on this computer". The lock ends when the app stops, even after a crash.
 
 ## Devices in the hall
 

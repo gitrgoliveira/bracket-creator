@@ -59,7 +59,7 @@ The window waits while the app runs, and Ctrl+C stops it. An installed copy is i
 
 ## macOS: the disk image
 
-The disk image holds the Mac app, built for Apple chips and Intel alike. It is the only macOS route with a menu-bar icon.
+The disk image holds the Mac app, built for Apple chips and Intel alike. It needs macOS 13 (Ventura) or later. It is the only macOS route with a menu-bar icon.
 
 1. Open the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest) and download `bracket-creator_<version>_darwin_universal.dmg`.
 2. Open the disk image and drag **Bracket Creator** onto **Applications**.

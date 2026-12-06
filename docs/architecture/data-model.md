@@ -221,16 +221,16 @@ Four fields in these diagrams need a word:
   stored one (which keeps its competitions) and resetting the password all keep it. A
   whole-tournament backup carries it and its restore takes it, so a copied or restored folder
   is the same tournament. That also holds for a folder copied to start a new event: it keeps
-  the id, so the guard cannot tell the two events apart, and a new event starts from a new,
-  empty folder. A device ties each change it saves offline to this id and sends it as
-  `X-Tournament-Id`. A request naming another tournament is refused with
+  the id, so the other-tournament check below cannot tell the two events apart, and a new event
+  starts from a new, empty folder. A device ties each change it saves offline to this id and
+  sends it as `X-Tournament-Id`. A request naming another tournament is refused with
   `other_tournament`, so a change saved for one tournament is never recorded in another that
-  holds a competition of the same name. A `tournament.md` saved before the field is given an
-  id when the server starts (the CLI `backup` and `restore` too), and a restore of an older
-  backup gives the restored tournament one. That id is made from the tournament's settings,
+  holds a competition of the same name. A `tournament.md` with no `id` key is given one when
+  the server starts (the CLI `backup` and `restore` too), and a restore of a backup with no
+  id gives the restored tournament one. That id is made from the tournament's settings,
   leaving out the password, so copies of one tournament get the same id while their settings
-  match: a folder copied before the update, the folder and its backup, one backup restored
-  twice. A settings change between the backup and the update gives a restore of that backup
+  match: a folder copied while it had no id, the folder and its backup, one backup restored
+  twice. A settings change after the backup was taken gives a restore of that backup
   another id, and devices then see it as another tournament. Two such
   tournaments with exactly the same settings get the same id. A `tournament.md` whose front
   matter cannot be read is left as it is, with no id: a settings save rewrites it, and the

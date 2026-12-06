@@ -70,7 +70,7 @@ The installer and the uninstaller never touch a tournament folder or the list of
 
 ## macOS disk image
 
-Each release attaches `bracket-creator_<version>_darwin_universal.dmg` to the [release page](https://github.com/gitrgoliveira/bracket-creator/releases). It holds **Bracket Creator.app**, one app for Apple chips and Intel. Drag it onto Applications. The app shows an icon in the menu bar and none in the Dock.
+Each release attaches `bracket-creator_<version>_darwin_universal.dmg` to the [release page](https://github.com/gitrgoliveira/bracket-creator/releases). It holds **Bracket Creator.app**, one app for Apple chips and Intel. Drag it onto Applications. It needs macOS 13 (Ventura) or later. The app shows an icon in the menu bar and none in the Dock.
 
 The app carries a signature made by the build, not by an Apple developer account, and is not notarised. macOS therefore asks you to allow it once in System Settings; [Download](download.md#macos-the-disk-image) shows how. After each upgrade it asks again for access to the Documents folder and for incoming connections.
 
@@ -174,8 +174,6 @@ Take a backup of the whole tournament before you upgrade (refer to [Backup and r
 
 After upgrading, reload every open app tab and device. A page left open on the previous version cannot save check-ins, court calls, tournament settings or fighting-spirit awards.
 
-Each tournament carries an id of its own, written to `tournament.md`. A tournament made earlier gets one the first time this version opens its folder, with nothing else changed. A device keeps the results it saved while offline with the tournament they belong to. If the computer opens a different tournament before they are sent, the device holds them and sends them when their own tournament is open again. Results a device held before the upgrade belong to no known tournament. The device lists them among its results not sent yet, marked "Saved before the update", with a button to send them to the tournament that is open and one to discard them.
-
-One Bracket Creator serves a tournament folder at a time. While one has it open, a second copy, a `mobile-app` on the same folder, or the command-line `backup` and `restore` stop with "This folder is already open in another Bracket Creator on this computer". The lock ends when the app stops, even after a crash.
+A `tournament.md` with no `id` key gets one when its folder is opened, with nothing else changed. Results a device saved while offline, before it knew the tournament's id, belong to no known tournament. The device lists them among its results not sent yet, marked "Saved before the update", with a button to send them to the tournament that is open and one to discard them. [Open another tournament](../commands/launch.md#the-folder-page) explains how a device otherwise holds its results for their own tournament.
 
 To go back to an earlier version, restore the backup you took before upgrading. An earlier version cannot read the check-in marks recorded since. Those competitors show as not checked in and lose their registration source. The mark can show as their dan grade, and the next save keeps that. Restoring discards everything recorded since the upgrade. Versions 2.3.0 and earlier cannot restore a backup. To go back to one of them, stop the server and put the data folder copy in place of the data folder instead.

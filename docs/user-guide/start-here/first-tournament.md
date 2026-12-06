@@ -44,7 +44,7 @@ Go to the **Scores** tab, open a match, and record the result. Refer to [Scoring
 
 ## 6. Bring in the courts and screens
 
-Select **Court address** at the top of the organiser page. It shows the address the other devices open, such as `http://192.168.1.10:8080`, with a QR code. Scan the QR with a court tablet, a phone or the browser of a scoreboard TV on the same Wi-Fi. They need no password to follow the tournament. Standings and brackets update in real time as a scorer records each result.
+You can do this any time after step 1, and before the first result is the usual time. Select **Court address** at the top of the organiser page. It shows the address the other devices open, such as `http://192.168.1.10:8080`, with a QR code. Scan the QR with a court tablet, a phone or the browser of a scoreboard TV on the same Wi-Fi. They need no password to follow the tournament. Standings and brackets update in real time as a scorer records each result.
 
 ![The Court address window: the address for the courts and its QR code.](../../screenshots/court-address.png)
 

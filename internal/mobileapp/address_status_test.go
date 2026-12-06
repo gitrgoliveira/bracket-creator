@@ -2,6 +2,7 @@ package mobileapp
 
 import (
 	"errors"
+	"net"
 	"net/netip"
 	"slices"
 	"testing"
@@ -66,6 +67,14 @@ func TestReadAddressLists_DownInterfaceIsNotHeld(t *testing.T) {
 	assert.False(t, lists.holds(netip.MustParseAddr("10.0.0.9")))
 	assert.True(t, lists.holds(netip.MustParseAddr("192.168.1.20")))
 	assert.True(t, lists.holds(netip.MustParseAddr("127.0.0.1")))
+}
+
+func TestInterfaceCarries_NeedsTheLinkAsWellAsBeingSwitchedOn(t *testing.T) {
+	assert.True(t, interfaceCarries(net.FlagUp|net.FlagRunning))
+	assert.True(t, interfaceCarries(net.FlagUp|net.FlagRunning|net.FlagLoopback))
+	assert.False(t, interfaceCarries(net.FlagUp), "an unplugged port keeps its address and FlagUp but has no link")
+	assert.False(t, interfaceCarries(net.FlagRunning))
+	assert.False(t, interfaceCarries(0))
 }
 
 func TestReadAddressLists_IPv6OnlyWhenThereIsNoIPv4(t *testing.T) {

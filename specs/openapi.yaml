@@ -1320,7 +1320,7 @@ paths:
         | 400 | `not_a_safety_copy` | `undo=true` on an archive whose kind is not `before-restore` |
         | 400 | `competition_not_in_archive` | `only` names a competition not present in the archive |
         | 400 | `bad_decision` | `undo=true` combined with `only` (an undo puts back the whole safety copy) or with `decisions` (an undo answers its own questions), or a decision that is not one of the competition's `choices`, or for a competition with none |
-        | 400 | `file_unreadable` | A file in the backup cannot be read |
+        | 400 | `file_unreadable` | A file in the backup, or the data folder's `qr-address.json`, cannot be read |
         | 404 | `backup_not_found` | Kept backup file specified in `from` does not exist |
 
         An archive that holds nothing to restore is not a refusal here: the plan
@@ -1432,7 +1432,7 @@ paths:
         | 400 | `not_a_safety_copy` | `undo=true` on an archive whose kind is not `before-restore` |
         | 400 | `competition_not_in_archive` | `only` names a competition not present in the archive |
         | 400 | `bad_decision` | Action chosen is not permitted for this competition |
-        | 400 | `file_unreadable` | A file in the backup cannot be read |
+        | 400 | `file_unreadable` | A file in the backup, or the data folder's `qr-address.json`, cannot be read |
         | 401 | `confirm_password_required` | `X-Confirm-Password` header missing |
         | 401 | `confirm_password_wrong` | `X-Confirm-Password` header incorrect |
         | 404 | `backup_not_found` | Kept backup file specified in `from` does not exist |

@@ -752,7 +752,7 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 				return w2.plan, err
 			}
 		}
-		if err := s.stageMergedPrintRecordsLocked(tokenDir, req.Archive, live2, w2); err != nil {
+		if err := s.stageMergedPrintRecordsLocked(tokenDir, req.Archive, w2); err != nil {
 			return w2.plan, err
 		}
 	}
@@ -1036,22 +1036,15 @@ func archivePrintRecords(a *backup.Archive) []PrintRecord {
 	return parsePrintRecordsTolerant(raw, QRAddressFilename)
 }
 
-// mergeRestorePrintRecords combines the live records of competitions that stay
-// as the folder has them with the archive's posters records and the archive's
-// tags records for competitions created or replaced under their own id.
-func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, live *restoreLiveState, w *restoreWork) []PrintRecord {
-	leaving := map[string]bool{}
-	for _, id := range w.replaced {
-		leaving[id] = true
-	}
+// mergeRestorePrintRecords combines every live record except those of a
+// competition the restore removes (a restore does not unprint paper, so the
+// posters records and the tags of a replaced competition stay) with the
+// archive's posters records and its tags records for competitions created or
+// replaced under their own id. A record both lists hold keeps the later time.
+func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, w *restoreWork) []PrintRecord {
+	removed := map[string]bool{}
 	for _, id := range w.removed {
-		leaving[id] = true
-	}
-	inPlace := map[string]bool{}
-	for _, id := range live.ids {
-		if !leaving[id] {
-			inPlace[id] = true
-		}
+		removed[id] = true
 	}
 	broughtIn := map[string]bool{}
 	for _, t := range w.targets {
@@ -1061,7 +1054,7 @@ func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, live *r
 	}
 	var merged []PrintRecord
 	for _, r := range liveRecords {
-		if r.CompetitionID != "" && inPlace[r.CompetitionID] {
+		if !removed[r.CompetitionID] {
 			merged = upsertPrintRecord(merged, r)
 		}
 	}
@@ -1076,10 +1069,21 @@ func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, live *r
 
 // stageMergedPrintRecordsLocked merges the live and archive print records under
 // the restore's locks and stages qr-address.json when the merge is non-empty.
-// The live file is read tolerantly (not moved aside) because it moves out to
-// old/ and is already captured in the safety copy.
-func (s *Store) stageMergedPrintRecordsLocked(tokenDir string, a *backup.Archive, live *restoreLiveState, w *restoreWork) error {
-	merged := mergeRestorePrintRecords(s.loadPrintRecordsLocked(), archivePrintRecords(a), live, w)
+// The live file moves out to old/, which the restore deletes, and the safety
+// copy carries it only when it can be read: a file that does not parse is read
+// as holding no records (the safety copy has its bytes), one that cannot be
+// read refuses the restore before anything moves.
+func (s *Store) stageMergedPrintRecordsLocked(tokenDir string, a *backup.Archive, w *restoreWork) error {
+	path := s.qrAddressPath()
+	raw, err := s.readOptional(path)
+	if err != nil {
+		return &RestoreError{Code: RestoreCodeFileUnreadable, Path: QRAddressFilename, Err: err}
+	}
+	var live []PrintRecord
+	if raw != nil {
+		live = parsePrintRecordsTolerant(raw, path)
+	}
+	merged := mergeRestorePrintRecords(live, archivePrintRecords(a), w)
 	if len(merged) == 0 {
 		w.qrIn = false
 		return nil

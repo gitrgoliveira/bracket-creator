@@ -19,7 +19,8 @@ import (
 // posters' address is the browser's own origin while the Public URL is blank.
 
 // interfaceAddress is one address of one of this computer's network
-// interfaces, with the flags of its interface.
+// interfaces, with the flags of its interface. Up means the interface carries
+// traffic (see interfaceCarries), not just that it is switched on.
 type interfaceAddress struct {
 	Addr     netip.Addr
 	Up       bool
@@ -29,6 +30,14 @@ type interfaceAddress struct {
 // interfaceLister lists every address of this computer's network
 // interfaces. The server holds listInterfaceAddresses; tests stub it.
 type interfaceLister func() ([]interfaceAddress, error)
+
+// interfaceCarries reports whether an interface with these flags can carry
+// traffic: switched on (FlagUp) and with a link (FlagRunning). An unplugged
+// Ethernet port keeps FlagUp and its static address but loses FlagRunning, so
+// FlagUp alone would call its address held.
+func interfaceCarries(f net.Flags) bool {
+	return f&net.FlagUp != 0 && f&net.FlagRunning != 0
+}
 
 // listInterfaceAddresses reads this computer's interfaces and their
 // addresses. An interface whose addresses cannot be read fails the whole
@@ -60,7 +69,7 @@ func listInterfaceAddresses() ([]interfaceAddress, error) {
 			}
 			out = append(out, interfaceAddress{
 				Addr:     addr,
-				Up:       ifc.Flags&net.FlagUp != 0,
+				Up:       interfaceCarries(ifc.Flags),
 				Loopback: ifc.Flags&net.FlagLoopback != 0,
 			})
 		}

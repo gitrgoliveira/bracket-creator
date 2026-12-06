@@ -1541,18 +1541,72 @@ func TestRestore_PrintRecordsRoundTripWithATournamentRestore(t *testing.T) {
 
 	dst, dir := newRestoreTestStore(t)
 	restoreTestTournament(t, dst, "pw")
-	_, err = dst.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+	folders := qrRecord("http://10.0.0.2:8080", 500)
+	_, err = dst.RecordPrint(folders)
 	require.NoError(t, err)
 	_, err = dst.Restore(RestoreRequest{Archive: a})
 	require.NoError(t, err)
-	assert.Equal(t, []PrintRecord{archived}, dst.LoadPrintRecords(), "the archive's records replace the folder's")
-	got, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
-	require.NoError(t, err)
-	assert.Equal(t, a.Files[QRAddressFilename], got)
+	assert.Equal(t, []PrintRecord{folders, archived}, dst.LoadPrintRecords(), "the archive's records join the folder's: a restore does not unprint paper")
 	assertNoStaging(t, dir)
 }
 
-func TestRestore_AnArchiveWithoutPrintRecordsRemovesTheLiveOnes(t *testing.T) {
+func TestRestore_APostersRecordBothListsHoldKeepsTheLaterTime(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	_, err := src.RecordPrint(qrRecord("http://192.168.1.20:8080", 100))
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	_, err = dst.RecordPrint(qrRecord("http://192.168.1.20:8080", 500))
+	require.NoError(t, err)
+	_, err = dst.Restore(RestoreRequest{Archive: a})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{qrRecord("http://192.168.1.20:8080", 500)}, dst.LoadPrintRecords())
+}
+
+func TestRestore_AReplacedCompetitionKeepsItsLiveTagsRecords(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+	addr := "http://192.168.1.20:8080"
+	_, err := src.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addr, At: 100, CompetitionID: "men"})
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+	liveTags := PrintRecord{Kind: PrintKindTagsPDF, Address: "http://10.0.0.2:8080", At: 200, CompetitionID: "men"}
+	_, err = dst.RecordPrint(liveTags)
+	require.NoError(t, err)
+	_, err = dst.Restore(RestoreRequest{Archive: a, Decisions: map[string]RestoreDecision{"men": {Action: RestoreReplace}}})
+	require.NoError(t, err)
+	assert.Contains(t, dst.LoadPrintRecords(), liveTags)
+	assert.Len(t, dst.LoadPrintRecords(), 2)
+}
+
+func TestRestore_AnUnreadableLivePrintRecordsFileRefusesTheRestore(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	_, err := src.RecordPrint(qrRecord("http://192.168.1.20:8080", 100))
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	path := filepath.Join(dir, QRAddressFilename)
+	require.NoError(t, os.Mkdir(path, 0o700), "a directory in the file's place cannot be read as a file")
+	_, err = dst.Restore(RestoreRequest{Archive: a})
+	assert.Equal(t, RestoreCodeFileUnreadable, restoreCode(t, err))
+	info, serr := os.Stat(path)
+	require.NoError(t, serr)
+	assert.True(t, info.IsDir(), "nothing moved")
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_AnArchiveWithoutPrintRecordsKeepsTheLiveOnes(t *testing.T) {
 	plain, _ := newRestoreTestStore(t)
 	restoreTestTournament(t, plain, "pw")
 	without := archiveOf(t, plain, ScopeTournament, "")
@@ -1560,13 +1614,12 @@ func TestRestore_AnArchiveWithoutPrintRecordsRemovesTheLiveOnes(t *testing.T) {
 
 	dst, dir := newRestoreTestStore(t)
 	restoreTestTournament(t, dst, "pw")
-	_, err := dst.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+	live := qrRecord("http://10.0.0.2:8080", 500)
+	_, err := dst.RecordPrint(live)
 	require.NoError(t, err)
 	_, err = dst.Restore(RestoreRequest{Archive: without})
 	require.NoError(t, err)
-	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
-	assert.True(t, os.IsNotExist(err), "the restored tournament lists no printouts")
-	assert.Empty(t, dst.LoadPrintRecords())
+	assert.Equal(t, []PrintRecord{live}, dst.LoadPrintRecords(), "a restore does not unprint paper")
 	assertNoStaging(t, dir)
 }
 
@@ -1610,7 +1663,7 @@ func TestRestore_TheBeforeRestoreCopyCarriesThePrintRecordsAndUndoPutsThemBack(t
 
 	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
 	require.NoError(t, err)
-	assert.Equal(t, []PrintRecord{live}, s.LoadPrintRecords(), "Undo puts the folder's records back")
+	assert.Equal(t, []PrintRecord{live, qrRecord("http://192.168.1.20:8080", 100)}, s.LoadPrintRecords(), "Undo keeps the paper the restore brought in: it is still printed")
 	assertNoStaging(t, dir)
 }
 
@@ -1636,7 +1689,8 @@ func TestRestore_ACrashAfterEachStepConvergesOnThePrintRecords(t *testing.T) {
 	require.NoError(t, err)
 	want := folderFiles(t, refDir)
 	require.Equal(t, 4, steps, "tournament.md and qr-address.json, each moved out and in")
-	require.Equal(t, string(a.Files[QRAddressFilename]), want[QRAddressFilename])
+	require.Contains(t, want[QRAddressFilename], "192.168.1.20", "the archive's record")
+	require.Contains(t, want[QRAddressFilename], "10.0.0.2", "the folder's record")
 
 	for k := range steps {
 		s, dir := folder()
@@ -1898,7 +1952,7 @@ func TestRestore_TournamentRestoreKeepsLivePrintRecordsOfKeptCompetition(t *test
 	})
 }
 
-func TestRestore_TournamentRestoreDropsReplacedLiveRecordsAndTakesArchives(t *testing.T) {
+func TestRestore_TournamentRestoreKeepsReplacedLiveRecordsAndTakesArchives(t *testing.T) {
 	addrArchive := "http://192.168.1.20:8080"
 	addrLive := "http://10.0.0.5:8080"
 
@@ -1919,7 +1973,8 @@ func TestRestore_TournamentRestoreDropsReplacedLiveRecordsAndTakesArchives(t *te
 	dst, dir := newRestoreTestStore(t)
 	restoreTestTournament(t, dst, "pw")
 	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
-	_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 500, CompetitionID: "men"})
+	menLive := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 500, CompetitionID: "men"}
+	_, err := dst.RecordPrint(menLive)
 	require.NoError(t, err)
 
 	_, err = dst.Restore(RestoreRequest{
@@ -1930,7 +1985,7 @@ func TestRestore_TournamentRestoreDropsReplacedLiveRecordsAndTakesArchives(t *te
 		},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, []PrintRecord{freshArch, menArch}, dst.LoadPrintRecords())
+	assert.Equal(t, []PrintRecord{freshArch, menLive, menArch}, dst.LoadPrintRecords())
 	assertNoStaging(t, dir)
 }
 
@@ -1974,7 +2029,7 @@ func TestRestore_TournamentRestoreDoesNotCarryArchiveRecordsForCopiedOrKept(t *t
 	assertNoStaging(t, dir)
 }
 
-func TestRestore_TournamentRestoreTakesArchivePostersAndDropsLivePosters(t *testing.T) {
+func TestRestore_TournamentRestoreTakesArchivePostersAndKeepsLivePosters(t *testing.T) {
 	addrArchive := "http://192.168.1.20:8080"
 	addrLive := "http://10.0.0.5:8080"
 
@@ -2000,7 +2055,7 @@ func TestRestore_TournamentRestoreTakesArchivePostersAndDropsLivePosters(t *test
 		Decisions: map[string]RestoreDecision{"kept": {Action: RestoreKeep}},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, []PrintRecord{postersArch, keptLive}, dst.LoadPrintRecords())
+	assert.Equal(t, []PrintRecord{postersLive, postersArch, keptLive}, dst.LoadPrintRecords())
 	assertNoStaging(t, dir)
 }
 
@@ -2020,14 +2075,8 @@ func TestRestore_TournamentRestoreEmptyMergeLeavesNoPrintRecordsFile(t *testing.
 	restoreTestTournament(t, dst, "pw")
 	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
 	addRestoreComp(t, dst, "gone", "Gone", "G", MatchStatusScheduled, "B")
-	for _, r := range []PrintRecord{
-		{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 200, CompetitionID: "men"},
-		{Kind: PrintKindTagsPDF, Address: addrLive, At: 201, CompetitionID: "gone"},
-		qrRecord(addrLive, 202),
-	} {
-		_, err := dst.RecordPrint(r)
-		require.NoError(t, err)
-	}
+	_, err = dst.RecordPrint(PrintRecord{Kind: PrintKindTagsPDF, Address: addrLive, At: 201, CompetitionID: "gone"})
+	require.NoError(t, err)
 
 	_, err = dst.Restore(RestoreRequest{
 		Archive: a,

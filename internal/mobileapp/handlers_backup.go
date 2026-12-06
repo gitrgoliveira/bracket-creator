@@ -101,7 +101,7 @@ var restoreRefusalSentence = map[string]string{
 	state.RestoreCodeNothingToRestore:      "This copy holds nothing to restore.",
 	state.RestoreCodeNotASafetyCopy:        "Only a copy taken before a restore can undo it. Restore this file without Undo.",
 	state.RestoreCodeBadDecision:           "One of the choices is not allowed for that competition. Check the choices again.",
-	state.RestoreCodeFileUnreadable:        "A file in the backup cannot be read, so nothing was restored.",
+	state.RestoreCodeFileUnreadable:        "A file cannot be read, so nothing was restored. The backup may be damaged, or the app's own list of printed QR codes cannot be read.",
 	state.RestoreCodeFolderIncomplete:      "A competition folder in the app has no settings file, so it cannot be copied before the restore replaces or removes it. Keep it, or restore it as a copy.",
 	state.RestoreCodeNotInArchive:          "That competition is not in this backup.",
 }

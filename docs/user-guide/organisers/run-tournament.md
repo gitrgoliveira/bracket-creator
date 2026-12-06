@@ -641,7 +641,7 @@ In a competition whose names are hidden with **a link per person**, a competitor
 
 - The box is ticked whenever the Public URL is set, each time you open the screen: the app does not remember an untick.
 - Untick it to print the tags with no QR code. The group then says "The tags will print without QR codes.", and in **Export PDFs** the **Tags** and **All** rows say **Without QR codes**. Nothing is recorded for tags printed this way.
-- While the Public URL is blank, the box is unticked and switched off, with "Set the Public URL in Edit details to print QR codes."
+- In **Export PDFs**, while the Public URL is blank, the box is unticked and switched off, with "Set the Public URL in Edit details to print QR codes."
 - In a competition whose names are hidden with **a link per person**, unticking the box shows a note: those competitors then get their link from the **Reveal link** button on the **Participants** tab.
 
 The [`print`](../commands/print.md) command's `--no-qr` flag prints tags without QR codes in the same way.

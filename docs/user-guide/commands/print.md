@@ -62,7 +62,7 @@ Provide **exactly one**:
 | `--output` | `-o` | (none) | Output PDF path for a single `--type`. Mutually exclusive with `--output-dir`. |
 | `--output-dir` | | (none) | Output directory. Required for `--type=all`; for a single `--type`, give this or `--output`. |
 | `--team-file` | | any filename containing `team` | An `.xlsx` basename to treat as a team workbook (excluded from tags). Repeatable. |
-| `--no-qr` | | off | Print the tags without QR codes, as if the tournament had no public URL. Works with `--tournament-data` only: a workbook read with `--input` already has its tags printed in it. |
+| `--no-qr` | | off | Print the tags without QR codes, as if the tournament had no public URL. Works with `--tournament-data` only: combined with `--input` it is refused with an error and no PDF is made, because a workbook read with `--input` already has its tags printed in it. |
 | `--fail-on-skip-all` | | off | Exit with a non-zero status if every competition was skipped, so a scripted run can detect that no booklet was produced. Refer to [Some competitions can be left out of the booklet](#input-modes). |
 
 An output target is always required:

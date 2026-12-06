@@ -327,7 +327,10 @@ func (s *Server) handleForget(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeBody(w, r, &req); err != nil {
 		return err
 	}
-	path := cleanPathInput(req.Path)
+	path, err := s.folderFromRequest(req.Path)
+	if err != nil {
+		return err
+	}
 	if !filepath.IsAbs(path) {
 		return errPathNotFull(path)
 	}

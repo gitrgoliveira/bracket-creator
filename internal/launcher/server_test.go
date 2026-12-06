@@ -1012,6 +1012,7 @@ func TestForgetRemovesAFolderFromTheList(t *testing.T) {
 		t.Fatal("forgetting a folder touched it on disk")
 	}
 	expectRefusal(t, f.do(localRequest(http.MethodPost, "/api/launcher/forget", map[string]any{"path": "relative"})), http.StatusBadRequest, "folder_path_not_full")
+	expectRefusal(t, f.do(localRequest(http.MethodPost, "/api/launcher/forget", map[string]any{"path": drop + "/../" + filepath.Base(drop)})), http.StatusBadRequest, "folder_path_not_full")
 	expectRefusal(t, f.do(localRequest(http.MethodPost, "/api/launcher/forget", nil)), http.StatusUnsupportedMediaType, badRequestCode)
 
 	if err := os.WriteFile(f.srv.cfg.Recent.file, []byte("not json"), 0o600); err != nil {

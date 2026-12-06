@@ -37,7 +37,7 @@ Use the zip when you cannot install programs on the computer, or for a Windows o
 
 3. Double-click `bracket-creator.exe`. It is not code-signed, so Windows may say **Windows protected your PC**. Select **More info**, then **Run anyway**.
 
-4. Windows asks whether to allow Bracket Creator on networks. Windows 11 asks whether to allow public and private networks to access the app, with only an **Allow** button: select it. The rule it makes covers the network you are on now. Windows 10 shows two boxes: tick both **Private networks** and **Public networks**, then select **Allow access**. A venue's Wi-Fi is often treated as public, and the courts cannot connect if only private is allowed. If courts on the other kind of network cannot connect, open **Windows Security > Firewall & network protection > Allow an app through firewall** and tick both **Private** and **Public** for Bracket Creator.
+4. Windows asks whether to allow Bracket Creator on networks. Windows 11 asks whether to allow public and private networks to access the app, with only an **Allow** button: select it. The rule it makes covers the network you are on now. Windows 10 shows two boxes: tick both **Private networks** and **Public networks**, then select **Allow access**. A venue's Wi-Fi is often treated as public, and the courts cannot connect if only private is allowed. If courts on the other kind of network cannot connect, open **Windows Security > Firewall & network protection > Allow an app through firewall**, select **Change settings**, and tick both **Private** and **Public** for Bracket Creator.
 
 The browser opens at the folder page and the icon appears beside the clock, as with the installer. To open it on another day, double-click `bracket-creator.exe` again.
 
@@ -172,7 +172,7 @@ If a device cannot open the address, this computer's firewall is the usual cause
 * **Fedora and RHEL:** Fedora Workstation's default firewall zone lets phones in with no command. Where the zone blocks the port (Fedora Server, RHEL, or a zone you changed), run `sudo firewall-cmd --add-port=8080/tcp`, then `sudo firewall-cmd --permanent --add-port=8080/tcp` to keep it after a restart.
 * **Other Linux:** allow the port in your firewall, if one is on. Ubuntu's firewall is off unless you turned it on.
 
-Bracket Creator uses port 8080 when it is free. When another program holds it, it takes the next free port up to 8099, and the address it shows names that port; open that one in the firewall instead.
+Bracket Creator uses port 8080 when it is free. When another program holds it, it takes the next free port up to 8099, and the address it shows names that port. The Windows rule and the macOS question cover the program on any port. Only a Linux firewall that opens a port by number needs the port in that address opened instead.
 
 ## If it does not open
 

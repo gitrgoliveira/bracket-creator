@@ -49,7 +49,7 @@ The **Court address** button on the organiser page shows the address the devices
 
 | Entry | What it does |
 |---|---|
-| The tournament's name | Greyed: the tournament that is open, or **No tournament open yet**. |
+| The tournament's name and **is open** | Greyed: reads, for example, **Spring Open is open**. When the folder holds no tournament yet it shows the folder's name followed by **is open**, and **No tournament open yet** while no folder is open. |
 | **Courts:** and an address | Greyed: the address the courts open. |
 | **Open organiser page** | Opens the organiser page in the browser, or the folder page while no folder is open. |
 | **Show court address (QR)** | Opens the organiser page with the Court address window showing. |
@@ -58,9 +58,9 @@ The **Court address** button on the organiser page shows the address the devices
 
 ## Stopping a copy with no icon
 
-Some copies cannot show the icon: a Homebrew install or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Started from a terminal, such a copy stops with Ctrl+C there.
+Some copies cannot show the icon: a Homebrew install or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Such a copy stops with Ctrl+C in the terminal that started it.
 
-A double-click has no terminal, so the folder page and the organiser page show **Stop Bracket Creator** at the bottom instead. The button shows only in a browser on the computer running Bracket Creator. A court tablet, screen or phone never sees it, and the app refuses a stop sent from one.
+Whether it was started from a terminal or by a double-click, the folder page and the organiser page also show **Stop Bracket Creator** at the bottom. The button shows only in a browser on the computer running Bracket Creator. A court tablet, screen or phone never sees it, and the app refuses a stop sent from one.
 
 ![The folder page of a copy with no icon, with Stop Bracket Creator at the bottom.](../../screenshots/launch-stop-button.png)
 

@@ -2,7 +2,7 @@
 
 Pick the computer that will run the tournament: usually the laptop at the desk. Each section of this page gives the recommended way to get Bracket Creator onto it, and how to open it. [Install](install.md) has every other way, and how to upgrade.
 
-On Windows, macOS and Linux you open Bracket Creator like any other program, with no command to type. Your browser then shows **Open a tournament**, where you pick the folder that keeps the tournament or make a new one. [Your first tournament](../start-here/first-tournament.md) carries on from there. The same program still runs every command, so a terminal user can type `bracket-creator mobile-app` as before ([launch](../commands/launch.md) compares the two).
+On Windows, macOS and Linux you open Bracket Creator like any other program, with no command to type. Your browser then shows **Open a tournament**, where you pick the folder that keeps the tournament or make a new one. [Your first tournament](../start-here/first-tournament.md) carries on from there. The same program runs every command, so a terminal user can also type `bracket-creator mobile-app` ([launch](../commands/launch.md) compares the two).
 
 ## Windows: the installer
 
@@ -49,7 +49,7 @@ If Windows refuses to run `bracket-creator.exe` at all, unblock the zip:
 
 ### Typing the command instead
 
-The program file is the same one, so typed commands work as they always did. Open the folder in File Explorer, click the address bar, type `powershell` and press Enter. Then start the tournament app on a folder of your choice:
+The program file is the same one, so typed commands work too. Open the folder in File Explorer, click the address bar, type `powershell` and press Enter. Then start the tournament app on a folder of your choice:
 
 ```powershell
 .\bracket-creator.exe mobile-app --folder .\tournament-data --bind 0.0.0.0
@@ -89,9 +89,9 @@ brew install bracket-creator
 
 Homebrew builds the app on your Mac, so it needs Apple's command line developer tools. If you do not have them yet, `xcode-select --install` installs them.
 
-Type `bracket-creator` in Terminal to open the folder page in the browser, as the Mac app does. A Homebrew copy has no menu-bar icon: stop it with Ctrl+C in that Terminal window, or by closing the window. The disk image above is the route with the icon. The plain macOS archive on the release page has no icon either.
+Type `bracket-creator` in Terminal to open the folder page in the browser, as the Mac app does. A Homebrew copy has no menu-bar icon: stop it with Ctrl+C in that Terminal window, by closing the window, or by selecting **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac. The disk image above is the route with the icon. The plain macOS archive on the release page has no icon either.
 
-To run the tournament app on a folder you name, as before:
+To run the tournament app on a folder you name:
 
 ```bash
 bracket-creator mobile-app --folder ./tournament-data --bind 0.0.0.0
@@ -131,7 +131,7 @@ The folder page's **Browse** button opens the desktop's own folder window, throu
 
 The packages do not update themselves: [Upgrading](install.md#upgrading) says how to install a newer one.
 
-To run the tournament app on a folder you name, as before:
+To run the tournament app on a folder you name:
 
 ```bash
 bracket-creator mobile-app --folder ./tournament-data --bind 0.0.0.0

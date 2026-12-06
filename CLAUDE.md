@@ -311,7 +311,7 @@ Name[, Zekken/DisplayName], Dojo[, DanGrade][, source][, checked_in | checked_in
   go test -race -cover . ./cmd/... ./internal/... ./tests/...
   ```
   Packages below 85% must be brought up before merging. New packages must include test files covering their public API.
-  **Intentionally untested:** `internal/domain/internal/glossarygen` is a `go generate` code-generator (emits `glossary_data.js`); it has no exported API and is excluded from the gate. `internal/helper/bracket`, `internal/helper/csv`, and `internal/helper/seeding` are empty stub packages (no exported symbols yet) and are likewise excluded. `internal/launcher/desktop` needs a screen and the system's own programs (the folder window, the tray, the open command), so it is untested by design (all its decisions live in the tested `internal/launcher`); its real behaviour is checked by hand on Windows, macOS and Linux.
+  **Intentionally untested:** `internal/domain/internal/glossarygen` is a `go generate` code-generator (emits `glossary_data.js`); it has no exported API and is excluded from the gate. `internal/helper/bracket`, `internal/helper/csv`, and `internal/helper/seeding` are empty stub packages (no exported symbols yet) and are likewise excluded. `internal/launcher/desktop` needs a screen and the system's own programs (the folder window, the tray, the open command), so it is untested by design (all its decisions live in the tested `internal/launcher`); its real behaviour is checked by the `scripts/vm/` machines (Windows and Linux) and `scripts/vm/macos.sh` on a developer's Mac, before a release or on demand; see `docs/dev-guide/contributing.md`.
 
 ### Verification Claims
 

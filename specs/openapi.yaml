@@ -10434,6 +10434,8 @@ components:
             - password_required
             - wrong_password
             - tournament_not_open
+            - stop_not_offered
+            - stop_matches_running
         message:
           type: string
         folder:

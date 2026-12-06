@@ -203,7 +203,7 @@ Check what the [download page](../user-guide/install/download.md) promises a per
 On Windows 11 and Windows 10:
 
 - The installer: "Windows protected your PC" with **More info** and **Run anyway**, one administrator prompt, the Start menu entry with its icon, and **Launch** opening the folder page.
-- The zip: Windows asks whether the program may use the network. Windows 11 shows one **Allow** button, and Windows 10 shows Private and Public boxes.
+- The zip: "Windows protected your PC" may show, as for the installer, with **More info** and **Run anyway**. Then Windows asks whether the program may use the network. Windows 11 shows one **Allow** button, and Windows 10 shows Private and Public boxes.
 - Whether a command window shows on a double-click in File Explorer and from the Start menu: none, or a brief one that closes by itself. Try it again with the default terminal set to Windows Console Host and to Windows Terminal. That is the `HKCU\Console\%%Startup` setting, which the Settings page also writes.
 - A command typed in Command Prompt and in PowerShell keeps its window, and the prompt waits until the program ends. `mobile-app` stops on Ctrl+C.
 - The tray icon and its menu. Reinstalling and uninstalling both ask to quit the running program first, and both keep the tournaments.

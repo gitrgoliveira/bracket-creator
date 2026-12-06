@@ -6,7 +6,7 @@ Running `bracket-creator` with no command opens the tournament app the way a dou
 bracket-creator
 ```
 
-It takes no flags and no arguments: a word after it that is not a command is an error, as before. `bracket-creator --help` still lists the commands.
+It takes no flags and no arguments: a word after it that is not a command is an error. `bracket-creator --help` still lists the commands.
 
 ## What it does
 

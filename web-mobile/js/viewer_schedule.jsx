@@ -520,7 +520,7 @@ export function ScheduleViewer({ tournament, tweaks, paceLookup }) {
             <div key={cc} className="tw-court">
               <div className="tw-court__head">
                 <div>
-                  <div className="tw-court__title">Shiaijo {cc}</div>
+                  <h2 className="tw-court__title">Shiaijo {cc}</h2>
                   <div className="tw-court__sub">{list.length} match{list.length === 1 ? "" : "es"}{runningOn ? ", in progress" : ""}</div>
                 </div>
                 {runningOn && <span className="bc-running">● Now</span>}

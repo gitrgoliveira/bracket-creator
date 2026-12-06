@@ -32,11 +32,12 @@ export function asOfClock(ms) {
 /**
  * The words the pill shows: "Connected" and "Reconnecting…" as ever, with the
  * time added when it is known and the page is not simply current: "Offline, as
- * of 13:52" while the link is down, "Connected, as of 13:52" while the page
- * still shows the tablet's stored copy.
+ * of 13:52" once an outage is sustained ("Reconnecting…" is the words for a
+ * brief drop), "Connected, as of 13:52" while the page still shows the tablet's
+ * stored copy.
  */
-export function pillLabel(linkUp, asOfText, storedCopy) {
-    if (!linkUp) return asOfText ? `Offline, as of ${asOfText}` : 'Reconnecting…';
+export function pillLabel(linkUp, asOfText, storedCopy, sustainedDown) {
+    if (!linkUp) return sustainedDown && asOfText ? `Offline, as of ${asOfText}` : 'Reconnecting…';
     return storedCopy && asOfText ? `Connected, as of ${asOfText}` : 'Connected';
 }
 

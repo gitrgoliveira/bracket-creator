@@ -105,12 +105,14 @@ export function WinnerTick({ trailing = false }) {
 // surface (the watchlist hero, CLAUDE.md's exception, granted by size) does
 // not come here at all, so the switch shipped with no caller: an untested way
 // to turn off the one thing this component exists to guarantee. Re-add it
-// WITH the caller that needs it, never ahead of one.
+// WITH the caller that needs it, never ahead of one. A points-only cell takes
+// its side word from SidePoints, so it is never announced twice; this is
+// derived from the cell's content, not a switch.
 export function SideCell({ side, className = "", density = "", fill = true, points = null, children, ...rest }) {
   const cls = [className, fill ? sideFillClass(side, density) : ""].filter(Boolean).join(" ");
   return (
     <div className={cls} {...rest}>
-      <SideLabel side={side} />
+      {points && children == null ? null : <SideLabel side={side} />}
       {children}
       <SidePoints side={side} points={points} />
     </div>

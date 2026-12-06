@@ -246,7 +246,7 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
           title={linkUp ? "Receiving real-time updates" : "Connection lost, reconnecting"}
         >
           <span aria-hidden="true" className="topbar__conn__dot"></span>
-          <span className="topbar__label">{pillLabel(linkUp, asOfText, storedCopy)}</span>
+          <span className="topbar__label">{pillLabel(linkUp, asOfText, storedCopy, sustainedDown || syncStatus === "offline")}</span>
         </span>
         {heldText && (
           // Opens the list of what is held (HeldWritesPanel), where a write

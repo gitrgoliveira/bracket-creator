@@ -16,9 +16,9 @@ const base = {
 const individual = { ...base, compKind: '', teamSize: 0 };
 const team = { ...base, compKind: 'team', teamSize: 3 };
 
-let TWMatch;
+let TWMatch, ViewerSchedule;
 beforeAll(async () => {
-  ({ TWMatch } = await import('../../viewer_schedule.jsx'));
+  ({ TWMatch, ViewerSchedule } = await import('../../viewer_schedule.jsx'));
 });
 afterEach(() => cleanup());
 
@@ -94,5 +94,33 @@ describe('the public schedule row puts each side\'s score in its own cell', () =
     expect(aka.querySelector('.side-pts').textContent).toBe('Aka score: IV 0PW 0Kiken');
     expect(aka.querySelector('.msb-name__text').textContent).not.toContain('Kiken');
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
+  });
+});
+
+describe('the public schedule names each shiaijo card as a level-2 heading', () => {
+  it('renders each shiaijo card title as an h2 under the Schedule h1', () => {
+    const tournament = {
+      name: 'Kanto Open',
+      courts: ['A', 'B'],
+      competitions: [
+        {
+          id: 'c1',
+          name: 'Open',
+          format: 'mixed',
+          status: 'pools',
+          players: [SHIRO, AKA],
+          poolMatches: [
+            { ...individual, id: 'Pool A-1', poolName: 'Pool A', court: 'A', status: 'scheduled' },
+            { ...individual, id: 'Pool B-1', poolName: 'Pool B', court: 'B', status: 'scheduled' },
+          ],
+        },
+      ],
+    };
+    render(<ViewerSchedule tournament={tournament} onBack={() => {}} />);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Schedule');
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Shiaijo A',
+      'Shiaijo B',
+    ]);
   });
 });

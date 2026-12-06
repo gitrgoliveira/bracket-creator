@@ -94,6 +94,16 @@ describe('a Completed console row, scores by side', () => {
     const { container: c2 } = row(done({ status: 'scheduled' }));
     expect(result(c2)).toBeNull();
   });
+
+  it('announces each side once in a result cell', () => {
+    const { container } = row(done({ winner: SHIRO, decision: 'fought', ipponsB: ['M', 'K'], ipponsA: [] }));
+    const cells = result(container).querySelectorAll('.side-fill--shiro, .side-fill--aka');
+    expect(cells).toHaveLength(2);
+    expect(cells[0].textContent).toBe('Shiro points: MK');
+    expect(cells[1].textContent).toBe('Aka: no points–');
+    expect(cells[0].textContent).not.toMatch(/Shiro: Shiro/);
+    expect(cells[1].textContent).not.toMatch(/Aka: Aka/);
+  });
 });
 
 const chips = (c) => c.querySelector('.pts-split');

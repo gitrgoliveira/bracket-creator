@@ -79,6 +79,9 @@ describe('the pill and the outage strip carry the time', () => {
     expect(pill().textContent).toContain('Connected');
     expect(pill().textContent).not.toContain('as of');
     await act(async () => { onStatus('error'); });
+    expect(pill().textContent).toContain('Reconnecting…');
+    expect(pill().textContent).not.toContain('Offline');
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
     expect(pill().textContent).toContain('Offline, as of 13:52');
     expect(pill().classList.contains('topbar__conn--down')).toBe(true);
     await act(async () => { onStatus('open'); });
@@ -103,6 +106,7 @@ describe('the pill and the outage strip carry the time', () => {
     renderTopbar();
     clock = new Date(2026, 11, 5, 14, 30).getTime();
     await act(async () => { onStatus('error'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
     expect(pill().textContent).toContain('Offline, as of 13:52');
   });
 
@@ -121,6 +125,18 @@ describe('the pill and the outage strip carry the time', () => {
     await goDown();
     expect(pill().textContent).toContain('Reconnecting…');
     expect(screen.getByRole('alert').textContent).toContain('Connection interrupted.');
+  });
+
+  it('keeps "Reconnecting…" for a brief drop, even with a stored copy held', async () => {
+    snap.heard();
+    renderTopbar();
+    await act(async () => { onStatus('error'); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(pill().textContent).toContain('Reconnecting…');
+    expect(pill().textContent).not.toContain('as of');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => { onStatus('open'); });
+    expect(pill().textContent).toContain('Connected');
   });
 });
 

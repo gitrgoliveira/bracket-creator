@@ -9028,10 +9028,12 @@ paths:
         must match the venue's. A draft whose draw the caller may
         not see contributes no match. Each competition's `config.players` is
         cut to the competitors its kept matches name; `playerCount` is the
-        whole roster's size and `matchCounts` counts the competition's
+        whole roster's size, `matchCounts` counts the competition's
         matches with both sides known, `done` of them completed, so its card
-        reads as it does over the full list. Every kept match keeps its
-        court-wide `queuePosition`, and a bracket keeps every round (empty
+        reads as it does over the full list, and `poolMatchTotals` gives each
+        pool's regular round-robin match total (excluding tie-break and
+        daihyosen bouts) so kept pool matches keep their "Match N of M" total.
+        Every kept match keeps its court-wide `queuePosition`, and a bracket keeps every round (empty
         where nothing of it is kept), so round names read as on the full
         bracket. Public, no auth.
       parameters:
@@ -9057,7 +9059,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [config, poolMatches, bracket, matchCounts, playerCount]
+                      required: [config, poolMatches, bracket, matchCounts, poolMatchTotals, playerCount]
                       properties:
                         config:
                           $ref: '#/components/schemas/Competition'
@@ -9102,6 +9104,15 @@ paths:
                             total:
                               type: integer
                               description: Matches with both sides known, over the whole competition.
+                        poolMatchTotals:
+                          type: object
+                          description: >
+                            Regular round-robin match totals per pool over the
+                            whole competition (excluding tie-break and daihyosen
+                            bouts). Empty object when there are none or the draw
+                            is hidden.
+                          additionalProperties:
+                            type: integer
                         playerCount:
                           type: integer
                           description: The size of the whole roster, before the cut.

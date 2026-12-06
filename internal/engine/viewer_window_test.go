@@ -218,6 +218,47 @@ func TestViewerWindow_DayKey(t *testing.T) {
 		}, now)
 		assert.Equal(t, []string{"n1"}, vwKept(w, "tomorrow"))
 	})
+
+	t.Run("today's only waiting match barred lets tomorrow's queue through", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", vwBarred(vwMatch("t1", "A", state.MatchStatusScheduled, "15:00"))),
+			vwComp("tomorrow", vwTomorrow, "09:00",
+				vwMatch("n1", "A", state.MatchStatusScheduled, "09:00"),
+				vwMatch("n2", "A", state.MatchStatusScheduled, "09:10"),
+				vwMatch("n3", "A", state.MatchStatusScheduled, "09:20"),
+				vwMatch("n4", "A", state.MatchStatusScheduled, "09:30"),
+			),
+		}, now)
+		assert.Empty(t, vwKept(w, "today"))
+		assert.Equal(t, []string{"n1", "n2", "n3"}, vwKept(w, "tomorrow"))
+	})
+
+	t.Run("a running barred match still counts its day", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", vwBarred(vwMatch("t1", "A", state.MatchStatusRunning, "10:00"))),
+			vwComp("tomorrow", vwTomorrow, "09:00",
+				vwMatch("n1", "A", state.MatchStatusScheduled, "09:00"),
+				vwMatch("n2", "A", state.MatchStatusScheduled, "09:10"),
+			),
+		}, now)
+		assert.Equal(t, []string{"t1"}, vwKept(w, "today"))
+		assert.Empty(t, vwKept(w, "tomorrow"))
+	})
+
+	t.Run("an unresolved placeholder waiting match does not hold the day", func(t *testing.T) {
+		placeholder := vwMatch("t1", "A", state.MatchStatusScheduled, "15:00")
+		placeholder.SideA, placeholder.SideAID = "Winner of r1-m0", ""
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", placeholder),
+			vwComp("tomorrow", vwTomorrow, "09:00",
+				vwMatch("n1", "A", state.MatchStatusScheduled, "09:00"),
+				vwMatch("n2", "A", state.MatchStatusScheduled, "09:10"),
+				vwMatch("n3", "A", state.MatchStatusScheduled, "09:20"),
+			),
+		}, now)
+		assert.Empty(t, vwKept(w, "today"))
+		assert.Equal(t, []string{"n1", "n2", "n3"}, vwKept(w, "tomorrow"))
+	})
 }
 
 func TestViewerWindow_UntimedWaitingMatch(t *testing.T) {

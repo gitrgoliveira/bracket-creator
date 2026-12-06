@@ -74,7 +74,7 @@ func IsPoolMatchID(matchID string) bool {
 	return strings.HasPrefix(matchID, "Pool ")
 }
 
-// poolNameFromMatchID extracts the pool name from a pool match ID by
+// PoolNameFromMatchID extracts the pool name from a pool match ID by
 // stripping the trailing DH, TB, or plain numeric suffix. This is
 // unambiguous regardless of hyphens in the pool name and avoids the
 // ambiguity of prefix-scanning against a map of known pool names.
@@ -84,7 +84,7 @@ func IsPoolMatchID(matchID string) bool {
 //	"Pool A-DH-0"      → "Pool A"
 //	"Pool A-East-TB-2" → "Pool A-East"
 //	"Pool A-0"         → "Pool A"
-func poolNameFromMatchID(id string) (string, bool) {
+func PoolNameFromMatchID(id string) (string, bool) {
 	if i := strings.LastIndex(id, "-DH-"); i > 0 {
 		return id[:i], true
 	}
@@ -249,7 +249,7 @@ func (e *Engine) InjectPoolDaihyosenMatches(compID string) ([]state.MatchResult,
 		}
 
 		// Scan existing DH matches per pool for idempotency and ID sequencing.
-		// poolNameFromMatchID strips the trailing suffix deterministically so
+		// PoolNameFromMatchID strips the trailing suffix deterministically so
 		// overlapping pool names (e.g. "Pool A" vs "Pool A-East") are handled
 		// correctly without ambiguous prefix scanning. existingRows are handed to
 		// generatePoolDaihyosenMatches raw (not reduced to a bare-name dedup map
@@ -266,7 +266,7 @@ func (e *Engine) InjectPoolDaihyosenMatches(compID string) ([]state.MatchResult,
 		// the matching guard in InjectTiebreakerMatches.)
 		regularIncomplete := map[string]bool{}
 		for _, m := range allMatches {
-			pn, ok := poolNameFromMatchID(m.ID)
+			pn, ok := PoolNameFromMatchID(m.ID)
 			if !ok {
 				continue
 			}

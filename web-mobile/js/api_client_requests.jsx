@@ -334,6 +334,9 @@ export function normalizeViewerCompItem(item) {
         // matches with both sides known, so the home's card reads its count
         // as it does over the whole list. Absent on the aggregate.
         matchCounts: item.matchCounts,
+        // The window's real pool totals, since it holds only some of a pool's
+        // matches; absent on the aggregate.
+        poolMatchTotals: item.poolMatchTotals,
         // bc-pnum: the members map is ALSO a sibling of config on the wire,
         // where it is called `teamMembers` (present only for a team
         // competition, keyed by the team's participant id --

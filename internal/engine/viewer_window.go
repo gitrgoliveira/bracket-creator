@@ -43,10 +43,10 @@ import (
 //
 // The window's DAY: queues are keyed by (Competition.Date, court), and the
 // window reads the earliest date, today or later, that still holds a running
-// or waiting match (the earliest earlier one when no date today or later
-// holds one), so a multi-day tournament never puts tomorrow's first matches
-// in today's window, nor a match left waiting on an earlier day in place of
-// today's. A blank or unreadable competition date belongs to no day the
+// match or a waiting match a viewer could be shown (the earliest earlier one
+// when no date today or later holds one), so a multi-day tournament never
+// puts tomorrow's first matches in today's window, nor a match left waiting on
+// an earlier day in place of today's. A blank or unreadable competition date belongs to no day the
 // window can tell apart, so it is always in the window's day, as the pace
 // projects an undated court-day. Now and the finish stamps are read in now's
 // time zone (the server's, time.Local, as state.RevealExpiry reads it).
@@ -241,15 +241,22 @@ func sidesKnown(nameA, idA, nameB, idB string) bool {
 }
 
 // viewerWindowDay is the window's day: the earliest readable date, today or
-// later, that holds a running or waiting match, else the earliest earlier
-// one; "" when no running or waiting match carries a readable date.
+// later, that holds a running match or a waiting match a viewer could be shown
+// (not barred and listable), else the earliest earlier one; "" when no such
+// match carries a readable date.
 func viewerWindowDay(entries []windowEntry, now time.Time) string {
 	loc := now.Location()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	var ahead, behind string
 	var aheadAt, behindAt time.Time
 	for _, e := range entries {
-		if e.Status != state.MatchStatusRunning && e.Status != state.MatchStatusScheduled {
+		switch e.Status {
+		case state.MatchStatusRunning:
+		case state.MatchStatusScheduled:
+			if e.Barred || !e.listable {
+				continue
+			}
+		default:
 			continue
 		}
 		d := strings.TrimSpace(e.Date)

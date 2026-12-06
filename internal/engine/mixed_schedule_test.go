@@ -97,7 +97,7 @@ func TestInjectTiebreaker_MovesTheKnockoutPastTheNewBout(t *testing.T) {
 	require.NoError(t, err)
 	pool := ""
 	for _, m := range pm {
-		pn, ok := poolNameFromMatchID(m.ID)
+		pn, ok := PoolNameFromMatchID(m.ID)
 		require.True(t, ok)
 		if pool == "" {
 			pool = pn

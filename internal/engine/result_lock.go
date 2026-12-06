@@ -296,7 +296,7 @@ func builtOnOf(tx state.StoreTx, compID string, comp *state.Competition, matchID
 	swissRound, isSwiss := parseSwissMatchRound(matchID)
 	pool, inPool := "", false
 	if IsPoolMatchID(matchID) && !state.IsPoolSupplementaryMatchID(matchID) {
-		pool, inPool = poolNameFromMatchID(matchID)
+		pool, inPool = PoolNameFromMatchID(matchID)
 	}
 	var matches []state.MatchResult
 	if isSwiss || inPool {
@@ -325,7 +325,7 @@ func builtOnOf(tx state.StoreTx, compID string, comp *state.Competition, matchID
 			if !state.IsPoolSupplementaryMatchID(m.ID) {
 				continue
 			}
-			if p, ok := poolNameFromMatchID(m.ID); ok && p == pool {
+			if p, ok := PoolNameFromMatchID(m.ID); ok && p == pool {
 				return BuiltOn{Kind: BuiltOnStandings}, nil
 			}
 		}

@@ -46,13 +46,14 @@ func vwtStamp(t *testing.T, clock string) int64 {
 
 // windowItem is one competition of the window's answer, as the client reads it.
 type windowItem struct {
-	Config      state.Competition   `json:"config"`
-	PoolMatches []state.MatchResult `json:"poolMatches"`
-	Bracket     *state.Bracket      `json:"bracket"`
-	MatchCounts *viewerWindowCounts `json:"matchCounts"`
-	PlayerCount *int                `json:"playerCount"`
-	TeamMembers json.RawMessage     `json:"teamMembers"`
-	NamesHidden bool                `json:"namesHidden"`
+	Config          state.Competition   `json:"config"`
+	PoolMatches     []state.MatchResult `json:"poolMatches"`
+	Bracket         *state.Bracket      `json:"bracket"`
+	MatchCounts     *viewerWindowCounts `json:"matchCounts"`
+	PoolMatchTotals map[string]int      `json:"poolMatchTotals"`
+	PlayerCount     *int                `json:"playerCount"`
+	TeamMembers     json.RawMessage     `json:"teamMembers"`
+	NamesHidden     bool                `json:"namesHidden"`
 }
 
 func windowGet(t *testing.T, r http.Handler, headers map[string]string) *httptest.ResponseRecorder {
@@ -185,6 +186,7 @@ func TestViewerWindow_CutsMatchesAndRosterAndCounts(t *testing.T) {
 	assert.Equal(t, 6, *got.PlayerCount, "playerCount is the whole roster's size")
 	require.NotNil(t, got.MatchCounts)
 	assert.Equal(t, viewerWindowCounts{Done: 2, Total: 7}, *got.MatchCounts, "the counts cover the whole competition")
+	assert.Equal(t, map[string]int{"Pool A": 7}, got.PoolMatchTotals, "poolMatchTotals counts all regular pool matches before the cut")
 	assert.Empty(t, got.TeamMembers, "an individual competition carries no teamMembers key")
 
 	setup := items["setup"]
@@ -194,6 +196,8 @@ func TestViewerWindow_CutsMatchesAndRosterAndCounts(t *testing.T) {
 	assert.Equal(t, 1, *setup.PlayerCount)
 	require.NotNil(t, setup.MatchCounts)
 	assert.Equal(t, viewerWindowCounts{}, *setup.MatchCounts)
+	require.NotNil(t, setup.PoolMatchTotals, "poolMatchTotals is an empty object, never null")
+	assert.Empty(t, setup.PoolMatchTotals)
 
 	// Every kept waiting match carries the queue position the full list gives
 	// it (only a waiting match has one).
@@ -378,4 +382,47 @@ func TestCountWindowMatches_CountsMatchesWithBothSidesKnown(t *testing.T) {
 	}
 	assert.Equal(t, viewerWindowCounts{Done: 2, Total: 4}, countWindowMatches(pool, bracket))
 	assert.Equal(t, viewerWindowCounts{}, countWindowMatches(nil, nil))
+}
+
+func TestCountPoolMatchTotals(t *testing.T) {
+	cases := []struct {
+		name    string
+		matches []state.MatchResult
+		want    map[string]int
+	}{
+		{
+			name:    "nil input",
+			matches: nil,
+			want:    map[string]int{},
+		},
+		{
+			name: "two pools with supplementary bouts excluded",
+			matches: []state.MatchResult{
+				{ID: "Pool A-0"},
+				{ID: "Pool A-1"},
+				{ID: "Pool A-TB-1"},
+				{ID: "Pool A-DH-1"},
+				{ID: "Pool B-0"},
+				{ID: "Pool B-1"},
+				{ID: "Pool B-2"},
+			},
+			want: map[string]int{"Pool A": 2, "Pool B": 3},
+		},
+		{
+			name: "hyphenated pool name",
+			matches: []state.MatchResult{
+				{ID: "Pool A-East-0"},
+				{ID: "Pool A-East-TB-0"},
+			},
+			want: map[string]int{"Pool A-East": 1},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := countPoolMatchTotals(tc.matches)
+			require.NotNil(t, got)
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

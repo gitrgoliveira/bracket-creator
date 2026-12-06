@@ -100,7 +100,7 @@ func poolPhaseMatchLabel(comp *state.Competition, matchID string) (string, bool)
 	if !IsPoolMatchID(matchID) {
 		return "", false
 	}
-	heading, ok := poolNameFromMatchID(matchID)
+	heading, ok := PoolNameFromMatchID(matchID)
 	if !ok {
 		heading = matchID
 	}

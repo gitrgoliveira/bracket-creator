@@ -17,7 +17,7 @@ import { createTimerPool } from './timer_pool.jsx';
 import { Icon } from './icon.jsx';
 import { courtQueueEntriesOf, courtStages, compareQueueDays } from './court_queue.jsx';
 import { applyPatch, createPushLedger, matchInComp } from './patch.jsx';
-import { createRefetchGate } from './refetch_gate.jsx';
+import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
 import { readSeqOf } from './read_seq.jsx';
 import { useCourtPaceLookup, paceClockNow } from './court_pace.jsx';
 // Imported DIRECTLY from the leaf rather than read off `window`. Two of the
@@ -37,7 +37,7 @@ import {
 // one component that renders the note plus that action across every surface.
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
-import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal, makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
+import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are

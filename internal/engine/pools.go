@@ -296,7 +296,7 @@ func numberPoolMatchesInPlayingOrder(results []state.MatchResult) {
 	next := make(map[string]int)
 	for i := range results {
 		// Every id here was built as "<pool>-<index>" above.
-		pool, _ := poolNameFromMatchID(results[i].ID)
+		pool, _ := PoolNameFromMatchID(results[i].ID)
 		results[i].ID = pool + "-" + strconv.Itoa(next[pool])
 		next[pool]++
 	}

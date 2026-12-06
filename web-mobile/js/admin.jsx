@@ -2,9 +2,8 @@
 // Top-level: Tournament dashboard (all competitions), per-competition pages.
 
 import { applyPatch as patchCompetitionData, applyPatchToCompetitions, checkSeqGap, createPushLedger, matchInComp } from './patch.jsx';
-import { createRefetchGate } from './refetch_gate.jsx';
+import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
 import { readSeqOf } from './read_seq.jsx';
-import { makeReconnectRefetcher } from './admin_shiaijo_feed.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 // Imported from the leaf, not read off `window`: write_result.jsx is
 // import-only (see its header) and every consumer ES-imports it directly.

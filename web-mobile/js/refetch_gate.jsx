@@ -301,4 +301,32 @@ function createRefetchGate({ schedule, fetch, take, maxDelayMs = HELD_PUSH_WAIT_
     };
 }
 
-export { createRefetchGate, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS, FETCH_DEADLINE_MARGIN_MS };
+// makeReconnectRefetcher builds an SSE onStatus handler that fires onReconnect()
+// only on an 'open' that FOLLOWS an 'error' (a genuine reconnect), never on the
+// first connect (mp-y3nk Phase 2). A court whose tablet dropped offline can miss
+// events while disconnected (e.g. a feeder resolved on another court); refetching
+// on reconnect self-heals its queue instead of waiting for the next ordinary
+// event. Gating on a prior error avoids a redundant double-fetch on page load,
+// where the mount fetch already runs. Exported for unit testing.
+//
+// markLost() counts as such an error. The stream does not always error when the
+// device loses its connection: api_client_events.jsx reopens it when the device
+// comes back online (its _onOnline reconnects a stream that still reads open,
+// which closes the old one and fires no error; a stream that is down is linked
+// back, _linkBack), so that reopen arrives as an 'open' with nothing before it,
+// and a court that went offline kept its stale queue (offering Start for a
+// match another device had started) until a manual refresh. The console marks
+// the stream lost on 'online', and the reopen that follows refetches. The
+// reopen, not 'online' itself, is the moment to fetch: it is when the device is
+// known to reach the server again.
+function makeReconnectRefetcher(onReconnect) {
+    let sawError = false;
+    const onStatus = (status) => {
+        if (status === "error") { sawError = true; return; }
+        if (status === "open" && sawError) { sawError = false; onReconnect(); }
+    };
+    onStatus.markLost = () => { sawError = true; };
+    return onStatus;
+}
+
+export { createRefetchGate, makeReconnectRefetcher, HELD_PUSH_WAIT_MS, FETCH_DEADLINE_MS, FETCH_DEADLINE_MARGIN_MS };

@@ -179,11 +179,19 @@ describe('the board and the other shiaijo', () => {
 describe('the empty board reads the window (useLiveWindow)', () => {
     let runtime;
     let handler;
+    let onStatus;
     const realReact = global.React;
     beforeEach(() => {
         vi.useFakeTimers();
         handler = null;
-        window.API = { subscribeToEvents: (fn) => { handler = fn; return () => { handler = null; }; } };
+        onStatus = null;
+        window.API = {
+            subscribeToEvents: (fn, statusFn) => {
+                handler = fn;
+                onStatus = statusFn;
+                return () => { handler = null; onStatus = null; };
+            },
+        };
     });
     afterEach(() => {
         if (runtime) runtime.unmount();
@@ -221,5 +229,25 @@ describe('the empty board reads the window (useLiveWindow)', () => {
         runtime.updateProps({ active: false });
         expect(shown).toBeNull();
         expect(handler).toBeNull();
+    });
+
+    it('reads the window again on an open that follows a stream error, not on the first open', async () => {
+        runtime = makeReactive();
+        global.React = runtime.React;
+        const windowList = [{ id: 'c2', name: 'Teams', players: [], poolMatches: [], bracket: null }];
+        const read = vi.fn(async () => windowList);
+        function Probe({ active }) { useLiveWindow(active, read); return null; }
+        runtime.mount(Probe, { active: true });
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        onStatus('open');
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        onStatus('error');
+        onStatus('open');
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(2);
     });
 });

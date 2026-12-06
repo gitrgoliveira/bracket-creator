@@ -266,7 +266,7 @@ func (e *Engine) refuseOverRecordedLots(tx state.StoreTx, compID string, stored 
 
 // poolNameOf is the pool a pool-match id belongs to ("" for a non-pool id).
 func poolNameOf(matchID string) string {
-	name, _ := poolNameFromMatchID(matchID)
+	name, _ := PoolNameFromMatchID(matchID)
 	return name
 }
 
@@ -327,7 +327,7 @@ func drawnSupplementaryMoot(m *state.MatchResult, poolStandings map[string][]sta
 // and leave the rows of its old, larger round behind, and those would pull a
 // team back in that the chusen panel no longer offers.
 func lotsGroup(poolStandings map[string][]state.PlayerStanding, m *state.MatchResult) (group []state.PlayerStanding, level bool) {
-	poolName, ok := poolNameFromMatchID(m.ID)
+	poolName, ok := PoolNameFromMatchID(m.ID)
 	if !ok {
 		return nil, false
 	}

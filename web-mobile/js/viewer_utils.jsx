@@ -200,10 +200,12 @@ export function compMatches(c) {
   // the draw numbers a pool's bouts in the order they are played (operator
   // ruling 2026-10-04), so a new draw's N is its place in the playing order,
   // and a bout keeps its number when the queue is reordered. poolCount is the number of REGULAR round-robin matches with the same
-  // poolName, which equals N*(N-1)/2 for a pool of N players. Tiebreak
-  // ("-TB-") and pool-daihyosen ("-DH-") bouts are NOT part of the RR schedule,
-  // so they are excluded here: counting them would inflate poolCount and shift
-  // "Match N of M" for the regular bouts. Such bouts simply get no position.
+  // poolName, which equals N*(N-1)/2 for a pool of N players (or the
+  // server's pre-cut poolMatchTotals on the window read, which holds only some
+  // of a pool's matches). Tiebreak ("-TB-") and pool-daihyosen ("-DH-") bouts
+  // are NOT part of the RR schedule, so they are excluded here: counting them
+  // would inflate poolCount and shift "Match N of M" for the regular bouts.
+  // Such bouts simply get no position.
   const NON_RR_ID_RE = /-(?:TB|DH)-\d+$/;
   // Null-prototype: poolName is user-controlled, so a pool literally named
   // "__proto__"/"constructor" must not pollute the map or collide with
@@ -216,8 +218,10 @@ export function compMatches(c) {
     if (!poolMatchesByPool[pn]) poolMatchesByPool[pn] = [];
     poolMatchesByPool[pn].push(m);
   }
-  for (const pms of Object.values(poolMatchesByPool)) {
-    const count = pms.length;
+  for (const [pn, pms] of Object.entries(poolMatchesByPool)) {
+    const count = c.poolMatchTotals && Object.hasOwn(c.poolMatchTotals, pn)
+      ? c.poolMatchTotals[pn]
+      : pms.length;
     pms.forEach((m) => {
       m.poolPosition = poolMatchNumberOf(m.id);
       m.poolCount = count;

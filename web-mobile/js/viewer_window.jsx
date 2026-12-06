@@ -12,7 +12,8 @@
 //     applied where it can be and the read is fetched again through the
 //     refetch gate, one fetch per burst, an older answer never shown (FR11);
 //   - a match the read does not hold: the window fetches again only for a
-//     start (a match started out of order must reach Now), the court feed only
+//     start or a finish (a match started out of order must reach Now, and a
+//     finish updates matchCounts.done), the court feed only
 //     for a match on its shiaijo (one moved there from a competition it did
 //     not hold); a score for any other match changes nothing and fetches
 //     nothing (FR13);
@@ -30,7 +31,7 @@
 // the picker) says so through useWantFullList, and app.jsx then reads the
 // aggregate beside the window.
 
-import { createRefetchGate } from './refetch_gate.jsx';
+import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
 import { applyPatchToCompetitions, keepNewerCompetitions, matchInComp, resolveCompId } from './patch.jsx';
 
 // WINDOW_REFRESH_MS: how long the window is shown with no answer before it is
@@ -101,7 +102,8 @@ function movesStage(held, pushed) {
 
 // slimReadAction: what `event` does to a slim read holding `held` (a
 // competitions list): {apply, refetch}. `court` is the court feed's shiaijo,
-// null for the window. See the header for the rules.
+// null for the window (which fetches again for an unheld match only on a start
+// or a finish). See the header for the rules.
 export function slimReadAction(event, held, { court = null } = {}) {
     const none = { apply: false, refetch: false };
     if (!event || !DATA_EVENTS.has(event.type)) return none;
@@ -117,7 +119,7 @@ export function slimReadAction(event, held, { court = null } = {}) {
         if (m) {
             apply = true;
             if (movesStage(m, r)) refetch = true;
-        } else if (court !== null ? String(r.court || '') === String(court) : r.status === 'running') {
+        } else if (court !== null ? String(r.court || '') === String(court) : (r.status === 'running' || r.status === 'completed')) {
             refetch = true;
         }
     }
@@ -282,7 +284,7 @@ export function useLiveWindow(active, read) {
                         setList(held);
                     }
                 }
-            })
+            }, makeReconnectRefetcher(() => slim.restart()))
             : null;
         return () => {
             slim.dispose();

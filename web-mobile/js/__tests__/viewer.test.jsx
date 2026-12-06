@@ -331,6 +331,33 @@ describe('Viewer Utils', () => {
       expect(dh.poolPosition).toBeUndefined();
     });
 
+    it('uses poolMatchTotals for poolCount when the window holds only part of a pool', () => {
+      const c = mkComp({
+        poolMatchTotals: { 'Pool A': 6 },
+        poolMatches: [
+          { id: 'Pool A-4', status: 'scheduled' },
+          { id: 'Pool A-5', status: 'scheduled' },
+        ],
+      });
+      expect(compMatches(c).map((m) => [m.id, m.poolPosition, m.poolCount])).toEqual([
+        ['Pool A-4', 5, 6],
+        ['Pool A-5', 6, 6],
+      ]);
+    });
+
+    it('falls back to the held pool match count when poolMatchTotals is absent', () => {
+      const c = mkComp({
+        poolMatches: [
+          { id: 'Pool A-4', status: 'scheduled' },
+          { id: 'Pool A-5', status: 'scheduled' },
+        ],
+      });
+      expect(compMatches(c).map((m) => [m.id, m.poolPosition, m.poolCount])).toEqual([
+        ['Pool A-4', 5, 2],
+        ['Pool A-5', 6, 2],
+      ]);
+    });
+
     // mp-116: compKind/teamSize must be threaded onto every match so that
     // MatchDetailCard.isTeam and MatchViewerModal.isTeam evaluate correctly.
     it('threads compKind and teamSize onto pool matches for team comps', () => {

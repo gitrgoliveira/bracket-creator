@@ -28,12 +28,15 @@ import (
 //     self-run public score sheet opened from a home row reads a team's
 //     members from the viewer payload.
 //
-// Two counts stand in for what the cut takes away, so the competition card
-// reads as it does over the full list: matchCounts {done, total} over the
-// matches with both sides known (the card's hasBothSides, admin_helpers.jsx),
-// and playerCount, the whole roster's size. A draft whose draw the audience
-// may not see answers as the list answers it (the same competition in setup):
-// no match, both counts of matches zero.
+// Three counts stand in for what the cut takes away, so the competition card
+// and pool score sheet read as they do over the full list: matchCounts
+// {done, total} over the matches with both sides known (the card's
+// hasBothSides, admin_helpers.jsx), poolMatchTotals mapping each pool name to
+// its regular round-robin match count (excluding tie-break "-TB-" and
+// daihyosen "-DH-" bouts), and playerCount, the whole roster's size. A draft
+// whose draw the audience may not see answers as the list answers it (the
+// same competition in setup): no match, both matchCounts zero and
+// poolMatchTotals empty.
 //
 // Each match keeps the court-wide queuePosition the list stamps, since the
 // queue is numbered before the cut. The mask, the judge and the single-flight
@@ -78,12 +81,15 @@ func buildViewerWindowPayload(store *state.Store, names *publicNames, aud audien
 		// Counted on the loaded matches, before payload masks them in place;
 		// a hidden draft is answered with none.
 		var counts viewerWindowCounts
+		poolTotals := make(map[string]int)
 		if !l.view.drawHidden {
 			counts = countWindowMatches(l.poolMatches, l.bracket)
+			poolTotals = countPoolMatchTotals(l.poolMatches)
 		}
 		payload := l.payload(tournament)
 		cutPayloadToWindow(payload, l.comp, func(id string) bool { return kept.Keeps(l.comp.ID, id) })
 		payload["matchCounts"] = counts
+		payload["poolMatchTotals"] = poolTotals
 		comps = append(comps, payload)
 	}
 	return comps, nil
@@ -110,6 +116,23 @@ func countWindowMatches(poolMatches []state.MatchResult, bracket *state.Bracket)
 		count(m.SideA, m.SideAID, m.SideB, m.SideBID, m.Status)
 	})
 	return counts
+}
+
+// countPoolMatchTotals counts the regular round-robin matches of each pool
+// over a competition's loaded pool matches, excluding tie-break ("-TB-") and
+// daihyosen ("-DH-") bouts. Returns a non-nil map so JSON marshals as {}.
+func countPoolMatchTotals(poolMatches []state.MatchResult) map[string]int {
+	totals := make(map[string]int)
+	for i := range poolMatches {
+		id := poolMatches[i].ID
+		if state.IsPoolSupplementaryMatchID(id) {
+			continue
+		}
+		if pool, ok := engine.PoolNameFromMatchID(id); ok {
+			totals[pool]++
+		}
+	}
+	return totals
 }
 
 // forEachBracketMatch calls fn on every match of bracket, the rounds in order

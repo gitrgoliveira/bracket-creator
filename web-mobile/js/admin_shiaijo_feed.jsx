@@ -1,6 +1,6 @@
 // The court console's feed: keeping the console's copy of the court current.
-// The status moves this device made that the feed does not show yet, local
-// bracket propagation, and the reconnect refetcher. Moved out of
+// The status moves this device made that the feed does not show yet and local
+// bracket propagation. Moved out of
 // admin_shiaijo.jsx; a leaf of the admin_shiaijo family (it imports none of its
 // siblings).
 
@@ -325,32 +325,4 @@ export function applyBronzeLoserLocal(rounds, matchId, winner, thirdPlaceMatch) 
         return { ...thirdPlaceMatch, sideA: loserSide, ...(loserSideId ? { sideAId: loserSideId } : {}) };
     }
     return { ...thirdPlaceMatch, sideB: loserSide, ...(loserSideId ? { sideBId: loserSideId } : {}) };
-}
-
-// makeReconnectRefetcher builds an SSE onStatus handler that fires onReconnect()
-// only on an 'open' that FOLLOWS an 'error' (a genuine reconnect), never on the
-// first connect (mp-y3nk Phase 2). A court whose tablet dropped offline can miss
-// events while disconnected (e.g. a feeder resolved on another court); refetching
-// on reconnect self-heals its queue instead of waiting for the next ordinary
-// event. Gating on a prior error avoids a redundant double-fetch on page load,
-// where the mount fetch already runs. Exported for unit testing.
-//
-// markLost() counts as such an error. The stream does not always error when the
-// device loses its connection: api_client_events.jsx reopens it when the device
-// comes back online (its _onOnline reconnects a stream that still reads open,
-// which closes the old one and fires no error; a stream that is down is linked
-// back, _linkBack), so that reopen arrives as an 'open' with nothing before it,
-// and a court that went offline kept its stale queue (offering Start for a
-// match another device had started) until a manual refresh. The console marks
-// the stream lost on 'online', and the reopen that follows refetches. The
-// reopen, not 'online' itself, is the moment to fetch: it is when the device is
-// known to reach the server again.
-export function makeReconnectRefetcher(onReconnect) {
-    let sawError = false;
-    const onStatus = (status) => {
-        if (status === "error") { sawError = true; return; }
-        if (status === "open" && sawError) { sawError = false; onReconnect(); }
-    };
-    onStatus.markLost = () => { sawError = true; };
-    return onStatus;
 }

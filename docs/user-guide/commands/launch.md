@@ -1,0 +1,92 @@
+# launch
+
+Running `bracket-creator` with no command opens the tournament app the way a double-click does. It is what the Start-menu entry, the Mac app and the Linux application menu start.
+
+```
+bracket-creator
+```
+
+It takes no flags and no arguments: a word after it that is not a command is an error, as before. `bracket-creator --help` still lists the commands.
+
+## What it does
+
+1. It looks for a Bracket Creator already running on this computer, on ports 8080 to 8099. If it finds one, it opens the browser there and stops.
+2. Otherwise it listens on the first free port from 8080 to 8099, on every network this computer is on, so the courts, screens and phones can connect.
+3. It opens the browser at the folder page, **Open a tournament**, where you pick the folder that keeps the tournament or make a new one.
+4. It shows the Bracket Creator icon in the system tray or menu bar, where the computer has one.
+
+It prints the address of the organiser page on this computer and the addresses the courts can open, then runs until you stop it.
+
+![The folder page: recent tournaments, another folder, and a new tournament, with the button that opens the chosen one.](../../screenshots/launch-folder-page.png)
+
+## The folder page
+
+The folder page opens only on the computer running Bracket Creator. It offers three ways in:
+
+* **Recent tournaments.** The last five folders opened on this computer, newest first. A folder that was moved or is on a drive that is not plugged in is marked **Not found**; **Remove from list** forgets it and deletes nothing.
+* **Another folder.** A tournament folder copied from another computer or a backup drive. Paste its full path, or select **Browse** to pick it in the computer's own folder window.
+* **A new tournament.** A new, empty folder, suggested inside `Documents/Bracket Creator` with today's date. You set the tournament's name, date and password on the next page.
+
+Once a folder opens, the browser goes to the organiser page. **Open another tournament** on the organiser page brings the folder page back. Switching away from a tournament asks for its admin password, and the new folder is opened and checked before the old one closes, so a mistyped path never leaves you with nothing open.
+
+A folder is served by one Bracket Creator at a time. A second copy, or a `mobile-app` started on the same folder, stops with "This folder is already open in another Bracket Creator on this computer".
+
+## Devices in the hall
+
+A court tablet, screen or phone that opens the address before a tournament is open sees **The tournament is not open yet**. The page loads the tournament by itself once the organiser opens it.
+
+![A phone waiting for the organiser: the tournament is not open yet.](../../screenshots/launch-not-open.png)
+
+The **Court address** button on the organiser page shows the address the devices open, with a QR code to scan. The icon's **Show court address (QR)** opens the same window.
+
+![The Court address window: the address for the courts and its QR code.](../../screenshots/court-address.png)
+
+## The icon's menu
+
+| Entry | What it does |
+|---|---|
+| The tournament's name | Greyed: the tournament that is open, or **No tournament open yet**. |
+| **Courts:** and an address | Greyed: the address the courts open. |
+| **Open organiser page** | Opens the organiser page in the browser, or the folder page while no folder is open. |
+| **Show court address (QR)** | Opens the organiser page with the Court address window showing. |
+| **Open tournament folder** | Opens the open tournament's folder in the file manager. |
+| **Quit Bracket Creator** | Stops the app. While matches are running it reads, for example, **Quit (2 matches running: courts disconnect)**. |
+
+## Stopping a copy with no icon
+
+Some copies cannot show the icon: a Homebrew install or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Started from a terminal, such a copy stops with Ctrl+C there.
+
+A double-click has no terminal, so the folder page and the organiser page show **Stop Bracket Creator** at the bottom instead. The button shows only in a browser on the computer running Bracket Creator. A court tablet, screen or phone never sees it, and the app refuses a stop sent from one.
+
+![The folder page of a copy with no icon, with Stop Bracket Creator at the bottom.](../../screenshots/launch-stop-button.png)
+
+Selecting it asks first, and nothing stops until you select **Stop now**; **Keep running** leaves it as it was. While matches are running, the question says how many, for example **2 matches running: courts disconnect**, as the icon's Quit does. If more matches started after the question appeared, the stop does not happen and the question shows the new count.
+
+Stopping disconnects every court, screen and phone. Every result is already saved in the tournament folder, so opening Bracket Creator again and picking the same folder carries on where it stopped.
+
+A copy that shows the icon has no Stop button: its **Quit Bracket Creator** does the same.
+
+## Environment variables
+
+| Variable | Description |
+|----------|-------------|
+| `PORT` | The first port tried, instead of 8080. From a port outside 8080 to 8099, the twenty ports from it are tried. |
+| `TRUSTED_PROXIES` | As for [mobile-app](mobile-app.md#environment-variables). |
+| `SSE_MAX_CLIENTS` | The most devices that can follow live updates at once, 5000 unless set. |
+
+`TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. If `LOCK_PASSWORD` or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
+
+## Files it keeps
+
+Bracket Creator keeps two files of its own on each computer, outside every tournament folder. No backup carries them, and no installer removes them.
+
+| File | Windows | macOS | Linux |
+|---|---|---|---|
+| Recent tournaments | `%APPDATA%\bracket-creator\launcher.json` | `~/Library/Application Support/bracket-creator/launcher.json` | `~/.config/bracket-creator/launcher.json` |
+| Launch log | `%LOCALAPPDATA%\bracket-creator\launch.log` | `~/Library/Caches/bracket-creator/launch.log` | `~/.cache/bracket-creator/launch.log` |
+
+The launch log records what each start did. A double-click has no window to print to, so this file is where to look when Bracket Creator does not open.
+
+## When to use mobile-app instead
+
+`bracket-creator mobile-app` serves one folder you name on the command line, with every flag described on its [page](mobile-app.md): a chosen port and bind address, locked mode, and no folder page. Use it on a server, in a script, or in a container. The Docker images run it.

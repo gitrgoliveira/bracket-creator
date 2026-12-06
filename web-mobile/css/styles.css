@@ -13750,6 +13750,35 @@ button.bc-side.swap-pick.swap-pick--worse {
   color: var(--ink-3);
 }
 
+/* The Stop button (launch_folder.jsx StopLaunchButton), drawn where no tray
+   icon can show: set apart below the page's own content on the folder page and
+   the organiser page, the question taking its place when tapped, Keep running
+   where the first button was. */
+.launch-stop {
+  margin: 32px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+.launch-stop__hint,
+.launch-stop__text {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+.launch-stop__question {
+  margin: 0;
+}
+.launch-stop__warning {
+  margin: 8px 0 0;
+}
+.launch-stop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 /* The page a device sees in launch mode while there is no tournament to show
    it (launch_not_open.jsx); it reads again by itself. */
 .not-open {

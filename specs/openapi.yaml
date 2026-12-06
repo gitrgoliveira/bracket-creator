@@ -1112,8 +1112,99 @@ paths:
                       Locked mode was asked for (`LOCK_PASSWORD`,
                       `TOURNAMENT_PASSWORD_HASH`), which a launch does not
                       offer; the page names `mobile-app --lock-password`.
+                  stopOffered:
+                    type: boolean
+                    description: |
+                      No tray icon can show (plain GNOME on Linux, a macOS
+                      copy outside the disk image, a build with no tray, a
+                      session with no display), so the folder page and the
+                      organiser page on this computer offer the Stop button
+                      (`POST /api/launcher/stop`). False where the icon
+                      shows: its Quit stops the app, and the pages look as
+                      they did.
+                  runningMatches:
+                    type: integer
+                    description: |
+                      How many matches are being fought now, on every court
+                      and in every competition of the open folder. Sent only
+                      with `stopOffered`, and only when one or more run.
+                  stopWarning:
+                    type: string
+                    example: '2 matches running: courts disconnect'
+                    description: |
+                      The warning a stop gives while matches run, the words
+                      of the tray's Quit. Sent only with `runningMatches`.
         '403':
           $ref: '#/components/responses/LauncherLocalOnly'
+
+  /api/launcher/stop:
+    post:
+      tags: [launcher]
+      summary: Stop Bracket Creator where no tray icon shows
+      description: |
+        The Stop button of the folder page and the organiser page, offered
+        only where no tray icon can show (`stopOffered` in
+        `/api/launcher/state`). It stops the app exactly as the tray's Quit
+        does, through the same stop: the server stops listening and the open
+        folder closes (its running requests finish and its event streams
+        end, so every court, screen and phone disconnects). `running` is how
+        many running matches the page warned about; when more run now,
+        nothing stops and the answer is `409` with the new warning, so the
+        page asks again. The guards of `/api/launcher/state` apply: a court
+        tablet, a phone or any other device gets `403`
+        `launcher_local_only` and stops nothing.
+      parameters:
+        - $ref: '#/components/parameters/LauncherHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                running:
+                  type: integer
+                  minimum: 0
+                  description: The running matches the page warned about (0 when it named none).
+      responses:
+        '200':
+          description: The app is stopping; the page says it has stopped.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [stopping]
+                properties:
+                  stopping:
+                    type: boolean
+        '403':
+          $ref: '#/components/responses/LauncherLocalOnly'
+        '404':
+          description: |
+            `stop_not_offered`: the tray icon shows, so the app stops with
+            Quit in its menu. Nothing stopped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherRefusal'
+        '409':
+          description: |
+            `stop_matches_running`: more matches run than the page warned
+            about. Nothing stopped; `running` and `stopWarning` say what to
+            warn about now.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LauncherRefusal'
+                  - type: object
+                    required: [running, stopWarning]
+                    properties:
+                      running:
+                        type: integer
+                      stopWarning:
+                        type: string
+                        example: '2 matches running: courts disconnect'
 
   /api/launcher/browse:
     post:

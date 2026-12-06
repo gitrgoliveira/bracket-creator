@@ -122,6 +122,23 @@ describe('launcherApi', () => {
         expect(err.folder).toBe('/x');
     });
 
+    it('stop sends the count it warned about, and a refusal carries the new warning', async () => {
+        global.fetch = vi.fn().mockResolvedValue(jsonResponse(200, { stopping: true }));
+        await expect(launcherApi.stop(2)).resolves.toEqual({ stopping: true });
+        const [url, init] = global.fetch.mock.calls[0];
+        expect(url).toBe('/api/launcher/stop');
+        expect(init.method).toBe('POST');
+        expect(init.headers[LAUNCHER_HEADER]).toBe('1');
+        expect(JSON.parse(init.body)).toEqual({ running: 2 });
+
+        const refusal = { error: 'Not stopped: 3 matches running: courts disconnect. Stop anyway?', code: 'stop_matches_running', running: 3, stopWarning: '3 matches running: courts disconnect' };
+        global.fetch = vi.fn().mockResolvedValue(jsonResponse(409, refusal));
+        const err = await launcherApi.stop().catch((e) => e);
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ running: 0 });
+        expect(err.code).toBe('stop_matches_running');
+        expect(err.data).toMatchObject({ running: 3, stopWarning: '3 matches running: courts disconnect' });
+    });
+
     it('says the app is not answering when the request never arrives', async () => {
         global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
         const err = await launcherApi.browse('').catch((e) => e);

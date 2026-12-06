@@ -3,7 +3,6 @@ package launcher
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"path/filepath"
 	"sync"
@@ -147,7 +146,9 @@ func (f folderSource) Listen(fn func(mobileapp.EventType)) func() {
 	return f.hub.Listen(fn)
 }
 
-// TrayConfig is what a launch hands the tray.
+// TrayConfig is what a launch hands the tray. The tray reads the open
+// folder through the server's Config.Matches, and its Quit is the server's
+// Config.Quit, the one stop path the pages' Stop button shares.
 type TrayConfig struct {
 	// Host is the system's tray; nil is a session with no display, which
 	// shows no tray and logs nothing.
@@ -162,16 +163,10 @@ type TrayConfig struct {
 	// CourtAddress is the address the courts join at on the hall network,
 	// "" when there is none to show; nil shows none.
 	CourtAddress func() string
-	// Matches is the tray's view of an open folder; nil, or a nil answer,
-	// shows no tournament name and no running matches.
-	Matches func(Instance) MatchSource
 	// Icons are the tray pictures, embedded in main.go.
 	Icons resources.TrayIcons
 	// GOOS picks the picture (runtime.GOOS in the program).
 	GOOS string
-	// Quit is the launch's shutdown, called when the organiser clicks Quit.
-	// It must end the context Run was given. Required.
-	Quit func()
 }
 
 // The tray menu's entries, in order. The two status lines head the menu,
@@ -243,14 +238,10 @@ func trayMenu(st trayState) [trayLineCount]trayLine {
 // quitTitle is the Quit entry's words: a warning while matches run, since
 // a click stops the app at once and every court and screen disconnects.
 func quitTitle(running int) string {
-	switch {
-	case running == 1:
-		return "Quit (1 match running: courts disconnect)"
-	case running > 1:
-		return fmt.Sprintf("Quit (%d matches running: courts disconnect)", running)
-	default:
-		return trayQuit
+	if warning := runningWarning(running); warning != "" {
+		return "Quit (" + warning + ")"
 	}
+	return trayQuit
 }
 
 // trayIcons picks the pictures for goos: the ICO in the Windows
@@ -307,7 +298,7 @@ func NewTray(cfg TrayConfig) (*Tray, error) {
 	if cfg.Server == nil {
 		return nil, errors.New("launcher: the tray needs the launch's server")
 	}
-	if cfg.Quit == nil {
+	if cfg.Server.cfg.Quit == nil {
 		return nil, errors.New("launcher: the tray needs the launch's shutdown")
 	}
 	if cfg.Host != nil && cfg.Opener == nil {
@@ -321,8 +312,16 @@ func NewTray(cfg TrayConfig) (*Tray, error) {
 	}, nil
 }
 
-// trayUnavailable is logged once when the build has no tray icon.
-const trayUnavailable = "launch: this copy of Bracket Creator has no menu-bar icon (on macOS the icon needs the app from the disk image); the app runs without it and stops with Ctrl+C"
+// trayUnavailable is logged once when no tray icon can show: in words that
+// fit every system, naming the Stop button the pages offer instead (a
+// double-click has no terminal for Ctrl+C), and the disk image on macOS only.
+func trayUnavailable(goos string) string {
+	line := "launch: no tray icon can show on this computer, so Bracket Creator runs without one; stop it with Stop Bracket Creator on the organiser page on this computer"
+	if goos == "darwin" {
+		line += " (on macOS the menu-bar icon needs the app from the disk image)"
+	}
+	return line
+}
 
 // Run shows the tray and blocks until ctx ends, removing the icon then.
 // Must be called from the main goroutine (the macOS menu bar runs there).
@@ -335,7 +334,7 @@ func (t *Tray) Run(ctx context.Context) {
 		return
 	}
 	if !host.Available() {
-		slog.Info(trayUnavailable)
+		slog.Info(trayUnavailable(t.cfg.GOOS))
 		<-ctx.Done()
 		return
 	}
@@ -415,10 +414,11 @@ func (t *Tray) follow() bool {
 	}
 	t.detach()
 	t.watched = cur
-	if cur == nil || t.cfg.Matches == nil {
+	matches := t.cfg.Server.cfg.Matches
+	if cur == nil || matches == nil {
 		return true
 	}
-	t.source = t.cfg.Matches(cur.inst)
+	t.source = matches(cur.inst)
 	if t.source == nil {
 		return true
 	}
@@ -501,7 +501,7 @@ func (t *Tray) click(i int) {
 		}
 		t.logFailure("open the tournament folder", t.cfg.Opener.OpenFolder(folder))
 	case trayLineQuit:
-		t.cfg.Quit()
+		t.cfg.Server.stop()
 	}
 }
 

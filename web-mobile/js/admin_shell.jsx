@@ -18,6 +18,7 @@ import { useLinkStatus } from './link_status.jsx';
 import { acceptTap } from './tap_guard.jsx';
 import { CourtAddressModal } from './court_address.jsx';
 import { goToFolderPage } from './launch_api.jsx';
+import { StopLaunchButton, useStopOffered } from './launch_folder.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 
 const { useState, useMemo, useEffect, useRef, useLayoutEffect } = React;
@@ -461,6 +462,9 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   const launch = authConfig && authConfig.launch;
   const canOpenAnother = !!(launch && launch.canChooseFolder === true);
   const openFolder = (canOpenAnother && typeof launch.folder === "string") ? launch.folder : "";
+  // bc-dclk T20: where no tray icon can show, the same computer gets the Stop
+  // button, which the launcher answers to it alone (launch_folder.jsx).
+  const stopOffered = useStopOffered(canOpenAnother);
 
   // The subscription below is made once, so it reads the tournament and the
   // parent's callback as they are when a refresh lands, not as they were when
@@ -697,6 +701,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           )}
         </div>
         </>)}
+        {stopOffered && <StopLaunchButton />}
         {window.VersionFooter && <window.VersionFooter />}
       </div>
       {exportPdfOpen && (

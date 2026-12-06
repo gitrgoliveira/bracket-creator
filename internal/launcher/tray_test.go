@@ -385,19 +385,13 @@ type trayFixture struct {
 
 func newTrayFixture(t *testing.T) *trayFixture {
 	t.Helper()
-	server, err := NewServer(Config{
-		Open:   func(string) (Instance, error) { return nil, errors.New("not in these tests") },
-		Recent: NewRecentFolders(filepath.Join(t.TempDir(), "launcher.json")),
-	})
-	require.NoError(t, err)
-	f := &trayFixture{server: server, host: newFakeTrayHost(), opener: &trayOpenerCalls{}, sources: map[Instance]*fakeMatchSource{}}
+	f := &trayFixture{host: newFakeTrayHost(), opener: &trayOpenerCalls{}, sources: map[Instance]*fakeMatchSource{}}
 	f.ctx, f.cancel = context.WithCancel(context.Background())
-	tray, err := NewTray(TrayConfig{
-		Host:         f.host,
-		Server:       server,
-		Opener:       f.opener,
-		Port:         8081,
-		CourtAddress: func() string { return "http://192.168.1.23:8081/" },
+	server, err := NewServer(Config{
+		Open:      func(string) (Instance, error) { return nil, errors.New("not in these tests") },
+		Recent:    NewRecentFolders(filepath.Join(t.TempDir(), "launcher.json")),
+		Quit:      f.cancel,
+		TrayShows: true,
 		Matches: func(inst Instance) MatchSource {
 			f.sourcesMu.Lock()
 			defer f.sourcesMu.Unlock()
@@ -406,9 +400,17 @@ func newTrayFixture(t *testing.T) *trayFixture {
 			}
 			return nil
 		},
-		Icons: resources.TrayIcons{ICO: []byte("ico"), PNG: []byte("png"), Template: []byte("tpl")},
-		GOOS:  "darwin",
-		Quit:  f.cancel,
+	})
+	require.NoError(t, err)
+	f.server = server
+	tray, err := NewTray(TrayConfig{
+		Host:         f.host,
+		Server:       server,
+		Opener:       f.opener,
+		Port:         8081,
+		CourtAddress: func() string { return "http://192.168.1.23:8081/" },
+		Icons:        resources.TrayIcons{ICO: []byte("ico"), PNG: []byte("png"), Template: []byte("tpl")},
+		GOOS:         "darwin",
 	})
 	require.NoError(t, err)
 	tray.minGap = 20 * time.Millisecond
@@ -466,18 +468,23 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func TestNewTrayNeedsItsParts(t *testing.T) {
-	server, err := NewServer(Config{
-		Open:   func(string) (Instance, error) { return nil, nil },
-		Recent: NewRecentFolders(filepath.Join(t.TempDir(), "launcher.json")),
-	})
-	require.NoError(t, err)
-	_, err = NewTray(TrayConfig{Quit: func() {}})
+	newServer := func(quit func()) *Server {
+		server, err := NewServer(Config{
+			Open:   func(string) (Instance, error) { return nil, nil },
+			Recent: NewRecentFolders(filepath.Join(t.TempDir(), "launcher.json")),
+			Quit:   quit,
+		})
+		require.NoError(t, err)
+		return server
+	}
+	server := newServer(func() {})
+	_, err := NewTray(TrayConfig{})
 	assert.Error(t, err, "no server")
-	_, err = NewTray(TrayConfig{Server: server})
-	assert.Error(t, err, "no shutdown")
-	_, err = NewTray(TrayConfig{Server: server, Quit: func() {}, Host: newFakeTrayHost()})
+	_, err = NewTray(TrayConfig{Server: newServer(nil)})
+	assert.Error(t, err, "no shutdown: the tray's Quit is the server's")
+	_, err = NewTray(TrayConfig{Server: server, Host: newFakeTrayHost()})
 	assert.Error(t, err, "a tray with no opener")
-	_, err = NewTray(TrayConfig{Server: server, Quit: func() {}})
+	_, err = NewTray(TrayConfig{Server: server})
 	assert.NoError(t, err, "no display: no host, no opener needed")
 }
 
@@ -485,9 +492,10 @@ func TestTrayWithNoDisplayWaitsForTheEnd(t *testing.T) {
 	server, err := NewServer(Config{
 		Open:   func(string) (Instance, error) { return nil, nil },
 		Recent: NewRecentFolders(filepath.Join(t.TempDir(), "launcher.json")),
+		Quit:   func() {},
 	})
 	require.NoError(t, err)
-	tray, err := NewTray(TrayConfig{Server: server, Quit: func() {}})
+	tray, err := NewTray(TrayConfig{Server: server})
 	require.NoError(t, err)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -517,7 +525,9 @@ func TestTrayUnavailableIsLoggedAndWaits(t *testing.T) {
 	}()
 	f.cancel()
 	<-f.done
-	assert.Equal(t, 1, strings.Count(buf.String(), "has no menu-bar icon"))
+	assert.Equal(t, 1, strings.Count(buf.String(), "no tray icon can show"))
+	assert.Contains(t, buf.String(), "Stop Bracket Creator on the organiser page", "the Stop button is named, not Ctrl+C, which a double-click has no terminal for")
+	assert.NotContains(t, buf.String(), "Ctrl+C")
 	assert.Zero(t, f.host.sets, "nothing is drawn")
 }
 
@@ -658,7 +668,7 @@ func TestTrayWithARealHub(t *testing.T) {
 	hub := mobileapp.NewHubWithLimits(0, 0)
 	store := &fakeFolderStore{tournament: &state.Tournament{Name: "Spring Taikai"}, comps: []string{"mens"}}
 	inst := &fakeInstance{name: "Spring"}
-	f.tray.cfg.Matches = func(i Instance) MatchSource {
+	f.server.cfg.Matches = func(i Instance) MatchSource {
 		if i == inst {
 			return NewFolderSource(store, hub)
 		}

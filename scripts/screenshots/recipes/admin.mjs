@@ -386,11 +386,20 @@ export const recipes = [
     auth: 'admin',
     waitFor: '[data-testid="export-not-shuffled"]',
     // The viewer link carries the capture server's random port, which would
-    // change the still on every run: show a fixed address instead.
+    // change the still on every run: show a fixed address instead. The page
+    // renders again once it learns the tournament's id, which puts the real
+    // address back, so the fixed one is written once the page has settled and
+    // checked again after a pause.
     drive: async ({ page }) => {
-      await page.evaluate(() => {
-        document.querySelector('input.input[readonly]').value = 'https://taikai.example.org/competition/export-setup';
-      });
+      const fixed = 'https://taikai.example.org/competition/export-setup';
+      const link = page.locator('input.input[readonly]').first();
+      for (let tries = 0; tries < 10; tries += 1) {
+        await settle(page);
+        await link.evaluate((el, value) => { el.value = value; }, fixed);
+        await settle(page);
+        if ((await link.inputValue()) === fixed) return;
+      }
+      throw new Error('the viewer link kept its own address');
     },
   },
 

@@ -26,6 +26,7 @@ import {
 } from './launch_api.jsx';
 import { LaunchNotOpen } from './launch_not_open.jsx';
 import { storedCredential, learnTournamentId } from './tournament_scope.jsx';
+import { acceptTap } from './tap_guard.jsx';
 
 const { useState, useEffect, useRef, useCallback } = React;
 
@@ -425,6 +426,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                 )}
             </form>
             <p className="folder-page__note">Only this computer can see this page. Courts, screens and phones connect once a tournament is open.</p>
+            {st.stopOffered && <StopLaunchButton api={api} />}
         </div>
     );
 }
@@ -464,6 +466,116 @@ export function LaunchBoot({ renderApp, launch = isLaunchMode() }) {
         return <LaunchNotOpen reason="notOpen" onTick={ask} everyMs={LAUNCH_POLL_MS} />;
     }
     return window.LoadingSpinner ? <window.LoadingSpinner text="Loading..." /> : null;
+}
+
+// The Stop button's words.
+export const STOP_LABEL = 'Stop Bracket Creator';
+const STOP_HINT = 'No Bracket Creator icon can show on this computer, so stop it here once the tournament is over.';
+const STOP_CONSEQUENCE = 'Courts, screens and phones disconnect until Bracket Creator is opened again. Every result is already saved in the tournament folder.';
+export const STOPPED_TEXT = 'Bracket Creator has stopped. You can close this window. To carry on, open Bracket Creator again: the tournament is still in its folder.';
+
+// StopLaunchButton: the Stop button (bc-dclk T20), drawn only where no tray
+// icon can show (plain GNOME on Linux, a macOS copy outside the disk image, a
+// build with no tray), on the folder page and the organiser page of the
+// computer running the app, which the launcher alone answers. It stops the app
+// as the tray's Quit does, through the same stop: the first tap asks, saying
+// how many matches run now (the tray's own warning, `stopWarning`, read afresh
+// when it is tapped), and Stop now stops it. When more matches run than the
+// question said, the launcher stops nothing and answers the new warning,
+// which the question then shows. Keep running takes the place of the first
+// button, and a bounce of the first tap never reaches Stop now (acceptTap on
+// one key), so a double tap only asks.
+export function StopLaunchButton({ api = launcherApi }) {
+    const [phase, setPhase] = useState('idle');
+    const [running, setRunning] = useState(0);
+    const [warning, setWarning] = useState('');
+    const [error, setError] = useState('');
+    const tapRef = useRef(null);
+    const mounted = useRef(true);
+    useEffect(() => () => { mounted.current = false; }, []);
+
+    const ask = async (ev) => {
+        if (phase !== 'idle' || !acceptTap(tapRef, ev)) return;
+        setError('');
+        setPhase('reading');
+        let st = null;
+        try {
+            st = await api.state();
+        } catch {
+            // The stop itself still refuses a stop over matches the question
+            // did not name, so asking without the count loses nothing.
+            st = null;
+        }
+        if (!mounted.current) return;
+        setRunning((st && st.runningMatches) || 0);
+        setWarning((st && st.stopWarning) || '');
+        setPhase('confirm');
+    };
+
+    const stop = async (ev) => {
+        if (phase !== 'confirm' || !acceptTap(tapRef, ev)) return;
+        setError('');
+        setPhase('stopping');
+        try {
+            await api.stop(running);
+            if (mounted.current) setPhase('stopped');
+        } catch (e) {
+            if (!mounted.current) return;
+            const data = (e && e.data) || {};
+            if (e && e.code === 'stop_matches_running') {
+                setRunning(data.running || 0);
+                setWarning(data.stopWarning || '');
+            } else {
+                setError((e && e.message) || 'Bracket Creator could not be stopped.');
+            }
+            setPhase('confirm');
+        }
+    };
+
+    if (phase === 'stopped') {
+        return (
+            <div className="launch-stop">
+                <div className="alert alert--info" role="status" data-testid="launch-stopped">{STOPPED_TEXT}</div>
+            </div>
+        );
+    }
+    if (phase === 'confirm' || phase === 'stopping') {
+        const stopping = phase === 'stopping';
+        return (
+            <div className="launch-stop launch-stop--confirm" role="group" aria-labelledby="launch-stop-question" data-testid="launch-stop">
+                <p className="launch-stop__question" id="launch-stop-question"><strong>Stop Bracket Creator?</strong></p>
+                {warning && <div className="alert alert--warn launch-stop__warning" role="alert">{warning}.</div>}
+                <p className="launch-stop__text">{STOP_CONSEQUENCE}</p>
+                {error && <div className="alert alert--error" role="alert">{error}</div>}
+                <div className="launch-stop__actions">
+                    <button type="button" className="btn" disabled={stopping} onClick={(ev) => { if (!acceptTap(tapRef, ev)) return; setPhase('idle'); setError(''); }}>Keep running</button>
+                    <button type="button" className="btn btn--danger" disabled={stopping} aria-busy={stopping ? 'true' : undefined} onClick={stop}>
+                        {stopping ? 'Stopping…' : 'Stop now'}
+                    </button>
+                </div>
+            </div>
+        );
+    }
+    return (
+        <div className="launch-stop" data-testid="launch-stop">
+            <button type="button" className="btn btn--danger" disabled={phase === 'reading'} aria-busy={phase === 'reading' ? 'true' : undefined} onClick={ask}>{STOP_LABEL}</button>
+            <p className="launch-stop__hint">{STOP_HINT}</p>
+        </div>
+    );
+}
+
+// useStopOffered: whether the organiser page offers the Stop button. Asked
+// only on the computer running a launch (`here`, auth-config's
+// canChooseFolder), once; a read that fails offers nothing.
+export function useStopOffered(here, api = launcherApi) {
+    const [offered, setOffered] = useState(false);
+    useEffect(() => {
+        if (!here) return undefined;
+        let live = true;
+        api.state().then((st) => { if (live) setOffered(!!(st && st.stopOffered)); }).catch(() => {});
+        return () => { live = false; };
+    }, [here, api]);
+    return offered;
 }
 
 function Brand() {

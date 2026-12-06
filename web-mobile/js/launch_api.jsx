@@ -15,7 +15,7 @@
 //     mode, and openLaunchBoot releases the held callbacks (app.jsx LaunchBoot
 //     calls it as it mounts the App).
 //   - the folder page's requests (launcherApi): GET /api/launcher/state and
-//     POST browse, open and forget, each with X-Bracket-Launcher: 1 (the
+//     POST browse, open, forget and stop, each with X-Bracket-Launcher: 1 (the
 //     launcher refuses any request without it), and auth-config read STRICTLY
 //     (fetchLaunchAuthConfig): a failure throws, and is never read as file
 //     mode, so a launch that did not answer shows "not open yet".
@@ -120,15 +120,17 @@ export function launchBootPhase(cfg, path) {
 }
 
 // LauncherError: a refusal of a folder-page request, with the launcher's code,
-// its sentence (shown on the page as it is), the HTTP status and the folder it
-// concerns, when it names one.
+// its sentence (shown on the page as it is), the HTTP status, the folder it
+// concerns, when it names one, and the whole answer (`data`, for a refusal
+// that carries more, as the stop's new warning does).
 export class LauncherError extends Error {
-    constructor(message, { code = '', status = 0, folder = '' } = {}) {
+    constructor(message, { code = '', status = 0, folder = '', data = null } = {}) {
         super(message);
         this.name = 'LauncherError';
         this.code = code;
         this.status = status;
         this.folder = folder;
+        this.data = data;
     }
 }
 
@@ -170,6 +172,7 @@ async function launcherRequest(route, { method = 'GET', body, password, timeoutM
             code: (data && data.code) || '',
             status: res.status,
             folder: (data && data.folder) || '',
+            data,
         });
     }
     return data || {};
@@ -195,6 +198,14 @@ export const launcherApi = {
     // Takes a folder off the remembered list: { recent }.
     forget(path) {
         return launcherRequest('forget', { method: 'POST', body: { path }, timeoutMs: LAUNCH_READ_TIMEOUT_MS });
+    },
+    // Stops Bracket Creator, as the tray's Quit does: offered only where no
+    // tray icon shows (`stopOffered` in the state). `running` is how many
+    // running matches the page warned about; when more run now the launcher
+    // stops nothing and refuses `stop_matches_running` with the new count and
+    // warning in the error's `data`. Answers { stopping }.
+    stop(running) {
+        return launcherRequest('stop', { method: 'POST', body: { running: running || 0 }, timeoutMs: LAUNCH_READ_TIMEOUT_MS });
     },
 };
 

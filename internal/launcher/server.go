@@ -62,6 +62,19 @@ type Config struct {
 	// TOURNAMENT_PASSWORD_HASH), which a launch does not offer; the folder
 	// page says so and names `mobile-app --lock-password`.
 	LockedModeIgnored bool
+	// Quit is the launch's shutdown, the one stop path: the tray's Quit and
+	// the pages' Stop button both call it. It must end the context the
+	// launch's tray runs under. nil offers no Stop button, and a tray needs
+	// it.
+	Quit func()
+	// TrayShows says the tray icon shows (TrayShows of the launch's host),
+	// so its Quit stops the app; where it does not, the folder page and the
+	// organiser page on this computer offer the Stop button.
+	TrayShows bool
+	// Matches is the launch's view of an open folder, for the tray's menu
+	// and the stop's warning; nil, or a nil answer, shows no tournament name
+	// and counts no running matches.
+	Matches func(Instance) MatchSource
 }
 
 // openFolder is the folder a launch has open and what serves it.

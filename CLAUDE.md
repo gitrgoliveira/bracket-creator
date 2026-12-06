@@ -82,6 +82,8 @@ PORT=8082 make run-mobile   # Use alternate port (also works direct: PORT=8082 .
 TOURNAMENT_DATA_DIR=/path make run-mobile  # Custom data folder (also works without make: TOURNAMENT_DATA_DIR=/path ./bin/bracket-creator mobile-app)
 make mobile-app-example  # Build, start the mobile app and seed a full demo tournament through its API (fixture driver for UAT)
 make examples          # Generate example Excel files from mock data
+make package/macos     # Build Bracket Creator.app and its DMG into bin/macos (macOS only, cgo on, so the menu-bar icon is in it)
+make windows/resources # Rewrite the committed rsrc_windows_*.syso (manifest + icon) after changing winres/app.manifest or the logo; windows/resources-check is the drift gate
 ./bin/bracket-creator mobile-app backup --out backup.zip [-f folder] [--competition id]
 ./bin/bracket-creator mobile-app restore backup.zip [-f folder] [--only id] [--replace id] [--copy id=name] [--keep id] [--remove id] [--undo] [--password pwd] [--allow-running] [--lock-password]
 

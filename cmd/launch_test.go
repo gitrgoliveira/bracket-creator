@@ -374,6 +374,30 @@ func TestLaunch_ServesOpensTheOrganiserPageAndStopsOnCtrlC(t *testing.T) {
 	assert.Contains(t, string(logged), "Bracket Creator has stopped.")
 }
 
+// TestLaunch_StopButtonStopsALaunchWithNoTrayIcon: where no tray icon shows
+// (the test's tray cannot draw one), the folder page is told to offer the
+// Stop button, and the button stops the launch as Ctrl+C and the tray's Quit
+// do: the server stops and the folder closes.
+func TestLaunch_StopButtonStopsALaunchWithNoTrayIcon(t *testing.T) {
+	tl := newTestLaunch(t)
+	done := tl.start()
+	url := waitFor(t, tl.starter.opened, "the browser to open")
+	port := strings.TrimSuffix(strings.TrimPrefix(url, "http://localhost:"), "/admin")
+	base := "http://127.0.0.1:" + port
+
+	resp := launcherRequest(t, http.MethodGet, base+"/api/launcher/state", nil)
+	var st map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&st))
+	require.NoError(t, resp.Body.Close())
+	assert.Equal(t, true, st["stopOffered"], "no tray icon shows, so the page offers Stop")
+
+	resp = launcherRequest(t, http.MethodPost, base+"/api/launcher/stop", map[string]any{"running": 0})
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	require.NoError(t, waitFor(t, done, "the launch to stop"))
+	assert.Contains(t, tl.out.String(), "Bracket Creator has stopped.")
+}
+
 func TestStopLine_NamesTheIconsQuitOnlyWhenTheIconShows(t *testing.T) {
 	assert.Equal(t, launchStopLine, stopLine(&fakeTrayHost{shows: true}))
 	assert.Equal(t, launchStopLineBare, stopLine(&fakeTrayHost{}), "a build or session that cannot draw the icon")

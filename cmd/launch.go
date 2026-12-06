@@ -100,7 +100,7 @@ const (
 	launchStartingLine = "Starting the Bracket Creator tournament app. To list its commands instead, run: bracket-creator --help"
 	launchLockedLine   = "Locked mode (LOCK_PASSWORD, TOURNAMENT_PASSWORD_HASH) is not offered when Bracket Creator is started without a command, so those settings are ignored. To run with a locked password, start it with: bracket-creator mobile-app --lock-password"
 	launchStopLine     = "Stop it with Ctrl+C here, or with Quit in the Bracket Creator icon's menu."
-	launchStopLineBare = "Stop it with Ctrl+C here."
+	launchStopLineBare = "Stop it with Ctrl+C here, or with Stop Bracket Creator on the organiser page on this computer."
 	launchNoPortTitle  = "Bracket Creator cannot start"
 )
 
@@ -159,6 +159,12 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	if err != nil {
 		return errors.Join(err, choice.Listener.Close())
 	}
+	// The launch's shutdown, the one stop path: the tray's Quit, the pages'
+	// Stop button (where no tray icon shows), Ctrl+C and a failed listener
+	// all end ctx.
+	ctx, stop := context.WithCancel(parent)
+	defer stop()
+	host := l.trayHost(display)
 	server, err := launcher.NewServer(launcher.Config{
 		Open: func(folder string) (launcher.Instance, error) {
 			app, err := l.openFolder(folder, appOptions{
@@ -184,13 +190,13 @@ func (l *launch) run(parent context.Context) (runErr error) {
 		Assets:            mobileapp.NewSPAHandler(GetResources(), nil, true),
 		ScheduleEnabled:   scheduleEnabled,
 		LockedModeIgnored: lockedAsked,
+		Quit:              stop,
+		TrayShows:         launcher.TrayShows(host),
+		Matches:           launchMatches,
 	})
 	if err != nil {
 		return errors.Join(err, choice.Listener.Close())
 	}
-
-	ctx, stop := context.WithCancel(parent)
-	defer stop()
 
 	srv := newHTTPServer(server)
 	serveDone := make(chan error, 1)
@@ -224,7 +230,6 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	organiser := launcher.OrganiserURL(choice.Port)
 	l.sayAddresses(organiser, choice.Port)
 	l.openBrowser(display, organiser)
-	host := l.trayHost(display)
 	l.say(stopLine(host))
 
 	tray, err := launcher.NewTray(launcher.TrayConfig{
@@ -238,10 +243,8 @@ func (l *launch) run(parent context.Context) (runErr error) {
 			}
 			return ""
 		},
-		Matches: launchMatches,
-		Icons:   trayIconsOf(),
-		GOOS:    l.goos,
-		Quit:    stop,
+		Icons: trayIconsOf(),
+		GOOS:  l.goos,
 	})
 	if err != nil {
 		stop()
@@ -328,10 +331,11 @@ func (l *launch) trayHost(display launcher.Display) launcher.TrayHost {
 }
 
 // stopLine says how to stop a launch: the icon's Quit is named only when the
-// icon will show, so a session with no display, a build with no tray and a
-// Linux desktop with no session bus or no tray host are all told Ctrl+C alone.
+// icon will show (launcher.TrayShows), so a session with no display, a build
+// with no tray and a Linux desktop with no session bus or no tray host are
+// told Ctrl+C and the Stop button the pages offer there instead.
 func stopLine(host launcher.TrayHost) string {
-	if host != nil && host.Available() {
+	if launcher.TrayShows(host) {
 		return launchStopLine
 	}
 	return launchStopLineBare

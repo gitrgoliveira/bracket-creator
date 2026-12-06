@@ -67,6 +67,7 @@ func (s *Server) serveLauncher(w http.ResponseWriter, r *http.Request) {
 		"browse": {http.MethodPost, s.handleBrowse},
 		"open":   {http.MethodPost, s.handleOpen},
 		"forget": {http.MethodPost, s.handleForget},
+		"stop":   {http.MethodPost, s.handleStop},
 	}
 	h, ok := routes[route]
 	if !ok {
@@ -178,6 +179,12 @@ type stateView struct {
 	Suggestion        *suggestionView   `json:"suggestion,omitempty"`
 	BrowseAvailable   bool              `json:"browseAvailable"`
 	LockedModeIgnored bool              `json:"lockedModeIgnored"`
+	// StopOffered: no tray icon shows, so the page offers the Stop button;
+	// RunningMatches and StopWarning are what it warns about (sent only
+	// with it).
+	StopOffered    bool   `json:"stopOffered"`
+	RunningMatches int    `json:"runningMatches,omitempty"`
+	StopWarning    string `json:"stopWarning,omitempty"`
 }
 
 // handleState answers GET /api/launcher/state.
@@ -186,6 +193,11 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) error {
 		Recent:            s.recentView(),
 		BrowseAvailable:   s.cfg.Browse.Available(),
 		LockedModeIgnored: s.cfg.LockedModeIgnored,
+		StopOffered:       s.stopOffered(),
+	}
+	if view.StopOffered {
+		view.RunningMatches = s.runningMatches()
+		view.StopWarning = runningWarning(view.RunningMatches)
 	}
 	if cur := s.current.Load(); cur != nil {
 		view.FolderOpen = true

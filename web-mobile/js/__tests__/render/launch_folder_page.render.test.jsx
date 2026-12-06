@@ -279,3 +279,137 @@ describe('a page the launcher refuses', () => {
         expect(screen.getByRole('radio', { name: /A new tournament/ })).toBeChecked();
     });
 });
+
+function describedText(el) {
+    const raw = el.getAttribute('aria-describedby');
+    if (!raw) return '';
+    return raw.split(/\s+/).filter(Boolean).map((id) => {
+        const target = document.getElementById(id);
+        expect(target).not.toBeNull();
+        return target.textContent;
+    }).join(' ');
+}
+
+describe('hints and errors described by aria-describedby', () => {
+    const BASE = { folderOpen: false, holdsTournament: false, recent: [], suggestion: SUGGESTION, browseAvailable: true, lockedModeIgnored: false };
+
+    it('points Folder path at its hint (browse, no-picker, waiting) and FolderError when invalid', async () => {
+        let answer;
+        const browse = vi.fn(() => new Promise((r) => { answer = r; }));
+        const open = vi.fn(async () => {
+            throw new LauncherError('This folder is already open in another Bracket Creator on this computer', { code: 'folder_check_failed', status: 422, folder: '/Volumes/TAIKAI' });
+        });
+        await mount({ ...BASE, recent: RECENT.slice(0, 1) }, { browse, open });
+        fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
+        const pathInput = screen.getByLabelText('Folder path');
+        expect(describedText(pathInput)).toContain('Browse opens this computer’s own folder window');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+        await settle();
+        expect(describedText(pathInput)).toContain('look behind the browser window');
+        await act(async () => { answer({ path: '/Volumes/TAIKAI', cancelled: false }); });
+        await settle();
+
+        fireEvent.click(primary());
+        await settle();
+        expect(pathInput).toHaveAttribute('aria-invalid', 'true');
+        expect(describedText(pathInput)).toContain('Browse opens this computer’s own folder window');
+        expect(describedText(pathInput)).toContain('/Volumes/TAIKAI: This folder is already open in another Bracket Creator on this computer');
+
+        cleanup();
+        await mount({ ...BASE, recent: RECENT.slice(0, 1), browseAvailable: false });
+        fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
+        expect(describedText(screen.getByLabelText('Folder path'))).toContain('This computer has no folder window to offer');
+    });
+
+    it('points Folder name and Made in at their hints and FolderError', async () => {
+        let answer;
+        const browse = vi.fn(() => new Promise((r) => { answer = r; }));
+        const open = vi.fn(async () => {
+            throw new LauncherError('There is already a folder with things in it here.', { code: 'folder_exists', status: 409, folder: '/Users/ana/Documents/Bracket Creator/Tournament 5 Dec 2026' });
+        });
+        await mount(BASE, { browse, open });
+        const nameInput = screen.getByLabelText('Folder name');
+        expect(describedText(nameInput)).toContain('Made in /Users/ana/Documents/Bracket Creator');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Choose another place…' }));
+        await settle();
+        expect(describedText(nameInput)).toContain('look behind the browser window');
+        await act(async () => { answer({ path: '', cancelled: true }); });
+        await settle();
+
+        fireEvent.click(primary());
+        await settle();
+        expect(nameInput).toHaveAttribute('aria-invalid', 'true');
+        expect(describedText(nameInput)).toContain('There is already a folder with things in it here.');
+
+        cleanup();
+        await mount({ ...BASE, browseAvailable: false }, { open });
+        const typedName = screen.getByLabelText('Folder name');
+        const parentInput = screen.getByLabelText('Made in');
+        expect(typedName).not.toHaveAttribute('aria-describedby');
+        expect(describedText(parentInput)).toContain('This computer has no folder window to offer');
+
+        fireEvent.click(primary());
+        await settle();
+        expect(parentInput).toHaveAttribute('aria-invalid', 'true');
+        expect(describedText(parentInput)).toContain('This computer has no folder window to offer');
+        expect(describedText(parentInput)).toContain('There is already a folder with things in it here.');
+    });
+
+    it('points the password box at its FolderError only when an error is shown', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('That is not the admin password of the tournament that is open.', { code: 'wrong_password', status: 401 });
+        });
+        await mount({ folderOpen: true, folder: RECENT[0].path, holdsTournament: true, recent: RECENT, browseAvailable: true, lockedModeIgnored: false }, { open });
+        const box = screen.getByLabelText('Admin password of the tournament open now');
+        expect(box).not.toHaveAttribute('aria-describedby');
+        fireEvent.change(box, { target: { value: 'guess' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(box).toHaveAttribute('aria-invalid', 'true');
+        expect(describedText(box)).toContain('That is not the admin password of the tournament that is open.');
+    });
+});
+
+describe('remove from list focus', () => {
+    const THIRD = { path: '/Users/ana/Documents/Bracket Creator/Third Cup', name: 'Third Cup', lastOpened: '2026-09-01T10:00:00Z', missing: false };
+    const MISSING_ONE = RECENT[2];
+    const MISSING_TWO = { path: '/Volumes/USB/Winter Cup', name: 'Winter Cup', lastOpened: '2026-08-01T10:00:00Z', missing: true };
+
+    it('moves focus to the next remaining radio when a middle missing row is removed', async () => {
+        const list = [RECENT[0], MISSING_ONE, THIRD];
+        await mount({ folderOpen: false, holdsTournament: false, recent: list, browseAvailable: true, lockedModeIgnored: false },
+            { forget: vi.fn(async () => ({ recent: [RECENT[0], THIRD] })) });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        await settle();
+        expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Third Cup/ }));
+    });
+
+    it('moves focus to the previous remaining radio when the last missing row is removed', async () => {
+        await mount({ folderOpen: false, holdsTournament: false, recent: RECENT, browseAvailable: true, lockedModeIgnored: false },
+            { forget: vi.fn(async () => ({ recent: RECENT.slice(0, 2) })) });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        await settle();
+        expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Club shiai/ }));
+    });
+
+    it('moves focus to the group legend when no recent radio remains (remaining missing row or empty list)', async () => {
+        await mount({ folderOpen: false, holdsTournament: false, recent: [MISSING_ONE, MISSING_TWO], browseAvailable: true, lockedModeIgnored: false },
+            { forget: vi.fn(async () => ({ recent: [MISSING_TWO] })) });
+        fireEvent.click(screen.getAllByRole('button', { name: 'Remove from list' })[0]);
+        await settle();
+        const recentLegend = screen.getByText('Recent tournaments');
+        expect(recentLegend).toHaveAttribute('tabindex', '-1');
+        expect(document.activeElement).toBe(recentLegend);
+
+        cleanup();
+        await mount({ folderOpen: false, holdsTournament: false, recent: [MISSING_ONE], browseAvailable: true, lockedModeIgnored: false },
+            { forget: vi.fn(async () => ({ recent: [] })) });
+        fireEvent.click(screen.getByRole('button', { name: 'Remove from list' }));
+        await settle();
+        const startLegend = screen.getByText('Where to start');
+        expect(startLegend).toHaveAttribute('tabindex', '-1');
+        expect(document.activeElement).toBe(startLegend);
+    });
+});

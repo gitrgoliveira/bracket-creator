@@ -773,8 +773,9 @@ export function isCourtResultWrite(d) {
 // none are held, and for auth-required, whose "Sign in to save" button
 // already says them. The writes held for other tournaments and those saved
 // before the update (`counts.others`, bc-dclk FR15) wait whatever the status,
-// so they are said apart ("· 2 more not sent", or alone "2 results not sent"),
-// and the indicator stays to open the held-writes panel on them.
+// so they are said apart (", and 2 results saved for another tournament", or
+// alone "2 results saved for another tournament"), and the indicator stays to
+// open the held-writes panel on them.
 export function heldWritesText(status, counts) {
     const { total = 0, terminal = 0, others } = counts || {};
     let own = null;
@@ -786,9 +787,9 @@ export function heldWritesText(status, counts) {
     }
     const otherTotal = others && Number(others.total) > 0 ? Number(others.total) : 0;
     if (otherTotal === 0) return own;
-    if (own) return `${own} · ${otherTotal} more not sent`;
     const { n, noun } = queuedWritesNoun(others.terminal, otherTotal, { finished: false });
-    return `${n} ${noun} not sent`;
+    if (own) return `${own}, and ${n} ${noun} saved for another tournament`;
+    return `${n} ${noun} saved for another tournament`;
 }
 
 

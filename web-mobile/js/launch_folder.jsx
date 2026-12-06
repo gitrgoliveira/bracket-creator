@@ -97,12 +97,14 @@ const LOCKED_NOTICE = 'Locked mode is not offered when Bracket Creator is opened
 
 const choiceKey = (choice) => (choice ? (choice.kind === 'recent' ? `recent:${choice.path}` : choice.kind) : '');
 
+const describedBy = (...ids) => ids.filter(Boolean).join(' ') || undefined;
+
 // FolderError: the refusal under the choice it concerns, with the path it
 // names first so a tired operator sees which folder was refused.
-function FolderError({ error }) {
+function FolderError({ error, id }) {
     if (!error) return null;
     return (
-        <div className="field__hint field__hint--error" role="alert">
+        <div id={id} className="field__hint field__hint--error" role="alert">
             {error.folder ? <><strong className="folder-error__path">{error.folder}</strong>: </> : null}
             {error.text}
         </div>
@@ -124,6 +126,21 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     const [password, setPassword] = useState('');
     const mounted = useRef(true);
     useEffect(() => () => { mounted.current = false; }, []);
+    const [pendingFocus, setPendingFocus] = useState(null);
+    const recentRadioRefs = useRef(new Map());
+    const groupLegendRef = useRef(null);
+    useEffect(() => {
+        if (!pendingFocus) return;
+        setPendingFocus(null);
+        if (pendingFocus.kind === 'radio') {
+            const el = recentRadioRefs.current.get(pendingFocus.path);
+            if (el && !el.disabled) {
+                el.focus();
+                return;
+            }
+        }
+        if (groupLegendRef.current) groupLegendRef.current.focus();
+    }, [pendingFocus]);
 
     // load reads the launcher's state; the first read also sets the choice the
     // page preselects and the suggested new folder.
@@ -195,9 +212,24 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     };
 
     const forget = async (path) => {
+        const removedIdx = recent.findIndex((r) => r.path === path);
         try {
             const res = await api.forget(path);
-            if (mounted.current && res && Array.isArray(res.recent)) setSt((prev) => ({ ...prev, recent: res.recent }));
+            if (mounted.current && res && Array.isArray(res.recent)) {
+                const nextRecent = res.recent;
+                let nextRadio = null;
+                const start = Math.max(0, removedIdx);
+                for (let i = start; i < nextRecent.length; i += 1) {
+                    if (nextRecent[i] && !nextRecent[i].missing) { nextRadio = nextRecent[i]; break; }
+                }
+                if (!nextRadio) {
+                    for (let i = Math.min(removedIdx - 1, nextRecent.length - 1); i >= 0; i -= 1) {
+                        if (nextRecent[i] && !nextRecent[i].missing) { nextRadio = nextRecent[i]; break; }
+                    }
+                }
+                setSt((prev) => ({ ...prev, recent: nextRecent }));
+                setPendingFocus(nextRadio ? { kind: 'radio', path: nextRadio.path } : { kind: 'group' });
+            }
         } catch (e) {
             if (mounted.current) setError({ at: 'page', text: (e && e.message) || 'The folder could not be removed from the list.' });
         }
@@ -268,7 +300,12 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         return (
             <div className="folder-choice folder-choice--fields" key={entry.path}>
                 <label className="folder-choice__pick">
-                    <input type="radio" name="folder" checked={key === k} disabled={opening}
+                    <input
+                        ref={(el) => {
+                            if (el) recentRadioRefs.current.set(entry.path, el);
+                            else recentRadioRefs.current.delete(entry.path);
+                        }}
+                        type="radio" name="folder" checked={key === k} disabled={opening}
                         onChange={() => choose({ kind: 'recent', path: entry.path })} />
                     <span className="folder-choice__body">
                         <span className="folder-choice__name">{entry.name}</span>
@@ -284,9 +321,9 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     };
 
     const otherHint = () => {
-        if (browsing === 'other') return <div className="field__hint" role="status">{BROWSING_HINT}</div>;
-        if (!browseAvailable) return <div className="field__hint field__hint--warn" role="status">{NO_PICKER_HINT}</div>;
-        return <div className="field__hint">{BROWSE_HINT}</div>;
+        if (browsing === 'other') return <div id="launch-other-hint" className="field__hint" role="status">{BROWSING_HINT}</div>;
+        if (!browseAvailable) return <div id="launch-other-hint" className="field__hint field__hint--warn" role="status">{NO_PICKER_HINT}</div>;
+        return <div id="launch-other-hint" className="field__hint">{BROWSE_HINT}</div>;
     };
 
     const otherChoice = (
@@ -307,6 +344,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                             <input id="launch-other-path" className="input" value={otherPath}
                                 placeholder="The folder's full path" spellCheck={false} autoComplete="off"
                                 aria-invalid={errorAt('other') ? 'true' : undefined}
+                                aria-describedby={describedBy('launch-other-hint', errorAt('other') && 'launch-other-error')}
                                 disabled={opening}
                                 onChange={(e) => { setOtherPath(e.target.value); if (errorAt('other')) setError(null); }} />
                             <button type="button" className="btn path-pick__browse"
@@ -317,7 +355,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                             </button>
                         </div>
                         {otherHint()}
-                        <FolderError error={errorAt('other')} />
+                        <FolderError id="launch-other-error" error={errorAt('other')} />
                     </div>
                 </div>
             )}
@@ -340,11 +378,12 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                         <label className="field__label" htmlFor="launch-new-name">Folder name</label>
                         <input id="launch-new-name" className="input" value={newName} spellCheck={false} autoComplete="off"
                             aria-invalid={errorAt('new') ? 'true' : undefined}
+                            aria-describedby={describedBy(browseAvailable && 'launch-new-where-hint', browsing === 'new' && 'launch-new-browsing-hint', errorAt('new') && 'launch-new-error')}
                             disabled={opening}
                             onChange={(e) => { setNewName(e.target.value); if (errorAt('new')) setError(null); }} />
                         {browseAvailable ? (
                             <div className="folder-where">
-                                <div className="field__hint">
+                                <div id="launch-new-where-hint" className="field__hint">
                                     {newParent
                                         ? <>Made in <span className="folder-where__path">{newParent}</span></>
                                         : 'Choose where to make it.'}
@@ -359,12 +398,14 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                             <div className="folder-where folder-where--typed">
                                 <label className="field__label" htmlFor="launch-new-parent">Made in</label>
                                 <input id="launch-new-parent" className="input" value={newParent} spellCheck={false} autoComplete="off"
-                                    disabled={opening} onChange={(e) => setNewParent(e.target.value)} />
-                                <div className="field__hint field__hint--warn" role="status">{NO_PICKER_HINT}</div>
+                                    aria-invalid={errorAt('new') ? 'true' : undefined}
+                                    aria-describedby={describedBy('launch-new-parent-hint', errorAt('new') && 'launch-new-error')}
+                                    disabled={opening} onChange={(e) => { setNewParent(e.target.value); if (errorAt('new')) setError(null); }} />
+                                <div id="launch-new-parent-hint" className="field__hint field__hint--warn" role="status">{NO_PICKER_HINT}</div>
                             </div>
                         )}
-                        {browsing === 'new' && <div className="field__hint" role="status">{BROWSING_HINT}</div>}
-                        <FolderError error={errorAt('new')} />
+                        {browsing === 'new' && <div id="launch-new-browsing-hint" className="field__hint" role="status">{BROWSING_HINT}</div>}
+                        <FolderError id="launch-new-error" error={errorAt('new')} />
                     </div>
                 </div>
             )}
@@ -389,7 +430,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                 {recent.length > 0 ? (
                     <>
                         <fieldset className="folder-group">
-                            <legend>Recent tournaments</legend>
+                            <legend ref={groupLegendRef} tabIndex={-1}>Recent tournaments</legend>
                             {recent.map(recentChoice)}
                         </fieldset>
                         <fieldset className="folder-group">
@@ -400,7 +441,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                     </>
                 ) : (
                     <fieldset className="folder-group">
-                        <legend>Where to start</legend>
+                        <legend ref={groupLegendRef} tabIndex={-1}>Where to start</legend>
                         {newChoice}
                         {otherChoice}
                     </fieldset>
@@ -411,8 +452,9 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                         <input id="launch-password" className="input" type="password" value={password}
                             autoComplete="current-password" disabled={opening}
                             aria-invalid={errorAt('password') ? 'true' : undefined}
+                            aria-describedby={describedBy(errorAt('password') && 'launch-password-error')}
                             onChange={(e) => { setPassword(e.target.value); if (errorAt('password')) setError(null); }} />
-                        <FolderError error={errorAt('password')} />
+                        <FolderError id="launch-password-error" error={errorAt('password')} />
                     </div>
                 )}
                 {errorAt('page') && <div className="alert alert--error" role="alert">{errorAt('page').text}</div>}
@@ -496,6 +538,22 @@ export function StopLaunchButton({ api = launcherApi }) {
     const tapRef = useRef(null);
     const mounted = useRef(true);
     useEffect(() => () => { mounted.current = false; }, []);
+    const stopBtnRef = useRef(null);
+    const keepBtnRef = useRef(null);
+    const stoppedRef = useRef(null);
+    const prevPhaseRef = useRef(phase);
+    useEffect(() => {
+        const prev = prevPhaseRef.current;
+        prevPhaseRef.current = phase;
+        if (prev === phase) return;
+        if (phase === 'confirm' && keepBtnRef.current) {
+            keepBtnRef.current.focus();
+        } else if (phase === 'idle' && prev === 'confirm' && stopBtnRef.current) {
+            stopBtnRef.current.focus();
+        } else if (phase === 'stopped' && stoppedRef.current) {
+            stoppedRef.current.focus();
+        }
+    }, [phase]);
 
     const ask = async (ev) => {
         if (phase !== 'idle' || !acceptTap(tapRef, ev)) return;
@@ -538,7 +596,7 @@ export function StopLaunchButton({ api = launcherApi }) {
     if (phase === 'stopped') {
         return (
             <div className="launch-stop">
-                <div className="alert alert--info" role="status" data-testid="launch-stopped">{STOPPED_TEXT}</div>
+                <div ref={stoppedRef} tabIndex={-1} className="alert alert--info" role="status" data-testid="launch-stopped">{STOPPED_TEXT}</div>
             </div>
         );
     }
@@ -551,7 +609,7 @@ export function StopLaunchButton({ api = launcherApi }) {
                 <p className="launch-stop__text">{STOP_CONSEQUENCE}</p>
                 {error && <div className="alert alert--error" role="alert">{error}</div>}
                 <div className="launch-stop__actions">
-                    <button type="button" className="btn" disabled={stopping} onClick={(ev) => { if (!acceptTap(tapRef, ev)) return; setPhase('idle'); setError(''); }}>Keep running</button>
+                    <button ref={keepBtnRef} type="button" className="btn" disabled={stopping} onClick={(ev) => { if (!acceptTap(tapRef, ev)) return; setPhase('idle'); setError(''); }}>Keep running</button>
                     <button type="button" className="btn btn--danger" disabled={stopping} aria-busy={stopping ? 'true' : undefined} onClick={stop}>
                         {stopping ? 'Stopping…' : 'Stop now'}
                     </button>
@@ -561,7 +619,7 @@ export function StopLaunchButton({ api = launcherApi }) {
     }
     return (
         <div className="launch-stop" data-testid="launch-stop">
-            <button type="button" className="btn btn--danger" disabled={phase === 'reading'} aria-busy={phase === 'reading' ? 'true' : undefined} onClick={ask}>{STOP_LABEL}</button>
+            <button ref={stopBtnRef} type="button" className="btn btn--danger" disabled={phase === 'reading'} aria-busy={phase === 'reading' ? 'true' : undefined} onClick={ask}>{STOP_LABEL}</button>
             <p className="launch-stop__hint">{STOP_HINT}</p>
         </div>
     );

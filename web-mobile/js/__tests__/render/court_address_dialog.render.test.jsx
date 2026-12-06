@@ -81,6 +81,20 @@ describe('the Court address dialog', () => {
     expect(screen.getByRole('button', { name: 'Copy link' })).not.toBeDisabled();
   });
 
+  it('draws the QR at moduleSize 7 (231px for a v2 address)', async () => {
+    const spy = vi.spyOn(window, 'renderQR');
+    try {
+      await mount(async () => ONE);
+      const qr = dialog().querySelector('canvas.share-link__qr.court-address__qr');
+      expect(qr).not.toBeNull();
+      expect(spy).toHaveBeenCalledWith(qr, 'http://192.168.1.23:8080', { moduleSize: 7, quietZone: 4 });
+      expect(qr.style.width).toBe('231px');
+      expect(qr.style.height).toBe('231px');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('several addresses: the first is shown, and a picker swaps the QR to another', async () => {
     await mount(async () => TWO);
     expect(shownUrl()).toBe('http://192.168.1.23:8080');

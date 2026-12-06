@@ -311,11 +311,14 @@ export function HeldWritesPanel({ competitions, onClose }) {
                 <div className="held-writes__where">
                   {group.beforeUpdate ? HELD_BEFORE_UPDATE_LINE : heldForTournamentLine(group.name)}
                 </div>
-                {heldWriteRows(group.items).map((row) => (
-                  <div key={row.key} className="held-writes__state" data-testid="held-write-elsewhere">
-                    {`${heldElsewhereWhere(row.lead)} · ${row.line}`}
-                  </div>
-                ))}
+                {heldWriteRows(group.items).map((row) => {
+                  const where = heldElsewhereWhere(row.lead);
+                  return (
+                    <div key={row.key} className="held-writes__state" data-testid="held-write-elsewhere">
+                      {where ? `${where}: ${row.line}` : row.line}
+                    </div>
+                  );
+                })}
               </div>
               <div>
                 {group.beforeUpdate && canSend && (

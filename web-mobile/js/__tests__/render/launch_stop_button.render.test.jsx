@@ -154,6 +154,29 @@ describe('StopLaunchButton', () => {
         expect(screen.getByText('Stop Bracket Creator?')).toBeInTheDocument();
         expect(api.stop).not.toHaveBeenCalled();
     });
+
+    it('moves focus on phase changes and leaves focus alone on first mount', async () => {
+        const api = stubApi({ ...BASE, stopOffered: true });
+        render(<StopLaunchButton api={api} />);
+        expect(document.activeElement).toBe(document.body);
+
+        fireEvent.click(screen.getByRole('button', { name: STOP_LABEL }), { detail: 0 });
+        await settle();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep running' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Keep running' }), { detail: 0 });
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: STOP_LABEL }));
+
+        fireEvent.click(screen.getByRole('button', { name: STOP_LABEL }), { detail: 0 });
+        await settle();
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep running' }));
+
+        fireEvent.click(screen.getByRole('button', { name: 'Stop now' }), { detail: 0 });
+        await settle();
+        const stopped = screen.getByTestId('launch-stopped');
+        expect(stopped).toHaveAttribute('tabindex', '-1');
+        expect(document.activeElement).toBe(stopped);
+    });
 });
 
 describe('useStopOffered', () => {

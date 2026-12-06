@@ -121,11 +121,15 @@ describe('the writes held for other tournaments (bc-dclk FR15, T13d)', () => {
         expect(counts.others.tournaments.map((t) => [t.id, t.total])).toEqual([['unknown', 1], [OTHER, 1]]);
         // Only other tournaments' writes held: the admin topbar still shows a
         // count, so the held-writes panel can be opened from it.
-        expect(heldWritesText('synced', counts)).toBe('2 results not sent');
-        expect(heldWritesText('auth-required', counts)).toBe('2 results not sent');
-        // Beside the open tournament's own writes, said apart.
+        expect(heldWritesText('synced', counts)).toBe('2 results saved for another tournament');
+        expect(heldWritesText('auth-required', counts)).toBe('2 results saved for another tournament');
+        expect(heldWritesText('synced', { total: 0, terminal: 0, others: { total: 1, terminal: 1 } }))
+            .toBe('1 result saved for another tournament');
+        // Beside the open tournament's own writes, said as a sentence.
         expect(heldWritesText('offline', { ...counts, total: 1, terminal: 1 }))
-            .toBe('Offline: 1 result not sent · 2 more not sent');
+            .toBe('Offline: 1 result not sent, and 2 results saved for another tournament');
+        expect(heldWritesText('offline', { total: 1, terminal: 1, others: { total: 2, terminal: 0 } }))
+            .toBe('Offline: 1 result not sent, and 2 changes saved for another tournament');
         expect(heldWritesText('offline', { total: 1, terminal: 1 })).toBe('Offline: 1 result not sent');
         expect(heldWritesText('synced', { total: 0, terminal: 0 })).toBeNull();
     });

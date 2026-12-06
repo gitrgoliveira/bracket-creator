@@ -164,7 +164,7 @@ export function CourtAddressModal({ onClose, showToast, load = fetchNetworkAddre
         const shown = view.addresses[Math.min(picked, view.addresses.length - 1)];
         body = (<>
             <p className="court-address__lead">{COURT_ADDRESS_LEAD}</p>
-            <ShareLinkBody url={shown.url} qrClassName="court-address__qr">
+            <ShareLinkBody url={shown.url} qrClassName="court-address__qr" qrModuleSize={7}>
                 {view.kind === 'several' && (
                     <fieldset className="court-address__others">
                         <legend>{severalAddressesLegend(view.addresses.length)}</legend>

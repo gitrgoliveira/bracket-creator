@@ -603,8 +603,11 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
               <button type="button" className="btn" onClick={onOpenImport}>Import from folder</button>
               <button type="button" className="btn" onClick={onOpenBackup}>Backup and restore</button>
               {onOpenPosters && <button type="button" className="btn" onClick={onOpenPosters}>Posters</button>}
-              {canOpenAnother && <button type="button" className="btn" onClick={onOpenAnotherTournament} title={openFolder ? `Now open: ${openFolder}` : undefined}>Open another tournament</button>}
+              {canOpenAnother && <button type="button" className="btn" onClick={onOpenAnotherTournament}>Open another tournament</button>}
             </div>
+            {canOpenAnother && openFolder && (
+              <div className="tcard__folder empty__cta-note">Now open: {openFolder}</div>
+            )}
           </div>
         ) : (<>
         <div className="stats-strip">

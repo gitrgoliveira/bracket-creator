@@ -594,9 +594,9 @@ function ShareLinkModal({ title, url, onClose, onCopy, children }) {
 
 // ShareLinkBody: the sheet's QR (when the URL fits one), the URL as selectable
 // text, and `children` (a node, or a function of showQR) under them.
-// `qrClassName` is added to the QR's own class, for a dialog that draws it
-// larger.
-function ShareLinkBody({ url, children, qrClassName }) {
+// `qrClassName` is added to the QR's own class, and `qrModuleSize` sets the
+// module size passed to renderQR (default 6; 7 draws a larger court-address QR).
+function ShareLinkBody({ url, children, qrClassName, qrModuleSize = 6 }) {
   const canvasRef = React.useRef(null);
   const showQR = React.useMemo(() => window.qrFits(url), [url]);
 
@@ -607,14 +607,14 @@ function ShareLinkBody({ url, children, qrClassName }) {
     // the admin sheet this replaced and stays.
     if (!showQR || !canvasRef.current) return;
     try {
-      window.renderQR(canvasRef.current, url, { moduleSize: 6, quietZone: 4 });
+      window.renderQR(canvasRef.current, url, { moduleSize: qrModuleSize, quietZone: 4 });
     } catch (e) {
       // A canvas that will not give a 2d context. The link itself is the
       // deliverable and still renders below, so this must not take the sheet
       // down with it.
       console.error("QR render failed", e);
     }
-  }, [url, showQR]);
+  }, [url, showQR, qrModuleSize]);
 
   return (
     <div className="share-link">

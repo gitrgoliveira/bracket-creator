@@ -13592,7 +13592,7 @@ button.bc-side.swap-pick.swap-pick--worse {
   border-color: var(--accent);
   box-shadow: var(--ring-active);
 }
-.folder-choice:has(input:focus-visible) {
+.folder-choice:has(input[type="radio"]:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -13739,7 +13739,9 @@ button.bc-side.swap-pick.swap-pick--worse {
   gap: 8px;
 }
 .folder-page__actions .btn {
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .folder-page__actions .btn[aria-busy="true"] {
   cursor: progress;
@@ -13822,11 +13824,9 @@ button.bc-side.swap-pick.swap-pick--worse {
   color: var(--ink-2);
   text-wrap: pretty;
 }
-/* 232px: large enough to scan from arm's length. The canvas is drawn at a few
-   pixels per module and scaled, so pixelated keeps the module edges sharp. */
+/* Drawn at moduleSize 7 in court_address.jsx (231px for a v2 address QR, large
+   enough to scan from arm's length); pixelated keeps the module edges sharp. */
 .court-address__qr {
-  width: 232px;
-  height: 232px;
   image-rendering: pixelated;
 }
 .court-address__others {

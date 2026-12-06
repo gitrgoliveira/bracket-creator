@@ -4,7 +4,7 @@
 // the history entry when crossing, and keeps the operator bundle on /admin
 // with the sign-in prompt when a password_reset arrives.
 import React from 'react';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
 import { setOutboxIdleProbe } from '../../app_version.jsx';
@@ -220,6 +220,51 @@ describe('crossing between viewer and operator bundles in App', () => {
       expect(window.localStorage.getItem('bc_authed')).not.toBe('true');
     } finally {
       removeItem.mockRestore();
+    }
+  });
+
+  it('hands no password across when the credential is cleared while the crossing ask is open', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      json: async () => ({}),
+    })));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const input = screen.getByLabelText('Password');
+      await act(async () => { fireEvent.change(input, { target: { value: 'pw-fresh' } }); });
+      await act(async () => { fireEvent.submit(input.closest('form')); });
+      await settle();
+      expect(screen.getByTestId('admin-app')).toBeInTheDocument();
+
+      window.API.persistQueue = () => false;
+      window.API.unsentWrites = () => ({ total: 1, terminal: 0, authBlocked: 0 });
+      setOutboxIdleProbe(() => false);
+      let answerDialog;
+      window.confirmDialog.mockReset();
+      window.confirmDialog.mockImplementationOnce(() => new Promise((resolve) => {
+        answerDialog = resolve;
+      }));
+
+      await act(async () => { admin.props.onViewerMode(); });
+      await settle();
+      expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+
+      await act(async () => { sse.emit({ type: 'password_reset', seq: 60, data: {} }); });
+      await settle();
+
+      await act(async () => { answerDialog(true); });
+      await settle();
+
+      for (const call of logged.mock.calls) {
+        expect(String(call[0])).toMatch(/Not implemented: navigation/i);
+      }
+      expect(window.location.pathname).toBe('/');
+      expect(window.history.state).toBeNull();
+    } finally {
+      logged.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 });

@@ -250,4 +250,25 @@ describe('the empty board reads the window (useLiveWindow)', () => {
         await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
         expect(read).toHaveBeenCalledTimes(2);
     });
+
+    it('reads the window again on an open that follows coming back online', async () => {
+        runtime = makeReactive();
+        global.React = runtime.React;
+        const windowList = [{ id: 'c2', name: 'Teams', players: [], poolMatches: [], bracket: null }];
+        const read = vi.fn(async () => windowList);
+        function Probe({ active }) { useLiveWindow(active, read); return null; }
+        runtime.mount(Probe, { active: true });
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        window.dispatchEvent(new Event('online'));
+        onStatus('open');
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(2);
+
+        runtime.updateProps({ active: false });
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
+        expect(read).toHaveBeenCalledTimes(2);
+    });
 });

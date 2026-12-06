@@ -11,12 +11,13 @@
 //     or an event naming no match it can apply (a hidden draft's push) is
 //     applied where it can be and the read is fetched again through the
 //     refetch gate, one fetch per burst, an older answer never shown (FR11);
-//   - a match the read does not hold: the window fetches again only for a
-//     start or a finish (a match started out of order must reach Now, and a
-//     finish updates matchCounts.done), the court feed only
-//     for a match on its shiaijo (one moved there from a competition it did
-//     not hold); a score for any other match changes nothing and fetches
-//     nothing (FR13);
+//   - a match the read does not hold: the window fetches again for any push
+//     that states its status (a start, a finish, a reopen or a send back:
+//     a match started out of order must reach Now, a finish or reopen moves
+//     matchCounts.done, and a reopened or sent-back match may enter the
+//     window), the court feed only for a match on its shiaijo (one moved
+//     there from a competition it did not hold); a status-less push for any
+//     other match changes nothing and fetches nothing (FR13);
 //   - every other event that changes the tournament's data (a draw, a
 //     schedule move, a withdrawal ...) fetches again, as it fetched the list
 //     before;
@@ -102,8 +103,9 @@ function movesStage(held, pushed) {
 
 // slimReadAction: what `event` does to a slim read holding `held` (a
 // competitions list): {apply, refetch}. `court` is the court feed's shiaijo,
-// null for the window (which fetches again for an unheld match only on a start
-// or a finish). See the header for the rules.
+// null for the window (which fetches again for an unheld match on any push
+// that states its status: a start, a finish, a reopen or a send back). See the
+// header for the rules.
 export function slimReadAction(event, held, { court = null } = {}) {
     const none = { apply: false, refetch: false };
     if (!event || !DATA_EVENTS.has(event.type)) return none;
@@ -119,7 +121,7 @@ export function slimReadAction(event, held, { court = null } = {}) {
         if (m) {
             apply = true;
             if (movesStage(m, r)) refetch = true;
-        } else if (court !== null ? String(r.court || '') === String(court) : (r.status === 'running' || r.status === 'completed')) {
+        } else if (court !== null ? String(r.court || '') === String(court) : Boolean(r.status)) {
             refetch = true;
         }
     }
@@ -269,6 +271,7 @@ export function useLiveWindow(active, read) {
         });
         slim.nowAtOnce();
         const api = typeof window !== 'undefined' ? window.API : null;
+        const onStatus = makeReconnectRefetcher(() => slim.restart());
         const off = api && typeof api.subscribeToEvents === 'function'
             ? api.subscribeToEvents((event) => {
                 if (!event) return;
@@ -284,12 +287,17 @@ export function useLiveWindow(active, read) {
                         setList(held);
                     }
                 }
-            }, makeReconnectRefetcher(() => slim.restart()))
+            }, onStatus)
             : null;
+        // A stream that reopens on `online` fires no error first, so coming
+        // back online counts as lost (see makeReconnectRefetcher).
+        const onOnline = api && typeof window !== 'undefined' ? () => onStatus.markLost() : null;
+        if (onOnline) window.addEventListener('online', onOnline);
         return () => {
             slim.dispose();
             timers.forEach((id) => clearTimeout(id));
             timers.clear();
+            if (onOnline) window.removeEventListener('online', onOnline);
             if (typeof off === 'function') off();
         };
     }, [active, read]);

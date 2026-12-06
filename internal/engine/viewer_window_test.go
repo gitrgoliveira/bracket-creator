@@ -283,6 +283,40 @@ func TestViewerWindow_DayKey(t *testing.T) {
 		assert.Empty(t, vwKept(w, "day1"))
 		assert.Equal(t, []string{"n1"}, vwKept(w, "day2"))
 	})
+
+	t.Run("a later day's draw-ready byes do not take the window from today's finished matches", func(t *testing.T) {
+		f1 := vwMatch("f1", "A", state.MatchStatusCompleted, "09:00")
+		f1.ModifiedAt = vwAt(t, vwToday, "09:11").UnixMilli()
+		f2 := vwMatch("f2", "A", state.MatchStatusCompleted, "09:10")
+		f2.ModifiedAt = vwAt(t, vwToday, "09:22").UnixMilli()
+		tomorrow := vwComp("tomorrow", vwTomorrow, "09:00",
+			vwMatch("bye1", "A", state.MatchStatusCompleted, "09:00"),
+			vwMatch("n1", "A", state.MatchStatusScheduled, "09:10"),
+		)
+		tomorrow.Comp.Status = state.CompStatusDrawReady
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", f1, f2),
+			tomorrow,
+		}, now)
+		assert.Equal(t, []string{"f2"}, vwKept(w, "today"))
+		assert.Empty(t, vwKept(w, "tomorrow"))
+	})
+
+	t.Run("an earlier day's left-over waiting match does not take today's finished matches", func(t *testing.T) {
+		f1 := vwMatch("f1", "A", state.MatchStatusCompleted, "09:00")
+		f1.ModifiedAt = vwAt(t, vwToday, "09:11").UnixMilli()
+		f2 := vwMatch("f2", "A", state.MatchStatusCompleted, "09:10")
+		f2.ModifiedAt = vwAt(t, vwToday, "09:22").UnixMilli()
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("yesterday", vwYesterday, "09:00",
+				vwMatch("y0", "A", state.MatchStatusCompleted, "09:00"),
+				vwMatch("y1", "A", state.MatchStatusScheduled, "17:00"),
+			),
+			vwComp("today", vwToday, "09:00", f1, f2),
+		}, now)
+		assert.Equal(t, []string{"f2"}, vwKept(w, "today"))
+		assert.Empty(t, vwKept(w, "yesterday"))
+	})
 }
 
 func TestViewerWindow_UntimedWaitingMatch(t *testing.T) {

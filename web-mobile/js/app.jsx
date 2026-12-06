@@ -867,9 +867,12 @@ function App() {
   // Writes the load would lose are asked about first (askBeforeCrossing), once
   // while the question is open; Stay goes back to the last mode this bundle
   // showed (ownModeRef; when the first mode already crosses, the other one,
-  // which is this bundle's).
-  const modeRef = useRef(mode);
-  useLayoutEffect(() => { modeRef.current = mode; });
+  // which is this bundle's). The answer is judged on what the page holds when
+  // it comes (crossingRef), not on what it held when asked.
+  const crossingRef = useRef({ mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password });
+  useLayoutEffect(() => {
+    crossingRef.current = { mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password };
+  });
   const ownModeRef = useRef(mode === "admin" ? "viewer" : "admin");
   const crossingAskedRef = useRef(false);
   useEffect(() => {
@@ -881,7 +884,8 @@ function App() {
     crossingAskedRef.current = true;
     askBeforeCrossing().catch(() => false).then((go) => {
       crossingAskedRef.current = false;
-      if (!modeCrossesBundle(modeRef.current)) return;
+      const now = crossingRef.current;
+      if (!modeCrossesBundle(now.mode)) return;
       if (!go) {
         // After a back or forward press the address bar still shows the other
         // bundle's page: the URL sync replaces that entry with this page's path,
@@ -891,8 +895,8 @@ function App() {
         return;
       }
       const here = window.location.pathname;
-      const url = crossingUrl(mode, here, pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab));
-      handCredentialAcross(url, authed ? password : "");
+      const url = crossingUrl(now.mode, here, pathFromState(now.mode, now.viewerScreen, now.viewerCompId, now.adminView, now.viewerTab));
+      handCredentialAcross(url, now.authed ? now.password : "");
       window.location.reload();
     });
   }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);

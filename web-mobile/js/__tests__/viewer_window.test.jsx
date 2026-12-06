@@ -2,8 +2,8 @@
 // viewer_window.jsx is the one owner of that read's life: a score tap is
 // applied in place with no request (FR10), a burst of status changes is one
 // refetch and an older answer is never shown (FR11), a push for a match the
-// window does not hold changes and fetches nothing unless it starts or finishes
-// one (FR13), and with no answer for 18 minutes the window is read again (FR12).
+// window does not hold changes and fetches nothing unless the push states its
+// status (FR13), and with no answer for 18 minutes the window is read again (FR12).
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
@@ -154,12 +154,16 @@ describe('the window read (viewer_window.jsx)', () => {
         const { slim, sent } = harness();
         slim.seed(10);
         const held = windowList();
-        // A score event on a waiting match the window does not hold.
-        const outside = pushOf(11, match('Pool B-9', { status: 'scheduled', ipponsA: ['K'], modifiedAt: 3000 }));
+        // A status-less partial push on a match the window does not hold.
+        const partial = match('Pool B-9', { ipponsA: ['K'], modifiedAt: 3000 });
+        delete partial.status;
+        const outside = pushOf(11, partial);
         expect(slim.onEvent(outside, held)).toEqual({ apply: false, refetch: false });
         expect(patchHeldList(held, outside)).toBe(held);
-        // And a score in a competition the window holds nothing of.
-        const otherComp = pushOf(12, match('Pool A-1', { status: 'scheduled' }), 'c9');
+        // And a status-less push in a competition the window holds nothing of.
+        const otherPartial = match('Pool A-1');
+        delete otherPartial.status;
+        const otherComp = pushOf(12, otherPartial, 'c9');
         expect(slim.onEvent(otherComp, held)).toEqual({ apply: false, refetch: false });
         await vi.advanceTimersByTimeAsync(HELD_PUSH_WAIT_MS + 2000);
         expect(sent).toHaveLength(0);
@@ -188,6 +192,13 @@ describe('the window read (viewer_window.jsx)', () => {
         const held = windowList();
         expect(slimReadAction(pushOf(11, match('Pool B-9', { status: 'completed' })), held)).toEqual({ apply: false, refetch: true });
         expect(slimReadAction(pushOf(11, match('Pool B-9', { court: 'B', status: 'completed' })), held, { court: 'A' })).toEqual({ apply: false, refetch: false });
+    });
+
+    it('refetches the window for an unheld match reopened to waiting', () => {
+        const held = windowList();
+        expect(slimReadAction(pushOf(11, match('Pool B-9', { status: 'scheduled' })), held)).toEqual({ apply: false, refetch: true });
+        expect(slimReadAction(pushOf(11, match('Pool B-9', { court: 'A', status: 'scheduled' })), held, { court: 'A' })).toEqual({ apply: false, refetch: true });
+        expect(slimReadAction(pushOf(11, match('Pool B-9', { court: 'B', status: 'scheduled' })), held, { court: 'A' })).toEqual({ apply: false, refetch: false });
     });
 
     it('keeps the server\'s queue numbers on a slim list, and restamps the whole one', () => {

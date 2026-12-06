@@ -43,12 +43,14 @@ import (
 //
 // The window's DAY: queues are keyed by (Competition.Date, court), and the
 // window reads the earliest date, today or later, that still holds a running
-// match or a waiting match a viewer could be shown (the earliest earlier one
-// when no date today or later holds one, else the latest date that holds a
-// finished match, so the last result of the last day does not empty the
-// window), so a multi-day tournament never puts tomorrow's first matches in
-// today's window, nor a match left waiting on an earlier day in place of
-// today's. A blank or
+// match or a waiting match a viewer could be shown; else the latest date,
+// today or later, holding a finished match of a competition whose matches are
+// called (so the last result of the day does not empty the window, and a
+// later day's uncalled draw byes do not take it); else the earliest earlier
+// date holding a running or listable waiting match; else the latest earlier
+// date holding a finished match of a called competition. Thus a multi-day
+// tournament never puts tomorrow's first matches in today's window, nor a
+// match left waiting on an earlier day in place of today's. A blank or
 // unreadable competition date belongs to no day the window can tell apart, so
 // it is always in the window's day, as the pace projects an undated court-day.
 // Now and the finish stamps are read in now's time zone (the server's,
@@ -141,6 +143,9 @@ type windowEntry struct {
 	state.CourtQueueEntry
 	modifiedAt int64
 	slot       int
+	// called: the competition's matches are called to a shiaijo, so its
+	// finished matches are real results and not a draw's structural byes.
+	called bool
 	// listable: the page can list the match as next on its shiaijo, because
 	// its competition's matches are called and both its sides are known.
 	// Rule 3 counts only these, so the three it keeps are three the board shows.
@@ -221,7 +226,7 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 		bracketMatches := state.BracketMatchesInDrawOrder(c.Bracket)
 		called := c.matchesCalled()
 		for i, e := range own {
-			we := windowEntry{CourtQueueEntry: e}
+			we := windowEntry{CourtQueueEntry: e, called: called}
 			if i < len(c.PoolMatches) {
 				m := &c.PoolMatches[i]
 				we.modifiedAt = m.ModifiedAt
@@ -247,9 +252,12 @@ func sidesKnown(nameA, idA, nameB, idB string) bool {
 
 // viewerWindowDay is the window's day: the earliest readable date, today or
 // later, that holds a running match or a waiting match a viewer could be shown
-// (not barred and listable), else the earliest earlier one, else the latest
-// date that holds a finished match, so the last result of the last day does not
-// empty the window; "" when no such match carries a readable date.
+// (not barred and listable), else the latest date at today or later holding a
+// finished match of a competition whose matches are called (before an earlier
+// day's left-over waiting match, so today's finished matches stay in the
+// window), else the earliest earlier date holding a running or listable
+// waiting match, else the latest earlier date holding a finished match of a
+// called competition; "" when no such match carries a readable date.
 func viewerWindowDay(entries []windowEntry, now time.Time) string {
 	loc := now.Location()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
@@ -268,6 +276,9 @@ func viewerWindowDay(entries []windowEntry, now time.Time) string {
 				continue
 			}
 		default:
+			if !e.called {
+				continue
+			}
 			if last == "" || at.After(lastAt) {
 				last, lastAt = d, at
 			}
@@ -283,6 +294,9 @@ func viewerWindowDay(entries []windowEntry, now time.Time) string {
 	}
 	if ahead != "" {
 		return ahead
+	}
+	if last != "" && !lastAt.Before(today) {
+		return last
 	}
 	if behind != "" {
 		return behind

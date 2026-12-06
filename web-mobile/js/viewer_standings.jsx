@@ -753,7 +753,7 @@ export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi, 
             this [name][score][name] row), and otherwise the plain "vs"
             middle -- a running INDIVIDUAL match stays "vs" here until it
             completes (a dash is never a middle value either way). */}
-        {scoresBySide ? "vs" : window.matchStateCell(m)}
+        {scoresBySide ? "vs" : window.matchStateCell(m, isTeam)}
       </span>
       )}
       <div className="pool-match-numbered-row__side pool-match-numbered-row__side--aka">

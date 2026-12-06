@@ -5,7 +5,7 @@
 // between the window and the whole tournament when moving to schedule and back.
 import React from 'react';
 import { act, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
 import { noteReadSeq } from '../../read_seq.jsx';
 import { useWantFullList } from '../../viewer_window.jsx';
@@ -170,6 +170,13 @@ afterAll(() => {
   window.localStorage.clear();
 });
 
+// Each test starts from the same shared inputs and sets up the screen state it
+// needs itself, so none depends on an earlier one having run.
+beforeEach(() => {
+  nextFullList = FULL_LIST;
+  holdFull = null;
+});
+
 const homeNames = () => home.props.tournament.competitions.map((c) => c.name);
 const windowNames = () => home.props.windowCompetitions.map((c) => c.name);
 
@@ -249,6 +256,10 @@ describe('the public home slim-read wiring', () => {
   });
 
   it('never hands the old audience aggregate to the home after an audience change, and loads the new audience aggregate', async () => {
+    await act(async () => { setWantFull(true); });
+    await settle();
+    expect(homeNames()).toEqual(['Full Cup A', 'Full Cup B']);
+
     nextFullList = REVEALED_FULL_LIST;
     let releaseFull;
     holdFull = new Promise((r) => { releaseFull = r; });
@@ -279,6 +290,7 @@ describe('the public home slim-read wiring', () => {
   });
 
   it('switches between the window and the whole tournament when moving to schedule and back', async () => {
+    nextFullList = REVEALED_FULL_LIST;
     await act(async () => { setWantFull(false); });
     await settle();
 

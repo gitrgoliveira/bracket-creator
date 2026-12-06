@@ -138,6 +138,7 @@ describe('courtStages', () => {
         const matches = [
             waiting('leftover', 1, { compDate: '01-01-2026' }),
             waiting('undated', 1),
+            waiting('later', 1, { compDate: '10-12-2026' }),
         ];
         const stages = courtStages(matches, 'A', '05-12-2026');
         expect(stages.next.id).toBe('undated');

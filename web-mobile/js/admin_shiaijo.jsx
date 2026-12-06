@@ -89,8 +89,10 @@ const NO_COMPETITIONS = [];
 // unnumbered), so a match this device has just started, finished, sent back
 // or moved is judged as the console shows it. `skip` leaves out the matches a
 // finish or decision has just taken out of the queue (the finished match
-// itself, a withdrawn competitor's). Answers the console's own match, or null.
-function courtNextOf(waiting, court, skip = null) {
+// itself, a withdrawn competitor's). `today` is the day the stages floor on: a
+// memo holding the answer passes it, so a day that turns over asks again.
+// Answers the console's own match, or null.
+function courtNextOf(waiting, court, skip = null, today = paceClockNow().today) {
     const original = new Map();
     const copies = [];
     let position = 0;
@@ -100,7 +102,7 @@ function courtNextOf(waiting, court, skip = null) {
         original.set(copy, m);
         copies.push(copy);
     }
-    const { next } = courtStages(copies, court, paceClockNow().today);
+    const { next } = courtStages(copies, court, today);
     return next ? original.get(next) : null;
 }
 
@@ -953,7 +955,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // (isBarredMatch, bc-cse) is skipped: the operator resolves it from its
     // queue row (the decision for the other side, or Reinstate) rather than
     // having it offered as the next thing to start.
-    const courtNext = useMemo(() => courtNextOf(courtScheduled, court), [courtScheduled, court]);
+    const { today } = paceClockNow();
+    const courtNext = useMemo(() => courtNextOf(courtScheduled, court, null, today), [courtScheduled, court, today]);
     // The day the queue lists: Next's (the stages owner reads the first day,
     // today or later, that holds a match to fight), else the first waiting match's. The queue
     // lists that day and any earlier leftover (a barred match), never a later

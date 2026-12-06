@@ -129,6 +129,9 @@ describe('crossing between viewer and operator bundles in App', () => {
 
   it('keeps the operator bundle on /admin, opens Admin sign in, clears stored credentials and parks the queue on password_reset', async () => {
     currentBundle = 'operator';
+    // The page the operator bundle serves; set here so this test needs no
+    // earlier one to have crossed to it.
+    window.history.pushState(null, '', '/admin');
     await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
     await settle();
 

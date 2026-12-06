@@ -281,6 +281,15 @@ describe('homeBoardCourts', () => {
     expect(courts.map((c) => c.court)).toEqual(['A', 'B', 'Z']);
   });
 
+  it('floors Next on the day it is given, so a day that turns over asks again', () => {
+    const rows = [
+      m('A', 'scheduled', { queuePosition: 1, compDate: '01-01-2026' }),
+      m('A', 'scheduled', { id: 'later', queuePosition: 2, compDate: '05-12-2026' }),
+    ];
+    expect(homeBoardCourts(rows, ['A'], 'all', '05-12-2026')[0].next.id).toBe('later');
+    expect(homeBoardCourts(rows, ['A'], 'all', '01-01-2026')[0].next.id).toBe('A-scheduled');
+  });
+
   it('leaves out a shiaijo whose only waiting match is barred', () => {
     const courts = homeBoardCourts([
       m('A', 'scheduled', { queuePosition: 1, ineligibleSides: { b: 'kiken-voluntary' } }),

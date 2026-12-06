@@ -332,6 +332,21 @@ describe('matchStateCell: shared running-row centre cue', () => {
     expect(matchStateCell({ status: 'running', ipponsB: ['M'], ipponsA: ['K'] })).toBe('vs');
   });
 
+  // A team match a kiken closed before any bout has no aggregate: the team's
+  // row keeps the plain middle, the individual score string's maru circles
+  // and mark never print beside the one the team's name carries.
+  it('a team row closed by a decision before any bout reads the plain "vs", not maru circles and a second mark', () => {
+    const closed = { status: 'completed', decision: 'kiken-voluntary', winner: 'Aka', ipponsA: [], ipponsB: [] };
+    expect(matchStateCell(closed)).toMatch(/Kiken/);
+    expect(matchStateCell(closed, true)).toBe('vs');
+  });
+
+  it('a team row with an aggregate reads it whether or not the row says it is a team', () => {
+    const m = { status: 'completed', teamResult: { shiroIV: 2, akaIV: 1, shiroPW: 3, akaPW: 2 } };
+    expect(matchStateCell(m, true)).toBe('IV 2–1\nPW 3–2');
+    expect(matchStateCell(m)).toBe('IV 2–1\nPW 3–2');
+  });
+
   it('completed with no derivable score → plain "vs" (never a dash)', () => {
     // No ippons, no score, no decision → matchScoreStr returns "" → "vs".
     expect(matchStateCell({ status: 'completed' })).toBe('vs');

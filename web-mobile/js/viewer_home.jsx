@@ -269,6 +269,8 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
   // otherwise the competitions the home holds (a load not yet switched to the
   // window answers them whole, in the same item shape).
   const boardComps = windowCompetitions || comps;
+  // The board floors on today, read here so a day that turns over redraws it.
+  const { today } = paceClockNow();
   const board = useMemo(() => {
     // Under-way set: setup is excluded, and so is draw-ready in an officiated
     // tournament (no match has been called); a self-run draw-ready competition
@@ -280,8 +282,8 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
     // hasBothSides: a match one of whose sides is still a "Winner of ..." or
     // "Pool A-1st" placeholder sends nobody to a shiaijo yet.
     const matches = tournamentMatches({ competitions: underWay }).filter(hasBothSides);
-    return { shown: underWay.length > 0, courts: homeBoardCourts(matches, t.courts, courtFilter) };
-  }, [boardComps, t, courtFilter]);
+    return { shown: underWay.length > 0, courts: homeBoardCourts(matches, t.courts, courtFilter, today) };
+  }, [boardComps, t, courtFilter, today]);
 
   // mp-xhaa: resolve the watchlist to a flat player set (dojo entries expand to
   // current members), then derive the primary entity and its hero match.
@@ -651,7 +653,7 @@ const BOARD_STAGES = [
 // order is the tournament's court list, then any other court a match names.
 // `comps` names the competitions on the card: the waiting ones in stage order,
 // then the running one's.
-export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all") {
+export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all", today = paceClockNow().today) {
   const order = tournamentCourts || [];
   const named = new Set();
   matches.forEach((m) => {
@@ -663,7 +665,6 @@ export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all") 
     if (ix !== iy) return (ix === -1 ? Infinity : ix) < (iy === -1 ? Infinity : iy) ? -1 : 1;
     return x.localeCompare(y);
   });
-  const { today } = paceClockNow();
   return courts
     .filter((court) => courtFilter === "all" || court === courtFilter)
     .map((court) => {

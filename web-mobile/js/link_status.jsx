@@ -46,6 +46,8 @@ export function outageText(asOfText) {
     return `Offline. Showing this tablet's copy from ${asOfText}. Results you record are kept here and sent when the link is back.`;
 }
 
+const storedSnapshot = () => (typeof window !== 'undefined' ? window.operatorSnapshot : null);
+
 /** Whether the page is connected: the event stream is open and the writes do not find the server unreachable. */
 export function linkUpOf(streamOpen, syncStatus) {
     return !!streamOpen && syncStatus !== 'offline';
@@ -88,11 +90,11 @@ export function useLinkStatus(onStream) {
     // The stored copy tells when what is shown stopped being stored; the
     // render after it reads asOf and showsStoredCopy afresh.
     useEffect(() => {
-        const snap = typeof window !== 'undefined' ? window.operatorSnapshot : null;
+        const snap = storedSnapshot();
         if (!snap || typeof snap.subscribe !== 'function') return undefined;
         return snap.subscribe(() => setStoredTick((n) => n + 1));
     }, []);
-    const snap = typeof window !== 'undefined' ? window.operatorSnapshot : null;
+    const snap = storedSnapshot();
     const asOf = snap && typeof snap.asOf === 'function' ? snap.asOf() : null;
     const storedCopy = !!(snap && typeof snap.showsStoredCopy === 'function' && snap.showsStoredCopy());
     return { connected, syncStatus, linkUp: linkUpOf(connected, syncStatus), asOf, asOfText: asOfClock(asOf), storedCopy };

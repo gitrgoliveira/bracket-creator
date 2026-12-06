@@ -11,9 +11,11 @@ import { operatorSnapshot } from '../../operator_snapshot.jsx';
 import { currentReadAudienceKey } from '../../api_client_requests.jsx';
 
 let resumedByReplay = false;
+const seeds = [];
 vi.mock('../../api_client_events.jsx', async (importOriginal) => ({
   ...(await importOriginal()),
   streamResumedByReplay: () => resumedByReplay,
+  seedEventResume: (resume) => { seeds.push(resume); return true; },
 }));
 
 setupShiaijoConsole();
@@ -30,6 +32,7 @@ const feed = [{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: [queued] }]
 
 afterEach(async () => {
   resumedByReplay = false;
+  seeds.length = 0;
   await act(async () => { await operatorSnapshot.clear(); });
   vi.useRealTimers();
 });
@@ -83,6 +86,15 @@ const pastWindow = async () => {
 };
 
 describe('the court console from the stored copy (bc-slim FR16, FR17)', () => {
+  it('the stream resumes from the feed\'s own place, since the console never reads the list again', async () => {
+    const m = await mountFromStore({ listSeq: 30, listRun: 'R1', feedSeq: 55, feedRun: 'R1', head: { seq: 60, run: 'R1' } });
+    try {
+      expect(seeds).toEqual([{ lastEventId: 55, run: 'R1' }]);
+    } finally {
+      m.restore();
+    }
+  });
+
   it('a failed first read shows the stored feed, and an event past its seq reads it again', async () => {
     const m = await mountFromStore({ listSeq: 30, listRun: 'R1', feedSeq: 30, feedRun: 'R1', head: { seq: 40, run: 'R1' } });
     try {

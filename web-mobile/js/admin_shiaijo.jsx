@@ -23,7 +23,7 @@ import { readSeqOf, readRunOf } from './read_seq.jsx';
 // the operator's copy, shown from it when its read fails, and a stream that
 // reopens as a resume is replayed what the feed missed instead of read again.
 import { operatorSnapshot } from './operator_snapshot.jsx';
-import { streamResumedByReplay } from './api_client_events.jsx';
+import { seedEventResume, streamResumedByReplay } from './api_client_events.jsx';
 import { currentReadAudienceKey } from './api_client_requests.jsx';
 import { useCourtPaceLookup, paceClockNow } from './court_pace.jsx';
 // Imported DIRECTLY from the leaf rather than read off `window`. Two of the
@@ -398,6 +398,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             if (cancelled || !stored || !mountedRef.current) return;
             setCourtComps((prev) => (prev === null ? stored.comps : prev));
             feedGate.seed(operatorSnapshot.seedFor(stored));
+            // The console never reads the list again, so the list's place in the
+            // copy goes stale: resume the stream from this feed's own place.
+            seedEventResume({ lastEventId: stored.seq, run: stored.run });
         };
         readCourt().then((comps) => {
             if (comps) feedGate.applied(readSeqOf(comps));

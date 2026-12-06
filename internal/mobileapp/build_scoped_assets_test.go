@@ -195,6 +195,38 @@ func TestBuildScopedAssets(t *testing.T) {
 	})
 }
 
+// maxColdStaticFiles is the budget of static files a cold load may fetch
+// (bc-slim): the page, its scripts, its stylesheet, its icon, the fonts and the
+// default logo. scripts/netfault/measure-load.mjs counts what a browser really
+// fetched; this is the ceiling the source allows, so a file added to the page
+// or a font added to the stylesheet fails here and not only when someone reruns
+// the script.
+const maxColdStaticFiles = 12
+
+var fontURLRE = regexp.MustCompile(`url\("(fonts/[^"]+)"\)`)
+
+func TestColdLoadStaticFileBudget(t *testing.T) {
+	for _, path := range []string{"/", "/admin"} {
+		files := builtFrontEnd(t)
+		page := getPath(newAssetRouter(t, files), path).Body.String()
+		count := 1 // the page itself
+		for _, m := range assetURLRE.FindAllStringSubmatch(page, -1) {
+			if m[1] != "/" { // <base href="/">
+				count++
+			}
+		}
+		css, err := os.ReadFile("../../web-mobile/css/styles.css")
+		require.NoError(t, err)
+		fonts := map[string]bool{}
+		for _, m := range fontURLRE.FindAllStringSubmatch(string(css), -1) {
+			fonts[m[1]] = true
+		}
+		count += len(fonts)
+		count++ // the default logo
+		assert.LessOrEqual(t, count, maxColdStaticFiles, "%s: a cold load may fetch up to %d static files; raise the budget only on purpose", path, maxColdStaticFiles)
+	}
+}
+
 // With no hash (an unreadable dist tree) the page keeps its plain /dist/ paths:
 // a prefix nothing could serve would leave the page without its code. The
 // default logo is then the root copy.

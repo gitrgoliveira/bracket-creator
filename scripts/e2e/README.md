@@ -128,6 +128,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
     fixtures/shared-court.mjs  two competitions on one shiaijo and a moved
                             match: seeding, the competition picker, the Next
                             card's From line, the Also waiting here line
+    fixtures/self-run.mjs   a self-run tournament as a competitor meets it:
+                            the public page's four doors to a match, Report
+                            result and the overlay editors
     fixtures/public.mjs     the public viewer and the TV board; the readers of
                             the watch picker and the schedule filter's options
                             (pickerEntries); schedule rows; the watchlist hero;
@@ -321,6 +324,23 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   open phone follows; the Draw review card's
                                   suggested swap undoing it; a hidden knockout
                                   draw swapped on the Bracket.
+      clumsy-double-tap           the double-tap helper itself on a page of its
+                                  own, no server: a first tap that makes no
+                                  click fails at once with the helper's
+                                  sentence
+      concurrent-taps             two tablets on one running match: the court
+                                  console scores it while the Scores page
+                                  corrects its mistakes, and the result holds
+                                  every tap of both
+      public-names.public         names hidden on the public pages (a phone,
+                                  no sign-in): numbers and dojos only, a
+                                  competitor's reveal link showing that name
+                                  alone, a competition link every name, and a
+                                  self-run tournament showing every name
+      two-tabs                    two tabs of one browser share one outbox and
+                                  only the tab holding the lease sends: a
+                                  court call is one POST and its withdrawal
+                                  one DELETE
     output/                 screenshots, audit.json and traces (below);
                             gitignored
 

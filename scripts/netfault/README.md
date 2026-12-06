@@ -136,7 +136,9 @@ page (`/admin/shiaijo/A`, signed in through the page's own stored password).
   up to the load settling (nothing in flight and a quiet spell of a few round
   trips). **static** is the part that is not an API call: the page, the
   script, the stylesheet, the fonts, the favicon and the logo. The count of
-  static files in a cold load is the one to check against the budget of 12.
+  static files in a cold load is the one to check against the budget of 12, which
+  `TestColdLoadStaticFileBudget` (`internal/mobileapp`) also holds as a ceiling
+  from the page and the stylesheet, so the build fails before this script is run.
   **api** is the rest. The event stream never ends, so it is left out of every
   count. A file the browser answers from its own cache does not reach the link
   and is shown in **cached**, not counted as a request.

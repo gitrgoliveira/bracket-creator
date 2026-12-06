@@ -425,6 +425,28 @@ describe('the stream resumes from the stored place (api_client_events.jsx)', () 
         unsub();
     });
 
+    it('a stream already open keeps its own run: the seed is refused and nothing is overwritten', () => {
+        const unsub = API.subscribeToEvents(() => {});
+        const src = FakeEventSource.instances[0];
+        src.open();
+        src.send({ type: 'heartbeat', hello: true, run: 'R2' });
+        expect(events.seedEventResume({ lastEventId: '10', run: 'R1' })).toBe(false);
+        src.fail();
+        vi.advanceTimersByTime(5000);
+        expect(FakeEventSource.instances[1].url).toBe('/api/events');
+        unsub();
+    });
+
+    it('a newer stored place replaces an older one a seed gave, in the same run only', () => {
+        expect(events.seedEventResume({ lastEventId: '10', run: 'R1' })).toBe(true);
+        expect(events.seedEventResume({ lastEventId: '9', run: 'R1' })).toBe(false);
+        expect(events.seedEventResume({ lastEventId: '40', run: 'R2' })).toBe(false);
+        expect(events.seedEventResume({ lastEventId: '30', run: 'R1' })).toBe(true);
+        const unsub = API.subscribeToEvents(() => {});
+        expect(FakeEventSource.instances[0].url).toBe('/api/events?lastEventId=30&run=R1');
+        unsub();
+    });
+
     it('a page with a place of its own keeps it: the stored one is older', () => {
         const unsub = API.subscribeToEvents(() => {});
         const src = FakeEventSource.instances[0];

@@ -2,6 +2,9 @@ package main
 
 import (
 	"embed"
+	// The zone database, so TZ names a zone in the FROM scratch image too, where
+	// no /usr/share/zoneinfo exists (Go would otherwise fall back to UTC unseen).
+	_ "time/tzdata"
 
 	"github.com/gitrgoliveira/bracket-creator/cmd"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"

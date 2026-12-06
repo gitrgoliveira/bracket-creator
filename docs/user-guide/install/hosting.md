@@ -34,14 +34,7 @@ The public home page shows what is on each shiai-jo now and next. It judges "now
 
 Set the `TZ` environment variable to the venue's zone, for example `TZ=Europe/London` in `app.env` or under `environment:` in the Compose file. Use the zone's name, not an offset such as `UTC+1`.
 
-The lean image has no time zone data of its own, so `TZ` alone does nothing there, and the app quietly uses UTC for a zone it cannot find. Give the container the host's zone data, read-only:
-
-```yaml
-    volumes:
-      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro
-```
-
-The PDF-enabled image is built on Debian, which carries the data already. A phone or tablet still shows times in its own zone, so set those devices to the venue's zone too. Refer to [Projected start times](../spectators/following.md#projected-start-times).
+The app carries its own copy of the time zone database, so `TZ` works in both images with nothing to mount. A zone name the database does not know is not an error: the app quietly uses UTC, so check the spelling. A phone or tablet still shows times in its own zone, so set those devices to the venue's zone too. Refer to [Projected start times](../spectators/following.md#projected-start-times).
 
 ## Caching and compression
 

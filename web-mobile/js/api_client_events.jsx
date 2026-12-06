@@ -80,6 +80,9 @@ const _subscribers = new Set();
 // its resync_required (sent for the old run) names the new place.
 let _lastEventId = '';
 let _eventRun = '';
+// The id seedEventResume last took, so a newer seed may replace it while the
+// stream has given the page no id of its own.
+let _seededId = '';
 // Whether the stream open now was opened as a resume (an id and its run sent):
 // the hub then either replays what the page missed or answers resync_required,
 // so the page need not read everything again (streamResumedByReplay).
@@ -112,11 +115,20 @@ function _eventsUrl(ticket) {
 // (operator_snapshot.jsx) resumes the stream from the place that copy holds,
 // `{ lastEventId, run }`, so the hub replays what happened since it was taken
 // (or answers resync_required when it cannot). Only before the page has a place
-// of its own: an id the stream gave it is always newer. True when it took it.
+// of its own: an id the stream gave it is always newer. Never while a stream is
+// open either: it was opened with no id, so it replays nothing from the seed and
+// the run it named is the stream's own. A place an earlier seed gave is replaced
+// by a newer one in the same run (the court console's feed is read after the
+// list the copy resumes from, and the list is never read again there). True when
+// it took it.
 export function seedEventResume(resume) {
-    if (_lastEventId || !resume || !resume.lastEventId || !resume.run) return false;
-    _lastEventId = String(resume.lastEventId);
-    _eventRun = String(resume.run);
+    if (_sharedSource !== null || !resume || !resume.lastEventId || !resume.run) return false;
+    const id = String(resume.lastEventId);
+    const run = String(resume.run);
+    if (_lastEventId && (_lastEventId !== _seededId || run !== _eventRun || !(Number(id) > Number(_lastEventId)))) return false;
+    _lastEventId = id;
+    _eventRun = run;
+    _seededId = id;
     return true;
 }
 

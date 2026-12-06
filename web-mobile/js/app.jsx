@@ -2110,7 +2110,9 @@ function App({ launchConfig = null } = {}) {
       <LaunchNotOpen
         reason={listUnread ? "unread" : "notCreated"}
         onTick={() => loadRef.current()}
-      />
+      >
+        {listUnread && launchBlock.canChooseFolder === true && <LaunchUnreadWayOut launch={launchBlock} />}
+      </LaunchNotOpen>
     );
   }
 
@@ -2477,6 +2479,25 @@ export function validateCreateTournament({ name, pass, date, courts, maxCourts }
     return `Number of courts must be a whole number between 1 and ${maxCourts || window.MAX_COURTS}.`;
   }
   return "";
+}
+
+// LaunchUnreadWayOut: under the "Waiting for the tournament" page of the
+// organiser's own computer, where a folder that can never be read would
+// otherwise leave no next step: the open folder, the way back to the folder
+// page and, where no tray icon can show, Stop.
+function LaunchUnreadWayOut({ launch }) {
+  const stopOffered = useStopOffered(true);
+  return (
+    <div className="create-away" data-testid="launch-unread-away">
+      <div className="field__hint">
+        {typeof launch.folder === "string" && launch.folder
+          ? <>The open folder is <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
+          : "Not the folder you meant?"}
+      </div>
+      <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
+      {stopOffered && <StopLaunchButton />}
+    </div>
+  );
 }
 
 function CreateTournament({ onCreated, authConfig }) {

@@ -74,6 +74,15 @@ describe('the organiser computer when the first read failed', () => {
     expect(screen.queryByText('Welcome to Bracket Creator')).toBeNull();
   });
 
+  // A folder that can never be read must not leave the operator waiting with no next step.
+  it('offers the open folder, the way to another tournament and Stop under the message', async () => {
+    const away = screen.getByTestId('launch-unread-away');
+    expect(away).toHaveTextContent('/t');
+    expect(within(away).getByRole('button', { name: 'Open another tournament' })).toBeInTheDocument();
+    await settle();
+    expect(await within(away).findByRole('button', { name: 'Stop Bracket Creator' })).toBeInTheDocument();
+  });
+
   it('shows the create form once a read answers that the folder is empty', async () => {
     fail = false;
     await act(async () => { vi.advanceTimersByTime(LAUNCH_POLL_MS); });

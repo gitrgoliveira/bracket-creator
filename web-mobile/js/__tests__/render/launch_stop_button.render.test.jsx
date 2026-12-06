@@ -49,6 +49,16 @@ describe('the folder page', () => {
         expect(screen.getByText(/No Bracket Creator icon can show on this computer/)).toBeInTheDocument();
     });
 
+    it('draws the resting Stop button quietly, and solid red only for Stop now', async () => {
+        render(<StopLaunchButton api={stubApi({ ...BASE, stopOffered: true })} />);
+        expect(screen.getByRole('button', { name: STOP_LABEL }).className).toContain('btn--ghost');
+        tap(screen.getByRole('button', { name: STOP_LABEL }));
+        await settle();
+        const now = screen.getByRole('button', { name: 'Stop now' });
+        expect(now.className).toContain('btn--danger');
+        expect(now.className).not.toContain('btn--ghost');
+    });
+
     it('looks as it did with a tray icon', async () => {
         render(<LaunchFolderPage api={stubApi({ ...BASE, stopOffered: false })} onOpened={vi.fn()} />);
         await settle();

@@ -1,7 +1,7 @@
 // The one home of the held-writes list, shared by the admin topbar and the
 // public page.
 
-import { heldWriteLine, heldWriteWhat, heldWriteState, heldWriteDiscardConfirm, matchLabel, heldLineupLabel, HELD_WRITES_TITLE, HELD_WRITES_EMPTY, HELD_WRITE_DISCARD_ONE_LABEL, queuedWritesNoun, isFinishedResultWrite } from './write_result.jsx';
+import { heldWriteLine, heldWriteLineWhere, heldWriteWhat, heldWriteState, heldWriteDiscardConfirm, matchLabel, heldLineupLabel, HELD_WRITES_TITLE, HELD_WRITES_EMPTY, HELD_WRITE_DISCARD_ONE_LABEL, queuedWritesNoun, isFinishedResultWrite } from './write_result.jsx';
 import { scoreRowMatchLabel } from './pool_ids.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 
@@ -212,9 +212,9 @@ export function heldElsewhereKeptText(others) {
 // heldElsewhereWhere: where one write held for another tournament is. Only
 // what the write was queued with names it (its competition id and the label it
 // carries): this page's competitions and matches are the open tournament's,
-// which may share the ids.
+// which may share the ids. A tournament-wide write has no competition: its
+// row is `heldWriteLineWhere`, which names its kind once.
 function heldElsewhereWhere(held) {
-  if (TOURNAMENT_WIDE_KINDS.has(held.kind)) return heldWriteWhere(held, []);
   const where = typeof held.where === 'string' ? held.where.trim() : '';
   const what = where || (held.matchID ? matchLabel({ id: held.matchID }) : '');
   const comp = held.compID || '';
@@ -313,9 +313,12 @@ export function HeldWritesPanel({ competitions, onClose }) {
                 </div>
                 {heldWriteRows(group.items).map((row) => {
                   const where = heldElsewhereWhere(row.lead);
+                  const text = TOURNAMENT_WIDE_KINDS.has(row.lead.kind)
+                    ? heldWriteLineWhere(row.lead)
+                    : (where ? `${where}: ${row.line}` : row.line);
                   return (
                     <div key={row.key} className="held-writes__state" data-testid="held-write-elsewhere">
-                      {where ? `${where}: ${row.line}` : row.line}
+                      {text}
                     </div>
                   );
                 })}

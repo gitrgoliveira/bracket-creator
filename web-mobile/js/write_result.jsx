@@ -719,6 +719,14 @@ export function heldWriteLine(held) {
     return `${what.charAt(0).toUpperCase() + what.slice(1)}: ${heldWriteState(held)}`;
 }
 
+// heldWriteLineWhere: the same line with the write's own label after its kind,
+// for a write held for another tournament that names no competition, e.g.
+// `Court call ("Lunch break"): waiting to be sent`.
+export function heldWriteLineWhere(held) {
+    const what = heldWriteWhatWhere(held);
+    return `${what.charAt(0).toUpperCase() + what.slice(1)}: ${heldWriteState(held)}`;
+}
+
 // queuedWritesNoun: the ONE rule for how held writes are counted to the
 // operator. An operator counts results, and a held running autosave is not
 // one, so a count that includes any finished result (isFinishedResultWrite

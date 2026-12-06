@@ -55,7 +55,9 @@ function Hourglass() {
 // LaunchNotOpen: `reason` picks the words (NOT_OPEN_WORDS); `onTick` is called
 // every `everyMs` while the page shows, never twice at once (a tick still out
 // when the next is due is skipped).
-export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POLL_MS }) {
+// `children` is drawn under the message: the organiser's computer puts its way
+// out there (the open folder, another tournament, Stop).
+export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POLL_MS, children }) {
     const words = NOT_OPEN_WORDS[reason] || NOT_OPEN_WORDS.notOpen;
     const tickRef = useRef(onTick);
     useEffect(() => { tickRef.current = onTick; });
@@ -79,6 +81,7 @@ export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POL
                 <h1 className="not-open__title">{words.title}</h1>
                 <p>{words.lead}</p>
                 <p className="not-open__wait" role="status">{words.wait}</p>
+                {children}
             </div>
         </main>
     );

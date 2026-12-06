@@ -76,7 +76,7 @@ func TestStateOffersStopOnlyWhereNoTrayIconShows(t *testing.T) {
 		f.src.set("Spring Taikai", 2, nil)
 		m := decodeMap(t, f.do(localRequest(http.MethodGet, "/api/launcher/state", nil)))
 		assert.Equal(t, false, m["stopOffered"], "the icon's Quit stops it: the page looks as it did")
-		assert.NotContains(t, m, "runningMatches")
+		assert.Equal(t, float64(2), m["runningMatches"], "a switch to another folder warns about them")
 		assert.NotContains(t, m, "stopWarning")
 	})
 	t.Run("no shutdown given", func(t *testing.T) {

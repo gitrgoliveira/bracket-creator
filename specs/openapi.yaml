@@ -1126,14 +1126,15 @@ paths:
                     type: integer
                     description: |
                       How many matches are being fought now, on every court
-                      and in every competition of the open folder. Sent only
-                      with `stopOffered`, and only when one or more run.
+                      and in every competition of the open folder. Sent
+                      while a folder is open, and only when one or more run.
                   stopWarning:
                     type: string
                     example: '2 matches running: courts disconnect'
                     description: |
                       The warning a stop gives while matches run, the words
-                      of the tray's Quit. Sent only with `runningMatches`.
+                      of the tray's Quit. Sent only with `stopOffered` and
+                      `runningMatches`.
         '403':
           $ref: '#/components/responses/LauncherLocalOnly'
 

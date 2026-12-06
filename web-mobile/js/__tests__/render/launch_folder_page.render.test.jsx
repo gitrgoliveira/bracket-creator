@@ -261,6 +261,23 @@ describe('switching while a tournament is open', () => {
         expect(api.open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'stored-pw' });
     });
 
+    it('warns above the Open button how many matches run, and says courts connect once only before a folder is open', async () => {
+        await mount({ ...OPEN, runningMatches: 2 });
+        const warning = screen.getByTestId('launch-switch-warning');
+        expect(warning).toHaveTextContent('2 matches are running now. Opening another folder closes this tournament on every court and screen.');
+        expect(warning.className).toContain('alert--warn');
+        expect(warning.compareDocumentPosition(primary()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(document.body).not.toHaveTextContent('connect once a tournament is open');
+    });
+
+    it('says nothing of running matches while none run, and names a single match as one', async () => {
+        await mount(OPEN);
+        expect(screen.queryByTestId('launch-switch-warning')).toBeNull();
+        cleanup();
+        await mount({ ...OPEN, runningMatches: 1 });
+        expect(screen.getByTestId('launch-switch-warning')).toHaveTextContent('1 match is running now.');
+    });
+
     it('asks for the password when none is kept, and again when it is refused', async () => {
         const open = vi.fn(async () => {
             throw new LauncherError('That is not the admin password of the tournament that is open.', { code: 'wrong_password', status: 401 });

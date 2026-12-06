@@ -267,6 +267,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     // The server answers the folder already open without asking a password.
     const t0 = target();
     const leaving = switching && !(t0 && t0.path === openFolder);
+    const running = st.runningMatches || 0;
     const showPassword = leaving && (askPassword || !storedAdminPassword());
 
     const ready = !!choice && !opening && !browsing
@@ -487,6 +488,9 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                     </div>
                 )}
                 {errorAt('page') && <div className="alert alert--error" role="alert">{errorAt('page').text}</div>}
+                {leaving && running > 0 && (
+                    <div className="alert alert--warn" role="alert" data-testid="launch-switch-warning">{switchWarning(running)}</div>
+                )}
                 <div className="folder-page__actions">
                     <button id="launch-open-button" type="submit" className="btn btn--primary btn--lg btn--full" disabled={!ready}
                         aria-busy={opening ? 'true' : undefined}>
@@ -499,7 +503,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                     </p>
                 )}
             </form>
-            <p className="folder-page__note">Only this computer can see this page. Courts, screens and phones connect once a tournament is open.</p>
+            <p className="folder-page__note">Only this computer can see this page.{!openFolder && ' Courts, screens and phones connect once a tournament is open.'}</p>
             {st.stopOffered && <StopLaunchButton api={api} />}
         </main>
     );
@@ -540,6 +544,13 @@ export function LaunchBoot({ renderApp, launch = isLaunchMode() }) {
         return <LaunchNotOpen reason="notOpen" onTick={ask} everyMs={LAUNCH_POLL_MS} />;
     }
     return window.LoadingSpinner ? <window.LoadingSpinner text="Loading..." /> : null;
+}
+
+// switchWarning: the warning above the Open button while matches run in the
+// tournament open now; opening another folder closes it, as a stop does.
+function switchWarning(running) {
+    const what = running === 1 ? '1 match is running now' : `${running} matches are running now`;
+    return `${what}. Opening another folder closes this tournament on every court and screen.`;
 }
 
 // The Stop button's words.
@@ -648,7 +659,7 @@ export function StopLaunchButton({ api = launcherApi }) {
     }
     return (
         <div className="launch-stop" data-testid="launch-stop">
-            <button ref={stopBtnRef} type="button" className="btn btn--danger" disabled={phase === 'reading'} aria-busy={phase === 'reading' ? 'true' : undefined} onClick={ask}>{STOP_LABEL}</button>
+            <button ref={stopBtnRef} type="button" className="btn btn--ghost btn--danger" disabled={phase === 'reading'} aria-busy={phase === 'reading' ? 'true' : undefined} onClick={ask}>{STOP_LABEL}</button>
             <p className="launch-stop__hint">{STOP_HINT}</p>
         </div>
     );

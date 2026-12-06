@@ -187,9 +187,10 @@ type stateView struct {
 	Suggestion        *suggestionView   `json:"suggestion,omitempty"`
 	BrowseAvailable   bool              `json:"browseAvailable"`
 	LockedModeIgnored bool              `json:"lockedModeIgnored"`
-	// StopOffered: no tray icon shows, so the page offers the Stop button;
-	// RunningMatches and StopWarning are what it warns about (sent only
-	// with it).
+	// StopOffered: no tray icon shows, so the page offers the Stop button.
+	// RunningMatches is what the Stop button and the switch to another
+	// folder warn about (sent whenever a folder is open); StopWarning is the
+	// Stop button's own sentence (sent only with StopOffered).
 	StopOffered    bool   `json:"stopOffered"`
 	RunningMatches int    `json:"runningMatches,omitempty"`
 	StopWarning    string `json:"stopWarning,omitempty"`
@@ -203,11 +204,11 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) error {
 		LockedModeIgnored: s.cfg.LockedModeIgnored,
 		StopOffered:       s.stopOffered(),
 	}
-	if view.StopOffered {
-		view.RunningMatches = s.runningMatches()
-		view.StopWarning = runningWarning(view.RunningMatches)
-	}
 	if cur := s.current.Load(); cur != nil {
+		view.RunningMatches = s.runningMatches()
+		if view.StopOffered {
+			view.StopWarning = runningWarning(view.RunningMatches)
+		}
 		view.FolderOpen = true
 		view.Folder = cur.path
 		view.HoldsTournament = holdsTournament(cur.inst)

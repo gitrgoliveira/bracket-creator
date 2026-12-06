@@ -100,6 +100,20 @@ describe('HeldWritesPanel: writes held for other tournaments', () => {
     expect(within(rows[1]).getByTestId('held-writes-discard-elsewhere').textContent).toBe('Discard');
   });
 
+  it('names a court call or the settings once, never repeating the kind', () => {
+    groups = [{
+      id: OTHER, name: 'Spring Taikai', beforeUpdate: false,
+      items: [
+        item('o1', '', 'Court call: "Lunch break"', { kind: 'announce', compID: '' }),
+        item('o2', '', 'Tournament settings', { kind: 'tournament', compID: '' }),
+      ],
+    }];
+    render(<HeldWritesPanel competitions={[]} onClose={() => {}} />);
+    const rows = screen.getAllByTestId('held-write-elsewhere');
+    expect(rows[0].textContent).toBe('Court call ("Lunch break"): waiting to be sent');
+    expect(rows[1].textContent).toBe('Tournament settings: waiting to be sent');
+  });
+
   it('Send to <open tournament> asks first, then sends them and lists what is left', async () => {
     render(<HeldWritesPanel competitions={[]} onClose={() => {}} />);
     const row = screen.getAllByTestId('held-writes-group')[0];

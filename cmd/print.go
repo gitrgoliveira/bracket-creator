@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
 	"github.com/gitrgoliveira/bracket-creator/internal/pdf"
@@ -23,6 +24,7 @@ type printOptions struct {
 	outputDir      string
 	teamFiles      []string
 	failOnSkipAll  bool
+	noQR           bool
 }
 
 // printTypeUsage is derived from pdf.Groups at init time so that the --type
@@ -63,6 +65,11 @@ Examples:
   bracket-creator print --type=all --input=./xlsx/ --output-dir=./pdfs
   bracket-creator print --type=all --tournament-data=tournament-data/ --output-dir=./pdfs
 
+With --tournament-data, the tags carry a QR code for each numbered competitor
+when the tournament has a Public URL; --no-qr prints them without. Tags printed
+with codes are recorded in the tournament-data directory with the address the
+codes point at, so the app can list them for reprinting if that address changes.
+
 LibreOffice (soffice) must be installed. If it is not found, this command
 exits with installation instructions.`,
 		SilenceUsage: true,
@@ -75,6 +82,7 @@ exits with installation instructions.`,
 	cmd.Flags().StringVarP(&o.output, "output", "o", "", "output PDF path (single --type)")
 	cmd.Flags().StringVar(&o.outputDir, "output-dir", "", "output directory (--type=all, or to use default filenames)")
 	cmd.Flags().StringSliceVar(&o.teamFiles, "team-file", nil, "XLSX filename (basename) to treat as a team workbook; excluded from tags. Repeatable. Defaults to any filename containing 'team'.")
+	cmd.Flags().BoolVar(&o.noQR, "no-qr", false, "print the tags without QR codes, as if the tournament had no Public URL (--tournament-data only)")
 	cmd.Flags().BoolVar(&o.failOnSkipAll, "fail-on-skip-all", false, "exit non-zero when every competition was skipped (nothing was printed), instead of the default clean exit; intended for scripted use")
 
 	if err := cmd.MarkFlagRequired("type"); err != nil {
@@ -92,6 +100,9 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 	if o.inputDir != "" && o.tournamentData != "" {
 		return fmt.Errorf("--input and --tournament-data are mutually exclusive; provide exactly one")
 	}
+	if o.noQR && o.inputDir != "" {
+		return fmt.Errorf("--no-qr works with --tournament-data only: a workbook read with --input already has its tags, QR codes included, printed in it")
+	}
 
 	if o.pdfType != "all" {
 		if _, ok := pdf.GroupByType(o.pdfType); !ok {
@@ -105,6 +116,11 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 	// reportErr holds a warning or notice that could not be written. The
 	// command goes on, and returns it joined with its outcome.
 	var reportErr error
+	// store and qrAddress are set in --tournament-data mode only: the folder
+	// the printed tags are recorded in, and the Public URL their QR codes
+	// point at, read before the workbooks are exported from it.
+	var store *state.Store
+	var qrAddress string
 
 	if o.inputDir != "" {
 		var err error
@@ -115,12 +131,20 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 		sourcesLabel = o.inputDir
 	} else {
 		// --tournament-data mode: build store+engine, export workbooks to a temp dir.
-		store, err := state.NewStore(o.tournamentData)
+		var err error
+		store, err = state.NewStore(o.tournamentData)
 		if err != nil {
 			if hint := diagnoseFolderError(o.tournamentData); hint != "" {
 				return fmt.Errorf("failed to initialize state store at %q: %w\n%s", o.tournamentData, err, hint)
 			}
 			return fmt.Errorf("failed to initialize state store at %q: %w", o.tournamentData, err)
+		}
+		tourn, err := store.LoadTournament()
+		if err != nil {
+			return fmt.Errorf("load tournament: %w", err)
+		}
+		if tourn != nil && !o.noQR {
+			qrAddress = tourn.PublicURL
 		}
 		eng := engine.New(store)
 
@@ -135,7 +159,7 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 		}()
 
 		var skipped []engine.SkippedCompetition
-		sources, skipped, err = eng.ExportTournamentWorkbooks(tempDir)
+		sources, skipped, err = eng.ExportTournamentWorkbooksWith(tempDir, engine.ExportOptions{NoQR: o.noQR})
 		if err != nil {
 			return fmt.Errorf("export tournament workbooks: %w", err)
 		}
@@ -170,37 +194,74 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 		return errors.Join(reportErr, err)
 	}
 
-	return errors.Join(reportErr, o.generatePDFs(cmd, gen, sources, sourcesLabel))
+	produced, genErr := o.generatePDFs(cmd, gen, sources, sourcesLabel)
+	var recordErr error
+	if store != nil {
+		recordErr = recordTagsPrinted(cmd, store, qrAddress, sources, produced)
+	}
+	return errors.Join(reportErr, genErr, recordErr)
+}
+
+// recordTagsPrinted records a tags-cli printout for every competition whose
+// tags in the Tags PDF just written carry QR codes, with the address those
+// codes point at, so the app lists them for reprinting when the Public URL
+// changes. It records only when the Tags PDF was produced (--type tags or
+// all), and only the workbooks pdf.TagCodesPrinted names (a team workbook,
+// tags printed with --no-qr or with no Public URL draw no code). A record
+// that cannot be written never fails the print: the PDFs are made, and the
+// operator is warned. The error returned is only a warning that could not be
+// written.
+func recordTagsPrinted(cmd *cobra.Command, store *state.Store, address string, sources []pdf.SourceWorkbook, produced map[string]string) error {
+	if _, ok := produced["tags"]; !ok || address == "" {
+		return nil
+	}
+	at := time.Now().UnixMilli()
+	for _, src := range pdf.TagCodesPrinted(sources) {
+		_, err := store.RecordPrint(state.PrintRecord{
+			Kind: state.PrintKindTagsCLI, CompetitionID: src.CompetitionID, Address: address, At: at,
+		})
+		if err == nil {
+			continue
+		}
+		if _, werr := fmt.Fprintf(cmd.ErrOrStderr(),
+			"warning: the tags of %q were printed, but the address their QR codes point at could not be recorded (%v); the app will not list them for reprinting if the Public URL changes\n",
+			src.Title, err); werr != nil {
+			return fmt.Errorf("report print record: %w", werr)
+		}
+	}
+	return nil
 }
 
 // generatePDFs is the shared tail: given a generator and sources, run the
-// appropriate GenerateAll or GenerateGroups call and report outputs.
-func (o *printOptions) generatePDFs(cmd *cobra.Command, gen *pdf.Generator, sources []pdf.SourceWorkbook, sourcesLabel string) error {
+// appropriate GenerateAll or GenerateGroups call and report outputs. It
+// answers the PDFs produced, by type, once they are all in place, even when
+// reporting them fails.
+func (o *printOptions) generatePDFs(cmd *cobra.Command, gen *pdf.Generator, sources []pdf.SourceWorkbook, sourcesLabel string) (map[string]string, error) {
 	ctx := context.Background()
 
 	if o.pdfType == "all" {
 		if o.output != "" {
-			return fmt.Errorf("--output is not valid with --type=all; use --output-dir")
+			return nil, fmt.Errorf("--output is not valid with --type=all; use --output-dir")
 		}
 		outDir := o.outputDir
 		if outDir == "" {
-			return fmt.Errorf("--type=all requires --output-dir")
+			return nil, fmt.Errorf("--type=all requires --output-dir")
 		}
 		out, err := gen.GenerateAll(ctx, sources, outDir)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		return reportOutputs(cmd, out)
+		return out, reportOutputs(cmd, out)
 	}
 
 	// Single type. Exactly one of --output / --output-dir must be given;
 	// allowing both is ambiguous and could trigger a cross-filesystem rename
 	// (EXDEV) when the generated file in --output-dir is moved to --output.
 	if o.output == "" && o.outputDir == "" {
-		return fmt.Errorf("provide --output <file> or --output-dir <dir>")
+		return nil, fmt.Errorf("provide --output <file> or --output-dir <dir>")
 	}
 	if o.output != "" && o.outputDir != "" {
-		return fmt.Errorf("--output and --output-dir are mutually exclusive for a single --type")
+		return nil, fmt.Errorf("--output and --output-dir are mutually exclusive for a single --type")
 	}
 	// Generate into the destination directory directly. When --output is given
 	// we use its parent dir, so the final rename stays within one filesystem.
@@ -210,11 +271,11 @@ func (o *printOptions) generatePDFs(cmd *cobra.Command, gen *pdf.Generator, sour
 	}
 	out, err := gen.GenerateGroups(ctx, []string{o.pdfType}, sources, destDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	produced, ok := out[o.pdfType]
 	if !ok {
-		return fmt.Errorf("no pages produced for --type=%s from %s (no matching sheets)", o.pdfType, sourcesLabel)
+		return nil, fmt.Errorf("no pages produced for --type=%s from %s (no matching sheets)", o.pdfType, sourcesLabel)
 	}
 	if o.output != "" && o.output != produced {
 		// os.Rename fails on Windows when the destination already exists.
@@ -225,12 +286,13 @@ func (o *printOptions) generatePDFs(cmd *cobra.Command, gen *pdf.Generator, sour
 				err = os.Rename(produced, o.output)
 			}
 			if err != nil {
-				return fmt.Errorf("move output to %s: %w", o.output, err)
+				return nil, fmt.Errorf("move output to %s: %w", o.output, err)
 			}
 		}
 		produced = o.output
 	}
-	return reportOutputs(cmd, map[string]string{o.pdfType: produced})
+	done := map[string]string{o.pdfType: produced}
+	return done, reportOutputs(cmd, done)
 }
 
 // collectWorkbooks enumerates *.xlsx in dir (sorted), marking team workbooks

@@ -51,7 +51,7 @@ const (
 
 // restoreStep is one rename. Path is the live path relative to the data
 // folder, with forward slashes ("competitions/<id>", "tournament.md",
-// "branding", "sponsors").
+// "qr-address.json", "branding", "sponsors").
 type restoreStep struct {
 	Kind restoreStepKind `json:"kind"`
 	Path string          `json:"path"`
@@ -79,7 +79,7 @@ func (s *Store) restoreTokenDir(token string) string {
 // hand-edited or damaged journal cannot rename anything else in the folder.
 func validRestoreStepPath(p string) bool {
 	switch p {
-	case "tournament.md", BrandingDirName, SponsorsDirName:
+	case "tournament.md", QRAddressFilename, BrandingDirName, SponsorsDirName:
 		return true
 	}
 	dir, id := path.Split(p)

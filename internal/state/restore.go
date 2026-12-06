@@ -325,6 +325,7 @@ type restoreArchiveInfo struct {
 	tourn       *Tournament
 	hasBranding bool
 	hasSponsors bool
+	hasQR       bool // the archive carries qr-address.json
 }
 
 // parseRestoreArchive parses every data file the store knows in the
@@ -371,6 +372,10 @@ func parseRestoreArchive(a *backup.Archive, only string) (*restoreArchiveInfo, e
 				return nil, unreadable(p, "", err)
 			}
 			ai.tourn = &t
+		case p == QRAddressFilename:
+			// Carried as bytes: a file that does not parse reads as holding
+			// no records, so it never refuses a restore.
+			ai.hasQR = true
 		case strings.HasPrefix(p, BrandingDirName+"/"):
 			ai.hasBranding = true
 		case strings.HasPrefix(p, SponsorsDirName+"/"):
@@ -432,6 +437,7 @@ type restoreLiveState struct {
 	hasTournament bool
 	hasBranding   bool
 	hasSponsors   bool
+	hasQR         bool // the folder holds qr-address.json
 }
 
 // readRestoreLiveStateLocked reads the folder through s.root only, taking no
@@ -488,6 +494,9 @@ func (s *Store) readRestoreLiveStateLocked() (*restoreLiveState, error) {
 		return nil, err
 	}
 	if live.hasSponsors, err = s.root.exists(filepath.Join(s.folder, SponsorsDirName)); err != nil {
+		return nil, err
+	}
+	if live.hasQR, err = s.root.exists(s.qrAddressPath()); err != nil {
 		return nil, err
 	}
 	return live, nil
@@ -849,8 +858,10 @@ func symmetricDifference(a, b []string) []string {
 // restoreJournalFor lists the swap: every move out first (a replaced or a
 // removed competition, and for a tournament restore each tournament path the
 // folder holds), then every move in (each restored competition, and for a
-// tournament restore tournament.md and each of branding/ and sponsors/ the
-// archive holds).
+// tournament restore tournament.md and each of qr-address.json, branding/ and
+// sponsors/ the archive holds). A qr-address.json the folder holds and the
+// archive lacks goes with the token folder, so the restored tournament lists
+// no printouts. address-check.json is never a step: it is this computer's.
 func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiveInfo) restoreJournal {
 	j := restoreJournal{Format: restoreJournalV1}
 	outs := slices.Concat(w.replaced, w.removed)
@@ -861,6 +872,9 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 	if w.tournament {
 		if live.hasTournament {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: "tournament.md"})
+		}
+		if live.hasQR {
+			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: QRAddressFilename})
 		}
 		if live.hasBranding {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: BrandingDirName})
@@ -879,6 +893,9 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 	}
 	if w.tournament {
 		j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: "tournament.md"})
+		if ai.hasQR {
+			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: QRAddressFilename})
+		}
 		if ai.hasBranding {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: BrandingDirName})
 		}
@@ -949,7 +966,7 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 	}
 	if w.tournament {
 		for _, p := range paths {
-			if strings.HasPrefix(p, BrandingDirName+"/") || strings.HasPrefix(p, SponsorsDirName+"/") {
+			if p == QRAddressFilename || strings.HasPrefix(p, BrandingDirName+"/") || strings.HasPrefix(p, SponsorsDirName+"/") {
 				if err := write(p, a.Files[p]); err != nil {
 					return err
 				}

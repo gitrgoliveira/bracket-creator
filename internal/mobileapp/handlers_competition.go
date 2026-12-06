@@ -3164,37 +3164,9 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 		c.JSON(http.StatusOK, compOut)
 	})
 
-	r.GET("/competitions/:id/export", func(c *gin.Context) {
-		id, ok := requireValidCompID(c)
-		if !ok {
-			return
-		}
-		// The engine decides which template the competition gets: its stored
-		// draw, or, with no draw yet (setup, or a draw another device
-		// discarded), the blank layout the draw would print, its places empty.
-		// Export PDFs prints the same workbook. The engine reads the
-		// competition once and answers an unknown one as a not-found error.
-		data, err := eng.ExportCompetitionXlsx(id)
-		if err != nil {
-			// Swiss (no static bracket), a stored bracket that no longer
-			// matches the competition's current settings, and a competition
-			// with no draw whose blank layout cannot be sized or built all
-			// surface as a 422 naming the fix, not a 500 -- see
-			// respondUnexportableCompetitionError, shared with
-			// RegisterExportResultsHandlers' handling of the same sentinels
-			// for the results-workbook path.
-			if respondUnexportableCompetitionError(c, err) {
-				return
-			}
-			respondEngineError(c, err)
-			return
-		}
-
-		filename := fmt.Sprintf("bracket-%s.xlsx", id)
-		c.Header("Content-Description", "File Transfer")
-		c.Header("Content-Disposition", "attachment; filename="+filename)
-		c.Data(http.StatusOK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", data)
-	})
+	// The workbook download, with the `qr` option and the tags-workbook
+	// record: see exportCompetitionWorkbook (handlers_export.go).
+	r.GET("/competitions/:id/export", exportCompetitionWorkbook(store, eng))
 
 	r.PUT("/competitions/:id/pools/:poolId/override-rank", func(c *gin.Context) {
 		id, ok := requireValidCompID(c)

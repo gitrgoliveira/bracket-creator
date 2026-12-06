@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -91,7 +92,7 @@ func CheckFrontMatter(b []byte) error {
 // write lock, settles the WAL via settleCompWALsLocked, and reads the
 // competition's files under those same locks without releasing in between.
 //
-// Tournament-level files (tournament.md, branding/, sponsors/) are read under
+// Tournament-level files (tournament.md, qr-address.json, branding/, sponsors/) are read under
 // s.mu.RLock then s.tournamentMu.RLock. The password field is removed from the
 // captured tournament.md so no archive ever carries it.
 func (s *Store) Snapshot(scope SnapshotScope, compID string) (Snapshot, error) {
@@ -392,6 +393,18 @@ func (s *Store) snapshotTournamentFilesLocked(snap *Snapshot) error {
 		snap.Files["tournament.md"] = stripped
 	default:
 		return err
+	}
+
+	// The print records travel with the tournament, as the file holds them.
+	// They never block a backup: one that does not parse is carried as it
+	// is, and one that cannot be read is logged and left out, as the store
+	// reads it as holding no records. address-check.json describes this
+	// computer's network and is never read here, so it is in no archive and
+	// never moves the fingerprint.
+	if qrRaw, qerr := s.readOptional(s.qrAddressPath()); qerr != nil {
+		slog.Warn("state: qr-address.json cannot be read; the backup is taken without the print records", "error", qerr)
+	} else if qrRaw != nil {
+		snap.Files[QRAddressFilename] = qrRaw
 	}
 
 	for _, dirName := range []string{BrandingDirName, SponsorsDirName} {

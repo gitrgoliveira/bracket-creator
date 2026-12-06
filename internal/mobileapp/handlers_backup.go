@@ -346,8 +346,11 @@ func respondBackupFileError(c *gin.Context, err error) {
 //
 // A full restore (one that replaces the tournament) also frees every
 // shiaijo through courts (bc-sseq FR9); a restore of one competition leaves
-// who runs each shiaijo alone.
-func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreEngine, hub Broadcaster, verifier PasswordVerifier, courts CourtControls) {
+// who runs each shiaijo alone. It also forgets this computer's address
+// checks through addressChecks (the live phone-test codes, the pass and the
+// "This address is right" confirmation, in no backup), which a competition
+// restore keeps.
+func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreEngine, hub Broadcaster, verifier PasswordVerifier, courts CourtControls, addressChecks addressCheckClearer) {
 	r.POST("/tournament/restore/plan", func(c *gin.Context) {
 		req, ok := readRestoreRequest(c, store, verifier)
 		if !ok {
@@ -403,6 +406,7 @@ func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreE
 
 		if plan.TournamentReplaced {
 			clearCourtControlAfterReplace(courts, "restore")
+			clearAddressCheckAfterReplace(addressChecks, "restore")
 		}
 		hub.Broadcast(EventTournamentUpdated, nil)
 		c.JSON(http.StatusOK, resp)

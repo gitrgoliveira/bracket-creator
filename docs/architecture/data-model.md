@@ -782,8 +782,9 @@ flowchart TB
         tournament_md["tournament.md<br/>Markdown with<br/>YAML front matter<br/>Tournament"]
         branding_dir["branding/<br/>tournament logo, on the<br/>lobby when the theme's<br/>logo_on_lobby is true"]
         sponsors_dir["sponsors/<br/>sponsor logos"]
+        qr_address["qr-address.json<br/>printouts with QR codes<br/>and the address each<br/>points at"]
         competitions_dir["competitions/<br/>one folder per<br/>competition"]
-        tournament_md ~~~ branding_dir ~~~ sponsors_dir ~~~ competitions_dir
+        tournament_md ~~~ branding_dir ~~~ sponsors_dir ~~~ qr_address ~~~ competitions_dir
     end
 
     subgraph work ["Working folders"]
@@ -792,7 +793,8 @@ flowchart TB
         backups_dir["backups/<br/>zip archives: scheduled<br/>backups, safety copies"]
         restore_dir[".restore/<br/>#lt;token#gt;/journal.json<br/>#lt;token#gt;/new/ staged<br/>#lt;token#gt;/old/ moved out<br/>prefixes-pending.json<br/>requeue-pending.json"]
         court_control["court-control.json<br/>which tablet runs<br/>each shiai-jo"]
-        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control
+        address_check["address-check.json<br/>this computer's phone<br/>test and confirmation"]
+        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control ~~~ address_check
     end
 
     root --> top
@@ -975,7 +977,7 @@ When listing backup files, the store sorts by timestamp followed by numeric suff
 The `.restore/` folder under the data root holds temporary staging directories and recovery state during a restore operation:
 
 - **Staging (`.restore/<token>/`)**: each restore operation generates a unique random token and stages files under `.restore/<token>/new/`. If a tournament restore is performed, `new/tournament.md` is staged with the preserved or updated admin password. Any files about to be replaced are moved to `.restore/<token>/old/`. All staged files and directories are synced to disk before renaming begins.
-- **Restore journal (`.restore/<token>/journal.json`)**: format version 1. The journal lists every rename step in order. Each step specifies a kind (`out` to move an existing path into `old/`, or `in` to move a staged path from `new/` into the live location) and the relative live path (`competitions/<id>`, `tournament.md`, `branding`, `sponsors`). The journal file is written atomically and its directory is synced to disk before any live path is moved.
+- **Restore journal (`.restore/<token>/journal.json`)**: format version 1. The journal lists every rename step in order. Each step specifies a kind (`out` to move an existing path into `old/`, or `in` to move a staged path from `new/` into the live location) and the relative live path (`competitions/<id>`, `tournament.md`, `qr-address.json`, `branding`, `sponsors`). The journal file is written atomically and its directory is synced to disk before any live path is moved.
 - **Pending number prefixes (`.restore/prefixes-pending.json`)**: a restored competition's number prefix can collide with one already in use by a competition left in place, or by another competition in the same restore. The ID of each such competition is written to `prefixes-pending.json` before the journal is written. Once the store releases its locks, the server (or the `mobile-app restore` command, straight after the swap) reassigns non-colliding prefixes and removes this file.
 - **Pending requeues (`.restore/requeue-pending.json`)**: a restore brings no match back running. The ids of the matches the archive holds as running, keyed by the competition id as restored, are written here before the journal. Once the store releases its locks, the server (or the `mobile-app restore` command) sends each one back to the queue with its score, as the operator's send back does, writing the match's history line, and removes the file.
 - **Crash recovery**: when the store initializes (`Store.init`), it inspects `.restore/`. If a staging directory contains a complete journal, the store rolls forward all steps in order, skips steps already done, syncs the directories, and removes the journal and token folder. A staging folder left without a journal (meaning the process died before the live rename phase) is deleted. If `prefixes-pending.json` or `requeue-pending.json` remains after a crash, the server reassigns the prefixes and requeues the matches at startup.
@@ -1005,6 +1007,23 @@ When the holding tab gives the shiai-jo back (its page closes or reloads), the f
 
 When the grace ends with no claim from that tablet, the shiai-jo is announced free. Replacing the whole tournament ends every grace at once. The grace is not in the file, so a server restart during one ends it: the shiai-jo is free after the restart, and the first court console to claim it takes it. The file is not part of any backup archive, so a restore never brings an old holder back. Every whole-tournament replacement clears it, because shiai-jo letters repeat from one tournament to the next: a full restore, live or from the command line, and the creation of a first tournament. An import only adds competitions and leaves the file as it is.
 
+### The qr-address.json and address-check.json files
+
+Two small JSON files at the root of the data folder keep track of the QR codes on printouts, so the organiser can be told when a printed code points at an address the tournament no longer has. One travels with the tournament and the other belongs to the computer.
+
+`qr-address.json` holds the print records: one entry for each printout that carries QR codes. It is a tournament record. Every whole-tournament backup carries it, and a whole-tournament restore replaces it with the archive's copy, or removes it when the archive has none. A competition restore leaves it alone, and the creation of a first tournament on the data folder removes it. The file holds one list, `records`, and each record carries:
+
+- `kind`: what was printed. `tags-workbook` is a competition's workbook export, `tags-pdf` its tags in the Export PDFs print, `tags-cli` its tags printed from the command line, and `posters` the Posters page's print.
+- `address`: the address the printout's codes point at.
+- `at`: when it was printed, in unix milliseconds on the server's clock.
+- `competitionId`: the competition the tags belong to. A `posters` record has none.
+
+A record is kept once for each kind, competition and address. Printing the same thing again with the same address moves its `at` and adds no line, so the backup fingerprint moves too: a print day leaves one more scheduled copy, which is intended. Marking printouts as reprinted removes exactly the records listed, each matched with its stored `at`, so a printout made again between reading the list and clearing it stays listed. A clear that matches nothing, or a record no later than the one stored, writes nothing. When the last record goes, the file is removed.
+
+`address-check.json` holds the last phone test that passed and the organiser's "This address is right" confirmation. A pass carries `address` (the base address the test QR code carried), `addresses` (this computer's network addresses when the code was made, sorted) and `at`. A confirmation carries `publicURL` (the Public URL confirmed), `addresses` and `at`. Both describe this computer's network, not the tournament, so the file is handled like `court-control.json`. No backup archive carries it, so it never moves the backup fingerprint. No restore swaps it. Every whole-tournament replacement removes it: a full restore, live or from the command line, and the creation of a first tournament. A competition restore leaves it alone. A pass or a confirmation that repeats the stored address and addresses writes nothing and keeps the stored time.
+
+Both files are written as a temporary file and a rename, under the same lock as `tournament.md`. A missing file holds nothing. A file that cannot be read or parsed is logged as a warning and read as empty, so it never blocks a print, an export or a backup (a backup carries `qr-address.json` as it finds it). Neither file is cached: every read goes to the disk, because the `print` command can record a printout into the data folder from another process. Two processes recording at the same moment can lose one of the two records; that is accepted, and the next print of that printout records it again.
+
 ### Archive format and manifest
 
 Backup archives are standard zip files whose internal layout mirrors the data folder:
@@ -1012,6 +1031,7 @@ Backup archives are standard zip files whose internal layout mirrors the data fo
 ```
 manifest.json
 tournament.md                       (tournament scope only, password stripped)
+qr-address.json                     (tournament scope only, when the folder holds one)
 branding/<files>                    (tournament scope only)
 sponsors/<files>                    (tournament scope only)
 competitions/<id>/<files>           (config.md, participants.csv, seeds.csv, pools.csv,
@@ -1020,7 +1040,7 @@ competitions/<id>/<files>           (config.md, participants.csv, seeds.csv, poo
                                      history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
 ```
 
-Working directories (`.wal/`, `backups/`, `.restore/`), `court-control.json` and temporary and write-check files (`*.tmp`, `*.tmp-*`, `.write-check-*`) are never written into an archive.
+Working directories (`.wal/`, `backups/`, `.restore/`), `court-control.json`, `address-check.json` and temporary and write-check files (`*.tmp`, `*.tmp-*`, `.write-check-*`) are never written into an archive.
 
 The `manifest.json` file contains:
 

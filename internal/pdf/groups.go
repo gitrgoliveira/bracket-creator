@@ -120,6 +120,32 @@ var Groups = []Group{
 	},
 }
 
+// takes reports whether the group prints anything from src: the Tags group
+// leaves team workbooks out (a team registers no individual tags). It is the
+// one rule buildGroup and TagCodesPrinted both ask.
+func (g Group) takes(src SourceWorkbook) bool {
+	return !g.SkipTeamWorkbooks || !src.IsTeam
+}
+
+// TagCodesPrinted returns the workbooks whose tags in the Tags group's PDF
+// carry QR codes: those the Tags group takes, by its own rule, that drew at
+// least one code. A caller that has the Tags PDF in hand records one printout
+// per workbook returned, so paper that carries no code, or a team workbook the
+// PDF never printed, is never recorded as pointing at an address.
+func TagCodesPrinted(sources []SourceWorkbook) []SourceWorkbook {
+	tags, ok := GroupByType("tags")
+	if !ok {
+		return nil
+	}
+	var out []SourceWorkbook
+	for _, src := range sources {
+		if src.TagCodes > 0 && tags.takes(src) {
+			out = append(out, src)
+		}
+	}
+	return out
+}
+
 // GroupByType returns the group with the given Type selector, or false.
 func GroupByType(t string) (Group, bool) {
 	for _, g := range Groups {

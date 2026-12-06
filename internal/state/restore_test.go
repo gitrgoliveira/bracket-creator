@@ -1523,3 +1523,135 @@ func TestRestore_LegacyCompetitionUpgradedOnDiskWithoutARead(t *testing.T) {
 	require.NoError(t, err)
 	upgraded(t, after.Files["competitions/bracket-court-d/config.md"])
 }
+
+// --- qr-address.json: the print records travel with the tournament ---
+
+func qrRecord(address string, at int64) PrintRecord {
+	return PrintRecord{Kind: PrintKindPosters, Address: address, At: at}
+}
+
+func TestRestore_PrintRecordsRoundTripWithATournamentRestore(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	archived := qrRecord("http://192.168.1.20:8080", 100)
+	_, err := src.RecordPrint(archived)
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+	require.Contains(t, a.Files, QRAddressFilename)
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	_, err = dst.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+	require.NoError(t, err)
+	_, err = dst.Restore(RestoreRequest{Archive: a})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{archived}, dst.LoadPrintRecords(), "the archive's records replace the folder's")
+	got, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
+	require.NoError(t, err)
+	assert.Equal(t, a.Files[QRAddressFilename], got)
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_AnArchiveWithoutPrintRecordsRemovesTheLiveOnes(t *testing.T) {
+	plain, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, plain, "pw")
+	without := archiveOf(t, plain, ScopeTournament, "")
+	require.NotContains(t, without.Files, QRAddressFilename)
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	_, err := dst.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+	require.NoError(t, err)
+	_, err = dst.Restore(RestoreRequest{Archive: without})
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err), "the restored tournament lists no printouts")
+	assert.Empty(t, dst.LoadPrintRecords())
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_ACompetitionRestoreLeavesThePrintRecords(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, s, "pw")
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	a := archiveOf(t, s, ScopeCompetition, "men")
+	require.NotContains(t, a.Files, QRAddressFilename)
+	_, err := s.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+	require.NoError(t, err)
+	before, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
+	require.NoError(t, err)
+
+	_, err = s.Restore(RestoreRequest{Archive: a, Decisions: map[string]RestoreDecision{"men": {Action: RestoreReplace}}})
+	require.NoError(t, err)
+	after, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
+	require.NoError(t, err)
+	assert.Equal(t, before, after)
+}
+
+func TestRestore_TheBeforeRestoreCopyCarriesThePrintRecordsAndUndoPutsThemBack(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	_, err := src.RecordPrint(qrRecord("http://192.168.1.20:8080", 100))
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	s, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, s, "pw")
+	live := qrRecord("http://10.0.0.2:8080", 500)
+	_, err = s.RecordPrint(live)
+	require.NoError(t, err)
+	liveBytes, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
+	require.NoError(t, err)
+
+	var sc safetyCopy
+	_, err = s.Restore(RestoreRequest{Archive: a, BeforeSwap: sc.hook(t)})
+	require.NoError(t, err)
+	assert.Equal(t, liveBytes, sc.archive.Files[QRAddressFilename], "the before-restore copy carries the records it replaces")
+
+	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{live}, s.LoadPrintRecords(), "Undo puts the folder's records back")
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_ACrashAfterEachStepConvergesOnThePrintRecords(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw", "A")
+	_, err := src.RecordPrint(qrRecord("http://192.168.1.20:8080", 100))
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	folder := func() (*Store, string) {
+		s, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, s, "pw", "A")
+		_, err := s.RecordPrint(qrRecord("http://10.0.0.2:8080", 500))
+		require.NoError(t, err)
+		return s, dir
+	}
+	ref, refDir := folder()
+	var steps int
+	afterRestoreStep = func(i int, st restoreStep) error { steps = i + 1; return nil }
+	_, err = ref.Restore(RestoreRequest{Archive: a})
+	afterRestoreStep = nil
+	require.NoError(t, err)
+	want := folderFiles(t, refDir)
+	require.Equal(t, 4, steps, "tournament.md and qr-address.json, each moved out and in")
+	require.Equal(t, string(a.Files[QRAddressFilename]), want[QRAddressFilename])
+
+	for k := range steps {
+		s, dir := folder()
+		afterRestoreStep = func(i int, _ restoreStep) error {
+			if i == k {
+				return errors.New("injected crash")
+			}
+			return nil
+		}
+		_, err := s.Restore(RestoreRequest{Archive: a})
+		afterRestoreStep = nil
+		require.Error(t, err, "step %d", k)
+		_, err = NewStore(dir)
+		require.NoError(t, err, "step %d", k)
+		assert.Equal(t, want, folderFiles(t, dir), "a crash after step %d converges", k)
+		assertNoStaging(t, dir)
+	}
+}

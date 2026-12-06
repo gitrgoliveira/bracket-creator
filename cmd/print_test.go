@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
@@ -517,7 +518,8 @@ func TestGeneratePDFsValidation(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd := newPrintCmd()
-			err := tc.opts.generatePDFs(cmd, nil, nil, "test-label")
+			produced, err := tc.opts.generatePDFs(cmd, nil, nil, "test-label")
+			assert.Nil(t, produced)
 			require.Error(t, err)
 			assert.True(t, strings.Contains(err.Error(), tc.wantErrFrag),
 				"expected error to contain %q, got: %v", tc.wantErrFrag, err)
@@ -615,4 +617,180 @@ func TestPrintInputDirSingleTypeWithOutput(t *testing.T) {
 	require.NoError(t, err)
 	_, statErr := os.Stat(outFile)
 	assert.NoError(t, statErr, "output file should exist")
+}
+
+// --no-qr reaches the Tags sheet only through the workbooks the command makes
+// itself; a workbook read with --input already has its tags printed in it, so
+// the flag is refused there, naming the mode it works with. No soffice needed.
+func TestPrintNoQRRefusedWithInput(t *testing.T) {
+	err := runPrintCmd(t, "--type=tags", "--input="+t.TempDir(), "--output-dir="+t.TempDir(), "--no-qr")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--no-qr")
+	assert.Contains(t, err.Error(), "--tournament-data")
+}
+
+// recordTagsPrinted records one tags-cli printout per competition whose tags
+// in the written Tags PDF carry QR codes, and nothing when no Tags PDF was
+// written, no address was printed, or the workbook drew no code or is a team
+// workbook the Tags PDF leaves out. No soffice needed.
+func TestRecordTagsPrinted(t *testing.T) {
+	const address = "http://192.168.1.20:8080"
+	sources := []pdf.SourceWorkbook{
+		{Title: "Men", CompetitionID: "men", TagCodes: 12},
+		{Title: "Women", CompetitionID: "women", TagCodes: 0},
+		{Title: "Teams", CompetitionID: "teams", TagCodes: 5, IsTeam: true},
+	}
+	tagsWritten := map[string]string{"tags": "/out/print_tags.pdf"}
+
+	newStore := func(t *testing.T) *state.Store {
+		t.Helper()
+		s, err := state.NewStore(t.TempDir())
+		require.NoError(t, err)
+		return s
+	}
+	run := func(t *testing.T, s *state.Store, address string, produced map[string]string) string {
+		t.Helper()
+		cmd := newPrintCmd()
+		stderr := &bytes.Buffer{}
+		cmd.SetErr(stderr)
+		require.NoError(t, recordTagsPrinted(cmd, s, address, sources, produced))
+		return stderr.String()
+	}
+
+	t.Run("the tags PDF written records the competitions that drew codes", func(t *testing.T) {
+		s := newStore(t)
+		assert.Empty(t, run(t, s, address, map[string]string{"names": "/out/n.pdf", "tags": "/out/t.pdf"}))
+		records := s.LoadPrintRecords()
+		require.Len(t, records, 1)
+		assert.Equal(t, state.PrintKindTagsCLI, records[0].Kind)
+		assert.Equal(t, "men", records[0].CompetitionID)
+		assert.Equal(t, address, records[0].Address)
+		assert.Positive(t, records[0].At)
+	})
+
+	t.Run("printing again moves the time and adds no line", func(t *testing.T) {
+		s := newStore(t)
+		run(t, s, address, tagsWritten)
+		first := s.LoadPrintRecords()
+		require.Len(t, first, 1)
+		time.Sleep(2 * time.Millisecond)
+		run(t, s, address, tagsWritten)
+		again := s.LoadPrintRecords()
+		require.Len(t, again, 1)
+		assert.Greater(t, again[0].At, first[0].At)
+	})
+
+	t.Run("no tags PDF written records nothing", func(t *testing.T) {
+		dir := t.TempDir()
+		s, err := state.NewStore(dir)
+		require.NoError(t, err)
+		run(t, s, address, map[string]string{"names": "/out/n.pdf"})
+		run(t, s, address, nil)
+		assert.Empty(t, s.LoadPrintRecords())
+		assert.NoFileExists(t, filepath.Join(dir, state.QRAddressFilename))
+	})
+
+	t.Run("no address printed records nothing", func(t *testing.T) {
+		s := newStore(t)
+		run(t, s, "", tagsWritten)
+		assert.Empty(t, s.LoadPrintRecords())
+	})
+
+	t.Run("a record that cannot be written is a warning, not an error", func(t *testing.T) {
+		s := newStore(t)
+		cmd := newPrintCmd()
+		stderr := &bytes.Buffer{}
+		cmd.SetErr(stderr)
+		// No competition id: the store refuses the record.
+		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3}, {Title: "Men", CompetitionID: "men", TagCodes: 1}}
+		require.NoError(t, recordTagsPrinted(cmd, s, address, bad, tagsWritten))
+		assert.Contains(t, stderr.String(), `warning: the tags of "Loose" were printed`)
+		records := s.LoadPrintRecords()
+		require.Len(t, records, 1, "the other competition is still recorded")
+		assert.Equal(t, "men", records[0].CompetitionID)
+	})
+
+	t.Run("a warning that cannot be written is returned", func(t *testing.T) {
+		s := newStore(t)
+		cmd := newPrintCmd()
+		cmd.SetErr(&failAfterWriter{})
+		bad := []pdf.SourceWorkbook{{Title: "Loose", TagCodes: 3}}
+		err := recordTagsPrinted(cmd, s, address, bad, tagsWritten)
+		require.ErrorIs(t, err, errOutputClosed)
+	})
+}
+
+// setupNumberedTournamentData is setupTestTournamentData with a Public URL
+// and a number prefix, so the competition's tags draw QR codes.
+func setupNumberedTournamentData(t *testing.T, publicURL string) string {
+	t.Helper()
+	dir := t.TempDir()
+	store, err := state.NewStore(dir)
+	require.NoError(t, err)
+	require.NoError(t, store.SaveTournament(&state.Tournament{
+		Name: "Taikai", Password: "pass", Courts: []string{"A"}, PublicURL: publicURL,
+	}))
+	comp := &state.Competition{
+		ID:           "test-comp",
+		Name:         "Test Competition",
+		Kind:         "individual",
+		Format:       state.CompFormatLeague,
+		PoolSize:     3,
+		PoolSizeMode: "min",
+		PoolWinners:  2,
+		RoundRobin:   true,
+		Courts:       []string{"A"},
+		StartTime:    "09:00",
+		Status:       "setup",
+		NumberPrefix: "K",
+	}
+	require.NoError(t, store.SaveCompetition(comp))
+	require.NoError(t, store.SaveParticipants("test-comp", []domain.Player{
+		{Name: "Alice", Dojo: "DojoA"},
+		{Name: "Bob", Dojo: "DojoB"},
+		{Name: "Carol", Dojo: "DojoC"},
+	}))
+	require.NoError(t, engine.New(store).StartCompetition("test-comp"))
+	return dir
+}
+
+// The print records tags-cli into the tournament-data folder only when the
+// Tags PDF it wrote carries QR codes: --type tags and --type all with the
+// tournament's Public URL, never --no-qr, never a type without tags.
+// Requires soffice.
+func TestPrintTournamentDataRecordsTagsWithCodes(t *testing.T) {
+	if _, err := pdf.NewGenerator(); err != nil {
+		t.Skipf("skipping: LibreOffice not available (%v)", err)
+	}
+	const address = "http://192.168.1.20:8080"
+	records := func(t *testing.T, dir string) []state.PrintRecord {
+		t.Helper()
+		s, err := state.NewStore(dir)
+		require.NoError(t, err)
+		return s.LoadPrintRecords()
+	}
+
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		record bool
+	}{
+		{name: "tags", args: []string{"--type=tags"}, record: true},
+		{name: "all", args: []string{"--type=all"}, record: true},
+		{name: "tags with --no-qr", args: []string{"--type=tags", "--no-qr"}},
+		{name: "names", args: []string{"--type=names"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := setupNumberedTournamentData(t, address)
+			args := append([]string{"--tournament-data=" + dir, "--output-dir=" + t.TempDir()}, tc.args...)
+			require.NoError(t, runPrintCmd(t, args...))
+			got := records(t, dir)
+			if !tc.record {
+				assert.Empty(t, got)
+				return
+			}
+			require.Len(t, got, 1)
+			assert.Equal(t, state.PrintRecord{Kind: state.PrintKindTagsCLI, CompetitionID: "test-comp", Address: address, At: got[0].At}, got[0])
+		})
+	}
 }

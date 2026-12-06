@@ -58,6 +58,8 @@ The codes open the tournament's **Public URL**. Set it on **Edit details** (refe
 
 If no public address is set, the codes open the address the page is open at. When that address is one phones may not reach, such as `localhost`, a venue-network address like `192.168.1.20`, or any address with a port number, the page shows a warning above the poster list. The warning shows on screen only and never prints, and its **Set it in Edit details** button takes you to the tournament details. You can still print: the poster prints the address it would use.
 
+--8<-- "qr-address-warning.md"
+
 ## Print the posters
 
 Click **Print this poster** for the poster in the preview, or **Print all posters** for the viewer-home poster followed by every shiai-jo poster, one per sheet. **Print all posters** asks first: it says how many sheets will print, whether they include changes you have not saved, and which address the codes open. When no public address is set and phones may not reach the address, the question opens with a warning and a **Set the address** button that takes you to **Edit details**. The browser's own print dialog then opens.

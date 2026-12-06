@@ -1,0 +1,177 @@
+package state
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func readQRFile(t *testing.T, dir string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
+	require.NoError(t, err)
+	return raw
+}
+
+func TestPrintRecords_AMissingFileHoldsNone(t *testing.T) {
+	s, _ := newRestoreTestStore(t)
+	assert.Empty(t, s.LoadPrintRecords())
+	require.NoError(t, s.ClearQRAddress(), "clearing a file that is not there is no error")
+}
+
+func TestPrintRecords_AnUnknownOrIncompleteRecordIsRefused(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	for _, r := range []PrintRecord{
+		{Kind: "flyers", Address: "http://10.0.0.2:8080", At: 1},
+		{Kind: PrintKindPosters, Address: " ", At: 1},
+		{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: -1},
+		{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1, CompetitionID: "men"},
+		{Kind: PrintKindTagsPDF, Address: "http://10.0.0.2:8080", At: 1},
+		{Kind: PrintKindTagsCLI, Address: "http://10.0.0.2:8080", At: 1, CompetitionID: "../men"},
+	} {
+		changed, err := s.RecordPrint(r)
+		require.ErrorIs(t, err, ErrInvalidPrintRecord, "%+v", r)
+		assert.False(t, changed)
+	}
+	_, err := os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err), "a refused record writes nothing")
+}
+
+func TestPrintRecords_ARecordIsUpsertedOnKindCompetitionAndAddress(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	old := "http://192.168.1.20:8080"
+	first := PrintRecord{Kind: PrintKindTagsWorkbook, Address: old, At: 100, CompetitionID: "men"}
+	changed, err := s.RecordPrint(first)
+	require.NoError(t, err)
+	assert.True(t, changed)
+
+	// The same printout made again moves its time and adds no line.
+	again := first
+	again.At = 200
+	changed, err = s.RecordPrint(again)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, []PrintRecord{again}, s.LoadPrintRecords())
+
+	// A record no later than the stored one writes nothing.
+	before := readQRFile(t, dir)
+	for _, at := range []int64{200, 150} {
+		late := first
+		late.At = at
+		changed, err = s.RecordPrint(late)
+		require.NoError(t, err)
+		assert.False(t, changed, "at %d", at)
+	}
+	assert.Equal(t, before, readQRFile(t, dir))
+
+	// Another address, another competition and another kind are lines of
+	// their own, listed by kind, competition and address.
+	for _, r := range []PrintRecord{
+		{Kind: PrintKindTagsWorkbook, Address: "http://10.0.0.5:8080", At: 300, CompetitionID: "men"},
+		{Kind: PrintKindTagsWorkbook, Address: old, At: 300, CompetitionID: "women"},
+		{Kind: PrintKindPosters, Address: old, At: 300},
+	} {
+		changed, err = s.RecordPrint(r)
+		require.NoError(t, err)
+		assert.True(t, changed)
+	}
+	assert.Equal(t, []PrintRecord{
+		{Kind: PrintKindPosters, Address: old, At: 300},
+		{Kind: PrintKindTagsWorkbook, Address: "http://10.0.0.5:8080", At: 300, CompetitionID: "men"},
+		{Kind: PrintKindTagsWorkbook, Address: old, At: 200, CompetitionID: "men"},
+		{Kind: PrintKindTagsWorkbook, Address: old, At: 300, CompetitionID: "women"},
+	}, s.LoadPrintRecords())
+}
+
+func TestPrintRecords_ClearRemovesOnlyTheExactRecordsListed(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	a := PrintRecord{Kind: PrintKindPosters, Address: "http://192.168.1.20:8080", At: 100}
+	b := PrintRecord{Kind: PrintKindTagsPDF, Address: "http://192.168.1.20:8080", At: 100, CompetitionID: "men"}
+	for _, r := range []PrintRecord{a, b} {
+		_, err := s.RecordPrint(r)
+		require.NoError(t, err)
+	}
+	// b is printed again between the list being read and cleared.
+	bAgain := b
+	bAgain.At = 200
+	_, err := s.RecordPrint(bAgain)
+	require.NoError(t, err)
+
+	changed, err := s.ClearPrintRecords([]PrintRecord{a, b})
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, []PrintRecord{bAgain}, s.LoadPrintRecords(), "a record made again since the list was read stays")
+
+	before := readQRFile(t, dir)
+	changed, err = s.ClearPrintRecords([]PrintRecord{a, b})
+	require.NoError(t, err)
+	assert.False(t, changed, "a clear that matches nothing writes nothing")
+	assert.Equal(t, before, readQRFile(t, dir))
+
+	changed, err = s.ClearPrintRecords([]PrintRecord{bAgain})
+	require.NoError(t, err)
+	assert.True(t, changed)
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err), "the last record cleared leaves no file")
+}
+
+func TestPrintRecords_AFileThatDoesNotParseReadsAsNone(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	path := filepath.Join(dir, QRAddressFilename)
+	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
+	assert.Empty(t, s.LoadPrintRecords())
+
+	// It never blocks a backup: the bytes are carried as they are.
+	restoreTestTournament(t, s, "pw")
+	snap, err := s.Snapshot(ScopeTournament, "")
+	require.NoError(t, err)
+	assert.Equal(t, []byte("{not json"), snap.Files[QRAddressFilename])
+
+	// A record over it writes a file that parses.
+	r := PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1}
+	changed, err := s.RecordPrint(r)
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, []PrintRecord{r}, s.LoadPrintRecords())
+}
+
+func TestPrintRecords_ClearQRAddressRemovesTheFile(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	_, err := s.RecordPrint(PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1})
+	require.NoError(t, err)
+	require.NoError(t, s.ClearQRAddress())
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err))
+	assert.Empty(t, s.LoadPrintRecords())
+}
+
+func TestPrintRecords_TravelInATournamentSnapshotAndMoveItsFingerprint(t *testing.T) {
+	s, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, s, "pw")
+	addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+	snap0, err := s.Snapshot(ScopeTournament, "")
+	require.NoError(t, err)
+	assert.NotContains(t, snap0.Files, QRAddressFilename, "no records, no file in the archive")
+
+	r := PrintRecord{Kind: PrintKindTagsWorkbook, Address: "http://10.0.0.2:8080", At: 5, CompetitionID: "men"}
+	_, err = s.RecordPrint(r)
+	require.NoError(t, err)
+	snap1, err := s.Snapshot(ScopeTournament, "")
+	require.NoError(t, err)
+	assert.Contains(t, snap1.Files, QRAddressFilename)
+	assert.NotEqual(t, Fingerprint(snap0.Files), Fingerprint(snap1.Files), "a real record moves the fingerprint")
+
+	changed, err := s.RecordPrint(r)
+	require.NoError(t, err)
+	require.False(t, changed)
+	snap2, err := s.Snapshot(ScopeTournament, "")
+	require.NoError(t, err)
+	assert.Equal(t, Fingerprint(snap1.Files), Fingerprint(snap2.Files), "a repeat record leaves the fingerprint")
+
+	comp, err := s.Snapshot(ScopeCompetition, "men")
+	require.NoError(t, err)
+	assert.NotContains(t, comp.Files, QRAddressFilename, "a competition archive never carries the print records")
+}

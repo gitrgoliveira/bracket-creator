@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -810,7 +811,16 @@ func respondTournamentChanged(c *gin.Context, store *state.Store, verifier Passw
 	c.JSON(http.StatusConflict, body)
 }
 
-func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier) {
+// RegisterTournamentHandlers mounts the tournament routes. addressChecks,
+// when given, is what a new tournament forgets of this computer's address
+// checks (the server passes the phone-test codes with the stored pass and
+// confirmation, addressChecksReset); without it the new tournament forgets
+// the stored ones alone.
+func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier, addressChecks ...addressCheckClearer) {
+	var checksOnReplace addressCheckClearer = store
+	if len(addressChecks) > 0 {
+		checksOnReplace = addressChecks[0]
+	}
 	r.GET("/tournament", func(c *gin.Context) {
 		t, err := store.LoadTournament()
 		if err != nil {
@@ -1418,6 +1428,16 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// one.
 		if existingForPost == nil {
 			clearCourtControlAfterReplace(hub.courtControl(), "new tournament")
+			// Printouts recorded for a tournament this folder held before
+			// are not this one's: the new tournament lists none. A failure
+			// is logged and never fails the new tournament, which landed.
+			if err := store.ClearQRAddress(); err != nil {
+				slog.Warn("mobile-app: the print records were not cleared for the new tournament", "err", err)
+			}
+			// The phone-test pass and the confirmation describe this computer's
+			// network for the tournament it replaced, and a phone-test code
+			// made for it must not store a pass for this one.
+			clearAddressCheckAfterReplace(checksOnReplace, "new tournament")
 		}
 
 		// The default landed; now the competitions it was confirmed for.

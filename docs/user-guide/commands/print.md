@@ -50,7 +50,7 @@ Provide **exactly one**:
 |------|--------|
 | `registration` | The data sheet from every workbook |
 | `names` | The "Names to Print" sheets, A3 landscape, with title pages. Each sheet also opens with a page of three competition tags. A workbook from `create-pools` or `create-knockout` has them only when it was made with a title prefix; a workbook built from `--tournament-data` has them on every sheet it prints |
-| `tags` | The competitor "Tags" sheets, with title pages (team workbooks excluded). Tags carry a [QR code](../organisers/run-tournament.md#export-and-print) when the tournament's public URL is set. |
+| `tags` | The competitor "Tags" sheets, with title pages (team workbooks excluded). Tags carry a [QR code](../organisers/run-tournament.md#export-and-print) when the tournament's public URL is set, unless you pass `--no-qr`. |
 | `pools-trees` | Pool Draw + Tree sheets (a participant booklet), page-numbered |
 | `full-bracket` | Pool Draw + Pool/Elimination Matches + Trees, page-numbered |
 | `all` | Every type, written into `--output-dir` |
@@ -62,12 +62,20 @@ Provide **exactly one**:
 | `--output` | `-o` | (none) | Output PDF path for a single `--type`. Mutually exclusive with `--output-dir`. |
 | `--output-dir` | | (none) | Output directory. Required for `--type=all`; for a single `--type`, give this or `--output`. |
 | `--team-file` | | any filename containing `team` | An `.xlsx` basename to treat as a team workbook (excluded from tags). Repeatable. |
+| `--no-qr` | | off | Print the tags without QR codes, as if the tournament had no public URL. Works with `--tournament-data` only: a workbook read with `--input` already has its tags printed in it. |
 | `--fail-on-skip-all` | | off | Exit with a non-zero status if every competition was skipped, so a scripted run can detect that no booklet was produced. Refer to [Some competitions can be left out of the booklet](#input-modes). |
 
 An output target is always required:
 
 - For a single `--type`, provide exactly one of `--output` or `--output-dir`.
 - `--type=all` requires `--output-dir` and rejects `--output`.
+
+## Tags with QR codes are recorded
+
+With `--tournament-data`, printing tags that carry QR codes (`--type=tags` or `--type=all`) records them in the data directory, with the address the codes point at.
+The tournament app then lists those tags for reprinting if the public URL changes.
+If the record cannot be written, the PDFs are still made and the console shows a warning.
+Tags printed with `--no-qr`, team workbooks and `--input` workbooks are not recorded.
 
 ## Usage
 
@@ -81,6 +89,12 @@ Generate everything from a tournament-data directory:
 
 ```bash
 bracket-creator print --type=all --tournament-data=tournament-data/ --output-dir=./pdfs
+```
+
+Competitor tags without QR codes, from a tournament-data directory:
+
+```bash
+bracket-creator print --type=tags --tournament-data=tournament-data/ --no-qr -o ./tags.pdf
 ```
 
 Competitor tags only, to a single file:

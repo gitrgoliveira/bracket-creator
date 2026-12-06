@@ -462,6 +462,11 @@ paths:
           `data: { court, holderKey, device, since }`, `holderKey` empty while
           nobody runs it. Organiser only: every other stream, a self-run
           tournament's included, is sent the event with no data.
+        - `address_checked`: a phone test passed (`GET /check/{code}`).
+          `data: { tested: true }`. Organiser only: every other stream, a
+          self-run tournament's included, is sent the event with no data, so
+          the organiser's pages read `GET /api/tournament/address-status`
+          again on the event's type alone and never read its data.
         - `resync_required` and `heartbeat`: stream control frames. A
           `resync_required` says the replay ring cannot close the gap since
           `Last-Event-ID`, so the client refetches everything.
@@ -1937,6 +1942,348 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/tournament/address-status:
+    get:
+      tags: [tournament]
+      summary: Whether printed QR codes still reach this server
+      description: |
+        The facts the organiser's pages judge a printed QR code's address by:
+        the Public URL, its host, whether this computer holds that host, this
+        computer's current network addresses, the printouts that carry QR
+        codes, the last phone test that passed and the last "This address is
+        right" confirmation. The server sends facts only; the page judges
+        "moved", "tested", "confirmed" and which printouts to make again.
+
+        - `held` is judged against every address this computer has, loopback
+          and link-local included, so a Public URL of `http://127.0.0.1:8080`
+          is held. A hostname is not judged: `held` is false.
+        - `addresses` is the current set: interfaces that are up, no loopback
+          or link-local address, IPv4 only, and IPv6 only when there is no
+          IPv4, sorted. A pass and a confirmation are stored with this set,
+          so they lapse when it changes, but not when only an IPv6 address
+          changes beside an IPv4 one.
+
+        Read fresh on every request, never cached (`Cache-Control: no-store`).
+        Organiser only, in a self-run tournament too: no public page or
+        public answer carries this computer's addresses.
+      security:
+        - TournamentPassword: []
+      responses:
+        '200':
+          description: The address status.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: >
+            `address_status_unavailable`: the tournament or this computer's
+            network addresses could not be read. The page then shows no
+            warning, never a false one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tournament/address-confirm:
+    post:
+      tags: [tournament]
+      summary: This address is right
+      description: |
+        The organiser vouches for the saved Public URL on this computer's
+        current addresses, without a phone test (a server in Docker or behind
+        a router, whose own addresses never hold the Public URL's). Stores
+        `{publicURL, addresses, at}` in `address-check.json`, a file of this
+        computer that no backup carries and that a whole-tournament restore
+        or a new tournament removes. The page reads it as confirmed while the
+        Public URL and the current addresses are the ones stored; when either
+        changes it lapses by itself. It does not mark the address tested.
+
+        A repeat for the same Public URL and addresses writes nothing and
+        keeps the stored time. Never moves the backup fingerprint. Organiser
+        only, in a self-run tournament too.
+      security:
+        - TournamentPassword: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [publicURL]
+              properties:
+                publicURL:
+                  type: string
+                  description: >
+                    The Public URL the page showed. It must be the saved one,
+                    so the organiser never confirms an address another device
+                    saved since.
+      responses:
+        '200':
+          description: The address status, with the confirmation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressStatus'
+        '400':
+          description: "`address_bad_request`: the body names no `publicURL`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: |
+            Nothing is written.
+
+            * `public_url_blank`: the tournament has no Public URL to confirm.
+            * `public_url_changed`: `publicURL` is not the saved Public URL
+              (another device changed it); the page reads the status again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: >
+            `address_status_unavailable`: the tournament or this computer's
+            addresses could not be read; `address_write_failed`: the
+            confirmation could not be saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tournament/print-records:
+    post:
+      tags: [tournament]
+      summary: Record a posters print
+      description: |
+        The Posters page records the address its QR codes carry before the
+        print dialog opens (Print and Print all). Stored in `qr-address.json`,
+        which travels in every whole-tournament backup. The record is keyed
+        on its kind and address: printing again with the same address moves
+        its time (the server's clock) and never adds a line, so every call
+        is a real change and moves the backup fingerprint.
+
+        Tags are recorded by the export and print routes themselves, so this
+        route takes posters only. Organiser only, in a self-run tournament
+        too.
+      security:
+        - TournamentPassword: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, address]
+              properties:
+                kind:
+                  type: string
+                  enum: [posters]
+                address:
+                  type: string
+                  maxLength: 500
+                  description: >
+                    The base address the posters' QR codes carry, an http://
+                    or https:// web address with a host. Surrounding spaces
+                    are trimmed.
+      responses:
+        '200':
+          description: Every stored print record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrintRecords'
+        '400':
+          description: >
+            `print_record_bad_request`: the kind is not `posters`, or the
+            address is not an http:// or https:// web address with a host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "`address_write_failed`: the record could not be saved."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      tags: [tournament]
+      summary: I have reprinted them
+      description: |
+        Removes exactly the records the page listed, each matched on its
+        kind, competition, address AND stored time, so a printout made again
+        between the page reading the list and the organiser clearing it stays
+        listed. A list that matches nothing writes nothing and keeps the
+        backup fingerprint; a clear that removes a record moves it.
+        Organiser only, in a self-run tournament too.
+      security:
+        - TournamentPassword: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [records]
+              properties:
+                records:
+                  type: array
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/PrintRecord'
+      responses:
+        '200':
+          description: Every print record still stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrintRecords'
+        '400':
+          description: "`print_record_bad_request`: the body names no `records` list, or more than 500."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: "`address_write_failed`: the records could not be saved."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tournament/check-codes:
+    post:
+      tags: [tournament]
+      summary: Start a phone test
+      description: |
+        Makes a phone-test code for the base address the test QR code will
+        carry, which the page then shows as `<address>/check/<code>`. The
+        code is 128 random bits, URL-safe, kept in memory only (a restart
+        forgets it) and passes once, within 10 minutes. It is bound to the
+        address named here and to this computer's current addresses (the set
+        `GET /api/tournament/address-status` names), and the pass it stores
+        carries both, so a pass for one address never tests another. At most
+        32 codes are live; a new one past that drops the oldest. A
+        whole-tournament restore and a new tournament drop every code.
+
+        Writes nothing to disk. Organiser only, in a self-run tournament too.
+      security:
+        - TournamentPassword: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address:
+                  type: string
+                  maxLength: 500
+                  description: >
+                    The base address the test QR code carries (the page's
+                    link base), an http:// or https:// web address with a
+                    host. Surrounding spaces are trimmed.
+      responses:
+        '200':
+          description: The new code.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, expiresAt, expiresInMs]
+                properties:
+                  code:
+                    type: string
+                    description: 22 characters of URL-safe base64 (no padding).
+                  expiresAt:
+                    type: integer
+                    format: int64
+                    description: When the code stops passing, server time in unix milliseconds.
+                  expiresInMs:
+                    type: integer
+                    format: int64
+                    description: >
+                      How long the code passes from now (600000), so the page
+                      can show it as expired without trusting its own clock.
+        '400':
+          description: >
+            `check_code_bad_request`: the body names no address, or one that
+            is not an http:// or https:// web address with a host.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          description: >
+            `address_status_unavailable`: this computer's addresses could not
+            be read; `address_write_failed`: no code could be made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /check/{code}:
+    get:
+      tags: [tournament]
+      summary: The phone test's link
+      description: |
+        The address the phone test's QR code carries. It never shows anything
+        of its own: every open answers `303 See Other` to `../`, the public
+        viewer page on the very address the phone opened (a path a reverse
+        proxy puts in front of the app included), with no body and
+        `Cache-Control: no-store`, so the code leaves the phone's address bar
+        and a reload sends nothing. The live tournament on the phone is the
+        proof the address works.
+
+        The first open of a live code stores the pass in `address-check.json`
+        (the address and the addresses the code was made for, and the time)
+        and announces `address_checked`. A second open, an expired or an
+        unknown code is answered the same way and writes and announces
+        nothing, so a scanner's link preview or a second scan never shows an
+        error. A pass that cannot be saved is logged and leaves the code live
+        for another scan.
+
+        Public: no password, outside `/api`, behind the same per-address rate
+        limit as `/api/`. The answer carries no tournament or competitor
+        data.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '303':
+          description: To the public viewer page.
+          headers:
+            Location:
+              description: Always `../`.
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '429':
+          description: Too many requests from this address.
 
   /api/tournament/announcement:
     get:
@@ -3659,10 +4006,22 @@ paths:
         registered roster, and nothing is drawn or stored by asking. The app's
         "Download blank template" always uses this route, and the printed PDFs
         come from the same workbook.
+
+
+        A drawn competition's workbook has a Tags sheet, which draws a QR code
+        for each numbered competitor when the tournament has a Public URL,
+        unless `qr=off` asks for the tags without codes. When at least one
+        code was drawn, the download is recorded as a `tags-workbook`
+        printout (`PrintRecord`) with the Public URL its codes point at, so
+        `GET /api/tournament/address-status` can list it for reprinting when
+        that address changes. This GET is therefore a write: it updates
+        `qr-address.json` and moves the backup fingerprint. A record that
+        cannot be written is logged and never fails the download.
       security:
         - TournamentPassword: []
       parameters:
         - $ref: '#/components/parameters/CompetitionId'
+        - $ref: '#/components/parameters/PrintQR'
       responses:
         '200':
           description: >-
@@ -3673,6 +4032,12 @@ paths:
               schema:
                 type: string
                 format: binary
+        '400':
+          description: "`qr` is neither `on` nor `off`, or the competition id is malformed."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
         '422':
@@ -3689,6 +4054,80 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/InternalError'
+
+  /api/print/{type}:
+    post:
+      tags: [competitions]
+      summary: Export PDFs for every competition
+      description: >-
+        Prints every competition's workbook (`GET
+        /api/competitions/{id}/export`) to PDF with LibreOffice and answers
+        the PDFs of the requested group as a ZIP archive. `all` answers every
+        group. A competition that cannot be printed (Swiss, a stored bracket
+        that no longer matches its settings, a competition with no draw that
+        cannot be sized) is left out and named in the `X-Skipped-Competitions`
+        header and in a `SKIPPED-COMPETITIONS.txt` entry of the archive.
+
+
+        `qr=off` prints the tags without QR codes. When the Tags PDF was
+        produced (`tags` or `all`), each competition whose tags in it drew at
+        least one code is recorded as a `tags-pdf` printout (`PrintRecord`)
+        with the Public URL its codes point at. Team competitions are not in
+        the Tags PDF, so they are never recorded here. The record updates
+        `qr-address.json` and moves the backup fingerprint; one that cannot
+        be written is logged and never fails the print.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - in: path
+          name: type
+          required: true
+          schema:
+            type: string
+            enum: [registration, names, tags, pools-trees, full-bracket, all]
+          description: The PDF group to print, or `all` for every group.
+        - $ref: '#/components/parameters/PrintQR'
+      responses:
+        '200':
+          description: >-
+            A ZIP archive of the PDFs produced, named
+            `tournament-pdfs-<type>.zip`.
+          headers:
+            X-Skipped-Competitions:
+              description: >-
+                Present when a competition was left out: `<id>: <reason>`
+                entries joined by ` | `.
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: "An unknown `type`, or a `qr` that is neither `on` nor `off`."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          description: >-
+            Nothing to print: every competition was left out (the body lists
+            them under `skipped`), or the requested group has no pages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          description: LibreOffice is not installed, or `soffice` is not on the PATH.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
   /api/competitions/{id}/schedule/estimate:
     get:
@@ -9069,6 +9508,20 @@ components:
         UI without authenticating.
 
   parameters:
+    PrintQR:
+      in: query
+      name: qr
+      required: false
+      schema:
+        type: string
+        enum: ['on', 'off']
+        default: 'on'
+      description: >
+        Whether the tags carry QR codes. `off` prints them without codes (the
+        organiser's "Print QR codes on the tags" left unticked), as if the
+        tournament had no Public URL, and records no printout; nothing else
+        in the output changes. `on`, or no `qr`, draws a code on each
+        numbered competitor's tag when the tournament has a Public URL.
     CompetitionId:
       in: path
       name: id
@@ -10775,6 +11228,119 @@ components:
                 True when the call's time (its `modifiedAt` plus the duration)
                 was already over when it arrived, so nothing is shown.
 
+    AddressStatus:
+      type: object
+      description: >
+        GET /api/tournament/address-status. This shape is fixed; later
+        versions only add properties. Times are unix milliseconds on the
+        server's clock.
+      required: [publicURL, host, hostIsIP, held, addresses, records, pass, confirmation]
+      properties:
+        publicURL:
+          type: string
+          description: The saved Public URL, empty when it is blank.
+        host:
+          type: string
+          description: >
+            The Public URL's host: brackets stripped, the port left out, an
+            IPv6 zone dropped, a hostname in lower case. Empty when the Public
+            URL is blank.
+        hostIsIP:
+          type: boolean
+          description: Whether `host` is an IP address.
+        held:
+          type: boolean
+          description: >
+            Whether one of this computer's addresses (loopback and link-local
+            included) is `host`. Always false for a hostname, which is not
+            judged.
+        addresses:
+          type: array
+          items:
+            type: string
+          description: >
+            This computer's current addresses: interfaces that are up, no
+            loopback or link-local address, IPv4 only (IPv6 only when there is
+            no IPv4), sorted. Empty when the computer has no network address.
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrintRecord'
+          description: Every printout that carries QR codes, sorted by kind, competition and address.
+        pass:
+          description: The last phone test that passed, null when none.
+          oneOf:
+            - $ref: '#/components/schemas/AddressPass'
+            - type: 'null'
+        confirmation:
+          description: The last "This address is right", null when none.
+          oneOf:
+            - $ref: '#/components/schemas/AddressConfirmation'
+            - type: 'null'
+    PrintRecord:
+      type: object
+      description: >
+        One printout that carries QR codes and the address its codes point
+        at. Keyed on (`kind`, `competitionId`, `address`).
+      required: [kind, address, at]
+      properties:
+        kind:
+          type: string
+          enum: [tags-workbook, tags-pdf, tags-cli, posters]
+          description: >
+            `tags-workbook` the competition workbook export, `tags-pdf` the
+            tags of Export PDFs, `tags-cli` the CLI print, `posters` the
+            Posters page.
+        address:
+          type: string
+          description: The base address the printout's QR codes carry.
+        at:
+          type: integer
+          format: int64
+          description: When it was last printed.
+        competitionId:
+          type: string
+          description: The competition a tags printout is for; absent on posters.
+    PrintRecords:
+      type: object
+      required: [records]
+      properties:
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/PrintRecord'
+    AddressPass:
+      type: object
+      description: The last phone test that passed, a fact of this computer kept in no backup.
+      required: [address, addresses, at]
+      properties:
+        address:
+          type: string
+          description: The base address the test QR code carried.
+        addresses:
+          type: array
+          items:
+            type: string
+          description: This computer's current addresses when the test code was made.
+        at:
+          type: integer
+          format: int64
+    AddressConfirmation:
+      type: object
+      description: The last "This address is right", a fact of this computer kept in no backup.
+      required: [publicURL, addresses, at]
+      properties:
+        publicURL:
+          type: string
+          description: The Public URL confirmed.
+        addresses:
+          type: array
+          items:
+            type: string
+          description: This computer's current addresses when it was confirmed.
+        at:
+          type: integer
+          format: int64
     CourtControl:
       type: object
       description: >

@@ -54,9 +54,9 @@ const MaxLenOriginatorID = 128
 // the handler. Mirrors errPasswordRequired in handlers_tournament.go.
 var errResetPasswordRequired = errors.New("password is required")
 
-// isSameOriginReset reports whether the request's Origin header is
+// IsSameOrigin reports whether the request's Origin header is
 // safe to treat as a same-origin / non-browser caller for the reset
-// endpoint. The global CORS policy is `Access-Control-Allow-Origin: *`
+// endpoint and the launcher's folder page (the one owner of the rule). The global CORS policy is `Access-Control-Allow-Origin: *`
 // (the viewer routes intentionally support cross-origin reads), which
 // means a malicious site that an operator visits could otherwise issue
 // a cross-origin POST to /api/tournament/reset on the operator's
@@ -77,7 +77,7 @@ var errResetPasswordRequired = errors.New("password is required")
 //     `http://localhost:8089` and a colleague reaching the same machine
 //     via `http://127.0.0.1:8089` are treated as different origins,
 //     which is also the browser's behavior.
-//   - Behind a TLS-terminating reverse proxy, c.Request.TLS is nil even
+//   - Behind a TLS-terminating reverse proxy, r.TLS is nil even
 //     when the browser sees HTTPS; the scheme check would reject the
 //     legitimate https Origin. Such deployments should run with
 //     --lock-password (which 404s POST /api/tournament/reset; the SPA
@@ -135,8 +135,8 @@ func isLoopbackHost(r *http.Request) bool {
 	return strings.EqualFold(host, "localhost") || isLoopbackIP(host)
 }
 
-func isSameOriginReset(c *gin.Context) bool {
-	origin := strings.TrimSpace(c.GetHeader("Origin"))
+func IsSameOrigin(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin == "" {
 		return true
 	}
@@ -150,21 +150,21 @@ func isSameOriginReset(c *gin.Context) bool {
 	// an https Origin against an http server (or vice-versa) is
 	// cross-origin even when the host matches.
 	//
-	// For direct connections, c.Request.TLS is authoritative. Behind a
-	// TLS-terminating reverse proxy, c.Request.TLS is nil even when
+	// For direct connections, r.TLS is authoritative. Behind a
+	// TLS-terminating reverse proxy, r.TLS is nil even when
 	// the browser sees HTTPS; such deployments should run with
 	// --lock-password (which 404s this endpoint), so conservatively
 	// rejecting the scheme mismatch is still the right call here.
 	expectedScheme := "http"
-	if c.Request.TLS != nil {
+	if r.TLS != nil {
 		expectedScheme = "https"
 	}
 
-	// Compare both scheme and host:port. c.Request.Host already includes
+	// Compare both scheme and host:port. r.Host already includes
 	// the port if the client sent one (e.g. "localhost:8080"). Origin.Host
 	// follows the same convention, so direct comparison works.
 	return strings.EqualFold(u.Scheme, expectedScheme) &&
-		strings.EqualFold(u.Host, c.Request.Host)
+		strings.EqualFold(u.Host, r.Host)
 }
 
 // RegisterResetHandlers wires POST /api/tournament/reset. The route is
@@ -195,10 +195,10 @@ func RegisterResetHandlers(r *gin.RouterGroup, store *state.Store, verifier Pass
 			return
 		}
 
-		// Cross-origin POST defense, see isSameOriginReset. Done before
+		// Cross-origin POST defense, see IsSameOrigin. Done before
 		// body parsing so a malicious site can't even probe how the
 		// endpoint reacts to a payload.
-		if !isSameOriginReset(c) {
+		if !IsSameOrigin(c.Request) {
 			c.JSON(http.StatusForbidden, gin.H{"error": "cross-origin reset not permitted"})
 			return
 		}

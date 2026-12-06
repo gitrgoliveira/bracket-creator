@@ -134,11 +134,92 @@ func respondBodyTooLarge(c *gin.Context, err error) bool {
 // unauthenticated attacker from consuming auth overhead before hitting 413.
 // Use this for every protected admin sub-group so the ordering can't be
 // accidentally reversed when adding new groups.
-func adminGroup(r *gin.Engine, capBytes int64, verifier PasswordVerifier, store *state.Store) *gin.RouterGroup {
+//
+// In launch mode (launch true) the tournament of an empty folder is created
+// from this computer only: launchBootstrapGuard sits between the cap and the
+// sign-in.
+func adminGroup(r *gin.Engine, capBytes int64, verifier PasswordVerifier, store *state.Store, launch bool) *gin.RouterGroup {
 	g := r.Group("/api")
 	g.Use(MaxBodyBytes(capBytes))
+	if launch {
+		g.Use(launchBootstrapGuard(verifier, store))
+	}
 	g.Use(AuthMiddleware(verifier, store))
 	return g
+}
+
+// launchCreateLocalOnlyCode and launchCreateLocalOnlySentence are the refusal
+// of a request to create the tournament of an empty folder, in launch mode,
+// that does not come from the computer running the app. The SPA shows the
+// sentence when it sees the code.
+const (
+	launchCreateLocalOnlyCode     = "create_local_only"
+	launchCreateLocalOnlySentence = "Create the tournament on the computer running Bracket Creator. Other devices join it once it is created."
+)
+
+// FromThisComputer reports whether r comes from the computer running the
+// server, judged as the password reset judges it: a loopback TCP peer
+// (isLoopbackPeer, never a forwarded header) that addressed the server by a
+// loopback name (isLoopbackHost, so a DNS-rebound page is refused). Both
+// servers of a launch ask it: the router (auth-config, the bootstrap guard)
+// and the launcher (its folder routes).
+func FromThisComputer(r *http.Request) bool {
+	return isLoopbackPeer(r) && isLoopbackHost(r)
+}
+
+// launchBootstrapGuard keeps the tournament of an empty folder for the
+// computer running a launch. A launch listens on the hall network before the
+// organiser has created the tournament, and AuthMiddleware lets the first
+// POST or PUT /api/tournament through with no password (that request sets
+// it), so without this a device in the hall could set the admin password
+// first. The request must come from this computer (FromThisComputer) AND
+// from the app's own page (IsSameOrigin): CORS answers every origin, so
+// any web page open in the organiser's browser could otherwise post to
+// localhost and claim the folder. Every other request, and the same request
+// once the tournament exists, passes untouched to AuthMiddleware.
+func launchBootstrapGuard(verifier PasswordVerifier, store *state.Store) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !isBootstrapWrite(c) {
+			c.Next()
+			return
+		}
+		t, err := store.LoadTournament()
+		if err != nil {
+			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "failed to load tournament config"})
+			return
+		}
+		if !tournamentUnclaimed(verifier, t) {
+			c.Next()
+			return
+		}
+		if !FromThisComputer(c.Request) || !IsSameOrigin(c.Request) {
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"error":   launchCreateLocalOnlySentence,
+				"code":    launchCreateLocalOnlyCode,
+				"message": launchCreateLocalOnlySentence,
+			})
+			return
+		}
+		c.Next()
+	}
+}
+
+// isBootstrapWrite reports whether c is the request that creates the
+// tournament: POST or PUT /api/tournament.
+func isBootstrapWrite(c *gin.Context) bool {
+	return (c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPost) && c.FullPath() == "/api/tournament"
+}
+
+// tournamentUnclaimed reports whether no tournament has been created yet, so
+// the only request AuthMiddleware lets through is the one creating it. In
+// locked mode the stored Password is always empty (auth is bcrypt from env)
+// so the name+password sentinel must be suppressed, otherwise a
+// legitimately-named "New Tournament" record written during locked bootstrap
+// would permanently appear uninitialized (Password == "" matches).
+// EnforceEmptyStoredGuard() is true only in file mode, so the compound check
+// is safe in all cases: in locked mode only t == nil is unclaimed.
+func tournamentUnclaimed(verifier PasswordVerifier, t *state.Tournament) bool {
+	return t == nil || (verifier.EnforceEmptyStoredGuard() && t.Name == "New Tournament" && t.Password == "")
 }
 
 // requireValidCompID extracts the `:id` URL parameter and validates it
@@ -331,6 +412,7 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodGet + " /api/courts/:court/control",     // bc-sseq FR9: who runs each shiaijo is the court consoles', organiser only
 		http.MethodPut + " /api/courts/:court/control",     // bc-sseq FR9: claiming or taking a shiaijo, organiser only
 		http.MethodDelete + " /api/courts/:court/control",  // bc-sseq FR9: releasing it, organiser only
+		http.MethodGet + " /api/network/addresses",         // the court address dialog: the server's own addresses on the hall network, organiser only
 		http.MethodPost + " /api/print/:type":              // mp-w87e: PDF export, admin/CPU-heavy, not operational play
 		return true
 	default:
@@ -402,15 +484,9 @@ func AuthMiddleware(verifier PasswordVerifier, store *state.Store) gin.HandlerFu
 		}
 
 		// If no tournament config exists yet (or it's the default blank one in file mode),
-		// only allow creating one. In locked mode the stored Password is always empty
-		// (auth is bcrypt from env) so the name+password sentinel must be suppressed,
-		// otherwise a legitimately-named "New Tournament" record written during locked
-		// bootstrap would permanently appear uninitialized (Password == "" matches).
-		// EnforceEmptyStoredGuard() is true only in file mode, so the compound check
-		// is safe in all cases: in locked mode only t == nil triggers bootstrap.
-		if t == nil || (verifier.EnforceEmptyStoredGuard() && t.Name == "New Tournament" && t.Password == "") {
-			isBootstrapWrite := (c.Request.Method == http.MethodPut || c.Request.Method == http.MethodPost) && c.FullPath() == "/api/tournament"
-			if !isBootstrapWrite {
+		// only allow creating one (tournamentUnclaimed).
+		if tournamentUnclaimed(verifier, t) {
+			if !isBootstrapWrite(c) {
 				c.JSON(http.StatusForbidden, gin.H{"error": "tournament not configured yet"})
 				c.Abort()
 				return

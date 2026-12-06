@@ -12,6 +12,16 @@ import { courtReplacedAlertText } from '../write_result.jsx';
 import { queueAlertMessage, queueAlertToastType } from '../app.jsx';
 import { createAppliedResults, APPLIED_RESULTS_KEY, APPLIED_RESULTS_MAX } from '../api_client_store.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _lsStore;

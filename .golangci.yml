@@ -44,14 +44,52 @@ linters:
           - gosec
           - errcheck
       # G204 flags a subprocess launched with any non-constant argument.
-      # soffice.go holds the tree's one subprocess: LibreOffice at the path
-      # LocateSoffice resolves, converting a workbook this process wrote to
-      # its own temp folder. No rewrite of that call satisfies the rule. The
-      # Makefile's gosec targets exclude it for this file alone too.
+      # soffice.go runs LibreOffice at the path LocateSoffice resolves,
+      # converting a workbook this process wrote to its own temp folder. No
+      # rewrite of that call satisfies the rule. The Makefile's gosec targets
+      # exclude it for this file alone too.
       - path: internal/pdf/soffice\.go
         linters:
           - gosec
         text: G204
+      # internal/launcher/desktop/commands.go starts the system's own open
+      # command (open, xdg-open, rundll32, explorer) that the launcher package
+      # chose, on an http(s) address it parsed or a folder it checked exists.
+      # The program name and its argument vary by system, so no constant call
+      # exists. The Makefile's gosec targets exclude it for this file alone
+      # too.
+      - path: internal/launcher/desktop/commands\.go
+        linters:
+          - gosec
+        text: G204
+      # cmd/console_windows.go starts the program's own file again
+      # (os.Executable), with the arguments it was given and no console, when
+      # a double-click on Windows before 24H2 left it alone in a command
+      # window. The arguments are the program's own, so no constant call
+      # exists (G204, and G702 for the same call seen as taint from os.Args).
+      # G103 is the one unsafe pointer GetConsoleProcessList's buffer needs.
+      # The Makefile's gosec targets exclude them for this file alone too.
+      - path: cmd/console_windows\.go
+        linters:
+          - gosec
+        text: "G103|G204|G702"
+      # internal/launcher/suggest.go looks at the Documents folder that the
+      # desktop's own user-dirs.dirs names (xdgDocuments): an absolute path
+      # read from the organiser's configuration, only stat-ed, never written.
+      # The path comes from a file by design, so no rewrite avoids the taint.
+      # The Makefile's gosec targets exclude it for this file alone too.
+      - path: internal/launcher/suggest\.go
+        linters:
+          - gosec
+        text: G703
+      # cmd/folder_lock.go makes the data folder the person running the server
+      # chose (-f, TOURNAMENT_DATA_DIR, or the folder they picked in launch
+      # mode) before it takes the lock, as state.NewStore makes it, with their
+      # own rights. Making the folder is the point, not a traversal.
+      - path: cmd/folder_lock\.go
+        linters:
+          - gosec
+        text: G703
 
 formatters:
   enable:

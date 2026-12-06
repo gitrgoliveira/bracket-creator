@@ -1,0 +1,37 @@
+#cloud-config
+# bracket-creator test machine: a desktop that signs bctest in by itself, SSH with the test key, sudo with no password.
+hostname: bc-@DISTRO@
+users:
+  - name: bctest
+    groups: [wheel, sudo, adm]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - @PUBKEY@
+ssh_pwauth: false
+package_update: true
+write_files:
+  - path: /etc/dconf/db/local.d/00-bctest
+    content: |
+      [org/gnome/desktop/screensaver]
+      lock-enabled=false
+      [org/gnome/desktop/session]
+      idle-delay=uint32 0
+      [org/gnome/desktop/lockdown]
+      disable-lock-screen=true
+  - path: /etc/dconf/profile/user
+    content: |
+      user-db:user
+      system-db:local
+runcmd:
+  - [bash, -c, "@INSTALL@ || touch /var/lib/bc-setup-failed"]
+  - [bash, -c, "f=$(ls /etc/gdm3/custom.conf /etc/gdm/custom.conf 2>/dev/null | head -1); printf '[daemon]\nAutomaticLoginEnable=True\nAutomaticLogin=bctest\n' > $f"]
+  - [bash, -c, "mkdir -p /home/bctest/.config && touch /home/bctest/.config/gnome-initial-setup-done && chown -R bctest: /home/bctest/.config"]
+  - [dconf, update]
+  - [bash, -c, "if command -v apt-get >/dev/null; then systemctl disable unattended-upgrades.service apt-daily.timer apt-daily-upgrade.timer; DEBIAN_FRONTEND=noninteractive apt-get purge -y update-notifier; fi"]
+  - [systemctl, set-default, graphical.target]
+  - [bash, -c, "test -e /var/lib/bc-setup-failed || touch /var/lib/bc-setup-done"]
+power_state:
+  mode: reboot
+  condition: true

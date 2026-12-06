@@ -49,7 +49,7 @@ endif
 SHA256_CHECK := $(if $(shell command -v sha256sum 2>/dev/null),sha256sum,shasum -a 256) -c --quiet -
 
 # Define phony targets
-.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile esbuild-jsx goreleaser/test release version
+.PHONY: default help clean local/deps hooks/install go/fmt go/generate go/test go/build go/lint go/sec go/sec-tests go/vuln go/security js/deps js/lint js/sec js/outdated js/security js/check-imports js/validate examples docker/build docker/run pre-commit docs/deps docs/serve docs/open docs/build docs/prose docs/clean docs/screenshots docs/videos docs/media docs/media-copies docs/samples e2e e2e/deps run run-mobile esbuild-jsx goreleaser/test package/macos windows/resources windows/resources-check release version
 
 default: help ## Show help information (default)
 
@@ -112,14 +112,32 @@ go/generate: ## Generate embedded build metadata and glossary data
 go/lint: go/fmt go/generate ## Run linters
 	@echo "Running linters..."
 	golangci-lint run ./cmd/... ./internal/... ./tests/... .
+	@# The embedded app and tray icons are generated from the logo; fail when
+	@# the committed ones have drifted from it or from the generator.
+	go run scripts/icons/gen.go -check
+	@# The Windows resource files embed that icon and the manifest; the same
+	@# check for them.
+	$(MAKE) windows/resources-check
 
 # G204 (a subprocess launched with a non-constant argument) is excluded for
-# internal/pdf/soffice.go alone: it is the tree's one subprocess, LibreOffice
-# at the path LocateSoffice resolves ($LIBREOFFICE_PATH, PATH, or a fixed
-# install location) converting a workbook this process wrote to its own temp
-# folder. gosec flags every non-constant argument, so no rewrite of that call
-# satisfies it. .golangci.yml carries the same exclusion, path-scoped alike.
-GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204
+# three files alone, the tree's three subprocess launches. internal/pdf/soffice.go
+# runs LibreOffice at the path LocateSoffice resolves ($LIBREOFFICE_PATH,
+# PATH, or a fixed install location) converting a workbook this process wrote
+# to its own temp folder. internal/launcher/desktop/commands.go runs the
+# system's own open command (open, xdg-open, rundll32, explorer) that
+# internal/launcher chose, on an address it parsed or a folder it checked.
+# cmd/console_windows.go starts the program's own file again, with its own
+# arguments and no console, after a Windows double-click (G702 too, the same
+# call seen as taint from os.Args, and G103 for the one unsafe pointer that
+# GetConsoleProcessList's buffer needs).
+# gosec flags every non-constant argument, so no rewrite of any of them
+# satisfies it. G703 (path traversal by taint) is excluded for two files
+# alone: xdgDocuments (internal/launcher/suggest.go) stats the
+# absolute Documents folder the desktop's own user-dirs.dirs names, and
+# lockFolder (cmd/folder_lock.go) makes the data folder the person running the
+# server chose. Both are their whole job.
+# .golangci.yml carries the same exclusions, path-scoped alike.
+GOSEC_EXCLUDE_RULES := internal/pdf/soffice\.go:G204;internal/launcher/desktop/commands\.go:G204;cmd/console_windows\.go:G103,G204,G702;internal/launcher/suggest\.go:G703;cmd/folder_lock\.go:G703
 
 go/sec: go/generate ## Run security scans (gosec)
 	@echo "Running security scans..."
@@ -222,6 +240,8 @@ js/check-imports: web-mobile/node_modules/.package-lock.json ## Check named impo
 	@node web-mobile/check-write-result.mjs
 	@echo "Checking the competitor-number match rule is asked, not re-derived..."
 	@node web-mobile/check-competitor-search.mjs
+	@echo "Checking every request header is built by its one owner..."
+	@node web-mobile/check-request-headers.mjs
 	@echo "Checking no lint-disable comments exist in tracked Go or JS sources..."
 	@node web-mobile/check-no-disable-comments.mjs
 
@@ -536,6 +556,38 @@ mobile-app-example: go/build $(SCRIPTS_STAMP) ## Setup and run a full tournament
 goreleaser/test: ## Test the goreleaser configuration locally
 	@echo "Testing goreleaser configuration..."
 	goreleaser --snapshot --skip=publish --clean
+
+# The macOS app is built on a Mac, not by goreleaser: its menu-bar icon needs
+# cgo, which goreleaser cannot cross-compile. VERSION, GIT_COMMIT and
+# BUILD_DATE reach the script only when set on the command line or in the
+# environment (as on a release), so a plain run stamps the version the way
+# go generate does for goreleaser. OUT_DIR moves the output from bin/macos.
+package/macos: ## Build Bracket Creator.app and its DMG into bin/macos (macOS only, needs the Xcode command line tools)
+	./packaging/macos/build-dmg.sh
+
+# The Windows resource files beside main.go carry the program's manifest
+# (winres/app.manifest: no command window on a double-click on Windows 11 24H2
+# and later, cmd/console.go) and its icon. They are committed, so every build,
+# goreleaser's included, picks them up with no step of its own; rerun this
+# after changing the manifest or the logo; go/lint fails (windows/resources-check)
+# when they have not been. The tool is run, never linked.
+RSRC := github.com/akavel/rsrc@v0.10.2
+RSRC_ARCHES := amd64 arm64
+
+windows/resources: ## Rewrite rsrc_windows_amd64.syso and rsrc_windows_arm64.syso from winres/app.manifest and the app icon
+	for arch in $(RSRC_ARCHES); do \
+		go run $(RSRC) -arch $$arch -manifest winres/app.manifest -ico logo/icons/app.ico -o rsrc_windows_$$arch.syso || exit 1; \
+	done
+
+# The committed files are rebuilt into bin/ and compared byte for byte.
+windows/resources-check: ## Fail when the committed rsrc_windows_*.syso differ from what winres/app.manifest and the app icon make
+	@mkdir -p bin/rsrc-check
+	@status=0; \
+	for arch in $(RSRC_ARCHES); do \
+		go run $(RSRC) -arch $$arch -manifest winres/app.manifest -ico logo/icons/app.ico -o bin/rsrc-check/rsrc_windows_$$arch.syso || { status=1; break; }; \
+		cmp -s bin/rsrc-check/rsrc_windows_$$arch.syso rsrc_windows_$$arch.syso || { echo "rsrc_windows_$$arch.syso is out of date: run 'make windows/resources' and commit it"; status=1; }; \
+	done; \
+	exit $$status
 
 release: ## Build for release (using goreleaser)
 	@if [ -z "$(VERSION)" ]; then \

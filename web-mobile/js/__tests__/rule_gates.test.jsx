@@ -1,15 +1,15 @@
-// The two rule gates (web-mobile/check-competitor-search.mjs and
-// check-write-result.mjs) fail the build when a call site re-derives a rule
-// its owner module states. Until this file they had no test of their own,
-// and that is how the accessor form of the competitor-number test --
-// `numberOf(p).startsWith(q)`, the very shape the rule forbids, read through
-// the accessor the identity leaf provides -- walked past a regex that policed
-// the raw `.number` field alone.
+// The rule gates (web-mobile/check-competitor-search.mjs,
+// check-write-result.mjs and check-request-headers.mjs) fail the build when a
+// call site re-derives a rule its owner module states. Until this file the
+// first two had no test of their own, and that is how the accessor form of
+// the competitor-number test -- `numberOf(p).startsWith(q)`, the very shape
+// the rule forbids, read through the accessor the identity leaf provides --
+// walked past a regex that policed the raw `.number` field alone.
 //
 // Each gate exports its FORBIDDEN rules and runs only as the entry script, so
 // importing one here executes nothing. The scanning mechanics live in
-// check-helpers.mjs, shared by both, and are pinned here too: a gate that
-// reports the wrong line sends the reader to prose, and a comment stripper
+// check-helpers.mjs, shared by all of them, and are pinned here too: a gate
+// that reports the wrong line sends the reader to prose, and a comment stripper
 // that hides code hides violations.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -17,6 +17,10 @@ import { resolve } from 'node:path';
 import { stripComments, scanSource, scanWholeFile } from '../../check-helpers.mjs';
 import { FORBIDDEN as NUMBER_RULES } from '../../check-competitor-search.mjs';
 import { FORBIDDEN as WRITE_RULES, PARSER_FILES } from '../../check-write-result.mjs';
+import {
+  FORBIDDEN as HEADER_RULES, OWNER as HEADER_OWNER, ALLOWED as HEADER_ALLOWED,
+  findViolations as findHeaderViolations,
+} from '../../check-request-headers.mjs';
 import { GO_RULES, JS_RULES, rulesFor, isSkipped, scanText } from '../../check-no-disable-comments.mjs';
 
 // The three default-win rules (WRITE_RULES[2], [3] and [4]) are the ones
@@ -102,6 +106,33 @@ describe('the competitor-number rule catches every spelling of the test', () => 
     // The permalink compares a machine-generated number whole; that is the
     // identity read the accessor exists for.
     expect(trips('numberOf(p) === q')).toBe(false);
+  });
+});
+
+describe('the request-header rule (bc-dclk FR15): one owner names the tournament on every request', () => {
+  const trips = (line) => scanSource(line + '\n', HEADER_RULES).length === 1;
+
+  it('a hand-built password, tournament id or confirmation header trips, in any quote or case', () => {
+    expect(trips("const headers = { 'X-Tournament-Password': password };")).toBe(true);
+    expect(trips('headers["X-Tournament-Id"] = id;')).toBe(true);
+    expect(trips("headers['X-Confirm-Password'] = typed;")).toBe(true);
+    expect(trips('fetch(url, { headers: { [`x-tournament-password`]: pw } })')).toBe(true);
+  });
+
+  it('asking the owner does not trip, and neither does prose in a comment', () => {
+    expect(trips('const headers = requestHeaders({ password, json: true });')).toBe(false);
+    expect(trips('// sends X-Tournament-Password through requestHeaders')).toBe(false);
+    // The reveal keys are a read's own credential, not one of the three.
+    expect(trips("headers['X-Reveal-Key'] = keys;")).toBe(false);
+  });
+
+  it('the owner and the launcher page are the only files left out', () => {
+    expect(HEADER_OWNER).toBe('api_client_requests.jsx');
+    expect([...HEADER_ALLOWED]).toEqual(['launch_api.jsx']);
+  });
+
+  it('the tree passes it as it stands', () => {
+    expect(findHeaderViolations()).toEqual([]);
   });
 });
 

@@ -12,6 +12,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeLineupServer, untagged } from './helpers/lineup_server.js';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let API;
 let _origFetch;
 let _origEventSource;
@@ -54,7 +65,7 @@ async function tick(ms = 0) {
   await flushMicrotasks();
 }
 
-const storedEntries = () => JSON.parse(localStorage.getItem('bc_write_queue_v2') || '[]');
+const storedEntries = () => JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`) || '[]');
 const queuedPayloads = () => storedEntries().map(([, d]) => untagged(d.payload));
 
 // The contract server behind the fetch the API sees; the background clock poll
@@ -133,7 +144,7 @@ describe('a save made offline replays naming only what it changed', () => {
     expect(s.own.m1.positions).toEqual({ senpo: 'Kato', jiho: 'Tanaka', taisho: 'Mori' });
     expect(s.own.m1.memberIds).toEqual({ senpo: 'mem-k', jiho: 'mem-t', taisho: 'mem-m' });
     expect(API.queuedLineupSave('c1', 't1', { matchId: 'm1' })).toBe(false);
-    expect(localStorage.getItem('bc_write_queue_v2')).toBe('[]');
+    expect(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`)).toBe('[]');
   });
 
   it('keeps the names the lineup in force carried when the match has no lineup of its own', async () => {
@@ -235,7 +246,7 @@ describe('a save a previous build queued', () => {
   ];
 
   async function reload() {
-    localStorage.setItem('bc_write_queue_v2', JSON.stringify([oldEntry]));
+    localStorage.setItem(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify([oldEntry]));
     vi.resetModules();
     API = (await import('../api_client.jsx')).API;
   }
@@ -278,7 +289,7 @@ describe('a save a previous build queued', () => {
         url: '/api/competitions/c1/matches/m1/court', payload: { court: 'B' },
       },
     ];
-    localStorage.setItem('bc_write_queue_v2', JSON.stringify([court, oldEntry]));
+    localStorage.setItem(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify([court, oldEntry]));
     const sent = [];
     global.fetch = vi.fn((url, opts) => {
       if (String(url).includes('/api/time')) return Promise.reject(new TypeError('clock'));

@@ -3,7 +3,7 @@
 Regenerates every screenshot and video the documentation embeds, by driving the
 real application in a browser.
 
-    make docs/screenshots                        # the 59 application screenshots
+    make docs/screenshots                        # every application screenshot
     make docs/videos                             # the 4 application videos
     make docs/media                              # both
 
@@ -131,10 +131,11 @@ would pull it into `audit-ci`'s scope.
 ## Layout
 
     run.mjs          the runner: boots a server, seeds, drives, captures
-    lib/server.mjs   starts `mobile-app` or `serve` on a free port + temp data dir
+    lib/server.mjs   starts `mobile-app`, `serve` or launch mode on a free port +
+                     temp data dir
     lib/api.mjs      the scaffolding calls (tournament, competition, roster, draw,
                      and a lineup written by member id)
-    lib/net.mjs      picks a free port for the server
+    lib/net.mjs      picks a free port for the server, and names the hall device
     lib/ui.mjs       operator auth for a context, the context's locale and time
                      zone, and the frame helpers (see its closing note on editors)
     lib/editor.mjs   the score editor's selector, its Start match and two-tap
@@ -194,6 +195,39 @@ Three things about the stage are not obvious from the code:
   event dispatched on it (`pressInScaledFrame`, `lib/ui.mjs`). Drive a scaled
   frame the same way.
 
+## Launch mode
+
+The `launch` group (`recipes/launch.mjs`) captures what the bare
+`bracket-creator` shows: the folder page, the page a device in the hall sees
+before a tournament is open, and the Court address window. Its server is the
+program with no command (`lib/server.mjs`, kind `launch`), run so that it
+touches nothing of the person running the harness:
+
+- **Headless.** `SSH_CONNECTION` is set, so the launch opens no browser, shows
+  no tray icon and offers no folder window.
+- **Its own home.** `HOME` is the throwaway data dir, so the remembered
+  folders (`launcher.json`), the launch log and the suggested new folder all
+  land there. The seed writes `launcher.json` itself, with three recent
+  tournaments.
+- **Another Bracket Creator wins.** A launch that finds one already answering
+  on a port from 8080 to 8099 goes there and exits, so stop a development
+  server on those ports before a run. The failure says so.
+- **The hall network.** Launch mode always listens on every network, unlike
+  the `mobile-app` captures, so a Mac with its firewall on may ask once per
+  build whether `bracket-creator` may accept incoming connections. Deny is
+  fine: the captures connect over loopback.
+
+A device in the hall is a page opened by the name `hall.test`, which the
+capture browser maps to this computer (`--host-resolver-rules` in `run.mjs`,
+`HALL_HOST` in `lib/net.mjs`). It still connects over loopback, but its Host
+is not a loopback name, so the server answers it as it answers another device.
+
+Two answers are replaced before the page sees them, because they name the
+capturing computer: the folder page's home folder and today's date (shown as
+`/Users/organiser` and 20 Jun 2026), and the Court address window's network
+addresses (shown as the docs' example, `192.168.1.10`). The recipe file says
+which fields, and asserts the real home folder never reaches the picture.
+
 ## The rule that shapes the seeding
 
 Competitor numbers resolve by member id and points come from ippon arrays. A
@@ -221,10 +255,10 @@ group runs against is declared once, on the group.
 
 Derive the viewport from the committed file: `file docs/screenshots/<name>.png`.
 Most captures are at a device scale factor of 1, so the committed dimensions are
-the viewport. Six are at 2, where a committed 2560x1800 means a 1280x900
-viewport: `mobile-dashboard`, `mobile-participants`, `mobile-draw-preview`,
-`mobile-pool-standings`, `selfrun-register` and `selfrun-viewer-home`. Those six
-declare `dpr: 2`; a recipe that says nothing is at 1. `hero` and `hero-mobile`
+the viewport. Some are at 2, where a committed 2560x1800 means a 1280x900
+viewport (`mobile-dashboard`, for one, and the launch captures); each of them
+declares `dpr: 2` in its recipe, and a recipe that says nothing is at 1.
+`grep -n "dpr: 2" recipes/` lists them. `hero` and `hero-mobile`
 are at 2 too, but crop to an element, so their size is the element's (refer to
 [The hero stage](#the-hero-stage)). A phone capture that must lay out as on a
 touch screen (the calendar's phone layout, with no Move buttons) declares

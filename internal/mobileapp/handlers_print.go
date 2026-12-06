@@ -28,6 +28,19 @@ var printTypeList = func() string {
 	return strings.Join(names, ", ")
 }()
 
+// libreOfficeMissingMessage is the 503 body's error when no LibreOffice can be
+// found. pdf.LocateSoffice runs on every request and probes the standard
+// install places on Windows, macOS and Linux, so a standard install is enough:
+// the organiser installs it and presses Download again, with no restart and no
+// PATH change. The page shows its own notice for the 503; this sentence is for
+// whoever reads the answer itself.
+const libreOfficeMissingMessage = "PDF export needs LibreOffice, a free program " +
+	"(https://www.libreoffice.org/download/download-libreoffice/). " +
+	"Its standard install is enough: install it, then press Download again, " +
+	"with no restart and no PATH change. Everything else in the app works without it. " +
+	"For LibreOffice installed somewhere else, set $LIBREOFFICE_PATH to its soffice program; " +
+	"under Docker, use the bracket-creator-mobile-pdf image."
+
 // RegisterPrintHandlers wires the admin-gated PDF export endpoint under r.
 // Route: POST /api/print/:type
 //
@@ -64,11 +77,7 @@ func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
 		gen, err := pdf.NewGenerator()
 		if err != nil {
 			if errors.Is(err, pdf.ErrSofficeNotFound) {
-				c.JSON(http.StatusServiceUnavailable, gin.H{
-					"error": "PDF generation requires LibreOffice. " +
-						"Pull the bracket-creator-mobile-pdf image, or install LibreOffice locally and " +
-						"ensure 'soffice' is on PATH (or set $LIBREOFFICE_PATH).",
-				})
+				c.JSON(http.StatusServiceUnavailable, gin.H{"error": libreOfficeMissingMessage})
 				return
 			}
 			internalError(c, err, "initialise PDF generator")

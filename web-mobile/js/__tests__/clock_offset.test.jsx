@@ -67,6 +67,17 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { writeDidNotLand, writeWasSuperseded, writeWasRefusedForClock } from '../write_result.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 // Skew large enough that it can never be confused with fake-timer drift.
 const SKEW_MS = 100000;
 
@@ -590,7 +601,7 @@ describe('clock_skew recovery: a live completed write', () => {
         // It landed, so nothing is reported and nothing is left queued.
         expect(await res.settled).toEqual({});
         expect(failures).toEqual([]);
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
         unsub();
     });
 
@@ -655,7 +666,7 @@ describe('clock_skew recovery: a live completed write', () => {
         expect(server.payloads.length).toBe(2);
         expect(failures).toEqual([]);
         expect(API.heldWrites()).toEqual([expect.objectContaining({ matchID: 'm1', keepsFailing: true })]);
-        expect(JSON.parse(_lsStore.bc_write_queue_v2)).toHaveLength(1);
+        expect(JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`])).toHaveLength(1);
         const told = alerts.filter((a) => a.kind === 'server_error');
         expect(told).toEqual([expect.objectContaining({ matchID: 'm1', terminalCount: 1, detail: expect.stringMatching(/clock/i) })]);
 
@@ -669,7 +680,7 @@ describe('clock_skew recovery: a live completed write', () => {
         await tick(1100);
         expect(server.payloads.length).toBe(4);
         expect(API.heldWrites()).toEqual([]);
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
         expect(failures).toEqual([]);
         unsubFail();
         unsubAlert();
@@ -741,7 +752,7 @@ describe('clock_skew recovery: a queued write on the flush path', () => {
         expect(server.payloads[1].modifiedAt).toBe(enqueuedAt + SKEW_MS + 20000);
         expect(server.payloads[1].modifiedAt).toBeLessThan(Date.now() + SKEW_MS + 20000);
         // Landed, so the queue is empty again.
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
     });
 
     it('refused twice: held, told once, and discardable', async () => {
@@ -774,7 +785,7 @@ describe('clock_skew recovery: a queued write on the flush path', () => {
         // Discardable like any write the server keeps refusing.
         expect(API.discardHeldWrite(held[0].key)).toBeTruthy();
         expect(await r.settled).toEqual({ discarded: true });
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
         unsubFail();
         unsubAlert();
     });
@@ -917,7 +928,7 @@ describe('clock_skew recovery: a queued running write on the flush path', () => 
         // The whole point: the command survived the refusal.
         expect(server.payloads[1].kachinukiBoutFinal).toBe(true);
         // Landed on the retry, so the entry leaves the queue.
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
     });
 
     it('refused twice: held like a result, told once, with no banner', async () => {
@@ -945,7 +956,7 @@ describe('clock_skew recovery: a queued running write on the flush path', () => 
         expect(failures).toEqual([]);
         expect(alerts).toEqual([expect.objectContaining({ kind: 'server_error', matchID: 'mk', terminalCount: 0 })]);
         expect(API.heldWrites()).toEqual([expect.objectContaining({ matchID: 'mk', keepsFailing: true })]);
-        expect(JSON.parse(_lsStore.bc_write_queue_v2)).toHaveLength(1);
+        expect(JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`])).toHaveLength(1);
         unsubFail();
         unsubAlert();
     });
@@ -968,7 +979,7 @@ describe('clock_skew recovery: a queued running write on the flush path', () => 
         await tick(50);
 
         expect(server.payloads.length).toBe(1);
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
         // The 'online' event relearns on its own (change E), so exactly one extra
         // call is expected and nothing more: the delivered body added none. Read
         // past the relearn throttle window, so a wrongly-fired relearn cannot be
@@ -1005,7 +1016,7 @@ describe('clock_skew recovery: a queued running write on the flush path', () => 
 
         expect(server.payloads.length).toBe(1);
         expect(server.payloads[0].modifiedAt).toBe(enqueuedAt + SKEW_MS);
-        expect(_lsStore.bc_write_queue_v2).toBe('[]');
+        expect(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]).toBe('[]');
         expect(failures).toEqual([]);
         expect(alerts).toEqual([]);
         // The 'online' event relearns on its own (change E), so one extra call is
@@ -1041,7 +1052,7 @@ describe('clock_skew recovery: the retried-once mark is persisted', () => {
         await tick(50);
 
         expect(server.payloads.length).toBe(1);
-        const persisted = JSON.parse(_lsStore.bc_write_queue_v2);
+        const persisted = JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]);
         expect(persisted).toHaveLength(1);
         expect(persisted[0][1].skewRetried).toBe(true);
 
@@ -1063,7 +1074,7 @@ describe('clock_skew recovery: the retried-once mark is persisted', () => {
         // re-stamped, on the backoff), never dropped.
         expect(server2.payloads.length).toBe(1);
         expect(failures).toEqual([]);
-        const kept = JSON.parse(_lsStore.bc_write_queue_v2);
+        const kept = JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`]);
         expect(kept).toHaveLength(1);
         expect(kept[0][1].clockRefused).toBe(true);
         expect(mod2.API.heldWrites()).toEqual([expect.objectContaining({ matchID: 'mq', keepsFailing: true })]);

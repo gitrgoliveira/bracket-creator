@@ -10,6 +10,17 @@ import {
     createBaseLease, detectWebLocks, baseLeaseKey, BASE_LEASE_PREFIX, BASE_LEASE_WAKE_KEY, BASE_LEASE_LIVE_MS, BASE_LEASE_BEAT_MS,
 } from '../base_sender_lease.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const CLIENT = new URL('../api_client.jsx', import.meta.url).pathname;
 const FLUSH = new URL('../api_client_flush.jsx', import.meta.url).pathname;
 const STORE = new URL('../api_client_store.jsx', import.meta.url).pathname;
@@ -413,7 +424,7 @@ describe.each([['the timed note', false], ['Web Locks', true]])('two tabs of one
         expect(sent[0].tab).toBe('a');
         expect(A.unsentWrites().total).toBe(0);
         expect(B.unsentWrites().total).toBe(0);
-        expect(JSON.parse(store.bc_write_queue_v2 || '[]')).toEqual([]);
+        expect(JSON.parse(store[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]')).toEqual([]);
     });
 
     it('a court call and its withdrawal are each sent once with two tabs open', async () => {

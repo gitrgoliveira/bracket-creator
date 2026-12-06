@@ -19,6 +19,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -59,10 +60,39 @@ func NewConverter() (*Converter, error) {
 // SofficePath returns the resolved soffice binary path.
 func (c *Converter) SofficePath() string { return c.sofficePath }
 
+// windowsSofficeTail is where LibreOffice's Windows installer puts soffice.exe
+// below a Program Files folder.
+const windowsSofficeTail = `\LibreOffice\program\soffice.exe`
+
 // sofficeCandidates returns the ordered list of locations to probe for the
-// soffice binary, after $LIBREOFFICE_PATH and a plain $PATH lookup.
-func sofficeCandidates() []string {
-	switch runtime.GOOS {
+// soffice binary, after $LIBREOFFICE_PATH and a plain $PATH lookup. It takes
+// the OS and the environment as inputs so every platform's list can be tested
+// on any machine; LocateSoffice passes runtime.GOOS and os.Getenv.
+//
+// The Windows installer does not put soffice on PATH, so its standard install
+// folders are probed: %ProgramFiles% first (it names the right drive when
+// Windows is not on C:), then the fixed 64-bit and 32-bit folders. Those paths
+// are joined with backslashes by hand, not filepath.Join, so the list is the
+// same whichever OS computes it.
+func sofficeCandidates(goos string, getenv func(string) string) []string {
+	switch goos {
+	case "windows":
+		var out []string
+		seen := make(map[string]bool)
+		for _, dir := range []string{getenv("ProgramFiles"), `C:\Program Files`, `C:\Program Files (x86)`} {
+			dir = strings.TrimRight(dir, `\/`)
+			if dir == "" {
+				continue
+			}
+			cand := dir + windowsSofficeTail
+			// Windows paths are case-insensitive, and %ProgramFiles% is usually
+			// C:\Program Files itself: each folder is probed once.
+			if key := strings.ToLower(cand); !seen[key] {
+				seen[key] = true
+				out = append(out, cand)
+			}
+		}
+		return out
 	case "darwin":
 		return []string{
 			"/Applications/LibreOffice.app/Contents/MacOS/soffice",
@@ -82,7 +112,8 @@ func sofficeCandidates() []string {
 // LocateSoffice resolves the LibreOffice binary using, in order:
 //  1. $LIBREOFFICE_PATH (if set and executable)
 //  2. "soffice" on $PATH
-//  3. a platform-specific list of well-known install locations
+//  3. a platform-specific list of well-known install locations, which on
+//     Windows are the installer's standard Program Files folders
 //
 // It returns ErrSofficeNotFound (wrapped) when none resolve.
 func LocateSoffice() (string, error) {
@@ -96,12 +127,12 @@ func LocateSoffice() (string, error) {
 	if p, err := exec.LookPath("soffice"); err == nil {
 		return p, nil
 	}
-	for _, cand := range sofficeCandidates() {
+	for _, cand := range sofficeCandidates(runtime.GOOS, os.Getenv) {
 		if isExecutableFile(cand) {
 			return cand, nil
 		}
 	}
-	return "", fmt.Errorf("%w: set $LIBREOFFICE_PATH or ensure 'soffice' is on PATH (install LibreOffice via your platform's package manager)", ErrSofficeNotFound)
+	return "", fmt.Errorf("%w: install LibreOffice in its standard place, or set $LIBREOFFICE_PATH, or put 'soffice' on PATH", ErrSofficeNotFound)
 }
 
 // isExecutableFile reports whether path is an existing regular file that can

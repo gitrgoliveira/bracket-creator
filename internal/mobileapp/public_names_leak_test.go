@@ -157,6 +157,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"GET /api/competitions/:id/seeds":                                    leakOrganiser,
 	"GET /api/competitions/:id/team-members":                             leakOrganiser,
 	"GET /api/courts/:court/control":                                     leakOrganiser,
+	"GET /api/network/addresses":                                         leakOrganiser,
 	"GET /api/number-prefix-default":                                     leakOrganiser,
 	"GET /api/schedule/calendar":                                         leakOrganiser,
 	"GET /api/schedule/calendar/preview":                                 leakOrganiser,
@@ -306,7 +307,7 @@ func buildLeakWorld(t *testing.T) *leakWorld {
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html><head></head><body>leak</body></html>")}})
 	// History large enough that the replay below holds every event the
 	// fixture makes.
-	r, hub, limiter := NewRouterWithHub(store, eng, res, NewFileVerifier(store), NewHubWithHistory(4000), false)
+	r, hub, limiter := NewRouterWithHub(store, eng, res, NewFileVerifier(store), NewHubWithHistory(4000), RouterOptions{})
 	t.Cleanup(limiter.Close)
 	t.Cleanup(hub.Close)
 	w := &leakWorld{r: r, hub: hub, store: store, byID: map[string]*leakComp{}, now: time.Now().UnixMilli() - 600_000}

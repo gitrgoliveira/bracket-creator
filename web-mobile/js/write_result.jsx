@@ -719,6 +719,14 @@ export function heldWriteLine(held) {
     return `${what.charAt(0).toUpperCase() + what.slice(1)}: ${heldWriteState(held)}`;
 }
 
+// heldWriteLineWhere: the same line with the write's own label after its kind,
+// for a write held for another tournament that names no competition, e.g.
+// `Court call ("Lunch break"): waiting to be sent`.
+export function heldWriteLineWhere(held) {
+    const what = heldWriteWhatWhere(held);
+    return `${what.charAt(0).toUpperCase() + what.slice(1)}: ${heldWriteState(held)}`;
+}
+
 // queuedWritesNoun: the ONE rule for how held writes are counted to the
 // operator. An operator counts results, and a held running autosave is not
 // one, so a count that includes any finished result (isFinishedResultWrite
@@ -769,15 +777,27 @@ export function isCourtResultWrite(d) {
 // device stays visible after the editor that held it has closed (the court
 // console moves on to the next match by itself). `status` is the sync status
 // (subscribeSyncStatus), `counts` this tab's queue (subscribeUnsentWrites).
-// null when nothing is held, and for auth-required, whose "Sign in to save"
-// button already says it.
+// The open tournament's own writes are said by the sync status; null when
+// none are held, and for auth-required, whose "Sign in to save" button
+// already says them. The writes held for other tournaments and those saved
+// before the update (`counts.others`, bc-dclk FR15) wait whatever the status,
+// so they are said apart (", and 2 results saved for another tournament", or
+// alone "2 results saved for another tournament"), and the indicator stays to
+// open the held-writes panel on them.
 export function heldWritesText(status, counts) {
-    const { total = 0, terminal = 0 } = counts || {};
-    if (!(total > 0) || status === 'auth-required') return null;
-    const { n, noun } = queuedWritesNoun(terminal, total, { finished: false });
-    if (status === 'offline') return `Offline: ${n} ${noun} not sent`;
-    if (status === 'server-error') return `Not saving: ${n} ${noun}`;
-    return `Sending ${n} ${noun}…`;
+    const { total = 0, terminal = 0, others } = counts || {};
+    let own = null;
+    if (total > 0 && status !== 'auth-required') {
+        const { n, noun } = queuedWritesNoun(terminal, total, { finished: false });
+        if (status === 'offline') own = `Offline: ${n} ${noun} not sent`;
+        else if (status === 'server-error') own = `Not saving: ${n} ${noun}`;
+        else own = `Sending ${n} ${noun}…`;
+    }
+    const otherTotal = others && Number(others.total) > 0 ? Number(others.total) : 0;
+    if (otherTotal === 0) return own;
+    const { n, noun } = queuedWritesNoun(others.terminal, otherTotal, { finished: false });
+    if (own) return `${own}, and ${n} ${noun} saved for another tournament`;
+    return `${n} ${noun} saved for another tournament`;
 }
 
 

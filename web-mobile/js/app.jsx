@@ -13,7 +13,7 @@ import {
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
 } from './write_result.jsx';
 import { VersionBanner } from './version_banner.jsx';
-import { PublicHeldWrites } from './held_writes_panel.jsx';
+import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { tapWords } from './match_history_view.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
@@ -24,12 +24,24 @@ import { isWithheldMatchEvent } from './draw_visibility.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
-import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson } from './api_client_requests.jsx';
+import {
+  readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson, requestHeaders,
+  noteTournamentNamed,
+} from './api_client_requests.jsx';
 import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
 import { FETCH_TIMEOUT_MS } from './write_result.jsx';
 import { setAudienceAndReconnect } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
+import {
+  learnTournamentId, afterTournamentKnown, storedCredential, storeCredential, forgetStoredCredential,
+} from './tournament_scope.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
+// bc-dclk: launch mode (a bare `bracket-creator` run) boots behind auth-config.
+import { LaunchBoot, StopLaunchButton, useStopOffered } from './launch_folder.jsx';
+import { goToFolderPage } from './launch_api.jsx';
+import { LaunchNotOpen } from './launch_not_open.jsx';
+// bc-dclk: the tray's "Show court address (QR)" opens /admin?show=court-address.
+import { CourtAddressModal, takeCourtAddressLink } from './court_address.jsx';
 
 const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 
@@ -589,7 +601,9 @@ export function queueAlertToastOptions(alert) {
   return { id, latched: alert.kind !== "sent" };
 }
 
-function App() {
+// App. `launchConfig` is auth-config's answer LaunchBoot read before mounting
+// it in launch mode (null for a `mobile-app` page, which reads it itself).
+function App({ launchConfig = null } = {}) {
   const [tournament, setTournament] = useState(undefined);
   // The selected competition's latest data, for the SSE handler's
   // cross-competition refetch (sharesCourtDay), which must not read a stale
@@ -614,6 +628,11 @@ function App() {
   // bc-hnam: a reveal link's key is taken first, before anything reads: the
   // first reads then carry it, and the fragment leaves the address bar.
   const [revealLanding] = useState(() => takeRevealLink());
+  // bc-dclk: the tray's deep link (/admin?show=court-address) asks for the
+  // Court address dialog. It is taken from the address bar at once and shown
+  // once the organiser is signed in: at once for a signed-in page, after the
+  // sign-in otherwise (the admin branch below). A sign-in cancelled drops it.
+  const [courtAddressAsked, setCourtAddressAsked] = useState(() => takeCourtAddressLink());
   const initialRoute = (() => {
     try {
       return parsePath(window.location.pathname);
@@ -628,12 +647,16 @@ function App() {
   // logic entirely; the display surfaces require no auth and don't
   // touch viewerCompId / viewerScreen.
   const [mode, setMode] = useState(initialRoute.mode || "viewer");
-  // Wrap localStorage reads in try/catch so private-browsing / enterprise
-  // policy environments that throw on getItem don't crash the app on mount.
-  // The write path (persistence effect below) already has its own try/catch.
-  const [authed, setAuthed] = useState(() => {
-    try { return localStorage.getItem("bc_authed") === "true"; } catch { return false; }
-  });
+  // bc-dclk FR15: the tournament this page belongs to, before anything of it
+  // is read. A launch names it before the App mounts (launchConfig); a
+  // `mobile-app` page learns it from its own auth-config read below, or from
+  // the tournament once one is created (tournament_scope.jsx).
+  useState(() => learnTournamentId(launchConfig && launchConfig.tournamentId));
+  // The organiser's sign-in is kept per tournament (storedCredential, which
+  // reads nothing until the tournament is known and is safe where storage
+  // throws): a password saved for another tournament asks for sign-in here,
+  // and is left as it is.
+  const [authed, setAuthed] = useState(() => storedCredential().authed);
   // authedRef mirrors `authed` so the SSE handler: created once per
   // viewerCompId/mode change: observes the current auth state instead
   // of the closure-captured value from when it was attached. Without
@@ -642,9 +665,7 @@ function App() {
   // ignore later password_reset events. authedRef is updated in the
   // localStorage-persist effect below.
   const authedRef = useRef(authed);
-  const [password, setPassword] = useState(() => {
-    try { return localStorage.getItem("bc_password") || ""; } catch { return ""; }
-  });
+  const [password, setPassword] = useState(() => storedCredential().password);
   // A deep link to /admin without a sign-in opens the AuthModal at once.
   const [authPrompt, setAuthPrompt] = useState(() => initialRoute.mode === "admin" && !authed);
   // bc-hnam: who this page reads as. An admin route signed in reads with the
@@ -806,7 +827,9 @@ function App() {
   // and omit X-Tournament-Password on the bootstrap POST. The
   // useEffect below always resolves the null state (success or
   // fail-open) within one HTTP round-trip.
-  const [authConfig, setAuthConfig] = useState(undefined);
+  // In launch mode it is LaunchBoot's answer from the start and never read
+  // again here: a failure there shows "not open yet", never file mode.
+  const [authConfig, setAuthConfig] = useState(launchConfig || undefined);
   const authPromptRef = React.useRef(false);
 
   // The queue, the toast shown and its timers are toast_queue.jsx's, so they
@@ -891,10 +914,9 @@ function App() {
     // tree. The credential is lost on page reload in those contexts, but
     // the session continues: the user just re-authenticates after
     // closing the tab (same experience as if cookies were blocked).
-    try {
-      localStorage.setItem("bc_authed", authed);
-      localStorage.setItem("bc_password", password);
-    } catch { /* storage unavailable: session only, no persistent credential */ }
+    // bc-dclk FR15: kept for the open tournament; nothing is written while
+    // the page does not yet know it (storeCredential, tournament_scope.jsx).
+    storeCredential(authed, password);
     // bc-qttl: a queued write refused with 401 is PARKED, not dropped, and
     // holds the password it was enqueued with, so it can never succeed until it
     // is re-stamped. Hand it the credential just authenticated. A no-op
@@ -937,13 +959,9 @@ function App() {
     setAuthed(false);
     setPassword("");
     if (window.API && window.API.parkQueueForReauth) window.API.parkQueueForReauth();
-    try {
-      localStorage.removeItem("bc_authed");
-      localStorage.removeItem("bc_password");
-    } catch {
-      // private-browsing modes can throw; the in-memory state above is the
-      // load-bearing fix anyway.
-    }
+    // The open tournament's saved sign-in only (safe where storage throws;
+    // the in-memory state above is the load-bearing fix anyway).
+    forgetStoredCredential();
     if (mode === "admin") {
       setMode("viewer");
       setAuthPrompt(true);
@@ -975,6 +993,13 @@ function App() {
   const listReadOwedRef = useRef(false);
   const detailSeedRef = useRef({ compId: null, seq: 0 });
 
+  // bc-dclk: a first read of the list that failed says nothing about whether
+  // the folder is empty, so in launch mode it never draws the create form (the
+  // render below). Set by a read that failed before any read answered, and
+  // cleared by the first that answers.
+  const [listUnread, setListUnread] = useState(false);
+  const listAnsweredRef = useRef(false);
+
   // fetchList reads the tournament and its competitions and answers the
   // tournament with its competitions set, or null when no tournament is
   // configured. The answer is covered only up to the lower of the two reads'
@@ -1003,7 +1028,10 @@ function App() {
       // A refused password says nothing about whether a tournament exists
       // either: dropStaleCredential has taken the page off the admin audience,
       // and that change of audience reads again.
-      if (!(e && e.code === CREDENTIAL_REFUSED)) setTournament((prev) => (prev === undefined ? null : prev));
+      if (!(e && e.code === CREDENTIAL_REFUSED)) {
+        setTournament((prev) => (prev === undefined ? null : prev));
+        if (!listAnsweredRef.current) setListUnread(true);
+      }
       setLoading(false);
       throw e;
     }
@@ -1017,6 +1045,8 @@ function App() {
   const showList = (t, readAs) => {
     setLoading(false);
     if (t === READ_SUPERSEDED || currentReadAudienceKey() !== readAs) return READ_SUPERSEDED;
+    listAnsweredRef.current = true;
+    setListUnread(false);
     if (!t) {
       setTournament(null);
       return true;
@@ -1390,15 +1420,51 @@ function App() {
   // historical UX is preserved for local deployments where /api/auth-config
   // may be unreachable for a brief moment at startup.
   useEffect(() => {
+    if (launchConfig) return;
     const fileDefault = { mode: 'file', resetEnabled: true };
     window.API.fetchAuthConfig().then((cfg) => {
+      // bc-dclk FR15: learned before the config is set, in the same tick, so
+      // the sign-in kept for this tournament is in place as the page first
+      // draws (the effect below).
+      learnTournamentId(cfg && cfg.tournamentId);
       setAuthConfig((cfg && typeof cfg === 'object') ? cfg : fileDefault);
     }).catch(() => {
       // Fail-open: unknown server errors default to file mode so the
       // recovery-via-/reset path stays accessible and sign-in works.
       setAuthConfig(fileDefault);
     });
+  }, [launchConfig]);
+
+  // bc-dclk FR15: once the page knows its tournament (at once for a launch,
+  // when auth-config answers otherwise), the sign-in kept for that tournament
+  // is the page's, and a deep link to /admin asks for none when there is one.
+  useEffect(() => {
+    afterTournamentKnown(() => {
+      const kept = storedCredential();
+      setAuthed(kept.authed);
+      setPassword(kept.password);
+      if (kept.authed) {
+        authPromptRef.current = false;
+        setAuthPrompt(false);
+      }
+    });
   }, []);
+  // A folder with no tournament yet names none; the one created then does.
+  // A tournament read naming another id than the one this page holds reloads
+  // the page (noteTournamentNamed, bc-dclk FR15).
+  const tournamentId = tournament && tournament.id;
+  const tournamentName = tournament && tournament.name;
+  useEffect(() => {
+    if (!learnTournamentId(tournamentId)) noteTournamentNamed(tournamentId);
+  }, [tournamentId]);
+  // Its name is kept on the device, so the held-writes list can name it once
+  // another tournament is open, and offer to send the writes saved before
+  // the update to it (API.noteTournamentName, bc-dclk FR15).
+  useEffect(() => {
+    if (window.API && typeof window.API.noteTournamentName === "function") {
+      window.API.noteTournamentName(tournamentId, tournamentName);
+    }
+  }, [tournamentId, tournamentName]);
 
   // The open competition's detail. Declared ahead of the SSE effect below,
   // whose handlers write it.
@@ -1944,6 +2010,10 @@ function App() {
       if (unsent.authBlocked > 0) {
         message += ` Use "Sign in to save" instead to keep them and save them with the current password.`;
       }
+      // bc-dclk FR15: a sign-out discards the open tournament's writes only;
+      // the question names what it keeps for the others.
+      const kept = heldElsewhereKeptText(unsent.others);
+      if (kept) message += ` ${kept}`;
       // DialogHost is mounted unconditionally beside App, so the themed dialog is
       // there in the real app. Fall back to the native confirm rather than
       // proceeding when it is missing: the whole point is that this discard is
@@ -1965,8 +2035,7 @@ function App() {
     // Security: clear the offline write queue so the stale plaintext password
     // and any pending writes don't survive logout in localStorage.
     if (window.API && window.API.clearQueue) window.API.clearQueue();
-    localStorage.removeItem("bc_authed");
-    localStorage.removeItem("bc_password");
+    forgetStoredCredential();
   };
 
   // Stable dismiss callback: wrapping in useCallback prevents the
@@ -2029,11 +2098,33 @@ function App() {
     );
   }
 
+  // bc-dclk: in launch mode the create form is drawn only for the computer
+  // running Bracket Creator (auth-config's canChooseFolder: the launcher lets
+  // no other device create the tournament) and only for a folder the server
+  // said is empty. Any other device, and a first read that failed, sees the
+  // "not open yet" page, which reads again by itself until there is a
+  // tournament. A `mobile-app` page keeps its boot as it was.
+  const launchBlock = authConfig && authConfig.launch;
+  if (tournament === null && launchBlock && (listUnread || launchBlock.canChooseFolder !== true)) {
+    return (
+      <LaunchNotOpen
+        reason={listUnread ? "unread" : "notCreated"}
+        onTick={() => loadRef.current()}
+      >
+        {listUnread && launchBlock.canChooseFolder === true && <LaunchUnreadWayOut launch={launchBlock} />}
+      </LaunchNotOpen>
+    );
+  }
+
   if (tournament === null) {
     return (
       <CreateTournament
         authConfig={authConfig}
         onCreated={(t, p) => {
+          // Learned first: the sign-in below is kept for the tournament just
+          // made, and learning it later runs the stored-credential step the
+          // mount effect holds, which would sign the organiser straight out.
+          learnTournamentId(t.id);
           setTournament(t);
           setAuthed(true);
           setMode("admin");
@@ -2059,6 +2150,12 @@ function App() {
           showToast={showToast}
           authConfig={authConfig}
         />
+        {courtAddressAsked && (
+          <CourtAddressModal
+            showToast={showToast}
+            onClose={() => setCourtAddressAsked(false)}
+          />
+        )}
         {reauthPrompt && (
           <AuthModal
             reauth
@@ -2236,6 +2333,7 @@ function App() {
           onClose={() => {
             authPromptRef.current = false;
             setAuthPrompt(false);
+            setCourtAddressAsked(false);
             if (mode === "admin") setMode("viewer");
           }}
           onSuccess={(pw) => {
@@ -2292,7 +2390,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
       // deliberate tap, and a page that learned a fast link gave up on a
       // slow one after 12 s while the server was only slow to answer.
       const { res, body } = await _fetchJson('/api/tournament', {
-        headers: { 'X-Tournament-Password': pw }
+        headers: requestHeaders({ password: pw, always: true })
       }, REQUEST_DEADLINE_MAX_MS);
       if (!mountedRef.current) return;
       if (res.ok) {
@@ -2383,6 +2481,25 @@ export function validateCreateTournament({ name, pass, date, courts, maxCourts }
   return "";
 }
 
+// LaunchUnreadWayOut: under the "Waiting for the tournament" page of the
+// organiser's own computer, where a folder that can never be read would
+// otherwise leave no next step: the open folder, the way back to the folder
+// page and, where no tray icon can show, Stop.
+function LaunchUnreadWayOut({ launch }) {
+  const stopOffered = useStopOffered(true);
+  return (
+    <div className="create-away" data-testid="launch-unread-away">
+      <div className="field__hint">
+        {typeof launch.folder === "string" && launch.folder
+          ? <>The open folder is <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
+          : "Not the folder you meant?"}
+      </div>
+      <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
+      {stopOffered && <StopLaunchButton />}
+    </div>
+  );
+}
+
 function CreateTournament({ onCreated, authConfig }) {
   // In locked mode the server requires X-Tournament-Password on the
   // bootstrap POST and discards the body's `password` field. The form's
@@ -2432,6 +2549,13 @@ function CreateTournament({ onCreated, authConfig }) {
   useEffect(() => () => { mountedRef.current = false; }, []);
 
   const isSelfRun = mode === "self-run";
+
+  // bc-dclk: on the computer running a launch, an empty folder shows this form
+  // and nothing else, so the way back to the folder page (and, where no tray
+  // icon can show, the Stop button) is offered here as on the dashboard.
+  const launch = authConfig && authConfig.launch;
+  const canOpenAnother = !!(launch && launch.canChooseFolder === true);
+  const stopOffered = useStopOffered(canOpenAnother);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -2592,6 +2716,17 @@ function CreateTournament({ onCreated, authConfig }) {
           </button>
         </form>
       </div>
+      {canOpenAnother && (
+        <div className="create-away" data-testid="create-tournament-away">
+          <div className="field__hint">
+            {typeof launch.folder === "string" && launch.folder
+              ? <>This tournament will be kept in <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
+              : "Not the folder you meant?"}
+          </div>
+          <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
+          {stopOffered && <StopLaunchButton />}
+        </div>
+      )}
       <VersionFooter />
     </div>
   );
@@ -2673,11 +2808,18 @@ window.pathFromState = pathFromState;
 // mp-4fd: expose generic notification helper for viewer.jsx (separate bundle).
 window.fireNotification = fireNotification;
 
+// The page's boot: LaunchBoot (launch_folder.jsx) mounts the App at once on a
+// `mobile-app` page, and in launch mode only once a tournament folder is open,
+// handing it auth-config's answer (bc-dclk FR4, FR5).
+function renderLaunchedApp(cfg) {
+  return <App launchConfig={cfg} />;
+}
+
 // Mount the App inside an ErrorBoundary so any uncaught render exception
 // renders a recoverable banner instead of a blank screen. Per NFR-008.
 ReactDOM.createRoot(document.getElementById("root")).render(
   <ErrorBoundary>
-    <App />
+    <LaunchBoot renderApp={renderLaunchedApp} />
     {/* bc-evts S2: the one new-build banner, for the app and the displays. */}
     <VersionBanner />
     {/* Single host for confirmDialog()/promptDialog(): sibling to App so it

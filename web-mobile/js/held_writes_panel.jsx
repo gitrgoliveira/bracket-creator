@@ -1,7 +1,7 @@
 // The one home of the held-writes list, shared by the admin topbar and the
 // public page.
 
-import { heldWriteLine, heldWriteWhat, heldWriteState, heldWriteDiscardConfirm, matchLabel, heldLineupLabel, HELD_WRITES_TITLE, HELD_WRITES_EMPTY, HELD_WRITE_DISCARD_ONE_LABEL, queuedWritesNoun, isFinishedResultWrite } from './write_result.jsx';
+import { heldWriteLine, heldWriteLineWhere, heldWriteWhat, heldWriteState, heldWriteDiscardConfirm, matchLabel, heldLineupLabel, HELD_WRITES_TITLE, HELD_WRITES_EMPTY, HELD_WRITE_DISCARD_ONE_LABEL, queuedWritesNoun, isFinishedResultWrite } from './write_result.jsx';
 import { scoreRowMatchLabel } from './pool_ids.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 
@@ -159,6 +159,68 @@ export function heldWriteRows(items) {
   });
 }
 
+// The writes held for tournaments that are not open (bc-dclk FR15,
+// API.heldWritesElsewhere): each group is said in one sentence, and offers
+// Discard; the writes saved before the update also offer to be sent to the
+// open tournament.
+export const HELD_BEFORE_UPDATE_LINE = 'Saved before the update, so it is not known which tournament it belongs to.';
+export function heldForTournamentLine(name) {
+  return `Saved for ${name || 'another tournament'}: sent when that tournament is open here again.`;
+}
+export const HELD_ELSEWHERE_DISCARD_LABEL = 'Discard';
+export function heldSendToLabel(openName) {
+  return `Send to ${openName}`;
+}
+
+// What a group holds, counted as the operator counts (queuedWritesNoun).
+function groupCount(group) {
+  const finished = group.items.filter(isFinishedResultWrite).length;
+  return queuedWritesNoun(finished, group.items.length);
+}
+
+export function heldElsewhereDiscardConfirm(group) {
+  const { n, one, noun } = groupCount(group);
+  const them = one ? 'it' : 'them';
+  const message = group.beforeUpdate
+    ? `Discard the ${n} ${noun} saved before the update? ${one ? 'It is' : 'They are'} not sent to any tournament. Check the matches afterwards, and enter ${them} again if still needed.`
+    : `Discard the ${n} ${noun} held for ${group.name || 'another tournament'}? ${one ? 'It is' : 'They are'} never sent to it. When that tournament is open again, check its matches, and enter ${them} again if still needed.`;
+  return { message, confirmLabel: one ? 'Discard it' : 'Discard them', danger: true };
+}
+
+export function heldSendToConfirm(group, openName) {
+  const { n, one, noun } = groupCount(group);
+  const them = one ? 'it' : 'them';
+  return {
+    message: `Send the ${n} ${noun} saved before the update to ${openName}? Send ${them} only if ${one ? 'it was' : 'they were'} made for ${openName}: a result sent to the wrong tournament is recorded there, and has to be corrected there by hand.`,
+    confirmLabel: heldSendToLabel(openName),
+  };
+}
+
+// heldElsewhereKeptText: what a sign-out keeps, for its question (app.jsx):
+// the writes held for other tournaments and those saved before the update
+// (`others` of API.unsentWrites()); '' when there are none.
+export function heldElsewhereKeptText(others) {
+  const parts = (others && Array.isArray(others.tournaments) ? others.tournaments : [])
+    .filter((t) => t && t.total > 0)
+    .map((t) => {
+      const { n, noun } = queuedWritesNoun(t.terminal, t.total);
+      return t.beforeUpdate ? `${n} ${noun} saved before the update` : `${n} ${noun} for ${t.name || 'another tournament'}`;
+    });
+  return parts.length > 0 ? `Signing out keeps, on this device: ${parts.join(', ')}.` : '';
+}
+
+// heldElsewhereWhere: where one write held for another tournament is. Only
+// what the write was queued with names it (its competition id and the label it
+// carries): this page's competitions and matches are the open tournament's,
+// which may share the ids. A tournament-wide write has no competition: its
+// row is `heldWriteLineWhere`, which names its kind once.
+function heldElsewhereWhere(held) {
+  const where = typeof held.where === 'string' ? held.where.trim() : '';
+  const what = where || (held.matchID ? matchLabel({ id: held.matchID }) : '');
+  const comp = held.compID || '';
+  return comp && what ? `${what} in ${comp}` : (comp || what);
+}
+
 // HeldWritesPanel: every write held on this device, opened from the topbar's
 // held-writes indicator. A write the server keeps refusing can be discarded
 // here, one at a time and after a confirm, whatever it is: a running
@@ -170,9 +232,33 @@ export function HeldWritesPanel({ competitions, onClose }) {
   const Modal = typeof window !== 'undefined' ? window.Modal : null;
   const api = typeof window !== 'undefined' ? window.API : null;
   const read = () => (api && typeof api.heldWrites === 'function' ? api.heldWrites() : []);
+  const readElsewhere = () => (api && typeof api.heldWritesElsewhere === 'function' ? api.heldWritesElsewhere() : []);
   const [items, setItems] = useState(read);
+  const [elsewhere, setElsewhere] = useState(readElsewhere);
   const [busyKey, setBusyKey] = useState(null);
-  const mountedRef = useHeldWritesRefresh(() => setItems(read()));
+  const reread = () => { setItems(read()); setElsewhere(readElsewhere()); };
+  const mountedRef = useHeldWritesRefresh(reread);
+  const openName = api && typeof api.openTournamentName === 'function' ? api.openTournamentName() : '';
+  // One group's Discard, or the writes saved before the update sent to the
+  // open tournament, each after its confirm.
+  const actOnGroup = async (group, confirm, act) => {
+    setBusyKey(`elsewhere:${group.id}`);
+    try {
+      const ok = typeof window.confirmDialog === 'function' ? await window.confirmDialog(confirm) : false;
+      if (!ok || !mountedRef.current) return;
+      act();
+      reread();
+    } finally {
+      if (mountedRef.current) setBusyKey(null);
+    }
+  };
+  const discardElsewhere = (group) => actOnGroup(group, heldElsewhereDiscardConfirm(group), () => {
+    if (api && typeof api.discardHeldWritesOf === 'function') api.discardHeldWritesOf(group.id);
+  });
+  const sendBeforeUpdate = (group) => actOnGroup(group, heldSendToConfirm(group, openName), () => {
+    if (api && typeof api.sendBeforeUpdateWrites === 'function') api.sendBeforeUpdateWrites();
+  });
+  const canSend = !!openName && !!api && typeof api.sendBeforeUpdateWrites === 'function';
   const discard = async (held) => {
     setBusyKey(held.key);
     try {
@@ -191,9 +277,10 @@ export function HeldWritesPanel({ competitions, onClose }) {
   if (!Modal) return null;
   return (
     <Modal title={HELD_WRITES_TITLE} onClose={onClose}>
-      {items.length === 0 ? (
+      {items.length === 0 && elsewhere.length === 0 && (
         <p className="held-writes__empty">{HELD_WRITES_EMPTY}</p>
-      ) : (
+      )}
+      {items.length > 0 && (
         <ul className="held-writes" data-testid="held-writes">
           {heldWriteRows(items).map((row) => (
             <li key={row.key} className="held-writes__item" data-testid="held-write">
@@ -216,6 +303,50 @@ export function HeldWritesPanel({ competitions, onClose }) {
           ))}
         </ul>
       )}
+      {elsewhere.length > 0 && (
+        <ul className="held-writes" data-testid="held-writes-elsewhere">
+          {elsewhere.map((group) => (
+            <li key={group.id} className="held-writes__item" data-testid="held-writes-group" data-tournament={group.id}>
+              <div className="held-writes__text">
+                <div className="held-writes__where">
+                  {group.beforeUpdate ? HELD_BEFORE_UPDATE_LINE : heldForTournamentLine(group.name)}
+                </div>
+                {heldWriteRows(group.items).map((row) => {
+                  const where = heldElsewhereWhere(row.lead);
+                  const text = TOURNAMENT_WIDE_KINDS.has(row.lead.kind)
+                    ? heldWriteLineWhere(row.lead)
+                    : (where ? `${where}: ${row.line}` : row.line);
+                  return (
+                    <div key={row.key} className="held-writes__state" data-testid="held-write-elsewhere">
+                      {text}
+                    </div>
+                  );
+                })}
+              </div>
+              <div>
+                {group.beforeUpdate && canSend && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn--sm btn--ghost"
+                      data-testid="held-writes-send-before-update"
+                      disabled={busyKey !== null}
+                      onClick={() => sendBeforeUpdate(group)}
+                    >{heldSendToLabel(openName)}</button>{' '}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--sm btn--ghost"
+                  data-testid="held-writes-discard-elsewhere"
+                  disabled={busyKey !== null}
+                  onClick={() => discardElsewhere(group)}
+                >{HELD_ELSEWHERE_DISCARD_LABEL}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </Modal>
   );
 }
@@ -225,7 +356,13 @@ function getHeldBadgeText() {
   if (!api || typeof api.heldWrites !== 'function') return null;
   const list = api.heldWrites();
   if (!Array.isArray(list)) return null;
-  const held = list.filter((item) => item && item.held === true);
+  // With the writes held for other tournaments, and those saved before the
+  // update (bc-dclk FR15), which this page lists too.
+  const elsewhere = typeof api.heldWritesElsewhere === 'function' ? api.heldWritesElsewhere({ fresh: false }) : [];
+  const held = [
+    ...list.filter((item) => item && item.held === true),
+    ...(Array.isArray(elsewhere) ? elsewhere : []).flatMap((group) => (group && Array.isArray(group.items) ? group.items : [])),
+  ];
   if (held.length === 0) return null;
   const finished = held.filter(isFinishedResultWrite).length;
   const { n, noun } = queuedWritesNoun(finished, held.length, { finished: false });

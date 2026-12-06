@@ -117,6 +117,18 @@ func (o *mobileAppBackupOptions) run(cmd *cobra.Command) (err error) {
 		return fmt.Errorf("check tournament file: %w", err)
 	}
 
+	// The server holds the folder's lock while it runs: stop it first (the
+	// lock then refuses us here, rather than two writers sharing the folder).
+	lock, err := lockFolder(o.folder)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if rerr := lock.Release(); rerr != nil {
+			err = errors.Join(err, rerr)
+		}
+	}()
+
 	store, err := state.NewStore(o.folder)
 	if err != nil {
 		return fmt.Errorf("failed to initialize state store at %q: %w", o.folder, err)
@@ -300,6 +312,18 @@ func (o *mobileAppRestoreOptions) run(cmd *cobra.Command, archivePath string) (e
 			return errors.New("admin password is required for a new tournament: specify --password")
 		}
 	}
+
+	// The server holds the folder's lock while it runs: stop it first (the
+	// lock then refuses us here, rather than two writers sharing the folder).
+	lock, err := lockFolder(o.folder)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if rerr := lock.Release(); rerr != nil {
+			err = errors.Join(err, rerr)
+		}
+	}()
 
 	store, err := state.NewStore(o.folder)
 	if err != nil {

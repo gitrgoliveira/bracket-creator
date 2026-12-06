@@ -12,6 +12,17 @@ import { cssBlock, readStylesheet } from './helpers/source.js';
 import { buildRoster } from '../viewer_watchlist_core.jsx';
 import { paceKey } from '../court_pace.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const realReact = global.React;
 
 // Collect every vnode matching predicate (depth-first).
@@ -853,25 +864,25 @@ describe('useWatchlist legacy migration', () => {
   };
 
   it('keeps the legacy keys when the migrated watchlist write fails', () => {
-    const ls = makeLS({ bc_my_player_id: 'p1', bc_my_player_name: 'Alice' }, 'bc_watchlist');
+    const ls = makeLS({ [`bc_my_player_id:${TOURNAMENT_ID}`]: 'p1', [`bc_my_player_name:${TOURNAMENT_ID}`]: 'Alice' }, `bc_watchlist:${TOURNAMENT_ID}`);
     installLS(ls);
     const list = mountHook();
     // The in-memory list still migrated for the session…
     expect(list).toEqual([{ type: 'player', id: 'p1', name: 'Alice', dojo: '' }]);
     // …but the legacy keys MUST survive so the follow isn't lost on reload.
-    expect(ls._store.bc_my_player_id).toBe('p1');
-    expect(ls._store.bc_my_player_name).toBe('Alice');
-    expect(ls._store.bc_watchlist).toBeUndefined();
+    expect(ls._store[`bc_my_player_id:${TOURNAMENT_ID}`]).toBe('p1');
+    expect(ls._store[`bc_my_player_name:${TOURNAMENT_ID}`]).toBe('Alice');
+    expect(ls._store[`bc_watchlist:${TOURNAMENT_ID}`]).toBeUndefined();
   });
 
   it('deletes the legacy keys once the migrated watchlist is written', () => {
-    const ls = makeLS({ bc_my_player_id: 'p1', bc_my_player_name: 'Alice' });
+    const ls = makeLS({ [`bc_my_player_id:${TOURNAMENT_ID}`]: 'p1', [`bc_my_player_name:${TOURNAMENT_ID}`]: 'Alice' });
     installLS(ls);
     const list = mountHook();
     expect(list).toEqual([{ type: 'player', id: 'p1', name: 'Alice', dojo: '' }]);
-    expect(ls._store.bc_my_player_id).toBeUndefined();
-    expect(ls._store.bc_my_player_name).toBeUndefined();
-    expect(JSON.parse(ls._store.bc_watchlist)).toEqual([{ type: 'player', id: 'p1', name: 'Alice', dojo: '' }]);
+    expect(ls._store[`bc_my_player_id:${TOURNAMENT_ID}`]).toBeUndefined();
+    expect(ls._store[`bc_my_player_name:${TOURNAMENT_ID}`]).toBeUndefined();
+    expect(JSON.parse(ls._store[`bc_watchlist:${TOURNAMENT_ID}`])).toEqual([{ type: 'player', id: 'p1', name: 'Alice', dojo: '' }]);
   });
 });
 

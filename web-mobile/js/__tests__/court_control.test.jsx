@@ -6,6 +6,17 @@ import RealReact from 'react';
 import { render, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let events;
 vi.mock('../api_client_events.jsx', async (orig) => ({
   ...(await orig()),
@@ -250,13 +261,13 @@ describe('the claim and the state', () => {
     const off = track(mountCourtControl('A', () => 'pw'));
     await settle();
     expect(courtControlView('A').state).toBe('holds');
-    expect(sessionStorage.getItem(COURT_ANSWER_PREFIX + 'A')).not.toBeNull();
+    expect(sessionStorage.getItem(`${COURT_ANSWER_PREFIX}${TOURNAMENT_ID}:A`)).not.toBeNull();
 
     reply = () => ({ status: 404, body: { error: 'not found' } });
     emit({ type: 'resync_required' });
     await settle();
     expect(courtControlView('A')).toMatchObject({ state: 'not-listed', holds: false, connected: true, refusedStatus: 0 });
-    expect(sessionStorage.getItem(COURT_ANSWER_PREFIX + 'A')).toBeNull();
+    expect(sessionStorage.getItem(`${COURT_ANSWER_PREFIX}${TOURNAMENT_ID}:A`)).toBeNull();
     expect(consoleWriteRefusal()).toBeNull();
     expect(courtReleasable('A')).toBe(false);
     expect(courtControlFor('A')).toBeNull();
@@ -760,7 +771,7 @@ describe('Take control', () => {
       await vi.advanceTimersByTimeAsync(1);
       takeCourtControl('A');
       await vi.advanceTimersByTimeAsync(TAKE_DEADLINE_MS);
-      expect(JSON.parse(sessionStorage.getItem(COURT_ANSWER_PREFIX + 'A')).youHold).toBe(false);
+      expect(JSON.parse(sessionStorage.getItem(`${COURT_ANSWER_PREFIX}${TOURNAMENT_ID}:A`)).youHold).toBe(false);
       off();
       await vi.advanceTimersByTimeAsync(1);
     });
@@ -828,7 +839,7 @@ describe('Take control', () => {
 });
 
 describe('giving the shiaijo back', () => {
-  const queueKey = 'bc_write_queue_v2';
+  const queueKey = `bc_write_queue_v2:${TOURNAMENT_ID}`;
   const entry = (court) => ({
     compID: 'c1', matchID: 'm1', kind: 'score', terminal: true, method: 'PUT', enqueuedAt: 1,
     url: '/api/competitions/c1/matches/m1/score', payload: { courtControl: { tabId: 't', deviceId: 'd' } },

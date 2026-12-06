@@ -60,3 +60,27 @@ func TestLineupArrivalStamp_AFutureStampInOneCompetitionLeavesTheOthersAtNow(t *
 		}
 	}
 }
+
+// The arrival counter belongs to the store, not the process: a second store
+// opened on another data folder (the app switching tournament folders) starts
+// from its own folder's lineups, so a competition of the same id whose
+// lineups.yaml held a stamp far ahead in the first folder never pushes the
+// second folder's arrival stamps into the future.
+func TestLineupArrivalStamp_ACounterIsPerStoreNotPerProcess(t *testing.T) {
+	first, cleanFirst := newTestStore(t)
+	defer cleanFirst()
+	second, cleanSecond := newTestStore(t)
+	defer cleanSecond()
+	const comp = "same-id"
+	p1 := domain.PositionNumbered(1)
+	future := time.Now().UnixMilli() + 24*3600_000
+	require.NoError(t, first.SaveCompetition(&Competition{ID: comp}))
+	require.NoError(t, first.SetTeamLineup(comp, domain.TeamLineup{TeamID: "ta", MatchID: "P1-0",
+		Positions: map[domain.Position]string{p1: "Mori"}, Stamps: map[domain.Position]int64{p1: future},
+		CopiedAt: future, Own: []domain.Position{p1}}, 3))
+	require.Greater(t, first.LineupArrivalStamp(comp), future)
+
+	require.Less(t, second.LineupArrivalStamp(comp), time.Now().UnixMilli()+60_000,
+		"the other store's arrival stamp stays near the server's time")
+	require.Less(t, second.LineupChangeStamp(comp, 0), time.Now().UnixMilli()+60_000)
+}

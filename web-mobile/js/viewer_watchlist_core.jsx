@@ -23,6 +23,7 @@ import { parseWatchlistTokens, resolveFreshTokens, WATCHLIST_PARAM } from './wat
 import { isBarredMatch } from './ineligible_match.jsx';
 import { checkInApplies } from './competition_shape.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
+import { tournamentStorage, afterTournamentKnown, openTournamentId } from './tournament_scope.jsx';
 
 const { useState, useEffect } = React;
 
@@ -128,10 +129,15 @@ export function matchInvolvesWatchedSet(m, watched) {
 }
 
 // LocalStorage keys for FR-020 / FR-024. Centralised so every writer and
-// reader shares the same keys.
+// reader shares the same keys. Kept per tournament (bc-dclk FR15,
+// tournament_scope.jsx): an entry names a competitor or a dojo of one
+// tournament, so the list a reader keeps for one event is not the next one's.
 const LS_MY_PLAYER_ID = "bc_my_player_id";
 const LS_MY_PLAYER_NAME = "bc_my_player_name";
 const LS_WATCHLIST = "bc_watchlist";
+// The open tournament's view of localStorage; it throws (read as storage
+// unavailable) while the page does not yet know its tournament.
+const _local = tournamentStorage(() => window.localStorage);
 
 export const WATCHLIST_MAX = 50;
 
@@ -401,7 +407,8 @@ const sharedLinkValue = (search) => new URLSearchParams(search || "").get(WATCHL
 
 export function sessionStore() {
   try {
-    return typeof window === "undefined" ? null : window.sessionStorage;
+    // The open tournament's ledger (bc-dclk FR15): a token names a competitor.
+    return typeof window === "undefined" ? null : tournamentStorage(window.sessionStorage);
   } catch (_e) {
     return null; // storage blocked (private mode, cookies off): no reload protection
   }
@@ -799,6 +806,49 @@ export function preparingDrawsFor(entry, roster) {
   return out;
 }
 
+// The stored list, with the legacy single-player keys folded in. It reads the
+// open tournament's keys, so it is [] until the tournament id is known.
+function loadWatchlist() {
+  if (typeof window === "undefined") return [];
+  let raw = null;
+  try {
+    const stored = _local.getItem(LS_WATCHLIST);
+    raw = stored ? JSON.parse(stored) : [];
+  } catch (_e) {
+    raw = [];
+  }
+  // mp-xhaa: fold the legacy single "followed player" into the list once,
+  // then delete the legacy keys so the migration never repeats.
+  let legacyId = "", legacyName = "";
+  try {
+    legacyId = _local.getItem(LS_MY_PLAYER_ID) || "";
+    legacyName = _local.getItem(LS_MY_PLAYER_NAME) || "";
+  } catch (_e) { /* storage unavailable */ }
+  const { list: migrated, migrated: didMigrate } = migrateWatchlistOnLoad(raw, legacyId, legacyName);
+  // Persist the migrated list; track whether the write actually landed.
+  // didMigrate=false means there was nothing to fold in, so the legacy keys
+  // (if any) are safe to clear without a fresh write.
+  let persisted = !didMigrate;
+  if (didMigrate) {
+    try {
+      _local.setItem(LS_WATCHLIST, JSON.stringify(migrated));
+      persisted = true;
+    } catch (_e) { /* keep the legacy keys as a fallback: see below */ }
+  }
+  // Clear the legacy keys ONLY once the migrated list is durably written.
+  // If the write failed (e.g. QuotaExceededError), leave them in place so the
+  // followed player isn't silently lost and migration safely retries on the
+  // next load. removeItem frees space, so it can succeed even when setItem
+  // threw: gating on `persisted` prevents that asymmetric loss.
+  if ((legacyId || legacyName) && persisted) {
+    try {
+      _local.removeItem(LS_MY_PLAYER_ID);
+      _local.removeItem(LS_MY_PLAYER_NAME);
+    } catch (_e) { /* storage unavailable */ }
+  }
+  return migrated;
+}
+
 // Hook: watchlist (array of polymorphic player/dojo entries) backed by
 // localStorage. Defends against malformed JSON in storage (rare, but a corrupt
 // key shouldn't crash the viewer for everyone using that browser profile), and
@@ -810,46 +860,13 @@ export function preparingDrawsFor(entry, roster) {
 // scrubHiddenWatchNames): a caller that has the roster passes it, and the list
 // is cleaned as soon as the roster says so.
 export function useWatchlist(roster) {
-  const [list, setList] = useState(() => {
-    if (typeof window === "undefined") return [];
-    let raw = null;
-    try {
-      const stored = window.localStorage.getItem(LS_WATCHLIST);
-      raw = stored ? JSON.parse(stored) : [];
-    } catch (_e) {
-      raw = [];
-    }
-    // mp-xhaa: fold the legacy single "followed player" into the list once,
-    // then delete the legacy keys so the migration never repeats.
-    let legacyId = "", legacyName = "";
-    try {
-      legacyId = window.localStorage.getItem(LS_MY_PLAYER_ID) || "";
-      legacyName = window.localStorage.getItem(LS_MY_PLAYER_NAME) || "";
-    } catch (_e) { /* storage unavailable */ }
-    const { list: migrated, migrated: didMigrate } = migrateWatchlistOnLoad(raw, legacyId, legacyName);
-    // Persist the migrated list; track whether the write actually landed.
-    // didMigrate=false means there was nothing to fold in, so the legacy keys
-    // (if any) are safe to clear without a fresh write.
-    let persisted = !didMigrate;
-    if (didMigrate) {
-      try {
-        window.localStorage.setItem(LS_WATCHLIST, JSON.stringify(migrated));
-        persisted = true;
-      } catch (_e) { /* keep the legacy keys as a fallback: see below */ }
-    }
-    // Clear the legacy keys ONLY once the migrated list is durably written.
-    // If the write failed (e.g. QuotaExceededError), leave them in place so the
-    // followed player isn't silently lost and migration safely retries on the
-    // next load. removeItem frees space, so it can succeed even when setItem
-    // threw: gating on `persisted` prevents that asymmetric loss.
-    if ((legacyId || legacyName) && persisted) {
-      try {
-        window.localStorage.removeItem(LS_MY_PLAYER_ID);
-        window.localStorage.removeItem(LS_MY_PLAYER_NAME);
-      } catch (_e) { /* storage unavailable */ }
-    }
-    return migrated;
-  });
+  const [list, setList] = useState(loadWatchlist);
+  // A page whose first read came before the tournament id was known started
+  // from [], and a follow made then reached memory only (the write needs the
+  // id). Once the id is known the stored list is read and the early follows
+  // are ADDED to it and written, so neither a later follow nor the reread
+  // loses either side.
+  const [readEarly] = useState(() => openTournamentId() === null);
   const persist = (next) => {
     // Capture the normalized value from inside the updater so the LS write
     // can happen outside (side effects must not live in state updaters).
@@ -866,9 +883,12 @@ export function useWatchlist(roster) {
       return normalized;
     });
     if (changed && typeof window !== "undefined") {
-      try { window.localStorage.setItem(LS_WATCHLIST, JSON.stringify(normalized)); } catch (_e) { /* ignore */ }
+      try { _local.setItem(LS_WATCHLIST, JSON.stringify(normalized)); } catch (_e) { /* ignore */ }
     }
   };
+  useEffect(() => {
+    if (readEarly) afterTournamentKnown(() => persist((early) => mergeSharedWatchlist(loadWatchlist(), early)));
+  }, [readEarly]);
   useEffect(() => {
     // Asked of the list as rendered, and only a changing answer reaches the
     // setter, so a list with nothing to drop never causes a render.

@@ -101,7 +101,7 @@ The tournament app's in-app export needs LibreOffice **in the running server**. 
 
 `print` renders through **LibreOffice** (`soffice`). Provide it in one of two ways:
 
-- Install it with your platform's package manager, ensuring `soffice` is on `PATH`.
+- Install LibreOffice the usual way for your system. On Windows and macOS the standard install is found by itself; on Linux, install it with your package manager so `soffice` is on `PATH`.
 - Set `$LIBREOFFICE_PATH` to the `soffice` binary.
 
 If LibreOffice is not found, the command exits with installation instructions. The published [`bracket-creator-mobile-pdf`](../install/hosting.md) image bundles it.

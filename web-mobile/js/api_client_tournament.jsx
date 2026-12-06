@@ -16,6 +16,7 @@ import { NOT_SENT_NO_CONNECTION } from './write_result.jsx';
 import { TOURNAMENT_BASE, tournamentRefusal } from './document_versions.jsx';
 import {
     _directFetch, _backupRequest, _backupFilename, _restoreForm, readHeaders, readFailure,
+    requestHeaders, apiFetch, noteTournamentNamed,
 } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import { _dequeue, _entriesFor } from './api_client_queue.jsx';
@@ -28,6 +29,14 @@ import { _outboxWrite, _isFollowed } from './api_client_enqueue.jsx';
 import { _newClientId } from './api_client_members.jsx';
 import { _inFlight } from './api_client_store.jsx';
 import { noteReadSeq } from './read_seq.jsx';
+import { isLaunchMode, fetchLaunchAuthConfig } from './launch_api.jsx';
+
+// _notedAuthConfig: an auth-config answer, its tournament id told to
+// noteTournamentNamed first (another than this page's reloads it).
+function _notedAuthConfig(cfg) {
+    if (cfg && typeof cfg === 'object') noteTournamentNamed(cfg.tournamentId);
+    return cfg;
+}
 
 // The password change: direct (_directFetch), with the version it was made
 // from. A save of the settings this device still has queued is made stale
@@ -37,10 +46,7 @@ async function updateTournamentPassword(config, password) {
     const sent = currentDocVersion(TOURNAMENT_BASE, settings.tournamentVersion);
     const res = await _directFetch('/api/tournament', {
         method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Tournament-Password': password
-        },
+        headers: requestHeaders({ password, always: true, json: true }),
         body: JSON.stringify({ ...settings, tournamentVersion: sent })
     });
     if (!res.ok) {
@@ -56,7 +62,7 @@ export const tournamentApi = {
     // Read as the page reads (readHeaders, bc-hnam): the organiser's password
     // from an admin route, the reveal keys from a public page.
     async fetchTournament() {
-        const res = await fetch('/api/viewer/tournament', { headers: readHeaders() });
+        const res = await apiFetch('/api/viewer/tournament', { headers: readHeaders() });
         // "No tournament configured yet" is a normal bootstrap state, not an
         // error: return null so callers open the create-tournament gate quietly
         // instead of logging a console error. Newer servers signal it with a 200
@@ -82,13 +88,21 @@ export const tournamentApi = {
     // JSON parse errors all fall back to the file-mode default so a
     // fresh-deploy SPA pointed at an older server without this endpoint
     // still works, and any transport error doesn't break sign-in.
+    // A `mobile-app` server's answer fails open to file mode. A launch's never
+    // does: there a failure throws (fetchLaunchAuthConfig), since a launch that
+    // did not answer is "not open yet", never a server in file mode.
+    // It carries no X-Tournament-Id (requestHeaders), and nor does the version
+    // read: they say which tournament and build the server holds, so they are
+    // answered whatever this page holds. An answer naming another tournament
+    // than this page's reloads the page (noteTournamentNamed, bc-dclk FR15).
     async fetchAuthConfig() {
+        if (isLaunchMode()) return _notedAuthConfig(await fetchLaunchAuthConfig());
         try {
             const res = await fetch('/api/auth-config');
             if (!res.ok) {
                 return { mode: 'file', resetEnabled: true };
             }
-            return await res.json();
+            return _notedAuthConfig(await res.json());
         } catch {
             return { mode: 'file', resetEnabled: true };
         }
@@ -123,7 +137,7 @@ export const tournamentApi = {
         if (originatorId) body.originatorId = originatorId;
         const res = await _directFetch('/api/tournament/reset', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders({ json: true }),
             body: JSON.stringify(body)
         });
         if (!res.ok) {
@@ -152,10 +166,7 @@ export const tournamentApi = {
     // `password` field in locked mode but the header is what gets
     // verified.
     async createTournament(config, authPassword) {
-        const headers = { 'Content-Type': 'application/json' };
-        if (authPassword) {
-            headers['X-Tournament-Password'] = authPassword;
-        }
+        const headers = requestHeaders({ password: authPassword, json: true });
         const res = await _directFetch('/api/tournament', {
             method: 'POST',
             headers,
@@ -246,7 +257,7 @@ export const tournamentApi = {
         return { ...answer, id };
     },
     async fetchAnnouncements() {
-        const res = await fetch('/api/tournament/announcements');
+        const res = await apiFetch('/api/tournament/announcements', { headers: requestHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || `Failed to fetch announcements (Status ${res.status})`);
@@ -300,7 +311,7 @@ export const tournamentApi = {
         fd.append('file', file);
         const res = await _directFetch('/api/sponsors', {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
             body: fd,
         });
         if (!res.ok) {
@@ -312,7 +323,7 @@ export const tournamentApi = {
     async deleteSponsor(index, password) {
         const res = await _directFetch(`/api/sponsors/${index}`, {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -325,7 +336,7 @@ export const tournamentApi = {
         fd.append('file', file);
         const res = await _directFetch('/api/branding/logo', {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
             body: fd,
         });
         if (!res.ok) {
@@ -337,7 +348,7 @@ export const tournamentApi = {
     async deleteBrandingLogo(password) {
         const res = await _directFetch('/api/branding/logo', {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));

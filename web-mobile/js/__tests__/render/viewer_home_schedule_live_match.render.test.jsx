@@ -10,6 +10,17 @@ import { render, act, fireEvent, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const probe = { props: null };
 function ProbeScoreEditor(props) {
   probe.props = props;
@@ -125,8 +136,8 @@ describe('Home: the alert banner opens the live match, not the copy it holds (bc
     competitions: [openComp({ players: [yamada, tanaka], bracket: { rounds: [[row]] } })],
   });
 
-  beforeEach(() => { localStorage.setItem('bc_watchlist', JSON.stringify([{ type: 'player', id: 'p1', name: 'Yamada' }])); });
-  afterEach(() => { localStorage.removeItem('bc_watchlist'); });
+  beforeEach(() => { localStorage.setItem(`bc_watchlist:${TOURNAMENT_ID}`, JSON.stringify([{ type: 'player', id: 'p1', name: 'Yamada' }])); });
+  afterEach(() => { localStorage.removeItem(`bc_watchlist:${TOURNAMENT_ID}`); });
 
   it('the editor opened from View carries the point recorded after the alert fired', async () => {
     let view;

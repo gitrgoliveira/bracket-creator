@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Bracket Creator
+GenericName=Kendo Tournament
+Comment=Run a kendo tournament from this computer: draws, scoring and live results
+Icon=bracket-creator
+TryExec=bracket-creator
+Exec=bracket-creator
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=kendo;tournament;bracket;shiai;

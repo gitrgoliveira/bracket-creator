@@ -272,6 +272,10 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 		return &launcherError{status: http.StatusConflict, code: "browse_unavailable", sentence: "This computer has no folder window to offer. Paste the folder's path into the box instead."}
 	case errors.Is(err, ErrBrowseBusy):
 		return &launcherError{status: http.StatusConflict, code: "browse_busy", sentence: "The folder window is already open. It may be behind the browser."}
+	case errors.Is(err, context.Canceled):
+		// A cancelled window is a closed window; the client is usually gone.
+		writeJSON(w, http.StatusOK, map[string]any{"path": "", "cancelled": true})
+		return nil
 	case err != nil:
 		return err
 	}

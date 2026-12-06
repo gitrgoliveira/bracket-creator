@@ -343,12 +343,10 @@ func (w *appResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 
 // CloseNotify is the close notice gin's Context.Stream (the event stream)
 // asks the writer for: it fires when the request ends, which is when the
-// client goes away or the server cancels it.
+// client goes away or the server cancels it. It uses context.AfterFunc so no
+// goroutine is started on the request path.
 func (w *appResponseWriter) CloseNotify() <-chan bool {
 	ch := make(chan bool, 1)
-	go func() {
-		<-w.ctx.Done()
-		ch <- true
-	}()
+	context.AfterFunc(w.ctx, func() { ch <- true })
 	return ch
 }

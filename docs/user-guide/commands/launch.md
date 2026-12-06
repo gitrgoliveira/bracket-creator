@@ -25,7 +25,7 @@ The folder page opens only on the computer running Bracket Creator. It offers th
 
 * **Recent tournaments.** The last five folders opened on this computer, newest first. A folder that was moved or is on a drive that is not plugged in is marked **Not found**; **Remove from list** forgets it and deletes nothing.
 * **Another folder.** A tournament folder copied from another computer or a backup drive. Paste its full path, or select **Browse** to pick it in the computer's own folder window.
-* **A new tournament.** A new, empty folder, suggested inside `Documents/Bracket Creator` with today's date. You set the tournament's name, date and password on the next page.
+* **A new tournament.** A new, empty folder, suggested inside `Documents/Bracket Creator` with today's date. You set the tournament's name, date and password on the next page. Start next year's event here too, not from a copy of an old folder. A copy is the same tournament as the folder it came from, so a tablet still holding unsent changes from the old event would send them to the copy.
 
 Once a folder opens, the browser goes to the organiser page. **Open another tournament** on the organiser page brings the folder page back. Switching away from a tournament asks for its admin password, and the new folder is opened and checked before the old one closes, so a mistyped path never leaves you with nothing open.
 

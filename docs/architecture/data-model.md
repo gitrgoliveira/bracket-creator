@@ -220,8 +220,10 @@ Four fields in these diagrams need a word:
   nothing changes it afterwards: saving the settings, creating the tournament again over the
   stored one (which keeps its competitions) and resetting the password all keep it. A
   whole-tournament backup carries it and its restore takes it, so a copied or restored folder
-  is the same tournament. A device ties each change it saves offline to this id and sends it
-  as `X-Tournament-Id`. A request naming another tournament is refused with
+  is the same tournament. That also holds for a folder copied to start a new event: it keeps
+  the id, so the guard cannot tell the two events apart, and a new event starts from a new,
+  empty folder. A device ties each change it saves offline to this id and sends it as
+  `X-Tournament-Id`. A request naming another tournament is refused with
   `other_tournament`, so a change saved for one tournament is never recorded in another that
   holds a competition of the same name. A `tournament.md` saved before the field is given an
   id when the server starts (the CLI `backup` and `restore` too), and a restore of an older

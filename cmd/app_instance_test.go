@@ -205,6 +205,26 @@ func TestAppInstance_CloseEndsTheEventStreams(t *testing.T) {
 	}
 }
 
+// CloseNotify fires only once the request context ends.
+func TestAppResponseWriter_CloseNotifyFiresWhenTheRequestEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := &appResponseWriter{ResponseWriter: httptest.NewRecorder(), ctx: ctx}
+	ch := w.CloseNotify()
+	select {
+	case <-ch:
+		t.Fatal("CloseNotify fired before the request ended")
+	default:
+	}
+	cancel()
+	select {
+	case got := <-ch:
+		require.True(t, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("CloseNotify did not fire when the request ended")
+	}
+}
+
 // The writer passes hijacking through, and http.ResponseController reaches
 // the server's own writer through Unwrap.
 func TestAppResponseWriter_PassesHijackAndUnwrapThrough(t *testing.T) {

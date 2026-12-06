@@ -938,6 +938,38 @@ func TestCloseEndsAFolderWindowThatIsStillOpen(t *testing.T) {
 	}
 }
 
+func TestACancelledFolderWindowIsAClosedWindowNotAFailure(t *testing.T) {
+	picker := &routePicker{available: true, block: make(chan struct{}), started: make(chan struct{})}
+	f := newServerFixture(t, func(c *Config) { c.Browse = NewBrowse(picker) })
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req := localRequest(http.MethodPost, "/api/launcher/browse", map[string]any{}).WithContext(ctx)
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		rec := httptest.NewRecorder()
+		f.srv.ServeHTTP(rec, req)
+		done <- rec
+	}()
+	<-picker.started
+	cancel()
+	var rec *httptest.ResponseRecorder
+	select {
+	case rec = <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the cancelled folder window request did not return")
+	}
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if body["cancelled"] != true {
+		t.Fatalf("body = %v, want cancelled true", body)
+	}
+}
+
 func TestForgetRemovesAFolderFromTheList(t *testing.T) {
 	f := newServerFixture(t, nil)
 	keep, drop := t.TempDir(), t.TempDir()

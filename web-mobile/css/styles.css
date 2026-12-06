@@ -13496,3 +13496,235 @@ button.bc-side.swap-pick.swap-pick--worse {
 .swap-mode__key-line--quiet {
   color: var(--ink-3);
 }
+
+/* ==========================================================================
+   Printed QR address safety (qr_address.jsx): the moved-network banner, the
+   paper warning, the reprint list, the "QR codes on tags" group, the phone
+   test and its badge. Every value is an existing token; the parts compose
+   the existing .alert--warn, .btn, .checkbox, .field__hint and .badge.
+   ========================================================================== */
+
+/* The moved-network banner (FR5), the paper warning (FR1, FR2) and the
+   reprint list (FR8): one static amber banner shape with a leading icon,
+   the shape the court console's .shiaijo-nudge already uses. Amber, not red:
+   nothing stored is at risk, paper is, and the operator has a next step. */
+.qr-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.qr-banner__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.qr-banner__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.qr-banner__title {
+  margin: 0;
+  text-wrap: balance;
+  font-weight: 600;
+  color: var(--warn-ink);
+}
+.qr-banner__text {
+  margin: 0;
+  text-wrap: pretty;
+}
+/* What "This address is right" does, said under the three buttons. */
+.qr-banner__aside {
+  margin: 0;
+  font-size: 12px;
+  color: var(--warn-ink);
+  text-wrap: pretty;
+}
+.qr-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.qr-banner code,
+.qr-address code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+/* The paper warning is a quieter one-sentence banner under a field. */
+.qr-banner--paper {
+  padding: 8px 12px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.qr-reprint__list {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Page-level placement: the banner sits under the page head, full width. */
+.qr-page-banner {
+  margin-bottom: 16px;
+}
+
+/* "QR codes on tags": the address the printout will carry, the phone test
+   and the no-QR switch, one group wherever tags are printed. It sits flat
+   inside its card or dialog (no card in a card): a divider above, no frame. */
+.qr-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.qr-group__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.qr-address {
+  margin: 0;
+  text-wrap: pretty;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.qr-address strong {
+  color: var(--ink);
+}
+.qr-switch-note {
+  margin: -4px 0 0 24px;
+}
+
+/* The phone test (FR14): a scannable code, what to do, and the badge. */
+.qr-phone-test {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.qr-phone-test__code {
+  width: 112px;
+  height: 112px;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.qr-phone-test__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qr-phone-test__title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+.qr-phone-test__hint {
+  margin: 0;
+  text-wrap: pretty;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+/* Tested / Not tested: a status, so a .badge. Success tokens for a pass,
+   neutral for not tested (not amber: not testing is no fault). */
+.badge--tested {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  border-color: var(--ok-border);
+}
+.badge--untested {
+  background: var(--surface);
+  color: var(--ink-2);
+  border-color: var(--line-strong);
+}
+.badge--tested svg,
+.badge--untested svg {
+  flex-shrink: 0;
+}
+
+/* Posters: the group sits under the print row, closed by a second divider
+   before the poster's own fields. */
+.posters-qr {
+  margin: 4px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The export page: the group under the workbook download. */
+.export-qr {
+  margin-top: 16px;
+}
+
+@media (max-width: 520px) {
+  .qr-phone-test {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A button inside these groups never wraps its label. */
+.qr-banner__actions .btn,
+.qr-phone-test__body .btn {
+  white-space: nowrap;
+}
+
+/* The Tags and All rows of Export PDFs name the address under their hint. */
+.qr-row-address {
+  font-size: 12px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.qr-row-address code {
+  font-family: var(--font-mono);
+}
+
+/* What a banner's own request said when it was not saved. */
+.qr-banner__error {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--danger-ink);
+  text-wrap: pretty;
+}
+/* The phone test's square while the code is made, or when none could be. */
+.qr-phone-test__code--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qr-phone-test__code--empty .loading-page {
+  min-height: 0;
+  padding: 0;
+}
+.qr-phone-test__code--empty .loading-spinner {
+  margin-bottom: 0;
+}
+.qr-phone-test__code--empty .loading-text:empty {
+  display: none;
+}
+/* An expired code is dimmed: New code is the way on. */
+.qr-phone-test__code--expired {
+  opacity: 0.35;
+}
+.qr-phone-test__hint--error {
+  color: var(--danger-ink);
+}
+/* The dashboard's phone-test dialog holds the test alone: no divider. */
+.qr-group--dialog {
+  padding-top: 0;
+  border-top: 0;
+}

@@ -17,6 +17,13 @@ import { andList } from './list_phrase.jsx';
 import { useLinkStatus } from './link_status.jsx';
 import { acceptTap } from './tap_guard.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
+// Printed QR address safety: the one owner of every judgement and part the
+// dashboard and the Export PDFs dialog show about it (import-only).
+import {
+  useAddressStatus, useQrCodesOn, computerMoved, tagsCarryCodes, tagsCanCarryCodes,
+  revealNoteCompetitions, revealLinkNote, qrOption, scrollToPhoneTest,
+  MovedBanner, ReprintList, PhoneTest, PhoneTestDialog, TagsQrGroup, QrRowAddress,
+} from './qr_address.jsx';
 
 const { useState, useMemo, useEffect, useRef, useLayoutEffect } = React;
 
@@ -450,6 +457,13 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   const hasStartableWork = startable.length + blocked.length > 0;
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
   const [allWinnersOpen, setAllWinnersOpen] = useState(false);
+  // The address status the moved-network banner judges by (qr_address.jsx),
+  // read as the dashboard opens and again on its own events. The Export PDFs
+  // dialog is handed the same status and reads it again as it opens. The
+  // dashboard has no phone test of its own, so the banner's "Test with your
+  // phone" opens one in a small dialog.
+  const qr = useAddressStatus({ password, publicURL: t.publicURL });
+  const [phoneTestOpen, setPhoneTestOpen] = useState(false);
   const scheduleEnabled = !!(authConfig?.scheduleEnabled);
 
   // The subscription below is made once, so it reads the tournament and the
@@ -568,6 +582,10 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           </div>
         </div>
 
+        {/* The computer moved to another network (FR5): under the page head,
+            the first thing read after the tournament's name. */}
+        <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={() => setPhoneTestOpen(true)} />
+
         {/* First-run: an empty tournament has no matches, so the match-count
             stat strip ("Matches done 0/0", "Now 0"), the tournament-wide score
             editor, and the per-shiaijo operator views are all dead widgets. Show
@@ -682,9 +700,16 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           tournament={t}
           password={password}
           comps={comps}
+          qr={qr}
           showToast={showToast}
           onClose={() => setExportPdfOpen(false)}
+          // The dialog's Edit details (the moved-network banner) closes the
+          // dialog before the page moves to Edit details.
+          onEditTournament={() => { setExportPdfOpen(false); onEditTournament(); }}
         />
+      )}
+      {phoneTestOpen && (
+        <PhoneTestDialog qr={qr} address={t.publicURL} onClose={() => setPhoneTestOpen(false)} />
       )}
       {allWinnersOpen && (
         <AllWinnersModal
@@ -761,21 +786,61 @@ function skippedCompetitionNames(skipped, comps) {
 // the same list. Both cases render a PERSISTENT warning inside the modal
 // (not just a toast, which disappears before the operator can read a list of
 // competition names) naming each skipped competition and why.
-function ExportPdfModal({ tournament, password, comps, onClose, showToast }) {
+//
+// Printed QR address safety (FR5, FR8 to FR11, FR14). `qr` is the dashboard's
+// address status (useAddressStatus), read again as the dialog opens; without
+// it (a host that passes none) no banner, reprint list or phone test shows.
+// Between the intro and the list sits the moved-network banner, or else the
+// reprint list. The Tags and All rows name the address their QR codes open,
+// or say "Without QR codes", when some competition's tags carry codes; the
+// "QR codes on tags" group with the phone test and the "Print QR codes on the
+// tags" tick box follows the list whenever some competition's tags can carry
+// them. Unticking it sends `qr=off` with a Tags or All download, and names the
+// competitions whose tags then lose their reveal links (the Reveal link note).
+const QR_TYPES = new Set(["tags", "all"]);
+
+function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTournament, showToast }) {
   const [busyType, setBusyType] = useState("");
   // The most recent export attempt's skipped list, [] when nothing was
   // skipped (or before any attempt). Replaced wholesale on every new
   // download so the banner always reflects the LAST attempt, never a stale
   // one from an earlier row.
   const [skipped, setSkipped] = useState([]);
+  const publicURL = (tournament && tournament.publicURL) || "";
+  const [codesOn, setCodesOn] = useQrCodesOn(publicURL);
+  const [phoneTestOpen, setPhoneTestOpen] = useState(false);
+  // The dialog is a screen of its own: it reads the address status as it opens.
+  const refreshQr = qr && qr.refresh;
+  useEffect(() => { if (refreshQr) refreshQr(); }, [refreshQr]);
+
+  const pdfOpts = { pdf: true };
+  const rowsNameAddress = (comps || []).some((c) => tagsCarryCodes(c, tournament, pdfOpts));
+  const showQrGroup = (comps || []).some((c) => tagsCanCarryCodes(c, pdfOpts));
+  const revealNote = revealLinkNote(revealNoteCompetitions(comps, tournament, pdfOpts).map((c) => c.name || c.id));
+  const moved = computerMoved(qr && qr.status);
+  // The banner's "Test with your phone": the group's own test when it shows,
+  // else the same test right under the banner (the box unticked, or no
+  // competition whose tags can carry codes). Never a second dialog over this
+  // one, so one Escape still closes one layer.
+  const groupTestShown = showQrGroup && codesOn && !!publicURL.trim();
+  const testPhone = () => { if (!scrollToPhoneTest()) setPhoneTestOpen(true); };
 
   const download = async (type) => {
     if (busyType) return;
     setBusyType(type);
     setSkipped([]);
     try {
-      const { blob, skipped: sk } = await window.API.exportPDFs(type, password);
+      // `qr=off` rides only on the downloads that print tags, and only when
+      // the box is unticked; otherwise the request is as it always was.
+      // With no Public URL the box is unticked by itself and the tags carry
+      // no codes anyway, so nothing is sent.
+      const off = QR_TYPES.has(type) && publicURL.trim() ? qrOption(codesOn) : null;
+      const { blob, skipped: sk } = off
+        ? await window.API.exportPDFs(type, password, off)
+        : await window.API.exportPDFs(type, password);
       setSkipped(sk);
+      // A Tags or All download may have recorded the address it printed.
+      if (QR_TYPES.has(type) && refreshQr) refreshQr();
       const stem = (tournament && tournament.name ? tournament.name : "tournament")
         .replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "") || "tournament";
       downloadBlob(blob, `${stem}_${type}_pdfs.zip`);
@@ -809,6 +874,16 @@ function ExportPdfModal({ tournament, password, comps, onClose, showToast }) {
           Generates print-ready PDFs from the current tournament using LibreOffice.
           Each download is a ZIP. Generation can take up to a minute.
         </p>
+        {moved ? (
+          <MovedBanner qr={qr} className="" onEditDetails={onEditTournament} onTestPhone={testPhone} />
+        ) : (
+          <ReprintList qr={qr} publicURL={publicURL} competitions={comps} className="" />
+        )}
+        {phoneTestOpen && !groupTestShown && (
+          <div className="qr-group qr-group--dialog">
+            <PhoneTest qr={qr} address={publicURL} />
+          </div>
+        )}
         {skippedNamed.length > 0 && (
           <div className="alert alert--warn" data-testid="export-pdf-skipped-banner">
             <strong>{skippedNamed.length === 1 ? "1 competition was" : `${skippedNamed.length} competitions were`} not included:</strong>
@@ -824,6 +899,7 @@ function ExportPdfModal({ tournament, password, comps, onClose, showToast }) {
             <div>
               <div style={{ fontWeight: 600 }}>{label}</div>
               <div style={{ fontSize: 12, color: "var(--ink-3)" }}>{hint}</div>
+              {rowsNameAddress && QR_TYPES.has(type) && <QrRowAddress codesOn={codesOn} address={publicURL} />}
             </div>
             <button
               className={"btn btn--sm" + (type === "all" ? " btn--primary" : "")}
@@ -834,6 +910,13 @@ function ExportPdfModal({ tournament, password, comps, onClose, showToast }) {
             </button>
           </div>
         ))}
+        {showQrGroup && (
+          <TagsQrGroup
+            qr={qr} publicURL={publicURL}
+            codesOn={codesOn} onCodesOn={setCodesOn}
+            revealNote={revealNote}
+          />
+        )}
       </div>
     </Modal>
   );

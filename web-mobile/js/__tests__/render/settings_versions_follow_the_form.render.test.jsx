@@ -23,7 +23,11 @@ const STUBBED_GLOBALS = {
   SponsorsManager: Stub('SponsorsManager'),
   BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
-  API: { updateCompetitionAwards: vi.fn() },
+  API: {
+    updateCompetitionAwards: vi.fn(),
+    // The Public URL field's address status refreshes on server events.
+    subscribeToEvents: vi.fn(() => () => {}),
+  },
 };
 
 let restoreGlobals;

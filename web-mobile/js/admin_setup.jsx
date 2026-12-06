@@ -207,6 +207,7 @@ import {
   anyCompetitionHidesNames, publicNamesApplyTargets, confirmPublicNamesApply, PUBLIC_NAMES_APPLY_FAILED,
   HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
+import { useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords } from './qr_address.jsx';
 
 function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
   // In locked mode the on-disk Password is irrelevant: auth comes
@@ -325,6 +326,16 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const hasPublicInfo = !!(publicURL || venueAddress || venueMapURL || openingTime ||
     closingTime || websiteURL || awardsNote || infoNotes || (contacts && contacts.length));
   const [publicOpen, setPublicOpen] = useState(hasPublicInfo);
+  // bc-qrpr, bc-qrfw: the Public URL as typed is judged for paper: a local
+  // address only works on this network (the paper warning), and printouts
+  // made with another address are listed (the reprint list). The status is
+  // read for the SAVED Public URL; the judgement is made on the typed one.
+  const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
+  const paperWarns = publicURLIsLocal(publicURL);
+  const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
+  const addressWarns = paperWarns || reprintShows;
+  // A warning must never sit behind a collapsed card: open it when one shows.
+  useEffect(() => { if (addressWarns) setPublicOpen(true); }, [addressWarns]);
 
   // mp-sspn: dirty tracking for the unsaved-changes cue + cancel guard.
   // Branding colours/title ride along on "Save changes" (via onThemeChange ->
@@ -687,6 +698,12 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                     return `Links will use this device's address (${label}), which may not be reachable by remote attendees. Set a Public URL to fix this.`;
                   })()}
                 </window.FieldError>
+              )}
+              {addressWarns && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: paperWarns ? 0 : 8 }}>
+                  <PaperWarning url={publicURL} />
+                  <ReprintList qr={addressQr} publicURL={publicURL} competitions={tournament.competitions} className="qr-banner--field" />
+                </div>
               )}
             </div>
             <div className="field">

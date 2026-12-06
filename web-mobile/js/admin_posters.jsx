@@ -15,6 +15,14 @@
 //     over the print sheet in css/posters.css. It never saves; Print all asks
 //     first. The browser's own Print (Cmd+P, Ctrl+P) prints what Print this
 //     poster prints, or, while a text is over its limit, a sheet that says so.
+//     Each print records the address its codes open (qr_address.jsx's
+//     recordPosters), once: Print and Print all before the dialog opens, and
+//     the browser's own Print as it begins; a print that is blocked records
+//     nothing, and a record that fails never stops a print.
+// Above the picker sit the printed-address warnings (qr_address.jsx): the
+// moved-network banner, or else the paper warning, then the reprint list; the
+// "QR codes on these posters" group with the phone test sits under the Print
+// row, with no tick box, since a poster always carries a code.
 // Leaving with unsaved changes asks first (the unsaved-entries warning), and a
 // reload or a closed tab gets the browser's own prompt.
 
@@ -42,6 +50,16 @@ import { Icon } from "./icon.jsx";
 import { useLatestRef } from "./latest_ref.jsx";
 import { publishHeight } from "./published_height.jsx";
 import { useDialogFocus } from "./dialog_focus.jsx";
+import {
+  MovedBanner,
+  PaperWarning,
+  PostersQrGroup,
+  ReprintList,
+  computerMoved,
+  recordPosters,
+  scrollToPhoneTest,
+  useAddressStatus,
+} from "./qr_address.jsx";
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
 
@@ -125,8 +143,11 @@ function usePhone() {
 //   tournament       the tournament (kept fresh by the app)
 //   onSave(patch, opts)  the settings save (AdminApp's updateTournament)
 //   onBack, onEditTournament, onLogout, onViewerMode  the page's exits
-export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament, onLogout, onViewerMode }) {
+//   password         the organiser's password, for the printed-address reads
+//                    and the print records
+export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament, onLogout, onViewerMode, password }) {
   const t = tournament || {};
+  const qr = useAddressStatus({ password, publicURL: t.publicURL });
   const AdminTopbar = window.AdminTopbar;
   const Breadcrumbs = window.Breadcrumbs;
   const Modal = window.Modal;
@@ -179,6 +200,8 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
   const tournamentRef = useLatestRef(t);
   const saveSeqRef = useRef(0);
   const printingRef = useRef(false);
+  // What the browser's own Print records as it begins (set each render, below).
+  const browserPrintRef = useRef(() => {});
   const leavingRef = useRef(false);
 
   const dirty = postersChanged(draft, savedBlock);
@@ -186,7 +209,8 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
   useEffect(() => { if (dirty || saving) setTouched(true); }, [dirty, saving]);
 
   // While the page is mounted, a print the page did not start itself shows the
-  // standby root; a print started by a Print button has its own root.
+  // standby root and records the posters' address; a print started by a Print
+  // button has its own root and was recorded as it was asked for.
   useEffect(() => {
     document.body.appendChild(standby);
     let ours = false;
@@ -194,6 +218,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
       if (printingRef.current) return;
       ours = true;
       document.body.classList.add(PRINTING_CLASS);
+      browserPrintRef.current();
     };
     const after = () => {
       if (!ours) return;
@@ -242,8 +267,18 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
   const sponsorsOffered = Array.isArray(t.sponsors) && t.sponsors.some((s) => s && s.file);
   const address = posterAddress(t, selected);
   const showAddressWarning = !String(t.publicURL || "").trim() && isNonPublicOrigin(window.location.origin);
+  // The address every poster's code is built on (the Public URL, or this
+  // browser's own address while it is blank): what a print records and the
+  // phone test checks.
+  const postersBase = linkBase(t);
+  const moved = computerMoved(qr.status);
 
   const tooLong = postersTooLong(draft);
+  // The browser's own Print records the address, unless a text over its limit
+  // blocks the poster (the sheet then says so and nothing is printed).
+  useLayoutEffect(() => {
+    browserPrintRef.current = () => { if (!tooLong) recordPosters(qr, postersBase); };
+  });
   // Each poster's markers on the picker, and the posters a too-long text sits on.
   const flags = new Map(list.map((p) => [p.key, posterFlags(draft, savedBlock, p)]));
   const overLabels = list.filter((p) => flags.get(p.key).tooLong).map((p) => p.label);
@@ -306,10 +341,12 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
 
   // Print: the chosen posters, from the draft, into a print root of their own
   // under <body>, which the print sheet alone shows on paper. Nothing prints
-  // while a text is over its limit (it would not fit the poster).
+  // while a text is over its limit (it would not fit the poster). The print is
+  // recorded once, before the dialog opens; the record never holds it.
   const print = (posters) => {
     if (printingRef.current || tooLong) return;
     printingRef.current = true;
+    recordPosters(qr, postersBase);
     const node = document.createElement("div");
     node.className = "poster-print-root";
     document.body.appendChild(node);
@@ -392,6 +429,14 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
           </div>
         </div>
 
+        {/* The computer moved, or else the saved Public URL is a local address
+            (FR5, FR2): one banner, never both. The blank-URL warning below
+            needs a blank Public URL, so it never shows with either. */}
+        {moved
+          ? <MovedBanner qr={qr} onEditDetails={editDetails} onTestPhone={scrollToPhoneTest} />
+          : <PaperWarning url={t.publicURL} className="qr-page-banner" />}
+        <ReprintList qr={qr} publicURL={t.publicURL} competitions={t.competitions} />
+
         {showAddressWarning && (
           <div className="alert alert--warn poster-no-print" role="note" data-testid="posters-address-warning">
             No public address is set, so the codes open this device&apos;s address ({window.location.origin}), which phones at the venue may not reach.{" "}
@@ -446,6 +491,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
                   {tooLong ? overLimitSentence(overLabels) : ""}
                 </div>
               </div>
+              <PostersQrGroup qr={qr} address={postersBase} />
               <h2 className="posters-editing">{selected.label} poster</h2>
               {refusal && (
                 <div className="alert alert--error" role="alert" data-testid="posters-refusal">{refusal.message}</div>

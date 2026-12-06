@@ -1424,6 +1424,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       onEditTournament={() => setView({ kind: "editTournament" })}
       onLogout={onLogout}
       onViewerMode={onViewerMode}
+      password={password}
     />;
   }
 
@@ -1474,6 +1475,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       onBack={() => setView({ kind: "dashboard" })}
       onOpenCompetition={(id, section) => setView({ kind: "competition", id, section: section || "overview" })}
       onCreateCompetition={() => setView({ kind: "createComp" })}
+      onEditTournament={() => setView({ kind: "editTournament" })}
       onUpdate={(next) => updateCompetition(c.id, next)}
       // Answers { ok } so a caller that shows the outcome (the data-issue
       // banner's Reload) can say a failed request, never only the console;

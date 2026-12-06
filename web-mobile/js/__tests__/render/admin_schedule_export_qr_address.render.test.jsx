@@ -1,0 +1,157 @@
+// The Export & print page's part of the printed QR address safety: the moved
+// banner or the reprint list above the cards, the "QR codes on tags" group in
+// the Export card only where the tags can carry codes, `qr=off` on the template
+// download only when the box is unticked, and the Reveal link note.
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const req = vi.hoisted(() => ({
+  fetchAddressStatus: vi.fn(),
+  confirmAddress: vi.fn(),
+  recordPostersPrint: vi.fn(),
+  clearPrintRecords: vi.fn(),
+  makeCheckCode: vi.fn(),
+}));
+
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...req,
+}));
+vi.mock('../../blob_download.jsx', () => ({ downloadBlob: vi.fn() }));
+
+const { AdminExport } = await import('../../admin_schedule_export.jsx');
+const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, SET_PUBLIC_URL_HINT, MOVED_TITLE, REPRINT_TITLE } =
+  await import('../../qr_address.jsx');
+
+const OLD = 'http://192.168.1.20:8093';
+const NEW = 'http://10.0.4.37:8093';
+
+const comp = (over = {}) => ({
+  id: 'c1',
+  name: 'Open Men',
+  status: 'pools',
+  config: {
+    format: 'pools',
+    numberPrefix: 'A',
+    players: [{ name: 'Alice', dojo: 'DA' }],
+    ...over.config,
+  },
+  ...over.top,
+});
+
+function status(over = {}) {
+  return {
+    publicURL: NEW, host: '10.0.4.37', hostIsIP: true, held: true,
+    addresses: ['10.0.4.37'], records: [], pass: null, confirmation: null,
+    ...over,
+  };
+}
+
+let exportDrawTemplate;
+beforeEach(() => {
+  for (const fn of Object.values(req)) fn.mockReset();
+  req.fetchAddressStatus.mockResolvedValue(status());
+  // The phone test's code stays pending: this page's tests do not judge it.
+  req.makeCheckCode.mockReturnValue(new Promise(() => {}));
+  exportDrawTemplate = vi.fn().mockResolvedValue(new Blob(['x']));
+  window.API = { subscribeToEvents: vi.fn(() => () => {}), exportDrawTemplate };
+});
+afterEach(() => { delete window.API; });
+
+async function mount(c, t, props = {}) {
+  let r;
+  await act(async () => {
+    r = render(<AdminExport c={c} t={t} password="pw" {...props} />);
+  });
+  return r;
+}
+
+const templateButton = (container) => Array.from(container.querySelectorAll('button.btn--full')).at(-1);
+
+describe('AdminExport QR address safety', () => {
+  it('shows the group in the Export card for a drawn, numbered competition with a Public URL', async () => {
+    const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
+    expect(screen.getByTestId('qr-tags-group')).toBeTruthy();
+    expect(container.querySelector('.export-qr [data-testid="qr-tags-group"]')).toBeTruthy();
+    expect(screen.getByTestId('qr-on-switch').checked).toBe(true);
+  });
+
+  it.each([
+    ['before the draw', comp({ top: { status: 'setup' } }), { publicURL: NEW }],
+    ['for Swiss', comp({ config: { format: 'swiss' } }), { publicURL: NEW }],
+    ['without a number prefix', comp({ config: { numberPrefix: '' } }), { publicURL: NEW }],
+    ['without a Public URL', comp(), { publicURL: '' }],
+  ])('has no group %s', async (_n, c, t) => {
+    await mount(c, { id: 't1', ...t });
+    expect(screen.queryByTestId('qr-tags-group')).toBeNull();
+  });
+
+  it('sends no qr option while the box is ticked', async () => {
+    const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
+    await act(async () => { fireEvent.click(templateButton(container)); });
+    expect(exportDrawTemplate).toHaveBeenCalledWith('c1', 'pw', null);
+  });
+
+  it('sends qr=off once the box is unticked, and says the tags print without codes', async () => {
+    const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
+    fireEvent.click(screen.getByTestId('qr-on-switch'));
+    expect(screen.getByText(TAGS_WITHOUT_CODES)).toBeTruthy();
+    await act(async () => { fireEvent.click(templateButton(container)); });
+    expect(exportDrawTemplate).toHaveBeenCalledWith('c1', 'pw', 'off');
+  });
+
+  it('sends no qr option where the group is not shown', async () => {
+    const { container } = await mount(comp({ top: { status: 'draw-ready' } }), { id: 't1', publicURL: '' });
+    await act(async () => { fireEvent.click(templateButton(container)); });
+    expect(exportDrawTemplate).toHaveBeenCalledWith('c1', 'pw', null);
+  });
+
+  it('shows the Reveal link note only when unticked, for a competition hidden by a link per person', async () => {
+    await mount(comp({ top: { publicNames: 'person' } }), { id: 't1', publicURL: NEW });
+    expect(screen.queryByText(REVEAL_LINK_NOTE_HERE)).toBeNull();
+    fireEvent.click(screen.getByTestId('qr-on-switch'));
+    expect(screen.getByText(REVEAL_LINK_NOTE_HERE)).toBeTruthy();
+  });
+
+  it('shows no Reveal link note when names are not hidden by a link per person', async () => {
+    await mount(comp({ top: { publicNames: 'hidden' } }), { id: 't1', publicURL: NEW });
+    fireEvent.click(screen.getByTestId('qr-on-switch'));
+    expect(screen.queryByText(REVEAL_LINK_NOTE_HERE)).toBeNull();
+  });
+
+  it('shows the moved banner above the cards, its Edit details going to the tournament details', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, held: false }));
+    const onEdit = vi.fn();
+    const { container } = await mount(comp(), { id: 't1', publicURL: OLD }, { onEditTournament: onEdit });
+    expect(screen.getByText(MOVED_TITLE)).toBeTruthy();
+    const banner = screen.getByTestId('qr-moved-banner');
+    expect(banner.compareDocumentPosition(container.querySelector('.row')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByText('Edit details'));
+    expect(onEdit).toHaveBeenCalled();
+    expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+  });
+
+  it('shows the reprint list when printouts carry another address, and no banner', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      records: [{ kind: 'tags-workbook', competitionId: 'c1', address: OLD, at: Date.now() }],
+    }));
+    await mount(comp(), { id: 't1', publicURL: NEW });
+    expect(screen.getByText(REPRINT_TITLE)).toBeTruthy();
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+  });
+
+  it('shows neither when the status read fails', async () => {
+    req.fetchAddressStatus.mockRejectedValue(new Error('down'));
+    await mount(comp(), { id: 't1', publicURL: NEW });
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+  });
+
+  it('reads the status again after a template download that drew codes', async () => {
+    const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
+    const before = req.fetchAddressStatus.mock.calls.length;
+    await act(async () => { fireEvent.click(templateButton(container)); });
+    await waitFor(() => expect(req.fetchAddressStatus.mock.calls.length).toBeGreaterThan(before));
+  });
+});

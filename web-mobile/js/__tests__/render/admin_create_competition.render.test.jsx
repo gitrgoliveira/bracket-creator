@@ -45,6 +45,8 @@ const STUBBED_GLOBALS = {
     // field changes (starting blank). Resolving "" keeps it a no-op for
     // every fixture here, none of which is about numbering.
     getNumberPrefixDefault: vi.fn().mockResolvedValue({ numberPrefix: '' }),
+    // The Public URL field's address status refreshes on server events.
+    subscribeToEvents: vi.fn(() => () => {}),
   },
 };
 

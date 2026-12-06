@@ -1,0 +1,339 @@
+// The shared parts of the printed QR address safety (qr_address.jsx), mounted
+// with real React: the moved-network banner, the paper warning, the reprint
+// list, the phone test in each of its states, the "QR codes on tags" group,
+// the tick box hook, the status hook and the dashboard's phone-test dialog.
+// The requests are mocked at the module the parts import them from.
+
+import React from 'react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const req = vi.hoisted(() => ({
+    fetchAddressStatus: vi.fn(),
+    confirmAddress: vi.fn(),
+    recordPostersPrint: vi.fn(),
+    clearPrintRecords: vi.fn(),
+    makeCheckCode: vi.fn(),
+}));
+
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
+    ...(await importOriginal()),
+    ...req,
+}));
+
+const {
+    MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
+    useQrCodesOn, useAddressStatus, recordPosters,
+    MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, TAGS_WITHOUT_CODES,
+    SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
+    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, NEW_CODE_LABEL,
+} = await import('../../qr_address.jsx');
+
+const OLD = 'http://192.168.1.20:8093';
+const NEW = 'http://10.0.4.37:8093';
+
+function status(over = {}) {
+    return {
+        publicURL: OLD, host: '192.168.1.20', hostIsIP: true, held: false,
+        addresses: ['10.0.4.37'], records: [], pass: null, confirmation: null,
+        ...over,
+    };
+}
+
+function qrOf(s, over = {}) {
+    return { status: s, password: 'pw', apply: vi.fn(), refresh: vi.fn(), ...over };
+}
+
+let listeners;
+beforeEach(() => {
+    for (const fn of Object.values(req)) fn.mockReset();
+    listeners = [];
+    window.API = {
+        subscribeToEvents: vi.fn((fn) => {
+            listeners.push(fn);
+            return () => { listeners = listeners.filter((l) => l !== fn); };
+        }),
+    };
+});
+afterEach(() => {
+    delete window.API;
+});
+
+describe('MovedBanner', () => {
+    it('names the old and the current address, with its three buttons', () => {
+        const onEdit = vi.fn();
+        const onTest = vi.fn();
+        render(<MovedBanner qr={qrOf(status())} onEditDetails={onEdit} onTestPhone={onTest} />);
+        const banner = screen.getByTestId('qr-moved-banner');
+        expect(banner).toHaveTextContent(MOVED_TITLE);
+        expect(banner).toHaveTextContent(`The Public URL points at ${OLD}, but this computer is now at ${NEW}.`);
+        expect(banner).toHaveTextContent("Anything printed with the old address won't open.");
+        fireEvent.click(screen.getByRole('button', { name: EDIT_DETAILS_LABEL }));
+        fireEvent.click(screen.getByRole('button', { name: TEST_PHONE_LABEL }));
+        expect(onEdit).toHaveBeenCalledTimes(1);
+        expect(onTest).toHaveBeenCalledTimes(1);
+    });
+
+    it('joins several current addresses with "or"', () => {
+        render(<MovedBanner qr={qrOf(status({ addresses: ['10.0.4.37', '10.0.5.2'] }))} />);
+        expect(screen.getByTestId('qr-moved-banner')).toHaveTextContent(`now at ${NEW} or http://10.0.5.2:8093.`);
+    });
+
+    it('says so when the computer has no address', () => {
+        render(<MovedBanner qr={qrOf(status({ addresses: [] }))} />);
+        expect(screen.getByTestId('qr-moved-banner')).toHaveTextContent('this computer has no network address right now.');
+    });
+
+    it('draws nothing when the computer has not moved or the read failed', () => {
+        const { container, rerender } = render(<MovedBanner qr={qrOf(status({ held: true }))} />);
+        expect(container).toBeEmptyDOMElement();
+        rerender(<MovedBanner qr={qrOf(null)} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('This address is right saves the confirmation and lays the answer on the status', async () => {
+        const answer = status({ confirmation: { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 } });
+        req.confirmAddress.mockResolvedValue(answer);
+        const qr = qrOf(status());
+        render(<MovedBanner qr={qr} />);
+        fireEvent.click(screen.getByRole('button', { name: ADDRESS_RIGHT_LABEL }));
+        expect(req.confirmAddress).toHaveBeenCalledWith('pw', OLD);
+        await waitFor(() => expect(qr.apply).toHaveBeenCalledWith(answer));
+        expect(qr.refresh).toHaveBeenCalled();
+    });
+
+    it('shows why a confirmation was refused, and reads again when the Public URL changed', async () => {
+        const err = Object.assign(new Error('The Public URL changed. Check it and try again.'), { code: 'public_url_changed' });
+        req.confirmAddress.mockRejectedValue(err);
+        const qr = qrOf(status());
+        render(<MovedBanner qr={qr} />);
+        fireEvent.click(screen.getByRole('button', { name: ADDRESS_RIGHT_LABEL }));
+        expect(await screen.findByTestId('qr-moved-error')).toHaveTextContent('The Public URL changed.');
+        expect(qr.refresh).toHaveBeenCalled();
+        expect(qr.apply).not.toHaveBeenCalled();
+    });
+});
+
+describe('PaperWarning', () => {
+    it('warns for a local Public URL only', () => {
+        const { rerender, container } = render(<PaperWarning url={OLD} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(PAPER_WARNING);
+        rerender(<PaperWarning url="https://kendo.example.org" />);
+        expect(container).toBeEmptyDOMElement();
+        rerender(<PaperWarning url="" />);
+        expect(container).toBeEmptyDOMElement();
+    });
+});
+
+describe('ReprintList', () => {
+    const at = new Date(2026, 11, 3, 10).getTime();
+    const records = [
+        { kind: 'posters', address: OLD, at },
+        { kind: 'tags-pdf', address: OLD, at: at + 5, competitionId: 'men' },
+        { kind: 'tags-pdf', address: NEW, at: at + 9, competitionId: 'women' },
+    ];
+    const comps = [{ id: 'men', name: 'Men up to 2D' }, { id: 'women', name: 'Women up to 2D' }];
+
+    it('lists the printouts made with another address', () => {
+        render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
+        const list = screen.getByTestId('qr-reprint-list');
+        expect(list).toHaveTextContent(`Posters and tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
+        expect(list).not.toHaveTextContent('Women up to 2D');
+    });
+
+    it('draws nothing when every printout carries the Public URL', () => {
+        const { container } = render(<ReprintList qr={qrOf(status({ records: records.slice(2) }))} publicURL={NEW} competitions={comps} />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    it('clears exactly the records it listed', async () => {
+        req.clearPrintRecords.mockResolvedValue({ records: records.slice(2) });
+        const qr = qrOf(status({ records }));
+        render(<ReprintList qr={qr} publicURL={NEW} competitions={comps} />);
+        fireEvent.click(screen.getByRole('button', { name: REPRINTED_LABEL }));
+        expect(req.clearPrintRecords).toHaveBeenCalledWith('pw', [
+            { kind: 'posters', address: OLD, at },
+            { kind: 'tags-pdf', address: OLD, at: at + 5, competitionId: 'men' },
+        ]);
+        await waitFor(() => expect(qr.apply).toHaveBeenCalledWith({ records: records.slice(2) }));
+        expect(qr.refresh).toHaveBeenCalled();
+    });
+
+    it('shows why a clear was refused', async () => {
+        req.clearPrintRecords.mockRejectedValue(new Error('Something went wrong.'));
+        render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
+        fireEvent.click(screen.getByRole('button', { name: REPRINTED_LABEL }));
+        expect(await screen.findByTestId('qr-reprint-error')).toHaveTextContent('Something went wrong.');
+    });
+});
+
+describe('PhoneTest', () => {
+    it('shows a spinner while the code is made, then the code for the address', async () => {
+        let resolve;
+        req.makeCheckCode.mockReturnValue(new Promise((r) => { resolve = r; }));
+        render(<PhoneTest qr={qrOf(status())} address={NEW + '/'} />);
+        expect(screen.getByTestId('qr-test-code-empty')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: NEW_CODE_LABEL })).toBeDisabled();
+        expect(req.makeCheckCode).toHaveBeenCalledWith('pw', NEW);
+        await act(async () => resolve({ code: 'abc123', expiresInMs: 600000 }));
+        expect(screen.getByTestId('qr-test-code')).toHaveAttribute('data-text', `${NEW}/check/abc123`);
+        expect(screen.getByTestId('qr-test-hint')).toHaveTextContent(PHONE_TEST_HINT);
+        expect(screen.getByTestId('qr-test-badge')).toHaveTextContent(UNTESTED_LABEL);
+        expect(screen.getByRole('button', { name: NEW_CODE_LABEL })).toBeEnabled();
+    });
+
+    it('says why no code was made', async () => {
+        req.makeCheckCode.mockRejectedValue(new Error('Something went wrong.'));
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        expect(await screen.findByText('No test code was made: Something went wrong.')).toBeInTheDocument();
+        expect(screen.getByTestId('qr-test-code-empty')).toBeInTheDocument();
+    });
+
+    it('dims the code once it expires, and New code makes another', async () => {
+        req.makeCheckCode.mockResolvedValueOnce({ code: 'first', expiresInMs: 20 });
+        req.makeCheckCode.mockResolvedValueOnce({ code: 'second', expiresInMs: 600000 });
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        await waitFor(() => expect(screen.getByTestId('qr-test-hint')).toHaveTextContent(PHONE_TEST_EXPIRED));
+        expect(screen.getByTestId('qr-test-code')).toHaveClass('qr-phone-test__code--expired');
+        fireEvent.click(screen.getByRole('button', { name: NEW_CODE_LABEL }));
+        await waitFor(() => expect(screen.getByTestId('qr-test-code')).toHaveAttribute('data-text', `${NEW}/check/second`));
+        expect(screen.getByTestId('qr-test-code')).not.toHaveClass('qr-phone-test__code--expired');
+        expect(req.makeCheckCode).toHaveBeenCalledTimes(2);
+    });
+
+    it('turns to Tested once a phone opened the address on these addresses', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        const at = new Date(2026, 11, 6, 9, 5).getTime();
+        const s = status({ publicURL: NEW, host: '10.0.4.37', held: true, pass: { address: NEW, addresses: ['10.0.4.37'], at } });
+        render(<PhoneTest qr={qrOf(s)} address={NEW} />);
+        await screen.findByTestId('qr-test-code');
+        expect(screen.getByTestId('qr-test-badge')).toHaveTextContent(TESTED_LABEL);
+        expect(screen.getByTestId('qr-test-hint')).toHaveTextContent('A phone opened this address from this network at 09:05.');
+    });
+});
+
+describe('TagsQrGroup', () => {
+    beforeEach(() => req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 }));
+
+    it('with the box ticked shows the address the codes open and the phone test', async () => {
+        const onCodesOn = vi.fn();
+        render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW + '/'} codesOn onCodesOn={onCodesOn} />);
+        expect(screen.getByTestId('qr-address-line')).toHaveTextContent(`QR codes on these tags open ${NEW}.`);
+        await screen.findByTestId('qr-test-code');
+        const box = screen.getByTestId('qr-on-switch');
+        expect(box).toBeChecked();
+        fireEvent.click(box);
+        expect(onCodesOn).toHaveBeenCalledWith(false);
+    });
+
+    it('unticked says the tags print without codes, with the Reveal link note', () => {
+        render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={false} revealNote="Men hides names." />);
+        expect(screen.getByTestId('qr-tags-group')).toHaveTextContent(TAGS_WITHOUT_CODES);
+        expect(screen.getByTestId('qr-off-reveal-note')).toHaveTextContent('Men hides names.');
+        expect(screen.queryByTestId('qr-phone-test')).not.toBeInTheDocument();
+        expect(req.makeCheckCode).not.toHaveBeenCalled();
+    });
+
+    it('with no Public URL the box is unticked and disabled, with the hint to set it', () => {
+        render(<TagsQrGroup qr={qrOf(status())} publicURL="" codesOn revealNote="Men hides names." />);
+        const box = screen.getByTestId('qr-on-switch');
+        expect(box).not.toBeChecked();
+        expect(box).toBeDisabled();
+        expect(screen.getByTestId('qr-set-url-hint')).toHaveTextContent(SET_PUBLIC_URL_HINT);
+        expect(screen.queryByTestId('qr-off-reveal-note')).not.toBeInTheDocument();
+    });
+});
+
+describe('PostersQrGroup and PhoneTestDialog', () => {
+    beforeEach(() => req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 }));
+
+    it('the posters group names the posters address and tests it', async () => {
+        render(<PostersQrGroup qr={qrOf(status())} address={OLD} />);
+        expect(screen.getByTestId('qr-address-line')).toHaveTextContent(`QR codes on these posters open ${OLD}.`);
+        expect(await screen.findByTestId('qr-test-code')).toHaveAttribute('data-text', `${OLD}/check/abc`);
+    });
+
+    it('the dialog holds the phone test and closes', async () => {
+        const onClose = vi.fn();
+        render(<PhoneTestDialog qr={qrOf(status())} address={OLD} onClose={onClose} />);
+        expect(screen.getByTestId('qr-phone-test-dialog')).toBeInTheDocument();
+        await screen.findByTestId('qr-test-code');
+        // The Modal's own close and the footer's Close both close it.
+        for (const b of screen.getAllByRole('button', { name: 'Close' })) fireEvent.click(b);
+        expect(onClose).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('useQrCodesOn', () => {
+    function Box({ url }) {
+        const [on, setOn] = useQrCodesOn(url);
+        return <input type="checkbox" data-testid="box" checked={on} onChange={(e) => setOn(e.target.checked)} />;
+    }
+    it('is ticked with a Public URL, unticked without, and ticked again when one is set', () => {
+        const { rerender } = render(<Box url={NEW} />);
+        expect(screen.getByTestId('box')).toBeChecked();
+        fireEvent.click(screen.getByTestId('box'));
+        expect(screen.getByTestId('box')).not.toBeChecked();
+        rerender(<Box url="" />);
+        expect(screen.getByTestId('box')).not.toBeChecked();
+        rerender(<Box url={OLD} />);
+        expect(screen.getByTestId('box')).toBeChecked();
+    });
+});
+
+describe('useAddressStatus', () => {
+    function Probe({ publicURL }) {
+        const qr = useAddressStatus({ password: 'pw', publicURL });
+        return <MovedBanner qr={qr} />;
+    }
+
+    it('reads the status on open and again on an address_checked event', async () => {
+        req.fetchAddressStatus.mockResolvedValueOnce(status());
+        req.fetchAddressStatus.mockResolvedValueOnce(status({ pass: { address: OLD, addresses: ['10.0.4.37'], at: 1 } }));
+        render(<Probe publicURL={OLD} />);
+        expect(await screen.findByTestId('qr-moved-banner')).toBeInTheDocument();
+        expect(req.fetchAddressStatus).toHaveBeenCalledWith('pw');
+        await act(async () => listeners.forEach((l) => l({ type: 'address_checked' })));
+        await waitFor(() => expect(screen.queryByTestId('qr-moved-banner')).not.toBeInTheDocument());
+        expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores other events and reads again when the Public URL changes', async () => {
+        req.fetchAddressStatus.mockResolvedValue(status());
+        const { rerender } = render(<Probe publicURL={OLD} />);
+        await screen.findByTestId('qr-moved-banner');
+        await act(async () => listeners.forEach((l) => l({ type: 'match_updated' })));
+        expect(req.fetchAddressStatus).toHaveBeenCalledTimes(1);
+        rerender(<Probe publicURL={NEW} />);
+        await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2));
+    });
+
+    it('shows no banner when the read fails', async () => {
+        req.fetchAddressStatus.mockRejectedValue(new Error('down'));
+        const { container } = render(<Probe publicURL={OLD} />);
+        await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalled());
+        expect(container).toBeEmptyDOMElement();
+    });
+});
+
+describe('recordPosters', () => {
+    it('records the posters address and lays the answer on the status', async () => {
+        const records = [{ kind: 'posters', address: OLD, at: 1 }];
+        req.recordPostersPrint.mockResolvedValue({ records });
+        const qr = qrOf(status());
+        await recordPosters(qr, OLD + '/');
+        expect(req.recordPostersPrint).toHaveBeenCalledWith('pw', OLD);
+        expect(qr.apply).toHaveBeenCalledWith({ records });
+        expect(qr.refresh).toHaveBeenCalled();
+    });
+
+    it('never stops the print when the record was not written', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        req.recordPostersPrint.mockRejectedValue(new Error('down'));
+        const qr = qrOf(status());
+        await expect(recordPosters(qr, OLD)).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalled();
+        expect(qr.apply).not.toHaveBeenCalled();
+        warn.mockRestore();
+    });
+});

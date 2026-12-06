@@ -58,7 +58,7 @@ The **Court address** button on the organiser page shows the address the devices
 
 ## Stopping a copy with no icon
 
-Some copies cannot show the icon: a Homebrew install or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Such a copy stops with Ctrl+C in the terminal that started it.
+Some copies cannot show the icon: a Homebrew install on macOS or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Such a copy stops with Ctrl+C in the terminal that started it.
 
 Whether it was started from a terminal or by a double-click, the folder page and the organiser page also show **Stop Bracket Creator** at the bottom. The button shows only in a browser on the computer running Bracket Creator. A court tablet, screen or phone never sees it, and the app refuses a stop sent from one.
 

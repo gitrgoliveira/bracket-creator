@@ -70,6 +70,21 @@ These changes are held on the device instead, and sent when the connection retur
 
 A password change waits for tournament settings saves still held on this device. **Change the password now** asks you to confirm first.
 
+### When the venue link drops
+
+The console keeps a copy of the tournament on the tablet. Each time it reads the tournament from the server, it saves what it read with the time: the competitions, each competition's details and each shiai-jo's matches. The copy lives in that browser's own storage, so only a tablet that has opened the console has one. It is removed when you sign out.
+
+If the console loads but the server does not answer the reads that follow, it opens every screen from the copy instead of an empty page, and it never shows the copy as current:
+
+- The top bar reads "Offline, as of 13:52", with the time the copy was last known to be current, in the tablet's own clock.
+- A strip reads "Offline. Showing this tablet's copy from 13:52. Results you record are kept here and sent when the link is back." Tap **Retry now** on it to try at once.
+- Scores and the other changes in the held list above are kept on the tablet and sent in the order you made them when the link returns.
+- The direct actions listed earlier are not held, and a screen that has to ask the server for something it does not hold cannot show it.
+
+When the link returns, the console asks the server only for what changed since the copy was saved, when the server still remembers it. The server remembers the last 200 changes, which is a few minutes of busy scoring across several shiai-jo. This covers a short drop. After a longer outage, or after the server was restarted, the console reads the whole tournament again, which takes a little longer on a weak link. While it catches up, the top bar reads "Connected, as of" with the time. A change to a competition you are not looking at marks that competition as out of date on the tablet. It is read when you open it, or in the background once the link has been quiet for about 10 seconds.
+
+The page itself always comes from the server, so a tablet with no link at all cannot load the console again, and the copy cannot help it. Leave the console open on the tablet through a drop rather than reloading it. The copy helps when the page loads and the reads after it fail.
+
 ## Dashboard
 
 The dashboard lists all competitions for the tournament. Each card shows the competition type, participant count, bracket format, and current status. Click a card to manage that competition.
@@ -757,9 +772,9 @@ A few limits apply:
 
 To re-time a competition, use **Auto-schedule competition** on the **Tournament schedule**. It is not held back by the other competitions. Use it after drawing in an unusual order, or to interleave competitions on one shiai-jo on purpose. It distributes that competition's matches across its shiai-jo by its own settings.
 
-On the spectator views, there is [one "Next up" bout per shiai-jo](../spectators/following.md#next-up-on-each-shiai-jo) across all competitions sharing that court.
+On the spectator views, there is [one "Next up" bout per shiai-jo](../spectators/following.md#next-up-on-each-shiai-jo) across all competitions sharing that court. The public home page shows it as **Next**, with **Get ready** and **Go to court** behind it. Refer to [Now, Next, Get ready and Go to court](../spectators/following.md#now-next-get-ready-and-go-to-court).
 
-At the table, note what happens after a match finishes. The court console stays on the competition you are scoring, and it never switches competition or court by itself. The public screens may name the next match by printed time, which can belong to another competition sharing the shiai-jo. This is rare by default because shared shiai-jo are staggered. It happens when you interleave on purpose with Auto-schedule.
+At the table, note what happens after a match finishes. The court console stays on the competition you are scoring, and it never switches competition or court by itself. Its **Next** card follows the court's one queue, so it may name a match from another competition sharing the shiai-jo, as the public screens do. **Finish** then starts nothing, and the operator taps **Start match** on that **Next** card, which switches the console to its competition. This is rare by default because shared shiai-jo are staggered. It happens when you interleave on purpose with Auto-schedule.
 
 ### When a shiai-jo runs ahead or behind
 
@@ -773,7 +788,7 @@ The projected time has a few practical limits:
 - Correcting the shiai-jo's last finished bout re-stamps that bout and can move the estimate.
 - A bout that starts late after the shiai-jo stood idle shows the next bout at the current time (for example ~10:52 at 10:52) until the running bout ends.
 - A bout that cannot be fought because a competitor withdrew keeps its planned time and does not move the estimate for the bouts after it.
-- It takes the time from the tournament server, so it relies only on each device being set to the venue's time zone.
+- It takes the time from the tournament server, so it relies only on each device being set to the venue's time zone. The server's own time zone matters too: refer to [Time zone](../install/hosting.md#time-zone).
 
 ### Moving matches between shiai-jo
 

@@ -8,8 +8,9 @@ If you are not sure which role fits you, refer to [Choosing your setup](../start
 
 The viewer brings together everything you need to follow the day in one place:
 
+- **Now and next on every shiai-jo**, at the top of the home page. Refer to [Now, Next, Get ready and Go to court](#now-next-get-ready-and-go-to-court).
 - A personal **Watchlist** so you can track yourself, specific competitors, or a whole dojo. As a watched match approaches, the viewer nudges you so competitors know when to warm up and coaches know when to be at the court. Once someone you watch has no match left to fight, their card shows their last result instead, so you can still see how they finished. If a competitor withdraws, their remaining matches are skipped, so the watchlist never nudges you toward a bout that cannot be fought.
-- The full match schedule across all shiai-jo, filterable by competitor or team. The free-text filter matches a competitor's name, their dojo, or their competitor number, so you can jump straight to their bouts. Refer to [Searching by competitor number](#searching-by-competitor-number) for how numbers are matched. A competitor who has withdrawn is marked **Withdrawn** beside their name wherever their remaining matches still appear.
+- The full match schedule across all shiai-jo, filterable by competitor or team. It lists every match, and it loads its full list when you open it, so it can take a moment longer than the home page on a weak connection. The free-text filter matches a competitor's name, their dojo, or their competitor number, so you can jump straight to their bouts. Refer to [Searching by competitor number](#searching-by-competitor-number) for how numbers are matched. A competitor who has withdrawn is marked **Withdrawn** beside their name wherever their remaining matches still appear.
 - Pool standings that update as scores are entered, with no page refresh needed.
 - The elimination bracket filling in as matches are completed.
 
@@ -30,6 +31,17 @@ Tap a competition to see its schedule, standings, and bracket. Aka (red) and Shi
   <figcaption>The Bracket tab: results fill in the tree as matches are completed. Scroll sideways for the later rounds.</figcaption>
 </figure>
 
+### Now, Next, Get ready and Go to court
+
+The home page keeps to what is happening on the floor, so it opens quickly on a slow venue connection. It has two parts:
+
+- **Now** lists the bout running on every shiai-jo, with the live score. Each side's points sit in that side's own coloured cell, Aka (red) and Shiro (white), so you can tell whose they are. A team match reads "IV" (individual victories) and "PW" (points won). A shiai-jo between bouts shows "Between matches". A tied individual bout shows an **X** in each side's cell.
+- **Next on each shiai-jo** has one card per shiai-jo. It lists the bouts in the order they will be fought: **Next**, then **Get ready**, then **Go to court**. The further down a card a bout sits, the further away it is. Go to court is the cue to start heading over, Get ready the cue to prepare, and Next is the bout after the one running.
+
+Each shiai-jo shows its running bout and the three bouts after it. A bout that cannot be fought because a competitor withdrew is left out. When a shiai-jo has nothing more waiting, its card says so. On a multi-day tournament the cards show one day's bouts at a time, never tomorrow's first bouts beside today's. The shiai-jo filter narrows both parts to one shiai-jo.
+
+Bouts further down the queue are not listed on the home page. Each competition's page and the schedule list every bout. A competition's card shows how many of its matches are done out of its total. The watchlist and the picker that adds to it load the whole tournament only when you use them. The page keeps itself current as scores arrive, and it also reloads its list of bouts on its own after 18 minutes with no other update.
+
 ### Next up on each shiai-jo
 
 A shiai-jo has one queue, shared by every competition on it. Its order follows these rules:
@@ -40,7 +52,7 @@ A shiai-jo has one queue, shared by every competition on it. Its order follows t
 - A bout with no printed time comes after the timed ones.
 - If a competitor withdrew or is barred from a bout, that bout takes no place in the queue.
 
-So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere:
+So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere. It is the **Next** card on the home page:
 
 - **The competition page**: shows the next bout on that shiai-jo.
 - **Match cards**: "N before yours" counts every bout ahead of it on that shiai-jo, including other competitions' bouts.
@@ -63,7 +75,7 @@ The app works out the drift for each shiai-jo across every competition sharing i
 
 You see the projected time wherever upcoming bouts appear:
 
-- The home page's **Up next** list.
+- The home page's **Next**, **Get ready** and **Go to court** cards.
 - The schedule.
 - Match cards.
 - Your watchlist.

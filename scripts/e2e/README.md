@@ -126,7 +126,8 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             batch POSTed to score-events), to observe a
                             race with its echo (below)
     fixtures/shared-court.mjs  two competitions on one shiaijo and a moved
-                            match: seeding, the competition picker, the nudges
+                            match: seeding, the competition picker, the Next
+                            card's From line, the Also waiting here line
     fixtures/public.mjs     the public viewer and the TV board; the readers of
                             the watch picker and the schedule filter's options
                             (pickerEntries); schedule rows; the watchlist hero;
@@ -144,6 +145,10 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             browser's dialog stubbed (printWithoutDialog),
                             and a PDF reader for pages, page size and fill
                             colours (readPdf)
+    fixtures/boot.mjs       the boot journeys' shared harness: BOOT_ROSTER,
+                            watch (everything a page does wrong while it boots,
+                            and which bundle it ran), and the one-load,
+                            one-bundle rule each opened URL is held to
     fixtures/archive.mjs    zip reader and writer, CSV parser and formatter
     fixtures/text.mjs       escape: the one regexp escape for a pattern built
                             from the app's text
@@ -226,7 +231,8 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
       moved-match                 a waiting match moved to another shiaijo
                                   reaches that court's console without a reload
       shared-shiaijo              two competitions on one shiaijo: the picker,
-                                  the nudge lines, correcting across them
+                                  the court-wide Next and queue, the Also
+                                  waiting here line, correcting across them
       engi                        an engi (kata pairs) knockout scored in flags,
                                   the bc-evts tap-back guard, and an engi
                                   league tie at 1st decided by flags on the
@@ -289,6 +295,26 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   the TV board until Publish draw; Unpublish
                                   takes it away again; starting a hidden draw
                                   asks first and makes it public.
+      boot-every-surface          the operator bundle carries every screen: each
+                                  operator page opened with a full page load
+                                  loads once, fetches the operator bundle and
+                                  never the viewer one, and logs no error
+      boot-every-surface.public   the same for the viewer bundle on a
+                                  spectator's phone: the home, schedule,
+                                  results, glossary, both displays, the
+                                  overlay, a competition's tabs, the watchlist
+                                  and, on a self-run tournament, the public
+                                  score sheet; never the operator bundle
+      stale-build-reload          a tab loaded before an upgrade names a build
+                                  directory the server no longer has: it
+                                  reloads exactly once, on the public and the
+                                  operator page, and a page that stays stale
+                                  is left alone with no reload loop
+      operator-stored-copy        the tablet's stored copy in the real
+                                  IndexedDB: a reload with the reads refused
+                                  opens the dashboard from the copy with its
+                                  time, and when the link returns the event
+                                  stream resumes from the copy's place
       draw-swap                   two competitors swapping places before the
                                   start: picked on Pools in swap mode, checked,
                                   swapped anyway into a shared pool while an

@@ -484,6 +484,7 @@ func TestOpenTakesAPathAsTheOrganiserPastesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	expectRefusal(t, f.openPath(t, "Tournaments/Autumn", false, ""), http.StatusBadRequest, "folder_path_not_full")
+	expectRefusal(t, f.openPath(t, filepath.Join(f.home, "Tournaments", "..", "Tournaments", "Autumn")+"/../Autumn", false, ""), http.StatusBadRequest, "folder_path_not_full")
 
 	rec := f.openPath(t, `  "~/Tournaments/Autumn"  `, false, "")
 	if m := decodeMap(t, rec); rec.Code != http.StatusOK || m["folder"] != folder {
@@ -899,6 +900,30 @@ func TestBrowseOpensTheFolderWindow(t *testing.T) {
 	}
 
 	expectRefusal(t, none.do(localRequest(http.MethodPost, "/api/launcher/browse", nil)), http.StatusUnsupportedMediaType, badRequestCode)
+}
+
+func TestBrowseRefusesAStartFolderThatGoesUp(t *testing.T) {
+	f := newServerFixture(t, func(c *Config) { c.Browse = NewBrowse(&routePicker{available: true, chosen: t.TempDir()}) })
+	expectRefusal(t, f.do(localRequest(http.MethodPost, "/api/launcher/browse", map[string]any{"near": "~/../other"})), http.StatusBadRequest, "folder_path_not_full")
+}
+
+func TestDotDotStepIsAStepNotAName(t *testing.T) {
+	for in, want := range map[string]bool{
+		`/a/../b`:      true,
+		`..`:           true,
+		`../a`:         true,
+		`C:\a\..`:      true,
+		`/a/..`:        true,
+		`/a/Cup..2026`: false,
+		`/a/..b/c`:     false,
+		`/a/b../c`:     false,
+		`/a/.../c`:     false,
+		``:             false,
+	} {
+		if got := dotDotStep.MatchString(in); got != want {
+			t.Errorf("dotDotStep.MatchString(%q) = %v, want %v", in, got, want)
+		}
+	}
 }
 
 func TestBrowseOpensOneWindowAtATime(t *testing.T) {

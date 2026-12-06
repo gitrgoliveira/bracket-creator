@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -267,7 +268,11 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	defer context.AfterFunc(s.closing, cancel)()
-	res, err := s.cfg.Browse.Pick(ctx, s.expandHome(cleanPathInput(req.Near)))
+	near, err := s.folderFromRequest(req.Near)
+	if err != nil {
+		return err
+	}
+	res, err := s.cfg.Browse.Pick(ctx, near)
 	switch {
 	case errors.Is(err, ErrBrowseUnavailable):
 		return &launcherError{status: http.StatusConflict, code: "browse_unavailable", sentence: "This computer has no folder window to offer. Paste the folder's path into the box instead."}
@@ -298,7 +303,11 @@ func (s *Server) handleOpen(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeBody(w, r, &req); err != nil {
 		return err
 	}
-	res, err := s.openFolder(r.Context(), s.expandHome(cleanPathInput(req.Path)), req.Create, r.Header.Get(passwordHeader))
+	path, err := s.folderFromRequest(req.Path)
+	if err != nil {
+		return err
+	}
+	res, err := s.openFolder(r.Context(), path, req.Create, r.Header.Get(passwordHeader))
 	if err != nil {
 		return err
 	}
@@ -340,6 +349,24 @@ func cleanPathInput(path string) string {
 	return path
 }
 
+// dotDotStep matches a path with a ".." step in it, as in "/a/../b" or "..\x".
+// A name that only contains two dots ("Cup..2026") is not a step.
+var dotDotStep = regexp.MustCompile(`(^|[/\\])\.\.([/\\]|$)`)
+
+// folderFromRequest is a folder path from the page, ready to use: pasted
+// quotes and spaces dropped, a leading "~" expanded, and refused when it goes
+// up a folder with "..". The folder page can open any folder on this
+// computer, but only by the path the organiser names, never by one that
+// reaches it by backing out of another; every folder this server reads, makes
+// or removes from a request has passed this check. "" (no path) is accepted.
+func (s *Server) folderFromRequest(text string) (string, error) {
+	path := cleanPathInput(text)
+	if dotDotStep.MatchString(path) {
+		return "", errPathNotFull(path)
+	}
+	return s.expandHome(path), nil
+}
+
 // expandHome turns a leading "~" into the home folder, as a terminal would.
 func (s *Server) expandHome(path string) string {
 	if s.cfg.HomeDir == nil || (path != "~" && !strings.HasPrefix(path, "~/") && !strings.HasPrefix(path, `~\`)) {
@@ -352,12 +379,13 @@ func (s *Server) expandHome(path string) string {
 	return filepath.Join(home, path[1:])
 }
 
-// errPathNotFull refuses a path that does not start at the top of a drive.
+// errPathNotFull refuses a path that does not start at the top of a drive, or
+// that goes up a folder with "..".
 func errPathNotFull(path string) error {
 	return &launcherError{
 		status:   http.StatusBadRequest,
 		code:     "folder_path_not_full",
-		sentence: "Write the folder's full path, as the file manager shows it, or use Browse.",
+		sentence: "Write the folder's full path, as the file manager shows it, with no \"..\" in it, or use Browse.",
 		folder:   path,
 	}
 }

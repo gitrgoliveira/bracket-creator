@@ -1308,7 +1308,7 @@ paths:
                   alreadyOpen:
                     type: boolean
         '400':
-          description: '`folder_path_not_full`: the path is not a full path.'
+          description: '`folder_path_not_full`: the path is not a full path, or it goes up a folder with `..`.'
           content:
             application/json:
               schema:
@@ -1389,7 +1389,7 @@ paths:
                     items:
                       type: object
         '400':
-          description: '`folder_path_not_full`: the path is not a full path.'
+          description: '`folder_path_not_full`: the path is not a full path, or it goes up a folder with `..`.'
           content:
             application/json:
               schema:

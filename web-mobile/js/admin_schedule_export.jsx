@@ -5,7 +5,7 @@ import { competitionHasRecordedResult } from './recorded_result.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { canShuffleUnseeded } from './competition_shape.jsx';
 import {
-  MovedBanner, ReprintList, TagsQrGroup, REVEAL_LINK_NOTE_HERE,
+  MovedBanner, ReprintList, TagsQrGroup, PhoneTestDialog, REVEAL_LINK_NOTE_HERE,
   tagsCarryCodes, revealNoteCompetitions, computerMoved, qrOption,
   useAddressStatus, useQrCodesOn, scrollToPhoneTest,
 } from './qr_address.jsx';
@@ -77,6 +77,11 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
   // (a pre-draw layout that cannot be sized names its fix there), cleared by
   // the next try.
   const [templateError, setTemplateError] = useState("");
+  // The banner's "Test with your phone": the group's own test when it shows,
+  // else the same test in the dashboard's dialog (the box unticked, or no tags
+  // that carry codes), so the button never does nothing.
+  const [phoneTestOpen, setPhoneTestOpen] = useState(false);
+  const testPhone = () => { if (!scrollToPhoneTest()) setPhoneTestOpen(true); };
 
   const notify = (msg, kind) => {
     if (showToast) showToast(msg, kind);
@@ -140,10 +145,11 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
   return (
     <>
     {computerMoved(qr.status) ? (
-      <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={scrollToPhoneTest} />
+      <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={testPhone} />
     ) : (
       <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
     )}
+    {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} onClose={() => setPhoneTestOpen(false)} />}
     <div className="row">
       <div className="card">
         <div className="card__title" style={{ marginBottom: 8 }}>Export {c.name}</div>

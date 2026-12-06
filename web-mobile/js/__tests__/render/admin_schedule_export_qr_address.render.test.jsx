@@ -21,7 +21,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 vi.mock('../../blob_download.jsx', () => ({ downloadBlob: vi.fn() }));
 
 const { AdminExport } = await import('../../admin_schedule_export.jsx');
-const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, REPRINT_TITLE } =
+const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, REPRINT_TITLE, TEST_PHONE_LABEL } =
   await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -130,6 +130,27 @@ describe('AdminExport QR address safety', () => {
     fireEvent.click(screen.getByText('Edit details'));
     expect(onEdit).toHaveBeenCalled();
     expect(screen.queryByTestId('qr-reprint-list')).toBeNull();
+  });
+
+  it('scrolls to the group\'s own phone test from the moved banner, with no dialog', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, held: false }));
+    const scroll = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scroll;
+    await mount(comp(), { id: 't1', publicURL: OLD });
+    fireEvent.click(screen.getByRole('button', { name: TEST_PHONE_LABEL }));
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.queryByTestId('qr-phone-test-dialog')).toBeNull();
+  });
+
+  it('opens the phone test in a dialog from the moved banner when the screen draws none', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, held: false }));
+    await mount(comp({ top: { status: 'setup' } }), { id: 't1', publicURL: OLD });
+    expect(screen.queryByTestId('qr-phone-test')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: TEST_PHONE_LABEL }));
+    const dialog = await screen.findByTestId('qr-phone-test-dialog');
+    expect(dialog.querySelector('[data-testid="qr-phone-test"]')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1));
+    expect(screen.queryByTestId('qr-phone-test-dialog')).toBeNull();
   });
 
   it('shows the reprint list when printouts carry another address, and no banner', async () => {

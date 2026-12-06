@@ -78,7 +78,9 @@ describe('asking before a crossing', () => {
     expect(window.confirmDialog).not.toHaveBeenCalled();
   });
 
-  it('crosses without asking when storage refuses but the outbox holds nothing', async () => {
+  // Not idle with nothing unsent: storage still holds a write this page saved,
+  // where Reload waits. The crossing loses nothing, so it goes.
+  it('crosses without asking when storage refuses but nothing is unsent, even where Reload waits', async () => {
     outbox({ stored: false, idle: true, total: 0 });
     expect(await askBeforeCrossing()).toBe(true);
     outbox({ stored: false, idle: false, total: 0 });

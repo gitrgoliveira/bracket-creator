@@ -44,11 +44,15 @@ export function takeCrossingCredential() {
 }
 
 // askBeforeCrossing answers whether a crossing may load the other bundle's
-// page. The load keeps the outbox when it can be stored (outboxSurvivesReload,
-// the Reload banner's rule); where browser storage refuses it, the writes this
+// page. It asks only when the load would lose writes, a looser rule than the
+// Reload banner's. The load keeps the outbox when it can be stored
+// (outboxSurvivesReload); where browser storage refuses it, the writes this
 // page still holds live only in its memory and the load would lose them, so the
 // organiser is asked first, as signing out asks (onLogout), and may stay until
-// they are saved.
+// they are saved. With none unsent it goes even where Reload waits for the
+// outbox to be idle: storage may still hold a write this page already saved
+// (_settledLeftStored), which the next page sends again under its own id and
+// stamp, a repeat the server orders against what it holds, so nothing is lost.
 export async function askBeforeCrossing() {
   if (outboxSurvivesReload()) return true;
   const unsent = window.API.unsentWrites();

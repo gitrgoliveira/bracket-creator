@@ -21,9 +21,10 @@ function reloadKeepingTheOutbox() {
 }
 
 // outboxSurvivesReload stores the outbox and answers whether a page load keeps
-// what it holds: stored, or empty and idle with nothing to lose. The one rule
-// of that for every reload: the banner's Reload above, and the full page load
-// that crosses between the viewer and the operator bundle (app.jsx).
+// what it holds: stored, or empty and idle with nothing to lose. The banner's
+// Reload above goes only on it. The full page load that crosses between the
+// viewer and the operator bundle (askBeforeCrossing, bundle_crossing.jsx) goes
+// on it too, and otherwise asks only when writes are still unsent.
 export function outboxSurvivesReload() {
   let stored = true;
   try {

@@ -78,10 +78,10 @@ export function useCourtMoves({
         if (!window.API || typeof window.API.updateMatchTime !== "function") return;
         if (m.status === "running" || m.status === "completed") return;
         if (refusedNotHeld(controlRef)) return;
-        // Reorder WITHIN the filtered (selected-competition) queue: the same list
-        // the rows render and compute first/last against. Swapping against the full
-        // court list would exchange ScheduledAt with a hidden match from another
-        // competition, silently reordering a queue the operator can't even see.
+        // Reorder within the court's queue for the day: the same court-wide list
+        // the rows render and compute first/last against (the caller passes
+        // admin_shiaijo.jsx's queueList), so the neighbour is the match the
+        // operator sees above or below, whichever competition it belongs to.
         const idx = filteredScheduled.findIndex((x) => matchKey(x) === matchKey(m));
         if (idx < 0) return;
         const neighbour = direction === "up" ? filteredScheduled[idx - 1] : filteredScheduled[idx + 1];

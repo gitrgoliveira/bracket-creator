@@ -1,6 +1,6 @@
 # Install
 
-bracket-creator runs in Docker on every platform. You can also install it with the Windows installer, the macOS disk image, Homebrew, Linux packages (`.deb`, `.rpm`, `.apk`), a pre-compiled binary, Go, or a source build. [Download](download.md) walks through the recommended one for each computer, including the questions Windows and macOS ask the first time.
+bracket-creator installs with the Windows installer, the macOS disk image or the Linux packages (`.deb`, `.rpm`, `.apk`). Docker suits a server with no folder page, and Homebrew, a pre-compiled binary, Go and a source build are the other routes. [Download](download.md) walks through the recommended one for each computer, including the questions Windows and macOS ask the first time.
 
 Every route installs the same single program. Opened with no command (a double-click, the Start menu, the Mac app, the Linux application menu), it shows the folder page in the browser; refer to [launch](../commands/launch.md). Typed with a command, such as `bracket-creator mobile-app`, it runs that command.
 

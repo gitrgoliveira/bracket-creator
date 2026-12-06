@@ -15,6 +15,8 @@ It takes no flags and no arguments: a word after it that is not a command is an 
 3. It opens the browser at the folder page, **Open a tournament**, where you pick the folder that keeps the tournament or make a new one.
 4. It shows the Bracket Creator icon in the system tray or menu bar, where the computer has one.
 
+Over SSH, or on a Linux session with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, there is no screen to show anything on. Steps 3 and 4 are skipped: no browser opens and no icon appears. Open the printed address by hand from a browser on another computer.
+
 It prints the address of the organiser page on this computer and the addresses the courts can open, then runs until you stop it.
 
 ![The folder page: recent tournaments, another folder, and a new tournament, with the button that opens the chosen one.](../../screenshots/launch-folder-page.png)
@@ -76,7 +78,7 @@ A copy that shows the icon has no Stop button: its **Quit Bracket Creator** does
 | `TRUSTED_PROXIES` | As for [mobile-app](mobile-app.md#environment-variables). |
 | `SSE_MAX_CLIENTS` | The most devices that can follow live updates at once, 5000 unless set. |
 
-`TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. If `LOCK_PASSWORD` is set to anything but `false`, or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
+`TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. If `LOCK_PASSWORD` is set to anything but a false value (`false`, `0` or `f`), or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
 
 ## Files it keeps
 

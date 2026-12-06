@@ -172,7 +172,7 @@ export const QUEUE_STORAGE_NAME = 'bc_write_queue_v2';
 export function queueStorageKey() { return scopeKey(QUEUE_STORAGE_NAME); }
 // The writes saved by a build before the tournament id: they carry no
 // tournament, and competition ids are made from names, so they are never sent
-// by themselves (assumption 20). They are held under `unknown`, where the
+// by themselves. They are held under `unknown`, where the
 // held-writes panel offers to send them to the open tournament or discard them.
 export const UNKNOWN_QUEUE_STORAGE_KEY = scopeKey(QUEUE_STORAGE_NAME, UNKNOWN_TOURNAMENT);
 // The keys those builds stored their queue under: this one's name with no

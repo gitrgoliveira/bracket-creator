@@ -6,7 +6,7 @@
 // `bc_write_queue_v2:<tournament id>`. What a build before the tournament id
 // left under `bc_write_queue` or the bare `bc_write_queue_v2` names no
 // tournament, so it is held under `bc_write_queue_v2:unknown` and never sent by
-// itself (assumption 20): on load the old key is removed; when an older tab
+// itself: on load the old key is removed; when an older tab
 // still open writes it, it is handed back EMPTY ("[]", not removed: an older
 // tab drops every entry of its own that the stored list no longer holds, so it
 // stops sending what moved, where a removal would only make it drop the

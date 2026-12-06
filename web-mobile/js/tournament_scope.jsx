@@ -19,7 +19,7 @@
 // writable here (scopeKey answers null and tournamentStorage throws, which
 // every store reads as storage unavailable), so nothing is mixed. A page keeps
 // the first id it learns for its whole life: a different one later means the
-// server now holds another tournament, which reloads the page (T13c), never a
+// server now holds another tournament, which reloads the page, never a
 // switch of stores under a running page.
 //
 // The key rule: a key with no ":" carries the id after one (`bc_watchlist` ->
@@ -33,7 +33,7 @@
 // never a write to send, so a wrong guess costs only a notice or a sign-in.
 // The outbox is the exception: a queue stored before the id is held under
 // `unknown` (UNKNOWN_TOURNAMENT) and never sent by itself (api_client_queue.jsx
-// _holdPreIdQueue, assumption 20).
+// _holdPreIdQueue).
 //
 // A leaf: it imports nothing, so any module may import it. At load it only
 // declares.

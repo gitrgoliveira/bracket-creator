@@ -162,7 +162,7 @@ export function heldWriteRows(items) {
 // The writes held for tournaments that are not open (bc-dclk FR15,
 // API.heldWritesElsewhere): each group is said in one sentence, and offers
 // Discard; the writes saved before the update also offer to be sent to the
-// open tournament (assumption 20).
+// open tournament.
 export const HELD_BEFORE_UPDATE_LINE = 'Saved before the update, so it is not known which tournament it belongs to.';
 export function heldForTournamentLine(name) {
   return `Saved for ${name || 'another tournament'}: sent when that tournament is open here again.`;

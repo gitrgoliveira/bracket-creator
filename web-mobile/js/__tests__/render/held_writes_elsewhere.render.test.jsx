@@ -1,4 +1,4 @@
-// bc-dclk FR15, T13d: the held-writes panel lists the writes held for other
+// bc-dclk FR15: the held-writes panel lists the writes held for other
 // tournaments, and the ones saved before the update, one group per
 // tournament: a sentence saying where they belong, their writes, Discard, and
 // for the ones saved before the update "Send to <open tournament>".

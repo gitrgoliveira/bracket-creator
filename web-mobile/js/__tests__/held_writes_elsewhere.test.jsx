@@ -1,5 +1,5 @@
-// bc-dclk FR15, T13d: the writes this device holds for tournaments that are
-// not open, and the ones saved before the update (assumption 20). The page
+// bc-dclk FR15: the writes this device holds for tournaments that are
+// not open, and the ones saved before the update. The page
 // never loads another tournament's queue: it lists them (heldWritesElsewhere),
 // counts them apart (unsentWrites().others, the topbar's heldWritesText),
 // discards them on the operator's choice, sends the ones saved before the
@@ -93,7 +93,7 @@ async function holdElsewhere() {
     API.noteTournamentName(OPEN, 'Autumn Cup');
 }
 
-describe('the writes held for other tournaments (bc-dclk FR15, T13d)', () => {
+describe('the writes held for other tournaments (bc-dclk FR15)', () => {
     it('lists the writes saved before the update first, then each other tournament by name', async () => {
         await holdElsewhere();
         const groups = API.heldWritesElsewhere();
@@ -194,7 +194,7 @@ describe('the writes held for other tournaments (bc-dclk FR15, T13d)', () => {
     });
 });
 
-describe('the held-writes panel words (bc-dclk FR15, T13d)', () => {
+describe('the held-writes panel words (bc-dclk FR15)', () => {
     const group = (over) => ({
         id: OTHER, name: 'Spring Taikai', beforeUpdate: false,
         items: [{ kind: 'decision', terminal: true }], ...over,

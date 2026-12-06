@@ -383,7 +383,7 @@ export const outboxApi = {
         return n;
     },
     // "Send to <open tournament>": the writes saved before the update
-    // (assumption 20) join the open tournament's queue, each under its own
+    // join the open tournament's queue, each under its own
     // key, stamp and replay order, as a reload would load them
     // (api_client.jsx _rehydrateQueue: held, a stored downstream
     // confirmation dropped, an older build's match lineup moved onto its

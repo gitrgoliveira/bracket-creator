@@ -500,7 +500,7 @@ export function _forgetAllMatchCopies() {
 // Another tournament's waits on the device until that tournament is open
 // again, and the writes a build before the tournament id saved wait under
 // `unknown` until the operator sends them to the open tournament or discards
-// them (assumption 20). They are read here, and only here, for the held-writes
+// them. They are read here, and only here, for the held-writes
 // panel, the counts and the sign-out question; nothing here sends one.
 
 // The names of the tournaments this device holds writes for, by id: a device

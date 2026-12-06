@@ -126,7 +126,7 @@ if (typeof window !== 'undefined') {
         }
         // A tab of a build before the tournament id, still open, wrote what
         // it queues: held with the writes saved before the update, never
-        // sent by itself (bc-dclk FR15, assumption 20).
+        // sent by itself (bc-dclk FR15).
         if (PRE_ID_QUEUE_STORAGE_KEYS.includes(e.key) && e.newValue) {
             _holdPreIdQueue(e.key, e.newValue, { fromOtherTab: true });
         }
@@ -208,9 +208,9 @@ if (typeof fetch === 'function') {
 }
 
 // bc-dclk FR15, the load-time migration: what a build before the tournament id
-// stored (its own key, and the one before it, F4) carries no tournament, so it
+// stored (its own key, and the one before it) carries no tournament, so it
 // is held under `unknown` at once, before any queue loads, and never sent by
-// itself (assumption 20; the held-writes panel offers it to the open
+// itself (the held-writes panel offers it to the open
 // tournament).
 for (const k of PRE_ID_QUEUE_STORAGE_KEYS) _holdPreIdQueue(k);
 

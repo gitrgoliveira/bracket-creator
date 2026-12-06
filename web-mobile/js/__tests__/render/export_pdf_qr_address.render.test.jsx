@@ -166,6 +166,7 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     test.scrollIntoView = vi.fn();
     fireEvent.click(Array.from(banner.querySelectorAll('button')).find((b) => b.textContent === TEST_PHONE_LABEL));
     expect(test.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement).toBe(test);
     expect(screen.getAllByTestId('qr-phone-test')).toHaveLength(1);
   });
 
@@ -258,6 +259,12 @@ describe('Export PDFs: the "QR codes on tags" group (FR9 to FR11, FR14)', () => 
     req.fetchAddressStatus.mockResolvedValue(status());
     await mount(opts);
     expect(screen.queryByTestId('qr-tags-group')).toBeNull();
+  });
+
+  it('adds the after-rows modifier class so only one divider shows below the list', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status());
+    await mount();
+    expect(screen.getByTestId('qr-tags-group')).toHaveClass('qr-group', 'qr-group--after-rows');
   });
 });
 

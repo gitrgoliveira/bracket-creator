@@ -567,6 +567,12 @@
   .posters-too-long {
     padding-bottom: 2px;
   }
+  /* The pinned row above already ends in a rule at phone width, so drop the
+   * group's own top rule to avoid two dividers close together. */
+  .posters-qr {
+    border-top: 0;
+    padding-top: 0;
+  }
 }
 
 /* ---- print -------------------------------------------------------------- */

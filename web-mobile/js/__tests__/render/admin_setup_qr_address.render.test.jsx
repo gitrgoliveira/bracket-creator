@@ -183,3 +183,106 @@ describe('Edit details: the Public URL as typed', () => {
     expect(req.clearPrintRecords).not.toHaveBeenCalled();
   });
 });
+
+describe('Edit details: moved-network guidance, accessibility and field notes', () => {
+  it('shows a single current address with a Use this address button that fills Public URL', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'] }));
+    const { container, getByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const block = getByTestId('qr-current-address');
+    expect(block.textContent).toContain(`This computer is now at ${NEW}.`);
+    const btn = getByRole('button', { name: 'Use this address' });
+    expect(btn.classList.contains('btn')).toBe(true);
+    expect(btn.classList.contains('btn--ghost')).toBe(true);
+    expect(btn.classList.contains('btn--sm')).toBe(true);
+    await act(async () => { fireEvent.click(btn); });
+    expect(urlInput(container).value).toBe(NEW);
+  });
+
+  it('lists multiple current addresses on separate lines with per-address buttons', async () => {
+    const SECOND = 'http://10.0.5.2:8093';
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37', '10.0.5.2'],
+    }));
+    const { container, getByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const lines = getByTestId('qr-current-address').querySelectorAll('.qr-current-address__line');
+    expect(lines).toHaveLength(2);
+    expect(getByRole('button', { name: `Use ${NEW}` })).toBeTruthy();
+    const secondBtn = getByRole('button', { name: `Use ${SECOND}` });
+    await act(async () => { fireEvent.click(secondBtn); });
+    expect(urlInput(container).value).toBe(SECOND);
+  });
+
+  it('hides the current-address block when not moved or when there are no addresses', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ held: true }));
+    const first = await mountEditor(makeTournament({ publicURL: NEW }));
+    expect(first.queryByTestId('qr-current-address')).toBeNull();
+    first.unmount();
+
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: [] }));
+    const second = await mountEditor(makeTournament({ publicURL: OLD }));
+    expect(second.queryByTestId('qr-current-address')).toBeNull();
+  });
+
+  it('focuses and scrolls Public URL when opened moved, respecting prefers-reduced-motion', async () => {
+    const savedScroll = window.HTMLElement.prototype.scrollIntoView;
+    const savedMatchMedia = window.matchMedia;
+    const scroll = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      window.matchMedia = vi.fn(() => ({ matches: false }));
+      req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'] }));
+      const movedSmooth = await mountEditor(makeTournament({ publicURL: OLD }));
+      expect(document.activeElement).toBe(urlInput(movedSmooth.container));
+      expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+      movedSmooth.unmount();
+
+      scroll.mockClear();
+      window.matchMedia = vi.fn((q) => ({ matches: q === '(prefers-reduced-motion: reduce)' }));
+      const movedReduced = await mountEditor(makeTournament({ publicURL: OLD }));
+      expect(document.activeElement).toBe(urlInput(movedReduced.container));
+      expect(scroll).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+      movedReduced.unmount();
+
+      scroll.mockClear();
+      req.fetchAddressStatus.mockResolvedValue(status({ held: true }));
+      const notMoved = await mountEditor(makeTournament({ publicURL: NEW }));
+      expect(document.activeElement).not.toBe(urlInput(notMoved.container));
+      expect(scroll).not.toHaveBeenCalled();
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = savedScroll;
+      window.matchMedia = savedMatchMedia;
+    }
+  });
+
+  it('connects Public URL to its hint and paper warning via aria-describedby', async () => {
+    const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: 'https://cup.example.com' }));
+    expect(container.querySelector('#edit-public-url-hint')).not.toBeNull();
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint');
+
+    await setUrl(container, NEW);
+    const warning = queryByTestId('qr-paper-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.id).toBe('edit-public-url-paper-warning');
+    expect(warning.getAttribute('role')).toBeNull();
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
+  });
+
+  it('uses qr-field-notes classes without inline styles or the dead qr-banner--field class', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ records: [postersRecord] }));
+    const withPaper = await mountEditor(makeTournament({ publicURL: NEW }));
+    const paperWrapper = withPaper.queryByTestId('qr-paper-warning').parentElement;
+    expect(paperWrapper.classList.contains('qr-field-notes')).toBe(true);
+    expect(paperWrapper.classList.contains('qr-field-notes--spaced')).toBe(false);
+    expect(paperWrapper.getAttribute('style')).toBeNull();
+    const reprintWithPaper = withPaper.queryByTestId('qr-reprint-list');
+    expect(reprintWithPaper.classList.contains('qr-banner--field')).toBe(false);
+    expect(reprintWithPaper.classList.contains('qr-page-banner')).toBe(false);
+    withPaper.unmount();
+
+    const withoutPaper = await mountEditor(makeTournament({ publicURL: 'https://cup.example.com' }));
+    const spacedWrapper = withoutPaper.queryByTestId('qr-reprint-list').parentElement;
+    expect(spacedWrapper.classList.contains('qr-field-notes')).toBe(true);
+    expect(spacedWrapper.classList.contains('qr-field-notes--spaced')).toBe(true);
+    expect(spacedWrapper.getAttribute('style')).toBeNull();
+  });
+});

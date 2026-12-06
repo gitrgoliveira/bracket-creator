@@ -13613,6 +13613,10 @@ button.bc-side.swap-pick.swap-pick--worse {
   gap: 16px;
   align-items: center;
 }
+.qr-phone-test:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .qr-phone-test__code {
   width: 112px;
   height: 112px;
@@ -13622,6 +13626,12 @@ button.bc-side.swap-pick.swap-pick--worse {
   background: var(--surface);
 }
 .qr-phone-test__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qr-phone-test__status {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -13682,6 +13692,11 @@ button.bc-side.swap-pick.swap-pick--worse {
 .qr-phone-test__body .btn {
   white-space: nowrap;
 }
+/* The ghost New code button has 14px padding and a 1px transparent border:
+   pull it back so its label lines up with the badge and hint above it. */
+.qr-phone-test__body .btn--ghost {
+  margin-inline-start: -15px;
+}
 
 /* The Tags and All rows of Export PDFs name the address under their hint. */
 .qr-row-address {
@@ -13727,4 +13742,42 @@ button.bc-side.swap-pick.swap-pick--worse {
 .qr-group--dialog {
   padding-top: 0;
   border-top: 0;
+}
+/* Export PDFs: the download rows above already end in a rule, so drop the
+   group's own top rule while keeping a small gap below the last row. */
+.qr-group--after-rows {
+  padding-top: 12px;
+  border-top: 0;
+}
+/* Edit details: current address(es) shown under the Public URL hint when
+   the computer has moved, with a quick button to fill the field. */
+.qr-current-address {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.qr-current-address__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.qr-current-address code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+/* Edit details: stacks the paper warning and reprint list under Public URL.
+   PaperWarning carries its own 8px top margin (.qr-banner--paper), so the
+   wrapper only adds top spacing when the reprint list appears alone. */
+.qr-field-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-field-notes--spaced {
+  margin-top: 8px;
 }

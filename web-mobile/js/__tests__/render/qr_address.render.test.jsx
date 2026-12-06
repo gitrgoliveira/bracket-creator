@@ -23,10 +23,10 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 
 const {
     MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
-    useQrCodesOn, useAddressStatus, recordPosters,
+    useQrCodesOn, useAddressStatus, recordPosters, scrollToPhoneTest,
     MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG, TAGS_WITHOUT_CODES,
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
-    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, NEW_CODE_LABEL,
+    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, NEW_CODE_LABEL, TAGS_GROUP_TITLE,
 } = await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -119,6 +119,14 @@ describe('MovedBanner', () => {
             `The Public URL points at ${OLD}/kendo-a, but this computer is now at ${NEW}/kendo-a.`,
         );
     });
+
+    it('marks the button name in strong inside the aside sentence', () => {
+        const { container } = render(<MovedBanner qr={qrOf(status())} />);
+        const aside = container.querySelector('.qr-banner__aside');
+        expect(aside).not.toBeNull();
+        expect(aside.textContent).toBe("Pressing This address is right hides this warning until the Public URL or this computer's address changes.");
+        expect(aside.querySelector('strong')).toHaveTextContent(ADDRESS_RIGHT_LABEL);
+    });
 });
 
 describe('PaperWarning', () => {
@@ -129,6 +137,13 @@ describe('PaperWarning', () => {
         expect(container).toBeEmptyDOMElement();
         rerender(<PaperWarning url="" />);
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it('places an optional id on the root without adding a role', () => {
+        render(<PaperWarning url={OLD} id="paper-note" />);
+        const el = screen.getByTestId('qr-paper-warning');
+        expect(el).toHaveAttribute('id', 'paper-note');
+        expect(el.getAttribute('role')).toBeNull();
     });
 });
 
@@ -237,6 +252,50 @@ describe('PhoneTest', () => {
         rerender(<PhoneTest qr={qrOf(status())} address={NEW} />);
         expect(await screen.findByTestId('qr-test-code')).toHaveAttribute('data-text', `${NEW}/check/abc`);
     });
+
+    it('renders its title as an h3 heading and hides it when title is false', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        const { container, rerender } = render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        const heading = screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL });
+        expect(heading).toHaveClass('qr-phone-test__title');
+        await screen.findByTestId('qr-test-code');
+
+        rerender(<PhoneTest qr={qrOf(status())} address={NEW} title={false} />);
+        expect(screen.queryByRole('heading', { name: TEST_PHONE_LABEL })).toBeNull();
+        expect(container.querySelector('.qr-phone-test__title')).toBeNull();
+    });
+
+    it('wraps the badge and hint in a polite status live region without redundant aria-live', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        const { container } = render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        await screen.findByTestId('qr-test-code');
+        const live = container.querySelector('.qr-phone-test__status');
+        expect(live).not.toBeNull();
+        expect(live).toHaveAttribute('role', 'status');
+        expect(live.getAttribute('aria-live')).toBeNull();
+        expect(live).toContainElement(screen.getByTestId('qr-test-badge'));
+        expect(live).toContainElement(screen.getByTestId('qr-test-hint'));
+    });
+
+    it('scrollToPhoneTest focuses the phone test container instead of the New code button', async () => {
+        let resolve;
+        req.makeCheckCode.mockReturnValue(new Promise((r) => { resolve = r; }));
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        const el = screen.getByTestId('qr-phone-test');
+        el.scrollIntoView = vi.fn();
+        expect(el).toHaveAttribute('tabindex', '-1');
+        expect(el).toHaveAttribute('role', 'group');
+        expect(el).toHaveAttribute('aria-label', TEST_PHONE_LABEL);
+        expect(scrollToPhoneTest()).toBe(true);
+        expect(document.activeElement).toBe(el);
+        expect(document.activeElement).not.toBe(screen.getByRole('button', { name: NEW_CODE_LABEL }));
+
+        await act(async () => resolve({ code: 'abc', expiresInMs: 600000 }));
+        el.blur();
+        expect(scrollToPhoneTest()).toBe(true);
+        expect(document.activeElement).toBe(el);
+        expect(document.activeElement).not.toBe(screen.getByRole('button', { name: NEW_CODE_LABEL }));
+    });
 });
 
 describe('TagsQrGroup', () => {
@@ -269,6 +328,21 @@ describe('TagsQrGroup', () => {
         expect(screen.getByTestId('qr-set-url-hint')).toHaveTextContent(SET_PUBLIC_URL_HINT);
         expect(screen.queryByTestId('qr-off-reveal-note')).not.toBeInTheDocument();
     });
+
+    it('renders the group title as an h3 heading', async () => {
+        render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn />);
+        const heading = screen.getByRole('heading', { level: 3, name: TAGS_GROUP_TITLE });
+        expect(heading).toHaveClass('qr-group__title');
+        await screen.findByTestId('qr-test-code');
+    });
+
+    it('appends an optional className to the root element', async () => {
+        const { rerender } = render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn />);
+        expect(screen.getByTestId('qr-tags-group').className).toBe('qr-group');
+        rerender(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn className="qr-group--after-rows" />);
+        expect(screen.getByTestId('qr-tags-group')).toHaveClass('qr-group', 'qr-group--after-rows');
+        await screen.findByTestId('qr-test-code');
+    });
 });
 
 describe('PostersQrGroup and PhoneTestDialog', () => {
@@ -288,6 +362,13 @@ describe('PostersQrGroup and PhoneTestDialog', () => {
         // The Modal's own close and the footer's Close both close it.
         for (const b of screen.getAllByRole('button', { name: 'Close' })) fireEvent.click(b);
         expect(onClose).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the Test with your phone title once in the dialog', async () => {
+        render(<PhoneTestDialog qr={qrOf(status())} address={OLD} onClose={vi.fn()} />);
+        await screen.findByTestId('qr-test-code');
+        expect(screen.getAllByText(TEST_PHONE_LABEL)).toHaveLength(1);
+        expect(screen.getByTestId('qr-phone-test-dialog').querySelector('.qr-phone-test__title')).toBeNull();
     });
 });
 

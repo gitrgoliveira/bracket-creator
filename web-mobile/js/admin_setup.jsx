@@ -207,7 +207,21 @@ import {
   anyCompetitionHidesNames, publicNamesApplyTargets, confirmPublicNamesApply, PUBLIC_NAMES_APPLY_FAILED,
   HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
-import { useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords, addressKeyOf } from './qr_address.jsx';
+import {
+  useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords, addressKeyOf,
+  computerMoved, currentAddressURLs,
+} from './qr_address.jsx';
+
+function focusAndScrollField(el) {
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (_e) { el.focus(); }
+  // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
+  const reduce = typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }
+}
 
 function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
   // In locked mode the on-disk Password is irrelevant: auth comes
@@ -318,6 +332,9 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const dateRef = useRef(null);
   const daysRef = useRef(null);
   const courtsRef = useRef(null);
+  const publicUrlRef = useRef(null);
+  const movedFocusHandledRef = useRef(false);
+  const [pendingMovedFocus, setPendingMovedFocus] = useState(false);
   const fieldRefs = { name: nameRef, date: dateRef, durationDays: daysRef, courts: courtsRef };
 
   // mp-sspn: progressive disclosure for the long optional public-info block.
@@ -331,11 +348,28 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   // made with another address are listed (the reprint list). The status is
   // read for the SAVED Public URL; the judgement is made on the typed one.
   const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
+  const moved = computerMoved(addressQr.status);
+  const currentAddresses = moved ? currentAddressURLs(addressQr.status) : [];
   const paperWarns = publicURLIsLocal(publicURL);
   const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
   const addressWarns = paperWarns || reprintShows;
   // A warning must never sit behind a collapsed card: open it when one shows.
   useEffect(() => { if (addressWarns) setPublicOpen(true); }, [addressWarns]);
+  // When Edit details opens after a network move, open Public information once
+  // and focus Public URL unless the organiser already started typing in a field.
+  useEffect(() => {
+    if (!moved || movedFocusHandledRef.current) return;
+    movedFocusHandledRef.current = true;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "") || active.isContentEditable)) return;
+    setPublicOpen(true);
+    setPendingMovedFocus(true);
+  }, [moved]);
+  useEffect(() => {
+    if (!pendingMovedFocus || !publicOpen) return;
+    setPendingMovedFocus(false);
+    focusAndScrollField(publicUrlRef.current);
+  }, [pendingMovedFocus, publicOpen]);
 
   // mp-sspn: dirty tracking for the unsaved-changes cue + cancel guard.
   // Branding colours/title ride along on "Save changes" (via onThemeChange ->
@@ -372,13 +406,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
     setError(message);
     setErrorField(field);
     const ref = fieldRefs[field];
-    if (ref && ref.current) {
-      try { ref.current.focus({ preventScroll: true }); } catch (_e) { ref.current.focus(); }
-      // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
-      const reduce = typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      ref.current.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-    }
+    if (ref && ref.current) focusAndScrollField(ref.current);
     return false;
   };
 
@@ -671,9 +699,11 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
               <label className="field__label" htmlFor="edit-public-url">Public URL</label>
               <input
                 id="edit-public-url"
+                ref={publicUrlRef}
                 className="input"
                 value={publicURL}
-                onChange={(e) => setPublicURL(e.target.value)}
+                aria-describedby={paperWarns ? "edit-public-url-hint edit-public-url-paper-warning" : "edit-public-url-hint"}
+                onChange={(e) => { movedFocusHandledRef.current = true; setPublicURL(e.target.value); }}
                 placeholder="https://my-tournament.example.com"
               />
               {/* Both outcomes named, because they are NOT the same outcome
@@ -689,7 +719,23 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                   this in four places, including the scanner's side of it in
                   the spectator guide; the field the operator actually reads
                   while deciding did not. */}
-              <div className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
+              <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
+              {currentAddresses.length > 0 && (
+                <div className="qr-current-address" data-testid="qr-current-address">
+                  {currentAddresses.map((u) => (
+                    <div key={u} className="qr-current-address__line">
+                      <span>This computer is now at <code>{u}</code>.</span>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => setPublicURL(u)}
+                      >
+                        {currentAddresses.length === 1 ? "Use this address" : `Use ${u}`}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {publicURL.trim() === "" && isNonPublicOrigin(window.location.origin) && (
                 <window.FieldError>
                   {(() => {
@@ -700,13 +746,13 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                 </window.FieldError>
               )}
               {addressWarns && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: paperWarns ? 0 : 8 }}>
-                  <PaperWarning url={publicURL} />
+                <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
+                  <PaperWarning id="edit-public-url-paper-warning" url={publicURL} />
                   <ReprintList
                     qr={addressQr}
                     publicURL={publicURL}
                     competitions={tournament.competitions}
-                    className="qr-banner--field"
+                    className=""
                     clearable={addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
                   />
                 </div>

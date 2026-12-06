@@ -44,7 +44,8 @@ const { useState, useEffect, useRef, useCallback } = React;
 
 export const MOVED_TITLE = 'This computer has moved to another network.';
 export const MOVED_TAIL = "Anything printed with the old address won't open. Update the Public URL and reprint.";
-export const MOVED_ASIDE = "This address is right hides this warning until the Public URL or this computer's address changes.";
+export const MOVED_ASIDE_BEFORE = 'Pressing ';
+export const MOVED_ASIDE_AFTER = " hides this warning until the Public URL or this computer's address changes.";
 export const PAPER_WARNING = "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's.";
 export const REPRINT_TITLE = 'Printed with another address';
 export const REPRINTED_LABEL = 'I have reprinted them';
@@ -365,8 +366,7 @@ export function scrollToPhoneTest() {
     const el = typeof document !== 'undefined' && document.querySelector(`[data-testid="${PHONE_TEST_TESTID}"]`);
     if (!el) return false;
     if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const btn = el.querySelector('button');
-    if (btn && typeof btn.focus === 'function') btn.focus({ preventScroll: true });
+    if (typeof el.focus === 'function') el.focus({ preventScroll: true });
     return true;
 }
 
@@ -422,7 +422,7 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
                     <button type="button" className="btn" onClick={onTestPhone}>{TEST_PHONE_LABEL}</button>
                     <button type="button" className="btn" onClick={confirm} disabled={busy}>{ADDRESS_RIGHT_LABEL}</button>
                 </div>
-                <p className="qr-banner__aside">{MOVED_ASIDE}</p>
+                <p className="qr-banner__aside">{MOVED_ASIDE_BEFORE}<strong>{ADDRESS_RIGHT_LABEL}</strong>{MOVED_ASIDE_AFTER}</p>
                 {error && <p className="qr-banner__error" role="alert" data-testid="qr-moved-error">{error}</p>}
             </div>
         </div>
@@ -431,10 +431,10 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
 
 // PaperWarning: the Public URL (as saved, or as typed) is a local address
 // (FR1, FR2). Shows only when publicURLIsLocal holds.
-export function PaperWarning({ url, className = '' }) {
+export function PaperWarning({ url, className = '', id }) {
     if (!publicURLIsLocal(url)) return null;
     return (
-        <div className={`alert alert--warn qr-banner qr-banner--paper${className ? ` ${className}` : ''}`} data-testid="qr-paper-warning">
+        <div id={id} className={`alert alert--warn qr-banner qr-banner--paper${className ? ` ${className}` : ''}`} data-testid="qr-paper-warning">
             <span className="qr-banner__icon"><Icon name="printer" size={16} /></span>
             <p className="qr-banner__text">{PAPER_WARNING}</p>
         </div>
@@ -556,7 +556,7 @@ function TestCode({ text, address, expired }) {
 // event. A code lasts 10 minutes (the server says how long, expiresInMs);
 // while it is made the square shows a spinner and New code waits, a code
 // that could not be made says why, and an expired one is dimmed.
-export function PhoneTest({ qr, address }) {
+export function PhoneTest({ qr, address, title = true }) {
     const base = baseOf(address);
     const [code, setCode] = useState('');
     const [phase, setPhase] = useState('loading');
@@ -607,7 +607,7 @@ export function PhoneTest({ qr, address }) {
     else hint = PHONE_TEST_HINT;
 
     return (
-        <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID}>
+        <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID} tabIndex={-1} role="group" aria-label={TEST_PHONE_LABEL}>
             {code && (phase === 'ready' || phase === 'expired') ? (
                 <TestCode text={`${base}/check/${code}`} address={base} expired={phase === 'expired'} />
             ) : (
@@ -616,9 +616,11 @@ export function PhoneTest({ qr, address }) {
                 </div>
             )}
             <div className="qr-phone-test__body">
-                <p className="qr-phone-test__title">{TEST_PHONE_LABEL}</p>
-                <TestBadge tested={tested} />
-                <p className={`qr-phone-test__hint${phase === 'error' ? ' qr-phone-test__hint--error' : ''}`} data-testid="qr-test-hint">{hint}</p>
+                {title && <h3 className="qr-phone-test__title">{TEST_PHONE_LABEL}</h3>}
+                <div className="qr-phone-test__status" role="status">
+                    <TestBadge tested={tested} />
+                    <p className={`qr-phone-test__hint${phase === 'error' ? ' qr-phone-test__hint--error' : ''}`} data-testid="qr-test-hint">{hint}</p>
+                </div>
                 <button
                     type="button" className="btn btn--ghost"
                     onClick={() => setRound((n) => n + 1)}
@@ -635,12 +637,12 @@ export function PhoneTest({ qr, address }) {
 // competition hidden by a link per person, the Reveal link note
 // (`revealNote`). With no Public URL the box is unticked and disabled, with
 // the hint to set it.
-export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, title = TAGS_GROUP_TITLE }) {
+export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, title = TAGS_GROUP_TITLE, className = '' }) {
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
     return (
-        <div className="qr-group" data-testid="qr-tags-group">
-            <p className="qr-group__title">{title}</p>
+        <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group">
+            <h3 className="qr-group__title">{title}</h3>
             {on ? (
                 <>
                     <QrAddressLine noun="tags" address={publicURL} />
@@ -684,7 +686,7 @@ export function PhoneTestDialog({ qr, address, onClose }) {
             footer={<button type="button" className="btn" onClick={onClose}>Close</button>}
         >
             <div className="qr-group qr-group--dialog" data-testid="qr-phone-test-dialog">
-                <PhoneTest qr={qr} address={address} />
+                <PhoneTest qr={qr} address={address} title={false} />
             </div>
         </Modal>
     );

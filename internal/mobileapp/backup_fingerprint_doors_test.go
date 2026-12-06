@@ -495,6 +495,36 @@ func TestFingerprintDoors(t *testing.T) {
 		h.noOp(http.MethodPost, "/api/tournament/address-confirm", map[string]any{"publicURL": publicURL})
 	})
 
+	// A workbook download or a Tags PDF print that draws QR codes writes a
+	// print record, so it is a write door like any other: the first one moves
+	// the fingerprint, and one that draws no code (qr=off) writes nothing.
+	t.Run("export and print record a printout", func(t *testing.T) {
+		h.t = t
+		const publicURL = "http://192.168.1.20:8080"
+		tour, err := pt.Store.LoadTournament()
+		require.NoError(t, err)
+		tour.PublicURL = publicURL
+		require.NoError(t, pt.Store.SaveTournament(tour))
+		before := len(pt.Store.LoadPrintRecords())
+		export := "/api/competitions/" + pt.MixedCompID + "/export"
+		h.noOp(http.MethodGet, export+"?qr=off", nil)
+		h.real(http.MethodGet, export, nil)
+		records := pt.Store.LoadPrintRecords()
+		require.Len(t, records, before+1)
+		assert.Contains(t, records, state.PrintRecord{
+			Kind: state.PrintKindTagsWorkbook, CompetitionID: pt.MixedCompID,
+			Address: publicURL, At: records[len(records)-1].At,
+		})
+
+		if !sofficeAvailable() {
+			t.Log("LibreOffice is not installed: the Tags PDF print door is not driven")
+			return
+		}
+		h.noOp(http.MethodPost, "/api/print/tags?qr=off", nil)
+		h.real(http.MethodPost, "/api/print/tags", nil)
+		assert.Greater(t, len(pt.Store.LoadPrintRecords()), len(records), "the Tags PDF print recorded its printouts")
+	})
+
 	// Every stamp-table entry and every skipped folder was moved by a measured
 	// no-op above: the table lists only what the doors were seen to churn.
 	t.Run("table matches the evidence", func(t *testing.T) {

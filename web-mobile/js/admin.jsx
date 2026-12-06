@@ -3,7 +3,7 @@
 
 import { applyPatch as patchCompetitionData, applyPatchToCompetitions, checkSeqGap, createPushLedger, matchInComp } from './patch.jsx';
 import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
-import { readSeqOf } from './read_seq.jsx';
+import { readSeqOf, readRunOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 // Imported from the leaf, not read off `window`: write_result.jsx is
 // import-only (see its header) and every consumer ES-imports it directly.
@@ -35,6 +35,11 @@ import { PUBLIC_NAMES_APPLY_CONFIRM, confirmPublicNamesApply } from './public_na
 import { useLatestRef } from './latest_ref.jsx';
 import { noteFirstResultCompetitions, FIRST_RESULT_CANCELLED } from './first_result_confirm.jsx';
 import { startAllHiddenDrawsNote, DRAW_PUBLISHED_TOAST, DRAW_UNPUBLISHED_TOAST } from './draw_visibility.jsx';
+// bc-slim FR16, FR17: the tournament stored on the tablet, and the stream's
+// place that a read belongs to.
+import { operatorSnapshot, IDLE_FETCH_MS } from './operator_snapshot.jsx';
+import { streamResumedByReplay } from './api_client_events.jsx';
+import { currentReadAudienceKey } from './api_client_requests.jsx';
 
 const { useState, useEffect, useRef, useCallback } = React;
 
@@ -198,6 +203,9 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   const setView = propSetView || setInternalView;
   // Hooks must be declared unconditionally before any conditional returns.
   const [adminCompData, setAdminCompData] = useState(null);
+  // What the competition view shows now, for a read that failed: the stored
+  // copy opens only where the page holds none of its own (bc-slim FR16).
+  const adminCompDataRef = useLatestRef(adminCompData);
   // The server pushes applied to adminCompData, for its refetches (push-wins,
   // createPushLedger, patch.jsx): every refetch of it takes its answer through
   // a keeper made as it is sent (pushes.detail()).
@@ -1002,19 +1010,66 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     setAdminCompData(prev => (prev && prev.config && prev.config.id === view.id) ? prev : null);
     setAdminLoading(true);
     const keep = pushes.detail();
-    window.API.fetchCompetitionDetails(view.id)
+    const compId = view.id;
+    // bc-slim FR16: the read is stored on the tablet as the audience it was
+    // sent as, with the place in the stream it answered with
+    // (operator_snapshot.jsx keepDetail).
+    const audience = currentReadAudienceKey();
+    window.API.fetchCompetitionDetails(compId)
       .then(data => {
         if (cancelled) return;
-        if (lateDetailRead(view.id, data)) { setAdminLoading(false); return; }
+        if (lateDetailRead(compId, data)) { setAdminLoading(false); return; }
         setAdminCompData((prev) => keep(prev, data));
-        reportDetailRead(view.id, data);
+        reportDetailRead(compId, data);
+        operatorSnapshot.keepDetail(compId, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
         setAdminLoading(false);
       })
-      .catch(err => {
-        if (!cancelled) { console.error(err); setAdminLoading(false); }
+      .catch(async (err) => {
+        if (cancelled) return;
+        console.error(err);
+        // bc-slim FR16: a read that failed opens the competition from the
+        // tablet's stored copy, shown with its time, when this page holds
+        // none of its own; it is read again when the link comes back.
+        const onScreen = adminCompDataRef.current;
+        const stored = onScreen && onScreen.config && onScreen.config.id === compId
+          ? null
+          : await operatorSnapshot.openDetail(compId, audience);
+        if (cancelled) return;
+        if (stored) {
+          setAdminCompData((prev) => (prev && prev.config && prev.config.id === compId ? prev : stored.data));
+          if (!detailGateRef.current) detailSeedRef.current = { compId, seq: stored.seq };
+        }
+        setAdminLoading(false);
       });
     return () => { cancelled = true; };
-  }, [view.id, view.kind, pushes]);
+  }, [view.id, view.kind, pushes, adminCompDataRef]);
+
+  // bc-slim FR17: once the stream has brought no event for IDLE_FETCH_MS, the
+  // competitions an event marked stale (or never read) are read one at a time
+  // and stored on the tablet, so it holds the whole tournament current for the
+  // next outage. A competition whose read failed waits a minute before it is
+  // asked for again, and nothing is read while the tab is hidden or the
+  // device is offline.
+  useEffect(() => {
+    let inFlight = false;
+    let stopped = false;
+    const failedAt = new Map();
+    const tick = () => {
+      if (inFlight || document.hidden || (typeof navigator !== "undefined" && navigator.onLine === false)) return;
+      const nowMs = Date.now();
+      const id = operatorSnapshot.idleFetches().find((cid) => !(nowMs - (failedAt.get(cid) || 0) < 60000));
+      if (!id) return;
+      inFlight = true;
+      const audience = currentReadAudienceKey();
+      window.API.fetchCompetitionDetails(id)
+        .then((data) => {
+          if (!stopped) operatorSnapshot.keepDetail(id, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
+        }, () => { failedAt.set(id, Date.now()); })
+        .finally(() => { inFlight = false; });
+    };
+    const timer = setInterval(tick, IDLE_FETCH_MS / 2);
+    return () => { stopped = true; clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     if (view.kind === "competition") {
@@ -1037,12 +1092,14 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         take: () => {
           if (cancelled) return undefined;
           const keep = pushes.detail();
+          const audience = currentReadAudienceKey();
           return (data) => {
             // Cancelled flag is the primary navigation guard. The id check is
             // belt-and-braces in case a fetch comes back with unexpected data
             // shape.
             if (cancelled || data?.config?.id !== compId) return false;
             setAdminCompData((prev) => keep(prev, data));
+            operatorSnapshot.keepDetail(compId, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
             return true;
           };
         },
@@ -1188,9 +1245,23 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         }
       // A stream that reopens after an error may be a restarted server's
       // (its seqs begin again): no answer held counts as applied, and one
-      // refetch of each follows.
+      // refetch of each follows. One reopened as a resume in a known run
+      // (bc-slim FR17) is replayed what it missed, or told resync_required:
+      // only a gate behind the last event seen (its read failed while the
+      // link was down) reads, and the competition shown when it is stale on
+      // the tablet's copy (shown from it, an event no replay brings back).
       }, makeReconnectRefetcher(() => {
         if (cancelled) return;
+        if (streamResumedByReplay()) {
+          const seen = sseSeq.lastSeq;
+          if (operatorSnapshot.needsFetch(compId)) detailGate.now();
+          else if (seen > 0) detailGate.event(seen);
+          if (seen > 0) {
+            listGate.event(seen);
+            settingsGate.event(seen);
+          }
+          return;
+        }
         detailGate.restart();
         listGate.restart();
         settingsGate.restart();

@@ -225,6 +225,7 @@ const CHECK_MODULES = [
   'minted_members.jsx',
   'notification_keys.jsx',
   'numbered_name.jsx',
+  'operator_snapshot.jsx',
   'own_status.jsx',
   'patch.jsx',
   'pause_list.jsx',
@@ -470,7 +471,7 @@ export function checkBundles({ read, files, html }) {
     }
     const screens = new Set(operator.filter((f) => !viewerImports.has(f)));
     for (const file of [...closure].sort()) {
-      if (/^admin_/.test(file) && !VIEWER_ADMIN_MODULES.has(file) && !screens.has(file)) {
+      if (file.startsWith('admin_') && !VIEWER_ADMIN_MODULES.has(file) && !screens.has(file)) {
         errors.push(`${file}: an admin module in the viewer bundle that is not on VIEWER_ADMIN_MODULES (check-imports.mjs); a public page would download it`);
       }
     }

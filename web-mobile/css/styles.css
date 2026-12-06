@@ -416,6 +416,16 @@ a:hover {
   color: var(--danger);
 }
 
+/* Connected, but the page still shows the tablet's stored copy: the time is
+   what the operator needs, so it stays visible on a phone too. */
+.topbar__conn--stored {
+  color: var(--warn);
+}
+
+.topbar__conn--stored .topbar__conn__dot {
+  background: var(--warn);
+}
+
 .topbar__conn--down .topbar__conn__dot {
   background: var(--danger);
   animation: conn-pulse 1.6s ease-out infinite;
@@ -708,7 +718,7 @@ a:hover {
   }
 
   .topbar .viewer-toggle .topbar__label,
-  .topbar__conn:not(.topbar__conn--down) .topbar__label {
+  .topbar__conn:not(.topbar__conn--down):not(.topbar__conn--stored) .topbar__label {
     position: absolute;
     width: 1px;
     height: 1px;

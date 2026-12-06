@@ -3,7 +3,7 @@
 
 import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepNewerCompetitions, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
-import { holdReadSeq, readSeqOf } from './read_seq.jsx';
+import { holdReadSeq, readSeqOf, readRunOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 import { LS_NOTIFICATIONS_ENABLED } from './notification_keys.jsx';
 import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, boardLowersVersion, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
@@ -29,11 +29,11 @@ import { readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredenti
 import { _overlayPendingFields } from './api_client_overlays.jsx';
 import {
   createSlimRead, slimListKind, courtOfListKind, isSlimListKind, patchHeldList, readListOfKind, useFullListWanted,
-  LIST_WINDOW, WINDOW_REFRESH_MS,
+  LIST_AGGREGATE, LIST_WINDOW, WINDOW_REFRESH_MS,
 } from './viewer_window.jsx';
 import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
 import { FETCH_TIMEOUT_MS } from './write_result.jsx';
-import { setAudienceAndReconnect } from './api_client_events.jsx';
+import { setAudienceAndReconnect, seedEventResume, streamResumedByReplay } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import { RevealPage, takeRevealLink } from './viewer_reveal.jsx';
 
@@ -1033,6 +1033,11 @@ function App() {
   // in flight at once.
   const updateTournament = useCallback((next) => setTournament((prev) => keepNewerTournament(prev, next)), []);
 
+  // The tournament the snapshot's name mask asks about self-run
+  // (court_bridge.jsx), the display's console boards (below) and the first
+  // load's stored copy (openStoredList) are read from.
+  const tournamentRef = useLatestRef(tournament);
+
   // The SSE effect's refetch gates (createRefetchGate, refetch_gate.jsx), told of the
   // reads made outside it: listGateRef the tournament's (load below), and
   // detailGateRef the open competition's detail, as { compId, gate }. Null
@@ -1076,6 +1081,35 @@ function App() {
     readWindow: () => fetchViewerWindow({ overlay: (c) => _overlayPendingFields(c) }),
   });
 
+  // bc-slim FR16: the operator's stored copy (operator_snapshot.jsx, loaded
+  // by the operator bundle alone), on a signed-in admin route only. A public
+  // page holds none.
+  const operatorCopy = () => (mode === "admin" && authed && window.operatorSnapshot) || null;
+  useEffect(() => {
+    if (mode === "admin" && authed && window.operatorSnapshot) window.operatorSnapshot.load();
+  }, [mode, authed]);
+
+  // openStoredList: the first read failed; show the stored copy read as this
+  // audience, if the tablet holds one, and resume the stream and the list gate
+  // from the place it holds, so the hub replays what happened since. Answers
+  // the stored tournament, or null.
+  const openStoredList = async () => {
+    const snap = operatorCopy();
+    if (!snap) return null;
+    const stored = await snap.openList(currentReadAudienceKey());
+    if (!stored) return null;
+    if (tournamentRef.current !== undefined) {
+      // A read landed meanwhile: it is newer.
+      snap.closeList();
+      return null;
+    }
+    seedEventResume(stored.resume);
+    if (listGateRef.current) listGateRef.current.seed(stored.seq);
+    else listSeedRef.current = stored.seq;
+    holdReadSeq(stored.tournament, stored.seq, stored.run);
+    return stored.tournament;
+  };
+
   // fetchList reads the tournament and its competitions and answers the
   // tournament with its competitions set, or null when no tournament is
   // configured. The answer is covered only up to the lower of the two reads'
@@ -1094,7 +1128,11 @@ function App() {
       const comps = await readListFor(kind);
       t.competitions = comps;
       t.listKind = kind;
-      return holdReadSeq(t, Math.min(readSeqOf(t), readSeqOf(comps)));
+      // bc-slim FR17: the two reads' seqs are places in one stream only when
+      // they name the same run (a server restarted between them did not), so
+      // the joined answer holds a run only then (read_seq.jsx).
+      const run = readRunOf(t) === readRunOf(comps) ? readRunOf(t) : "";
+      return holdReadSeq(t, Math.min(readSeqOf(t), readSeqOf(comps)), run);
     } catch (e) {
       // A failed fetch (network, 5xx) says nothing about whether a tournament
       // exists, so it never opens the create-tournament gate over one already
@@ -1106,7 +1144,13 @@ function App() {
       // A refused password says nothing about whether a tournament exists
       // either: dropStaleCredential has taken the page off the admin audience,
       // and that change of audience reads again.
-      if (!(e && e.code === CREDENTIAL_REFUSED)) setTournament((prev) => (prev === undefined ? null : prev));
+      // bc-slim FR16: on an operator's tablet the first load that fails opens
+      // the stored copy instead, with its time (operator_snapshot.jsx).
+      if (!(e && e.code === CREDENTIAL_REFUSED)) {
+        const stored = tournamentRef.current === undefined ? await openStoredList() : null;
+        if (stored) applyTheme(stored.theme);
+        setTournament((prev) => (prev === undefined ? stored : prev));
+      }
       setLoading(false);
       throw e;
     }
@@ -1137,6 +1181,10 @@ function App() {
     if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
     applyTheme(t.theme); // mp-scf: apply custom colors
+    // bc-slim FR16: the whole tournament an operator read is stored on the
+    // tablet, with the place in the stream it holds.
+    const snap = operatorCopy();
+    if (snap && t.listKind === LIST_AGGREGATE) snap.keepList(t, { seq: readSeqOf(t), run: readRunOf(t), audience: readAs });
     return t;
   };
 
@@ -1209,10 +1257,6 @@ function App() {
   // gets its projected time in MatchViewerModal.
   const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
-
-  // The tournament the snapshot's name mask asks about self-run
-  // (court_bridge.jsx), and the display's console boards (below) are read from.
-  const tournamentRef = useLatestRef(tournament);
 
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.
   //
@@ -1720,6 +1764,19 @@ function App() {
         if (fullGateRef.current) fullGateRef.current.restart();
     };
 
+    // catchUpReads is what a stream that reopened as a resume asks instead
+    // (bc-slim FR17, streamResumedByReplay): the hub replays every event the
+    // page missed, so nothing is read again for them; only a gate still behind
+    // the last event the page saw (its read failed while the link was down)
+    // reads, once. Before any event was seen there is nothing to be behind.
+    const catchUpReads = () => {
+        const seen = sseSeq.lastSeq;
+        if (!(seen > 0)) return;
+        if (!listLoadSkipped()) listGate.event(seen);
+        if (detailGate) detailGate.event(seen);
+        if (fullGateRef.current) fullGateRef.current.event(seen);
+    };
+
     // F8: resync on tab resume. When the tab becomes visible again after
     // being backgrounded, reconnect SSE (clears any stale connection) and
     // refresh at once. A resume after the stream was lost refreshes once
@@ -1749,7 +1806,22 @@ function App() {
     };
     window.addEventListener('online', onOnline);
 
+    // bc-slim FR16, FR17: the operator's stored copy hears the stream: its
+    // hello (whether it resumed in the copy's run), each frame (the time what
+    // is shown was last current), a resync, and each event (another
+    // competition's is marked stale; the one open is updated as below). Read
+    // per event, so a sign-in on this route reaches it (authedRef).
     const unsub = window.API.subscribeToEvents((event) => {
+        const storedCopy = mode === "admin" && authedRef.current ? window.operatorSnapshot : null;
+        if (storedCopy) {
+            if (event.type === 'heartbeat' && event.hello) storedCopy.streamOpened(event.run);
+            else storedCopy.heard();
+            if (event.type === 'resync_required') storedCopy.resyncRequired();
+            else if (event.type !== 'heartbeat') {
+                const view = adminViewRef.current;
+                storedCopy.noteEvent(event, view && view.kind === "competition" ? view.id : null);
+            }
+        }
         // F6b: heartbeat: liveness only, do not patch or advance seq.
         if (event.type === 'heartbeat') return;
 
@@ -2039,9 +2111,12 @@ function App() {
             streamLost = true;
         } else if (streamLost) {
             streamLost = false;
-            // The server may have restarted (its seqs begin again): no
+            // A stream reopened as a resume in a known run is replayed what
+            // the page missed, or told resync_required (bc-slim FR17). Any
+            // other may be a restarted server's (its seqs begin again): no
             // answer held counts as applied, and one refetch follows.
-            restartReads();
+            if (streamResumedByReplay()) catchUpReads();
+            else restartReads();
         }
     });
     return () => {
@@ -2060,7 +2135,7 @@ function App() {
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('online', onOnline);
     };
-  }, [viewerCompId, mode, listKind, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef]);
+  }, [viewerCompId, mode, listKind, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef, tournamentRef]);
 
   // bc-slim: a page whose list kind changed (the home's window, a court feed,
   // the whole tournament) reads the new one when it opens, through the gate
@@ -2196,6 +2271,9 @@ function App() {
     setAuthed(false);
     setMode("viewer");
     setPassword("");
+    // bc-slim FR16: the tournament stored on the tablet goes with the
+    // sign-in that read it.
+    if (window.operatorSnapshot) window.operatorSnapshot.clear();
     // Security: clear the offline write queue so the stale plaintext password
     // and any pending writes don't survive logout in localStorage.
     if (window.API && window.API.clearQueue) window.API.clearQueue();

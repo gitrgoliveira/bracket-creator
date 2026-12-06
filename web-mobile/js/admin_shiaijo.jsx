@@ -18,7 +18,13 @@ import { Icon } from './icon.jsx';
 import { courtQueueEntriesOf, courtStages, compareQueueDays } from './court_queue.jsx';
 import { applyPatch, createPushLedger, matchInComp } from './patch.jsx';
 import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
-import { readSeqOf } from './read_seq.jsx';
+import { readSeqOf, readRunOf } from './read_seq.jsx';
+// bc-slim FR16, FR17: the court's feed is stored on the tablet with the rest of
+// the operator's copy, shown from it when its read fails, and a stream that
+// reopens as a resume is replayed what the feed missed instead of read again.
+import { operatorSnapshot } from './operator_snapshot.jsx';
+import { streamResumedByReplay } from './api_client_events.jsx';
+import { currentReadAudienceKey } from './api_client_requests.jsx';
 import { useCourtPaceLookup, paceClockNow } from './court_pace.jsx';
 // Imported DIRECTLY from the leaf rather than read off `window`. Two of the
 // call sites below sit inside a `try { } catch (_e) { }` that swallows, so a
@@ -208,14 +214,18 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         // (keepNewerCompetitions, patch.jsx; the rule showRunningPush applies
         // to a push), nor behind a push applied after it was sent (push-wins).
         const keep = pushes.competitions();
+        // bc-slim FR16: the feed shown is stored on the tablet as the audience
+        // it was read as, with the place in the stream it answered with.
+        const audience = currentReadAudienceKey();
         return (comps) => {
             // Guarded by mountedRef: a late resolve after unmount is dropped.
             if (!mountedRef.current || !comps) return false;
             setCourtComps((prev) => keep(prev, comps));
             forgetTieBreakerStandings(comps);
+            operatorSnapshot.keepCourt(court, comps, { seq: readSeqOf(comps), run: readRunOf(comps), audience });
             return true;
         };
-    }, [pushes]);
+    }, [pushes, court]);
     // An answer read outside the feed gate that is older than one the gate
     // already applied is dropped before it is shown (createRefetchGate.late,
     // refetch_gate.jsx), so it never puts older data over a newer feed while the
@@ -378,7 +388,26 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             if (!row || row.status !== "running" || (r.modifiedAt || 0) < (row.modifiedAt || 0)) return;
             setCourtComps((prev) => (Array.isArray(prev) ? prev.map((c) => (c.id === cid ? pushes.push(c, cid, event) : c)) : prev));
         };
-        refreshCourt();
+        // bc-slim FR16: a first read that fails opens the court's feed from
+        // the tablet's stored copy when the page holds none of its own (shown
+        // with its time, P5.2); it is read again when the stream brings an
+        // event past it or reopens.
+        const openStoredCourt = async () => {
+            if (courtCompsRef.current !== null) return;
+            const stored = await operatorSnapshot.openCourt(court, currentReadAudienceKey());
+            if (cancelled || !stored || !mountedRef.current) return;
+            setCourtComps((prev) => (prev === null ? stored.comps : prev));
+            feedGate.seed(stored.seq);
+        };
+        readCourt().then((comps) => {
+            if (comps) feedGate.applied(readSeqOf(comps));
+        }, (err) => {
+            console.error("Failed to fetch court matches", err);
+            return openStoredCourt();
+        });
+        // The seq of the newest event that changes the feed this page saw, for
+        // a stream that reopens as a resume (bc-slim FR17).
+        let lastFeedEvent = 0;
         let unsub = () => {};
         if (typeof window.API.subscribeToEvents === "function") {
             // The feed is court-scoped server-side, so any match/schedule/comp
@@ -403,8 +432,19 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             // the server may have restarted (its seqs begin again), so no feed
             // held counts as applied, and one refetch follows (still coalesced,
             // 300 to 600 ms) so a court that missed events while disconnected
-            // self-heals.
-            const onStatus = makeReconnectRefetcher(() => { if (!cancelled) feedGate.restart(); });
+            // self-heals. A stream reopened as a resume in a known run (bc-slim
+            // FR17, streamResumedByReplay) is replayed the events it missed, or
+            // told resync_required (handled below): the feed is read only when
+            // it is shown from the tablet's stored copy (the replay starts at
+            // the stream's place, which may be past the feed's), or when the
+            // gate is behind the last event it saw (its read failed while the
+            // link was down).
+            const onStatus = makeReconnectRefetcher(() => {
+                if (cancelled) return;
+                if (!streamResumedByReplay()) { feedGate.restart(); return; }
+                if (operatorSnapshot.showsStoredCourt(court)) feedGate.now();
+                else if (lastFeedEvent > 0) feedGate.event(lastFeedEvent);
+            });
             const off = window.API.subscribeToEvents(
                 (event) => {
                     if (cancelled || !event) return;
@@ -412,6 +452,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                     // refetch that follows.
                     if (event.type === "resync_required" || event.type === "tournament_updated") pushes.clear();
                     if (!REFRESH_EVENTS.has(event.type)) return;
+                    // resync_required names the head of a stream that starts
+                    // again (perhaps another run's), so it replaces the seq.
+                    if (event.type === "resync_required") lastFeedEvent = typeof event.seq === "number" ? event.seq : 0;
+                    else if (typeof event.seq === "number" && event.seq > lastFeedEvent) lastFeedEvent = event.seq;
                     if (event.type === "resync_required") {
                         // A new stream: no feed held counts as applied, and
                         // the refetch is asked for whatever its seq says.
@@ -464,7 +508,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             document.removeEventListener("visibilitychange", onVisible);
             unsub();
         };
-    }, [court, refreshCourt, fetchCourt, takeCourt, pushes]);
+    }, [court, readCourt, fetchCourt, takeCourt, pushes]);
 
     // Court-scoped competitions: the live feed once loaded, else the prop
     // aggregate as a transient fallback. All competition/match derivations below

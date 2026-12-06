@@ -46,5 +46,9 @@ import './admin_setup.jsx';
 import './admin_shiaijo.jsx';
 import './admin_registration_desk.jsx';
 import './admin_backup.jsx';
+// The operator's stored copy (bc-slim FR16): it sets window.operatorSnapshot,
+// which app.jsx reads, so it loads before app.jsx and the viewer bundle has
+// none of it.
+import './operator_snapshot.jsx';
 import './admin.jsx';
 import './app.jsx';

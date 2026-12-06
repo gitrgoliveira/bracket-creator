@@ -69,7 +69,9 @@ info:
     event (GET /api/viewer/tournament, /api/viewer/competitions,
     /api/viewer/competitions/{id}, /api/viewer/court/{court}/matches and
     /api/viewer/window) carry `X-Event-Seq`, the newest event the answer already holds, so a page
-    skips a refetch for an event at or below it.
+    skips a refetch for an event at or below it, and `X-Event-Run`, the run of
+    the event stream that seq belongs to (a seq is a place in one server
+    process's stream: they begin again at 1 when the server restarts).
 
     **Compressed answers.** A JSON answer under /api/ of 1,024 bytes or more is
     sent with `Content-Encoding: gzip` to a caller whose `Accept-Encoding`
@@ -398,7 +400,8 @@ paths:
 
         The first data frame is the stream's hello: a heartbeat (no `id:`, no
         seq consumed) carrying `hello: true`, the server's `nowMs` and its
-        `build` (the `X-App-Build` value). A `match_updated` frame's `result`
+        `build` (the `X-App-Build` value) and the stream's `run` (the
+        `X-Event-Run` value), which every event after it belongs to. A `match_updated` frame's `result`
         carries the match's `markIds`, `scoreVersion` and `eventSeqs` (see MatchResult).
 
         Event types (canonical set defined in `internal/mobileapp/hub.go`):
@@ -464,7 +467,18 @@ paths:
           tournament's included, is sent the event with no data.
         - `resync_required` and `heartbeat`: stream control frames. A
           `resync_required` says the replay ring cannot close the gap since
-          `Last-Event-ID`, so the client refetches everything.
+          `Last-Event-ID` (or `lastEventId`), or that the resume named a `run`
+          this server did not issue, so the client refetches everything. It
+          carries the stream's head `seq` and its `run`.
+
+        **Resuming.** A client that reconnects sends the last event id it
+        received as `Last-Event-ID` (the header wins) or as `lastEventId`, with
+        the run that id belongs to as `run`. The server replays every event
+        after it while its ring (the last 200 events) still holds them, so a
+        resume by replay covers short drops only; otherwise, and for any `run`
+        other than its own (a restarted server, whose seqs begin again),
+        it sends `resync_required`. A resume that names no `run` is judged on
+        the id alone.
 
         **Who the stream is for.** Opened without a `ticket`, the stream is the
         public's: a competition that hides names (`publicNames`) is masked in every
@@ -492,6 +506,27 @@ paths:
           description: >
             A single-use ticket from `POST /api/events/ticket`. Absent, the
             stream is the public's.
+        - in: query
+          name: lastEventId
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          description: >
+            The id of the last event the client received, for a stream opened
+            without the `Last-Event-ID` header (which wins when both are sent).
+            The server replays every event after it, or sends
+            `resync_required` when it cannot.
+        - in: query
+          name: run
+          required: false
+          schema:
+            type: string
+          description: >
+            The run `lastEventId` belongs to (the hello's `run`, or
+            `X-Event-Run` on a read). A run this server did not issue is
+            answered `resync_required`, never a replay.
       responses:
         '200':
           description: SSE stream of tournament events.
@@ -8769,6 +8804,8 @@ paths:
               $ref: '#/components/headers/NoStore'
             X-Event-Seq:
               $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
           description: Public tournament info, or null when no tournament is configured yet.
           content:
             application/json:
@@ -8802,6 +8839,8 @@ paths:
               $ref: '#/components/headers/NoStore'
             X-Event-Seq:
               $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
           description: List of competitions.
           content:
             application/json:
@@ -8838,6 +8877,8 @@ paths:
               $ref: '#/components/headers/NoStore'
             X-Event-Seq:
               $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
           description: Full competition state.
           content:
             application/json:
@@ -8961,6 +9002,8 @@ paths:
               $ref: '#/components/headers/NoStore'
             X-Event-Seq:
               $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
           description: Competitions with a match on the court, full match data each.
           content:
             application/json:
@@ -9048,6 +9091,8 @@ paths:
               $ref: '#/components/headers/NoStore'
             X-Event-Seq:
               $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
           description: Every competition, its matches cut to the window.
           content:
             application/json:
@@ -9275,6 +9320,15 @@ components:
         type: integer
         format: int64
         minimum: 0
+    EventRun:
+      description: >
+        The run of the event stream `X-Event-Seq` belongs to: drawn at random
+        once per server process, and named by the stream's hello and its
+        `resync_required` as `run`. Seqs begin again in every run, so a seq
+        is a place in the stream only together with its run; a client resuming
+        from a stored seq sends it as `run` on GET /api/events.
+      schema:
+        type: string
   responses:
     InvalidPassword:
       description: >

@@ -727,7 +727,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                       <span>This computer is now at <code>{u}</code>.</span>
                       <button
                         type="button"
-                        className="btn btn--ghost btn--sm"
+                        className="btn"
                         onClick={() => setPublicURL(u)}
                       >
                         {currentAddresses.length === 1 ? "Use this address" : `Use ${u}`}

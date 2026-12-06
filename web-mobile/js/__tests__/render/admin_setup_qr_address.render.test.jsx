@@ -192,8 +192,8 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(block.textContent).toContain(`This computer is now at ${NEW}.`);
     const btn = getByRole('button', { name: 'Use this address' });
     expect(btn.classList.contains('btn')).toBe(true);
-    expect(btn.classList.contains('btn--ghost')).toBe(true);
-    expect(btn.classList.contains('btn--sm')).toBe(true);
+    expect(btn.classList.contains('btn--ghost')).toBe(false);
+    expect(btn.classList.contains('btn--sm')).toBe(false);
     await act(async () => { fireEvent.click(btn); });
     expect(urlInput(container).value).toBe(NEW);
   });

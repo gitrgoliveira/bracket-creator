@@ -32,6 +32,7 @@ import { shownMessage } from './write_result.jsx';
 import { FORMAT_SWISS, isTeamCompetition } from './competition_shape.jsx';
 import { publicNamesApplies } from './public_names_fields.jsx';
 import { Modal, LoadingSpinner } from './ui.jsx';
+import { useStableId } from './stable_id.jsx';
 import {
     fetchAddressStatus, confirmAddress, recordPostersPrint, clearPrintRecords, makeCheckCode,
 } from './api_client_requests.jsx';
@@ -556,8 +557,10 @@ function TestCode({ text, address, expired }) {
 // event. A code lasts 10 minutes (the server says how long, expiresInMs);
 // while it is made the square shows a spinner and New code waits, a code
 // that could not be made says why, and an expired one is dimmed.
-export function PhoneTest({ qr, address, title = true }) {
+export function PhoneTest({ qr, address, title = true, level = 2 }) {
     const base = baseOf(address);
+    const titleId = useStableId('qr-phone-test-title');
+    const Heading = `h${level}`;
     const [code, setCode] = useState('');
     const [phase, setPhase] = useState('loading');
     const [error, setError] = useState('');
@@ -607,7 +610,7 @@ export function PhoneTest({ qr, address, title = true }) {
     else hint = PHONE_TEST_HINT;
 
     return (
-        <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID} tabIndex={-1} role="group" aria-label={TEST_PHONE_LABEL}>
+        <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID} tabIndex={-1} role="group" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : TEST_PHONE_LABEL}>
             {code && (phase === 'ready' || phase === 'expired') ? (
                 <TestCode text={`${base}/check/${code}`} address={base} expired={phase === 'expired'} />
             ) : (
@@ -616,13 +619,13 @@ export function PhoneTest({ qr, address, title = true }) {
                 </div>
             )}
             <div className="qr-phone-test__body">
-                {title && <h3 className="qr-phone-test__title">{TEST_PHONE_LABEL}</h3>}
+                {title && <Heading id={titleId} className="qr-phone-test__title">{TEST_PHONE_LABEL}</Heading>}
                 <div className="qr-phone-test__status" role="status">
                     <TestBadge tested={tested} />
                     <p className={`qr-phone-test__hint${phase === 'error' ? ' qr-phone-test__hint--error' : ''}`} data-testid="qr-test-hint">{hint}</p>
                 </div>
                 <button
-                    type="button" className="btn btn--ghost"
+                    type="button" className="btn"
                     onClick={() => setRound((n) => n + 1)}
                     disabled={!fits || phase === 'loading'}
                 >{NEW_CODE_LABEL}</button>
@@ -632,7 +635,8 @@ export function PhoneTest({ qr, address, title = true }) {
 }
 
 // TagsQrGroup: "QR codes on tags" (FR9, FR10, FR11, FR14), one flat group
-// wherever tags are printed. With the box ticked: the address line and the
+// wherever tags are printed. The tick box stays above what it swaps, so it
+// does not move under the finger. With the box ticked: the address line and the
 // phone test; unticked: "The tags will print without QR codes." and, for a
 // competition hidden by a link per person, the Reveal link note
 // (`revealNote`). With no Public URL the box is unticked and disabled, with
@@ -642,15 +646,7 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, tit
     const on = has && !!codesOn;
     return (
         <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group">
-            <h3 className="qr-group__title">{title}</h3>
-            {on ? (
-                <>
-                    <QrAddressLine noun="tags" address={publicURL} />
-                    <PhoneTest qr={qr} address={publicURL} />
-                </>
-            ) : (
-                <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
-            )}
+            <h2 className="qr-group__title">{title}</h2>
             <label className="checkbox">
                 <input
                     type="checkbox" data-testid="qr-on-switch"
@@ -660,6 +656,14 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, tit
                 {CODES_ON_LABEL}
             </label>
             {!has && <p className="field__hint qr-switch-note" data-testid="qr-set-url-hint">{SET_PUBLIC_URL_HINT}</p>}
+            {on ? (
+                <>
+                    <QrAddressLine noun="tags" address={publicURL} />
+                    <PhoneTest qr={qr} address={publicURL} level={3} />
+                </>
+            ) : (
+                <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
+            )}
             {has && !on && revealNote && <p className="field__hint qr-switch-note" data-testid="qr-off-reveal-note">{revealNote}</p>}
         </div>
     );

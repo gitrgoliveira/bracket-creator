@@ -570,6 +570,7 @@
   /* The pinned row above already ends in a rule at phone width, so drop the
    * group's own top rule to avoid two dividers close together. */
   .posters-qr {
+    margin-top: 4px;
     border-top: 0;
     padding-top: 0;
   }

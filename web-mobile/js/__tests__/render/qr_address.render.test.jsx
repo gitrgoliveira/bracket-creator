@@ -253,11 +253,15 @@ describe('PhoneTest', () => {
         expect(await screen.findByTestId('qr-test-code')).toHaveAttribute('data-text', `${NEW}/check/abc`);
     });
 
-    it('renders its title as an h3 heading and hides it when title is false', async () => {
+    it('renders its title as an h2 heading (h3 when asked) and hides it when title is false', async () => {
         req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
         const { container, rerender } = render(<PhoneTest qr={qrOf(status())} address={NEW} />);
-        const heading = screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL });
+        const heading = screen.getByRole('heading', { level: 2, name: TEST_PHONE_LABEL });
         expect(heading).toHaveClass('qr-phone-test__title');
+        expect(screen.getByTestId('qr-phone-test')).toHaveAttribute('aria-labelledby', heading.id);
+        expect(screen.getByTestId('qr-phone-test')).not.toHaveAttribute('aria-label');
+        rerender(<PhoneTest qr={qrOf(status())} address={NEW} level={3} />);
+        expect(screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL })).toBeTruthy();
         await screen.findByTestId('qr-test-code');
 
         rerender(<PhoneTest qr={qrOf(status())} address={NEW} title={false} />);
@@ -285,7 +289,7 @@ describe('PhoneTest', () => {
         el.scrollIntoView = vi.fn();
         expect(el).toHaveAttribute('tabindex', '-1');
         expect(el).toHaveAttribute('role', 'group');
-        expect(el).toHaveAttribute('aria-label', TEST_PHONE_LABEL);
+        expect(el).toHaveAttribute('aria-labelledby', screen.getByRole('heading', { name: TEST_PHONE_LABEL }).id);
         expect(scrollToPhoneTest()).toBe(true);
         expect(document.activeElement).toBe(el);
         expect(document.activeElement).not.toBe(screen.getByRole('button', { name: NEW_CODE_LABEL }));
@@ -329,11 +333,21 @@ describe('TagsQrGroup', () => {
         expect(screen.queryByTestId('qr-off-reveal-note')).not.toBeInTheDocument();
     });
 
-    it('renders the group title as an h3 heading', async () => {
+    it('renders the group title as an h2 heading with the phone test an h3 under it', async () => {
         render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn />);
-        const heading = screen.getByRole('heading', { level: 3, name: TAGS_GROUP_TITLE });
+        const heading = screen.getByRole('heading', { level: 2, name: TAGS_GROUP_TITLE });
         expect(heading).toHaveClass('qr-group__title');
+        expect(screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL })).toBeTruthy();
         await screen.findByTestId('qr-test-code');
+    });
+
+    it('keeps the tick box above what it swaps, so it does not move when ticked or unticked', async () => {
+        const { rerender } = render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn />);
+        const box = screen.getByTestId('qr-on-switch');
+        const above = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        expect(above(box, screen.getByTestId('qr-phone-test'))).toBe(true);
+        rerender(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={false} />);
+        expect(above(box, screen.getByText(TAGS_WITHOUT_CODES))).toBe(true);
     });
 
     it('appends an optional className to the root element', async () => {

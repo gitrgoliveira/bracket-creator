@@ -1146,7 +1146,13 @@ function App() {
     const readAs = currentReadAudienceKey();
     let read;
     try {
-      const fetched = await fetchList();
+      let fetched = await fetchList();
+      // A read that was out when the page changed list kind (bc-slim) holds
+      // the kind it was sent for, which showList would drop, and nothing else
+      // reads again for a page still holding no tournament (the kind effect
+      // waits for one) or reloading as another audience: so read the kind now
+      // current before showing anything.
+      while (fetched && fetched.listKind && fetched.listKind !== listKindRef.current) fetched = await fetchList();
       const gate = listGateRef.current;
       read = gate && gate.late(readSeqOf(fetched)) ? showList(READ_SUPERSEDED, readAs) : showList(fetched, readAs);
     } catch (e) {

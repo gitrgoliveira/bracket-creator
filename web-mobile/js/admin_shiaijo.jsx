@@ -397,7 +397,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
             const stored = await operatorSnapshot.openCourt(court, currentReadAudienceKey());
             if (cancelled || !stored || !mountedRef.current) return;
             setCourtComps((prev) => (prev === null ? stored.comps : prev));
-            feedGate.seed(stored.seq);
+            feedGate.seed(operatorSnapshot.seedFor(stored));
         };
         readCourt().then((comps) => {
             if (comps) feedGate.applied(readSeqOf(comps));

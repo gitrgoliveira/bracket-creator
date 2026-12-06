@@ -1037,7 +1037,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         if (cancelled) return;
         if (stored) {
           setAdminCompData((prev) => (prev && prev.config && prev.config.id === compId ? prev : stored.data));
-          if (!detailGateRef.current) detailSeedRef.current = { compId, seq: stored.seq };
+          if (!detailGateRef.current) detailSeedRef.current = { compId, seq: operatorSnapshot.seedFor(stored) };
         }
         setAdminLoading(false);
       });

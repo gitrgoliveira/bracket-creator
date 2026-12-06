@@ -1104,8 +1104,9 @@ function App() {
       return null;
     }
     seedEventResume(stored.resume);
-    if (listGateRef.current) listGateRef.current.seed(stored.seq);
-    else listSeedRef.current = stored.seq;
+    const seed = snap.seedFor(stored);
+    if (listGateRef.current) listGateRef.current.seed(seed);
+    else listSeedRef.current = seed;
     holdReadSeq(stored.tournament, stored.seq, stored.run);
     return stored.tournament;
   };

@@ -262,6 +262,55 @@ describe('the stored copy (operator_snapshot.jsx)', () => {
             await snap.keepDetail('c1', detail('c1'), { seq: 16, run: 'R1', audience: AUDIENCE });
             expect(snap.showsStoredCopy()).toBe(false);
         });
+
+        it('the first list read of a page life marks what the store held as stale, and later reads do not', async () => {
+            const now = clock();
+            const backend = memoryBackend();
+            const first = createOperatorSnapshot({ backend, now });
+            await first.keepList(tournament(['c1', 'c2', 'c3']), { seq: 10, run: 'R1', audience: AUDIENCE });
+            await first.keepDetail('c1', detail('c1'), { seq: 12, run: 'R1', audience: AUDIENCE });
+            await first.keepDetail('c2', detail('c2'), { seq: 40, run: 'R1', audience: AUDIENCE });
+            await first.keepDetail('c3', detail('c3'), { seq: 15, run: 'R0', audience: AUDIENCE });
+            await first.flushed();
+
+            // A reload whose list read answers: the details read in an earlier
+            // page life missed the events since.
+            const snap = createOperatorSnapshot({ backend, now });
+            await snap.load();
+            await snap.keepList(tournament(['c1', 'c2', 'c3']), { seq: 40, run: 'R1', audience: AUDIENCE });
+            expect(snap.needsFetch('c1')).toBe(true);
+            expect(snap.needsFetch('c2')).toBe(false);
+            expect(snap.needsFetch('c3')).toBe(true);
+            now.advance(IDLE_FETCH_MS);
+            expect(snap.idleFetches()).toEqual(['c1', 'c3']);
+
+            // Within the page life the stream tells which ones changed: a list
+            // read after an event leaves a current detail alone.
+            await snap.keepDetail('c1', detail('c1'), { seq: 41, run: 'R1', audience: AUDIENCE });
+            await snap.keepList(tournament(['c1', 'c2', 'c3']), { seq: 50, run: 'R1', audience: AUDIENCE });
+            expect(snap.needsFetch('c1')).toBe(false);
+        });
+    });
+
+    describe('seedFor: which seq a gate showing a stored part starts from', () => {
+        it('a part read in the run of the list the stream resumes in seeds its own seq', async () => {
+            const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+            await snap.keepList(tournament(), { seq: 10, run: 'R1', audience: AUDIENCE });
+            expect(snap.seedFor({ seq: 12, run: 'R1' })).toBe(12);
+        });
+
+        it('a part read in another run seeds nothing, since its seq may be far above the new run\'s', async () => {
+            const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+            await snap.keepList(tournament(), { seq: 5, run: 'R2', audience: AUDIENCE });
+            expect(snap.seedFor({ seq: 500, run: 'R1' })).toBe(0);
+        });
+
+        it('a copy with no run, or no part, seeds nothing', async () => {
+            const snap = createOperatorSnapshot({ backend: memoryBackend(), now: clock() });
+            expect(snap.seedFor(null)).toBe(0);
+            await snap.keepList(tournament(), { seq: 5, run: '', audience: AUDIENCE });
+            expect(snap.seedFor({ seq: 5, run: '' })).toBe(0);
+        });
     });
 });
 

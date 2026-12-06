@@ -100,7 +100,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 		c.Writer.Header().Set(BuildHeader, AppBuild())
 		// The viewer reads name the newest event they already hold
 		// (bc-sseq FR3), which a page reads to skip a refetch.
-		c.Writer.Header().Set("Access-Control-Expose-Headers", BuildHeader+", "+eventSeqHeader)
+		c.Writer.Header().Set("Access-Control-Expose-Headers", BuildHeader+", "+eventSeqHeader+", "+eventRunHeader)
 
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)

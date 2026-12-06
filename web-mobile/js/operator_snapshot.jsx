@@ -32,8 +32,15 @@
 //     did. An event for any other competition marks that competition stale
 //     (noteEvent): it is read when the operator opens it (needsFetch) or when
 //     the link has been idle for IDLE_FETCH_MS (idleFetches). A detail stored
-//     before the list's seq missed events no replay brings back, so it counts
-//     as stale too.
+//     before the list's seq, or in another run, missed events no replay brings
+//     back, so it counts as stale too: when the list is shown from the store
+//     (openList) and when the first list read of a page life replaces the
+//     stored one (keepList). Later list reads leave the marks alone: the
+//     page's own stream has told it which competitions changed.
+//   - A gate that shows a stored part is seeded with the part's seq only when
+//     it was read in the run of the list the stream resumes in (seedFor): a
+//     seq from another run may be far above the new run's, and the gate would
+//     drop every event below it.
 //   - Cleared when the organiser signs out (clear).
 //
 // The storage is a backend: get(key), put(key, value), del(key), each a
@@ -139,6 +146,7 @@ function validCopy(rec) {
 // clock (ms).
 export function createOperatorSnapshot({ backend = memoryBackend(), now = () => Date.now() } = {}) {
     let copy = null;          // the record as held (validCopy shape), or null
+    let fromStore = false;    // the copy is the stored one: no list read has replaced it yet
     let loading = null;       // load()'s one promise
     const stale = new Set();  // competitions an event changed since their detail was read
     // What the page shows from the store, by part ('list', or 'detail:<id>'),
@@ -179,6 +187,14 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
     // answers, the page cannot know it reads as the public).
     const showsTo = (audience) => !!copy && (copy.audience === audience || copy.audience === 'public');
 
+    // markMissed: every held detail read before the list's place, or in
+    // another run, missed events no replay brings back: it is stale.
+    const markMissed = (listSeq, listRun) => {
+        for (const [id, d] of Object.entries(copy.details)) {
+            if (d.seq < listSeq || d.run !== listRun) stale.add(id);
+        }
+    };
+
     const api = {
         // load: the stored record, read once per page load (later calls answer
         // the same promise). Answers the record, or null when none can be shown.
@@ -188,7 +204,10 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
                     .then(() => backend.get(SNAPSHOT_KEY))
                     .then((rec) => {
                         // A copy already written by this page is newer.
-                        if (!copy) copy = validCopy(rec);
+                        if (!copy) {
+                            copy = validCopy(rec);
+                            fromStore = !!copy;
+                        }
                         return copy;
                     }, (err) => {
                         console.error('Could not read the tournament stored on this tablet:', err);
@@ -206,9 +225,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         async openList(audience) {
             await api.load();
             if (!showsTo(audience)) return null;
-            for (const [id, d] of Object.entries(copy.details)) {
-                if (d.seq < copy.seq || d.run !== copy.run) stale.add(id);
-            }
+            markMissed(copy.seq, copy.run);
             shownStored.set('list', { seq: copy.seq, takenAt: copy.takenAt });
             confirmed = false;
             tell();
@@ -216,7 +233,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         },
 
         // openDetail: the stored detail of `compId`, to show because its read
-        // failed: { data, seq, takenAt }, or null. Shown until a read of it
+        // failed: { data, seq, run, takenAt }, or null. Shown until a read of it
         // lands. A detail older than the list's place is shown as stored until
         // read, whatever the stream does (stillShownStored).
         async openDetail(compId, audience) {
@@ -226,7 +243,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
             if (!d) return null;
             shownStored.set(`detail:${compId}`, { seq: d.run === copy.run ? d.seq : -1, takenAt: d.takenAt });
             tell();
-            return { data: copyOf(d.data), seq: d.seq, takenAt: d.takenAt };
+            return { data: copyOf(d.data), seq: d.seq, run: d.run, takenAt: d.takenAt };
         },
 
         // keepList: the page applied a read of the whole list, read as
@@ -240,6 +257,10 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
             const details = sameAudience ? copy.details : {};
             const courts = sameAudience ? copy.courts : {};
             if (!sameAudience) stale.clear();
+            // The first list read of the page life: what the store held was
+            // read before this page's stream began.
+            else if (fromStore) markMissed(isSeq(seq) ? seq : 0, run || '');
+            fromStore = false;
             const at = now();
             copy = { v: SNAPSHOT_VERSION, audience, tournament: copyOf(tournament), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at, details, courts };
             currentAt = at;
@@ -296,6 +317,14 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // be past the feed's.
         showsStoredCourt(court) {
             return shownStored.has(`court:${court}`);
+        },
+
+        // seedFor: the seq a gate showing the stored part `stored` ({ seq,
+        // run }, as openList, openDetail and openCourt answer) is seeded with:
+        // its own, when it was read in the run of the list the stream resumes
+        // in, else 0 (an unseeded gate reads on its first event).
+        seedFor(stored) {
+            return stored && copy && copy.run && stored.run === copy.run ? stored.seq : 0;
         },
 
         // storedDetail: the detail held for `compId` ({ data, seq, takenAt }),
@@ -402,6 +431,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // go.
         clear() {
             copy = null;
+            fromStore = false;
             stale.clear();
             shownStored.clear();
             confirmed = false;

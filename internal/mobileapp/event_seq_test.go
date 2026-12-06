@@ -69,6 +69,7 @@ func TestEventSeq_IsExposedToTheBrowser(t *testing.T) {
 		exposed = append(exposed, strings.TrimSpace(tok))
 	}
 	assert.Contains(t, exposed, eventSeqHeader)
+	assert.Contains(t, exposed, eventRunHeader)
 	assert.Contains(t, exposed, BuildHeader)
 }
 

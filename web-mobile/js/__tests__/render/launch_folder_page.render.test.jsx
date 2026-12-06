@@ -196,6 +196,25 @@ describe('another folder', () => {
         expect(document.activeElement).toBe(screen.getByLabelText('Folder path'));
     });
 
+    it('moves the choice off a recent folder that went missing after the page loaded', async () => {
+        const gone = RECENT[0];
+        const after = { folderOpen: false, holdsTournament: false, recent: [{ ...gone, missing: true }, RECENT[1]], browseAvailable: true };
+        const state = vi.fn()
+            .mockResolvedValueOnce({ folderOpen: false, holdsTournament: false, recent: RECENT, browseAvailable: true })
+            .mockResolvedValue(after);
+        const open = vi.fn(async () => {
+            throw new LauncherError('No folder here.', { code: 'folder_missing', status: 422, folder: gone.path });
+        });
+        const { onOpened } = await mount(null, { state, open });
+        expect(primary()).toHaveTextContent('Open Spring Taikai');
+        fireEvent.click(primary());
+        await settle();
+        expect(screen.getByRole('radio', { name: /Spring Taikai, not found/ })).toBeDisabled();
+        expect(primary()).toHaveTextContent('Open Club shiai');
+        expect(screen.getByRole('radio', { name: /Club shiai/ })).toBeChecked();
+        expect(onOpened).not.toHaveBeenCalled();
+    });
+
     it('says a folder that already holds something is refused, with its path', async () => {
         const open = vi.fn(async () => {
             throw new LauncherError('There is already a folder with things in it here.', { code: 'folder_exists', status: 409, folder: '/Users/me/Documents' });

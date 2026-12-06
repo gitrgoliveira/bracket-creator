@@ -158,13 +158,20 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     }, [pendingFocus]);
 
     // load reads the launcher's state; the first read also sets the choice the
-    // page preselects and the suggested new folder.
-    const load = useCallback(({ first = false } = {}) => api.state().then((answer) => {
+    // page preselects and the suggested new folder. A read after a refused
+    // open (leaveGone) moves the choice off a recent folder that is now gone,
+    // so the button no longer offers to open it.
+    const load = useCallback(({ first = false, leaveGone = false } = {}) => api.state().then((answer) => {
         if (!mounted.current) return;
         const next = answer || {};
         setLoadError('');
         setSt(next);
         setBrowseAvailable(next.browseAvailable !== false);
+        if (leaveGone) {
+            const gone = (c) => c && c.kind === 'recent'
+                && (next.recent || []).some((r) => r.path === c.path && r.missing);
+            setChoice((cur) => (gone(cur) ? initialChoice(next) : cur));
+        }
         if (first) {
             setChoice(initialChoice(next));
             if (next.suggestion) {
@@ -292,7 +299,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             } else if (FOLDER_CODES.has(code)) {
                 setError({ at: key, text, folder: e.folder || t.path });
                 // A recent folder may have gone since the page drew it.
-                if (choice.kind === 'recent') load();
+                if (choice.kind === 'recent') load({ leaveGone: true });
                 setPendingFocus(choice.kind === 'recent'
                     ? { kind: 'radio', path: choice.path }
                     : { kind: 'id', id: choice.kind === 'other' ? 'launch-other-path' : 'launch-new-name' });

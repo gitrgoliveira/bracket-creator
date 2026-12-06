@@ -76,6 +76,12 @@ type Store struct {
 	// the line after every roster write. Cleared on DeleteCompetition.
 	bracketRoundsRefusalLogged sync.Map
 
+	// qrProblemLogged holds the bytes of the qr-address.json whose problem the
+	// read path last logged (loadPrintRecordsLocked), so a file that stays as
+	// it is logs once, not on every page load, refetch and snapshot. Nil once
+	// a read finds the file sound.
+	qrProblemLogged atomic.Pointer[string]
+
 	// compRenameMu serializes "uniqueness-check + save" sequences across
 	// all competitions. Required because per-comp locks alone can't fix
 	// the cross-comp AB-BA race: two concurrent renames of different

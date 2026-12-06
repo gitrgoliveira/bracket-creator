@@ -1,6 +1,8 @@
 package state
 
 import (
+	"bytes"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -156,6 +158,58 @@ func TestPrintRecords_AFileThatDoesNotParseReadsAsNone(t *testing.T) {
 	kept, err := os.ReadFile(filepath.Join(dir, corrupt[0]))
 	require.NoError(t, err)
 	assert.Equal(t, []byte("{not json"), kept)
+}
+
+func TestPrintRecords_AProblemWithTheFileIsLoggedOncePerState(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	path := filepath.Join(dir, QRAddressFilename)
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
+	for range 3 {
+		assert.Empty(t, s.LoadPrintRecords())
+	}
+	assert.Equal(t, 1, strings.Count(logs.String(), "cannot be parsed"), "an unchanged bad file logs once, not on every read")
+
+	require.NoError(t, os.WriteFile(path, []byte("{still not json"), 0o600))
+	s.LoadPrintRecords()
+	assert.Equal(t, 2, strings.Count(logs.String(), "cannot be parsed"), "a file in another state logs again")
+
+	// A sound file clears the memory, so the same bad bytes log again.
+	require.NoError(t, os.WriteFile(path, []byte(`{"records":[]}`), 0o600))
+	s.LoadPrintRecords()
+	require.NoError(t, os.WriteFile(path, []byte("{still not json"), 0o600))
+	s.LoadPrintRecords()
+	assert.Equal(t, 3, strings.Count(logs.String(), "cannot be parsed"))
+}
+
+func TestPrintRecords_ARecordTheFileCannotHoldIsLoggedWhenLeftOut(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	path := filepath.Join(dir, QRAddressFilename)
+	kept := PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1}
+	newer := `{"kind":"stickers","address":"http://10.0.0.2:8080","at":1}`
+	raw := `{"records":[` + newer + `,{"kind":"posters","address":"http://10.0.0.2:8080","at":1}]}`
+	require.NoError(t, os.WriteFile(path, []byte(raw), 0o600))
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	for range 2 {
+		assert.Equal(t, []PrintRecord{kept}, s.LoadPrintRecords())
+	}
+	assert.Equal(t, 1, strings.Count(logs.String(), "cannot keep"), "a read logs the left-out record once")
+	assert.Contains(t, logs.String(), "stickers")
+
+	// The write that loses the record says so too.
+	changed, err := s.RecordPrint(PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.3:8080", At: 2})
+	require.NoError(t, err)
+	assert.True(t, changed)
+	assert.Equal(t, 2, strings.Count(logs.String(), "cannot keep"))
+	assert.NotContains(t, string(readQRFile(t, dir)), "stickers")
 }
 
 func TestPrintRecords_ClearOverCorruptFileMovesItAside(t *testing.T) {

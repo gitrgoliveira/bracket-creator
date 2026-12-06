@@ -593,6 +593,16 @@ func (s *Store) PlanRestore(req RestoreRequest) (RestorePlan, error) {
 	if err != nil {
 		return RestorePlan{}, err
 	}
+	if w.tournament {
+		// The restore reads the live print records and refuses a file it
+		// cannot read; the dry run says so too.
+		s.mu.RLock()
+		_, err = s.readLivePrintRecordsFile()
+		s.mu.RUnlock()
+		if err != nil {
+			return RestorePlan{}, err
+		}
+	}
 	return w.plan, nil
 }
 
@@ -1067,6 +1077,17 @@ func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, w *rest
 	return merged
 }
 
+// readLivePrintRecordsFile reads the live qr-address.json for a whole-tournament
+// restore, answering nil for a file that is not there. A file that cannot be
+// read refuses the restore, in its dry run too, before anything moves.
+func (s *Store) readLivePrintRecordsFile() ([]byte, error) {
+	raw, err := s.readOptional(s.qrAddressPath())
+	if err != nil {
+		return nil, &RestoreError{Code: RestoreCodeFileUnreadable, Path: QRAddressFilename, Err: err}
+	}
+	return raw, nil
+}
+
 // stageMergedPrintRecordsLocked merges the live and archive print records under
 // the restore's locks and stages qr-address.json when the merge is non-empty.
 // The live file moves out to old/, which the restore deletes, and the safety
@@ -1074,14 +1095,13 @@ func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, w *rest
 // as holding no records (the safety copy has its bytes), one that cannot be
 // read refuses the restore before anything moves.
 func (s *Store) stageMergedPrintRecordsLocked(tokenDir string, a *backup.Archive, w *restoreWork) error {
-	path := s.qrAddressPath()
-	raw, err := s.readOptional(path)
+	raw, err := s.readLivePrintRecordsFile()
 	if err != nil {
-		return &RestoreError{Code: RestoreCodeFileUnreadable, Path: QRAddressFilename, Err: err}
+		return err
 	}
 	var live []PrintRecord
 	if raw != nil {
-		live = parsePrintRecordsTolerant(raw, path)
+		live = parsePrintRecordsTolerant(raw, s.qrAddressPath())
 	}
 	merged := mergeRestorePrintRecords(live, archivePrintRecords(a), w)
 	if len(merged) == 0 {

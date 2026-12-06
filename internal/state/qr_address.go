@@ -92,7 +92,8 @@ func (s *Store) qrAddressPath() string {
 // print, an export or a backup; before a write replaces a file that does not
 // parse, the write moves it aside as qr-address.json.corrupt-<UTC timestamp>
 // so earlier records are never lost silently, and a file that cannot be read
-// refuses the write. A record the file cannot hold is dropped.
+// refuses the write. A record the file cannot hold is left out of what is
+// read; a problem with the file is logged once for each state it is in.
 // Every read goes to the disk: the CLI's print may write the file from
 // another process.
 func (s *Store) LoadPrintRecords() []PrintRecord {
@@ -104,7 +105,8 @@ func (s *Store) LoadPrintRecords() []PrintRecord {
 }
 
 // loadPrintRecordsLocked is LoadPrintRecords under the locks the caller holds
-// (s.mu and s.tournamentMu, at least for reading).
+// (s.mu and s.tournamentMu, at least for reading). A problem with the file
+// is logged once for each state the file is in, not on every read.
 func (s *Store) loadPrintRecordsLocked() []PrintRecord {
 	path := s.qrAddressPath()
 	raw, err := s.root.readFile(path)
@@ -114,35 +116,62 @@ func (s *Store) loadPrintRecordsLocked() []PrintRecord {
 		}
 		return nil
 	}
-	return parsePrintRecordsTolerant(raw, path)
+	out, dropped, err := parsePrintRecordsBytes(raw)
+	switch {
+	case err == nil && len(dropped) == 0:
+		s.qrProblemLogged.Store(nil)
+	case s.firstLogOfQRProblem(raw):
+		logPrintRecordsProblem(path, err, dropped)
+	}
+	return out
 }
 
-// parsePrintRecordsBytes decodes raw qr-address.json bytes, dropping invalid
-// records, deduplicating by key (keeping the later time), and sorting.
-func parsePrintRecordsBytes(raw []byte) ([]PrintRecord, error) {
+// firstLogOfQRProblem reports whether raw is not the file whose problem the
+// read path logged last, and remembers it as that file.
+func (s *Store) firstLogOfQRProblem(raw []byte) bool {
+	cur := string(raw)
+	prev := s.qrProblemLogged.Swap(&cur)
+	return prev == nil || *prev != cur
+}
+
+// parsePrintRecordsBytes decodes raw qr-address.json bytes, deduplicating by
+// key (keeping the later time) and sorting. A record the file cannot hold is
+// left out and its refusal listed in dropped, for the caller to log.
+func parsePrintRecordsBytes(raw []byte) (out []PrintRecord, dropped []error, err error) {
 	var stored qrAddressFile
 	if err := json.Unmarshal(raw, &stored); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []PrintRecord
 	for _, r := range stored.Records {
-		if r.Validate() != nil {
+		if verr := r.Validate(); verr != nil {
+			dropped = append(dropped, verr)
 			continue
 		}
 		out = upsertPrintRecord(out, r)
 	}
 	sortPrintRecords(out)
-	return out, nil
+	return out, dropped, nil
+}
+
+// logPrintRecordsProblem logs at WARN what is wrong with qr-address.json: that
+// it does not parse, or that it holds records this version cannot keep (a
+// kind from a newer build, say), which every write then leaves out.
+func logPrintRecordsProblem(path string, parseErr error, dropped []error) {
+	if parseErr != nil {
+		slog.Warn("state: qr-address.json cannot be parsed; no printout is listed as carrying an address", "path", path, "error", parseErr)
+		return
+	}
+	if len(dropped) > 0 {
+		slog.Warn("state: qr-address.json holds records this version cannot keep; they are left out, and the next write saves the file without them",
+			"path", path, "dropped", len(dropped), "first", dropped[0])
+	}
 }
 
 // parsePrintRecordsTolerant parses raw qr-address.json bytes, logging at WARN
-// and returning nil when the file does not parse.
+// what is wrong with them and returning nil when they do not parse.
 func parsePrintRecordsTolerant(raw []byte, path string) []PrintRecord {
-	out, err := parsePrintRecordsBytes(raw)
-	if err != nil {
-		slog.Warn("state: qr-address.json cannot be parsed; no printout is listed as carrying an address", "path", path, "error", err)
-		return nil
-	}
+	out, dropped, err := parsePrintRecordsBytes(raw)
+	logPrintRecordsProblem(path, err, dropped)
 	return out
 }
 
@@ -187,13 +216,14 @@ func (s *Store) loadPrintRecordsForWriteLocked() ([]PrintRecord, error) {
 		// A file that cannot be read is never replaced: its content is unknown.
 		return nil, fmt.Errorf("read %s: %w", QRAddressFilename, err)
 	}
-	list, err := parsePrintRecordsBytes(raw)
+	list, dropped, err := parsePrintRecordsBytes(raw)
 	if err != nil {
 		if qerr := s.quarantineQRAddressLocked(err); qerr != nil {
 			return nil, qerr
 		}
 		return nil, nil
 	}
+	logPrintRecordsProblem(path, nil, dropped)
 	return list, nil
 }
 

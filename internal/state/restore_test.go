@@ -1606,6 +1606,25 @@ func TestRestore_AnUnreadableLivePrintRecordsFileRefusesTheRestore(t *testing.T)
 	assertNoStaging(t, dir)
 }
 
+func TestPlanRestore_AnUnreadableLivePrintRecordsFileRefusesTheDryRunToo(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	_, err := src.RecordPrint(qrRecord("http://192.168.1.20:8080", 100))
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	path := filepath.Join(dir, QRAddressFilename)
+	require.NoError(t, os.Mkdir(path, 0o700), "a directory in the file's place cannot be read as a file")
+	_, err = dst.PlanRestore(RestoreRequest{Archive: a})
+	require.Equal(t, RestoreCodeFileUnreadable, restoreCode(t, err))
+	var rerr *RestoreError
+	require.ErrorAs(t, err, &rerr)
+	assert.Equal(t, QRAddressFilename, rerr.Path, "the refusal names the file")
+	assertNoStaging(t, dir)
+}
+
 func TestRestore_AnArchiveWithoutPrintRecordsKeepsTheLiveOnes(t *testing.T) {
 	plain, _ := newRestoreTestStore(t)
 	restoreTestTournament(t, plain, "pw")

@@ -22,7 +22,7 @@ import { sameCompetitor } from './competitor_identity.jsx';
 // window.BracketTree, which this module's body reassigns). This file imports
 // them for its own use, keeps their `window.*` lines and re-exports the names,
 // so every importer of bracket.jsx and every window reader is unchanged.
-import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks } from './side_marks.jsx';
+import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks, isDrawResult } from './side_marks.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { WinnerTick } from './side_cell.jsx';
 import { creditedBoutSide, isTeamDefaultWinDecision } from './team_default_credit.jsx';
@@ -254,11 +254,6 @@ function middleMark(decision, encho) {
   if (decision === "daihyosen") return "(DH)";
   return enchoLabel(encho);
 }
-
-// isDrawResult: a result is a draw when the recorded decision OR the
-// client-derived score.type says hikiwake (quick-score paths set only
-// score.type, so both sources count).
-const isDrawResult = (decision, score) => isHikiwakeBC(decision) || isHikiwakeBC(score?.type);
 
 // isDefaultWinBC: the decisions that award the match points without a
 // technique. Delegates to team_default_credit.jsx's isTeamDefaultWinDecision,

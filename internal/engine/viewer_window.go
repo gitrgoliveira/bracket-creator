@@ -44,12 +44,15 @@ import (
 // The window's DAY: queues are keyed by (Competition.Date, court), and the
 // window reads the earliest date, today or later, that still holds a running
 // match or a waiting match a viewer could be shown (the earliest earlier one
-// when no date today or later holds one), so a multi-day tournament never
-// puts tomorrow's first matches in today's window, nor a match left waiting on
-// an earlier day in place of today's. A blank or unreadable competition date belongs to no day the
-// window can tell apart, so it is always in the window's day, as the pace
-// projects an undated court-day. Now and the finish stamps are read in now's
-// time zone (the server's, time.Local, as state.RevealExpiry reads it).
+// when no date today or later holds one, else the latest date that holds a
+// finished match, so the last result of the last day does not empty the
+// window), so a multi-day tournament never puts tomorrow's first matches in
+// today's window, nor a match left waiting on an earlier day in place of
+// today's. A blank or
+// unreadable competition date belongs to no day the window can tell apart, so
+// it is always in the window's day, as the pace projects an undated court-day.
+// Now and the finish stamps are read in now's time zone (the server's,
+// time.Local, as state.RevealExpiry reads it).
 const (
 	// ViewerWindowEdgeMinutes: a waiting match of today planned at most this
 	// many minutes from now is in the window (rule 2).
@@ -85,9 +88,11 @@ type ViewerWindowCompetition struct {
 }
 
 // matchesCalled reports whether the competition's matches are called to a
-// shiaijo yet (the page's competitionUnderWay): not while it is in setup, and
-// not while it is draw-ready in an officiated tournament, where it waits for
-// the organiser.
+// shiaijo yet: not while it is in setup, and not while it is draw-ready in an
+// officiated tournament, where it waits for the organiser. Pinned to
+// competitionUnderWay (web-mobile/js/competition_shape.jsx) by
+// testdata/competition_under_way_cases.json, which the Go and JS tests both
+// read.
 func (c ViewerWindowCompetition) matchesCalled() bool {
 	switch c.Comp.Status {
 	case state.CompStatusSetup, "":
@@ -242,14 +247,20 @@ func sidesKnown(nameA, idA, nameB, idB string) bool {
 
 // viewerWindowDay is the window's day: the earliest readable date, today or
 // later, that holds a running match or a waiting match a viewer could be shown
-// (not barred and listable), else the earliest earlier one; "" when no such
-// match carries a readable date.
+// (not barred and listable), else the earliest earlier one, else the latest
+// date that holds a finished match, so the last result of the last day does not
+// empty the window; "" when no such match carries a readable date.
 func viewerWindowDay(entries []windowEntry, now time.Time) string {
 	loc := now.Location()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	var ahead, behind string
-	var aheadAt, behindAt time.Time
+	var ahead, behind, last string
+	var aheadAt, behindAt, lastAt time.Time
 	for _, e := range entries {
+		d := strings.TrimSpace(e.Date)
+		at, err := time.ParseInLocation(viewerWindowDateLayout, d, loc)
+		if err != nil {
+			continue
+		}
 		switch e.Status {
 		case state.MatchStatusRunning:
 		case state.MatchStatusScheduled:
@@ -257,11 +268,9 @@ func viewerWindowDay(entries []windowEntry, now time.Time) string {
 				continue
 			}
 		default:
-			continue
-		}
-		d := strings.TrimSpace(e.Date)
-		at, err := time.ParseInLocation(viewerWindowDateLayout, d, loc)
-		if err != nil {
+			if last == "" || at.After(lastAt) {
+				last, lastAt = d, at
+			}
 			continue
 		}
 		if !at.Before(today) {
@@ -275,7 +284,10 @@ func viewerWindowDay(entries []windowEntry, now time.Time) string {
 	if ahead != "" {
 		return ahead
 	}
-	return behind
+	if behind != "" {
+		return behind
+	}
+	return last
 }
 
 // keepFedMatches keeps the next-round match each kept bracket match feeds

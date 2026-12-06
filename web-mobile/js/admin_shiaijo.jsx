@@ -80,18 +80,21 @@ const NO_COMPETITIONS = [];
 
 // The match with id in one competition of the court feed, pool or knockout.
 
-// courtNextOf: the court's Next (FR15) as the stages owner reads it
-// (courtStages, court_queue.jsx), which the public home's board asks too, so
-// the console and the board name the same match. It is asked over the
-// console's own copy of the court, `waiting` (its scheduled matches in court
-// order, sortShiaijoMatches, the mirror of the server's queue), each numbered
-// here as the server numbers queuePosition (per court, barred matches
-// unnumbered), so a match this device has just started, finished, sent back
-// or moved is judged as the console shows it. `skip` leaves out the matches a
-// finish or decision has just taken out of the queue (the finished match
-// itself, a withdrawn competitor's). `today` is the day the stages floor on: a
-// memo holding the answer passes it, so a day that turns over asks again.
-// Answers the console's own match, or null.
+// courtNextOf: the shiaijo's Next (FR15) as the stages owner reads it
+// (courtStages, court_queue.jsx), which the public home's board asks with the
+// same rule, so the two name the same match for the same feed. It is asked
+// over the console's own copy of the whole shiaijo's feed, `waiting` (its
+// scheduled matches in shiaijo order, sortShiaijoMatches, the mirror of the
+// server's queue), each numbered here as the server numbers queuePosition (per
+// shiaijo, barred matches unnumbered), so a match this device has just
+// started, finished, sent back or moved is judged as the console shows it, and
+// a shiaijo whose only waiting matches are from an earlier day still shows
+// that leftover as its Next (a match that can still be fought), whereas the
+// home board, fed by the viewer window, shows only the window day's matches.
+// `skip` leaves out the matches a finish or decision has just taken out of the
+// queue (the finished match itself, a withdrawn competitor's). `today` is the
+// day the stages floor on: a memo holding the answer passes it, so a day that
+// turns over asks again. Answers the console's own match, or null.
 function courtNextOf(waiting, court, skip = null, today = paceClockNow().today) {
     const original = new Map();
     const copies = [];

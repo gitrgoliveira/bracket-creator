@@ -102,6 +102,73 @@ describe('crossing between viewer and operator bundles in App', () => {
     expect(window.history.state && window.history.state.bcCrossingCredential).toBeFalsy();
   });
 
+  it('asks again on a later crossing after askBeforeCrossing rejects and does not reload', async () => {
+    window.API.persistQueue = () => false;
+    window.API.unsentWrites = () => ({ total: 1, terminal: 0, authBlocked: 0 });
+    setOutboxIdleProbe(() => false);
+    window.confirmDialog.mockReset();
+    window.confirmDialog
+      .mockRejectedValueOnce(new Error('dialog closed'))
+      .mockResolvedValueOnce(false);
+
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => { home.props.onAdminClick(); });
+      await settle();
+
+      expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('viewer-home')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/');
+      expect(window.history.state && window.history.state.bcCrossingCredential).toBeFalsy();
+
+      await act(async () => { home.props.onAdminClick(); });
+      await settle();
+
+      expect(window.confirmDialog).toHaveBeenCalledTimes(2);
+      expect(screen.getByTestId('viewer-home')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/');
+      expect(window.history.state && window.history.state.bcCrossingCredential).toBeFalsy();
+      expect(logged).not.toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('does not reload when Leave resolves after navigating back to this bundle', async () => {
+    window.API.persistQueue = () => false;
+    window.API.unsentWrites = () => ({ total: 1, terminal: 0, authBlocked: 0 });
+    setOutboxIdleProbe(() => false);
+    let answerDialog;
+    window.confirmDialog.mockReset();
+    window.confirmDialog.mockImplementationOnce(() => new Promise((resolve) => {
+      answerDialog = resolve;
+    }));
+
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await act(async () => { home.props.onAdminClick(); });
+      await settle();
+
+      expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('viewer-home')).toBeNull();
+
+      window.history.replaceState(null, '', '/');
+      await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
+      await settle();
+      expect(screen.getByTestId('viewer-home')).toBeInTheDocument();
+
+      await act(async () => { answerDialog(true); });
+      await settle();
+
+      expect(logged).not.toHaveBeenCalled();
+      expect(screen.getByTestId('viewer-home')).toBeInTheDocument();
+      expect(window.location.pathname).toBe('/');
+      expect(window.history.state && window.history.state.bcCrossingCredential).toBeFalsy();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
   it('hands the password across in the history entry without asking when the outbox survives a reload', async () => {
     window.API.persistQueue = () => true;
     window.API.unsentWrites = () => ({ total: 0, terminal: 0, authBlocked: 0 });

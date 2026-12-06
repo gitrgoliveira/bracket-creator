@@ -494,7 +494,9 @@ export function competitorCount(comp) {
 }
 // competitionUnderWay: whether the public page lists a competition's matches
 // as running and next (the home page's Now and Up next, the Overview's Up
-// next). The ONE owner of that question for the viewer pages.
+// next), pinned to engine.ViewerWindowCompetition.matchesCalled by
+// testdata/competition_under_way_cases.json, which the Go and JS tests both
+// read.
 //
 // A competition with a draw that is past draw-ready is under way. A
 // draw-ready one is under way only in a SELF-RUN tournament: there the

@@ -14,6 +14,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { stripComments } from '../../check-helpers.mjs';
+import { isDrawResult } from '../side_marks.jsx';
 
 const JS = resolve(__dirname, '..');
 const read = (name) => readFileSync(resolve(JS, name), 'utf8');
@@ -35,10 +36,21 @@ describe('side_marks.jsx stays a leaf', () => {
     expect(importSpecifiers(read('competitor_identity.jsx'))).toEqual([]);
   });
 
-  it('exports the six helpers the console and bracket.jsx read', () => {
+  it('exports the helpers the console, side_cell and bracket.jsx read', () => {
     const src = read('side_marks.jsx');
-    for (const name of ['isKikenDecisionBC', 'joinSp', 'placeMarks', 'sideMarks', 'winnerSideLR', 'teamMatchMarks']) {
+    for (const name of ['isKikenDecisionBC', 'isDrawResult', 'joinSp', 'placeMarks', 'sideMarks', 'winnerSideLR', 'teamMatchMarks']) {
       expect(src, name).toMatch(new RegExp(`export\\s+(?:function|const)\\s+${name}\\b|export\\s*\\{[^}]*\\b${name}\\b`));
     }
+  });
+});
+
+describe('isDrawResult', () => {
+  it('detects hikiwake from either decision or score.type', () => {
+    expect(isDrawResult('hikiwake', null)).toBe(true);
+    expect(isDrawResult('', { type: 'hikiwake' })).toBe(true);
+    expect(isDrawResult('hikiwake', { type: 'hikiwake' })).toBe(true);
+    expect(isDrawResult('kiken', { type: 'ippon' })).toBe(false);
+    expect(isDrawResult('', undefined)).toBe(false);
+    expect(isDrawResult(undefined, null)).toBe(false);
   });
 });

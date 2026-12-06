@@ -25,7 +25,7 @@
 // tinted cell, so no figure can be read as the other side's.
 
 import { Icon } from './icon.jsx';
-import { matchSideMarks, teamSideFigures, winnerSideLR } from './side_marks.jsx';
+import { isDrawResult, matchSideMarks, teamSideFigures, winnerSideLR } from './side_marks.jsx';
 import { realIppons, defaultWinMaru } from './result_slot.jsx';
 import { isTeamDefaultWinDecision } from './team_default_credit.jsx';
 
@@ -139,7 +139,7 @@ export function sidePointsFor(match, side, isTeam) {
   // so each side's cell carries it (operator answer, bc-slim): a tie with no
   // points no longer reads as a match nobody scored. A team row gets none, as
   // its encounter is an aggregate, not a fight.
-  const tie = !team && match.status === "completed" && (match.decision === "hikiwake" || match.score?.type === "hikiwake");
+  const tie = !team && match.status === "completed" && isDrawResult(match.decision, match.score);
   const mark = tie ? "X" : (matchSideMarks(match)[side] || "");
   if (team) {
     const f = teamSideFigures(match)[side];

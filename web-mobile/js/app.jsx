@@ -868,6 +868,8 @@ function App() {
   // while the question is open; Stay goes back to the last mode this bundle
   // showed (ownModeRef; when the first mode already crosses, the other one,
   // which is this bundle's).
+  const modeRef = useRef(mode);
+  useLayoutEffect(() => { modeRef.current = mode; });
   const ownModeRef = useRef(mode === "admin" ? "viewer" : "admin");
   const crossingAskedRef = useRef(false);
   useEffect(() => {
@@ -877,8 +879,9 @@ function App() {
     }
     if (crossingAskedRef.current) return;
     crossingAskedRef.current = true;
-    askBeforeCrossing().then((go) => {
+    askBeforeCrossing().catch(() => false).then((go) => {
       crossingAskedRef.current = false;
+      if (!modeCrossesBundle(modeRef.current)) return;
       if (!go) {
         // After a back or forward press the address bar still shows the other
         // bundle's page: the URL sync replaces that entry with this page's path,

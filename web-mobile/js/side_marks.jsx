@@ -14,9 +14,10 @@
 // missing; they are imported from here instead. side_marks_leaf.node.test.jsx pins
 // the one-import rule.
 //
-// bracket.jsx imports these six, keeps every `window.X = X` line (the display
-// and viewer bundles read them) and re-exports the names, so every importer of
-// bracket.jsx keeps working.
+// bracket.jsx imports the helpers it uses from here (joinSp, placeMarks,
+// sideMarks, winnerSideLR, teamMatchMarks, isDrawResult), keeps every
+// `window.X = X` line (the display and viewer bundles read them) and
+// re-exports the names, so every importer of bracket.jsx keeps working.
 
 import { sameCompetitor } from './competitor_identity.jsx';
 
@@ -24,6 +25,13 @@ import { sameCompetitor } from './competitor_identity.jsx';
 // bracket.jsx's isHikiwakeBC). The kiken family is the wire's `kiken`,
 // `kiken-voluntary` and `kiken-injury`: see specs/openapi.yaml.
 export function isKikenDecisionBC(v) { return v === "kiken" || v === "kiken-voluntary" || v === "kiken-injury"; }
+
+// isDrawResult: a result is a draw when the recorded decision OR the
+// client-derived score.type says hikiwake (quick-score paths set only
+// score.type, so both sources count).
+export function isDrawResult(decision, score) {
+  return decision === "hikiwake" || score?.type === "hikiwake";
+}
 
 // joinSp: join a score fragment and a result mark with a space, skipping
 // empties ("M" + "Ht" → "M Ht", "" + "Kiken" → "Kiken"). The JS twin of

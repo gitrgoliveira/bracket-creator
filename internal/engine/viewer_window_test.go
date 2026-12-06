@@ -259,6 +259,30 @@ func TestViewerWindow_DayKey(t *testing.T) {
 		assert.Empty(t, vwKept(w, "today"))
 		assert.Equal(t, []string{"n1", "n2", "n3"}, vwKept(w, "tomorrow"))
 	})
+
+	t.Run("when the last match of the day finishes, the pace rule still keeps its finished matches", func(t *testing.T) {
+		f1 := vwMatch("f1", "A", state.MatchStatusCompleted, "09:00")
+		f1.ModifiedAt = vwAt(t, vwToday, "09:11").UnixMilli()
+		f2 := vwMatch("f2", "A", state.MatchStatusCompleted, "09:10")
+		f2.ModifiedAt = vwAt(t, vwToday, "09:22").UnixMilli()
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("today", vwToday, "09:00", f1, f2),
+		}, now)
+		assert.Equal(t, []string{"f2"}, vwKept(w, "today"))
+	})
+
+	t.Run("day 1 all completed rolls over to day 2's listable waiting match", func(t *testing.T) {
+		f1 := vwMatch("f1", "A", state.MatchStatusCompleted, "09:00")
+		f1.ModifiedAt = vwAt(t, vwToday, "09:11").UnixMilli()
+		f2 := vwMatch("f2", "A", state.MatchStatusCompleted, "09:10")
+		f2.ModifiedAt = vwAt(t, vwToday, "09:22").UnixMilli()
+		w := ViewerWindow([]ViewerWindowCompetition{
+			vwComp("day1", vwToday, "09:00", f1, f2),
+			vwComp("day2", vwTomorrow, "09:00", vwMatch("n1", "A", state.MatchStatusScheduled, "09:00")),
+		}, now)
+		assert.Empty(t, vwKept(w, "day1"))
+		assert.Equal(t, []string{"n1"}, vwKept(w, "day2"))
+	})
 }
 
 func TestViewerWindow_UntimedWaitingMatch(t *testing.T) {
@@ -540,6 +564,35 @@ func TestViewerWindow_NextThreeCountOnlyListableMatches(t *testing.T) {
 			} else {
 				assert.Empty(t, got)
 			}
+		})
+	}
+}
+
+// competitionUnderWayCases is testdata/competition_under_way_cases.json, which
+// the JS test competition_under_way_cases.test.jsx reads too.
+type competitionUnderWayCases struct {
+	Cases []struct {
+		Name           string                  `json:"name"`
+		Status         state.CompetitionStatus `json:"status"`
+		TournamentMode string                  `json:"tournamentMode"`
+		UnderWay       bool                    `json:"underWay"`
+	} `json:"cases"`
+}
+
+func TestViewerWindow_CompetitionUnderWayCases(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "competition_under_way_cases.json"))
+	require.NoError(t, err)
+	var table competitionUnderWayCases
+	require.NoError(t, json.Unmarshal(raw, &table))
+	require.NotEmpty(t, table.Cases)
+
+	for _, tc := range table.Cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			c := ViewerWindowCompetition{
+				Comp:    &state.Competition{Status: tc.Status},
+				SelfRun: tc.TournamentMode == "self-run",
+			}
+			assert.Equal(t, tc.UnderWay, c.matchesCalled())
 		})
 	}
 }

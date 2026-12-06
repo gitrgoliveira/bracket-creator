@@ -1,0 +1,19 @@
+{
+  "about": "Whether a competition's matches are called to a shiaijo yet, pinning engine.ViewerWindowCompetition.matchesCalled (internal/engine/viewer_window.go) and competitionUnderWay (web-mobile/js/competition_shape.jsx) together. The Go test (viewer_window_test.go) and the JS test (competition_under_way_cases.test.jsx) both read this table.",
+  "cases": [
+    { "name": "empty status in officiated", "status": "", "tournamentMode": "officiated", "underWay": false },
+    { "name": "empty status in self-run", "status": "", "tournamentMode": "self-run", "underWay": false },
+    { "name": "setup in officiated", "status": "setup", "tournamentMode": "officiated", "underWay": false },
+    { "name": "setup in self-run", "status": "setup", "tournamentMode": "self-run", "underWay": false },
+    { "name": "draw-ready in officiated", "status": "draw-ready", "tournamentMode": "officiated", "underWay": false },
+    { "name": "draw-ready in self-run", "status": "draw-ready", "tournamentMode": "self-run", "underWay": true },
+    { "name": "pools in officiated", "status": "pools", "tournamentMode": "officiated", "underWay": true },
+    { "name": "pools in self-run", "status": "pools", "tournamentMode": "self-run", "underWay": true },
+    { "name": "knockout in officiated", "status": "knockout", "tournamentMode": "officiated", "underWay": true },
+    { "name": "knockout in self-run", "status": "knockout", "tournamentMode": "self-run", "underWay": true },
+    { "name": "completed in officiated", "status": "completed", "tournamentMode": "officiated", "underWay": true },
+    { "name": "completed in self-run", "status": "completed", "tournamentMode": "self-run", "underWay": true },
+    { "name": "invalid in officiated", "status": "invalid", "tournamentMode": "officiated", "underWay": true },
+    { "name": "invalid in self-run", "status": "invalid", "tournamentMode": "self-run", "underWay": true }
+  ]
+}

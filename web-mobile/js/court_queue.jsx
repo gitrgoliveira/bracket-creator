@@ -212,20 +212,25 @@ export function orderOnCourt(competitions, court) {
 }
 
 // The stages of one shiaijo (FR14, FR15), asked by the public home's board and
-// by the court console's Next card (courtNextOf, admin_shiaijo.jsx), so
-// the two name the same match. Reads matches carrying the server's queuePosition,
-// which it numbers per day and court, and compDate, the day of the match's
-// competition (compMatches stamps it): now is the running match (the earlier
-// scheduled time when two run); next, getReady and goToCourt are the first
-// three waiting ones in queuePosition order, all of one waiting day. When
-// `today` (DD-MM-YYYY) is given, the waiting day is the earliest day among
-// waiting matches whose compDate is blank or today-or-later, falling back to
-// the earliest earlier day only when none is left (matching viewerWindowDay
-// on the server, so an earlier-day leftover never displaces today's queue).
-// Without `today`, the waiting day is the earliest day overall. A barred match
-// (a side withdrawn or barred) cannot be fought as scheduled and is skipped,
-// and a waiting match with no queuePosition sorts after every queued one, in
-// the order given. A slot with no match is null.
+// by the court console's Next card (courtNextOf, admin_shiaijo.jsx), so the
+// two name the same match for the same feed. Reads matches carrying the
+// server's queuePosition, which it numbers per day and court, and compDate,
+// the day of the match's competition (compMatches stamps it): now is the
+// running match (the earlier scheduled time when two run); next, getReady and
+// goToCourt are the first three waiting ones in queuePosition order, all of
+// one waiting day. When `today` (DD-MM-YYYY) is given, the waiting day is
+// chosen per shiaijo as the earliest day among waiting matches whose compDate
+// is blank or today-or-later, falling back to that shiaijo's own earliest
+// earlier-day leftover only when none is left: the console reads the whole
+// shiaijo's feed, so a shiaijo whose only waiting matches are from an earlier
+// day shows that leftover as its Next (a match that can still be fought),
+// while the home board is fed by the viewer window (viewerWindowDay picks one
+// day for the whole tournament and rule 3 drops other days' queues), so it
+// shows only the window day's matches. Without `today`, the waiting day is the
+// earliest day overall. A barred match (a side withdrawn or barred) cannot be
+// fought as scheduled and is skipped, and a waiting match with no
+// queuePosition sorts after every queued one, in the order given. A slot with
+// no match is null.
 export function courtStages(matches, court, today = "") {
     const onCourt = [];
     (matches || []).forEach((m, i) => {

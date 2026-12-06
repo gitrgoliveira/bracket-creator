@@ -45,8 +45,9 @@ flowchart TB
       build-date files the `version` command reports.
     - **esbuild**, at a pinned version, bundles the public pages into `bundle_viewer.js` and the
       pages under `/admin` into `bundle_operator.js`. The same step writes `vendor.js` (the four
-      Preact files in order), `app.css` (the stylesheets, minified) and a copy of the fonts,
-      all into `web-mobile/dist/`, which it empties first.
+      Preact files in order), `app.css` (the stylesheets, minified), a copy of the fonts, and the
+      page's icon and default logo (`favicon.jpeg`, `logo.jpeg`), all into `web-mobile/dist/`,
+      which it empties first.
 - `dist/` and `vendor/` are build outputs, gitignored except their `keep` placeholders and the
   self-hosted fonts under `vendor/fonts/`, which are tracked.
 - `go:embed` then bakes only the served files into the binary (the JSX sources and dev tooling

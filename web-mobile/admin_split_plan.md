@@ -117,7 +117,7 @@ No existing tests import from `admin.jsx`. The split is test-neutral. **Opportun
 ### Decisions (maintainer-confirmed)
 
 - **`window.*` reference style**; per-file aliases at the top of each new file (`const AdminTopbar = window.AdminTopbar;`). Matches the existing pattern at [admin.jsx:90](web-mobile/js/admin.jsx:90) and [admin.jsx:604](web-mobile/js/admin.jsx:604). The codebase mixes inline `<window.X />` (e.g. [viewer.jsx:300](web-mobile/js/viewer.jsx:300)) with aliasing; standardizing on aliases inside the new admin layer keeps JSX readable and surfaces load-order requirements explicitly at the top of each file.
-- **Cache-busting**; the page names its bundle under the build's own content-hashed directory (`/dist/<hash>/`), so no `?v=` query is kept; a rebuild changes the directory.
+- **Cache-busting**; the page names its bundle under the build's own content-hashed directory (`/dist/<hash>/`), and a rebuild changes the directory.
 - **`admin_shell.jsx` scope**; combined file (~310 LOC) holding chrome (`Breadcrumbs`, `AdminTopbar`, `CourtPicker`) and dashboard (`AdminDashboard`, `CompCard`, `initialSectionFor`). Re-split only if the dashboard grows past the 700-line cap.
 
 ### Resolved by inspection

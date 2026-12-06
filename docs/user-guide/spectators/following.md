@@ -52,7 +52,7 @@ A shiai-jo has one queue, shared by every competition on it. Its order follows t
 - A bout with no printed time comes after the timed ones.
 - If a competitor withdrew or is barred from a bout, that bout takes no place in the queue.
 
-So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere. It is the **Next** card on the home page:
+So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere: the **Next** card on the home page, and these:
 
 - **The competition page**: shows the next bout on that shiai-jo.
 - **Match cards**: "N before yours" counts every bout ahead of it on that shiai-jo, including other competitions' bouts.

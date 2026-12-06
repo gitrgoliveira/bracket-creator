@@ -9066,7 +9066,12 @@ paths:
         bracket match a kept match feeds, with its "Winner of ..." sides; and
         per court the finished matches the home's estimated start times read.
         The window's day is the earliest date, today or later, that still
-        holds a running or waiting match. Today, the window's day and the
+        holds a running or waiting match. When there is none, it is the latest
+        date, today or later, that holds a finished match of a competition
+        whose matches are called, so the day's last result stays on the home.
+        After that come the earliest earlier date holding a running or waiting
+        match, then the latest earlier date holding a finished match of a
+        called competition. Today, the window's day and the
         30-minute edge are read in the server's time zone, so a host's TZ
         must match the venue's. A draft whose draw the caller may
         not see contributes no match. Each competition's `config.players` is

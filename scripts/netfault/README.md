@@ -130,25 +130,26 @@ page (`/admin/shiaijo/A`, signed in through the page's own stored password).
 - **Cold** is a new browser context: nothing cached, nothing stored. **Warm** is
   the next load in that same context, as someone coming back to the page.
 - **first screen** is the time from the start of the navigation until the page
-  shows its surface (a match row on the home, the court board, the console's
-  queue), read in the page.
+  shows its surface (the first competition card on the home, the court board,
+  the console's queue), read in the page.
 - **reqs by then** and **reqs** are the requests made up to the first screen and
   up to the load settling (nothing in flight and a quiet spell of a few round
   trips). **static** is the part that is not an API call: the page, the
-  script, the stylesheet, the fonts, the favicon and the logo. The count of
-  static files in a cold load is the one to check against the budget of 12, which
-  `TestColdLoadStaticFileBudget` (`internal/mobileapp`) also holds as a ceiling
-  from the page and the stylesheet, so the build fails before this script is run.
-  **api** is the rest. The event stream never ends, so it is left out of every
-  count. A file the browser answers from its own cache does not reach the link
-  and is shown in **cached**, not counted as a request.
+  script, the stylesheet, the fonts, the favicon and the logo. Check the count
+  of static files in a cold load against the budget of 12.
+  `TestColdLoadStaticFileBudget` (`internal/mobileapp`) also holds that ceiling
+  from the page and the stylesheet, so the build fails before this script is
+  run. **api** is the rest. The event stream never ends, so it is left out of
+  every count. A file the browser answers from its own cache does not reach the
+  link and is shown in **cached**, not counted as a request.
 - **per score tap** is what a viewer, sitting on the home with the event stream
   open, requests for each score tap an organiser makes: a start, then a mark for
   each side. The taps are written straight to the app, so the organiser's own
-  link is not part of the number. The first tap of a match changes its status and
-  can cost more than the marks after it, so the figure is the mean over the taps
-  and the line lists each tap, with the number of events the viewer heard. Each
-  protocol's taps start from the same match: it is sent back to the queue first.
+  link is not part of the number. The first tap of a match changes its status
+  and can cost more than the marks after it. The figure is therefore the mean
+  over the taps, and the line lists each tap with the number of events the
+  viewer heard. Each protocol's taps start from the same match: it is sent back
+  to the queue first.
 
 The JSON written by `--out` also keeps every request path of each cell, so a
 count that moved can be read back to the file that caused it.

@@ -49,10 +49,23 @@ func TestReadAddressLists_CurrentIsIPv4OnlyAndSorted(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"10.0.0.5", "172.16.0.9", "192.168.1.20"}, lists.current,
 		"up, not loopback, not link-local, IPv4 only while there is one, sorted without repeats")
-	for _, a := range []string{"127.0.0.1", "::1", "169.254.10.10", "fe80::1", "2001:db8::7", "192.168.50.1", "172.16.0.9"} {
+	for _, a := range []string{"127.0.0.1", "::1", "169.254.10.10", "fe80::1", "2001:db8::7", "172.16.0.9"} {
 		assert.True(t, lists.holds(netip.MustParseAddr(a)), "%s is an address this computer has", a)
 	}
+	assert.False(t, lists.holds(netip.MustParseAddr("192.168.50.1")), "a down interface's address is not held")
 	assert.False(t, lists.holds(netip.MustParseAddr("192.168.1.21")))
+}
+
+func TestReadAddressLists_DownInterfaceIsNotHeld(t *testing.T) {
+	stub := &stubInterfaces{addrs: append(loopbackAddrs(),
+		upAddr("192.168.1.20"),
+		interfaceAddress{Addr: netip.MustParseAddr("10.0.0.9"), Up: false},
+	)}
+	lists, err := readAddressLists(stub.list)
+	require.NoError(t, err)
+	assert.False(t, lists.holds(netip.MustParseAddr("10.0.0.9")))
+	assert.True(t, lists.holds(netip.MustParseAddr("192.168.1.20")))
+	assert.True(t, lists.holds(netip.MustParseAddr("127.0.0.1")))
 }
 
 func TestReadAddressLists_IPv6OnlyWhenThereIsNoIPv4(t *testing.T) {

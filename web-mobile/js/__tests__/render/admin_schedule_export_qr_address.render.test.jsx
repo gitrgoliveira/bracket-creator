@@ -21,7 +21,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 vi.mock('../../blob_download.jsx', () => ({ downloadBlob: vi.fn() }));
 
 const { AdminExport } = await import('../../admin_schedule_export.jsx');
-const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, SET_PUBLIC_URL_HINT, MOVED_TITLE, REPRINT_TITLE } =
+const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, REPRINT_TITLE } =
   await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';

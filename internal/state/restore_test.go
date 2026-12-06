@@ -1827,3 +1827,219 @@ func TestRestore_RecoveryDropsRemovedCompetitionsPrintRecords(t *testing.T) {
 		assertNoStaging(t, dir)
 	})
 }
+
+func TestRestore_TournamentRestoreKeepsLivePrintRecordsOfKeptCompetition(t *testing.T) {
+	addrArchive := "http://192.168.1.20:8080"
+	addrLive := "http://10.0.0.5:8080"
+
+	t.Run("merges kept live records and drops archive records of kept competition", func(t *testing.T) {
+		src, _ := newRestoreTestStore(t)
+		restoreTestTournament(t, src, "pw")
+		addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+		addRestoreComp(t, src, "kept-both", "Kept Both", "K", MatchStatusScheduled, "B")
+		menArch := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrArchive, At: 100, CompetitionID: "men"}
+		keptArch := PrintRecord{Kind: PrintKindTagsPDF, Address: addrArchive, At: 200, CompetitionID: "kept-both"}
+		for _, r := range []PrintRecord{menArch, keptArch} {
+			_, err := src.RecordPrint(r)
+			require.NoError(t, err)
+		}
+		a := archiveOf(t, src, ScopeTournament, "")
+
+		dst, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, dst, "pw")
+		addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+		addRestoreComp(t, dst, "kept-both", "Kept Both", "K", MatchStatusScheduled, "B")
+		addRestoreComp(t, dst, "kept-only", "Kept Only", "O", MatchStatusScheduled, "B")
+		keptBothLive := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 300, CompetitionID: "kept-both"}
+		keptOnlyLive := PrintRecord{Kind: PrintKindTagsCLI, Address: addrLive, At: 301, CompetitionID: "kept-only"}
+		for _, r := range []PrintRecord{keptBothLive, keptOnlyLive} {
+			_, err := dst.RecordPrint(r)
+			require.NoError(t, err)
+		}
+
+		_, err := dst.Restore(RestoreRequest{
+			Archive: a,
+			Decisions: map[string]RestoreDecision{
+				"men":       {Action: RestoreReplace},
+				"kept-both": {Action: RestoreKeep},
+				"kept-only": {Action: RestoreKeep},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []PrintRecord{keptOnlyLive, keptBothLive, menArch}, dst.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+
+	t.Run("archive with no qr-address.json still keeps live records of kept competition", func(t *testing.T) {
+		src, _ := newRestoreTestStore(t)
+		restoreTestTournament(t, src, "pw")
+		addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+		a := archiveOf(t, src, ScopeTournament, "")
+		require.NotContains(t, a.Files, QRAddressFilename)
+
+		dst, dir := newRestoreTestStore(t)
+		restoreTestTournament(t, dst, "pw")
+		addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+		addRestoreComp(t, dst, "kept-only", "Kept Only", "O", MatchStatusScheduled, "B")
+		keptLive := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 300, CompetitionID: "kept-only"}
+		_, err := dst.RecordPrint(keptLive)
+		require.NoError(t, err)
+
+		_, err = dst.Restore(RestoreRequest{
+			Archive: a,
+			Decisions: map[string]RestoreDecision{
+				"men":       {Action: RestoreReplace},
+				"kept-only": {Action: RestoreKeep},
+			},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, []PrintRecord{keptLive}, dst.LoadPrintRecords())
+		assertNoStaging(t, dir)
+	})
+}
+
+func TestRestore_TournamentRestoreDropsReplacedLiveRecordsAndTakesArchives(t *testing.T) {
+	addrArchive := "http://192.168.1.20:8080"
+	addrLive := "http://10.0.0.5:8080"
+
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, src, "fresh", "Fresh", "F", MatchStatusScheduled, "B")
+	addRestoreComp(t, src, "skipped", "Skipped", "S", MatchStatusScheduled, "B")
+	menArch := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrArchive, At: 100, CompetitionID: "men"}
+	freshArch := PrintRecord{Kind: PrintKindTagsPDF, Address: addrArchive, At: 101, CompetitionID: "fresh"}
+	skippedArch := PrintRecord{Kind: PrintKindTagsCLI, Address: addrArchive, At: 102, CompetitionID: "skipped"}
+	for _, r := range []PrintRecord{menArch, freshArch, skippedArch} {
+		_, err := src.RecordPrint(r)
+		require.NoError(t, err)
+	}
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+	_, err := dst.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 500, CompetitionID: "men"})
+	require.NoError(t, err)
+
+	_, err = dst.Restore(RestoreRequest{
+		Archive: a,
+		Decisions: map[string]RestoreDecision{
+			"men":     {Action: RestoreReplace},
+			"skipped": {Action: RestoreKeep},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{freshArch, menArch}, dst.LoadPrintRecords())
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_TournamentRestoreDoesNotCarryArchiveRecordsForCopiedOrKept(t *testing.T) {
+	addrArchive := "http://192.168.1.20:8080"
+	addrLive := "http://10.0.0.5:8080"
+
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, src, "women", "Women", "W", MatchStatusScheduled, "B")
+	for _, r := range []PrintRecord{
+		{Kind: PrintKindTagsWorkbook, Address: addrArchive, At: 100, CompetitionID: "men"},
+		{Kind: PrintKindTagsPDF, Address: addrArchive, At: 101, CompetitionID: "women"},
+	} {
+		_, err := src.RecordPrint(r)
+		require.NoError(t, err)
+	}
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, dst, "women", "Women", "W", MatchStatusScheduled, "B")
+	menLive := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 200, CompetitionID: "men"}
+	womenLive := PrintRecord{Kind: PrintKindTagsPDF, Address: addrLive, At: 201, CompetitionID: "women"}
+	for _, r := range []PrintRecord{menLive, womenLive} {
+		_, err := dst.RecordPrint(r)
+		require.NoError(t, err)
+	}
+
+	_, err := dst.Restore(RestoreRequest{
+		Archive: a,
+		Decisions: map[string]RestoreDecision{
+			"men":   {Action: RestoreCopy, CopyName: "Men Copy"},
+			"women": {Action: RestoreKeep},
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{womenLive, menLive}, dst.LoadPrintRecords())
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_TournamentRestoreTakesArchivePostersAndDropsLivePosters(t *testing.T) {
+	addrArchive := "http://192.168.1.20:8080"
+	addrLive := "http://10.0.0.5:8080"
+
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	postersArch := qrRecord(addrArchive, 100)
+	_, err := src.RecordPrint(postersArch)
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "kept", "Kept", "K", MatchStatusScheduled, "A")
+	postersLive := qrRecord(addrLive, 999)
+	keptLive := PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 200, CompetitionID: "kept"}
+	for _, r := range []PrintRecord{postersLive, keptLive} {
+		_, err := dst.RecordPrint(r)
+		require.NoError(t, err)
+	}
+
+	_, err = dst.Restore(RestoreRequest{
+		Archive:   a,
+		Decisions: map[string]RestoreDecision{"kept": {Action: RestoreKeep}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []PrintRecord{postersArch, keptLive}, dst.LoadPrintRecords())
+	assertNoStaging(t, dir)
+}
+
+func TestRestore_TournamentRestoreEmptyMergeLeavesNoPrintRecordsFile(t *testing.T) {
+	addrArchive := "http://192.168.1.20:8080"
+	addrLive := "http://10.0.0.5:8080"
+
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addRestoreComp(t, src, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, src, "skipped", "Skipped", "S", MatchStatusScheduled, "B")
+	_, err := src.RecordPrint(PrintRecord{Kind: PrintKindTagsWorkbook, Address: addrArchive, At: 100, CompetitionID: "skipped"})
+	require.NoError(t, err)
+	a := archiveOf(t, src, ScopeTournament, "")
+
+	dst, dir := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	addRestoreComp(t, dst, "men", "Men", "M", MatchStatusScheduled, "A")
+	addRestoreComp(t, dst, "gone", "Gone", "G", MatchStatusScheduled, "B")
+	for _, r := range []PrintRecord{
+		{Kind: PrintKindTagsWorkbook, Address: addrLive, At: 200, CompetitionID: "men"},
+		{Kind: PrintKindTagsPDF, Address: addrLive, At: 201, CompetitionID: "gone"},
+		qrRecord(addrLive, 202),
+	} {
+		_, err := dst.RecordPrint(r)
+		require.NoError(t, err)
+	}
+
+	_, err = dst.Restore(RestoreRequest{
+		Archive: a,
+		Decisions: map[string]RestoreDecision{
+			"men":     {Action: RestoreReplace},
+			"skipped": {Action: RestoreKeep},
+			"gone":    {Action: RestoreRemove},
+		},
+	})
+	require.NoError(t, err)
+	assert.Empty(t, dst.LoadPrintRecords())
+	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
+	assert.True(t, os.IsNotExist(err))
+	assertNoStaging(t, dir)
+}

@@ -3,6 +3,7 @@ package state
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -14,6 +15,20 @@ func readQRFile(t *testing.T, dir string) []byte {
 	raw, err := os.ReadFile(filepath.Join(dir, QRAddressFilename))
 	require.NoError(t, err)
 	return raw
+}
+
+func corruptQRFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	var out []string
+	prefix := QRAddressFilename + ".corrupt-"
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), prefix) {
+			out = append(out, e.Name())
+		}
+	}
+	return out
 }
 
 func TestPrintRecords_AMissingFileHoldsNone(t *testing.T) {
@@ -130,12 +145,34 @@ func TestPrintRecords_AFileThatDoesNotParseReadsAsNone(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []byte("{not json"), snap.Files[QRAddressFilename])
 
-	// A record over it writes a file that parses.
+	// A record over it moves the corrupt bytes aside and writes a file that parses.
 	r := PrintRecord{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1}
 	changed, err := s.RecordPrint(r)
 	require.NoError(t, err)
 	assert.True(t, changed)
 	assert.Equal(t, []PrintRecord{r}, s.LoadPrintRecords())
+	corrupt := corruptQRFiles(t, dir)
+	require.Len(t, corrupt, 1)
+	kept, err := os.ReadFile(filepath.Join(dir, corrupt[0]))
+	require.NoError(t, err)
+	assert.Equal(t, []byte("{not json"), kept)
+}
+
+func TestPrintRecords_ClearOverCorruptFileMovesItAside(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	path := filepath.Join(dir, QRAddressFilename)
+	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
+
+	changed, err := s.ClearPrintRecords([]PrintRecord{{Kind: PrintKindPosters, Address: "http://10.0.0.2:8080", At: 1}})
+	require.NoError(t, err)
+	assert.False(t, changed)
+	_, err = os.Stat(path)
+	assert.True(t, os.IsNotExist(err))
+	corrupt := corruptQRFiles(t, dir)
+	require.Len(t, corrupt, 1)
+	kept, err := os.ReadFile(filepath.Join(dir, corrupt[0]))
+	require.NoError(t, err)
+	assert.Equal(t, []byte("{not json"), kept)
 }
 
 func TestPrintRecords_ClearQRAddressRemovesTheFile(t *testing.T) {
@@ -226,4 +263,20 @@ func TestDeleteCompetition_RecreatedSameNameInheritsNoRecords(t *testing.T) {
 	assert.Empty(t, s.LoadPrintRecords())
 	_, err = os.Stat(filepath.Join(dir, QRAddressFilename))
 	assert.True(t, os.IsNotExist(err))
+}
+
+func TestDeleteCompetition_OverCorruptPrintRecordsMovesFileAside(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	addRestoreComp(t, s, "comp-a", "Comp A", "A", MatchStatusScheduled, "A")
+	path := filepath.Join(dir, QRAddressFilename)
+	require.NoError(t, os.WriteFile(path, []byte("{not json"), 0o600))
+
+	require.NoError(t, s.DeleteCompetition("comp-a"))
+	_, err := os.Stat(path)
+	assert.True(t, os.IsNotExist(err))
+	corrupt := corruptQRFiles(t, dir)
+	require.Len(t, corrupt, 1)
+	kept, err := os.ReadFile(filepath.Join(dir, corrupt[0]))
+	require.NoError(t, err)
+	assert.Equal(t, []byte("{not json"), kept)
 }

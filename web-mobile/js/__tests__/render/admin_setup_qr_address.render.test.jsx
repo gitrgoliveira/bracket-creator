@@ -43,11 +43,14 @@ const STUBBED_GLOBALS = {
 
 let restoreGlobals;
 let AdminEditTournament;
+let REPRINTED_LABEL;
+let REPRINT_SAVE_FIRST;
 
 beforeAll(async () => {
   restoreGlobals = installWindowStubs(STUBBED_GLOBALS);
   await import('../../admin_setup.jsx');
   AdminEditTournament = window.AdminEditTournament;
+  ({ REPRINTED_LABEL, REPRINT_SAVE_FIRST } = await import('../../qr_address.jsx'));
 });
 afterAll(() => restoreGlobals());
 
@@ -163,5 +166,20 @@ describe('Edit details: the Public URL as typed', () => {
     req.fetchAddressStatus.mockRejectedValue(new Error('down'));
     const { queryByTestId } = await mountEditor(makeTournament({ publicURL: 'https://cup.example.com' }));
     expect(queryByTestId('qr-reprint-list')).toBeNull();
+  });
+
+  it('hides the reprinted button while the typed Public URL differs from the saved one, and shows it when they match', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({ records: [postersRecord] }));
+    const { container, queryByTestId, queryByRole } = await mountEditor(makeTournament({ publicURL: NEW }));
+    expect(queryByTestId('qr-reprint-list')).not.toBeNull();
+    expect(queryByRole('button', { name: REPRINTED_LABEL })).not.toBeNull();
+    await setUrl(container, `${NEW}/`);
+    expect(queryByRole('button', { name: REPRINTED_LABEL })).not.toBeNull();
+    await setUrl(container, `${NEW}/venue-b`);
+    const list = queryByTestId('qr-reprint-list');
+    expect(list).not.toBeNull();
+    expect(queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
+    expect(list.textContent).toContain(REPRINT_SAVE_FIRST);
+    expect(req.clearPrintRecords).not.toHaveBeenCalled();
   });
 });

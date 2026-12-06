@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { API } from '../api_client.jsx';
 import {
-    originOf, baseOf, publicURLIsLocal, addressTested, addressConfirmed, computerMoved,
+    originOf, addressKeyOf, baseOf, publicURLIsLocal, addressTested, addressConfirmed, computerMoved,
     currentAddressURLs, reprintRecords, reprintLines, tagsCanCarryCodes, tagsCarryCodes,
     revealNoteCompetitions, revealLinkNote, qrOption, printedOn,
 } from '../qr_address.jsx';
@@ -32,6 +32,23 @@ describe('originOf and baseOf', () => {
     it('drops the trailing slash a link is built on', () => {
         expect(baseOf('http://x.org/kendo/')).toBe('http://x.org/kendo');
         expect(`${baseOf(OLD + '/')}/check/abc`).toBe(`${OLD}/check/abc`);
+    });
+});
+
+describe('addressKeyOf', () => {
+    it('keeps origin and path, drops trailing slashes and query or hash, and keeps path case', () => {
+        expect(addressKeyOf('https://x.org')).toBe('https://x.org');
+        expect(addressKeyOf('https://x.org/')).toBe('https://x.org');
+        expect(addressKeyOf('http://H:80/kendo/')).toBe('http://h/kendo');
+        expect(addressKeyOf('http://h/kendo')).toBe('http://h/kendo');
+        expect(addressKeyOf('http://192.168.1.20:8093/Kendo/Sub/?a=1#h')).toBe('http://192.168.1.20:8093/Kendo/Sub');
+        expect(addressKeyOf('https://x.org/Kendo')).not.toBe(addressKeyOf('https://x.org/kendo'));
+    });
+    it('returns empty for blank, non-http(s), or bad addresses', () => {
+        expect(addressKeyOf('')).toBe('');
+        expect(addressKeyOf('   ')).toBe('');
+        expect(addressKeyOf('ftp://example.org/kendo')).toBe('');
+        expect(addressKeyOf('not a url')).toBe('');
     });
 });
 
@@ -71,6 +88,11 @@ describe('computerMoved', () => {
         expect(computerMoved(status({ pass, addresses: ['10.0.4.38'] }))).toBe(true);
         expect(computerMoved(status({ pass: { ...pass, address: 'http://192.168.1.21:8093' } }))).toBe(true);
     });
+    it('stays moved when a phone test passed only for another path on the same origin', () => {
+        const pass = { address: OLD + '/kendo-a', addresses: ['10.0.4.37'], at: 1 };
+        expect(computerMoved(status({ publicURL: OLD + '/kendo-b', pass }))).toBe(true);
+        expect(computerMoved(status({ publicURL: OLD + '/kendo-a/', pass }))).toBe(false);
+    });
     it('is silenced by This address is right until the Public URL or the addresses change', () => {
         const confirmation = { publicURL: OLD, addresses: ['10.0.4.37'], at: 1 };
         expect(computerMoved(status({ confirmation }))).toBe(false);
@@ -93,11 +115,19 @@ describe('addressTested and addressConfirmed', () => {
         const s = status({ pass: { address: OLD, addresses: ['10.0.4.37'], at: 1 } });
         expect(addressTested(s, NEW)).toBe(false);
     });
+    it('a pass for another path on the same origin does not count, while a trailing slash still matches', () => {
+        const s = status({ pass: { address: 'https://host.example/kendo-a', addresses: ['10.0.4.37'], at: 1 } });
+        expect(addressTested(s, 'https://host.example/kendo-b')).toBe(false);
+        expect(addressTested(s, 'https://host.example/kendo-a/')).toBe(true);
+    });
 });
 
 describe('currentAddressURLs', () => {
     it('keeps the Public URL scheme and port, with each current address', () => {
         expect(currentAddressURLs(status({ addresses: ['10.0.4.37', '10.0.5.2'] }))).toEqual([NEW, 'http://10.0.5.2:8093']);
+    });
+    it('keeps the Public URL path, without its trailing slash', () => {
+        expect(currentAddressURLs(status({ publicURL: `${OLD}/kendo/`, addresses: ['10.0.4.37'] }))).toEqual([`${NEW}/kendo`]);
     });
     it('brackets an IPv6 address', () => {
         expect(currentAddressURLs(status({ addresses: ['fd00::5'] }))).toEqual(['http://[fd00::5]:8093']);
@@ -122,6 +152,14 @@ describe('reprintRecords', () => {
     });
     it('holds the posters while the Public URL is blank, but not the tags', () => {
         expect(reprintRecords(records, '').map((r) => r.kind)).toEqual(['tags-pdf', 'tags-workbook']);
+    });
+    it('lists a record whose address differs only by path, and not one differing only by trailing slash', () => {
+        const pathRecords = [
+            { kind: 'posters', address: 'https://host.example/kendo-a', at: 1 },
+            { kind: 'tags-pdf', address: 'https://host.example/kendo-b', at: 2, competitionId: 'men' },
+        ];
+        expect(reprintRecords(pathRecords, 'https://host.example/kendo-b').map((r) => r.at)).toEqual([1]);
+        expect(reprintRecords(pathRecords, 'https://host.example/kendo-b/').map((r) => r.at)).toEqual([1]);
     });
 });
 
@@ -152,6 +190,17 @@ describe('reprintLines', () => {
     it('adds the year for a print from another year', () => {
         expect(printedOn(new Date(2025, 0, 2).getTime(), now)).toBe('2 Jan 2025');
         expect(printedOn(day3, now)).toBe('3 Dec');
+    });
+    it('names the path in each line and keeps different paths on the same origin apart', () => {
+        const lines = reprintLines([
+            { kind: 'posters', address: 'https://host.example/kendo-a/', at: day3 },
+            { kind: 'tags-pdf', address: 'https://host.example/kendo-a', at: day3 + 1000, competitionId: 'men' },
+            { kind: 'tags-workbook', address: 'https://host.example/kendo-b', at: day3 + 2000, competitionId: 'women' },
+        ], comps, now);
+        expect(lines.map((l) => `${l.what} | ${l.day} | ${l.address}`)).toEqual([
+            'Posters and tags for Men up to 2D | 3 Dec | https://host.example/kendo-a',
+            'Tags for Women up to 2D | 3 Dec | https://host.example/kendo-b',
+        ]);
     });
 });
 

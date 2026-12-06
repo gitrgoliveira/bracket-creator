@@ -26,7 +26,7 @@ const {
     useQrCodesOn, useAddressStatus, recordPosters,
     MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG, TAGS_WITHOUT_CODES,
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
-    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, NEW_CODE_LABEL,
+    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, NEW_CODE_LABEL,
 } = await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -112,6 +112,13 @@ describe('MovedBanner', () => {
         expect(qr.refresh).toHaveBeenCalled();
         expect(qr.apply).not.toHaveBeenCalled();
     });
+
+    it('names the path of the old Public URL and of the address it would move to', () => {
+        render(<MovedBanner qr={qrOf(status({ publicURL: `${OLD}/kendo-a/` }))} />);
+        expect(screen.getByTestId('qr-moved-banner')).toHaveTextContent(
+            `The Public URL points at ${OLD}/kendo-a, but this computer is now at ${NEW}/kendo-a.`,
+        );
+    });
 });
 
 describe('PaperWarning', () => {
@@ -164,6 +171,15 @@ describe('ReprintList', () => {
         render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
         fireEvent.click(screen.getByRole('button', { name: REPRINTED_LABEL }));
         expect(await screen.findByTestId('qr-reprint-error')).toHaveTextContent('Something went wrong.');
+    });
+
+    it('hides the clear button and shows the save-first line when clearable is false', () => {
+        render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} clearable={false} />);
+        const list = screen.getByTestId('qr-reprint-list');
+        expect(list).toHaveTextContent(`Posters and tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
+        expect(list).toHaveTextContent(REPRINT_SAVE_FIRST);
+        expect(screen.queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
+        expect(req.clearPrintRecords).not.toHaveBeenCalled();
     });
 });
 

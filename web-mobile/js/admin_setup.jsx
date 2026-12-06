@@ -207,7 +207,7 @@ import {
   anyCompetitionHidesNames, publicNamesApplyTargets, confirmPublicNamesApply, PUBLIC_NAMES_APPLY_FAILED,
   HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
-import { useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords } from './qr_address.jsx';
+import { useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords, addressKeyOf } from './qr_address.jsx';
 
 function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
   // In locked mode the on-disk Password is irrelevant: auth comes
@@ -702,7 +702,13 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
               {addressWarns && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: paperWarns ? 0 : 8 }}>
                   <PaperWarning url={publicURL} />
-                  <ReprintList qr={addressQr} publicURL={publicURL} competitions={tournament.competitions} className="qr-banner--field" />
+                  <ReprintList
+                    qr={addressQr}
+                    publicURL={publicURL}
+                    competitions={tournament.competitions}
+                    className="qr-banner--field"
+                    clearable={addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                  />
                 </div>
               )}
             </div>

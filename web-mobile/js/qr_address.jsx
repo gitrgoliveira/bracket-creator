@@ -48,6 +48,7 @@ export const MOVED_ASIDE = "This address is right hides this warning until the P
 export const PAPER_WARNING = "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's.";
 export const REPRINT_TITLE = 'Printed with another address';
 export const REPRINTED_LABEL = 'I have reprinted them';
+export const REPRINT_SAVE_FIRST = 'Save the new Public URL first. Then you can mark these as reprinted.';
 export const EDIT_DETAILS_LABEL = 'Edit details';
 export const TEST_PHONE_LABEL = 'Test with your phone';
 export const ADDRESS_RIGHT_LABEL = 'This address is right';
@@ -78,19 +79,33 @@ export function revealLinkNote(names) {
 // Addresses
 // ---------------------------------------------------------------------------
 
-// originOf: a web address's origin ("http://10.0.4.37:8093"), the form every
-// address here is compared in (the port counts, a trailing slash and a path do
-// not). '' for a blank value or one that does not parse as an http(s) address.
-export function originOf(url) {
+function parseHttpURL(url) {
     const s = String(url || '').trim();
-    if (!s) return '';
+    if (!s) return null;
     try {
         const u = new URL(s);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
-        return u.origin;
+        return u.protocol === 'http:' || u.protocol === 'https:' ? u : null;
     } catch {
-        return '';
+        return null;
     }
+}
+
+// originOf: a web address's origin ("http://10.0.4.37:8093"), used where only
+// the origin matters (such as publicURLIsLocal). '' for a blank value or one
+// that does not parse as an http(s) address.
+export function originOf(url) {
+    const u = parseHttpURL(url);
+    return u ? u.origin : '';
+}
+
+// addressKeyOf: origin plus pathname with trailing slashes removed
+// ("http://10.0.4.37:8093/kendo"), the form addresses here are compared in
+// (the port and path count, path case is kept, trailing slashes and
+// query/hash do not). '' for a blank value or one that does not parse as an
+// http(s) address.
+export function addressKeyOf(url) {
+    const u = parseHttpURL(url);
+    return u ? u.origin + u.pathname.replace(/\/+$/, '') : '';
 }
 
 // baseOf: the address a link is built on, without the trailing slash, so
@@ -119,9 +134,9 @@ function sameSet(a, b) {
 // address, or one stored with another set of addresses, does not count.
 export function addressTested(status, address) {
     const pass = status && status.pass;
-    const origin = originOf(address);
-    if (!pass || !origin) return false;
-    return originOf(pass.address) === origin && sameSet(pass.addresses, status.addresses);
+    const key = addressKeyOf(address);
+    if (!pass || !key) return false;
+    return addressKeyOf(pass.address) === key && sameSet(pass.addresses, status.addresses);
 }
 
 // addressConfirmed: "This address is right" was pressed for the saved Public
@@ -142,7 +157,7 @@ export function computerMoved(status) {
 }
 
 // currentAddressURLs: the Public URL with its host replaced by each of this
-// computer's current addresses, keeping its scheme and port, as the banner
+// computer's current addresses, keeping its scheme, port and path, as the banner
 // names them (an IPv6 address in brackets).
 export function currentAddressURLs(status) {
     const out = [];
@@ -155,7 +170,7 @@ export function currentAddressURLs(status) {
     for (const a of status.addresses || []) {
         const u = new URL(base.href);
         u.hostname = String(a).includes(':') ? `[${a}]` : String(a);
-        out.push(u.origin);
+        out.push(u.origin + u.pathname.replace(/\/+$/, ''));
     }
     return out;
 }
@@ -168,10 +183,10 @@ export function currentAddressURLs(status) {
 // record is listed whatever: a tag export with no Public URL draws no code,
 // and the paper already printed still points at the old address.
 export function reprintRecords(records, publicURL) {
-    const now = originOf(publicURL);
+    const now = addressKeyOf(publicURL);
     return (records || []).filter((r) => {
         if (r.kind === 'posters' && !now) return false;
-        return originOf(r.address) !== now;
+        return addressKeyOf(r.address) !== now;
     });
 }
 
@@ -312,7 +327,7 @@ export function reprintLines(records, competitions, now = Date.now()) {
     const sorted = [...(records || [])].sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0));
     for (const r of sorted) {
         const day = printedOn(r.at, now);
-        const address = originOf(r.address) || String(r.address || '');
+        const address = addressKeyOf(r.address) || String(r.address || '');
         const key = `${day}\u001f${address}`;
         if (!groups.has(key)) groups.set(key, { day, address, posters: false, tags: false, comps: [] });
         const g = groups.get(key);
@@ -363,7 +378,7 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
     const [error, setError] = useState('');
     const status = qr && qr.status;
     if (!computerMoved(status)) return null;
-    const old = originOf(status.publicURL);
+    const old = addressKeyOf(status.publicURL);
     const current = currentAddressURLs(status);
 
     const confirm = () => {
@@ -427,8 +442,10 @@ export function PaperWarning({ url, className = '' }) {
 
 // ReprintList: the printouts made with another address than `publicURL` (FR8),
 // one line per day and address, and "I have reprinted them", which clears
-// exactly the records listed. Shows only when there is one.
-export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner' }) {
+// exactly the records listed. With `clearable = false` (while typing a new
+// Public URL on Edit details), the list stays as a warning without the button.
+// Shows only when there is one.
+export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner', clearable = true }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const status = qr && qr.status;
@@ -462,10 +479,14 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
                         <li key={l.key}>{l.what} were printed on {l.day} with <code>{l.address}</code>. Reprint them.</li>
                     ))}
                 </ul>
-                <div className="qr-banner__actions">
-                    <button type="button" className="btn" onClick={clear} disabled={busy}>{REPRINTED_LABEL}</button>
-                </div>
-                {error && <p className="qr-banner__error" role="alert" data-testid="qr-reprint-error">{error}</p>}
+                {clearable ? (
+                    <div className="qr-banner__actions">
+                        <button type="button" className="btn" onClick={clear} disabled={busy}>{REPRINTED_LABEL}</button>
+                    </div>
+                ) : (
+                    <p className="qr-banner__aside" data-testid="qr-reprint-save-first">{REPRINT_SAVE_FIRST}</p>
+                )}
+                {clearable && error && <p className="qr-banner__error" role="alert" data-testid="qr-reprint-error">{error}</p>}
             </div>
         </div>
     );

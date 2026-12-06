@@ -77,9 +77,10 @@ func normaliseAddr(a netip.Addr) netip.Addr {
 // addressLists are this computer's addresses, read the two ways the status
 // needs them.
 type addressLists struct {
-	// all is every address the computer has, loopback and link-local
+	// all is every address on an up interface, loopback and link-local
 	// included: what "this computer holds the Public URL's host" is judged
-	// against, so a Public URL of http://127.0.0.1:8080 is never "moved".
+	// against, so a Public URL of http://127.0.0.1:8080 is never "moved",
+	// while a down interface's address is not held.
 	all []netip.Addr
 	// current is the set the banner names and a pass or a confirmation is
 	// stored with: up, not loopback, not link-local, IPv4 only (IPv6 only
@@ -97,12 +98,12 @@ func readAddressLists(list interfaceLister) (addressLists, error) {
 	var lists addressLists
 	var v4, v6 []string
 	for _, ia := range ifs {
-		if !ia.Addr.IsValid() {
+		if !ia.Up || !ia.Addr.IsValid() {
 			continue
 		}
 		a := normaliseAddr(ia.Addr)
 		lists.all = append(lists.all, a)
-		if !ia.Up || ia.Loopback || !a.IsGlobalUnicast() {
+		if ia.Loopback || !a.IsGlobalUnicast() {
 			continue
 		}
 		if a.Is4() {

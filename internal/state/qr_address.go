@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/backup"
 )
@@ -16,9 +17,11 @@ import (
 // QRAddressFilename is the file at the data folder's root that records each
 // printout carrying QR codes and the address its codes point at, so the
 // organiser can be told which printouts to make again when the address
-// changes. It is a tournament record: every whole-tournament backup carries
-// it and a whole-tournament restore replaces it (or removes it when the
-// archive has none). A competition restore leaves it alone. A competition's
+// changes. Every whole-tournament backup carries it; a whole-tournament
+// restore merges the live records of competitions kept in place with the
+// archive's posters records and the archive's tags records for competitions
+// created or replaced under their own id (removing the file when the merged
+// list is empty). A competition restore leaves it alone. A competition's
 // tags records go with it when it is deleted or removed by a restore.
 const QRAddressFilename = backup.QRAddressFilename
 
@@ -86,7 +89,10 @@ func (s *Store) qrAddressPath() string {
 // LoadPrintRecords reads qr-address.json, sorted by kind, competition and
 // address. A missing file holds no records. A file that cannot be read or
 // parsed is logged at WARN and read as holding none, so it never blocks a
-// print, an export or a backup; a record the file cannot hold is dropped.
+// print, an export or a backup; before a write replaces a file that does not
+// parse, the write moves it aside as qr-address.json.corrupt-<UTC timestamp>
+// so earlier records are never lost silently, and a file that cannot be read
+// refuses the write. A record the file cannot hold is dropped.
 // Every read goes to the disk: the CLI's print may write the file from
 // another process.
 func (s *Store) LoadPrintRecords() []PrintRecord {
@@ -108,10 +114,15 @@ func (s *Store) loadPrintRecordsLocked() []PrintRecord {
 		}
 		return nil
 	}
+	return parsePrintRecordsTolerant(raw, path)
+}
+
+// parsePrintRecordsBytes decodes raw qr-address.json bytes, dropping invalid
+// records, deduplicating by key (keeping the later time), and sorting.
+func parsePrintRecordsBytes(raw []byte) ([]PrintRecord, error) {
 	var stored qrAddressFile
 	if err := json.Unmarshal(raw, &stored); err != nil {
-		slog.Warn("state: qr-address.json cannot be parsed; no printout is listed as carrying an address", "path", path, "error", err)
-		return nil
+		return nil, err
 	}
 	var out []PrintRecord
 	for _, r := range stored.Records {
@@ -121,7 +132,69 @@ func (s *Store) loadPrintRecordsLocked() []PrintRecord {
 		out = upsertPrintRecord(out, r)
 	}
 	sortPrintRecords(out)
+	return out, nil
+}
+
+// parsePrintRecordsTolerant parses raw qr-address.json bytes, logging at WARN
+// and returning nil when the file does not parse.
+func parsePrintRecordsTolerant(raw []byte, path string) []PrintRecord {
+	out, err := parsePrintRecordsBytes(raw)
+	if err != nil {
+		slog.Warn("state: qr-address.json cannot be parsed; no printout is listed as carrying an address", "path", path, "error", err)
+		return nil
+	}
 	return out
+}
+
+// quarantineQRAddressLocked moves an unparseable qr-address.json aside so a
+// write never overwrites the only remaining record silently.
+// Caller holds s.mu and s.tournamentMu for writing.
+func (s *Store) quarantineQRAddressLocked(cause error) error {
+	path := s.qrAddressPath()
+	stamp := time.Now().UTC().Format("20060102-150405")
+	name := QRAddressFilename + ".corrupt-" + stamp
+	dst := filepath.Clean(filepath.Join(s.folder, name))
+	for i := 2; ; i++ {
+		_, err := s.root.stat(dst)
+		if errors.Is(err, fs.ErrNotExist) {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("quarantine %s: %w", QRAddressFilename, err)
+		}
+		name = fmt.Sprintf("%s.corrupt-%s-%d", QRAddressFilename, stamp, i)
+		dst = filepath.Clean(filepath.Join(s.folder, name))
+	}
+	if err := s.root.rename(path, dst); err != nil {
+		return fmt.Errorf("quarantine %s: %w", QRAddressFilename, err)
+	}
+	slog.Warn("state: qr-address.json could not be read or parsed and was moved aside",
+		"path", path, "quarantined", dst, "error", cause)
+	return nil
+}
+
+// loadPrintRecordsForWriteLocked reads qr-address.json for a write path. A file
+// that does not parse is moved aside before the caller replaces or removes it;
+// one that cannot be read refuses the write. Caller holds s.mu and
+// s.tournamentMu for writing.
+func (s *Store) loadPrintRecordsForWriteLocked() ([]PrintRecord, error) {
+	path := s.qrAddressPath()
+	raw, err := s.root.readFile(path)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil, nil
+		}
+		// A file that cannot be read is never replaced: its content is unknown.
+		return nil, fmt.Errorf("read %s: %w", QRAddressFilename, err)
+	}
+	list, err := parsePrintRecordsBytes(raw)
+	if err != nil {
+		if qerr := s.quarantineQRAddressLocked(err); qerr != nil {
+			return nil, qerr
+		}
+		return nil, nil
+	}
+	return list, nil
 }
 
 // upsertPrintRecord puts r into list: a record with r's key keeps the later
@@ -148,6 +221,16 @@ func sortPrintRecords(list []PrintRecord) {
 	})
 }
 
+func encodePrintRecords(list []PrintRecord) ([]byte, error) {
+	sorted := slices.Clone(list)
+	sortPrintRecords(sorted)
+	data, err := json.MarshalIndent(qrAddressFile{Records: sorted}, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("encode %s: %w", QRAddressFilename, err)
+	}
+	return append(data, '\n'), nil
+}
+
 // saveOrRemovePrintRecordsLocked writes list to qr-address.json, or removes
 // the file when list is empty, so a tournament that holds no records holds
 // no file. The caller holds s.mu and s.tournamentMu for writing.
@@ -159,12 +242,10 @@ func (s *Store) saveOrRemovePrintRecordsLocked(list []PrintRecord) error {
 		}
 		return nil
 	}
-	sortPrintRecords(list)
-	data, err := json.MarshalIndent(qrAddressFile{Records: list}, "", "  ")
+	data, err := encodePrintRecords(list)
 	if err != nil {
-		return fmt.Errorf("encode %s: %w", QRAddressFilename, err)
+		return err
 	}
-	data = append(data, '\n')
 	return s.atomicWrite(path, data, 0o600)
 }
 
@@ -181,7 +262,10 @@ func (s *Store) RecordPrint(r PrintRecord) (bool, error) {
 	defer s.mu.Unlock()
 	s.tournamentMu.Lock()
 	defer s.tournamentMu.Unlock()
-	list := s.loadPrintRecordsLocked()
+	list, err := s.loadPrintRecordsForWriteLocked()
+	if err != nil {
+		return false, err
+	}
 	for _, stored := range list {
 		if stored.sameKey(r) && stored.At >= r.At {
 			return false, nil
@@ -199,7 +283,10 @@ func (s *Store) ClearPrintRecords(clear []PrintRecord) (bool, error) {
 	defer s.mu.Unlock()
 	s.tournamentMu.Lock()
 	defer s.tournamentMu.Unlock()
-	list := s.loadPrintRecordsLocked()
+	list, err := s.loadPrintRecordsForWriteLocked()
+	if err != nil {
+		return false, err
+	}
 	kept := slices.DeleteFunc(slices.Clone(list), func(stored PrintRecord) bool {
 		return slices.Contains(clear, stored)
 	})
@@ -216,7 +303,10 @@ func (s *Store) dropPrintRecordsOfLocked(ids ...string) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	list := s.loadPrintRecordsLocked()
+	list, err := s.loadPrintRecordsForWriteLocked()
+	if err != nil {
+		return err
+	}
 	kept := slices.DeleteFunc(slices.Clone(list), func(r PrintRecord) bool {
 		return r.CompetitionID != "" && slices.Contains(ids, r.CompetitionID)
 	})

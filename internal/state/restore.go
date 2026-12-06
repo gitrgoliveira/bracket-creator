@@ -325,7 +325,6 @@ type restoreArchiveInfo struct {
 	tourn       *Tournament
 	hasBranding bool
 	hasSponsors bool
-	hasQR       bool // the archive carries qr-address.json
 }
 
 // parseRestoreArchive parses every data file the store knows in the
@@ -373,9 +372,9 @@ func parseRestoreArchive(a *backup.Archive, only string) (*restoreArchiveInfo, e
 			}
 			ai.tourn = &t
 		case p == QRAddressFilename:
-			// Carried as bytes: a file that does not parse reads as holding
-			// no records, so it never refuses a restore.
-			ai.hasQR = true
+			// Parsed tolerantly when merged with the live records under the
+			// restore's locks: an unparseable file reads as holding no
+			// records and never refuses a restore.
 		case strings.HasPrefix(p, BrandingDirName+"/"):
 			ai.hasBranding = true
 		case strings.HasPrefix(p, SponsorsDirName+"/"):
@@ -523,6 +522,7 @@ type restoreTarget struct {
 type restoreWork struct {
 	plan        RestorePlan
 	tournament  bool
+	qrIn        bool // a merged qr-address.json was staged under tokenDir/new/
 	targets     []restoreTarget
 	replaced    []string
 	removed     []string
@@ -752,6 +752,9 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 				return w2.plan, err
 			}
 		}
+		if err := s.stageMergedPrintRecordsLocked(tokenDir, req.Archive, live2, w2); err != nil {
+			return w2.plan, err
+		}
 	}
 
 	// Step 4: settle pending WALs for every affected competition.
@@ -824,7 +827,9 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	if runErr != nil {
 		return w2.plan, fmt.Errorf("restore stopped part way; it completes when the server next starts: %w", runErr)
 	}
-	if len(w2.removed) > 0 {
+	// A tournament restore already merged qr-address.json without removed
+	// competitions; a competition-scope undo drops removed ids here.
+	if !w2.tournament && len(w2.removed) > 0 {
 		if derr := s.dropPrintRecordsOfLocked(w2.removed...); derr != nil {
 			slog.Warn("state: the print records of removed competitions were not dropped", "ids", w2.removed, "error", derr)
 		}
@@ -869,10 +874,11 @@ func symmetricDifference(a, b []string) []string {
 // restoreJournalFor lists the swap: every move out first (a replaced or a
 // removed competition, and for a tournament restore each tournament path the
 // folder holds), then every move in (each restored competition, and for a
-// tournament restore tournament.md and each of qr-address.json, branding/ and
-// sponsors/ the archive holds). A qr-address.json the folder holds and the
-// archive lacks goes with the token folder, so the restored tournament lists
-// no printouts. address-check.json is never a step: it is this computer's.
+// tournament restore tournament.md, a staged merged qr-address.json when
+// w.qrIn is set, and each of branding/ and sponsors/ the archive holds). A
+// qr-address.json the folder holds moves out when live.hasQR is set and goes
+// with the token folder when the merged list is empty. address-check.json is
+// never a step: it is this computer's.
 func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiveInfo) restoreJournal {
 	j := restoreJournal{Format: restoreJournalV1}
 	outs := slices.Concat(w.replaced, w.removed)
@@ -904,7 +910,7 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 	}
 	if w.tournament {
 		j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: "tournament.md"})
-		if ai.hasQR {
+		if w.qrIn {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: QRAddressFilename})
 		}
 		if ai.hasBranding {
@@ -977,7 +983,7 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 	}
 	if w.tournament {
 		for _, p := range paths {
-			if p == QRAddressFilename || strings.HasPrefix(p, BrandingDirName+"/") || strings.HasPrefix(p, SponsorsDirName+"/") {
+			if strings.HasPrefix(p, BrandingDirName+"/") || strings.HasPrefix(p, SponsorsDirName+"/") {
 				if err := write(p, a.Files[p]); err != nil {
 					return err
 				}
@@ -1020,6 +1026,77 @@ func (s *Store) stageTournamentMD(tokenDir string, ai *restoreArchiveInfo, passw
 		return err
 	}
 	return syncDir(s.root, newRoot)
+}
+
+func archivePrintRecords(a *backup.Archive) []PrintRecord {
+	raw, ok := a.Files[QRAddressFilename]
+	if !ok {
+		return nil
+	}
+	return parsePrintRecordsTolerant(raw, QRAddressFilename)
+}
+
+// mergeRestorePrintRecords combines the live records of competitions that stay
+// as the folder has them with the archive's posters records and the archive's
+// tags records for competitions created or replaced under their own id.
+func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, live *restoreLiveState, w *restoreWork) []PrintRecord {
+	leaving := map[string]bool{}
+	for _, id := range w.replaced {
+		leaving[id] = true
+	}
+	for _, id := range w.removed {
+		leaving[id] = true
+	}
+	inPlace := map[string]bool{}
+	for _, id := range live.ids {
+		if !leaving[id] {
+			inPlace[id] = true
+		}
+	}
+	broughtIn := map[string]bool{}
+	for _, t := range w.targets {
+		if (t.action == RestoreCreate || t.action == RestoreReplace) && t.srcID == t.dstID {
+			broughtIn[t.dstID] = true
+		}
+	}
+	var merged []PrintRecord
+	for _, r := range liveRecords {
+		if r.CompetitionID != "" && inPlace[r.CompetitionID] {
+			merged = upsertPrintRecord(merged, r)
+		}
+	}
+	for _, r := range archiveRecords {
+		if r.CompetitionID == "" || broughtIn[r.CompetitionID] {
+			merged = upsertPrintRecord(merged, r)
+		}
+	}
+	sortPrintRecords(merged)
+	return merged
+}
+
+// stageMergedPrintRecordsLocked merges the live and archive print records under
+// the restore's locks and stages qr-address.json when the merge is non-empty.
+// The live file is read tolerantly (not moved aside) because it moves out to
+// old/ and is already captured in the safety copy.
+func (s *Store) stageMergedPrintRecordsLocked(tokenDir string, a *backup.Archive, live *restoreLiveState, w *restoreWork) error {
+	merged := mergeRestorePrintRecords(s.loadPrintRecordsLocked(), archivePrintRecords(a), live, w)
+	if len(merged) == 0 {
+		w.qrIn = false
+		return nil
+	}
+	data, err := encodePrintRecords(merged)
+	if err != nil {
+		return err
+	}
+	newRoot := filepath.Join(tokenDir, restoreNewDir)
+	if err := s.root.writeSynced(filepath.Join(newRoot, QRAddressFilename), data, 0o600); err != nil {
+		return err
+	}
+	if err := syncDir(s.root, newRoot); err != nil {
+		return err
+	}
+	w.qrIn = true
+	return nil
 }
 
 // rewriteCopyConfig gives a copy's config.md its new id and name, and a new

@@ -51,7 +51,7 @@ describe('the real bundles', () => {
     }
     // The operator bundle carries the viewer code too (settled S2).
     for (const f of viewer) expect(operator.has(f), f).toBe(true);
-    for (const f of viewer) if (/^admin_/.test(f)) expect(VIEWER_ADMIN_MODULES.has(f), f).toBe(true);
+    for (const f of viewer) if (f.startsWith('admin_')) expect(VIEWER_ADMIN_MODULES.has(f), f).toBe(true);
   });
 
   it('load the modules both carry in one order, app.jsx last', () => {

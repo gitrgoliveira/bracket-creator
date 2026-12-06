@@ -246,10 +246,9 @@ export function useFullListWanted() {
 export function useLiveWindow(active, read) {
     const [list, setList] = React.useState(null);
     React.useEffect(() => {
-        if (!active || typeof read !== 'function') {
-            setList(null);
-            return undefined;
-        }
+        // Inactive: nothing to read; the previous run's cleanup already
+        // cleared the list.
+        if (!active || typeof read !== 'function') return undefined;
         const timers = new Set();
         const schedule = (fn, ms) => {
             const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
@@ -299,6 +298,7 @@ export function useLiveWindow(active, read) {
             timers.clear();
             if (onOnline) window.removeEventListener('online', onOnline);
             if (typeof off === 'function') off();
+            setList(null);
         };
     }, [active, read]);
     return list;

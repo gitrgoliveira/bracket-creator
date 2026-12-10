@@ -70,7 +70,7 @@ Scan the test code with a phone on the network attendees will use. A phone that 
 
 ## When the address changes after you print
 
-The page warns you in two ways once posters are on the wall. While the first one shows, it takes the place of the list, so you never see both at once.
+The page has two warnings about the address. The first, the moved-network banner, shows whenever this computer has moved, whether or not you have printed anything. While it shows, it takes the place of the local-address warning and of the **Printed with another address** reprint list, so you never see them together. The second is the reprint list of posters and tags printed with another address, which shows once the Public URL changes.
 
 - **This computer has moved to another network.** The Public URL is an IP address this computer no longer has, so codes printed with it open nothing. The banner's buttons are **Edit details**, **Test with your phone** and **This address is right**. Refer to [When this computer moves to another network](run-tournament.md#when-this-computer-moves-to-another-network).
 - **Printed with another address.** Each print is remembered with the address its codes open. Once the Public URL changes, the page lists the posters and tags printed with the old one, for example "Posters were printed on 3 Dec with `http://192.168.1.20:8080`. Reprint them." Reprint them, then click **I have reprinted them**. Refer to [Printouts made with another address](run-tournament.md#printouts-made-with-another-address).

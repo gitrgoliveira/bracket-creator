@@ -107,7 +107,7 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 
 A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning reads "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
-When this computer has moved to another network, a line under the field reads "This computer is now at `<address>`." with a **Use this address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address. The button puts that address in the field. Opening **Edit details** from the moved-network banner also opens the public information part of the form and moves the cursor to the Public URL field. While the typed address is not one this computer holds, the local-address warning is hidden, because the line above it already says what to do.
+When this computer has moved to another network, a line under the field reads "This computer is now at `<address>`." with a **Use this address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address. The button puts that address in the field. While this computer has moved to another network, opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. While the typed address is not one this computer holds, the local-address warning is hidden, because the line above it already says what to do.
 
 <figure class="bc-fig" markdown="span">
   ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that the address only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
@@ -164,7 +164,7 @@ Under the address line, **Test with your phone** shows a QR code made for the te
 
 ### When this computer moves to another network
 
-When the Public URL's host is an IP address that this computer no longer has, the dashboard, **Posters**, **Export PDFs** and the **Export & print** tab show a banner. It says "This computer has moved to another network.", names the old address and the new one, and ends "Anything printed with the old address won't open. Update the Public URL and reprint." A Public URL with a name, such as `https://kendo.example.org`, is never judged this way, and neither is a blank one.
+When the Public URL's host is an IP address that this computer no longer has, the dashboard, **Posters**, **Export PDFs** and the **Export & print** tab show a banner. It says "This computer has moved to another network.", names the old address and the new one, and ends "Anything printed with the old address won't open. Update the Public URL and reprint." When this computer has no network address at all (for example Wi-Fi is off), the banner instead reads "The Public URL points at `<old address>`, but this computer has no network address right now." It ends with the same closing sentence. A Public URL with a name, such as `https://kendo.example.org`, is never judged this way, and neither is a blank one.
 
 <figure class="bc-fig" markdown="span">
   ![The banner on the dashboard: this computer has moved to another network, the Public URL points at http://192.168.1.40:8080 but this computer is now at http://10.0.0.23:8080, with the buttons Edit details, Test with your phone and This address is right.](../../screenshots/qr-dashboard-moved.png)
@@ -200,7 +200,7 @@ When a printout's address differs from the one the same printout would carry now
 Reprint what the list names, then click **I have reprinted them** to clear it. Printing again with the new address does not clear the list by itself, because the old paper may still be on the walls.
 
 - On **Edit details** the list compares with the Public URL as you type it. Until you save, it says "Save the new Public URL first. Then you can mark these as reprinted."
-- Posters printed while the Public URL was blank are listed only once a Public URL is set. Until then each device would compare them with its own address.
+- While the Public URL is blank, no posters are listed for reprinting, whatever address they were printed with. They are listed again once a Public URL is set, because until then each device would compare them with its own address. Tags are still listed.
 
 The page can only warn you when it can check. If the app cannot read the tournament or this computer's addresses, the screens show no banner and no list, which is not an all-clear. A workbook or **Export PDFs** printout whose record cannot be saved is written to the server log only, so it is never listed for reprinting. Reprint after any change of address when in doubt.
 

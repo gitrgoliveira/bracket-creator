@@ -337,4 +337,15 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(warning.querySelector('button')).toBeNull();
     expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
   });
+
+  it('keeps the reprint list non-clearable while moved even when the saved Public URL is unchanged', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
+      records: [{ kind: 'posters', address: 'http://192.168.1.5:8093', at: Date.now() - 86400000 }],
+    }));
+    const { getByTestId, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    expect(getByTestId('qr-reprint-list')).not.toBeNull();
+    expect(queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
+    expect(getByTestId('qr-reprint-save-first').textContent).toContain(REPRINT_SAVE_FIRST);
+  });
 });

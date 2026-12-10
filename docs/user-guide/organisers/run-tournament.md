@@ -105,12 +105,12 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 - It makes every shareable link work.
 - It populates the public info page in the viewer and on spectator display screens.
 
-A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning reads "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
+A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
 When this computer has moved to another network, a line under the field reads "This computer is now at `<address>`." with a **Use this address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address. The button puts that address in the field. While this computer has moved to another network, opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. While the typed address is not one this computer holds, the local-address warning is hidden, because the line above it already says what to do.
 
 <figure class="bc-fig" markdown="span">
-  ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that the address only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
+  ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that http://192.168.1.40:8080 only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
   <figcaption>A local Public URL: the warning shows under the field as you type.</figcaption>
 </figure>
 
@@ -146,7 +146,7 @@ Posters and competitor tags carry QR codes that open the tournament's **Public U
 
 On **Posters**, in **Export PDFs** and on a competition's **Export & print** tab, a line names the address the printed codes will open: "QR codes on these tags open `https://taikai.example.org`. That address must still reach this server during the tournament." On **Posters** it says posters. The line shows only when the printout will carry QR codes. In **Export PDFs**, the **All** and **Tags** rows also say which address their codes open, or **Without QR codes**.
 
-When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes. While the moved-network banner shows, these screens show the banner instead of this warning.
+When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. It names the address, and for a `localhost` address it says no phone can open codes printed with it. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes. In **Export PDFs**, when the reprint list also shows, this warning sits inside that banner. While the moved-network banner shows, these screens show the banner instead of this warning.
 
 ### Test with your phone
 

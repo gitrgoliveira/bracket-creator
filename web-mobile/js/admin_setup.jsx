@@ -769,7 +769,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                     publicURL={publicURL}
                     competitions={tournament.competitions}
                     className=""
-                    clearable={addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    clearable={currentAddresses.length === 0 && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
                   />
                 </div>
               )}

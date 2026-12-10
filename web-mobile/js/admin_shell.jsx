@@ -21,7 +21,7 @@ import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, d
 // dashboard and the Export PDFs dialog show about it (import-only).
 import {
   useAddressStatus, useQrCodesOn, computerMoved, tagsCarryCodes, tagsCanCarryCodes,
-  revealNoteCompetitions, revealLinkNote, qrOption, scrollToPhoneTest,
+  revealNoteCompetitions, revealLinkNote, qrOption, scrollToPhoneTest, reprintRecords,
   MovedBanner, PaperWarning, ReprintList, PhoneTest, PhoneTestDialog, TagsQrGroup, QrRowAddress,
 } from './qr_address.jsx';
 
@@ -709,7 +709,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
         />
       )}
       {phoneTestOpen && (
-        <PhoneTestDialog qr={qr} address={t.publicURL} onClose={() => setPhoneTestOpen(false)} />
+        <PhoneTestDialog qr={qr} address={t.publicURL} moved={computerMoved(qr && qr.status)} onClose={() => setPhoneTestOpen(false)} />
       )}
       {allWinnersOpen && (
         <AllWinnersModal
@@ -818,6 +818,7 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
   const showQrGroup = (comps || []).some((c) => tagsCanCarryCodes(c, pdfOpts));
   const revealNote = revealLinkNote(revealNoteCompetitions(comps, tournament, pdfOpts).map((c) => c.name || c.id));
   const moved = computerMoved(qr && qr.status);
+  const showReprint = !moved && !!(qr && qr.status && reprintRecords(qr.status.records, publicURL).length > 0);
   // The banner's "Test with your phone": the group's own test when it shows,
   // else the same test right under the banner (the box unticked, or no
   // competition whose tags can carry codes). Never a second dialog over this
@@ -876,13 +877,16 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
         </p>
         {moved ? (
           <MovedBanner qr={qr} className="" onEditDetails={onEditTournament} onTestPhone={testPhone} />
+        ) : showReprint ? (
+          <ReprintList
+            qr={qr} publicURL={publicURL} competitions={comps} className=""
+            paperUrl={rowsNameAddress && codesOn ? publicURL : ""}
+            onEditDetails={onEditTournament}
+          />
         ) : (
-          <>
-            {rowsNameAddress && codesOn && (
-              <PaperWarning url={publicURL} className="" onEditDetails={onEditTournament} />
-            )}
-            <ReprintList qr={qr} publicURL={publicURL} competitions={comps} className="" />
-          </>
+          rowsNameAddress && codesOn && (
+            <PaperWarning url={publicURL} className="" onEditDetails={onEditTournament} />
+          )
         )}
         {phoneTestOpen && !groupTestShown && (
           <div className="qr-group qr-group--dialog">

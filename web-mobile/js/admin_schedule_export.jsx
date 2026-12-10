@@ -142,9 +142,11 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
     }
   };
 
+  const moved = computerMoved(qr.status);
+
   return (
     <>
-    {computerMoved(qr.status) ? (
+    {moved ? (
       <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={testPhone} />
     ) : (
       <>
@@ -154,7 +156,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
         <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
       </>
     )}
-    {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} onClose={() => setPhoneTestOpen(false)} />}
+    {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} moved={moved} onClose={() => setPhoneTestOpen(false)} />}
     <div className="row">
       <div className="card">
         <div className="card__title" style={{ marginBottom: 8 }}>Export {c.name}</div>

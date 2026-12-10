@@ -24,7 +24,7 @@
 // never api_client.jsx, and reads the event stream through window.API as the
 // other admin screens do.
 
-import { isNonPublicOrigin } from './viewer_utils.jsx';
+import { isNonPublicOrigin, isLoopbackOrigin } from './viewer_utils.jsx';
 import { qrFits, qrMatrix } from './qr.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
@@ -47,7 +47,8 @@ export const MOVED_TITLE = 'This computer has moved to another network.';
 export const MOVED_TAIL = "Anything printed with the old address won't open. Update the Public URL and reprint.";
 export const MOVED_ASIDE_BEFORE = 'Pressing ';
 export const MOVED_ASIDE_AFTER = " hides this warning until the Public URL or this computer's address changes.";
-export const PAPER_WARNING = "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's.";
+export const PAPER_WARNING = "only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's.";
+export const PAPER_WARNING_LOOPBACK = 'only opens on this computer. No phone can open QR codes printed with it.';
 export const REPRINT_TITLE = 'Printed with another address';
 export const REPRINTED_LABEL = 'I have reprinted them';
 export const REPRINT_SAVE_FIRST = 'Save the new Public URL first. Then you can mark these as reprinted.';
@@ -60,6 +61,8 @@ export const UNTESTED_LABEL = 'Not tested on this network';
 export const PHONE_TEST_HINT = 'Scan it with a phone on the network attendees will use. This turns to Tested when the phone opens the page. The code works once, for 10 minutes.';
 export const PHONE_TEST_EXPIRED = 'This code has expired.';
 export const PHONE_TEST_TOO_LONG = 'This address is too long to put in a QR code. Shorten the Public URL in Edit details.';
+export const PHONE_TEST_DIALOG_NOTE = 'A phone can open it only while this computer is still at that address.';
+export const PHONE_TEST_DIALOG_MOVED_NOTE = 'This computer is not at that address now. A phone opens the code only if that address still reaches this server, for example through a router.';
 export const TAGS_GROUP_TITLE = 'QR codes on tags';
 export const CODES_ON_LABEL = 'Print QR codes on the tags';
 export const TAGS_WITHOUT_CODES = 'The tags will print without QR codes.';
@@ -123,6 +126,14 @@ export function baseOf(url) {
 export function publicURLIsLocal(url) {
     const origin = originOf(url);
     return origin !== '' && isNonPublicOrigin(origin);
+}
+
+// publicURLIsLoopback: whether a Public URL only opens on this computer
+// itself (localhost, 127.x, ::1, 0.0.0.0). Asks isLoopbackOrigin: no second
+// classifier.
+export function publicURLIsLoopback(url) {
+    const origin = originOf(url);
+    return origin !== '' && isLoopbackOrigin(origin);
 }
 
 function sameSet(a, b) {
@@ -322,8 +333,8 @@ function clockTime(ms) {
 
 // reprintLines: the records grouped by the day they were printed and their
 // address, one line each, in the order they were first printed: what was
-// printed ("Posters", "Tags for Men up to 2D", "Posters and tags for ..."),
-// the day and the address.
+// printed ("Posters", "Posters and tags", "Tags for Men up to 2D",
+// "The posters and the tags for Men up to 2D"), the day and the address.
 export function reprintLines(records, competitions, now = Date.now()) {
     const names = new Map((competitions || []).map((c) => [c.id, c.name || c.id]));
     const groups = new Map();
@@ -345,7 +356,7 @@ export function reprintLines(records, competitions, now = Date.now()) {
     return [...groups.values()].map((g) => {
         const forComps = g.comps.length ? ` for ${andList(g.comps)}` : '';
         let what;
-        if (g.posters && g.tags) what = `Posters and tags${forComps}`;
+        if (g.posters && g.tags) what = g.comps.length ? `The posters and the tags${forComps}` : 'Posters and tags';
         else if (g.posters) what = 'Posters';
         else what = `Tags${forComps}`;
         return { key: `${g.day}\u001f${g.address}`, what, day: g.day, address: g.address };
@@ -434,12 +445,18 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
     );
 }
 
+function PaperSentence({ url }) {
+    const rest = publicURLIsLoopback(url) ? PAPER_WARNING_LOOPBACK : PAPER_WARNING;
+    return <><code>{baseOf(url)}</code> {rest}</>;
+}
+
 // PaperWarning: the Public URL (as saved, or as typed) is a local address
-// (FR1, FR2). Shows only when publicURLIsLocal holds. With onEditDetails, the
-// banner adds an Edit details button inside .qr-banner__body.
+// (FR1, FR2). Shows only when publicURLIsLocal holds, naming the address and
+// using the loopback sentence when it only opens on this computer. With
+// onEditDetails, the banner adds an Edit details button inside .qr-banner__body.
 export function PaperWarning({ url, className = '', id, onEditDetails }) {
     if (!publicURLIsLocal(url)) return null;
-    const text = <p className="qr-banner__text">{PAPER_WARNING}</p>;
+    const text = <p className="qr-banner__text"><PaperSentence url={url} /></p>;
     return (
         <div id={id} className={`alert alert--warn qr-banner qr-banner--paper${className ? ` ${className}` : ''}`} data-testid="qr-paper-warning">
             <span className="qr-banner__icon"><Icon name="printer" size={16} /></span>
@@ -459,14 +476,17 @@ export function PaperWarning({ url, className = '', id, onEditDetails }) {
 // one line per day and address, and "I have reprinted them", which clears
 // exactly the records listed. With `clearable = false` (while typing a new
 // Public URL on Edit details), the list stays as a warning without the button.
+// When `paperUrl` is a local address, the paper sentence sits under the list
+// and `onEditDetails` sits beside the clear button so one banner covers both.
 // Shows only when there is one.
-export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner', clearable = true }) {
+export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner', clearable = true, paperUrl = '', onEditDetails }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const status = qr && qr.status;
     const listed = status ? reprintRecords(status.records, publicURL) : [];
     if (listed.length === 0) return null;
     const lines = reprintLines(listed, competitions);
+    const showPaper = publicURLIsLocal(paperUrl);
 
     const clear = () => {
         if (busy) return;
@@ -494,9 +514,15 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
                         <li key={l.key}>{l.what} were printed on {l.day} with <code>{l.address}</code>. Reprint them.</li>
                     ))}
                 </ul>
+                {showPaper && (
+                    <p className="qr-banner__aside" data-testid="qr-reprint-paper"><PaperSentence url={paperUrl} /></p>
+                )}
                 {clearable ? (
                     <div className="qr-banner__actions">
                         <button type="button" className="btn" onClick={clear} disabled={busy}>{REPRINTED_LABEL}</button>
+                        {showPaper && onEditDetails && (
+                            <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                        )}
                     </div>
                 ) : (
                     <p className="qr-banner__aside" data-testid="qr-reprint-save-first">{REPRINT_SAVE_FIRST}</p>
@@ -666,8 +692,27 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
     const hintId = useStableId('qr-set-url-hint');
     const [reserve, setReserve] = useState(0);
     const swapRef = useRef(null);
+    const labelRef = useRef(null);
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
+    // Release the held height on the next scroll or when the pointer moves away
+    // from the tick box, so unticking does not leave a lasting blank band.
+    useEffect(() => {
+        if (reserve <= 0) return undefined;
+        const release = () => setReserve(0);
+        const onPointer = (e) => {
+            if (labelRef.current && e.target instanceof Node && labelRef.current.contains(e.target)) return;
+            setReserve(0);
+        };
+        document.addEventListener('scroll', release, { capture: true, passive: true });
+        document.addEventListener('pointermove', onPointer);
+        document.addEventListener('pointerdown', onPointer);
+        return () => {
+            document.removeEventListener('scroll', release, { capture: true });
+            document.removeEventListener('pointermove', onPointer);
+            document.removeEventListener('pointerdown', onPointer);
+        };
+    }, [reserve]);
     // Hold the swapped region's height on untick when the scroll container is
     // near its end, so scroll clamping does not drop the tick box under the tap.
     const handleChange = (e) => {
@@ -685,7 +730,7 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
     return (
         <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group">
             <h2 className="qr-group__title">{title}</h2>
-            <label className="checkbox">
+            <label ref={labelRef} className="checkbox">
                 <input
                     type="checkbox" data-testid="qr-on-switch"
                     checked={on} disabled={!has}
@@ -729,14 +774,14 @@ export function PostersQrGroup({ qr, address }) {
 
 // PhoneTestDialog: the dashboard's phone test (it has none of its own), opened
 // by the banner's "Test with your phone", for the Public URL.
-export function PhoneTestDialog({ qr, address, onClose }) {
+export function PhoneTestDialog({ qr, address, moved = false, onClose }) {
     return (
         <Modal
             title={TEST_PHONE_LABEL} onClose={onClose}
             footer={<button type="button" className="btn" onClick={onClose}>Close</button>}
         >
             <div className="qr-group qr-group--dialog" data-testid="qr-phone-test-dialog">
-                <p className="qr-address" data-testid="qr-phone-test-address">This code opens <strong><code>{baseOf(address)}</code></strong>. A phone can open it only while this computer is still at that address.</p>
+                <p className="qr-address" data-testid="qr-phone-test-address">This code opens <strong><code>{baseOf(address)}</code></strong>. {moved ? PHONE_TEST_DIALOG_MOVED_NOTE : PHONE_TEST_DIALOG_NOTE}</p>
                 <PhoneTest qr={qr} address={address} title={false} />
             </div>
         </Modal>

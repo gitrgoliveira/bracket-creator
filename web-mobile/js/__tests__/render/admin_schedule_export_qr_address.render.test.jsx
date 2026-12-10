@@ -21,7 +21,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 vi.mock('../../blob_download.jsx', () => ({ downloadBlob: vi.fn() }));
 
 const { AdminExport } = await import('../../admin_schedule_export.jsx');
-const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, TEST_PHONE_LABEL, EDIT_DETAILS_LABEL } =
+const { REVEAL_LINK_NOTE_HERE, TAGS_WITHOUT_CODES, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, TEST_PHONE_LABEL, EDIT_DETAILS_LABEL, PHONE_TEST_DIALOG_MOVED_NOTE } =
   await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -150,6 +150,7 @@ describe('AdminExport QR address safety', () => {
     fireEvent.click(screen.getByRole('button', { name: TEST_PHONE_LABEL }));
     const dialog = await screen.findByTestId('qr-phone-test-dialog');
     expect(dialog.querySelector('[data-testid="qr-phone-test"]')).toBeTruthy();
+    expect(screen.getByTestId('qr-phone-test-address')).toHaveTextContent(`This code opens ${OLD}. ${PHONE_TEST_DIALOG_MOVED_NOTE}`);
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1));
     expect(screen.queryByTestId('qr-phone-test-dialog')).toBeNull();
   });

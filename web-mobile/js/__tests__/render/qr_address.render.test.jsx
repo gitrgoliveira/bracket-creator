@@ -24,7 +24,8 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 const {
     MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
     useQrCodesOn, useAddressStatus, recordPosters, scrollToPhoneTest,
-    MOVED_TITLE, PAPER_WARNING, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG, TAGS_WITHOUT_CODES,
+    MOVED_TITLE, PAPER_WARNING, PAPER_WARNING_LOOPBACK, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG,
+    PHONE_TEST_DIALOG_NOTE, PHONE_TEST_DIALOG_MOVED_NOTE, TAGS_WITHOUT_CODES,
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
     ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, NEW_CODE_LABEL, TAGS_GROUP_TITLE,
 } = await import('../../qr_address.jsx');
@@ -130,13 +131,28 @@ describe('MovedBanner', () => {
 });
 
 describe('PaperWarning', () => {
-    it('warns for a local Public URL only', () => {
-        const { rerender, container } = render(<PaperWarning url={OLD} />);
-        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(PAPER_WARNING);
+    it('names the address and warns for a local Public URL only', () => {
+        const { rerender, container } = render(<PaperWarning url={`${OLD}/`} />);
+        const el = screen.getByTestId('qr-paper-warning');
+        expect(el).toHaveTextContent(`${OLD} ${PAPER_WARNING}`);
+        expect(el.querySelector('code')).toHaveTextContent(OLD);
         rerender(<PaperWarning url="https://kendo.example.org" />);
         expect(container).toBeEmptyDOMElement();
         rerender(<PaperWarning url="" />);
         expect(container).toBeEmptyDOMElement();
+    });
+
+    it('uses the loopback wording when the Public URL only opens on this computer', () => {
+        const { rerender } = render(<PaperWarning url="http://localhost:8080/" />);
+        let el = screen.getByTestId('qr-paper-warning');
+        expect(el).toHaveTextContent(`http://localhost:8080 ${PAPER_WARNING_LOOPBACK}`);
+        expect(el.querySelector('code')).toHaveTextContent('http://localhost:8080');
+
+        for (const addr of ['http://127.0.0.1:8080', 'http://[::1]:8080', 'http://0.0.0.0:8080']) {
+            rerender(<PaperWarning url={addr} />);
+            el = screen.getByTestId('qr-paper-warning');
+            expect(el).toHaveTextContent(`${addr} ${PAPER_WARNING_LOOPBACK}`);
+        }
     });
 
     it('places an optional id on the root without adding a role', () => {
@@ -176,7 +192,7 @@ describe('ReprintList', () => {
         render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
         const list = screen.getByTestId('qr-reprint-list');
         expect(list).toHaveClass('qr-banner', 'qr-banner--reprint');
-        expect(list).toHaveTextContent(`Posters and tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
+        expect(list).toHaveTextContent(`The posters and the tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
         expect(list).not.toHaveTextContent('Women up to 2D');
     });
 
@@ -208,10 +224,34 @@ describe('ReprintList', () => {
     it('hides the clear button and shows the save-first line when clearable is false', () => {
         render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} clearable={false} />);
         const list = screen.getByTestId('qr-reprint-list');
-        expect(list).toHaveTextContent(`Posters and tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
+        expect(list).toHaveTextContent(`The posters and the tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
         expect(list).toHaveTextContent(REPRINT_SAVE_FIRST);
         expect(screen.queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
         expect(req.clearPrintRecords).not.toHaveBeenCalled();
+    });
+
+    it('folds the paper warning sentence and Edit details button into the banner when paperUrl is local', () => {
+        const onEdit = vi.fn();
+        const { rerender } = render(
+            <ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} paperUrl={`${NEW}/`} onEditDetails={onEdit} />,
+        );
+        const list = screen.getByTestId('qr-reprint-list');
+        const aside = screen.getByTestId('qr-reprint-paper');
+        expect(list).toContainElement(aside);
+        expect(aside).toHaveTextContent(`${NEW} ${PAPER_WARNING}`);
+        const actions = list.querySelector('.qr-banner__actions');
+        expect(actions).toContainElement(screen.getByRole('button', { name: REPRINTED_LABEL }));
+        const editBtn = screen.getByRole('button', { name: EDIT_DETAILS_LABEL });
+        expect(actions).toContainElement(editBtn);
+        fireEvent.click(editBtn);
+        expect(onEdit).toHaveBeenCalledTimes(1);
+
+        rerender(<ReprintList qr={qrOf(status({ records }))} publicURL="http://localhost:8080" competitions={comps} paperUrl="http://localhost:8080" onEditDetails={onEdit} />);
+        expect(screen.getByTestId('qr-reprint-paper')).toHaveTextContent(`http://localhost:8080 ${PAPER_WARNING_LOOPBACK}`);
+
+        rerender(<ReprintList qr={qrOf(status({ records }))} publicURL="https://kendo.example.org" competitions={comps} paperUrl="https://kendo.example.org" onEditDetails={onEdit} />);
+        expect(screen.queryByTestId('qr-reprint-paper')).toBeNull();
+        expect(screen.queryByRole('button', { name: EDIT_DETAILS_LABEL })).toBeNull();
     });
 });
 
@@ -462,6 +502,43 @@ describe('TagsQrGroup', () => {
         expect(box).not.toBeChecked();
         expect(swap.style.minHeight).toBe('');
     });
+
+    it('releases the unticked height reserve when the pointer leaves the tick box or the page scrolls', async () => {
+        function Harness() {
+            const [codesOn, setCodesOn] = React.useState(true);
+            return (
+                <div data-testid="scroll-wrap" style={{ overflowY: 'auto' }}>
+                    <TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={codesOn} onCodesOn={setCodesOn} />
+                </div>
+            );
+        }
+        const { container } = render(<Harness />);
+        await screen.findByTestId('qr-test-code');
+
+        const wrap = screen.getByTestId('scroll-wrap');
+        const swap = container.querySelector('.qr-tags-swap');
+        Object.defineProperty(wrap, 'scrollHeight', { configurable: true, value: 1000 });
+        Object.defineProperty(wrap, 'clientHeight', { configurable: true, value: 300 });
+        Object.defineProperty(wrap, 'scrollTop', { configurable: true, value: 700 });
+        Object.defineProperty(swap, 'offsetHeight', { configurable: true, value: 200 });
+
+        const box = screen.getByTestId('qr-on-switch');
+        fireEvent.click(box);
+        expect(swap.style.minHeight).toBe('200px');
+
+        // Moving inside the tick box's label keeps the reserve; moving outside releases it.
+        fireEvent.pointerMove(box);
+        expect(swap.style.minHeight).toBe('200px');
+        fireEvent.pointerMove(document.body);
+        expect(swap.style.minHeight).toBe('');
+
+        fireEvent.click(box);
+        await screen.findByTestId('qr-test-code');
+        fireEvent.click(box);
+        expect(swap.style.minHeight).toBe('200px');
+        fireEvent.scroll(wrap);
+        expect(swap.style.minHeight).toBe('');
+    });
 });
 
 describe('PostersQrGroup and PhoneTestDialog', () => {
@@ -493,10 +570,18 @@ describe('PostersQrGroup and PhoneTestDialog', () => {
     it('names the base address above the phone test in PhoneTestDialog', async () => {
         render(<PhoneTestDialog qr={qrOf(status())} address={`${OLD}/`} onClose={vi.fn()} />);
         const line = screen.getByTestId('qr-phone-test-address');
-        expect(line).toHaveTextContent(`This code opens ${OLD}. A phone can open it only while this computer is still at that address.`);
+        expect(line).toHaveTextContent(`This code opens ${OLD}. ${PHONE_TEST_DIALOG_NOTE}`);
         expect(line.querySelector('strong code')).toHaveTextContent(OLD);
         const test = screen.getByTestId('qr-phone-test');
         expect(line.compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await screen.findByTestId('qr-test-code');
+    });
+
+    it('uses the moved wording in PhoneTestDialog when moved is true', async () => {
+        render(<PhoneTestDialog qr={qrOf(status())} address={OLD} moved onClose={vi.fn()} />);
+        const line = screen.getByTestId('qr-phone-test-address');
+        expect(line).toHaveTextContent(`This code opens ${OLD}. ${PHONE_TEST_DIALOG_MOVED_NOTE}`);
+        expect(line.querySelector('strong code')).toHaveTextContent(OLD);
         await screen.findByTestId('qr-test-code');
     });
 });

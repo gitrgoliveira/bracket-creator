@@ -263,6 +263,20 @@ export const linkBase = (t) => {
   return (!origin || origin === "null") ? "" : origin;
 };
 
+// isLoopbackOrigin returns true when the given origin resolves only to this
+// computer (localhost, 0.0.0.0, 127.0.0.0/8, or IPv6 ::1).
+export const isLoopbackOrigin = (origin) => {
+  if (!origin || origin === "null") return false;
+  let host;
+  try {
+    host = new URL(origin).hostname;
+  } catch { return false; }
+  if (host === "localhost" || host === "0.0.0.0") return true;
+  if (host === "::1" || host === "[::1]") return true;  // IPv6 loopback
+  if (host.startsWith("127.")) return true;
+  return false;
+};
+
 // isNonPublicOrigin returns true when the given origin looks like a device-local
 // or LAN address that won't be reachable by remote attendees: loopback, .local
 // mDNS, RFC 1918 private IPv4 (10/8, 172.16/12, 192.168/16), link-local IPv4
@@ -275,16 +289,14 @@ export const linkBase = (t) => {
 // warning degrades gracefully and never renders "null/register/..." links.
 export const isNonPublicOrigin = (origin) => {
   if (!origin || origin === "null") return true;
+  if (isLoopbackOrigin(origin)) return true;
   let host, hasPort = false;
   try {
     const u = new URL(origin);
     host = u.hostname;
     hasPort = u.port !== "";
   } catch { return true; }
-  if (host === "localhost" || host === "0.0.0.0") return true;
-  if (host === "::1" || host === "[::1]") return true;  // IPv6 loopback
   if (host.endsWith(".local")) return true;
-  if (host.startsWith("127.")) return true;
   if (host.startsWith("10.")) return true;
   if (host.startsWith("192.168.")) return true;
   if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;

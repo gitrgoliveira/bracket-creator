@@ -179,7 +179,7 @@ describe('the banners above the picker', () => {
     await mount();
     const list = screen.getByTestId('qr-reprint-list');
     expect(list).toHaveTextContent(REPRINT_TITLE);
-    expect(list).toHaveTextContent('Posters and tags for Men up to 2D were printed on 3 Dec');
+    expect(list).toHaveTextContent('The posters and the tags for Men up to 2D were printed on 3 Dec');
     expect(list).toHaveTextContent('http://192.168.1.5:8093');
     expect(list).not.toHaveTextContent(OLD);
     const paper = screen.getByTestId('qr-paper-warning');

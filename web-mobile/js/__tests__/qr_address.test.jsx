@@ -4,8 +4,9 @@
 // again and the tags that carry QR codes.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { API } from '../api_client.jsx';
+import { isLoopbackOrigin, isNonPublicOrigin } from '../viewer_utils.jsx';
 import {
-    originOf, addressKeyOf, baseOf, publicURLIsLocal, addressTested, addressConfirmed, computerMoved,
+    originOf, addressKeyOf, baseOf, publicURLIsLocal, publicURLIsLoopback, addressTested, addressConfirmed, computerMoved,
     currentAddressURLs, reprintRecords, reprintLines, tagsCanCarryCodes, tagsCarryCodes,
     revealNoteCompetitions, revealLinkNote, qrOption, printedOn,
 } from '../qr_address.jsx';
@@ -88,6 +89,40 @@ describe('publicURLIsLocal (asks isNonPublicOrigin, FR3)', () => {
         ]) {
             expect(publicURLIsLocal(u), u).toBe(false);
         }
+    });
+});
+
+describe('isLoopbackOrigin and publicURLIsLoopback', () => {
+    it('recognises loopback origins and Public URLs', () => {
+        for (const origin of [
+            'http://localhost',
+            'http://localhost:8080',
+            'http://127.0.0.1:8080',
+            'http://127.0.1.1:8093',
+            'http://0.0.0.0:8080',
+            'http://[::1]:8080',
+        ]) {
+            expect(isLoopbackOrigin(origin), origin).toBe(true);
+            expect(isNonPublicOrigin(origin), origin).toBe(true);
+            expect(publicURLIsLoopback(origin), origin).toBe(true);
+        }
+    });
+    it('returns false for LAN, public, blank, opaque or unparseable values while keeping isNonPublicOrigin behaviour', () => {
+        for (const origin of [
+            'http://192.168.1.20:8080',
+            'https://kendo.example.org',
+            '',
+            'null',
+            'not a url',
+        ]) {
+            expect(isLoopbackOrigin(origin), origin).toBe(false);
+            expect(publicURLIsLoopback(origin), origin).toBe(false);
+        }
+        expect(isNonPublicOrigin('http://192.168.1.20:8080')).toBe(true);
+        expect(isNonPublicOrigin('')).toBe(true);
+        expect(isNonPublicOrigin('null')).toBe(true);
+        expect(isNonPublicOrigin('not a url')).toBe(true);
+        expect(isNonPublicOrigin('https://kendo.example.org')).toBe(false);
     });
 });
 
@@ -196,7 +231,7 @@ describe('reprintLines', () => {
             { kind: 'tags-workbook', address: 'http://192.168.1.31:8093', at: day5, competitionId: 'women' },
         ], comps, now);
         expect(lines.map((l) => `${l.what} | ${l.day} | ${l.address}`)).toEqual([
-            `Posters and tags for Men up to 2D | 3 Dec | ${OLD}`,
+            `The posters and the tags for Men up to 2D | 3 Dec | ${OLD}`,
             'Tags for Women up to 2D | 5 Dec | http://192.168.1.31:8093',
         ]);
     });
@@ -219,9 +254,16 @@ describe('reprintLines', () => {
             { kind: 'tags-workbook', address: 'https://host.example/kendo-b', at: day3 + 2000, competitionId: 'women' },
         ], comps, now);
         expect(lines.map((l) => `${l.what} | ${l.day} | ${l.address}`)).toEqual([
-            'Posters and tags for Men up to 2D | 3 Dec | https://host.example/kendo-a',
+            'The posters and the tags for Men up to 2D | 3 Dec | https://host.example/kendo-a',
             'Tags for Women up to 2D | 3 Dec | https://host.example/kendo-b',
         ]);
+    });
+    it('keeps "Posters and tags" when no tag record names a competition', () => {
+        const lines = reprintLines([
+            { kind: 'posters', address: OLD, at: day3 },
+            { kind: 'tags-pdf', address: OLD, at: day3 + 1000 },
+        ], comps, now);
+        expect(lines.map((l) => l.what)).toEqual(['Posters and tags']);
     });
 });
 

@@ -29,7 +29,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 }));
 
 const {
-  useAddressStatus, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, CODES_ON_LABEL, TAGS_WITHOUT_CODES, ROW_WITHOUT_CODES,
+  useAddressStatus, MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, REPRINTED_LABEL, CODES_ON_LABEL, TAGS_WITHOUT_CODES, ROW_WITHOUT_CODES,
   SET_PUBLIC_URL_HINT, TEST_PHONE_LABEL, EDIT_DETAILS_LABEL,
 } = await import('../../qr_address.jsx');
 
@@ -138,16 +138,31 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     expect(onEditTournament).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the reprint list when the computer has not moved and a printout carries another address', async () => {
+  it('folds the paper warning into the reprint list when the computer has not moved and a printout carries another address', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({
       records: [{ kind: 'tags-pdf', address: OLD, at: Date.now(), competitionId: 'c1' }],
     }));
-    await mount();
+    const { onEditTournament } = await mount();
     const list = await screen.findByTestId('qr-reprint-list');
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
     expect(list).toHaveTextContent(REPRINT_TITLE);
-    expect(list).toHaveTextContent(`Tags for Men up to 2D were printed on`);
+    expect(list).toHaveTextContent('Tags for Men up to 2D were printed on');
     expect(list).toHaveTextContent(OLD);
+    const aside = screen.getByTestId('qr-reprint-paper');
+    expect(list).toContainElement(aside);
+    expect(aside).toHaveTextContent(`${NEW} ${PAPER_WARNING}`);
+    const reprintedBtn = Array.from(list.querySelectorAll('button')).find((b) => b.textContent === REPRINTED_LABEL);
+    const editBtn = Array.from(list.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL);
+    expect(reprintedBtn).toBeTruthy();
+    expect(editBtn).toBeTruthy();
+    fireEvent.click(editBtn);
+    expect(onEditTournament).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+
+    await act(async () => { fireEvent.click(tickBox()); });
+    expect(screen.getByTestId('qr-reprint-list')).toBeInTheDocument();
+    expect(screen.queryByTestId('qr-reprint-paper')).toBeNull();
+    expect(Array.from(list.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL)).toBeUndefined();
   });
 
   it('shows the paper warning with an Edit details button for a local Public URL when codes are on, and hides it when unticked', async () => {
@@ -155,7 +170,7 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     const onEditTournament = vi.fn();
     await mount({ publicURL: NEW, onEditTournament });
     const paper = screen.getByTestId('qr-paper-warning');
-    expect(paper).toHaveTextContent(PAPER_WARNING);
+    expect(paper).toHaveTextContent(`${NEW} ${PAPER_WARNING}`);
     const btn = Array.from(paper.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL);
     expect(btn).toBeTruthy();
     fireEvent.click(btn);

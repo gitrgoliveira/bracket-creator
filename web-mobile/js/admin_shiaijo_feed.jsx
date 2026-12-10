@@ -5,6 +5,7 @@
 // siblings).
 
 import { sideKeyForDecisionBy } from './ineligible_match.jsx';
+import { defaultWinMaru } from './result_slot.jsx';
 
 export const matchKey = (m) => `${m.compId}:${m.id}`;
 
@@ -103,15 +104,20 @@ export function ownStatusMoveEnded(mv, m) {
 // with the winner the finish names (an engi finish, which names none: the side
 // its flags decide), or for a decision the side that did not withdraw, the
 // finish's counts laid on, so the court row never shows a finished match
-// without its winner. The same after a reload or with the console mounted
-// again: the move is read from the outbox, never from the page's memory.
+// without its winner. A decision also lays on what its answer holds
+// (decisionFieldsOf), so the row shows its marks (Kiken, Fus.) and the
+// winner's maru from the first render, never a plain finish. The same after a
+// reload or with the console mounted again: the move is read from the outbox,
+// never from the page's memory.
 export function withOwnStatusMove(m, mv) {
     if (!ownStatusMoveHolds(mv, m)) return m;
     if (mv.status === "scheduled") return { ...m, status: "scheduled" };
     const p = mv.payload || {};
     let winner;
     let winnerId = "";
+    let fields = null;
     if (mv.kind === "decision") {
+        fields = decisionFieldsOf(p);
         const lost = sideKeyForDecisionBy(p.decisionBy);
         if (lost === "a") {
             winner = m.sideB;
@@ -138,7 +144,7 @@ export function withOwnStatusMove(m, mv) {
     }
     return {
         ...m,
-        ...finishFieldsOf(p),
+        ...(fields || finishFieldsOf(p)),
         status: "completed",
         ...(winner ? { winner } : {}),
         ...(winnerId ? { winnerId } : {}),
@@ -168,6 +174,27 @@ function finishFieldsOf(patch) {
     const a = Number(patch.flagsA);
     const b = Number(patch.flagsB);
     return Number.isFinite(a) && Number.isFinite(b) ? { flagsA: a, flagsB: b } : null;
+}
+
+// decisionFieldsOf: what the server's answer to a decision holds beside its
+// verdict, built from the decision as the server builds it
+// (engine.buildDecisionResult): the decision, the side it names and its
+// reason, the overtime it was made in, and the winner's scoreline replaced by
+// the default-win maru (one in overtime, two otherwise). The side the decision
+// names (decisionBy) keeps the points it had struck (preserveLoserScore). A
+// decision that names no side (a hikiwake between two barred sides) changes
+// no scoreline.
+function decisionFieldsOf(patch) {
+    const fields = {
+        decision: patch.decision,
+        decisionBy: patch.decisionBy || "",
+        decisionReason: patch.decisionReason || "",
+        encho: patch.encho || null,
+    };
+    const lost = sideKeyForDecisionBy(patch.decisionBy);
+    if (lost === "a") fields.ipponsB = defaultWinMaru(patch.encho);
+    else if (lost === "b") fields.ipponsA = defaultWinMaru(patch.encho);
+    return fields;
 }
 
 const _WINNER_OF_RE = /^Winner of r(\d+)-m(\d+)$/;

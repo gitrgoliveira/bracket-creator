@@ -37,7 +37,7 @@ import {
     fetchAddressStatus, confirmAddress, recordPostersPrint, clearPrintRecords, makeCheckCode,
 } from './api_client_requests.jsx';
 
-const { useState, useEffect, useRef, useCallback } = React;
+const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 
 // ---------------------------------------------------------------------------
 // Words
@@ -681,9 +681,27 @@ function scrollParentOf(el) {
     return document.scrollingElement || document.documentElement;
 }
 
+// The element whose scrolling moves `el`: the nearest ancestor that can scroll,
+// whether or not it overflows now (a dialog body that fits today may not after
+// a tick), else the page.
+function scrollBoxOf(el) {
+    for (let p = el && el.parentElement; p; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY;
+        if (oy === 'auto' || oy === 'scroll') return p;
+    }
+    return document.scrollingElement || document.documentElement;
+}
+
+// Where `el` sits in the content `box` scrolls.
+function contentTopIn(el, box) {
+    const page = box === (document.scrollingElement || document.documentElement);
+    return el.getBoundingClientRect().top - (page ? 0 : box.getBoundingClientRect().top) + box.scrollTop;
+}
+
 // TagsQrGroup: "QR codes on tags" (FR9, FR10, FR11, FR14), one flat group
-// wherever tags are printed. The tick box stays above what it swaps, so it
-// does not move under the finger. With the box ticked: the address line and the
+// wherever tags are printed. The tick box stays above what it swaps, and keeps
+// its place when what the host shows above the group comes or goes with the
+// tick, so it does not move under the finger. With the box ticked: the address line and the
 // phone test; unticked: "The tags will print without QR codes." and, for a
 // competition hidden by a link per person, the Reveal link note
 // (`revealNote`). With no Public URL the box is unticked and disabled, with
@@ -691,32 +709,78 @@ function scrollParentOf(el) {
 export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onEditDetails, title = TAGS_GROUP_TITLE, className = '' }) {
     const hintId = useStableId('qr-set-url-hint');
     const [reserve, setReserve] = useState(0);
+    const [lift, setLift] = useState(0);
     const swapRef = useRef(null);
     const labelRef = useRef(null);
+    const groupRef = useRef(null);
+    // Where the box was when tapped: on screen (`top`), and in the content of
+    // what scrolls it (`at`, with that scroller and its scroll position).
+    const tappedRef = useRef(null);
+    const pendingRef = useRef(null);
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
-    // Release the held height on the next scroll or when the pointer moves away
-    // from the tick box, so unticking does not leave a lasting blank band.
+    // Release the held heights on the next scroll or when the pointer moves away
+    // from the tick box, so a tick does not leave a lasting blank band.
     useEffect(() => {
-        if (reserve <= 0) return undefined;
-        const release = () => setReserve(0);
+        if (reserve <= 0 && lift <= 0) return undefined;
+        const release = () => { setReserve(0); setLift(0); };
         const onPointer = (e) => {
             if (labelRef.current && e.target instanceof Node && labelRef.current.contains(e.target)) return;
-            setReserve(0);
+            release();
         };
-        document.addEventListener('scroll', release, { capture: true, passive: true });
+        // A scroll that leaves the box where it was tapped (the browser clamping
+        // and the hold putting it back) is not the reader scrolling away.
+        const onScroll = () => {
+            const at = tappedRef.current;
+            if (at && labelRef.current && Math.abs(labelRef.current.getBoundingClientRect().top - at.top) < 1) return;
+            release();
+        };
+        document.addEventListener('scroll', onScroll, { capture: true, passive: true });
         document.addEventListener('pointermove', onPointer);
         document.addEventListener('pointerdown', onPointer);
         return () => {
-            document.removeEventListener('scroll', release, { capture: true });
+            document.removeEventListener('scroll', onScroll, { capture: true });
             document.removeEventListener('pointermove', onPointer);
             document.removeEventListener('pointerdown', onPointer);
         };
-    }, [reserve]);
+    }, [reserve, lift]);
+    // What the host shows above the group can come and go with the tick (the
+    // Export PDFs paper warning shows only while codes are on), which moves the
+    // box. After a tick the group takes up the height that left above it, or
+    // gives back what it held and scrolls by the height that came, so the box
+    // stays under the finger. It is measured in the scroller's content, which
+    // neither a centred dialog re-centring nor the browser clamping the scroll
+    // moves, and the scroll is put back to where it was tapped.
+    useLayoutEffect(() => {
+        const at = pendingRef.current;
+        pendingRef.current = null;
+        if (!at || !labelRef.current || !groupRef.current) return;
+        const rose = at.at - contentTopIn(labelRef.current, at.box);
+        if (Math.abs(rose) < 1) return;
+        // The group's margin can collapse into its parent's, so the box can move
+        // by less than the margin given: measure again and correct. What no
+        // margin can give back (the box below where it was tapped) is scrolled.
+        let kept = Math.max(0, lift + rose);
+        let off = 0;
+        for (let i = 0; i < 3; i++) {
+            groupRef.current.style.marginTop = kept ? `${kept}px` : '';
+            off = at.at - contentTopIn(labelRef.current, at.box);
+            if (Math.abs(off) < 1 || (!kept && off < 0)) break;
+            kept = Math.max(0, kept + off);
+        }
+        at.box.scrollTop = at.scroll + Math.max(0, -off);
+        setLift(kept);
+    }, [on, lift]);
     // Hold the swapped region's height on untick when the scroll container is
     // near its end, so scroll clamping does not drop the tick box under the tap.
     const handleChange = (e) => {
         const checked = e.target.checked;
+        if (labelRef.current) {
+            const box = scrollBoxOf(labelRef.current);
+            const at = { box, at: contentTopIn(labelRef.current, box), scroll: box.scrollTop, top: labelRef.current.getBoundingClientRect().top };
+            tappedRef.current = at;
+            pendingRef.current = at;
+        }
         if (!checked && on && swapRef.current) {
             const h = swapRef.current.offsetHeight;
             const sp = scrollParentOf(swapRef.current);
@@ -728,7 +792,7 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
         if (onCodesOn) onCodesOn(checked);
     };
     return (
-        <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group">
+        <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group" ref={groupRef} style={lift ? { marginTop: `${lift}px` } : undefined}>
             <h2 className="qr-group__title">{title}</h2>
             <label ref={labelRef} className="checkbox">
                 <input

@@ -536,8 +536,62 @@ describe('TagsQrGroup', () => {
         await screen.findByTestId('qr-test-code');
         fireEvent.click(box);
         expect(swap.style.minHeight).toBe('200px');
+        // A scroll that leaves the box where it was tapped (the browser clamping, the hold
+        // putting it back) keeps the reserve; one that moves the box releases it.
+        fireEvent.scroll(wrap);
+        expect(swap.style.minHeight).toBe('200px');
+        box.closest('label').getBoundingClientRect = () => ({ top: -40, bottom: -20, left: 0, right: 100, width: 100, height: 20, x: 0, y: -40 });
         fireEvent.scroll(wrap);
         expect(swap.style.minHeight).toBe('');
+    });
+
+    // Export PDFs shows its paper warning above the rows only while codes are on, so a tick
+    // moved the box by the warning's height (117 px measured) until the group held its place.
+    it('keeps the tick box in place when what sits above the group comes or goes with the tick', async () => {
+        function Harness() {
+            const [codesOn, setCodesOn] = React.useState(true);
+            return (
+                <div data-testid="scroll-wrap" style={{ overflowY: 'auto' }}>
+                    {codesOn && <div data-testid="warn-above">The tags will carry a local address.</div>}
+                    <TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={codesOn} onCodesOn={setCodesOn} />
+                </div>
+            );
+        }
+        const { container } = render(<Harness />);
+        await screen.findByTestId('qr-test-code');
+        const wrap = screen.getByTestId('scroll-wrap');
+        const group = screen.getByTestId('qr-tags-group');
+        const box = screen.getByTestId('qr-on-switch');
+        let top = 0;
+        Object.defineProperty(wrap, 'scrollHeight', { configurable: true, value: 1000 });
+        Object.defineProperty(wrap, 'clientHeight', { configurable: true, value: 300 });
+        Object.defineProperty(wrap, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v; } });
+        // Where the box sits: lower by the warning while it shows, and by the height the group holds.
+        box.closest('label').getBoundingClientRect = () => {
+            const y = (container.querySelector('[data-testid="warn-above"]') ? 500 : 383) + (parseFloat(group.style.marginTop) || 0);
+            return { top: y, bottom: y + 20, left: 0, right: 100, width: 100, height: 20, x: 0, y };
+        };
+
+        fireEvent.click(box);
+        expect(screen.queryByTestId('warn-above')).toBeNull();
+        expect(group.style.marginTop).toBe('117px');
+        fireEvent.pointerMove(box);
+        expect(group.style.marginTop).toBe('117px');
+
+        // Ticked again with the height still held: the warning takes its place back, nothing scrolls.
+        fireEvent.click(box);
+        expect(screen.getByTestId('warn-above')).toBeTruthy();
+        expect(group.style.marginTop).toBe('');
+        expect(top).toBe(0);
+
+        // Unticked and released, then ticked: the warning comes back above, so the box is kept by a scroll.
+        fireEvent.click(box);
+        fireEvent.pointerMove(document.body);
+        expect(group.style.marginTop).toBe('');
+        fireEvent.click(box);
+        expect(group.style.marginTop).toBe('');
+        expect(top).toBe(117);
+        await screen.findByTestId('qr-test-code');
     });
 });
 

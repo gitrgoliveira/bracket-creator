@@ -146,7 +146,7 @@ Posters and competitor tags carry QR codes that open the tournament's **Public U
 
 On **Posters**, in **Export PDFs** and on a competition's **Export & print** tab, a line names the address the printed codes will open: "QR codes on these tags open `https://taikai.example.org`. That address must still reach this server during the tournament." On **Posters** it says posters. The line shows only when the printout will carry QR codes. In **Export PDFs**, the **All** and **Tags** rows also say which address their codes open, or **Without QR codes**.
 
-When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes.
+When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes. While the moved-network banner shows, these screens show the banner instead of this warning.
 
 ### Test with your phone
 
@@ -174,7 +174,7 @@ When the Public URL's host is an IP address that this computer no longer has, th
 The banner has three buttons:
 
 - **Edit details** opens the tournament details, where you set the new Public URL.
-- **Test with your phone** goes to the screen's phone test. The dashboard has none of its own, so there it opens the test in a dialog. A passed test hides the banner.
+- **Test with your phone** goes to the phone test on the screen you are on. A screen with no test of its own opens the test in a dialog instead: the dashboard always, and the **Export & print** tab when **Print QR codes on the tags** is unticked or no tags can carry codes. **Export PDFs** shows the test under the banner in those two cases. A passed test hides the banner.
 - **This address is right** hides the banner without a test. Use it when the address belongs to something in front of this computer, such as a router or a Docker host that passes it on. It does not mark the address as tested.
 
 Once hidden, the banner comes back when the Public URL or this computer's address changes.
@@ -188,9 +188,9 @@ The app remembers each printout that carried QR codes, with the address its code
 - **Tags** and **All** from **Export PDFs**.
 - Tags from the [`print`](../commands/print.md) command with `--tournament-data`.
 
-Nothing is recorded for a printout with no QR code on it. The records are kept with the tournament, so they travel in its backups.
+Nothing is recorded for a printout with no QR code on it. The records are kept with the tournament, so they travel in whole-tournament backups. A backup of a single competition carries none.
 
-When a printout's address differs from the one the same printout would carry now, **Edit details**, **Posters**, **Export PDFs** and the **Export & print** tab list it under **Printed with another address**. While the moved-network banner shows, **Posters**, **Export PDFs** and the **Export & print** tab show the banner in the list's place, and **Posters** shows it instead of the local-address warning too. The banner does not depend on anything having been printed.
+When a printout's address differs from the one the same printout would carry now, **Edit details**, **Posters**, **Export PDFs** and the **Export & print** tab list it under **Printed with another address**. While the moved-network banner shows, **Posters**, **Export PDFs** and the **Export & print** tab show the banner in place of both this list and the local-address warning. The banner does not depend on anything having been printed.
 
 <figure class="bc-fig" markdown="span">
   ![The list Printed with another address: posters and tags for Men's Individual were printed on 3 Dec with http://192.168.1.40:8080, reprint them, with the button I have reprinted them.](../../screenshots/qr-reprint-list.png)

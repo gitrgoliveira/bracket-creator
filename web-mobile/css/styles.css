@@ -13513,7 +13513,7 @@ button.bc-side.swap-pick.swap-pick--worse {
   align-items: flex-start;
   gap: 8px;
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: var(--fs-base);
   line-height: 1.45;
 }
 .qr-banner__icon {
@@ -13526,7 +13526,9 @@ button.bc-side.swap-pick.swap-pick--worse {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1 1 auto;
   min-width: 0;
+  container-type: inline-size;
 }
 .qr-banner__title {
   margin: 0;
@@ -13536,12 +13538,14 @@ button.bc-side.swap-pick.swap-pick--worse {
 }
 .qr-banner__text {
   margin: 0;
+  max-width: 70ch;
   text-wrap: pretty;
 }
 /* What "This address is right" does, said under the three buttons. */
 .qr-banner__aside {
   margin: 0;
-  font-size: 12px;
+  max-width: 70ch;
+  font-size: var(--fs-sm);
   color: var(--warn-ink);
   text-wrap: pretty;
 }
@@ -13560,7 +13564,7 @@ button.bc-side.swap-pick.swap-pick--worse {
 /* The paper warning is a quieter one-sentence banner under a field. */
 .qr-banner--paper {
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   margin-top: 8px;
 }
 .qr-reprint__list {
@@ -13596,7 +13600,7 @@ button.bc-side.swap-pick.swap-pick--worse {
 .qr-address {
   margin: 0;
   text-wrap: pretty;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-2);
 }
@@ -13614,12 +13618,15 @@ button.bc-side.swap-pick.swap-pick--worse {
   gap: 16px;
   align-items: center;
 }
-/* :focus, not :focus-visible: the banner's "Test with your phone" focuses it
-   from a tap, which :focus-visible does not mark, and the outline is the only
-   cue of where the tap landed. */
+/* Draw the focus frame only when the banner's "Test with your phone" button
+   jumps focus here (scrollToPhoneTest adds qr-phone-test--jumped until blur),
+   so a plain tap inside the group shows no frame. */
 .qr-phone-test:focus {
+  outline: none;
+}
+.qr-phone-test.qr-phone-test--jumped {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 6px;
 }
 .qr-phone-test__code {
   width: 112px;
@@ -13651,7 +13658,7 @@ button.bc-side.swap-pick.swap-pick--worse {
 .qr-phone-test__hint {
   margin: 0;
   text-wrap: pretty;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--ink-3);
 }
@@ -13688,14 +13695,18 @@ button.bc-side.swap-pick.swap-pick--worse {
   margin-top: 16px;
 }
 
-@media (max-width: 520px) {
-  .qr-phone-test {
-    grid-template-columns: 1fr;
-  }
-  /* Stack banner buttons full width on a phone while labels stay nowrap. */
+/* Stack banner buttons full width whenever the banner body is narrow (a phone
+   or a dialog) so three buttons never wrap two and one while labels stay nowrap. */
+@container (max-width: 560px) {
   .qr-banner__actions {
     flex-direction: column;
     align-items: stretch;
+  }
+}
+
+@media (max-width: 520px) {
+  .qr-phone-test {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -13707,7 +13718,7 @@ button.bc-side.swap-pick.swap-pick--worse {
 
 /* The Tags and All rows of Export PDFs name the address under their hint. */
 .qr-row-address {
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
@@ -13718,7 +13729,7 @@ button.bc-side.swap-pick.swap-pick--worse {
 /* What a banner's own request said when it was not saved. */
 .qr-banner__error {
   margin: 4px 0 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--danger-ink);
   text-wrap: pretty;
 }

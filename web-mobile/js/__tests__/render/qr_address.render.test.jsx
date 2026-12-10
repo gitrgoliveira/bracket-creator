@@ -330,6 +330,27 @@ describe('PhoneTest', () => {
         expect(document.activeElement).toBe(el);
         expect(document.activeElement).not.toBe(screen.getByRole('button', { name: NEW_CODE_LABEL }));
     });
+
+    it('scrollToPhoneTest marks the phone test container until blur, and a plain click does not', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        await screen.findByTestId('qr-test-code');
+        const el = screen.getByTestId('qr-phone-test');
+        el.scrollIntoView = vi.fn();
+
+        fireEvent.click(el);
+        expect(el).not.toHaveClass('qr-phone-test--jumped');
+
+        expect(scrollToPhoneTest()).toBe(true);
+        expect(document.activeElement).toBe(el);
+        expect(el).toHaveClass('qr-phone-test--jumped');
+
+        el.blur();
+        expect(el).not.toHaveClass('qr-phone-test--jumped');
+
+        fireEvent.click(el);
+        expect(el).not.toHaveClass('qr-phone-test--jumped');
+    });
 });
 
 describe('TagsQrGroup', () => {
@@ -360,7 +381,24 @@ describe('TagsQrGroup', () => {
         expect(box).not.toBeChecked();
         expect(box).toBeDisabled();
         expect(screen.getByTestId('qr-set-url-hint')).toHaveTextContent(SET_PUBLIC_URL_HINT);
+        expect(screen.queryByRole('button', { name: EDIT_DETAILS_LABEL })).toBeNull();
         expect(screen.queryByTestId('qr-off-reveal-note')).not.toBeInTheDocument();
+    });
+
+    it('wires the disabled box to the set-URL hint and shows Edit details when onEditDetails is given', async () => {
+        const onEdit = vi.fn();
+        const { rerender } = render(<TagsQrGroup qr={qrOf(status())} publicURL="" codesOn onEditDetails={onEdit} />);
+        const box = screen.getByTestId('qr-on-switch');
+        const hint = screen.getByTestId('qr-set-url-hint');
+        expect(hint.id).not.toBe('');
+        expect(box).toHaveAttribute('aria-describedby', hint.id);
+        fireEvent.click(screen.getByRole('button', { name: EDIT_DETAILS_LABEL }));
+        expect(onEdit).toHaveBeenCalledTimes(1);
+
+        rerender(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn onEditDetails={onEdit} />);
+        await screen.findByTestId('qr-test-code');
+        expect(screen.queryByRole('button', { name: EDIT_DETAILS_LABEL })).toBeNull();
+        expect(screen.getByTestId('qr-on-switch')).not.toHaveAttribute('aria-describedby');
     });
 
     it('renders the group title as an h2 heading with the phone test an h3 under it', async () => {

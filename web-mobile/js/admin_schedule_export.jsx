@@ -190,7 +190,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
         )}
         {showQrGroup && (
           <div className="export-qr">
-            <TagsQrGroup qr={qr} publicURL={publicURL} codesOn={codesOn} onCodesOn={setCodesOn} revealNote={revealNote} />
+            <TagsQrGroup qr={qr} publicURL={publicURL} codesOn={codesOn} onCodesOn={setCodesOn} revealNote={revealNote} onEditDetails={onEditTournament} />
           </div>
         )}
       </div>

@@ -367,7 +367,11 @@ export function scrollToPhoneTest() {
     const el = typeof document !== 'undefined' && document.querySelector(`[data-testid="${PHONE_TEST_TESTID}"]`);
     if (!el) return false;
     if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    if (typeof el.focus === 'function') el.focus({ preventScroll: true });
+    if (typeof el.focus === 'function') {
+        el.classList.add('qr-phone-test--jumped');
+        el.addEventListener('blur', () => el.classList.remove('qr-phone-test--jumped'), { once: true });
+        el.focus({ preventScroll: true });
+    }
     return true;
 }
 
@@ -650,7 +654,8 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
 // competition hidden by a link per person, the Reveal link note
 // (`revealNote`). With no Public URL the box is unticked and disabled, with
 // the hint to set it.
-export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, title = TAGS_GROUP_TITLE, className = '' }) {
+export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onEditDetails, title = TAGS_GROUP_TITLE, className = '' }) {
+    const hintId = useStableId('qr-set-url-hint');
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
     return (
@@ -660,11 +665,17 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, tit
                 <input
                     type="checkbox" data-testid="qr-on-switch"
                     checked={on} disabled={!has}
+                    aria-describedby={!has ? hintId : undefined}
                     onChange={(e) => onCodesOn && onCodesOn(e.target.checked)}
                 />
                 {CODES_ON_LABEL}
             </label>
-            {!has && <p className="field__hint qr-switch-note" data-testid="qr-set-url-hint">{SET_PUBLIC_URL_HINT}</p>}
+            {!has && <p id={hintId} className="field__hint qr-switch-note" data-testid="qr-set-url-hint">{SET_PUBLIC_URL_HINT}</p>}
+            {!has && onEditDetails && (
+                <div className="qr-switch-note">
+                    <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                </div>
+            )}
             {on ? (
                 <>
                     <QrAddressLine noun="tags" address={publicURL} />

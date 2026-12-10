@@ -920,6 +920,7 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
             qr={qr} publicURL={publicURL}
             codesOn={codesOn} onCodesOn={setCodesOn}
             revealNote={revealNote}
+            onEditDetails={onEditTournament}
             className="qr-group--after-rows"
           />
         )}

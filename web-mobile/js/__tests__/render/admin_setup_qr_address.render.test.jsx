@@ -187,15 +187,20 @@ describe('Edit details: the Public URL as typed', () => {
 describe('Edit details: moved-network guidance, accessibility and field notes', () => {
   it('shows a single current address with a Use this address button that fills Public URL', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'] }));
-    const { container, getByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const { container, getByTestId, getByRole, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     const block = getByTestId('qr-current-address');
     expect(block.textContent).toContain(`This computer is now at ${NEW}.`);
     const btn = getByRole('button', { name: 'Use this address' });
     expect(btn.classList.contains('btn')).toBe(true);
     expect(btn.classList.contains('btn--ghost')).toBe(false);
     expect(btn.classList.contains('btn--sm')).toBe(false);
+    btn.focus();
+    expect(document.activeElement).toBe(btn);
     await act(async () => { fireEvent.click(btn); });
     expect(urlInput(container).value).toBe(NEW);
+    expect(document.activeElement).toBe(urlInput(container));
+    expect(queryByRole('button', { name: 'Use this address' })).toBeNull();
+    expect(block.textContent).toContain('Filled in. Save changes to use it.');
   });
 
   it('lists multiple current addresses on separate lines with per-address buttons', async () => {
@@ -203,13 +208,19 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     req.fetchAddressStatus.mockResolvedValue(status({
       publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37', '10.0.5.2'],
     }));
-    const { container, getByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const { container, getByTestId, getByRole, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     const lines = getByTestId('qr-current-address').querySelectorAll('.qr-current-address__line');
     expect(lines).toHaveLength(2);
     expect(getByRole('button', { name: `Use ${NEW}` })).toBeTruthy();
     const secondBtn = getByRole('button', { name: `Use ${SECOND}` });
+    secondBtn.focus();
+    expect(document.activeElement).toBe(secondBtn);
     await act(async () => { fireEvent.click(secondBtn); });
     expect(urlInput(container).value).toBe(SECOND);
+    expect(document.activeElement).toBe(urlInput(container));
+    expect(queryByRole('button', { name: `Use ${SECOND}` })).toBeNull();
+    expect(lines[1].textContent).toContain('Filled in. Save changes to use it.');
+    expect(queryByRole('button', { name: `Use ${NEW}` })).toBeTruthy();
   });
 
   it('hides the current-address block when not moved or when there are no addresses', async () => {
@@ -267,6 +278,17 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
   });
 
+  it('connects Public URL to the current-address block via aria-describedby when moved', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
+    }));
+    const { container, getByTestId } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const block = getByTestId('qr-current-address');
+    expect(block.id).toBe('edit-public-url-current-address');
+    expect(document.getElementById(block.id)).toBe(block);
+    expect(urlInput(container).getAttribute('aria-describedby').split(' ')).toContain(block.id);
+  });
+
   it('uses qr-field-notes classes without inline styles or the dead qr-banner--field class', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ records: [postersRecord] }));
     const withPaper = await mountEditor(makeTournament({ publicURL: NEW }));
@@ -292,14 +314,14 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     }));
     const { container, queryByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     expect(queryByTestId('qr-paper-warning')).toBeNull();
-    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint');
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address');
 
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this address' })); });
     expect(urlInput(container).value).toBe(NEW);
     const warning = queryByTestId('qr-paper-warning');
     expect(warning).not.toBeNull();
     expect(warning.querySelector('button')).toBeNull();
-    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address edit-public-url-paper-warning');
   });
 
   it('shows the paper warning with no Edit details button when not moved and Public URL is local', async () => {

@@ -261,10 +261,17 @@ describe('Export PDFs: the "QR codes on tags" group (FR9 to FR11, FR14)', () => 
 
   it('with a blank Public URL, shows the box unticked and disabled with the hint', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ publicURL: '', host: '', hostIsIP: false }));
-    await mount({ publicURL: '' });
+    const { onEditTournament } = await mount({ publicURL: '' });
     expect(tickBox().checked).toBe(false);
     expect(tickBox().disabled).toBe(true);
-    expect(screen.getByTestId('qr-set-url-hint')).toHaveTextContent(SET_PUBLIC_URL_HINT);
+    const hint = screen.getByTestId('qr-set-url-hint');
+    expect(hint).toHaveTextContent(SET_PUBLIC_URL_HINT);
+    expect(tickBox()).toHaveAttribute('aria-describedby', hint.id);
+    const group = screen.getByTestId('qr-tags-group');
+    const btn = Array.from(group.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL);
+    expect(btn).toBeTruthy();
+    fireEvent.click(btn);
+    expect(onEditTournament).toHaveBeenCalledTimes(1);
   });
 
   it.each([

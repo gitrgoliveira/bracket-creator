@@ -706,7 +706,11 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                 ref={publicUrlRef}
                 className="input"
                 value={publicURL}
-                aria-describedby={paperWarns ? "edit-public-url-hint edit-public-url-paper-warning" : "edit-public-url-hint"}
+                aria-describedby={[
+                  "edit-public-url-hint",
+                  currentAddresses.length > 0 && "edit-public-url-current-address",
+                  paperWarns && "edit-public-url-paper-warning",
+                ].filter(Boolean).join(" ")}
                 onChange={(e) => { movedFocusHandledRef.current = true; setPublicURL(e.target.value); }}
                 placeholder="https://my-tournament.example.com"
               />
@@ -725,17 +729,25 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                   while deciding did not. */}
               <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
               {currentAddresses.length > 0 && (
-                <div className="qr-current-address" data-testid="qr-current-address">
+                <div id="edit-public-url-current-address" className="qr-current-address" data-testid="qr-current-address">
                   {currentAddresses.map((u) => (
                     <div key={u} className="qr-current-address__line">
                       <span>This computer is now at <code>{u}</code>.</span>
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => setPublicURL(u)}
-                      >
-                        {currentAddresses.length === 1 ? "Use this address" : `Use ${u}`}
-                      </button>
+                      {addressKeyOf(publicURL) === addressKeyOf(u) ? (
+                        <span className="field__hint">Filled in. Save changes to use it.</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn"
+                          onClick={() => {
+                            setPublicURL(u);
+                            movedFocusHandledRef.current = true;
+                            if (publicUrlRef.current) publicUrlRef.current.focus();
+                          }}
+                        >
+                          {currentAddresses.length === 1 ? "Use this address" : `Use ${u}`}
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>

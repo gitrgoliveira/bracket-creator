@@ -11234,12 +11234,16 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    Shiro and push Aka's tick in from its outer edge. */
 .shiaijo-qrow__side .bc-winner-tick { margin-right: 0; }
 .shiaijo-qrow__name { font-weight: 600; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shiaijo-qrow__vs { font-size: 11px; color: var(--ink-3); }
+/* The centre column holds one width on both lines, the names' "vs" and the
+   result's middle mark ((DH) is the widest, about 29px in the result's mono),
+   so the result cells line up with the names above. */
+.shiaijo-qrow__vs { font-size: 11px; color: var(--ink-3); min-width: 32px; text-align: center; }
 /* Completed result: a second row on the same 1fr/auto/1fr grid as the names,
-   one tinted cell under each side holding that side's own marks (SidePoints),
-   Shiro's at the left edge under Shiro's name, Aka's at the right edge under
-   Aka's. The middle "vs" only holds the column's width, so the cells line up
-   with the names above; it is hidden from sight and from assistive technology. */
+   one tinted cell under each side holding that side's own marks (SidePoints).
+   The marks meet in the middle (operator ruling 2026-12-10): Shiro's at the
+   inner (right) edge of its cell, Aka's at the inner (left) edge of its own.
+   The centre carries the match's middle mark, (E) or a tie's X, in the
+   result's ink, and is empty for a plain "vs". */
 .shiaijo-qrow__result {
   margin-top: 2px;
   font-family: var(--font-mono);
@@ -11249,10 +11253,10 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink);
 }
 .shiaijo-qrow__pts { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 8px; }
-.shiaijo-qrow__pts--shiro { border-radius: 6px 0 0 6px; }
-.shiaijo-qrow__pts--aka { justify-content: flex-end; border-radius: 0 6px 6px 0; }
+.shiaijo-qrow__pts--shiro { justify-content: flex-end; border-radius: 6px 0 0 6px; }
+.shiaijo-qrow__pts--aka { justify-content: flex-start; border-radius: 0 6px 6px 0; }
 .shiaijo-qrow__result .side-pts { margin-left: 0; padding-left: 0; }
-.shiaijo-qrow__result .shiaijo-qrow__vs { visibility: hidden; }
+.shiaijo-qrow__result .shiaijo-qrow__vs { font-size: inherit; color: var(--ink); }
 
 /* Team encounter score in the queue row. The value self-labels ("IV s-a" over
    "PW s-a") so a bare figure is never shown out of context; pre-line stacks the

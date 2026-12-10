@@ -75,20 +75,50 @@ describe('a Completed console row, scores by side', () => {
     expect((container.textContent.match(/Kiken/g) || []).length).toBe(1);
   });
 
-  it('puts a decision on its winner, and X on both sides of a tie', () => {
-    const { container, unmount } = row(done({ winner: AKA, decision: 'fusensho', ipponsA: [], ipponsB: [] }));
+  it('puts a decision on its winner', () => {
+    const { container } = row(done({ winner: AKA, decision: 'fusensho', ipponsA: [], ipponsB: [] }));
     expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka points: ○○Fus.');
     expect(screen.getByTestId('side-pts-shiro').className).toContain('side-pts--none');
+    expect(screen.getByTestId('qrow-result-middle').textContent).toBe('');
     expect(result(container)).not.toBeNull();
-    unmount();
-    row(done({ winner: null, decision: 'hikiwake', ipponsA: [], ipponsB: [] }));
-    expect(screen.getByTestId('side-pts-shiro').querySelector('.side-pts__k').textContent).toBe('X');
-    expect(screen.getByTestId('side-pts-aka').querySelector('.side-pts__k').textContent).toBe('X');
   });
 
-  it('keeps the middle column hidden from assistive technology and draws no result row before the match is done', () => {
+  // The row is EXPANDED (side by side with a centre column), so it has a
+  // middle, and the middle mark lands there (operator ruling 2026-12-10).
+  it('puts a tied individual match\'s X in the centre, not in either cell', () => {
+    for (const tie of [{ decision: 'hikiwake' }, { decision: 'fought', score: { type: 'hikiwake' } }]) {
+      const { unmount } = row(done({ winner: null, ipponsA: ['M'], ipponsB: ['K'], ...tie }));
+      expect(screen.getByTestId('qrow-result-middle').textContent).toBe('X');
+      expect(screen.getByTestId('qrow-result-middle').getAttribute('aria-hidden')).toBeNull();
+      expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro points: K');
+      expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka points: M');
+      expect(screen.getByTestId('side-pts-shiro').querySelector('.side-pts__k')).toBeNull();
+      expect(screen.getByTestId('side-pts-aka').querySelector('.side-pts__k')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('puts (E) in the centre of an overtime match, with each side\'s marks in its own cell', () => {
+    row(done({ winner: AKA, decision: 'hantei', decidedByHantei: true, encho: { periodCount: 1 }, ipponsB: ['M'], ipponsA: ['K'] }));
+    expect(screen.getByTestId('qrow-result-middle').textContent).toBe('(E)');
+    expect(screen.getByTestId('side-pts-shiro').textContent).toBe('Shiro points: M');
+    expect(screen.getByTestId('side-pts-aka').textContent).toBe('Aka points: KHt');
+    expect(screen.getByTestId('side-pts-shiro').textContent).not.toContain('(E)');
+    expect(screen.getByTestId('side-pts-aka').textContent).not.toContain('(E)');
+  });
+
+  it('leaves a team encounter\'s centre empty: its marks land on the bout rows', () => {
+    row(done({
+      compKind: 'team', teamSize: 3, winner: null, decision: 'hikiwake', encho: { periodCount: 1 },
+      teamResult: { shiroIV: 1, akaIV: 1, shiroPW: 2, akaPW: 2 }, subResults: [{}],
+    }));
+    expect(screen.getByTestId('qrow-result-middle').textContent).toBe('');
+  });
+
+  it('keeps a plain "vs" middle empty and hidden from assistive technology, and draws no result row before the match is done', () => {
     const { container, unmount } = row(done({ winner: SHIRO, ipponsB: ['M'], ipponsA: [] }));
     const vs = result(container).querySelector('.shiaijo-qrow__vs');
+    expect(vs.textContent).toBe('');
     expect(vs.getAttribute('aria-hidden')).toBe('true');
     unmount();
     const { container: c2 } = row(done({ status: 'scheduled' }));

@@ -62,7 +62,7 @@ Completed results follow the paper score sheet's layout. The centre, between the
 - **(E)** for a match that went to overtime
 - **(DH)** for a team encounter sent to a representative bout
 
-The marks never combine: a match that went to encho cannot end in a tie, and a daihyosen has no overtime. A side with no points shows a plain dash. On the court console and the public viewer, a match won by men in regulation reads **M vs –**. The same win in overtime reads **M (E) –**. The exported results workbook carries the same **(E)** marker in its centre column, but leaves a no-points cell blank rather than dashed. The marker is the same however many overtime periods were fought. The counter records the number for the tournament log, but results never show it.
+The marks never combine: a match that went to encho cannot end in a tie, and a daihyosen has no overtime. A side with no points shows a plain dash. On the public viewer's match cards, a match won by men in regulation reads **M vs –**. The same win in overtime reads **M (E) –**. The court console's Completed list puts each side's points under its name, meeting at the centre. That centre shows **(E)** or **X**, and stays blank for a plain win. The public schedule and the home page stack the two sides, so they have no centre. There a tie shows **X** beside each side, and the overtime mark is not shown. The exported results workbook carries the same **(E)** marker in its centre column, but leaves a no-points cell blank rather than dashed. The marker is the same however many overtime periods were fought. The counter records the number for the tournament log, but results never show it.
 
 Everything else is a result, written beside the competitor it names:
 

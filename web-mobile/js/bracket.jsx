@@ -22,7 +22,7 @@ import { sameCompetitor } from './competitor_identity.jsx';
 // window.BracketTree, which this module's body reassigns). This file imports
 // them for its own use, keeps their `window.*` lines and re-exports the names,
 // so every importer of bracket.jsx and every window reader is unchanged.
-import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks, isDrawResult } from './side_marks.jsx';
+import { joinSp, placeMarks, sideMarks, winnerSideLR, teamMatchMarks, isDrawResult, enchoLabel, middleMark, boutMiddle } from './side_marks.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { WinnerTick } from './side_cell.jsx';
 import { creditedBoutSide, isTeamDefaultWinDecision } from './team_default_credit.jsx';
@@ -38,9 +38,6 @@ function TermBC(props) {
   return React.createElement('span', null, props.children);
 }
 
-// Local hikiwake check: bracket.jsx is tested in isolation, so we don't rely
-// on window.isHikiwake here. See specs/openapi.yaml.
-function isHikiwakeBC(v) { return v === "hikiwake"; }
 
 // roundLabelFromEnd: the ONE mapping from "rounds still to come after this one"
 // to a round NAME. 0 = Final, 1 = Semifinals, 2 = Quarterfinals, then the
@@ -222,59 +219,15 @@ function sideLabel(side) {
   return side === "a" ? "AKA" : "SHIRO";
 }
 
-// enchoLabel renders the overtime marker for a match's encho block: "" when no
-// overtime ran, "(E)" otherwise — always bare, never a count. mp-m4bn: the
-// stepper records how many periods were fought (periodCount persists for the
-// tournament log), but the result marking deliberately never carries the
-// number: counted markers ("(E×3)") confuse readers of brackets and result
-// sheets. Do not reintroduce the count here. Mirrors domain.EnchoLabel
-// (internal/domain/result_marks.go), pinned by the shared table in
-// internal/export/testdata/encho_labels.json. The score editors' ", (E)
-// Overtime ×N" meta line is different on purpose: a live readout of the stepper
-// the operator is using, not a result marking.
-function enchoLabel(encho) {
-  return enchoOn(encho) ? "(E)" : "";
-}
-
-// middleMark: the ONE mark the centre of a score may carry. The middle column
-// of a score sheet can only ever read:
-//   vs     not yet decided (callers render the plain "vs" middle)
-//   X      a tie (hikiwake)
-//   (E)    the match went to overtime
-//   (DH)   a team encounter sent to a representative bout
-// Mutually exclusive by rule: X means a tie and a match that went to encho
-// cannot end tied (encho runs until someone scores), so X beats (E); and a
-// daihyosen bout is one-point sudden death, so DH bouts do not have encho and
-// (DH) beats (E). Everything else — Kiken, Fus., Ht — is a RESULT and belongs
-// beside the competitor it names: see sideMarks. Mirrors domain.MiddleMark
-// (internal/domain/result_marks.go); export.MiddleMark adapts it to an encho
-// block, as this function takes one.
-function middleMark(decision, encho) {
-  if (isHikiwakeBC(decision)) return "X";
-  if (decision === "daihyosen") return "(DH)";
-  return enchoLabel(encho);
-}
+// enchoLabel, middleMark and boutMiddle, THE owners of what a score's middle
+// may read, live in side_marks.jsx (imported above), so the court console,
+// which must not reach this module, asks the same rule (operator ruling
+// 2026-12-10: its Completed rows carry the middle mark in their centre).
 
 // isDefaultWinBC: the decisions that award the match points without a
 // technique. Delegates to team_default_credit.jsx's isTeamDefaultWinDecision,
 // THE one JS owner of this class (bc-cse) -- see that function's own comment.
 const isDefaultWinBC = isTeamDefaultWinDecision;
-
-// boutMiddle: THE single source for what a bout's middle can read —
-// "vs" (plain, including unplayed/pending), "X" (tie), "(E)" (overtime),
-// "(DH)" (rep bout). Nothing else is a valid middle value: a dash never is
-// (operator ruling), and Ht/Kiken/Fus. are side results, never middles.
-// SCOPE: this binds the surfaces that PROJECT A RESULT — viewer, display,
-// scoreboard, match cards — and every one of them derives its
-// middle from here. It does NOT bind the score editors' live-ENTRY
-// separators (the plain "VS" in the individual/team encounter headers, the
-// engi divider): those sit in the input zone and project no result, so they
-// are exempt by mp-42g and carry their own note at each site. The team
-// editor's per-BOUT rows do project a result, and go through
-// renderTeamBoutMiddle → boutMiddle like every other bound surface.
-function boutMiddle(decision, encho, score) {
-  return (isDrawResult(decision, score) ? "X" : middleMark(decision, encho)) || "vs";
-}
 
 // matchMiddleMark: the SPECIAL middle marks only ("" when the middle is the
 // plain "vs"). Consumers: the shared scoreboard's row centre (centreMarks, via

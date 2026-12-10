@@ -25,7 +25,7 @@
 // tinted cell, so no figure can be read as the other side's.
 
 import { Icon } from './icon.jsx';
-import { isDrawResult, matchSideMarks, teamSideFigures, winnerSideLR } from './side_marks.jsx';
+import { boutMiddle, isDrawResult, matchSideMarks, teamSideFigures, winnerSideLR } from './side_marks.jsx';
 import { realIppons, defaultWinMaru } from './result_slot.jsx';
 import { isTeamDefaultWinDecision } from './team_default_credit.jsx';
 
@@ -130,10 +130,12 @@ export function SideCell({ side, className = "", density = "", fill = true, poin
 //                                    SidePoints so it is not read as an ippon
 //                                    count); text "" means no points
 // `mark` is the side's RESULT mark (Kiken, Fus., Ht) from sideMarks placed by
-// the winner, "" for none; a tied individual match marks BOTH sides "X". `side` is "shiro" (sideB) or "aka" (sideA).
+// the winner, "" for none; a tied individual match marks BOTH sides "X" on a
+// stacked row, and neither on an expanded row (`hasMiddle`), whose centre
+// carries it (resultRowMiddle). `side` is "shiro" (sideB) or "aka" (sideA).
 // `isTeam` is the caller's own team signal where it has a better one than the
 // match's teamResult or bouts.
-export function sidePointsFor(match, side, isTeam) {
+export function sidePointsFor(match, side, isTeam, hasMiddle = false) {
   if (!match || (match.status !== "running" && match.status !== "completed")) return null;
   const team = isTeam === undefined
     ? !!match.teamResult || (Array.isArray(match.subResults) && match.subResults.length > 0)
@@ -144,7 +146,7 @@ export function sidePointsFor(match, side, isTeam) {
   // points no longer reads as a match nobody scored. A team row gets none, as
   // its encounter is an aggregate, not a fight.
   const tie = !team && match.status === "completed" && isDrawResult(match.decision, match.score);
-  const mark = tie ? "X" : (matchSideMarks(match)[side] || "");
+  const mark = tie ? (hasMiddle ? "" : "X") : (matchSideMarks(match)[side] || "");
   if (team) {
     const f = teamSideFigures(match)[side];
     return { kind: "team", iv: f.iv, pw: f.pw, mark };
@@ -168,9 +170,25 @@ export function sidePointsFor(match, side, isTeam) {
 // bc-tmfn): the court console's Completed rows and its pool match list. The
 // team cell drops its mark there, so the same Kiken never shows twice on one
 // side; an individual cell keeps its mark, as nothing else carries it.
-export function sidePointsBesideTeamMark(match, side, isTeam) {
-  const points = sidePointsFor(match, side, isTeam);
+export function sidePointsBesideTeamMark(match, side, isTeam, hasMiddle = false) {
+  const points = sidePointsFor(match, side, isTeam, hasMiddle);
   return points && points.kind === "team" && points.mark ? { ...points, mark: "" } : points;
+}
+
+// resultRowMiddle: the centre of an EXPANDED result row (side by side with a
+// centre column: the court console's Completed rows), which carries the
+// match's middle mark from boutMiddle, the one owner of the closed set: X for
+// a tied individual match, (E) for overtime (operator ruling 2026-12-10:
+// "encho needs to be in the middle when it's expanded"). "" for the plain
+// "vs", since the names line above already reads "vs". A team encounter gets
+// "" too: it is not itself a fight, so its marks land on the bout rows
+// (.claude/rules/match-results-and-marks.md, "Where a mark lands"). A stacked
+// row (the public schedule, the home's Now board) has no middle and never
+// asks this; its cells carry the tie's X instead (sidePointsFor).
+export function resultRowMiddle(match, isTeam) {
+  if (!match || match.status !== "completed" || isTeam) return "";
+  const mid = boutMiddle(match.decision, match.encho, match.score);
+  return mid === "vs" ? "" : mid;
 }
 
 // SidePointsChips: a running or finished match's score as two tinted chips,

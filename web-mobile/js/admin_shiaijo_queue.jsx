@@ -3,7 +3,7 @@
 // shared standings. Moved out of admin_shiaijo.jsx.
 
 import { compareCourtDayQueue } from './court_queue.jsx';
-import { SideCell, WinnerTick, sidePointsBesideTeamMark } from './side_cell.jsx';
+import { SideCell, WinnerTick, sidePointsBesideTeamMark, resultRowMiddle } from './side_cell.jsx';
 import { Icon } from './icon.jsx';
 import { swissRoundLabel, scoreRowMatchLabel, isSupplementaryBout, poolNameOf } from './pool_ids.jsx';
 // rankOrdinal: "1st", "2nd"... for the place a tie-breaker bout decides.
@@ -465,15 +465,23 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 letters, a muted dash for none), so no figure reads as the
                 other side's. A team's Kiken/Fus. stays beside its name
                 (teamNameMark above), so its cell carries the figures alone.
-                The middle holds its place, hidden, so the two cells line up
-                with the names above. */}
-            {isComplete && (
-                <div className="shiaijo-qrow__match shiaijo-qrow__result" data-testid="qrow-result">
-                    <SideCell side="shiro" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--shiro" points={sidePointsBesideTeamMark(m, "shiro", isTeamMatch(m))} />
-                    <span className="shiaijo-qrow__vs" aria-hidden="true">vs</span>
-                    <SideCell side="aka" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--aka" points={sidePointsBesideTeamMark(m, "aka", isTeamMatch(m))} />
-                </div>
-            )}
+                The row is EXPANDED, so it has a middle: the centre carries the
+                match's middle mark, (E) or a tie's X, and the cells carry no
+                X; it is empty for a plain "vs" (operator ruling 2026-12-10).
+                Shiro's marks sit at its inner edge and Aka's at its own, so
+                the two meet at the centre, which keeps the width of the "vs"
+                above so the cells line up with the names. */}
+            {isComplete && (() => {
+                const team = isTeamMatch(m);
+                const middle = resultRowMiddle(m, team);
+                return (
+                    <div className="shiaijo-qrow__match shiaijo-qrow__result" data-testid="qrow-result">
+                        <SideCell side="shiro" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--shiro" points={sidePointsBesideTeamMark(m, "shiro", team, true)} />
+                        <span className="shiaijo-qrow__vs" data-testid="qrow-result-middle" aria-hidden={middle ? undefined : "true"}>{middle}</span>
+                        <SideCell side="aka" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--aka" points={sidePointsBesideTeamMark(m, "aka", team, true)} />
+                    </div>
+                );
+            })()}
             {/* Correct: reopen/fix a completed match in place (parity with the
                 Scores page). A pending placeholder final has no real result to
                 correct, so it never gets the button. */}

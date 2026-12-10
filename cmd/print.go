@@ -69,6 +69,8 @@ With --tournament-data, the tags carry a QR code for each numbered competitor
 when the tournament has a Public URL; --no-qr prints them without. Tags printed
 with codes are recorded in the tournament-data directory with the address the
 codes point at, so the app can list them for reprinting if that address changes.
+A running app does not hear of the record: reload its open pages to see it in
+the list.
 
 LibreOffice (soffice) must be installed. If it is not found, this command
 exits with installation instructions.`,

@@ -75,6 +75,7 @@ An output target is always required:
 With `--tournament-data`, printing tags that carry QR codes (`--type=tags` or `--type=all`) records them in the data directory, with the address the codes point at.
 The tournament app then lists those tags for reprinting if the public URL changes, under **Printed with another address** (refer to [Printouts made with another address](../organisers/run-tournament.md#printouts-made-with-another-address)).
 If the record cannot be written, the PDFs are still made and the console shows a warning.
+If the tournament app is running on that folder, reload its pages to see the new records in the list, because the command cannot tell the running app.
 Tags printed with `--no-qr`, team workbooks and `--input` workbooks are not recorded.
 
 The command prints whatever public URL the data directory holds, and does not check that phones can reach it. Test the address first from the tournament app's **Test with your phone** (refer to [Test with your phone](../organisers/run-tournament.md#test-with-your-phone)).

@@ -831,16 +831,11 @@ func clearFolderStateForNewTournament(store *state.Store, hub *Hub, checksOnRepl
 	clearAddressCheckAfterReplace(checksOnReplace, "new tournament")
 }
 
-// RegisterTournamentHandlers mounts the tournament routes. addressChecks,
-// when given, is what a new tournament forgets of this computer's address
-// checks (the server passes the phone-test codes with the stored pass and
-// confirmation, addressChecksReset); without it the new tournament forgets
-// the stored ones alone.
-func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier, addressChecks ...addressCheckClearer) {
-	var checksOnReplace addressCheckClearer = store
-	if len(addressChecks) > 0 {
-		checksOnReplace = addressChecks[0]
-	}
+// RegisterTournamentHandlers mounts the tournament routes. addressChecks is
+// what a new tournament forgets of this computer's address checks (the server
+// passes the phone-test codes with the stored pass and confirmation,
+// addressChecksReset).
+func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier, addressChecks addressCheckClearer) {
 	r.GET("/tournament", func(c *gin.Context) {
 		t, err := store.LoadTournament()
 		if err != nil {
@@ -1204,7 +1199,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return
 		}
 		if created {
-			clearFolderStateForNewTournament(store, hub, checksOnReplace)
+			clearFolderStateForNewTournament(store, hub, addressChecks)
 		}
 		// The default landed; now the competitions it was confirmed for. The
 		// broadcast below tells open pages and streams either way.
@@ -1451,7 +1446,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// nobody loses one; only a first bootstrap clears the previous folder
 		// state.
 		if existingForPost == nil {
-			clearFolderStateForNewTournament(store, hub, checksOnReplace)
+			clearFolderStateForNewTournament(store, hub, addressChecks)
 		}
 
 		// The default landed; now the competitions it was confirmed for.

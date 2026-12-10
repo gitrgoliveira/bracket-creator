@@ -708,7 +708,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                 value={publicURL}
                 aria-describedby={[
                   "edit-public-url-hint",
-                  currentAddresses.length > 0 && "edit-public-url-current-address",
+                  ...currentAddresses.map((_, i) => `edit-public-url-current-address-${i}`),
                   paperWarns && "edit-public-url-paper-warning",
                 ].filter(Boolean).join(" ")}
                 onChange={(e) => { movedFocusHandledRef.current = true; setPublicURL(e.target.value); }}
@@ -729,10 +729,10 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                   while deciding did not. */}
               <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
               {currentAddresses.length > 0 && (
-                <div id="edit-public-url-current-address" className="qr-current-address" data-testid="qr-current-address">
-                  {currentAddresses.map((u) => (
+                <div className="qr-current-address" data-testid="qr-current-address">
+                  {currentAddresses.map((u, i) => (
                     <div key={u} className="qr-current-address__line">
-                      <span>This computer is now at <code>{u}</code>.</span>
+                      <span id={`edit-public-url-current-address-${i}`}>This computer is now at <code>{u}</code>.</span>
                       {addressKeyOf(publicURL) === addressKeyOf(u) ? (
                         <span className="field__hint">Filled in. Save changes to use it.</span>
                       ) : (

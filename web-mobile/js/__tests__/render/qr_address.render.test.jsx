@@ -175,6 +175,7 @@ describe('ReprintList', () => {
     it('lists the printouts made with another address', () => {
         render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
         const list = screen.getByTestId('qr-reprint-list');
+        expect(list).toHaveClass('qr-banner', 'qr-banner--reprint');
         expect(list).toHaveTextContent(`Posters and tags for Men up to 2D were printed on 3 Dec with ${OLD}. Reprint them.`);
         expect(list).not.toHaveTextContent('Women up to 2D');
     });
@@ -424,6 +425,42 @@ describe('TagsQrGroup', () => {
         rerender(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn className="qr-group--after-rows" />);
         expect(screen.getByTestId('qr-tags-group')).toHaveClass('qr-group', 'qr-group--after-rows');
         await screen.findByTestId('qr-test-code');
+    });
+
+    it('reserves the swapped height on untick only when the scroll container is near its end', async () => {
+        function Harness() {
+            const [codesOn, setCodesOn] = React.useState(true);
+            return (
+                <div data-testid="scroll-wrap" style={{ overflowY: 'auto' }}>
+                    <TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={codesOn} onCodesOn={setCodesOn} />
+                </div>
+            );
+        }
+        const { container } = render(<Harness />);
+        await screen.findByTestId('qr-test-code');
+
+        const wrap = screen.getByTestId('scroll-wrap');
+        const swap = container.querySelector('.qr-tags-swap');
+        let top = 700;
+        Object.defineProperty(wrap, 'scrollHeight', { configurable: true, value: 1000 });
+        Object.defineProperty(wrap, 'clientHeight', { configurable: true, value: 300 });
+        Object.defineProperty(wrap, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v; } });
+        Object.defineProperty(swap, 'offsetHeight', { configurable: true, value: 200 });
+
+        const box = screen.getByTestId('qr-on-switch');
+        fireEvent.click(box);
+        expect(box).not.toBeChecked();
+        expect(swap.style.minHeight).toBe('200px');
+
+        fireEvent.click(box);
+        expect(box).toBeChecked();
+        expect(swap.style.minHeight).toBe('');
+        await screen.findByTestId('qr-test-code');
+
+        top = 0;
+        fireEvent.click(box);
+        expect(box).not.toBeChecked();
+        expect(swap.style.minHeight).toBe('');
     });
 });
 

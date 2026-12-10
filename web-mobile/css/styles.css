@@ -13519,7 +13519,8 @@ button.bc-side.swap-pick.swap-pick--worse {
 .qr-banner__icon {
   flex-shrink: 0;
   display: inline-flex;
-  margin-top: 2px;
+  align-items: center;
+  height: 1lh;
   color: var(--warn);
 }
 .qr-banner__body {
@@ -13561,15 +13562,23 @@ button.bc-side.swap-pick.swap-pick--worse {
   font-size: 0.92em;
   overflow-wrap: anywhere;
 }
+/* The paper warning and reprint list use the quieter field-note size. */
+.qr-banner--paper,
+.qr-banner--reprint {
+  font-size: var(--fs-sm);
+}
+/* Inside a modal, banners use the field-note size so they stay compact. */
+.modal .qr-banner {
+  font-size: var(--fs-sm);
+}
 /* The paper warning is a quieter one-sentence banner under a field. */
 .qr-banner--paper {
   padding: 8px 12px;
-  font-size: var(--fs-sm);
   margin-top: 8px;
 }
 .qr-reprint__list {
   margin: 0;
-  padding-inline-start: 18px;
+  padding-inline-start: 20px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -13589,6 +13598,11 @@ button.bc-side.swap-pick.swap-pick--worse {
   gap: 12px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+}
+.qr-tags-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .qr-group__title {
   margin: 0;

@@ -284,9 +284,14 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     }));
     const { container, getByTestId } = await mountEditor(makeTournament({ publicURL: OLD }));
     const block = getByTestId('qr-current-address');
-    expect(block.id).toBe('edit-public-url-current-address');
-    expect(document.getElementById(block.id)).toBe(block);
-    expect(urlInput(container).getAttribute('aria-describedby').split(' ')).toContain(block.id);
+    expect(block.getAttribute('id')).toBeNull();
+    expect(document.getElementById('edit-public-url-current-address')).toBeNull();
+    const sentence = document.getElementById('edit-public-url-current-address-0');
+    expect(sentence).not.toBeNull();
+    expect(sentence.tagName).toBe('SPAN');
+    expect(sentence.textContent).toBe(`This computer is now at ${NEW}.`);
+    expect(sentence.textContent).not.toContain('Use this address');
+    expect(urlInput(container).getAttribute('aria-describedby').split(' ')).toContain('edit-public-url-current-address-0');
   });
 
   it('uses qr-field-notes classes without inline styles or the dead qr-banner--field class', async () => {
@@ -314,14 +319,14 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     }));
     const { container, queryByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     expect(queryByTestId('qr-paper-warning')).toBeNull();
-    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address');
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address-0');
 
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this address' })); });
     expect(urlInput(container).value).toBe(NEW);
     const warning = queryByTestId('qr-paper-warning');
     expect(warning).not.toBeNull();
     expect(warning.querySelector('button')).toBeNull();
-    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address edit-public-url-paper-warning');
+    expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address-0 edit-public-url-paper-warning');
   });
 
   it('shows the paper warning with no Edit details button when not moved and Public URL is local', async () => {

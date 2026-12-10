@@ -485,8 +485,8 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
     };
 
     return (
-        <div className={`alert alert--warn qr-banner${className ? ` ${className}` : ''}`} data-testid="qr-reprint-list">
-            <span className="qr-banner__icon"><Icon name="printer" size={18} /></span>
+        <div className={`alert alert--warn qr-banner qr-banner--reprint${className ? ` ${className}` : ''}`} data-testid="qr-reprint-list">
+            <span className="qr-banner__icon"><Icon name="printer" size={16} /></span>
             <div className="qr-banner__body">
                 <p className="qr-banner__title">{REPRINT_TITLE}</p>
                 <ul className="qr-reprint__list">
@@ -647,6 +647,14 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
     );
 }
 
+function scrollParentOf(el) {
+    for (let p = el && el.parentElement; p; p = p.parentElement) {
+        const oy = getComputedStyle(p).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement || document.documentElement;
+}
+
 // TagsQrGroup: "QR codes on tags" (FR9, FR10, FR11, FR14), one flat group
 // wherever tags are printed. The tick box stays above what it swaps, so it
 // does not move under the finger. With the box ticked: the address line and the
@@ -656,8 +664,24 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
 // the hint to set it.
 export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onEditDetails, title = TAGS_GROUP_TITLE, className = '' }) {
     const hintId = useStableId('qr-set-url-hint');
+    const [reserve, setReserve] = useState(0);
+    const swapRef = useRef(null);
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
+    // Hold the swapped region's height on untick when the scroll container is
+    // near its end, so scroll clamping does not drop the tick box under the tap.
+    const handleChange = (e) => {
+        const checked = e.target.checked;
+        if (!checked && on && swapRef.current) {
+            const h = swapRef.current.offsetHeight;
+            const sp = scrollParentOf(swapRef.current);
+            const slack = sp ? sp.scrollHeight - sp.clientHeight - sp.scrollTop : 0;
+            setReserve(h > 0 && slack < h ? h : 0);
+        } else {
+            setReserve(0);
+        }
+        if (onCodesOn) onCodesOn(checked);
+    };
     return (
         <div className={`qr-group${className ? ` ${className}` : ''}`} data-testid="qr-tags-group">
             <h2 className="qr-group__title">{title}</h2>
@@ -666,7 +690,7 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
                     type="checkbox" data-testid="qr-on-switch"
                     checked={on} disabled={!has}
                     aria-describedby={!has ? hintId : undefined}
-                    onChange={(e) => onCodesOn && onCodesOn(e.target.checked)}
+                    onChange={handleChange}
                 />
                 {CODES_ON_LABEL}
             </label>
@@ -676,14 +700,16 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
                     <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
                 </div>
             )}
-            {on ? (
-                <>
-                    <QrAddressLine noun="tags" address={publicURL} />
-                    <PhoneTest qr={qr} address={publicURL} level={3} />
-                </>
-            ) : (
-                <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
-            )}
+            <div ref={swapRef} className="qr-tags-swap" style={reserve ? { minHeight: `${reserve}px` } : undefined}>
+                {on ? (
+                    <>
+                        <QrAddressLine noun="tags" address={publicURL} />
+                        <PhoneTest qr={qr} address={publicURL} level={3} />
+                    </>
+                ) : (
+                    <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
+                )}
+            </div>
             {has && !on && revealNote && <p className="field__hint qr-switch-note" data-testid="qr-off-reveal-note">{revealNote}</p>}
         </div>
     );

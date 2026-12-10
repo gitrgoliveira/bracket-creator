@@ -27,10 +27,7 @@ func RegisterCheckCodeHandlers(r *gin.RouterGroup, a *addressStatus, codes *chec
 			return
 		}
 		address := strings.TrimSpace(body.Address)
-		if address == "" ||
-			validateMaxLen("address", address, MaxLenPublicURL) != nil ||
-			validateHTTPURL("address", address) != nil ||
-			validateURLHasHost("address", address) != nil {
+		if !validAddressField(address) {
 			respondAddressError(c, http.StatusBadRequest, checkCodeCodeBadRequest, "The phone test's address must be a web address starting with http:// or https://. Reload the page and try again.")
 			return
 		}
@@ -53,6 +50,15 @@ func RegisterCheckCodeHandlers(r *gin.RouterGroup, a *addressStatus, codes *chec
 			"expiresInMs": checkCodeTTL.Milliseconds(),
 		})
 	})
+}
+
+// validAddressField reports whether address is a non-empty web address
+// within the Public URL length limit, with a host.
+func validAddressField(address string) bool {
+	return address != "" &&
+		validateMaxLen("address", address, MaxLenPublicURL) == nil &&
+		validateHTTPURL("address", address) == nil &&
+		validateURLHasHost("address", address) == nil
 }
 
 // addressPassSaver stores a phone test that passed. *state.Store satisfies it.

@@ -116,10 +116,7 @@ func RegisterAddressStatusHandlers(r *gin.RouterGroup, a *addressStatus) {
 			return
 		}
 		address := strings.TrimSpace(body.Address)
-		if address == "" ||
-			validateMaxLen("address", address, MaxLenPublicURL) != nil ||
-			validateHTTPURL("address", address) != nil ||
-			validateURLHasHost("address", address) != nil {
+		if !validAddressField(address) {
 			respondAddressError(c, http.StatusBadRequest, printRecordCodeBadRequest, "The posters' address must be a web address starting with http:// or https://. Reload the page and try again.")
 			return
 		}

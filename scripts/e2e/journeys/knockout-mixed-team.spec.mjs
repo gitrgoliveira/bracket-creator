@@ -20,7 +20,7 @@ import { journeyShots } from '../fixtures/shots.mjs';
 import { enterTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { inlineEditor, openShiaijo, sides, upNextCard, completedRows, completedRowFor } from '../fixtures/shiaijo.mjs';
+import { inlineEditor, openShiaijo, sides, upNextCard, completedRows, completedRowFor, resultPoints } from '../fixtures/shiaijo.mjs';
 import { EDITOR, clearMarks, nextMatchWrite, nextTapWrite, running, settled, unsentCount, writeLanded } from '../fixtures/scoring.mjs';
 import { openTvBoard, openViewer, tvBoard } from '../fixtures/public.mjs';
 import { doubleTap, hastyConfirm, interrupt, retapWhileSaving, tapNeighbour } from '../fixtures/clumsy.mjs';
@@ -451,8 +451,8 @@ test.describe('knockout-mixed-team', () => {
       await expect(kikenRow).toBeVisible();
       // A team encounter's Completed row reads its IV/PW summary: Shiro withdrew,
       // so every bout (3 bouts, 2 points each) is credited to Aka and none to Shiro.
-      await expect(kikenRow.locator('.shiaijo-qrow__result')).toHaveText(/IV 0–3\s+PW 0–6/);
-      const kikenResult = (await kikenRow.locator('.shiaijo-qrow__result').innerText()).trim();
+      await expect.poll(() => resultPoints(kikenRow)).toEqual({ shiro: 'IV 0 PW 0', aka: 'IV 3 PW 6' });
+      const kikenResult = await resultPoints(kikenRow);
       await expect(ed.locator('.remaining-matches')).toHaveCount(0);
       await shot(page, 'f3-kiken-recorded');
       record({ step: 'pool kiken chain', action: `Kiken – Voluntary, Shiro (${pair.shiro}) withdraws`, variant: 'correct', kikenResult,

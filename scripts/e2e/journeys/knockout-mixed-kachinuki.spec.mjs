@@ -39,7 +39,7 @@ import { auditLog } from '../fixtures/audit.mjs';
 import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { completedRowFor, openShiaijo, sides, upNextCard } from '../fixtures/shiaijo.mjs';
+import { completedRowFor, openShiaijo, resultPoints, sides, upNextCard } from '../fixtures/shiaijo.mjs';
 import { PUBLIC_DEVICE, EXPECT_TIMEOUT_MS } from '../fixtures/devices.mjs';
 import { openViewer, recentResult } from '../fixtures/public.mjs';
 import { scoreRows } from '../fixtures/scores.mjs';
@@ -755,20 +755,20 @@ test.describe('J5 kachinuki from the court console', () => {
       // strike paced past its side's bounce window; an unpaced pair left it at M
       // (the second strike swallowed) and this line read 7-3. Does the court's
       // own Completed record say so?
-      const want = /IV 4–2\s+PW 8–3/;
-      const result = row.locator('.shiaijo-qrow__result');
-      const settledWithoutRefresh = await expect(result).toHaveText(want, { timeout: 6000 }).then(() => true, () => false);
-      const shownAtFirst = (await result.innerText()).replace(/\s+/g, ' ');
+      // Each side's IV and PW sit in that side's own cell (the by-side row).
+      const want = { shiro: 'IV 4 PW 8', aka: 'IV 2 PW 3' };
+      const settledWithoutRefresh = await expect.poll(() => resultPoints(row), { timeout: 6000 }).toEqual(want).then(() => true, () => false);
+      const shownAtFirst = await resultPoints(row);
       const staleShot = await shot(page, 'm1-completed');
       await page.getByRole('button', { name: 'Refresh' }).tap();
-      await expect(completedRowFor(page, m1).locator('.shiaijo-qrow__result')).toHaveText(want);
-      record({ step: 'M1 end', action: 'Completed row after End match', variant: 'result', expected: 'IV 4–2 PW 8–3',
+      await expect.poll(() => resultPoints(completedRowFor(page, m1))).toEqual(want);
+      record({ step: 'M1 end', action: 'Completed row after End match', variant: 'result', expected: want,
         shownFor6s: shownAtFirst, settledWithoutRefresh,
-        afterRefresh: (await completedRowFor(page, m1).locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' '),
+        afterRefresh: await resultPoints(completedRowFor(page, m1)),
         screenshot: staleShot });
       // Whatever the row showed before the refresh (recorded above), the totals
       // the bouts add up to must be what the Completed record settles on.
-      await expect(completedRowFor(page, m1).locator('.shiaijo-qrow__result')).toHaveText(want, { timeout: 8000 });
+      await expect.poll(() => resultPoints(completedRowFor(page, m1)), { timeout: 8000 }).toEqual(want);
       // The bracket advanced: the final on A now names M1's winner (Shiro).
       await expect(page.locator('.shiaijo-pending, .shiaijo-upnext').first()).toContainText(m1.shiro);
     });
@@ -900,12 +900,13 @@ test.describe('J5 kachinuki from the court console', () => {
       const row = completedRowFor(page, m1);
       await expect(row).toBeVisible();
       await expect(row.locator('.shiaijo-qrow__result')).toContainText('IV');
-      const immediately = (await row.locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' ');
+      const immediately = await resultPoints(row);
       const immediateShot = await shot(page, 'm1-ended-again');
       // Bout 8 is now a men (1 point) instead of the walkover (2 maru).
-      await expect(row.locator('.shiaijo-qrow__result')).toHaveText(/IV 4–2\s+PW 7–3/, { timeout: 8000 });
-      record({ step: 'M1 reopen', action: 'ended again: Completed row', variant: 'result', expected: 'IV 4–2 PW 7–3',
-        immediately, settledWithin8s: true, after: (await row.locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' '),
+      const wantAgain = { shiro: 'IV 4 PW 7', aka: 'IV 2 PW 3' };
+      await expect.poll(() => resultPoints(row), { timeout: 8000 }).toEqual(wantAgain);
+      record({ step: 'M1 reopen', action: 'ended again: Completed row', variant: 'result', expected: wantAgain,
+        immediately, settledWithin8s: true, after: await resultPoints(row),
         screenshot: immediateShot });
       // Still Kawasemi's (Shiro's) win: the final keeps its side.
       await expect(page.locator('.shiaijo-pending, .shiaijo-upnext').first()).toContainText(m1.shiro);

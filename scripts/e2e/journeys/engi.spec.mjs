@@ -25,7 +25,7 @@ import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { toastText } from '../fixtures/roster.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { openShiaijo, completedRows, sides, upNextCard } from '../fixtures/shiaijo.mjs';
+import { openShiaijo, completedRows, resultPoints, sides, upNextCard } from '../fixtures/shiaijo.mjs';
 import { INLINE_EDITOR } from '../fixtures/scoring.mjs';
 import { openViewer } from '../fixtures/public.mjs';
 import { holdScoreWrites } from '../fixtures/held-write.mjs';
@@ -101,9 +101,9 @@ test.describe('engi', () => {
     const rowText = await readRow();
     expect(rowText, 'Aka, who held the two flags, is marked the winner').toContain(`Aka: Winner: ${pair.aka}`);
     expect(rowText.match(WINNER_MARK), 'and only Aka').toHaveLength(1);
-    const result = (await row.locator('.shiaijo-qrow__result').innerText()).trim();
+    const result = await resultPoints(row);
     record({ journey: 'engi', action: 'console result row', result });
-    expect(result, 'the result reads in flags, Shiro 1 and Aka 2').toBe('Flags1–2');
+    expect(result, 'the result reads in flags, Shiro 1 and Aka 2, each in its own cell').toEqual({ shiro: 'Flags 1', aka: 'Flags 2' });
     await shot(page, 'console-after-save');
 
     const spectator = await browser.newContext({ ...PUBLIC_DEVICE, baseURL });
@@ -386,12 +386,15 @@ test.describe('engi', () => {
       await shot(page, `${flow}-flags-entered`);
       const landed = await saveEngiResult(page);
       record({ journey: 'engi', flow, action: 'Save result', pair, landed: landed.detail });
-      await expect(completedRows(page)).toHaveCount(1);
-      const rowText = (await completedRows(page).first().innerText()).replace(/\s+/g, ' ');
+      // Completed lists the whole shiaijo, so B's earlier engi bouts are there
+      // too: this bout is the one row naming both solo competitors.
+      const done = completedRows(page).filter({ hasText: pair.shiro }).filter({ hasText: pair.aka });
+      await expect(done).toHaveCount(1);
+      const rowText = (await done.first().innerText()).replace(/\s+/g, ' ');
       expect(rowText, 'Aka, who held the two flags, is marked the winner').toContain(`Aka: Winner: ${pair.aka}`);
       expect(rowText.match(WINNER_MARK), 'and only Aka').toHaveLength(1);
-      const result = (await completedRows(page).first().locator('.shiaijo-qrow__result').innerText()).trim();
-      expect(result, 'the result reads in flags, Shiro 1 and Aka 2').toBe('Flags1–2');
+      const result = await resultPoints(done.first());
+      expect(result, 'the result reads in flags, Shiro 1 and Aka 2, each in its own cell').toEqual({ shiro: 'Flags 1', aka: 'Flags 2' });
       await shot(page, `${flow}-console-after-save`);
     });
 

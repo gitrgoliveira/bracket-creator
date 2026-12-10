@@ -5,6 +5,7 @@
 import { expect } from '@playwright/test';
 import { INLINE_EDITOR } from '../../screenshots/lib/editor.mjs';
 import { awaitControl, takeControl } from './court-control.mjs';
+import { sidePoints } from './text.mjs';
 
 // Open the court console of `court` and wait until its claim is answered (one
 // tab runs each shiaijo, fixtures/court-control.mjs). The operator opening a
@@ -88,9 +89,14 @@ export function completedRowFor(page, { shiro, aka }) {
   return completedRows(page).filter({ hasText: shiro }).filter({ hasText: aka }).last();
 }
 
-// The newest completed match with its score string, e.g. "M vs –".
+// A Completed row's result, each side's marks read from that side's own cell
+// (the by-side row): { shiro: "M", aka: "–" }, { shiro: "IV 2 PW 4", ... }.
+export const resultPoints = (row) => sidePoints(row.locator('.shiaijo-qrow__result'));
+
+// The newest completed match with each side's marks, e.g. points
+// { shiro: "M", aka: "–" }.
 export async function lastCompleted(page) {
   const row = completedRows(page).last();
   await expect(row).toBeVisible();
-  return { ...(await sides(row)), result: (await row.locator('.shiaijo-qrow__result').innerText()).trim() };
+  return { ...(await sides(row)), points: await resultPoints(row) };
 }

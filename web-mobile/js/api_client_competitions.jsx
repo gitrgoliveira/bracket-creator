@@ -488,7 +488,11 @@ export const competitionsApi = {
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to load the calendar");
+            // The server answered: the page tells that from a read that never
+            // reached it (admin_calendar.jsx opens the stored calendar only then).
+            const e = readFailure(res.status, err.error || "Failed to load the calendar");
+            e.status = res.status;
+            throw e;
         }
         return res.json();
     },

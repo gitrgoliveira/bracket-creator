@@ -355,6 +355,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     useEffect(() => {
         if (!court || !window.API || typeof window.API.fetchCourtMatches !== "function") return;
         let cancelled = false;
+        // Aborted as the console leaves this court: a stored feed still being
+        // opened then opens none (operatorSnapshot.openCourt).
+        const leaving = new AbortController();
         const timerPool = createTimerPool();
         // One refetch per burst of events, not one per event: a running match
         // broadcasts every saved point, and each used to schedule its own
@@ -394,7 +397,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         // event past it or reopens.
         const openStoredCourt = async () => {
             if (courtCompsRef.current !== null) return;
-            const stored = await operatorSnapshot.openCourt(court, currentReadAudienceKey());
+            const stored = await operatorSnapshot.openCourt(court, currentReadAudienceKey(), leaving.signal);
             if (cancelled || !stored || !mountedRef.current) return;
             setCourtComps((prev) => (prev === null ? stored.comps : prev));
             feedGate.seed(operatorSnapshot.seedFor(stored));
@@ -505,6 +508,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         document.addEventListener("visibilitychange", onVisible);
         return () => {
             cancelled = true;
+            leaving.abort();
+            operatorSnapshot.closeCourt(court);
             timerPool.clearAll();
             feedGate.dispose();
             if (feedGateRef.current && feedGateRef.current.gate === feedGate) feedGateRef.current = null;

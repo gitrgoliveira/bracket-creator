@@ -695,13 +695,20 @@ export function AdminCalendarPage({
       operatorSnapshot.keepCalendar(data, { audience });
     } catch (err) {
       if (err.name === 'AbortError') return;
-      // A first read that fails opens the calendar this tablet stored, when it
-      // holds one; a read that fails with a calendar already shown keeps it.
-      const stored = calendarRef.current ? null : await operatorSnapshot.openCalendar(currentReadAudienceKey());
-      if (abortControllerRef.current !== controller) return;
+      // A first read the server never answered (an error with no `status`)
+      // opens the calendar this tablet stored, when it holds one; an answer (a
+      // refused password, a server fault) is shown as it is, and a read that
+      // fails with a calendar already shown keeps it.
+      const unanswered = !err.status;
+      const stored = unanswered && !calendarRef.current
+        ? await operatorSnapshot.openCalendar(currentReadAudienceKey(), controller.signal)
+        : null;
+      if (controller.signal.aborted) return;
       if (stored) {
         setCalendar(stored.data);
         setStoredAt(stored.takenAt);
+      } else if (unanswered && storedAtRef.current !== null) {
+        setError('Still cannot reach the server.');
       } else {
         setError(err.message || 'Could not load the calendar.');
       }
@@ -1163,6 +1170,7 @@ export function AdminCalendarPage({
             ) : (
               <div className="cal-key-line" role="status" data-testid="cal-stored-line">
                 This is the calendar this tablet saved at {asOfClock(storedAt)}. It cannot be changed until the connection is back.{' '}
+                {error ? <span data-testid="cal-stored-error">{error}{' '}</span> : null}
                 <button type="button" className="btn btn--sm" onClick={fetchCal}>Try again</button>
               </div>
             )}

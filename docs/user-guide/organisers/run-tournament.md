@@ -72,7 +72,7 @@ A password change waits for tournament settings saves still held on this device.
 
 ### When the venue link drops
 
-The console keeps a copy of the tournament on the tablet. Each time it reads the tournament from the server, it saves what it read with the time: the competitions, each competition's details, each shiai-jo's matches and the competition calendar. The copy lives in that browser's own storage, so only a tablet that has opened the console has one. It is removed when you sign out.
+The console keeps a copy of the tournament on the tablet. Each time it reads the tournament from the server, it saves what it read with the time: the competitions, each competition's details and each shiai-jo's matches. It saves the competition calendar too, each time you open it. The copy lives in that browser's own storage, so only a tablet that has opened the console has one. It is removed when you sign out.
 
 If the console loads but the server does not answer the reads that follow, it opens every screen from the copy instead of an empty page, and it never shows the copy as current:
 

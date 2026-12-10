@@ -60,11 +60,12 @@ async function mountFromStore({ listSeq, listRun, feedSeq, feedRun, head }) {
     .flatMap((c) => (c.poolMatches || []).map((m) => ({ ...m, compId: c.id, compName: c.name })));
   window.filterMatchesByCourt = (matches) => matches;
   const errors = vi.spyOn(console, 'error');
-  await act(async () => { renderPage(makeMinimalTournament(), 'A'); });
+  let view;
+  await act(async () => { view = renderPage(makeMinimalTournament(), 'A'); });
   await act(async () => { await Promise.resolve(); });
   await act(async () => { await Promise.resolve(); });
   return {
-    fetchCourtMatches, handlers,
+    fetchCourtMatches, handlers, view,
     restore: () => {
       window.API.fetchCourtMatches = prev.fetch;
       window.API.subscribeToEvents = prev.sub;
@@ -92,6 +93,41 @@ describe('the court console from the stored copy (bc-slim FR16, FR17)', () => {
       expect(seeds).toEqual([{ lastEventId: 55, run: 'R1' }]);
     } finally {
       m.restore();
+    }
+  });
+
+  it('leaves no feed marked as shown from the store once the console is left', async () => {
+    const m = await mountFromStore({ listSeq: 30, listRun: 'R1', feedSeq: 30, feedRun: 'R1', head: { seq: 40, run: 'R1' } });
+    try {
+      expect(operatorSnapshot.showsStoredCourt('A')).toBe(true);
+      m.view.unmount();
+      expect(operatorSnapshot.showsStoredCourt('A')).toBe(false);
+      expect(operatorSnapshot.showsStoredCopy()).toBe(false);
+    } finally { m.restore(); }
+  });
+
+  it('opens no stored feed for a console left while its failed read was opening it', async () => {
+    const audience = currentReadAudienceKey();
+    await operatorSnapshot.keepList({ name: 'Cup', competitions: [{ id: 'c1' }] }, { seq: 30, run: 'R1', audience });
+    await operatorSnapshot.keepCourt('A', feed, { seq: 30, run: 'R1', audience });
+    const prev = window.API.fetchCourtMatches;
+    let fail;
+    window.API.fetchCourtMatches = vi.fn(() => new Promise((_resolve, reject) => { fail = reject; }));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      let view;
+      await act(async () => { view = renderPage(makeMinimalTournament(), 'A'); });
+      expect(typeof fail).toBe('function');
+      await act(async () => {
+        fail(new Error('offline'));
+        view.unmount();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(operatorSnapshot.showsStoredCourt('A')).toBe(false);
+      expect(operatorSnapshot.showsStoredCopy()).toBe(false);
+    } finally {
+      window.API.fetchCourtMatches = prev;
+      errors.mockRestore();
     }
   });
 

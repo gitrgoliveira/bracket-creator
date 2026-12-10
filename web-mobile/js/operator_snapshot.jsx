@@ -8,7 +8,8 @@
 // court's feed (the court console's read) as it was read, each with the event
 // seq its read held and the run that seq belongs to (X-Event-Seq, X-Event-Run,
 // read_seq.jsx) and the time it was taken. The competition calendar's last
-// answer is kept too, with its time only: the server answers it with no seq,
+// answer is kept too, with its time and the run of the list it sits beside
+// (dropped when the list is read in another run): the server answers it with no seq,
 // so it is shown as stored until a read of it lands (openCalendar). The whole copy is one record in the
 // tablet's IndexedDB, written after each read the page applies (a full load, a
 // gate's answer to an event batch, a detail or court feed read). Pushes patch what the page shows
@@ -141,7 +142,7 @@ function validCopy(rec) {
             if (isObject(f) && Array.isArray(f.comps) && isTime(f.takenAt) && isSeq(f.seq) && typeof f.run === 'string') courts[court] = f;
         }
     }
-    const calendar = isObject(rec.calendar) && isObject(rec.calendar.data) && isTime(rec.calendar.takenAt) ? rec.calendar : null;
+    const calendar = isObject(rec.calendar) && isObject(rec.calendar.data) && isTime(rec.calendar.takenAt) && typeof rec.calendar.run === 'string' ? rec.calendar : null;
     return { ...rec, details, courts, calendar };
 }
 
@@ -155,6 +156,10 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
     // What the page shows from the store, by part ('list', or 'detail:<id>'),
     // as the part's { seq, takenAt }: removed as a read of it lands.
     const shownStored = new Map();
+    // A calendar read that landed with no list read as its audience to store it
+    // beside ({ data, audience, takenAt }): stored at the next list read when
+    // that is read as its audience, and dropped at any other.
+    let pendingCalendar = null;
     let confirmed = false;    // a stream resumed in the copy's run since it was shown
     let lastEventAt = now();  // idle clock: the last event, or the page's start
     let currentAt = 0;        // the last time what is shown was known current
@@ -196,6 +201,15 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         for (const [id, d] of Object.entries(copy.details)) {
             if (d.seq < listSeq || d.run !== listRun) stale.add(id);
         }
+    };
+
+    // landed: a read of the part `key` landed: the page shows it live, whether
+    // or not the copy can store it. Answers the time.
+    const landed = (key) => {
+        const at = now();
+        currentAt = at;
+        if (shownStored.delete(key)) tell();
+        return at;
     };
 
     const api = {
@@ -259,7 +273,13 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
             const sameAudience = !!copy && copy.audience === audience;
             const details = sameAudience ? copy.details : {};
             const courts = sameAudience ? copy.courts : {};
-            const calendar = sameAudience ? copy.calendar : null;
+            // The calendar goes with the run it was read in: another run is
+            // another server, which may hold another tournament.
+            let calendar = sameAudience && copy.calendar && copy.calendar.run === (run || '') ? copy.calendar : null;
+            if (pendingCalendar && pendingCalendar.audience === audience) {
+                calendar = { data: pendingCalendar.data, takenAt: pendingCalendar.takenAt, run: run || '' };
+            }
+            pendingCalendar = null;
             if (!sameAudience) stale.clear();
             // The first list read of the page life: what the store held was
             // read before this page's stream began.
@@ -278,12 +298,10 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // the list (never before one: a detail alone shows no page), and no
         // longer stale.
         keepDetail(compId, data, { seq = 0, run = '', audience } = {}) {
+            const at = landed(`detail:${compId}`);
             if (!copy || !compId || !isObject(data) || copy.audience !== audience) return undefined;
-            const at = now();
             copy = { ...copy, details: { ...copy.details, [compId]: { data: copyOf(data), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at } } };
             stale.delete(compId);
-            currentAt = at;
-            if (shownStored.delete(`detail:${compId}`)) tell();
             return persist();
         },
 
@@ -292,10 +310,12 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // Shown until a read of it lands. The feed is kept current as the page
         // keeps it: an event the stream brings past its seq reads it again
         // (the console's feed gate), so a feed older than the list's place, or
-        // read in another run, stays shown as stored until read.
-        async openCourt(court, audience) {
+        // read in another run, stays shown as stored until read. closeCourt
+        // ends it when the console is left; a console that aborts `signal`
+        // meanwhile opens none.
+        async openCourt(court, audience, signal) {
             await api.load();
-            if (!showsTo(audience) || !court) return null;
+            if ((signal && signal.aborted) || !showsTo(audience) || !court) return null;
             const f = copy.courts[court];
             if (!f) return null;
             shownStored.set(`court:${court}`, { seq: f.run === copy.run ? f.seq : -1, takenAt: f.takenAt });
@@ -307,35 +327,38 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // `audience` at `seq` in `run` (as keepDetail). Stored beside the
         // list, never before one.
         keepCourt(court, comps, { seq = 0, run = '', audience } = {}) {
+            const at = landed(`court:${court}`);
             if (!copy || !court || !Array.isArray(comps) || copy.audience !== audience) return undefined;
-            const at = now();
             copy = { ...copy, courts: { ...copy.courts, [court]: { comps: copyOf(comps), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at } } };
-            currentAt = at;
-            if (shownStored.delete(`court:${court}`)) tell();
             return persist();
         },
 
         // openCalendar: the stored calendar, to show because its read failed:
         // { data, takenAt }, or null. It carries no seq, so it stays shown as
         // stored (its time on the pill) until a read of it lands, whatever the
-        // stream does. closeCalendar ends it when the page is left.
-        async openCalendar(audience) {
+        // stream does. closeCalendar ends it when the page is left; a page
+        // that aborts `signal` meanwhile (left, or reading again) opens none.
+        async openCalendar(audience, signal) {
             await api.load();
-            if (!showsTo(audience) || !copy.calendar) return null;
+            if ((signal && signal.aborted) || !showsTo(audience) || !copy.calendar) return null;
             shownStored.set('calendar', { seq: -1, takenAt: copy.calendar.takenAt });
             tell();
             return { data: copyOf(copy.calendar.data), takenAt: copy.calendar.takenAt };
         },
 
         // keepCalendar: the page applied a read of the calendar, read as
-        // `audience`. Stored beside the list (never before one), and no longer
-        // shown as stored.
+        // `audience`, and no longer shows it as stored. Stored beside the list,
+        // in the list's run; a read that lands before this page life's first
+        // list read as `audience` (a page opened straight on the calendar),
+        // whose run it cannot know yet, waits for the next list read.
         keepCalendar(data, { audience } = {}) {
-            if (!copy || !isObject(data) || copy.audience !== audience) return undefined;
-            const at = now();
-            copy = { ...copy, calendar: { data: copyOf(data), takenAt: at } };
-            currentAt = at;
-            if (shownStored.delete('calendar')) tell();
+            const at = landed('calendar');
+            if (!isObject(data) || !audience) return undefined;
+            if (!copy || fromStore || copy.audience !== audience) {
+                pendingCalendar = { data: copyOf(data), audience, takenAt: at };
+                return undefined;
+            }
+            copy = { ...copy, calendar: { data: copyOf(data), takenAt: at, run: copy.run } };
             return persist();
         },
 
@@ -343,6 +366,12 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // showed no longer counts as shown.
         closeCalendar() {
             if (shownStored.delete('calendar')) tell();
+        },
+
+        // closeCourt: the court console of `court` was left: a stored feed it
+        // showed no longer counts as shown.
+        closeCourt(court) {
+            if (shownStored.delete(`court:${court}`)) tell();
         },
 
         // showsStoredCourt: the page shows `court`'s feed from the store, and
@@ -466,6 +495,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         clear() {
             copy = null;
             fromStore = false;
+            pendingCalendar = null;
             stale.clear();
             shownStored.clear();
             confirmed = false;

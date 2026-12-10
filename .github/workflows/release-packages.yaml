@@ -13,7 +13,10 @@ name: Release packages
 #     the installer wraps the exe from the zip goreleaser published (checked
 #     against goreleaser's checksums.txt), and both packages are uploaded to
 #     that release with packages-checksums.txt beside goreleaser's
-#     checksums.txt, which cannot list files uploaded after it;
+#     checksums.txt, which cannot list files uploaded after it; then, for a
+#     stable tag, the Homebrew cask (packaging/homebrew/bracket-creator.rb)
+#     is filled with the DMG's version and SHA-256 and written to
+#     gitrgoliveira/homebrew-tap;
 #   - on a pull request that touches the packaging, and by hand (Actions,
 #     Release packages, Run workflow): a dry run of the same jobs from a
 #     goreleaser snapshot, which publishes nothing and keeps the packages as
@@ -29,6 +32,10 @@ on:
         type: string
         required: false
         default: ""
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        description: A token with contents:write on gitrgoliveira/homebrew-tap, for the cask bump.
+        required: false
   workflow_dispatch:
   pull_request:
     paths:
@@ -376,7 +383,7 @@ jobs:
           for arch in arm64 x86_64; do
             lipo "$bin" -verify_arch "$arch"
             lipo "$bin" -thin "$arch" -output "$RUNNER_TEMP/bracket-creator-$arch"
-            if ! go version -m "$RUNNER_TEMP/bracket-creator-$arch" | grep -q 'CGO_ENABLED=1'; then
+            if ! grep -q 'CGO_ENABLED=1' <<<"$(go version -m "$RUNNER_TEMP/bracket-creator-$arch")"; then
               echo "::error::the DMG's $arch program was built without cgo, so it has no menu-bar icon"
               exit 1
             fi
@@ -445,3 +452,85 @@ jobs:
           cat packages-checksums.txt
           gh release upload "$TAG" "${files[@]}" packages-checksums.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
+
+  # On a stable release only: the Homebrew cask, which installs the DMG's app,
+  # filled from packaging/homebrew/bracket-creator.rb with the version and the
+  # SHA-256 of the DMG just uploaded, and written to Casks/bracket-creator.rb
+  # in gitrgoliveira/homebrew-tap. The formula (Formula/bracket-creator.rb) is
+  # the release workflow's homebrew job; this job never touches it.
+  homebrew-cask:
+    name: Bump Homebrew cask
+    if: inputs.tag
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Fetch the DMG
+        uses: actions/download-artifact@v8
+        with:
+          name: macos-dmg
+          path: dmg
+      - name: Push the cask to gitrgoliveira/homebrew-tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-*)
+              echo "Prerelease tag ${TAG}; skipping the Homebrew cask."
+              exit 0
+              ;;
+          esac
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or write Casks/bracket-creator.rb manually from packaging/homebrew/bracket-creator.rb (version + sha256)."
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag ${TAG} is not vMAJOR.MINOR.PATCH; the cask's url cannot be built from it. Write Casks/bracket-creator.rb manually."
+            exit 1
+          fi
+          dmg="dmg/bracket-creator_${TAG}_darwin_universal.dmg"
+          if [ ! -f "$dmg" ]; then
+            echo "::error::The macos-dmg artifact holds no ${dmg#dmg/}, the file the cask's url names: $(ls dmg)"
+            exit 1
+          fi
+          SHA="$(sha256sum "$dmg" | cut -d' ' -f1)"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
+          CASK=Casks/bracket-creator.rb
+          mkdir -p tap/Casks
+          # Fill both placeholders on their exact lines, then verify each
+          # landed and none is left, so a template drift aborts the job
+          # instead of shipping a half-filled cask.
+          sed -E \
+            -e "s|^  version \"@VERSION@\"$|  version \"${VERSION}\"|" \
+            -e "s|^  sha256 \"@SHA256@\"$|  sha256 \"${SHA}\"|" \
+            packaging/homebrew/bracket-creator.rb > "tap/$CASK"
+          if ! grep -Fxq "  version \"${VERSION}\"" "tap/$CASK" \
+            || ! grep -Fxq "  sha256 \"${SHA}\"" "tap/$CASK" \
+            || grep -Eq '^[^#]*@[A-Z0-9]+@' "tap/$CASK"; then
+            echo "::error::The cask template's version or sha256 line did not match the expected format; aborting. Write ${CASK} manually."
+            exit 1
+          fi
+          cd tap
+          git add "$CASK"
+          if git diff --cached --quiet; then
+            echo "Cask already at ${TAG}; nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump bracket-creator cask to ${TAG}"
+          # The formula bump pushes to the same branch at about the same time,
+          # so a refused push rebases onto it and tries again.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push refused (attempt ${attempt}); rebasing onto the tap's main."
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push ${CASK} to gitrgoliveira/homebrew-tap after 3 attempts."
+          exit 1

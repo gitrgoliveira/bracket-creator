@@ -23,11 +23,15 @@ before:
     - ./scripts/manpages.sh
 
 builds:
+  # No darwin: the macOS release is the DMG's app, which needs cgo for its
+  # menu-bar icon and is built on a Mac (packaging/macos/build-dmg.sh, the
+  # macos-app job of release-packages.yaml), and Homebrew's cask installs that
+  # app while its formula builds from source. A darwin build here would only
+  # make a plain macOS archive, which the release does not carry.
   - env:
       - CGO_ENABLED=0
     goos:
       - linux
-      - darwin
       - windows
     goarch:
       - "386"
@@ -42,8 +46,6 @@ builds:
     ldflags:
       - -s -w
     ignore:
-      - goos: darwin
-        goarch: "386"
       - goos: linux
         goarch: arm
         goarm: 7
@@ -57,9 +59,6 @@ builds:
       - goarm: mips64
       - gomips: hardfloat
       - goamd64: v4
-universal_binaries:
-  - replace: true
-
 nfpms:
   - package_name: bracket-creator
     formats:

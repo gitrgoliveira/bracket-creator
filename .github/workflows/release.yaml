@@ -107,10 +107,11 @@ jobs:
   # The packages goreleaser does not make: the Windows installer, wrapping the
   # program in the zip goreleaser just published, and the macOS app's DMG.
   # Each is checked on its own system, then both are uploaded to this release
-  # with packages-checksums.txt beside goreleaser's checksums.txt. A separate
-  # workflow so pull requests that touch the packaging run the same jobs as a
-  # dry run. It needs contents: write for the upload; a called workflow can
-  # have no more than its caller grants.
+  # with packages-checksums.txt beside goreleaser's checksums.txt, and the
+  # Homebrew cask is pointed at the DMG (HOMEBREW_TAP_TOKEN, as the formula
+  # bump below). A separate workflow so pull requests that touch the
+  # packaging run the same jobs as a dry run. It needs contents: write for the
+  # upload; a called workflow can have no more than its caller grants.
   packages:
     name: Release packages
     needs: goreleaser
@@ -119,6 +120,8 @@ jobs:
     uses: ./.github/workflows/release-packages.yaml
     with:
       tag: ${{ github.ref_name }}
+    secrets:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
   homebrew:
     name: Bump Homebrew formula

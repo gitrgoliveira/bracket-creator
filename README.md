@@ -67,7 +67,9 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source, so it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 
-The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). On macOS, a Homebrew install has no menu-bar icon: `bracket-creator` alone opens the folder page, and Ctrl+C stops it, as does **Stop Bracket Creator** at the bottom of the folder page. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
+On macOS, `brew install --cask bracket-creator` installs the disk image's app instead, with its menu-bar icon; macOS asks to allow it once with **Open Anyway**, as for the disk image. Quit it from its menu-bar icon before `brew upgrade --cask bracket-creator`.
+
+The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). On macOS, the formula's build has no menu-bar icon: `bracket-creator` alone opens the folder page, and Ctrl+C stops it, as does **Stop Bracket Creator** at the bottom of the folder page. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
 
 </details>
 

@@ -74,7 +74,7 @@ Each release attaches `bracket-creator_<version>_darwin_universal.dmg` to the [r
 
 The app carries a signature made by the build, not by an Apple developer account, and is not notarised. macOS therefore asks you to allow it once in System Settings; [Download](download.md#macos-the-disk-image) shows how. After each upgrade it asks again for access to the Documents folder and for incoming connections.
 
-The disk image is the only macOS route with a menu-bar icon. A Homebrew install and the plain macOS archive are built without it. Stop one with Ctrl+C in the terminal it was started from, or select **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac.
+Homebrew's cask installs the same app, with the same menu-bar icon and the same first-open question. Homebrew's formula builds the program without the icon. Stop that copy with Ctrl+C in the terminal it was started from, or select **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac.
 
 ## Homebrew
 
@@ -84,9 +84,13 @@ brew trust gitrgoliveira/tap
 brew install bracket-creator
 ```
 
-`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
+`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`.
 
-The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). Typed with no command, `bracket-creator` opens the folder page in the browser. On macOS, a Homebrew install has no menu-bar icon, so stop it with Ctrl+C in its terminal, or with **Stop Bracket Creator** at the bottom of the folder page, in a browser on this Mac. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
+On macOS, `brew install --cask bracket-creator` installs the [disk image's](#macos-disk-image) app instead, with its menu-bar icon. macOS asks to allow it once with **Open Anyway**, as for the disk image. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon.
+
+The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
+
+The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). Typed with no command, `bracket-creator` opens the folder page in the browser. On macOS, the formula's build has no menu-bar icon, so stop it with Ctrl+C in its terminal, or with **Stop Bracket Creator** at the bottom of the folder page, in a browser on this Mac. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
 
 ## Linux packages (deb, rpm, apk)
 
@@ -118,7 +122,7 @@ There is no hosted `apt`/`dnf`/`apk` repository, so these installs do not receiv
 
 ## Pre-compiled binaries
 
-Download the pre-compiled binaries from the [release page](https://github.com/gitrgoliveira/bracket-creator/releases) and extract them to your desired location.
+Download the pre-compiled binaries for Linux and Windows from the [release page](https://github.com/gitrgoliveira/bracket-creator/releases) and extract them to your desired location.
 
 ```bash
 OS=linux
@@ -167,7 +171,7 @@ Take a backup of the whole tournament before you upgrade (refer to [Backup and r
 * **Windows installer**: quit Bracket Creator from its icon, then run the new release's installer. It replaces the program and keeps every tournament folder and the list of recent tournaments.
 * **macOS disk image**: quit Bracket Creator from its menu-bar icon, then drag the new release's app onto Applications and choose **Replace**.
 * **Docker**: `docker pull ghcr.io/gitrgoliveira/bracket-creator-mobile:latest` to fetch the newer image, then stop the running container and start it again with the same `docker run` command.
-* **Homebrew**: `brew upgrade bracket-creator`.
+* **Homebrew**: `brew upgrade bracket-creator`. For the cask, quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`.
 * **Linux packages**: there is no hosted package repository, so upgrades are not automatic. Download the new release's package and install it the same way.
 * **Pre-compiled binaries**: download and extract the new release's archive over the old binary.
 * **Go / source builds**: re-run `go install github.com/gitrgoliveira/bracket-creator@latest`, or `git pull` and `make go/build`.

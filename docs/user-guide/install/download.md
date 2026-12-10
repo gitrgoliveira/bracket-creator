@@ -59,7 +59,7 @@ The window waits while the app runs, and Ctrl+C stops it. An installed copy is i
 
 ## macOS: the disk image
 
-The disk image holds the Mac app, built for Apple chips and Intel alike. It needs macOS 13 (Ventura) or later. It is the only macOS route with a menu-bar icon.
+The disk image holds the Mac app, built for Apple chips and Intel alike. It needs macOS 13 (Ventura) or later. Homebrew's cask, below, installs the same app.
 
 1. Open the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest) and download `bracket-creator_<version>_darwin_universal.dmg`.
 2. Open the disk image and drag **Bracket Creator** onto **Applications**.
@@ -81,15 +81,29 @@ Both questions come back after an upgrade, because each release's app carries a 
 
 ## macOS: Homebrew
 
+Homebrew's cask installs the disk image's app, menu-bar icon included:
+
 ```bash
 brew tap gitrgoliveira/tap
 brew trust gitrgoliveira/tap
+brew install --cask bracket-creator
+```
+
+`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Open **Bracket Creator** from Applications. The first time, macOS shows the same "Apple could not verify" alert as for the disk image. Allow it once with **Open Anyway**, as in [steps 3 and 4 above](#macos-the-disk-image).
+
+**Upgrading.** Quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`. macOS asks its questions again, as after a disk image upgrade.
+
+### The formula, for Terminal and servers
+
+The Homebrew formula builds the program on your Mac instead, with no menu-bar icon and no first-open alert. After the same `brew tap` and `brew trust` lines:
+
+```bash
 brew install bracket-creator
 ```
 
-Homebrew builds the app on your Mac, so it needs Apple's command line developer tools. If you do not have them yet, `xcode-select --install` installs them.
+It needs Apple's command line developer tools. If you do not have them yet, `xcode-select --install` installs them.
 
-Type `bracket-creator` in Terminal to open the folder page in the browser, as the Mac app does. A Homebrew copy has no menu-bar icon: stop it with Ctrl+C in that Terminal window, by closing the window, or by selecting **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac. The disk image above is the route with the icon. The plain macOS archive on the release page has no icon either.
+Type `bracket-creator` in Terminal to open the folder page in the browser, as the Mac app does. Stop it with Ctrl+C in that Terminal window, by closing the window, or by selecting **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac.
 
 To run the tournament app on a folder you name:
 

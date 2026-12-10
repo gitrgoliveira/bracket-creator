@@ -58,7 +58,7 @@ The codes open the tournament's **Public URL**. Set it on **Edit details** (refe
 
 If no public address is set, the codes open the address the page is open at. When that address is one phones may not reach, such as `localhost`, a venue-network address like `192.168.1.20`, or any address with a port number, the page shows a warning above the poster list. The warning shows on screen only and never prints, and its **Set it in Edit details** button takes you to the tournament details. You can still print: the poster prints the address it would use.
 
-When the Public URL is set but only works on the network this computer is on now, the page shows the same warning as **Edit details** above the poster list: "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." That covers `localhost`, a venue-network address like `192.168.1.20`, and any address with a port number. You can still print.
+When the Public URL is set but only works on the network this computer is on now, the page shows the same warning as **Edit details** above the poster list: "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." That covers `localhost`, a venue-network address like `192.168.1.20`, and any address with a port number. The warning has an **Edit details** button that takes you to the field. You can still print.
 
 --8<-- "qr-address-warning.md"
 
@@ -70,7 +70,7 @@ Scan the test code with a phone on the network attendees will use. A phone that 
 
 ## When the address changes after you print
 
-The page warns you in two ways once posters are on the wall:
+The page warns you in two ways once posters are on the wall. While the first one shows, it takes the place of the list, so you never see both at once.
 
 - **This computer has moved to another network.** The Public URL is an IP address this computer no longer has, so codes printed with it open nothing. The banner's buttons are **Edit details**, **Test with your phone** and **This address is right**. Refer to [When this computer moves to another network](run-tournament.md#when-this-computer-moves-to-another-network).
 - **Printed with another address.** Each print is remembered with the address its codes open. Once the Public URL changes, the page lists the posters and tags printed with the old one, for example "Posters were printed on 3 Dec with `http://192.168.1.20:8080`. Reprint them." Reprint them, then click **I have reprinted them**. Refer to [Printouts made with another address](run-tournament.md#printouts-made-with-another-address).

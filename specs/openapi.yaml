@@ -2077,8 +2077,9 @@ paths:
         print dialog opens (Print and Print all). Stored in `qr-address.json`,
         which travels in every whole-tournament backup. The record is keyed
         on its kind and address: printing again with the same address moves
-        its time (the server's clock) and never adds a line, so every call
-        is a real change and moves the backup fingerprint.
+        its time (the server's clock) and never adds a line. A record whose
+        time is no later than the one stored writes nothing and does not
+        move the backup fingerprint.
 
         Tags are recorded by the export and print routes themselves, so this
         route takes posters only. Organiser only, in a self-run tournament

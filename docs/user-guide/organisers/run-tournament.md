@@ -107,6 +107,8 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 
 A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning reads "This address only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
+When this computer has moved to another network, a line under the field reads "This computer is now at `<address>`." with a **Use this address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address. The button puts that address in the field. Opening **Edit details** from the moved-network banner also opens the public information part of the form and moves the cursor to the Public URL field. While the typed address is not one this computer holds, the local-address warning is hidden, because the line above it already says what to do.
+
 <figure class="bc-fig" markdown="span">
   ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that the address only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
   <figcaption>A local Public URL: the warning shows under the field as you type.</figcaption>
@@ -143,6 +145,8 @@ Posters and competitor tags carry QR codes that open the tournament's **Public U
 ### The address the codes open
 
 On **Posters**, in **Export PDFs** and on a competition's **Export & print** tab, a line names the address the printed codes will open: "QR codes on these tags open `https://taikai.example.org`. That address must still reach this server during the tournament." On **Posters** it says posters. The line shows only when the printout will carry QR codes. In **Export PDFs**, the **All** and **Tags** rows also say which address their codes open, or **Without QR codes**.
+
+When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes.
 
 ### Test with your phone
 
@@ -186,7 +190,7 @@ The app remembers each printout that carried QR codes, with the address its code
 
 Nothing is recorded for a printout with no QR code on it. The records are kept with the tournament, so they travel in its backups.
 
-When a printout's address differs from the one the same printout would carry now, **Edit details**, **Posters**, **Export PDFs** and the **Export & print** tab list it under **Printed with another address**. While the moved-network banner shows, **Export PDFs** and the **Export & print** tab show the banner in the list's place.
+When a printout's address differs from the one the same printout would carry now, **Edit details**, **Posters**, **Export PDFs** and the **Export & print** tab list it under **Printed with another address**. While the moved-network banner shows, **Posters**, **Export PDFs** and the **Export & print** tab show the banner in the list's place, and **Posters** shows it instead of the local-address warning too. The banner does not depend on anything having been printed.
 
 <figure class="bc-fig" markdown="span">
   ![The list Printed with another address: posters and tags for Men's Individual were printed on 3 Dec with http://192.168.1.40:8080, reprint them, with the button I have reprinted them.](../../screenshots/qr-reprint-list.png)
@@ -197,6 +201,8 @@ Reprint what the list names, then click **I have reprinted them** to clear it. P
 
 - On **Edit details** the list compares with the Public URL as you type it. Until you save, it says "Save the new Public URL first. Then you can mark these as reprinted."
 - Posters printed while the Public URL was blank are listed only once a Public URL is set. Until then each device would compare them with its own address.
+
+The page can only warn you when it can check. If the app cannot read the tournament or this computer's addresses, the screens show no banner and no list, which is not an all-clear. A workbook or **Export PDFs** printout whose record cannot be saved is written to the server log only, so it is never listed for reprinting. Reprint after any change of address when in doubt.
 
 ## Announcements
 

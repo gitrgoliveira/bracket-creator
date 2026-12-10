@@ -12,6 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/mobileapp"
 )
 
 // fakeListener is a listener that was opened on a port in these tests.
@@ -207,6 +211,9 @@ func TestFindOnRealPorts(t *testing.T) {
 func TestAuthConfigAnswersOnlyAsBracketCreator(t *testing.T) {
 	cases := map[string]http.HandlerFunc{
 		"auth-config": func(w http.ResponseWriter, _ *http.Request) {
+			fmt.Fprint(w, `{"mode":"file","resetEnabled":true,"launch":{"folderOpen":true,"canChooseFolder":true}}`)
+		},
+		"a mobile-app": func(w http.ResponseWriter, _ *http.Request) {
 			fmt.Fprint(w, `{"mode":"file","resetEnabled":true}`)
 		},
 		"not found": func(w http.ResponseWriter, r *http.Request) {
@@ -216,7 +223,7 @@ func TestAuthConfigAnswersOnlyAsBracketCreator(t *testing.T) {
 			fmt.Fprint(w, "<html>")
 		},
 		"no mode": func(w http.ResponseWriter, _ *http.Request) {
-			fmt.Fprint(w, `{}`)
+			fmt.Fprint(w, `{"launch":{"folderOpen":false}}`)
 		},
 		"a redirect": func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/elsewhere", http.StatusFound)
@@ -245,7 +252,7 @@ func TestTheDefaultProbeFindsARunningBracketCreator(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, `{"mode":"file"}`)
+		fmt.Fprint(w, `{"mode":"file","launch":{"folderOpen":false,"canChooseFolder":true}}`)
 	}))
 	defer srv.Close()
 	port := srv.Listener.Addr().(*net.TCPAddr).Port
@@ -255,5 +262,26 @@ func TestTheDefaultProbeFindsARunningBracketCreator(t *testing.T) {
 	choice, err := f.Find(context.Background())
 	if err != nil || choice.RunningURL != OrganiserURL(port) {
 		t.Fatalf("Find = %+v, %v", choice, err)
+	}
+}
+
+// TestTheProbeTellsALaunchFromAMobileApp runs the real auth-config handler:
+// a launch's answer is handed over to, a terminal `mobile-app`'s is passed
+// over, so a double-click never lands on a server it did not start.
+func TestTheProbeTellsALaunchFromAMobileApp(t *testing.T) {
+	verifier, err := mobileapp.NewBcryptVerifier("$2a$10$abcdefghijklmnopqrstuuJ3yZ7k1mQmQmQmQmQmQmQmQmQmQmQmQ")
+	if err != nil {
+		t.Fatalf("NewBcryptVerifier: %v", err)
+	}
+	for _, launch := range []bool{true, false} {
+		gin.SetMode(gin.TestMode)
+		engine := gin.New()
+		mobileapp.RegisterAuthConfigHandlers(engine.Group("/api"), verifier, mobileapp.RouterOptions{Launch: launch})
+		srv := httptest.NewServer(engine)
+		got := authConfigAnswers(context.Background(), http.DefaultClient, srv.URL+"/api/auth-config")
+		srv.Close()
+		if got != launch {
+			t.Errorf("launch=%v: answers = %v", launch, got)
+		}
 	}
 }

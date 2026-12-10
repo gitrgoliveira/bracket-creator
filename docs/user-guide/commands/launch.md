@@ -10,7 +10,7 @@ It takes no flags and no arguments: a word after it that is not a command is an 
 
 ## What it does
 
-1. It looks for a Bracket Creator already running on this computer, on ports 8080 to 8099. If it finds one, it opens the browser there and stops.
+1. It looks for Bracket Creator already opened this way on this computer, on ports 8080 to 8099. If it finds one, it opens the browser there and stops. A `bracket-creator mobile-app` started in a terminal does not count: the new copy passes over its port and starts on its own.
 2. Otherwise it listens on the first free port from 8080 to 8099, on every network this computer is on, so the courts, screens and phones can connect.
 3. It opens the browser at the folder page, **Open a tournament**, where you pick the folder that keeps the tournament or make a new one.
 4. It shows the Bracket Creator icon in the system tray or menu bar, where the computer has one.
@@ -58,7 +58,7 @@ The **Court address** button on the organiser page shows the address the devices
 
 ## Stopping a copy with no icon
 
-Some copies cannot show the icon: a Homebrew install on macOS or the plain macOS archive, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Such a copy stops with Ctrl+C in the terminal that started it.
+Some copies cannot show the icon: the Homebrew formula's build on macOS, a Linux desktop with no tray (plain GNOME, for one), or a session over SSH. Such a copy stops with Ctrl+C in the terminal that started it.
 
 Whether it was started from a terminal or by a double-click, the folder page and the organiser page also show **Stop Bracket Creator** at the bottom. The button shows only in a browser on the computer running Bracket Creator. A court tablet, screen or phone never sees it, and the app refuses a stop sent from one.
 

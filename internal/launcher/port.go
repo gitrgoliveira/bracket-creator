@@ -15,8 +15,8 @@ import (
 
 // The ports a launch looks at: it listens on the first free one from the
 // first port it is given (PORT, by default DefaultFirstPort) up to
-// DefaultLastPort, and looks for a Bracket Creator already running on all
-// of them.
+// DefaultLastPort, and looks for another launch already running on all of
+// them.
 const (
 	DefaultFirstPort = 8080
 	DefaultLastPort  = 8099
@@ -155,7 +155,7 @@ func (f *PortFinder) Find(ctx context.Context) (PortChoice, error) {
 }
 
 // running asks every probed port at once, within ProbeBudget, whether a
-// Bracket Creator answers, and returns the organiser page's address on the
+// launch answers, and returns the organiser page's address on the
 // lowest port that does, or "".
 func (f *PortFinder) running(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, f.ProbeBudget)
@@ -213,10 +213,11 @@ func closeQuietly(c io.Closer, what string) {
 // maxProbeBody caps the auth-config answer a probe reads.
 const maxProbeBody = 64 << 10
 
-// bracketCreatorAnswers reports whether a Bracket Creator answers on port of
-// this computer: its public GET /api/auth-config answers 200 with a JSON
-// object naming an auth mode, whether the server is a launch or a
-// `mobile-app` (spec FR2).
+// bracketCreatorAnswers reports whether a launch answers on port of this
+// computer: its public GET /api/auth-config answers 200 with a JSON object
+// naming an auth mode and carrying the launch block, which only a launch
+// sends. A `mobile-app` started in a terminal sends no launch block, so a
+// double-click passes it over like any busy port and starts its own.
 func bracketCreatorAnswers(ctx context.Context, client *http.Client, port int) bool {
 	for _, host := range []string{"127.0.0.1", "::1"} {
 		if authConfigAnswers(ctx, client, "http://"+net.JoinHostPort(host, strconv.Itoa(port))+"/api/auth-config") {
@@ -226,7 +227,8 @@ func bracketCreatorAnswers(ctx context.Context, client *http.Client, port int) b
 	return false
 }
 
-// authConfigAnswers reports whether address answers as auth-config does.
+// authConfigAnswers reports whether address answers as a launch's
+// auth-config does.
 func authConfigAnswers(ctx context.Context, client *http.Client, address string) bool {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
@@ -241,10 +243,11 @@ func authConfigAnswers(ctx context.Context, client *http.Client, address string)
 		return false
 	}
 	var body struct {
-		Mode string `json:"mode"`
+		Mode   string    `json:"mode"`
+		Launch *struct{} `json:"launch"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxProbeBody)).Decode(&body); err != nil {
 		return false
 	}
-	return body.Mode != ""
+	return body.Mode != "" && body.Launch != nil
 }

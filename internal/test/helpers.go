@@ -140,20 +140,23 @@ type CourtBand struct {
 // header is a failure, and saying so in the words that sheet's operator needs,
 // stays with the test that knows which workbook it is looking at.
 func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
-	if len(rows) == 0 {
-		return nil
-	}
 	var bands []CourtBand
-	for col, value := range rows[0] {
-		court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
-		if !ok {
-			continue
+	// The court headings sit in the first row. Ranging over the first row,
+	// sliced, reads it only when there is one, without indexing rows[0]
+	// (gosec G602 in golangci-lint v2.16.0 flagged that index despite a
+	// len guard before it).
+	for _, header := range rows[:min(1, len(rows))] {
+		for col, value := range header {
+			court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
+			if !ok {
+				continue
+			}
+			bands = append(bands, CourtBand{
+				Court:    court,
+				Col:      col,
+				Occupied: bandOccupied(rows, col, columnsPerCourt),
+			})
 		}
-		bands = append(bands, CourtBand{
-			Court:    court,
-			Col:      col,
-			Occupied: bandOccupied(rows, col, columnsPerCourt),
-		})
 	}
 	return bands
 }

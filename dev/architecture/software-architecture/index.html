@@ -2933,8 +2933,8 @@ of four paths by format:</p>
 <pre class="mermaid"><code>flowchart TB
     subgraph build["Build (make go/build)"]
         direction TB
-        jsx["web-mobile/js/*.jsx"]
-        dist["web-mobile/dist/*.js"]
+        jsx["web-mobile/js/*.jsx&lt;br/&gt;bundle_viewer.jsx&lt;br/&gt;bundle_operator.jsx"]
+        dist["web-mobile/dist/&lt;br/&gt;two bundles · vendor.js&lt;br/&gt;app.css · fonts"]
         binemb["embedded in binary"]
         jsx --&gt;|esbuild| dist --&gt;|go embed| binemb
     end
@@ -2962,11 +2962,21 @@ of four paths by format:</p>
         api --&gt; stores
     end
     binemb ~~~ appc</code></pre>
+<p>The front end ships as two bundles, each built from one entry file. <code>bundle_viewer.jsx</code> holds
+every public page, including the display surfaces. <code>bundle_operator.jsx</code> holds the console under
+<code>/admin</code> and also carries the viewer code, so a page loads exactly one app script. The server
+names the bundle, <code>vendor.js</code> and <code>app.css</code> in the page it serves, and serves them under
+<code>/dist/&lt;content hash&gt;/</code>, so a browser caches each build for good and fetches the new files after
+a release. Going from a public page to <code>/admin</code>, or back, is a full page load. The router
+(<code>crossesBundle</code> in <code>router.jsx</code>) starts it in place of an in-page route change. The app's own
+mode changes, such as signing in or Viewer mode, start it from an effect in <code>app.jsx</code> that asks
+<code>modeCrossesBundle</code> (<code>bundle_crossing.jsx</code>, which also carries the sign-in across the load).</p>
 <p><code>app.jsx</code> is the root shell. It reads the route and switches between the public viewer, the
-operator console and the display surface. Every surface talks to the server through
-<code>api_client.jsx</code> (the <code>API</code> object, which it assembles from the member pieces
-<code>api_client_tournament.jsx</code>, <code>api_client_competitions.jsx</code>, <code>api_client_matches.jsx</code>,
-<code>api_client_teams.jsx</code>, <code>api_client_outbox.jsx</code> and the two event members in <code>api_client_events.jsx</code>).
+operator console and the display surface inside the bundle the page loaded. Every surface
+talks to the server through <code>api_client.jsx</code> (the <code>API</code> object, which it assembles from the
+member pieces <code>api_client_tournament.jsx</code>, <code>api_client_competitions.jsx</code>,
+<code>api_client_matches.jsx</code>, <code>api_client_teams.jsx</code>, <code>api_client_outbox.jsx</code> and the two event
+members in <code>api_client_events.jsx</code>).
 Its <code>api_client_*.jsx</code> modules do three jobs:</p>
 <ul>
 <li>make the requests (<code>api_client_requests.jsx</code>);</li>

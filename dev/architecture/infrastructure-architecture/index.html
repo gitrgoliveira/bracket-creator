@@ -2583,7 +2583,7 @@
     end
     subgraph build["make go/build"]
         vendor["vendor-frontend&lt;br/&gt;Preact from unpkg&lt;br/&gt;sha256-checked&lt;br/&gt;→ vendor/"]
-        esbuild["esbuild&lt;br/&gt;→ dist/"]
+        esbuild["esbuild&lt;br/&gt;two bundles, vendor.js,&lt;br/&gt;app.css, fonts&lt;br/&gt;→ dist/"]
         gen["go generate&lt;br/&gt;glossary +&lt;br/&gt;version info"]
         embed["go:embed&lt;br/&gt;served files of&lt;br/&gt;web/ · web-mobile/"]
         gobuild["go build"]
@@ -2599,13 +2599,19 @@
     go --&gt; gobuild
     gobuild --&gt; bin</code></pre>
 <ul>
-<li><code>make go/build</code> runs three preparation steps before <code>go build</code>:<ul>
+<li><code>make go/build</code> runs one front end target, <code>make frontend/build</code>, before <code>go build</code>. The target
+  has three steps:<ul>
 <li><strong>vendor-frontend</strong> downloads Preact and preact-router at pinned versions from unpkg and
-  checks each file against a pinned sha256. On a mismatch it deletes the downloads and fails
-  the build, so a changed upstream file can never be embedded.</li>
-<li><strong>esbuild</strong> compiles the JSX sources into <code>web-mobile/dist/</code> on every build.</li>
+  checks each file against a pinned sha256. It skips the download when the staged files
+  already match. On a mismatch it deletes the downloads and fails the build, so a changed
+  upstream file can never be embedded.</li>
 <li><strong>go generate</strong> writes the glossary data the frontend reads and the version, commit, and
   build-date files the <code>version</code> command reports.</li>
+<li><strong>esbuild</strong>, at a pinned version, bundles the public pages into <code>bundle_viewer.js</code> and the
+  pages under <code>/admin</code> into <code>bundle_operator.js</code>. The same step writes <code>vendor.js</code> (the four
+  Preact files in order), <code>app.css</code> (the stylesheets, minified), a copy of the fonts, and the
+  page's icon and default logo (<code>favicon.jpeg</code>, <code>logo.jpeg</code>), all into <code>web-mobile/dist/</code>,
+  which it empties first.</li>
 </ul>
 </li>
 <li><code>dist/</code> and <code>vendor/</code> are build outputs, gitignored except their <code>keep</code> placeholders and the
@@ -2672,8 +2678,9 @@
 <li><strong>Image tags.</strong> A push to <code>main</code> publishes <code>:main</code>. A release tag <code>vX.Y.Z</code> publishes <code>:vX.Y.Z</code>,
   and moves the floating tags <code>:vX.Y</code>, <code>:vX</code> and <code>:latest</code> only when it is the newest stable
   release in that line (a prerelease moves none of them).</li>
-<li><strong>Releases.</strong> The same tag runs GoReleaser, which repeats the build preparation (go generate,
-  vendor-frontend, esbuild) and adds shell completions and man pages. It publishes archives for
+<li><strong>Releases.</strong> The same tag runs GoReleaser, which builds the front end with
+  <code>make frontend/build</code>, the same target a local build uses, and adds shell completions and
+  man pages. It publishes archives for
   Linux, macOS, and Windows (zip on Windows), one universal macOS binary in place of the two
   per-architecture ones, and deb, rpm, and apk packages.</li>
 <li>Two jobs follow the release:<ul>

@@ -1366,6 +1366,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#now-next-get-ready-and-go-to-court" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Now, Next, Get ready and Go to court
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#next-up-on-each-shiai-jo" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2420,6 +2431,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#now-next-get-ready-and-go-to-court" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Now, Next, Get ready and Go to court
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#next-up-on-each-shiai-jo" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2577,15 +2599,16 @@
 <h2 id="what-the-public-viewer-shows">What the public viewer shows</h2>
 <p>The viewer brings together everything you need to follow the day in one place:</p>
 <ul>
+<li><strong>Now and next on every shiai-jo</strong>, at the top of the home page. Refer to <a href="#now-next-get-ready-and-go-to-court">Now, Next, Get ready and Go to court</a>.</li>
 <li>A personal <strong>Watchlist</strong> so you can track yourself, specific competitors, or a whole dojo. As a watched match approaches, the viewer nudges you so competitors know when to warm up and coaches know when to be at the court. Once someone you watch has no match left to fight, their card shows their last result instead, so you can still see how they finished. If a competitor withdraws, their remaining matches are skipped, so the watchlist never nudges you toward a bout that cannot be fought.</li>
-<li>The full match schedule across all shiai-jo, filterable by competitor or team. The free-text filter matches a competitor's name, their dojo, or their competitor number, so you can jump straight to their bouts. Refer to <a href="#searching-by-competitor-number">Searching by competitor number</a> for how numbers are matched. A competitor who has withdrawn is marked <strong>Withdrawn</strong> beside their name wherever their remaining matches still appear.</li>
+<li>The full match schedule across all shiai-jo, filterable by competitor or team. It lists every match, and it loads its full list when you open it, so it can take a moment longer than the home page on a weak connection. The free-text filter matches a competitor's name, their dojo, or their competitor number, so you can jump straight to their bouts. Refer to <a href="#searching-by-competitor-number">Searching by competitor number</a> for how numbers are matched. A competitor who has withdrawn is marked <strong>Withdrawn</strong> beside their name wherever their remaining matches still appear.</li>
 <li>Pool standings that update as scores are entered, with no page refresh needed.</li>
 <li>The elimination bracket filling in as matches are completed.</li>
 </ul>
 <figure class="bc-fig">
-  <img alt="Public viewer on a phone: tournament header, a watchlist, the full schedule, and a card per competition tagged with its status." class="bc-phone" src="../../../screenshots/viewer-home.png" />
+  <img alt="Public viewer on a phone: tournament header, a watchlist, the Now board with a row per shiai-jo, the next three matches on each shiai-jo, links to the full schedule and the results, and a card per competition tagged with its status." class="bc-phone" src="../../../screenshots/viewer-home.png" />
 <br />
-<figcaption>The public home: the watchlist, the full schedule, and one card per competition.</figcaption>
+<figcaption>The public home: the watchlist, what is on each shiai-jo now and next, and one card per competition.</figcaption>
 </figure>
 <p>Tap a competition to see its schedule, standings, and bracket. Aka (red) and Shiro (white) sides are colour-coded throughout.</p>
 <figure class="bc-fig">
@@ -2598,6 +2621,14 @@
 <br />
 <figcaption>The Bracket tab: results fill in the tree as matches are completed. Scroll sideways for the later rounds.</figcaption>
 </figure>
+<h3 id="now-next-get-ready-and-go-to-court">Now, Next, Get ready and Go to court</h3>
+<p>The home page keeps to what is happening on the floor, so it opens quickly on a slow venue connection. It has two parts:</p>
+<ul>
+<li><strong>Now</strong> lists the bout running on every shiai-jo, with the live score. Each side's points sit in that side's own coloured cell, Aka (red) and Shiro (white), so you can tell whose they are. A team match reads "IV" (individual victories) and "PW" (points won). A shiai-jo between bouts shows "Between matches". A tied individual bout shows an <strong>X</strong> in each side's cell.</li>
+<li><strong>Next on each shiai-jo</strong> has one card per shiai-jo. It lists the bouts in the order they will be fought: <strong>Next</strong>, then <strong>Get ready</strong>, then <strong>Go to court</strong>. The further down a card a bout sits, the further away it is. Go to court is the cue to start heading over, Get ready the cue to prepare, and Next is the bout after the one running.</li>
+</ul>
+<p>Each shiai-jo shows its running bout and the three bouts after it. A bout that cannot be fought because a competitor withdrew is left out. When a shiai-jo has nothing more waiting, its card says so. On a multi-day tournament the cards show one day's bouts at a time, never tomorrow's first bouts beside today's. The shiai-jo filter narrows both parts to one shiai-jo.</p>
+<p>Bouts further down the queue are not listed on the home page. Each competition's page and the schedule list every bout. A competition's card shows how many of its matches are done out of its total. The watchlist and the picker that adds to it load the whole tournament only when you use them. The page keeps itself current as scores arrive, and it also reloads its list of bouts on its own after 18 minutes with no other update.</p>
 <h3 id="next-up-on-each-shiai-jo">Next up on each shiai-jo</h3>
 <p>A shiai-jo has one queue, shared by every competition on it. Its order follows these rules:</p>
 <ul>
@@ -2607,7 +2638,7 @@
 <li>A bout with no printed time comes after the timed ones.</li>
 <li>If a competitor withdrew or is barred from a bout, that bout takes no place in the queue.</li>
 </ul>
-<p>So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere:</p>
+<p>So there is exactly one "Next up" bout per shiai-jo, and the same one appears everywhere: the <strong>Next</strong> card on the home page, and these:</p>
 <ul>
 <li><strong>The competition page</strong>: shows the next bout on that shiai-jo.</li>
 <li><strong>Match cards</strong>: "N before yours" counts every bout ahead of it on that shiai-jo, including other competitions' bouts.</li>
@@ -2626,7 +2657,7 @@
 </ul>
 <p>You see the projected time wherever upcoming bouts appear:</p>
 <ul>
-<li>The home page's <strong>Up next</strong> list.</li>
+<li>The home page's <strong>Next</strong>, <strong>Get ready</strong> and <strong>Go to court</strong> cards.</li>
 <li>The schedule.</li>
 <li>Match cards.</li>
 <li>Your watchlist.</li>

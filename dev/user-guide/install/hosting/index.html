@@ -1523,6 +1523,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#time-zone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time zone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching-and-compression" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caching and compression
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-from-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Building from source
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#backups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2330,6 +2363,39 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#time-zone" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Time zone
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching-and-compression" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caching and compression
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-from-source" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Building from source
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#backups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2418,6 +2484,21 @@
 <h2 id="security">Security</h2>
 <p>Any deployment reachable over the internet should run in locked mode rather than the default file mode. Locked mode reads a bcrypt hash from an environment variable and turns the password-reset endpoint off. In file mode, that endpoint answers only the machine running the server. Refer to <a href="../../organisers/operating-modes/#admin-authentication-mode">Admin authentication</a> for the setup steps.</p>
 <p>Behind a reverse proxy or load balancer, set <code>TRUSTED_PROXIES</code> to the address range it connects from, so the per-visitor request limit sees each visitor's own address. The ready-made deployments already set it to their Compose network's fixed subnet. If you put your own proxy or load balancer in front, refer to <a href="../../commands/mobile-app/#behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</a>.</p>
+<h2 id="time-zone">Time zone</h2>
+<p>The public home page shows what is on each shiai-jo now and next. It judges "now", today's date and the 30-minute edge from the clock of the machine that runs the app, in that machine's time zone, and compares it with the planned start times you typed in the venue's time. Set the zone of the app's host to the venue's zone, or the home page keeps the wrong matches: a server on UTC at a venue in Tokyo thinks the morning matches are still hours away.</p>
+<p>Set the <code>TZ</code> environment variable to the venue's zone, for example <code>TZ=Europe/London</code> in <code>app.env</code> or under <code>environment:</code> in the Compose file. Use the zone's name, not an offset such as <code>UTC+1</code>.</p>
+<p>The app carries its own copy of the time zone database, so <code>TZ</code> works in both images with nothing to mount. A zone name the database does not know is not an error: the app quietly uses UTC, so check the spelling. A phone or tablet still shows times in its own zone, so set those devices to the venue's zone too. Refer to <a href="../../spectators/following/#projected-start-times">Projected start times</a>.</p>
+<h2 id="caching-and-compression">Caching and compression</h2>
+<p>The app prepares its own pages for a slow venue link, and a reverse proxy only needs to pass them through:</p>
+<ul>
+<li>Every script, stylesheet, font and the page icon is served from a folder named after the build, <code>/dist/&lt;build id&gt;/</code>. These files never change within a build, so a phone keeps them for a year and a later visit asks the server for nothing but the page itself.</li>
+<li>The page is never cached, so a visitor always gets the file names of the build the server is running. After an upgrade, a tab that was open before it reloads itself once and picks up the new build.</li>
+<li>Scripts and stylesheets are compressed once when first asked for and kept in memory, so a first visit downloads a few compressed files rather than dozens.</li>
+<li>The public pages load only the public code. The operator's code downloads only on the admin pages.</li>
+</ul>
+<p>Do not strip or rewrite the <code>Cache-Control</code>, <code>ETag</code>, <code>Content-Encoding</code> and <code>Vary</code> headers in your proxy, and do not add your own cache for <code>/dist/</code> that ignores them. The Caddy setup in the ready-made deployments needs nothing extra.</p>
+<h2 id="building-from-source">Building from source</h2>
+<p><code>make go/build</code> builds the front end first, with <code>make frontend/build</code>, and then the binary. The front end build needs Node.js, because it runs a pinned esbuild through <code>npx</code>. It also downloads the four Preact files once, and again only when the saved copies do not match their checksums. A packager without <code>npx</code> stages esbuild first and passes it in: <code>make frontend/build ESBUILD=/path/to/esbuild</code>. The binary holds the whole front end, so rebuild it after any change to the web files.</p>
 <h2 id="backups">Backups</h2>
 <p>The app keeps its daily backup copies in the <code>backups/</code> folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to <a href="../../organisers/backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="what-still-needs-printing">What still needs printing</h2>

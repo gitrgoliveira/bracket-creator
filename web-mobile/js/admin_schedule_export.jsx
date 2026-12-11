@@ -143,15 +143,17 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
   };
 
   const moved = computerMoved(qr.status);
+  // The address the printed rows carry, or none.
+  const paperUrl = showQrGroup && codesOn ? publicURL : '';
 
   return (
     <>
     {moved ? (
       <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={testPhone} />
-    ) : (
+    ) : qr.loaded && (
       <>
-        {showQrGroup && codesOn && (
-          <PaperWarning url={publicURL} className="qr-page-banner" onEditDetails={onEditTournament} />
+        {paperUrl && (
+          <PaperWarning url={paperUrl} className="qr-page-banner" onEditDetails={onEditTournament} qr={qr} />
         )}
         <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
       </>

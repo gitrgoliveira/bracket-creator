@@ -283,7 +283,9 @@ export const recipes = [
       // The dialog swallows the bounce of the tap that opened it.
       await page.waitForTimeout(Math.max(0, TAP_DWELL_MS - (Date.now() - openedAt)));
       await page.locator('[data-testid="qr-on-switch"]').uncheck();
-      await page.getByText('The tags will print without QR codes.').waitFor({ state: 'visible', timeout: 5000 });
+      // The visible paragraph, not the screen-reader status that repeats it.
+      await page.locator('[data-testid="qr-tags-group"] p.qr-address')
+        .getByText('The tags will print without QR codes.').waitFor({ state: 'visible', timeout: 5000 });
       // While the pointer stays on the tick box the dialog holds its height, so
       // the box keeps its place; moving away lets it close up, as a reader sees it.
       await page.mouse.move(1, 1);

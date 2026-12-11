@@ -705,7 +705,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           onClose={() => setExportPdfOpen(false)}
           // The dialog's Edit details (the moved-network banner) closes the
           // dialog before the page moves to Edit details.
-          onEditTournament={() => { setExportPdfOpen(false); onEditTournament(); }}
+          onEditTournament={(opts) => { setExportPdfOpen(false); onEditTournament(opts); }}
         />
       )}
       {phoneTestOpen && (
@@ -818,6 +818,8 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
   const showQrGroup = (comps || []).some((c) => tagsCanCarryCodes(c, pdfOpts));
   const revealNote = revealLinkNote(revealNoteCompetitions(comps, tournament, pdfOpts).map((c) => c.name || c.id));
   const moved = computerMoved(qr && qr.status);
+  // The address the printed rows carry, or none.
+  const paperUrl = rowsNameAddress && codesOn ? publicURL : "";
   const showReprint = !moved && !!(qr && qr.status && reprintRecords(qr.status.records, publicURL).length > 0);
   // The banner's "Test with your phone": the group's own test when it shows,
   // else the same test right under the banner (the box unticked, or no
@@ -877,17 +879,17 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
         </p>
         {moved ? (
           <MovedBanner qr={qr} className="" onEditDetails={onEditTournament} onTestPhone={testPhone} />
-        ) : showReprint ? (
+        ) : qr && qr.loaded && (showReprint ? (
           <ReprintList
             qr={qr} publicURL={publicURL} competitions={comps} className=""
-            paperUrl={rowsNameAddress && codesOn ? publicURL : ""}
+            paperUrl={paperUrl}
             onEditDetails={onEditTournament}
           />
         ) : (
-          rowsNameAddress && codesOn && (
-            <PaperWarning url={publicURL} className="" onEditDetails={onEditTournament} />
+          paperUrl && (
+            <PaperWarning url={paperUrl} className="" onEditDetails={onEditTournament} qr={qr} />
           )
-        )}
+        ))}
         {phoneTestOpen && !groupTestShown && (
           <div className="qr-group qr-group--dialog">
             <PhoneTest qr={qr} address={publicURL} />

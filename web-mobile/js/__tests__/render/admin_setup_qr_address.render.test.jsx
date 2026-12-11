@@ -45,12 +45,14 @@ let restoreGlobals;
 let AdminEditTournament;
 let REPRINTED_LABEL;
 let REPRINT_SAVE_FIRST;
+let REPRINT_MOVED_FIRST;
+let REPRINT_USE_ADDRESS_FIRST;
 
 beforeAll(async () => {
   restoreGlobals = installWindowStubs(STUBBED_GLOBALS);
   await import('../../admin_setup.jsx');
   AdminEditTournament = window.AdminEditTournament;
-  ({ REPRINTED_LABEL, REPRINT_SAVE_FIRST } = await import('../../qr_address.jsx'));
+  ({ REPRINTED_LABEL, REPRINT_SAVE_FIRST, REPRINT_MOVED_FIRST, REPRINT_USE_ADDRESS_FIRST } = await import('../../qr_address.jsx'));
 });
 afterAll(() => restoreGlobals());
 
@@ -75,12 +77,13 @@ const makeTournament = (overrides = {}) => ({
   ...overrides,
 });
 
-async function mountEditor(tournament) {
+async function mountEditor(tournament, extra = {}) {
   let result;
   await act(async () => {
     result = render(
       <AdminEditTournament
         tournament={tournament}
+        {...extra}
         onCancel={noop}
         onSave={vi.fn()}
         onLogout={noop}
@@ -112,6 +115,15 @@ describe('Edit details: the Public URL as typed', () => {
     expect(queryByTestId('qr-paper-warning')).not.toBeNull();
     await setUrl(container, 'https://cup.example.com');
     expect(queryByTestId('qr-paper-warning')).toBeNull();
+  });
+
+  it('holds the paper warning until the first read lands', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    const { queryByTestId } = await mountEditor(makeTournament({ publicURL: NEW }));
+    expect(queryByTestId('qr-paper-warning')).toBeNull();
+    await act(async () => { land(status()); });
+    expect(queryByTestId('qr-paper-warning')).not.toBeNull();
   });
 
   it('lists the printouts made with another address than the one typed, and none for the same one', async () => {
@@ -185,12 +197,14 @@ describe('Edit details: the Public URL as typed', () => {
 });
 
 describe('Edit details: moved-network guidance, accessibility and field notes', () => {
-  it('shows a single current address with a Use this address button that fills Public URL', async () => {
+  it('shows a single current address with a Use this computer\'s address button that fills Public URL', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'] }));
     const { container, getByTestId, getByRole, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     const block = getByTestId('qr-current-address');
     expect(block.textContent).toContain(`This computer is now at ${NEW}.`);
-    const btn = getByRole('button', { name: 'Use this address' });
+    expect(block.classList.contains('alert--warn')).toBe(true);
+    expect(block.querySelector('.qr-banner__icon svg')).not.toBeNull();
+    const btn = getByRole('button', { name: 'Use this computer\'s address' });
     expect(btn.classList.contains('btn')).toBe(true);
     expect(btn.classList.contains('btn--ghost')).toBe(false);
     expect(btn.classList.contains('btn--sm')).toBe(false);
@@ -199,7 +213,7 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     await act(async () => { fireEvent.click(btn); });
     expect(urlInput(container).value).toBe(NEW);
     expect(document.activeElement).toBe(urlInput(container));
-    expect(queryByRole('button', { name: 'Use this address' })).toBeNull();
+    expect(queryByRole('button', { name: 'Use this computer\'s address' })).toBeNull();
     expect(block.textContent).toContain('Filled in. Save changes to use it.');
   });
 
@@ -265,6 +279,24 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     }
   });
 
+  it('focuses Public URL when an address warning sent the organiser there, though the computer has not moved', async () => {
+    const savedScroll = window.HTMLElement.prototype.scrollIntoView;
+    const scroll = vi.fn();
+    window.HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      req.fetchAddressStatus.mockResolvedValue(status({ held: true }));
+      const plain = await mountEditor(makeTournament({ publicURL: NEW }));
+      expect(document.activeElement).not.toBe(urlInput(plain.container));
+      plain.unmount();
+
+      const sent = await mountEditor(makeTournament({ publicURL: NEW }), { focusPublicURL: true });
+      expect(document.activeElement).toBe(urlInput(sent.container));
+      expect(scroll).toHaveBeenCalled();
+    } finally {
+      window.HTMLElement.prototype.scrollIntoView = savedScroll;
+    }
+  });
+
   it('connects Public URL to its hint and paper warning via aria-describedby', async () => {
     const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: 'https://cup.example.com' }));
     expect(container.querySelector('#edit-public-url-hint')).not.toBeNull();
@@ -290,7 +322,7 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(sentence).not.toBeNull();
     expect(sentence.tagName).toBe('SPAN');
     expect(sentence.textContent).toBe(`This computer is now at ${NEW}.`);
-    expect(sentence.textContent).not.toContain('Use this address');
+    expect(sentence.textContent).not.toContain('Use this computer\'s address');
     expect(urlInput(container).getAttribute('aria-describedby').split(' ')).toContain('edit-public-url-current-address-0');
   });
 
@@ -321,7 +353,7 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(queryByTestId('qr-paper-warning')).toBeNull();
     expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address-0');
 
-    await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this address' })); });
+    await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this computer\'s address' })); });
     expect(urlInput(container).value).toBe(NEW);
     const warning = queryByTestId('qr-paper-warning');
     expect(warning).not.toBeNull();
@@ -350,6 +382,39 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-paper-warning');
   });
 
+  it('offers this computer\'s address, not the paper warning, for a typed local IP it does not hold', async () => {
+    const { container, queryByTestId, getByRole } = await mountEditor(makeTournament({ publicURL: NEW }));
+    expect(queryByTestId('qr-current-address')).toBeNull();
+    await setUrl(container, OLD);
+    expect(queryByTestId('qr-paper-warning')).toBeNull();
+    const text = queryByTestId('qr-current-address').textContent;
+    expect(text).toContain(`This computer is not at ${OLD}; it is at ${NEW}.`);
+    expect(text).toContain('QR codes printed with the typed address only open if that address reaches this server.');
+    expect(text).not.toContain('now at');
+    expect(urlInput(container).getAttribute('aria-describedby').split(' ')).toContain('edit-public-url-current-address-0');
+    await act(async () => { fireEvent.click(getByRole('button', { name: 'Use this computer\'s address' })); });
+    expect(urlInput(container).value).toBe(NEW);
+    expect(queryByTestId('qr-paper-warning')).not.toBeNull();
+  });
+
+  it('points the reprint list to this computer\'s address, not to saving, for a typed local IP it does not hold', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: NEW, host: '10.0.4.37', held: true, addresses: ['10.0.4.37'],
+      records: [{ kind: 'posters', address: 'http://192.168.1.5:8093', at: Date.now() - 86400000 }],
+    }));
+    const { container, getByTestId } = await mountEditor(makeTournament({ publicURL: NEW }));
+    await setUrl(container, OLD);
+    expect(getByTestId('qr-current-address')).not.toBeNull();
+    expect(getByTestId('qr-reprint-save-first').textContent).toBe(REPRINT_USE_ADDRESS_FIRST);
+  });
+
+  it('keeps the paper warning for a typed hostname, which is never judged against the addresses', async () => {
+    const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: NEW }));
+    await setUrl(container, 'http://kendo.local:8093');
+    expect(queryByTestId('qr-paper-warning')).not.toBeNull();
+    expect(queryByTestId('qr-current-address')).toBeNull();
+  });
+
   it('keeps the reprint list non-clearable while moved even when the saved Public URL is unchanged', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({
       publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
@@ -358,6 +423,28 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     const { getByTestId, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
     expect(getByTestId('qr-reprint-list')).not.toBeNull();
     expect(queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
-    expect(getByTestId('qr-reprint-save-first').textContent).toContain(REPRINT_SAVE_FIRST);
+    // No new URL was typed, so it must not ask to save one.
+    expect(getByTestId('qr-reprint-save-first').textContent).toBe(REPRINT_MOVED_FIRST);
+  });
+
+  it('keeps the reprint list non-clearable while moved with no network address', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: [],
+      records: [{ kind: 'posters', address: 'http://192.168.1.5:8093', at: Date.now() - 86400000 }],
+    }));
+    const { getByTestId, queryByRole } = await mountEditor(makeTournament({ publicURL: OLD }));
+    expect(getByTestId('qr-reprint-list')).not.toBeNull();
+    expect(queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
+    expect(getByTestId('qr-reprint-save-first').textContent).toBe(REPRINT_MOVED_FIRST);
+  });
+
+  it('asks to save the typed Public URL, not the moved sentence, once it differs while moved', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
+      records: [{ kind: 'posters', address: 'http://192.168.1.5:8093', at: Date.now() - 86400000 }],
+    }));
+    const { container, getByTestId } = await mountEditor(makeTournament({ publicURL: OLD }));
+    await setUrl(container, 'http://10.0.4.37:8080');
+    expect(getByTestId('qr-reprint-save-first').textContent).toBe(REPRINT_SAVE_FIRST);
   });
 });

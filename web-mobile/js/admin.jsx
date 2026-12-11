@@ -37,7 +37,7 @@ import { useLatestRef } from './latest_ref.jsx';
 import { noteFirstResultCompetitions, FIRST_RESULT_CANCELLED } from './first_result_confirm.jsx';
 import { startAllHiddenDrawsNote, DRAW_PUBLISHED_TOAST, DRAW_UNPUBLISHED_TOAST } from './draw_visibility.jsx';
 
-const { useState, useEffect, useRef, useCallback } = React;
+const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 
 // closingHistoryToast (bc-mrgc): the toast editMatchScore shows for a write
 // that landed but kept something in the match's history (part of it held, or
@@ -319,6 +319,21 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   const viewKindRef = useLatestRef(view.kind);
   const [lateRefusal, setLateRefusal] = useState(null);
   useEffect(() => { if (view.kind !== "editTournament") setLateRefusal(null); }, [view.kind]);
+  // A screen opens at its top. The page otherwise keeps the scroll position of
+  // the screen before it, which left the warnings a save raises on the
+  // dashboard above the viewport. A layout effect, so a screen that scrolls to
+  // one of its own fields as it opens (Edit details) still does, after this.
+  const viewKey = `${view.kind}/${view.id || view.court || ""}`;
+  const shownViewKeyRef = useRef(viewKey);
+  useLayoutEffect(() => {
+    if (shownViewKeyRef.current === viewKey) return;
+    shownViewKeyRef.current = viewKey;
+    window.scrollTo(0, 0);
+  }, [viewKey]);
+  // Edit details opens at the Public URL when an address warning sent the
+  // organiser there (EDIT_PUBLIC_URL in qr_address.jsx). A button that hands
+  // over its click event asks for nothing.
+  const openEditTournament = (opts) => setView({ kind: "editTournament", focusPublicURL: !!opts && opts.focus === "publicURL" });
   // A password change waits for this device's queued settings saves
   // (useWaitForQueuedWrites, the one owner of that wait): the screen says what
   // it waits for, with Change the password now and Cancel. The form awaits the
@@ -1221,7 +1236,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         password={password}
         onOpenCompetition={(id, section) => setView({ kind: "competition", id, section: section || "overview" })}
         onCreateCompetition={() => setView({ kind: "createComp" })}
-        onEditTournament={() => setView({ kind: "editTournament" })}
+        onEditTournament={openEditTournament}
         onAnnounce={() => setAnnounceOpen(true)}
         onOpenSchedule={() => setView({ kind: "schedule" })}
         onOpenCalendar={() => setView({ kind: "calendar" })}
@@ -1298,6 +1313,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     <AdminEditTournament
       key={settingsReloads}
       tournament={t}
+      focusPublicURL={!!view.focusPublicURL}
       onCancel={() => setView({ kind: "dashboard" })}
       onReload={() => { setLateRefusal(null); setSettingsReloads((n) => n + 1); }}
       refusal={lateRefusal}
@@ -1339,7 +1355,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       onLogout={onLogout}
       onViewerMode={onViewerMode}
       onOpenCompetition={(id, section) => setView({ kind: "competition", id, section: section || "overview" })}
-      onEditTournament={() => setView({ kind: "editTournament" })}
+      onEditTournament={openEditTournament}
     />;
   }
 
@@ -1421,7 +1437,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       tournament={t}
       onSave={(patch, opts) => updateTournament(patch, { ...opts, quiet: true })}
       onBack={() => setView({ kind: "dashboard" })}
-      onEditTournament={() => setView({ kind: "editTournament" })}
+      onEditTournament={openEditTournament}
       onLogout={onLogout}
       onViewerMode={onViewerMode}
       password={password}
@@ -1475,7 +1491,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       onBack={() => setView({ kind: "dashboard" })}
       onOpenCompetition={(id, section) => setView({ kind: "competition", id, section: section || "overview" })}
       onCreateCompetition={() => setView({ kind: "createComp" })}
-      onEditTournament={() => setView({ kind: "editTournament" })}
+      onEditTournament={openEditTournament}
       onUpdate={(next) => updateCompetition(c.id, next)}
       // Answers { ok } so a caller that shows the outcome (the data-issue
       // banner's Reload) can say a failed request, never only the console;

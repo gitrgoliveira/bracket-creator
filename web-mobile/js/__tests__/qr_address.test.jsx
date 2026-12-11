@@ -7,7 +7,7 @@ import { API } from '../api_client.jsx';
 import { isLoopbackOrigin, isNonPublicOrigin } from '../viewer_utils.jsx';
 import {
     originOf, addressKeyOf, baseOf, publicURLIsLocal, publicURLIsLoopback, addressTested, addressConfirmed, computerMoved,
-    currentAddressURLs, reprintRecords, reprintLines, tagsCanCarryCodes, tagsCarryCodes,
+    currentAddressURLs, typedCurrentAddressURLs, reprintRecords, reprintLines, tagsCanCarryCodes, tagsCarryCodes,
     revealNoteCompetitions, revealLinkNote, qrOption, printedOn,
 } from '../qr_address.jsx';
 
@@ -362,5 +362,25 @@ describe('the export requests carry qrOption', () => {
         expect(global.fetch.mock.calls[0][0]).toBe('/api/competitions/c1/export?qr=off');
         await API.exportDrawTemplate('c1', 'pw', qrOption(true));
         expect(global.fetch.mock.calls[1][0]).toBe('/api/competitions/c1/export');
+    });
+});
+
+describe('typedCurrentAddressURLs', () => {
+    const blank = status({ publicURL: '', host: '', hostIsIP: false });
+
+    it('names this computer\'s addresses for a typed local IP it does not hold', () => {
+        expect(typedCurrentAddressURLs(blank, `${OLD}/kendo/`)).toEqual([`${NEW}/kendo`]);
+    });
+    it('names none for a held, loopback, public, hostname or unreadable address', () => {
+        expect(typedCurrentAddressURLs(blank, NEW)).toEqual([]);
+        expect(typedCurrentAddressURLs(blank, 'http://127.0.0.1:8093')).toEqual([]);
+        expect(typedCurrentAddressURLs(blank, 'https://8.8.8.8')).toEqual([]);
+        expect(typedCurrentAddressURLs(blank, 'http://kendo.local:8093')).toEqual([]);
+        expect(typedCurrentAddressURLs(blank, 'nonsense')).toEqual([]);
+        expect(typedCurrentAddressURLs(null, OLD)).toEqual([]);
+    });
+    it('names none for the saved address the organiser confirmed', () => {
+        const confirmed = status({ confirmation: { publicURL: OLD, addresses: ['10.0.4.37'] } });
+        expect(typedCurrentAddressURLs(confirmed, OLD)).toEqual([]);
     });
 });

@@ -116,6 +116,17 @@ async function download(label) {
 const tickBox = () => screen.getByTestId('qr-on-switch');
 
 describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
+  it('holds the paper warning until the first read lands, so the moved banner never replaces it', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    await mount({ publicURL: OLD });
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    await act(async () => { land(status({ publicURL: OLD, host: '192.168.1.20', held: false })); });
+    expect(await screen.findByTestId('qr-moved-banner')).toBeInTheDocument();
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+  });
+
   it('shows the moved-network banner between the intro and the list, and not the reprint list', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({
       publicURL: OLD, host: '192.168.1.20', held: false,
@@ -136,6 +147,27 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
     expect(req.fetchAddressStatus.mock.calls.length).toBeGreaterThanOrEqual(2);
     fireEvent.click(Array.from(banner.querySelectorAll('button')).find((b) => b.textContent === EDIT_DETAILS_LABEL));
     expect(onEditTournament).toHaveBeenCalledTimes(1);
+  });
+
+  it('says a confirmed address was confirmed, in the paper warning or in the reprint list that carries it, with no banner and no Undo', async () => {
+    const confirmation = { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 };
+    const confirmed = { publicURL: OLD, host: '192.168.1.20', held: false, confirmation };
+    req.fetchAddressStatus.mockResolvedValue(status(confirmed));
+    const first = await mount({ publicURL: OLD });
+    const paper = await screen.findByTestId('qr-paper-warning');
+    expect(paper).toHaveTextContent('you said it reaches this server');
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    first.unmount();
+
+    req.fetchAddressStatus.mockResolvedValue(status({
+      ...confirmed, records: [{ kind: 'tags-pdf', address: 'http://172.16.0.9:8093', at: Date.now(), competitionId: 'c1' }],
+    }));
+    await mount({ publicURL: OLD });
+    const list = await screen.findByTestId('qr-reprint-list');
+    expect(list).toHaveTextContent('you said it reaches this server');
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('folds the paper warning into the reprint list when the computer has not moved and a printout carries another address', async () => {
@@ -211,7 +243,9 @@ describe('Export PDFs: the banner or the reprint list (FR5, FR8)', () => {
       fireEvent.click(Array.from(banner.querySelectorAll('button')).find((b) => b.textContent === TEST_PHONE_LABEL));
     });
     const test = screen.getByTestId('qr-phone-test');
-    expect(banner.nextElementSibling.contains(test)).toBe(true);
+    // Under the banner (past its screen-reader announcement region), in its own group.
+    expect(test.closest('.qr-group--dialog').parentElement).toBe(banner.parentElement);
+    expect(banner.compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelectorAll('.modal-backdrop')).toHaveLength(1);
     await waitFor(() => expect(req.makeCheckCode).toHaveBeenCalledWith('pw', OLD));
   });

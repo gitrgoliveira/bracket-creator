@@ -51,6 +51,7 @@ import { useLatestRef } from "./latest_ref.jsx";
 import { publishHeight } from "./published_height.jsx";
 import { useDialogFocus } from "./dialog_focus.jsx";
 import {
+  EDIT_PUBLIC_URL,
   MovedBanner,
   PaperWarning,
   PostersQrGroup,
@@ -431,12 +432,13 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
 
         {/* The moved banner replaces both the paper warning and the reprint list
             (FR5, FR2, FR8). The blank-URL warning below needs a blank Public URL,
-            so it never shows with either. */}
+            so it never shows with either. The paper warning waits for the first
+            address read, so it never shows and then gives way to the banner. */}
         {moved ? (
           <MovedBanner qr={qr} onEditDetails={editDetails} onTestPhone={scrollToPhoneTest} />
-        ) : (
+        ) : qr.loaded && (
           <>
-            <PaperWarning url={t.publicURL} className="qr-page-banner" onEditDetails={editDetails} />
+            <PaperWarning url={t.publicURL} className="qr-page-banner" onEditDetails={editDetails} qr={qr} />
             <ReprintList qr={qr} publicURL={t.publicURL} competitions={t.competitions} />
           </>
         )}
@@ -444,7 +446,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
         {showAddressWarning && (
           <div className="alert alert--warn poster-no-print" role="note" data-testid="posters-address-warning">
             No public address is set, so the codes open this device&apos;s address ({window.location.origin}), which phones at the venue may not reach.{" "}
-            <button type="button" className="btn btn--sm" onClick={editDetails}>Set it in Edit details</button>
+            <button type="button" className="btn btn--sm" onClick={() => editDetails(EDIT_PUBLIC_URL)}>Set it in Edit details</button>
           </div>
         )}
 
@@ -611,7 +613,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
                 <div className="posters-address__line">
                   <code className="posters-address__url">{address}</code>
                   {/* The address comes from the tournament's Public URL. */}
-                  <button type="button" className="btn btn--sm" onClick={editDetails}>Change</button>
+                  <button type="button" className="btn btn--sm" onClick={() => editDetails(EDIT_PUBLIC_URL)}>Change</button>
                 </div>
               </div>
 
@@ -654,7 +656,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
             {showAddressWarning && (
               <div className="alert alert--warn posters-print-all-warning" role="note" data-testid="posters-print-all-warning">
                 No public address is set, so phones may not open these codes.{" "}
-                <button type="button" className="btn btn--sm" onClick={() => { setAskAll(false); editDetails(); }}>Set the address</button>
+                <button type="button" className="btn btn--sm" onClick={() => { setAskAll(false); editDetails(EDIT_PUBLIC_URL); }}>Set the address</button>
               </div>
             )}
             <p className="dialog-msg">{printAllMessage(list.length, linkBase(t).replace(/\/+$/, ""), dirty)}</p>

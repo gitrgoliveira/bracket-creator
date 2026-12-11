@@ -44,21 +44,38 @@ const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 // ---------------------------------------------------------------------------
 
 export const MOVED_TITLE = 'This computer has moved to another network.';
-export const MOVED_TAIL = "Anything printed with the old address won't open. Update the Public URL and reprint.";
+export const MOVED_TAIL = "QR codes and links with the old address won't open. Update the Public URL, then reprint and share the links again.";
 export const MOVED_ASIDE_BEFORE = 'Pressing ';
 export const MOVED_ASIDE_AFTER = " hides this warning until the Public URL or this computer's address changes.";
 export const PAPER_WARNING = "only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's.";
+// The paper warning once "This address is right" was pressed for it: this
+// computer is no longer at the address, and the organiser said it still works.
+export const PAPER_WARNING_CONFIRMED = 'is a local address, and you said it reaches this server. QR codes printed with it work only while that stays true.';
+// The same, once a phone test reached this server through the address while
+// this computer is no longer at it.
+export const PAPER_WARNING_TESTED = 'is a local address, and a phone test reached this server with it. QR codes printed with it work only while that stays true.';
 export const PAPER_WARNING_LOOPBACK = 'only opens on this computer. No phone can open QR codes printed with it.';
 export const REPRINT_TITLE = 'Printed with another address';
 export const REPRINTED_LABEL = 'I have reprinted them';
+export const REPRINT_CLEAR_ASIDE = 'Press this once the new ones are printed. It removes this reminder for good and cannot be undone.';
 export const REPRINT_SAVE_FIRST = 'Save the new Public URL first. Then you can mark these as reprinted.';
 export const EDIT_DETAILS_LABEL = 'Edit details';
+// What an Edit details button from these parts asks for: the page opens at
+// the Public URL, the field every warning here sends the organiser to fix.
+export const EDIT_PUBLIC_URL = Object.freeze({ focus: 'publicURL' });
 export const TEST_PHONE_LABEL = 'Test with your phone';
 export const ADDRESS_RIGHT_LABEL = 'This address is right';
+// The same line while this computer has moved and the field holds the saved
+// Public URL: there is no new URL to save, so it names the two ways out.
+export const REPRINT_MOVED_FIRST = `This computer has moved to another network. Use its new address above and save, or press ${ADDRESS_RIGHT_LABEL} on the dashboard. Then you can mark these as reprinted.`;
+// The same line while the field holds a local address this computer does not
+// hold and its own address is offered above: saving the typed one would keep a
+// code that cannot work, so it points to the offered address.
+export const REPRINT_USE_ADDRESS_FIRST = 'Use this computer\'s address above and save. Then you can mark these as reprinted.';
 export const NEW_CODE_LABEL = 'New code';
 export const TESTED_LABEL = 'Tested on this network';
 export const UNTESTED_LABEL = 'Not tested on this network';
-export const PHONE_TEST_HINT = 'Scan it with a phone on the network attendees will use. This turns to Tested when the phone opens the page. The code works once, for 10 minutes.';
+export const PHONE_TEST_HINT = 'Scan it with a phone on the network attendees will use. This turns to Tested when the phone opens the page. Only the first scan counts, within 10 minutes.';
 export const PHONE_TEST_EXPIRED = 'This code has expired.';
 export const PHONE_TEST_TOO_LONG = 'This address is too long to put in a QR code. Shorten the Public URL in Edit details.';
 export const PHONE_TEST_DIALOG_NOTE = 'A phone can open it only while this computer is still at that address.';
@@ -164,28 +181,60 @@ export function addressConfirmed(status) {
 // computer does not hold, and no phone test or confirmation vouches for it.
 // A hostname is never judged; a failed status read (null) is never moved.
 export function computerMoved(status) {
-    if (!status || !String(status.publicURL || '').trim()) return false;
-    if (!status.hostIsIP || status.held) return false;
-    return !addressTested(status, status.publicURL) && !addressConfirmed(status);
+    return hostMovedAway(status) && !addressTested(status, status.publicURL) && !addressConfirmed(status);
 }
 
-// currentAddressURLs: the Public URL with its host replaced by each of this
-// computer's current addresses, keeping its scheme, port and path, as the banner
-// names them (an IPv6 address in brackets).
-export function currentAddressURLs(status) {
+// hostMovedAway: the Public URL is set and its host is an IP address this
+// computer does not hold. A hostname is never judged; a failed status read
+// (null) is never moved.
+function hostMovedAway(status) {
+    if (!status || !String(status.publicURL || '').trim()) return false;
+    return !!status.hostIsIP && !status.held;
+}
+
+// paperVouch: how the organiser or a phone vouched for the address the paper
+// warning for `url` names while this computer is no longer at it: 'confirmed'
+// ("This address is right"), 'tested' (a phone test passed), or '' when
+// neither did, so the warning says the address works only on the network this
+// computer is on now.
+function paperVouch(status, url) {
+    if (!hostMovedAway(status) || addressKeyOf(url) !== addressKeyOf(status.publicURL)) return '';
+    if (addressTested(status, status.publicURL)) return 'tested';
+    return addressConfirmed(status) ? 'confirmed' : '';
+}
+
+// currentAddressURLs: `base` (the saved Public URL by default) with its host
+// replaced by each of this computer's current addresses, keeping its scheme,
+// port and path, as the banner names them (an IPv6 address in brackets).
+export function currentAddressURLs(status, base = status.publicURL) {
     const out = [];
-    let base;
+    let parsed;
     try {
-        base = new URL(String(status.publicURL || '').trim());
+        parsed = new URL(String(base || '').trim());
     } catch {
         return out;
     }
     for (const a of status.addresses || []) {
-        const u = new URL(base.href);
+        const u = new URL(parsed.href);
         u.hostname = String(a).includes(':') ? `[${a}]` : String(a);
         out.push(u.origin + u.pathname.replace(/\/+$/, ''));
     }
     return out;
+}
+
+// typedCurrentAddressURLs: the current addresses for a Public URL as typed on
+// Edit details, when it is a local IP address (not loopback) this computer
+// does not hold and nobody vouched for it: its paper warning would claim the
+// address works on the network this computer is on now, which is false for it.
+// [] for a hostname, a held or public address, or a vouched one.
+export function typedCurrentAddressURLs(status, url) {
+    const u = parseHttpURL(url);
+    if (!status || !u || !publicURLIsLocal(url) || publicURLIsLoopback(url)) return [];
+    const host = u.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    const isIP = host.includes(':') || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+    const held = (status.addresses || []).some((a) => String(a).toLowerCase() === host);
+    if (!isIP || held || paperVouch(status, url)) return [];
+    return currentAddressURLs(status, url);
 }
 
 // reprintRecords: the printouts whose QR codes carry another address than the
@@ -279,16 +328,25 @@ const REFRESH_EVENTS = new Set(['address_checked', 'address_status_updated', 'to
 // through the outbox lands, then the page re-reads once), on the events
 // above, and after a confirm, a clear or a print (`refresh`). No polling. A
 // read that fails leaves `status` null: no banner, no reprint list, Not
-// tested. Answers { status, password, refresh, apply }: `apply` lays a write's
-// answer on the status at once (a whole AddressStatus, or {records}).
+// tested. Answers { status, loaded, password, refresh, apply }: `loaded` is
+// true once the first read has settled, failed or not, and stays true after,
+// so a screen holds the paper warning until it knows whether the computer
+// moved instead of drawing one box and swapping it for the other. `apply` lays a
+// write's answer on the status at once (a whole AddressStatus, or {records}).
 export function useAddressStatus({ password, publicURL }) {
     const [status, setStatus] = useState(null);
+    const [loaded, setLoaded] = useState(false);
     const seqRef = useRef(0);
     const refresh = useCallback(() => {
         const seq = ++seqRef.current;
+        const settle = (s) => {
+            if (seq !== seqRef.current) return;
+            setStatus(s);
+            setLoaded(true);
+        };
         return fetchAddressStatus(password).then(
-            (s) => { if (seq === seqRef.current) setStatus(s || null); return s || null; },
-            () => { if (seq === seqRef.current) setStatus(null); return null; },
+            (s) => { settle(s || null); return s || null; },
+            () => { settle(null); return null; },
         );
     }, [password]);
     const refreshRef = useRef(refresh);
@@ -303,10 +361,11 @@ export function useAddressStatus({ password, publicURL }) {
     const apply = useCallback((next) => {
         // A read already out answers older facts than this write's.
         seqRef.current++;
+        setLoaded(true);
         setStatus((s) => (s ? { ...s, ...next } : (next && 'publicURL' in next ? next : s)));
     }, []);
 
-    return { status, password, refresh, apply };
+    return { status, loaded, password, refresh, apply };
 }
 
 // ---------------------------------------------------------------------------
@@ -392,6 +451,9 @@ export function scrollToPhoneTest() {
 // when computerMoved holds. Three equal buttons: Edit details, Test with your
 // phone (the screen's own phone test, or the dashboard's dialog) and This
 // address is right, with the line under them saying what the last one does.
+// The three buttons are always in view; in a dialog they share one compact row
+// at every width (css/styles.css), so the banner leaves the downloads under it
+// in reach.
 export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-page-banner' }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -400,6 +462,7 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
     const old = addressKeyOf(status.publicURL);
     const current = currentAddressURLs(status);
 
+    // The write lays the server's answer on the status and reads it again.
     const confirm = () => {
         if (busy) return;
         setBusy(true);
@@ -435,8 +498,8 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
                         {` ${MOVED_TAIL}`}
                     </p>
                 )}
-                <div className="qr-banner__actions">
-                    <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                <div className="qr-banner__actions qr-banner__actions--moved">
+                    <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                     <button type="button" className="btn" onClick={onTestPhone}>{TEST_PHONE_LABEL}</button>
                     <button type="button" className="btn" onClick={confirm} disabled={busy}>{ADDRESS_RIGHT_LABEL}</button>
                 </div>
@@ -447,8 +510,11 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
     );
 }
 
-function PaperSentence({ url }) {
-    const rest = publicURLIsLoopback(url) ? PAPER_WARNING_LOOPBACK : PAPER_WARNING;
+const PAPER_VOUCHED_WORDS = { confirmed: PAPER_WARNING_CONFIRMED, tested: PAPER_WARNING_TESTED };
+
+function PaperSentence({ url, vouch }) {
+    let rest = PAPER_VOUCHED_WORDS[vouch] || PAPER_WARNING;
+    if (publicURLIsLoopback(url)) rest = PAPER_WARNING_LOOPBACK;
     return <><code>{baseOf(url)}</code> {rest}</>;
 }
 
@@ -456,9 +522,12 @@ function PaperSentence({ url }) {
 // (FR1, FR2). Shows only when publicURLIsLocal holds, naming the address and
 // using the loopback sentence when it only opens on this computer. With
 // onEditDetails, the banner adds an Edit details button inside .qr-banner__body.
-export function PaperWarning({ url, className = '', id, onEditDetails }) {
+// With `qr`, an address the organiser confirmed or a phone test reached is
+// worded as such.
+export function PaperWarning({ url, className = '', id, onEditDetails, qr }) {
     if (!publicURLIsLocal(url)) return null;
-    const text = <p className="qr-banner__text"><PaperSentence url={url} /></p>;
+    const vouch = paperVouch(qr && qr.status, url);
+    const text = <p className="qr-banner__text"><PaperSentence url={url} vouch={vouch} /></p>;
     return (
         <div id={id} className={`alert alert--warn qr-banner qr-banner--paper${className ? ` ${className}` : ''}`} data-testid="qr-paper-warning">
             <span className="qr-banner__icon"><Icon name="printer" size={16} /></span>
@@ -466,7 +535,7 @@ export function PaperWarning({ url, className = '', id, onEditDetails }) {
                 <div className="qr-banner__body">
                     {text}
                     <div className="qr-banner__actions">
-                        <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                        <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                     </div>
                 </div>
             ) : text}
@@ -474,14 +543,32 @@ export function PaperWarning({ url, className = '', id, onEditDetails }) {
     );
 }
 
+// focusPageAnchor: `from` holds the focus and is about to leave the page (a
+// list that clears itself). The focus goes to the dialog it is in, or else
+// the page heading, without scrolling, so a keyboard user keeps their place
+// instead of landing on the top of the document. A focus that has already
+// moved elsewhere is left alone.
+function focusPageAnchor(from) {
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== from) return;
+    const target = from.closest('[role="dialog"]') || document.querySelector('.page-head__title');
+    if (!target) return;
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+}
+
 // ReprintList: the printouts made with another address than `publicURL` (FR8),
 // one line per day and address, and "I have reprinted them", which clears
 // exactly the records listed. With `clearable = false` (while typing a new
 // Public URL on Edit details), the list stays as a warning without the button.
+// `movedFirst` says why: this computer has moved and the field holds the saved
+// Public URL, so the line names the way out instead of asking to save a new one.
+// `useAddressFirst` says the typed address is not one this computer holds while
+// its own is offered above, so the line points to that one.
 // When `paperUrl` is a local address, the paper sentence sits under the list
 // and `onEditDetails` sits beside the clear button so one banner covers both.
 // Shows only when there is one.
-export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner', clearable = true, paperUrl = '', onEditDetails }) {
+export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-banner', clearable = true, movedFirst = false, useAddressFirst = false, paperUrl = '', onEditDetails }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const status = qr && qr.status;
@@ -490,8 +577,9 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
     const lines = reprintLines(listed, competitions);
     const showPaper = publicURLIsLocal(paperUrl);
 
-    const clear = () => {
+    const clear = (e) => {
         if (busy) return;
+        const pressed = e.currentTarget;
         setBusy(true);
         setError('');
         const records = listed.map((r) => ({
@@ -501,7 +589,12 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
             ...(r.competitionId ? { competitionId: r.competitionId } : {}),
         }));
         clearPrintRecords(qr.password, records).then(
-            (answer) => { qr.apply({ records: (answer && answer.records) || [] }); qr.refresh(); },
+            (answer) => {
+                // The list goes with the button that holds the focus.
+                focusPageAnchor(pressed);
+                qr.apply({ records: (answer && answer.records) || [] });
+                qr.refresh();
+            },
             (err) => setError(shownMessage(err, 'Not saved: ')),
         ).finally(() => setBusy(false));
     };
@@ -517,17 +610,18 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
                     ))}
                 </ul>
                 {showPaper && (
-                    <p className="qr-banner__aside" data-testid="qr-reprint-paper"><PaperSentence url={paperUrl} /></p>
+                    <p className="qr-banner__aside" data-testid="qr-reprint-paper"><PaperSentence url={paperUrl} vouch={paperVouch(status, paperUrl)} /></p>
                 )}
+                {clearable && <p className="qr-banner__aside" data-testid="qr-reprint-clear-aside">{REPRINT_CLEAR_ASIDE}</p>}
                 {clearable ? (
                     <div className="qr-banner__actions">
                         <button type="button" className="btn" onClick={clear} disabled={busy}>{REPRINTED_LABEL}</button>
                         {showPaper && onEditDetails && (
-                            <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                            <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                         )}
                     </div>
                 ) : (
-                    <p className="qr-banner__aside" data-testid="qr-reprint-save-first">{REPRINT_SAVE_FIRST}</p>
+                    <p className="qr-banner__aside" data-testid="qr-reprint-save-first">{movedFirst ? REPRINT_MOVED_FIRST : useAddressFirst ? REPRINT_USE_ADDRESS_FIRST : REPRINT_SAVE_FIRST}</p>
                 )}
                 {clearable && error && <p className="qr-banner__error" role="alert" data-testid="qr-reprint-error">{error}</p>}
             </div>
@@ -558,9 +652,9 @@ export function QrRowAddress({ codesOn, address }) {
 // colour is never the only signal.
 export function TestBadge({ tested }) {
     return tested ? (
-        <span className="badge badge--tested" data-testid="qr-test-badge"><Icon name="circle-check" size={12} />{TESTED_LABEL}</span>
+        <span className="badge badge--tested" data-testid="qr-test-badge"><Icon name="circle-check" size={14} />{TESTED_LABEL}</span>
     ) : (
-        <span className="badge badge--untested" data-testid="qr-test-badge"><Icon name="circle" size={12} />{UNTESTED_LABEL}</span>
+        <span className="badge badge--untested" data-testid="qr-test-badge"><Icon name="circle" size={14} />{UNTESTED_LABEL}</span>
     );
 }
 
@@ -815,7 +909,7 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
             {!has && <p id={hintId} className="field__hint qr-switch-note" data-testid="qr-set-url-hint">{SET_PUBLIC_URL_HINT}</p>}
             {!has && onEditDetails && (
                 <div className="qr-switch-note">
-                    <button type="button" className="btn" onClick={onEditDetails}>{EDIT_DETAILS_LABEL}</button>
+                    <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                 </div>
             )}
             <div ref={swapRef} className="qr-tags-swap" style={reserve ? { minHeight: `${reserve}px` } : undefined}>
@@ -827,9 +921,20 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
                 ) : (
                     <>
                         <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
-                        {has && revealNote && <p className="field__hint qr-reveal-note" data-testid="qr-off-reveal-note">{revealNote}</p>}
+                        {has && revealNote && (
+                            <div className="alert alert--warn qr-banner qr-reveal-note" data-testid="qr-off-reveal-note">
+                                <span className="qr-banner__icon"><Icon name="triangle-alert" size={16} /></span>
+                                <p className="qr-banner__text">{revealNote}</p>
+                            </div>
+                        )}
                     </>
                 )}
+            </div>
+            {/* What unticking does is announced by this region, which is always
+                mounted: a live region that arrives already holding its text is not
+                read out. The swap above draws the same words for the eye. */}
+            <div className="sr-only" role="status" data-testid="qr-off-status">
+                {on ? '' : [TAGS_WITHOUT_CODES, has ? revealNote : ''].filter(Boolean).join(' ')}
             </div>
         </div>
     );

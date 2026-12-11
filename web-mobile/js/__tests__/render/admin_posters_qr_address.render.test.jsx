@@ -25,7 +25,7 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 
 const { AdminPostersPage, PRINTING_CLASS } = await import('../../admin_posters.jsx');
 const { POSTER_RULES } = await import('../../posters_model.jsx');
-const { MOVED_TITLE, PAPER_WARNING, REPRINT_TITLE, UNTESTED_LABEL, TESTED_LABEL, EDIT_DETAILS_LABEL } = await import('../../qr_address.jsx');
+const { MOVED_TITLE, PAPER_WARNING, PAPER_WARNING_CONFIRMED, REPRINT_TITLE, UNTESTED_LABEL, TESTED_LABEL, EDIT_DETAILS_LABEL } = await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
 const VENUE = 'http://10.0.4.37:8093';
@@ -127,6 +127,16 @@ describe('the banners above the picker', () => {
     expect(onEditTournament).toHaveBeenCalledTimes(1);
   });
 
+  it('says in the paper warning that the address was confirmed, with no banner and no Undo', async () => {
+    const confirmation = { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 };
+    req.fetchAddressStatus.mockResolvedValue(status({ held: false, addresses: ['10.0.4.37'], confirmation }));
+    await mount();
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(PAPER_WARNING_CONFIRMED);
+    expect(screen.getByTestId('qr-paper-warning')).not.toHaveTextContent(PAPER_WARNING);
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
   it('shows the paper warning for a saved local Public URL the computer still holds', async () => {
     await mount();
     expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(PAPER_WARNING);
@@ -142,6 +152,19 @@ describe('the banners above the picker', () => {
     expect(paper).toContainElement(btn);
     await tap(EDIT_DETAILS_LABEL);
     expect(onEditTournament).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the paper warning until the first read lands, so the moved banner never replaces it', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    render(<AdminPostersPage tournament={base()} password="pw" onSave={vi.fn(async () => true)} onBack={vi.fn()}
+      onEditTournament={onEditTournament} onLogout={vi.fn()} onViewerMode={vi.fn()} />);
+    await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalled());
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    await act(async () => { land(status({ held: false, addresses: ['10.0.4.37'] })); });
+    expect(await screen.findByTestId('qr-moved-banner')).toBeInTheDocument();
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
   });
 
   it('shows the paper warning while the status cannot be read, since it judges the saved Public URL alone', async () => {

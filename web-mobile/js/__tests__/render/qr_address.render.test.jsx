@@ -5,6 +5,9 @@
 // The requests are mocked at the module the parts import them from.
 
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
@@ -22,12 +25,12 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
 }));
 
 const {
-    MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
+    EDIT_PUBLIC_URL, PAPER_WARNING_CONFIRMED, PAPER_WARNING_TESTED, REPRINT_CLEAR_ASIDE, MovedBanner, PaperWarning, ReprintList, PhoneTest, TagsQrGroup, PostersQrGroup, PhoneTestDialog,
     useQrCodesOn, useAddressStatus, recordPosters, scrollToPhoneTest,
     MOVED_TITLE, PAPER_WARNING, PAPER_WARNING_LOOPBACK, PHONE_TEST_HINT, PHONE_TEST_EXPIRED, PHONE_TEST_TOO_LONG,
     PHONE_TEST_DIALOG_NOTE, PHONE_TEST_DIALOG_MOVED_NOTE, TAGS_WITHOUT_CODES,
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
-    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, NEW_CODE_LABEL, TAGS_GROUP_TITLE,
+    ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, REPRINT_MOVED_FIRST, NEW_CODE_LABEL, TAGS_GROUP_TITLE,
 } = await import('../../qr_address.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
@@ -68,16 +71,39 @@ describe('MovedBanner', () => {
         const banner = screen.getByTestId('qr-moved-banner');
         expect(banner).toHaveTextContent(MOVED_TITLE);
         expect(banner).toHaveTextContent(`The Public URL points at ${OLD}, but this computer is now at ${NEW}.`);
-        expect(banner).toHaveTextContent("Anything printed with the old address won't open.");
+        expect(banner).toHaveTextContent("QR codes and links with the old address won't open. Update the Public URL, then reprint and share the links again.");
         fireEvent.click(screen.getByRole('button', { name: EDIT_DETAILS_LABEL }));
         fireEvent.click(screen.getByRole('button', { name: TEST_PHONE_LABEL }));
-        expect(onEdit).toHaveBeenCalledTimes(1);
+        expect(onEdit).toHaveBeenCalledWith(EDIT_PUBLIC_URL);
         expect(onTest).toHaveBeenCalledTimes(1);
     });
 
     it('joins several current addresses with "or"', () => {
         render(<MovedBanner qr={qrOf(status({ addresses: ['10.0.4.37', '10.0.5.2'] }))} />);
         expect(screen.getByTestId('qr-moved-banner')).toHaveTextContent(`now at ${NEW} or http://10.0.5.2:8093.`);
+    });
+
+    it('always shows its three buttons and the line under them, in one actions row, never behind a disclosure', () => {
+        const props = { qr: qrOf(status()), onEditDetails: vi.fn(), onTestPhone: vi.fn() };
+        const saved = window.matchMedia;
+        const widths = [saved, () => ({ matches: true, addEventListener() {}, removeEventListener() {} })];
+        try {
+            for (const matchMedia of widths) {
+                window.matchMedia = matchMedia;
+                const { unmount } = render(<MovedBanner {...props} />);
+                const banner = screen.getByTestId('qr-moved-banner');
+                expect(banner.querySelector('details, summary')).toBeNull();
+                const row = banner.querySelector('.qr-banner__actions--moved');
+                const buttons = [EDIT_DETAILS_LABEL, TEST_PHONE_LABEL, ADDRESS_RIGHT_LABEL].map((name) => screen.getByRole('button', { name }));
+                buttons.forEach((b) => expect(row.contains(b)).toBe(true));
+                expect(banner.querySelector('.qr-banner__aside')).toBeVisible();
+                fireEvent.click(buttons[0]);
+                expect(props.onEditDetails).toHaveBeenCalledWith(EDIT_PUBLIC_URL);
+                unmount();
+            }
+        } finally {
+            window.matchMedia = saved;
+        }
     });
 
     it('says so when the computer has no address', () => {
@@ -175,7 +201,30 @@ describe('PaperWarning', () => {
         const btn = screen.getByRole('button', { name: EDIT_DETAILS_LABEL });
         expect(el).toContainElement(btn);
         fireEvent.click(btn);
-        expect(onEdit).toHaveBeenCalledTimes(1);
+        expect(onEdit).toHaveBeenCalledWith(EDIT_PUBLIC_URL);
+    });
+
+    it('does not say the address works only on this computer\'s network once the address was confirmed', () => {
+        const confirmed = status({ confirmation: { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 } });
+        const { rerender } = render(<PaperWarning url={OLD} qr={qrOf(status())} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${OLD} ${PAPER_WARNING}`);
+        rerender(<PaperWarning url={OLD} qr={qrOf(confirmed)} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${OLD} ${PAPER_WARNING_CONFIRMED}`);
+        // An address typed since is not the one confirmed.
+        rerender(<PaperWarning url={NEW} qr={qrOf(confirmed)} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${NEW} ${PAPER_WARNING}`);
+    });
+
+    it('says a phone reached the address, not that it needs this computer\'s network, once a phone test passed while the computer has moved', () => {
+        const tested = status({ pass: { address: OLD, addresses: ['10.0.4.37'], at: 5 } });
+        const { rerender } = render(<PaperWarning url={OLD} qr={qrOf(tested)} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${OLD} ${PAPER_WARNING_TESTED}`);
+        // An address typed since is not the one tested.
+        rerender(<PaperWarning url={NEW} qr={qrOf(tested)} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${NEW} ${PAPER_WARNING}`);
+        // A computer that still holds the address has nothing to vouch for.
+        rerender(<PaperWarning url={OLD} qr={qrOf(status({ held: true, pass: tested.pass }))} />);
+        expect(screen.getByTestId('qr-paper-warning')).toHaveTextContent(`${OLD} ${PAPER_WARNING}`);
     });
 });
 
@@ -214,6 +263,46 @@ describe('ReprintList', () => {
         expect(qr.refresh).toHaveBeenCalled();
     });
 
+    it('says before the press that clearing cannot be undone', () => {
+        render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
+        expect(screen.getByTestId('qr-reprint-clear-aside')).toHaveTextContent(REPRINT_CLEAR_ASIDE);
+    });
+
+    it('moves the focus to the page heading when the cleared list takes its button away', async () => {
+        req.clearPrintRecords.mockResolvedValue({ records: [] });
+        const heading = document.createElement('h1');
+        heading.className = 'page-head__title';
+        document.body.appendChild(heading);
+        try {
+            render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
+            const button = screen.getByRole('button', { name: REPRINTED_LABEL });
+            button.focus();
+            fireEvent.click(button);
+            await waitFor(() => expect(heading).toHaveFocus());
+        } finally {
+            heading.remove();
+        }
+    });
+
+    it('leaves the focus alone when it has already moved elsewhere', async () => {
+        req.clearPrintRecords.mockResolvedValue({ records: [] });
+        const heading = document.createElement('h1');
+        heading.className = 'page-head__title';
+        const other = document.createElement('input');
+        document.body.append(heading, other);
+        try {
+            render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
+            fireEvent.click(screen.getByRole('button', { name: REPRINTED_LABEL }));
+            other.focus();
+            await waitFor(() => expect(req.clearPrintRecords).toHaveBeenCalled());
+            await act(async () => {});
+            expect(other).toHaveFocus();
+        } finally {
+            heading.remove();
+            other.remove();
+        }
+    });
+
     it('shows why a clear was refused', async () => {
         req.clearPrintRecords.mockRejectedValue(new Error('Something went wrong.'));
         render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} />);
@@ -228,6 +317,13 @@ describe('ReprintList', () => {
         expect(list).toHaveTextContent(REPRINT_SAVE_FIRST);
         expect(screen.queryByRole('button', { name: REPRINTED_LABEL })).toBeNull();
         expect(req.clearPrintRecords).not.toHaveBeenCalled();
+    });
+
+    it('shows the moved line instead when movedFirst says the field already holds the saved address', () => {
+        render(<ReprintList qr={qrOf(status({ records }))} publicURL={NEW} competitions={comps} clearable={false} movedFirst />);
+        const list = screen.getByTestId('qr-reprint-list');
+        expect(list).toHaveTextContent(REPRINT_MOVED_FIRST);
+        expect(list).not.toHaveTextContent(REPRINT_SAVE_FIRST);
     });
 
     it('folds the paper warning sentence and Edit details button into the banner when paperUrl is local', () => {
@@ -442,6 +538,31 @@ describe('TagsQrGroup', () => {
         expect(req.makeCheckCode).not.toHaveBeenCalled();
     });
 
+    it('draws the Reveal link note as an amber warning, not as grey fine print', () => {
+        render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={false} revealNote="Men hides names." />);
+        const note = screen.getByTestId('qr-off-reveal-note');
+        expect(note.classList.contains('alert--warn')).toBe(true);
+        expect(note.classList.contains('field__hint')).toBe(false);
+        // It carries its own look, never the paper warning's modifier.
+        expect(note.classList.contains('qr-banner--paper')).toBe(false);
+    });
+
+    it('announces what unticking does through a status region that stays mounted', async () => {
+        const props = { qr: qrOf(status()), publicURL: NEW, revealNote: 'Men hides names.' };
+        const { rerender } = render(<TagsQrGroup {...props} codesOn />);
+        await screen.findByTestId('qr-test-code');
+        const region = screen.getByTestId('qr-off-status');
+        expect(region).toHaveAttribute('role', 'status');
+        expect(region).toBeEmptyDOMElement();
+        rerender(<TagsQrGroup {...props} codesOn={false} />);
+        // The same element, now holding the words.
+        expect(screen.getByTestId('qr-off-status')).toBe(region);
+        expect(region).toHaveTextContent(`${TAGS_WITHOUT_CODES} Men hides names.`);
+        rerender(<TagsQrGroup {...props} codesOn />);
+        expect(region).toBeEmptyDOMElement();
+        await screen.findByTestId('qr-test-code');
+    });
+
     it('with no Public URL the box is unticked and disabled, with the hint to set it', () => {
         render(<TagsQrGroup qr={qrOf(status())} publicURL="" codesOn revealNote="Men hides names." />);
         const box = screen.getByTestId('qr-on-switch');
@@ -482,7 +603,7 @@ describe('TagsQrGroup', () => {
         const above = (a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
         expect(above(box, screen.getByTestId('qr-phone-test'))).toBe(true);
         rerender(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={false} />);
-        expect(above(box, screen.getByText(TAGS_WITHOUT_CODES))).toBe(true);
+        expect(above(box, screen.getByText(TAGS_WITHOUT_CODES, { selector: 'p.qr-address' }))).toBe(true);
     });
 
     it('appends an optional className to the root element', async () => {
@@ -761,11 +882,72 @@ describe('useAddressStatus', () => {
         await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2));
     });
 
+    it('reports loaded once the first read settles, failed or not, and keeps it across a re-read', async () => {
+        let land;
+        req.fetchAddressStatus.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+        function LoadedProbe({ publicURL }) {
+            const qr = useAddressStatus({ password: 'pw', publicURL });
+            return <p data-testid="loaded">{String(qr.loaded)}</p>;
+        }
+        const { rerender } = render(<LoadedProbe publicURL={OLD} />);
+        expect(screen.getByTestId('loaded')).toHaveTextContent('false');
+        await act(async () => { land(status()); });
+        expect(screen.getByTestId('loaded')).toHaveTextContent('true');
+        req.fetchAddressStatus.mockReturnValueOnce(new Promise(() => {}));
+        rerender(<LoadedProbe publicURL={NEW} />);
+        await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2));
+        expect(screen.getByTestId('loaded')).toHaveTextContent('true');
+    });
+
+    it('draws no moved banner while the status is read, and the banner arrives when it lands', async () => {
+        let land;
+        req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+        const { container } = render(<Probe publicURL={OLD} />);
+        expect(container.querySelector('.alert')).toBeNull();
+        await act(async () => { land(status()); });
+        expect(screen.getByTestId('qr-moved-banner')).toBeInTheDocument();
+    });
+
+    it('reports loaded after a failed first read', async () => {
+        req.fetchAddressStatus.mockRejectedValue(new Error('down'));
+        function LoadedProbe() {
+            const qr = useAddressStatus({ password: 'pw', publicURL: OLD });
+            return <p data-testid="loaded">{String(qr.loaded)}</p>;
+        }
+        render(<LoadedProbe />);
+        await waitFor(() => expect(screen.getByTestId('loaded')).toHaveTextContent('true'));
+    });
+
     it('shows no banner when the read fails', async () => {
         req.fetchAddressStatus.mockRejectedValue(new Error('down'));
         const { container } = render(<Probe publicURL={OLD} />);
         await waitFor(() => expect(req.fetchAddressStatus).toHaveBeenCalled());
-        expect(container).toBeEmptyDOMElement();
+        expect(container.querySelector('.alert')).toBeNull();
+    });
+});
+
+describe('the address banners\' styles in a dialog', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
+
+    it('takes the size of the download rows above it, and keeps the cap on the export page', () => {
+        expect(css).toMatch(/\n\.qr-group__title \{[^}]*font-size: var\(--fs-title-card\)/);
+        expect(css).toMatch(/\n\.modal \.qr-group__title \{[^}]*font-size: var\(--fs-base\)/);
+    });
+
+    it('measures the moved banner\'s aside against a 16px paragraph on a page and a 13px one in a dialog', () => {
+        expect(css).toMatch(/\n\.qr-banner__aside \{[^}]*max-width: calc\(70ch \* 16 \/ 13\)/);
+        expect(css).toMatch(/\n\.modal \.qr-banner__aside \{[^}]*max-width: 70ch/);
+    });
+
+    it('runs the paper warning full width only where it stacks with the reprint list', () => {
+        expect(css).not.toMatch(/\n\.qr-banner--paper \.qr-banner__text \{/);
+        expect(css).toMatch(/\.qr-field-notes \.qr-banner--paper \.qr-banner__text,\n\.qr-page-banner\.qr-banner--paper:has\(\+ \.qr-banner--reprint\) \.qr-banner__text,\n\.modal \.qr-banner--paper \.qr-banner__text \{\s*max-width: none/);
+    });
+
+    it('leaves the moved banner\'s dialog buttons to the stacking container rule, each a 44px target', () => {
+        expect(css).toMatch(/@container \(max-width: 560px\) \{\s*\.qr-banner__actions:has\(> \.btn \+ \.btn\) \{\s*flex-direction: column/);
+        expect(css).not.toMatch(/\.qr-banner__actions--moved \{[^}]*grid-template-columns/);
+        expect(css).toMatch(/\.modal \.qr-banner__actions--moved \.btn \{[^}]*min-height: 44px/);
     });
 });
 

@@ -210,7 +210,7 @@ import {
 } from './public_names_fields.jsx';
 import {
   useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, publicURLIsLoopback, reprintRecords, addressKeyOf,
-  computerMoved, currentAddressURLs,
+  computerMoved, currentAddressURLs, typedCurrentAddressURLs,
 } from './qr_address.jsx';
 
 function focusAndScrollField(el) {
@@ -222,7 +222,7 @@ function focusAndScrollField(el) {
   }
 }
 
-function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
+function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
   // In locked mode the on-disk Password is irrelevant: auth comes
   // from TOURNAMENT_PASSWORD_HASH and the backend rejects PUTs that
   // try to set a non-empty password. Surfacing the field anyway would
@@ -348,27 +348,30 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   // read for the SAVED Public URL; the judgement is made on the typed one.
   const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
   const moved = computerMoved(addressQr.status);
-  const currentAddresses = moved ? currentAddressURLs(addressQr.status) : [];
-  // While moved and the typed address is not a current one, hide the LAN
+  const typedUnheldAddresses = typedCurrentAddressURLs(addressQr.status, publicURL);
+  const currentAddresses = moved ? currentAddressURLs(addressQr.status) : typedUnheldAddresses;
+  // While moved, or while the typed address is a local IP this computer does
+  // not hold, and the typed address is not a current one, hide the LAN
   // paper warning: "only works on the network this computer is on now" would
   // contradict the current-address line above it. A loopback address always
   // warns: its sentence contradicts nothing, and no phone can open that code.
   const typedIsCurrent = currentAddresses.some((u) => addressKeyOf(u) === addressKeyOf(publicURL));
-  const paperWarns = publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent || publicURLIsLoopback(publicURL));
+  const paperWarns = addressQr.loaded && publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent || publicURLIsLoopback(publicURL));
   const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
   const addressWarns = paperWarns || reprintShows;
   // A warning must never sit behind a collapsed card: open it when one shows.
   useEffect(() => { if (addressWarns) setPublicOpen(true); }, [addressWarns]);
-  // When Edit details opens after a network move, open Public information once
-  // and focus Public URL unless the organiser already started typing in a field.
+  // When Edit details opens after a network move, or from an address warning
+  // (`focusPublicURL`), open Public information once and focus Public URL
+  // unless the organiser already started typing in a field.
   useEffect(() => {
-    if (!moved || movedFocusHandledRef.current) return;
+    if (!(moved || focusPublicURL) || movedFocusHandledRef.current) return;
     movedFocusHandledRef.current = true;
     const active = typeof document !== "undefined" ? document.activeElement : null;
     if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "") || active.isContentEditable)) return;
     setPublicOpen(true);
     setPendingMovedFocus(true);
-  }, [moved]);
+  }, [moved, focusPublicURL]);
   useEffect(() => {
     if (!pendingMovedFocus || !publicOpen) return;
     setPendingMovedFocus(false);
@@ -729,27 +732,39 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                   while deciding did not. */}
               <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
               {currentAddresses.length > 0 && (
-                <div className="qr-current-address" data-testid="qr-current-address">
-                  {currentAddresses.map((u, i) => (
-                    <div key={u} className="qr-current-address__line">
-                      <span id={`edit-public-url-current-address-${i}`}>This computer is now at <code>{u}</code>.</span>
-                      {addressKeyOf(publicURL) === addressKeyOf(u) ? (
-                        <span className="field__hint">Filled in. Save changes to use it.</span>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={() => {
-                            setPublicURL(u);
-                            movedFocusHandledRef.current = true;
-                            if (publicUrlRef.current) publicUrlRef.current.focus();
-                          }}
-                        >
-                          {currentAddresses.length === 1 ? "Use this address" : `Use ${u}`}
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                <div className="alert alert--warn qr-banner qr-current-address" data-testid="qr-current-address">
+                  <span className="qr-banner__icon"><Icon name="triangle-alert" size={16} /></span>
+                  <div className="qr-banner__body">
+                    {currentAddresses.map((u, i) => (
+                      <div key={u} className="qr-current-address__line">
+                        <span id={`edit-public-url-current-address-${i}`}>
+                          {moved ? (
+                            <>This computer is now at <code>{u}</code>.</>
+                          ) : (
+                            <>
+                              This computer is not at <code>{publicURL.trim()}</code>; it is at <code>{u}</code>.
+                              {i === 0 && " QR codes printed with the typed address only open if that address reaches this server."}
+                            </>
+                          )}
+                        </span>
+                        {addressKeyOf(publicURL) === addressKeyOf(u) ? (
+                          <span className="field__hint">Filled in. Save changes to use it.</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => {
+                              setPublicURL(u);
+                              movedFocusHandledRef.current = true;
+                              if (publicUrlRef.current) publicUrlRef.current.focus();
+                            }}
+                          >
+                            {currentAddresses.length === 1 ? "Use this computer's address" : `Use ${u}`}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
               {publicURL.trim() === "" && isNonPublicOrigin(window.location.origin) && (
@@ -763,13 +778,15 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
               )}
               {addressWarns && (
                 <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
-                  {paperWarns && <PaperWarning id="edit-public-url-paper-warning" url={publicURL} />}
+                  {paperWarns && <PaperWarning id="edit-public-url-paper-warning" url={publicURL} qr={addressQr} />}
                   <ReprintList
                     qr={addressQr}
                     publicURL={publicURL}
                     competitions={tournament.competitions}
                     className=""
-                    clearable={currentAddresses.length === 0 && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    clearable={!moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    movedFirst={moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    useAddressFirst={typedUnheldAddresses.length > 0 && addressKeyOf(publicURL) !== addressKeyOf(tournament.publicURL)}
                   />
                 </div>
               )}

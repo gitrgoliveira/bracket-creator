@@ -18,6 +18,8 @@ global.ReactDOM = { createRoot };
 global.alert = vi.fn();
 global.confirm = vi.fn(() => true);
 global.prompt = vi.fn(() => null);
+// jsdom's window.scrollTo only logs "not implemented", which the console guard fails.
+window.scrollTo = vi.fn();
 
 // admin_helpers.jsx sets window constants (MAX_RANK, MAX_COURTS, MAX_TEAM_SIZE,
 // etc.) that are evaluated at module load time by several components.

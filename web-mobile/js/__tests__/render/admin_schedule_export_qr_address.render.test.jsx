@@ -103,7 +103,7 @@ describe('AdminExport QR address safety', () => {
   it('sends qr=off once the box is unticked, and says the tags print without codes', async () => {
     const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
     fireEvent.click(screen.getByTestId('qr-on-switch'));
-    expect(screen.getByText(TAGS_WITHOUT_CODES)).toBeTruthy();
+    expect(screen.getByText(TAGS_WITHOUT_CODES, { selector: 'p.qr-address' })).toBeTruthy();
     await act(async () => { fireEvent.click(templateButton(container)); });
     expect(exportDrawTemplate).toHaveBeenCalledWith('c1', 'pw', 'off');
   });
@@ -125,6 +125,16 @@ describe('AdminExport QR address safety', () => {
     await mount(comp({ top: { publicNames: 'hidden' } }), { id: 't1', publicURL: NEW });
     fireEvent.click(screen.getByTestId('qr-on-switch'));
     expect(screen.queryByText(REVEAL_LINK_NOTE_HERE)).toBeNull();
+  });
+
+  it('says a confirmed address was confirmed in the paper warning, with no banner and no Undo', async () => {
+    const confirmation = { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 };
+    req.fetchAddressStatus.mockResolvedValue(status({ publicURL: OLD, held: false, confirmation }));
+    await mount(comp(), { id: 't1', publicURL: OLD }, { onEditTournament: vi.fn() });
+    const paper = await screen.findByTestId('qr-paper-warning');
+    expect(paper).toHaveTextContent('you said it reaches this server');
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('shows the moved banner above the cards, its Edit details going to the tournament details', async () => {
@@ -184,6 +194,17 @@ describe('AdminExport QR address safety', () => {
     expect(onEdit).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByTestId('qr-on-switch'));
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+  });
+
+  it('holds the paper warning until the first read lands, so the moved banner never replaces it', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    await mount(comp(), { id: 't1', publicURL: OLD });
+    expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
+    expect(screen.queryByTestId('qr-moved-banner')).toBeNull();
+    await act(async () => { land(status({ publicURL: OLD, host: '192.168.1.20', held: false })); });
+    expect(await screen.findByTestId('qr-moved-banner')).toBeTruthy();
     expect(screen.queryByTestId('qr-paper-warning')).toBeNull();
   });
 

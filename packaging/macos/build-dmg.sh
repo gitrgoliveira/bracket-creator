@@ -7,10 +7,10 @@
 # built here rather than by goreleaser (its own darwin binaries carry no icon).
 #
 # What it does, in order:
-#   1. the frontend steps goreleaser's before hooks run: the vendored Preact
-#      files (make vendor-frontend), the esbuild bundle (make esbuild-jsx) and
+#   1. the front end, built by the same target goreleaser's before hook runs
+#      (make frontend/build: the vendored Preact files, the two bundles and
 #      go generate, which stamps the version from VERSION, GIT_COMMIT and
-#      BUILD_DATE when they are set, as on a release, or from git otherwise;
+#      BUILD_DATE when they are set, as on a release, or from git otherwise);
 #   2. the program for arm64 and for amd64, with cgo, joined by lipo into one
 #      universal program file;
 #   3. the app icon from logo/icons/app-1024.png (sips, iconutil);
@@ -58,10 +58,8 @@ ICON_SRC="$ROOT/logo/icons/app-1024.png"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/bracket-creator-dmg.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 
-# 1. Frontend and build metadata, as goreleaser's before hooks make them.
-make vendor-frontend
-make esbuild-jsx
-go generate ./...
+# 1. Frontend and build metadata, as goreleaser's before hook makes them.
+make frontend/build
 
 STAMPED_VERSION="$(cat internal/cmd/version/version.txt)"
 if [[ -z "$STAMPED_VERSION" ]]; then

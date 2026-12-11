@@ -2281,6 +2281,13 @@ function App() {
         : window.confirm(message);
       if (!ok) return;
     }
+    // Security: clear the offline write queue so the stale plaintext password
+    // and any pending writes don't survive logout in localStorage. The stored
+    // credential goes first, before the wait below, so a page reloaded during
+    // that wait opens signed out.
+    if (window.API && window.API.clearQueue) window.API.clearQueue();
+    localStorage.removeItem("bc_authed");
+    localStorage.removeItem("bc_password");
     // bc-slim FR16: the tournament stored on the tablet goes with the
     // sign-in that read it. Waited for before the mode changes, since the
     // switch reloads the page into the viewer bundle, which never loads the
@@ -2289,11 +2296,6 @@ function App() {
     setAuthed(false);
     setMode("viewer");
     setPassword("");
-    // Security: clear the offline write queue so the stale plaintext password
-    // and any pending writes don't survive logout in localStorage.
-    if (window.API && window.API.clearQueue) window.API.clearQueue();
-    localStorage.removeItem("bc_authed");
-    localStorage.removeItem("bc_password");
   };
 
   // Stable dismiss callback: wrapping in useCallback prevents the

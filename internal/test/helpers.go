@@ -140,20 +140,22 @@ type CourtBand struct {
 // header is a failure, and saying so in the words that sheet's operator needs,
 // stays with the test that knows which workbook it is looking at.
 func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
-	if len(rows) == 0 {
-		return nil
-	}
 	var bands []CourtBand
-	for col, value := range rows[0] {
-		court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
-		if !ok {
-			continue
+	// The header is the first row, when there is one. Ranging over rows[:1]
+	// rather than indexing rows[0] behind a length check keeps gosec's G602
+	// quiet: v2.16.0 no longer sees that check.
+	for _, header := range rows[:min(len(rows), 1)] {
+		for col, value := range header {
+			court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
+			if !ok {
+				continue
+			}
+			bands = append(bands, CourtBand{
+				Court:    court,
+				Col:      col,
+				Occupied: bandOccupied(rows, col, columnsPerCourt),
+			})
 		}
-		bands = append(bands, CourtBand{
-			Court:    court,
-			Col:      col,
-			Occupied: bandOccupied(rows, col, columnsPerCourt),
-		})
 	}
 	return bands
 }

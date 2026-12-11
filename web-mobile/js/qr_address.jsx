@@ -366,7 +366,7 @@ export function useAddressStatus({ password, publicURL }) {
             if (!event || !REFRESH_EVENTS.has(event.type) || timer) return;
             timer = setTimeout(() => { timer = null; refreshRef.current(); }, HELD_PUSH_WAIT_MS);
         });
-        return () => { if (timer) clearTimeout(timer); if (off) off(); };
+        return () => { if (timer) clearTimeout(timer); off(); };
     }, []);
 
     const apply = useCallback((next) => {

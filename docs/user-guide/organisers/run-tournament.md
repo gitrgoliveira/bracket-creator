@@ -107,7 +107,14 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 
 A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
-When this computer has moved to another network, a line under the field reads "This computer is now at `<address>`." with a **Use this address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address. The button puts that address in the field. Once the field holds that address, the button gives way to the hint "Filled in. Save changes to use it." While this computer has moved to another network, opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. While this computer has moved and the typed address is not one of the addresses listed above, the local-address warning is hidden, because the line above it already says what to do.
+When this computer has moved to another network, the form helps you set the new address:
+
+- A line under the field reads "This computer is now at `<address>`." with a **Use this computer's address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address.
+- The button puts that address in the field. Once the field holds that address, the button gives way to the hint "Filled in. Save changes to use it."
+- Opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. So does an **Edit details** button on an address warning or on the **Printed with another address** list.
+- While the typed address is not one of the addresses listed, the local-address warning is hidden, because the line above it already says what to do. A `localhost` address is the exception: no phone can open it, so its warning stays.
+
+You can also type an IP address with a port number, or a home or venue network address, that this computer does not hold, even when it has not moved. This needs the computer to have a current address of its own: with none, the line does not show and the local-address warning stays. Then the line reads "This computer is not at `<typed address>`; it is at `<address>`." and says that QR codes printed with the typed address only open if that address reaches this server. It has the same **Use this computer's address** button. Once the field holds an address the computer does hold, the line goes away, so the "Filled in" hint does not appear. The local-address warning is hidden while that line shows, as above.
 
 <figure class="bc-fig" markdown="span">
   ![The Public URL field on Edit details holding http://192.168.1.40:8080, with the warning under it that http://192.168.1.40:8080 only works on the network this computer is on now.](../../screenshots/qr-edit-details-local.png)
@@ -146,7 +153,13 @@ Posters and competitor tags carry QR codes that open the tournament's **Public U
 
 On **Posters**, in **Export PDFs** and on a competition's **Export & print** tab, a line names the address the printed codes will open: "QR codes on these tags open `https://taikai.example.org`. That address must still reach this server during the tournament." On **Posters** it says posters. The line shows only when the printout will carry QR codes. In **Export PDFs**, the **All** and **Tags** rows also say which address their codes open, or **Without QR codes**.
 
-When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. It names the address, and for a `localhost` address it says no phone can open codes printed with it. The warning has an **Edit details** button that takes you to the field. **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes. In **Export PDFs**, when the **Printed with another address** list also shows, this warning sits inside that list's box. While the moved-network banner shows, these screens show the banner instead of this warning.
+When the Public URL only works on the network this computer is on now, **Posters**, **Export PDFs** and the **Export & print** tab show the same amber warning as **Edit details**. It names the address, and for a `localhost` address it says no phone can open codes printed with it. The warning has an **Edit details** button that takes you to the field. Where it shows, and what it says, depends on the state:
+
+- **Export PDFs** and the **Export & print** tab show it only when the tags will carry QR codes.
+- In **Export PDFs**, when the **Printed with another address** list also shows, the warning sits inside that list's box.
+- While the moved-network banner shows, these screens show the banner instead of the warning.
+- After you press **This address is right**, the warning says the address is a local one that you said reaches this server, so codes printed with it work only while that stays true.
+- After a phone test passes for an address this computer has left, the warning says a phone test reached this server with it, with the same caution.
 
 ### Test with your phone
 
@@ -157,7 +170,7 @@ Under the address line, **Test with your phone** shows a QR code made for the te
   <figcaption>A passed phone test: the badge reads Tested on this network.</figcaption>
 </figure>
 
-- A code works once, for 10 minutes. After that the line says "This code has expired." Click **New code** for another.
+- Only the first scan of a code counts, within 10 minutes. After that the line says "This code has expired." Click **New code** for another.
 - If the phone opens nothing, the address does not work from that network. Fix the Public URL before you print.
 - Restarting the app forgets every test code. A page left open across a restart still shows its old code, and a phone that scans it opens the public viewer page but the badge stays **Not tested on this network**. Click **New code** and scan that one.
 - The badge goes back to **Not tested on this network** when the Public URL changes or this computer's network address changes.
@@ -165,7 +178,7 @@ Under the address line, **Test with your phone** shows a QR code made for the te
 
 ### When this computer moves to another network
 
-When the Public URL's host is an IP address that this computer no longer has, the dashboard, **Posters**, **Export PDFs** and the **Export & print** tab show a banner. It says "This computer has moved to another network.", names the old address and the new one, and ends "Anything printed with the old address won't open. Update the Public URL and reprint." When this computer has no network address at all (for example Wi-Fi is off), the banner keeps its title and its buttons. Only the sentence that names the new address changes: it reads "The Public URL points at `<old address>`, but this computer has no network address right now." The closing sentence stays the same. A Public URL with a name, such as `https://kendo.example.org`, is never judged this way, and neither is a blank one.
+When the Public URL's host is an IP address that this computer no longer has, the dashboard, **Posters**, **Export PDFs** and the **Export & print** tab show a banner. It says "This computer has moved to another network.", names the old address and the new one, and ends "QR codes and links with the old address won't open. Update the Public URL, then reprint and share the links again." When this computer has no network address at all (for example Wi-Fi is off), the banner keeps its title and its buttons. Only the sentence that names the new address changes: it reads "The Public URL points at `<old address>`, but this computer has no network address right now." The closing sentence stays the same. A Public URL with a name, such as `https://kendo.example.org`, is never judged this way, and neither is a blank one.
 
 <figure class="bc-fig" markdown="span">
   ![The banner on the dashboard: this computer has moved to another network, the Public URL points at http://192.168.1.40:8080 but this computer is now at http://10.0.0.23:8080, with the buttons Edit details, Test with your phone and This address is right.](../../screenshots/qr-dashboard-moved.png)
@@ -198,12 +211,12 @@ When a printout's address differs from the one the same printout would carry now
   <figcaption>Each line names what was printed, the day and the old address.</figcaption>
 </figure>
 
-Reprint what the list names, then click **I have reprinted them** to clear it. Printing again with the new address does not clear the list by itself, because the old paper may still be on the walls.
+Reprint what the list names, then click **I have reprinted them** to clear it. Clearing the list cannot be undone, so press it only once the new ones are printed. Printing again with the new address does not clear the list by itself, because the old paper may still be on the walls.
 
-- On **Edit details** the list compares with the Public URL as you type it. It offers **I have reprinted them** only when the typed address is the saved one and this computer has not moved. Otherwise it says "Save the new Public URL first. Then you can mark these as reprinted." While this computer has moved to another network it says so even after you save. Use this computer's address and save, and the button comes back.
-- While the Public URL is blank, no posters are listed for reprinting, whatever address they were printed with. They are listed again once a Public URL is set, because until then each device would compare them with its own address. Tags are still listed.
+- On **Edit details** the list compares with the Public URL as you type it. It offers **I have reprinted them** only when the typed address is the saved one and this computer has not moved. Otherwise it says "Save the new Public URL first. Then you can mark these as reprinted." When the field holds a local address this computer does not hold, and the computer's own address is offered above it, the line says "Use this computer's address above and save. Then you can mark these as reprinted." While this computer has moved to another network and the field still holds the saved address, it tells you to use the computer's new address and save, or to press **This address is right** on the dashboard. Either way, the button comes back.
+- While the Public URL is blank, no posters are listed for reprinting, whatever address they were printed with, because until then each device would compare them with its own address. They are listed again once a Public URL is set. Tags are still listed.
 
-The page can only warn you when it can check. If the app cannot read the tournament or this computer's addresses, the screens show no banner and no list, which is not an all-clear. A workbook or **Export PDFs** printout whose record cannot be saved is written to the server log only, so it is never listed for reprinting. Reprint after any change of address when in doubt.
+The page can only warn you when it can check. If the app cannot read the tournament or this computer's addresses, the screens show no banner and no list, which is not an all-clear. A workbook or **Export PDFs** printout whose record cannot be saved is written to the server log only. A poster printout whose record cannot be saved is not shown anywhere. Neither is ever listed for reprinting. Reprint after any change of address when in doubt.
 
 ## Announcements
 

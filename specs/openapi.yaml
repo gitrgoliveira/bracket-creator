@@ -2292,6 +2292,10 @@ paths:
                 type: string
             Cache-Control:
               $ref: '#/components/headers/NoStore'
+            Referrer-Policy:
+              description: Always `no-referrer`.
+              schema:
+                type: string
         '429':
           description: Too many requests from this address.
 

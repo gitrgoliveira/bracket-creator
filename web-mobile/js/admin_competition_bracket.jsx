@@ -11,7 +11,7 @@ import { reviewsDraw } from './admin_draw_review.jsx';
 import { DrawSwapCheck, effectiveFormat, drawEntrants, drawPlaceLabel, competitorLabel, swapDoneToast } from './admin_draw_swap_check.jsx';
 import { useSwapCandidates, marksKey, SwapMarksKey, SwapVerdictWord, SwapLockedWord, swapLocked } from './admin_swap_candidates.jsx';
 import { acceptTap } from './tap_guard.jsx';
-import { useEscapeToClose } from './ui.jsx';
+import { useEscapeToClose, prefersReducedMotion } from './ui.jsx';
 import { publishHeight } from './published_height.jsx';
 import { takeSwapMode } from './swap_mode_request.jsx';
 const { useState, useEffect, useRef, useMemo } = React;
@@ -456,9 +456,7 @@ function AdminBracket({ c, t, bracket, onMoveCourt, onEditScore, tweaks, passwor
   const selectedId = selected?.matchId;
   useEffect(() => {
     if (!selectedId || !panelRef.current) return;
-    const reduce = typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    panelRef.current.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    panelRef.current.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, [selectedId]);
 
   // Recenter on the running match whenever it changes (initial bracket

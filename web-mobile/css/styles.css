@@ -13674,6 +13674,10 @@ button.bc-side.swap-pick.swap-pick--worse {
   margin: 0;
   font-weight: 600;
   font-size: var(--fs-sm);
+  color: var(--ink);
+}
+/* Under a group's own title (the Tags group) the heading steps back. */
+.qr-phone-test__title--nested {
   color: var(--ink-2);
 }
 .qr-phone-test__hint {
@@ -13746,7 +13750,6 @@ button.bc-side.swap-pick.swap-pick--worse {
 }
 .qr-row-address code {
   font-family: var(--font-mono);
-  font-size: 0.92em;
 }
 
 /* What a banner's own request said when it was not saved. */

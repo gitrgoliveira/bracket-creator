@@ -31,7 +31,7 @@ import { andList } from './list_phrase.jsx';
 import { shownMessage } from './write_result.jsx';
 import { FORMAT_SWISS, isTeamCompetition } from './competition_shape.jsx';
 import { publicNamesApplies } from './public_names_fields.jsx';
-import { Modal, LoadingSpinner } from './ui.jsx';
+import { Modal, LoadingSpinner, prefersReducedMotion } from './ui.jsx';
 import { useStableId } from './stable_id.jsx';
 import {
     fetchAddressStatus, confirmAddress, recordPostersPrint, clearPrintRecords, makeCheckCode,
@@ -378,9 +378,7 @@ export function scrollToPhoneTest() {
     const el = typeof document !== 'undefined' && document.querySelector(`[data-testid="${PHONE_TEST_TESTID}"]`);
     if (!el) return false;
     if (typeof el.scrollIntoView === 'function') {
-        const reduce = typeof window.matchMedia === 'function'
-            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        el.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     }
     if (typeof el.focus === 'function') {
         el.classList.add('qr-phone-test--jumped');
@@ -654,7 +652,7 @@ export function PhoneTest({ qr, address, title = true, level = 2 }) {
 
     return (
         <div className="qr-phone-test" data-testid={PHONE_TEST_TESTID} tabIndex={-1} role="group" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : TEST_PHONE_LABEL}>
-            {title && <Heading id={titleId} className="qr-phone-test__title">{TEST_PHONE_LABEL}</Heading>}
+            {title && <Heading id={titleId} className={`qr-phone-test__title${level > 2 ? ' qr-phone-test__title--nested' : ''}`}>{TEST_PHONE_LABEL}</Heading>}
             {code && (phase === 'ready' || phase === 'expired') ? (
                 <TestCode text={`${base}/check/${code}`} address={base} expired={phase === 'expired'} />
             ) : (

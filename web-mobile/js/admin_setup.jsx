@@ -158,6 +158,7 @@ function validateSwissSettings(format, swissRounds) {
 import { normalizeTheme } from './admin_branding.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
+import { prefersReducedMotion } from './ui.jsx';
 // bc-qual LP-5a: the qualifier-preview arithmetic AND the pool-size/winners
 // form-coupling rules are shared with admin_competition_settings.jsx (the
 // competition Settings page renders the same "Knockout qualifiers" radio),
@@ -216,10 +217,8 @@ function focusAndScrollField(el) {
   if (!el) return;
   try { el.focus({ preventScroll: true }); } catch (_e) { el.focus(); }
   // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
-  const reduce = typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }
 }
 

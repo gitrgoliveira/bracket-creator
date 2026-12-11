@@ -315,10 +315,11 @@ describe('PhoneTest', () => {
         const { container, rerender } = render(<PhoneTest qr={qrOf(status())} address={NEW} />);
         const heading = screen.getByRole('heading', { level: 2, name: TEST_PHONE_LABEL });
         expect(heading).toHaveClass('qr-phone-test__title');
+        expect(heading).not.toHaveClass('qr-phone-test__title--nested');
         expect(screen.getByTestId('qr-phone-test')).toHaveAttribute('aria-labelledby', heading.id);
         expect(screen.getByTestId('qr-phone-test')).not.toHaveAttribute('aria-label');
         rerender(<PhoneTest qr={qrOf(status())} address={NEW} level={3} />);
-        expect(screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL })).toBeTruthy();
+        expect(screen.getByRole('heading', { level: 3, name: TEST_PHONE_LABEL })).toHaveClass('qr-phone-test__title--nested');
         await screen.findByTestId('qr-test-code');
 
         rerender(<PhoneTest qr={qrOf(status())} address={NEW} title={false} />);

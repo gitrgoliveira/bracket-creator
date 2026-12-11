@@ -100,7 +100,7 @@ func buildViewerWindowPayload(store *state.Store, names *publicNames, aud audien
 func countWindowMatches(poolMatches []state.MatchResult, bracket *state.Bracket) viewerWindowCounts {
 	var counts viewerWindowCounts
 	count := func(sideA, sideAID, sideB, sideBID string, status state.MatchStatus) {
-		if !state.SideResolved(sideA, sideAID) || !state.SideResolved(sideB, sideBID) {
+		if !state.BothSidesResolved(sideA, sideAID, sideB, sideBID) {
 			return
 		}
 		counts.Total++
@@ -112,9 +112,9 @@ func countWindowMatches(poolMatches []state.MatchResult, bracket *state.Bracket)
 		m := &poolMatches[i]
 		count(m.SideA, m.SideAID, m.SideB, m.SideBID, m.Status)
 	}
-	forEachBracketMatch(bracket, func(m *state.BracketMatch) {
+	for _, m := range state.BracketMatchesInDrawOrder(bracket) {
 		count(m.SideA, m.SideAID, m.SideB, m.SideBID, m.Status)
-	})
+	}
 	return counts
 }
 
@@ -133,22 +133,6 @@ func countPoolMatchTotals(poolMatches []state.MatchResult) map[string]int {
 		}
 	}
 	return totals
-}
-
-// forEachBracketMatch calls fn on every match of bracket, the rounds in order
-// then the bronze; nothing for a nil bracket.
-func forEachBracketMatch(bracket *state.Bracket, fn func(*state.BracketMatch)) {
-	if bracket == nil {
-		return
-	}
-	for r := range bracket.Rounds {
-		for i := range bracket.Rounds[r] {
-			fn(&bracket.Rounds[r][i])
-		}
-	}
-	if bracket.ThirdPlaceMatch != nil {
-		fn(bracket.ThirdPlaceMatch)
-	}
 }
 
 // cutPayloadToWindow cuts a built list item to the matches keeps keeps: its

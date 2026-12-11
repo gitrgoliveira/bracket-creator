@@ -231,23 +231,17 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 				m := &c.PoolMatches[i]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.PoolSlotMinutes
-				we.listable = called && sidesKnown(m.SideA, m.SideAID, m.SideB, m.SideBID)
+				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
 			} else {
 				m := bracketMatches[i-len(c.PoolMatches)]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.KnockoutSlotMinutes
-				we.listable = called && sidesKnown(m.SideA, m.SideAID, m.SideB, m.SideBID)
+				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
 			}
 			entries = append(entries, we)
 		}
 	}
 	return entries
-}
-
-// sidesKnown reports whether both sides of a match are competitors, not a
-// "Winner of ..." or "Pool A-1st" placeholder still to be resolved.
-func sidesKnown(nameA, idA, nameB, idB string) bool {
-	return state.SideResolved(nameA, idA) && state.SideResolved(nameB, idB)
 }
 
 // viewerWindowDay is the window's day: the earliest readable date, today or
@@ -360,7 +354,7 @@ func keepPaceFinished(entries []windowEntry, inDay func(string) bool, loc *time.
 	}
 	for _, group := range groups {
 		sort.SliceStable(group, func(i, j int) bool {
-			return courtOrderLess(entries[group[i]].CourtQueueEntry, entries[group[j]].CourtQueueEntry)
+			return state.CourtOrderLess(entries[group[i]].CourtQueueEntry, entries[group[j]].CourtQueueEntry)
 		})
 		for k := len(group) - 1; k >= 0; k-- {
 			e := entries[group[k]]
@@ -370,24 +364,6 @@ func keepPaceFinished(entries []windowEntry, inDay func(string) bool, loc *time.
 			}
 		}
 	}
-}
-
-// courtOrderLess is the court queue's order without its running-first key
-// (compareCourtQueue, court_queue.jsx; state.CourtQueues): planned time
-// (untimed last), competition start time, competition id, draw index.
-func courtOrderLess(a, b state.CourtQueueEntry) bool {
-	ta, tb := state.QueueSortTime(a.ScheduledAt), state.QueueSortTime(b.ScheduledAt)
-	if ta != tb {
-		return ta < tb
-	}
-	ra, rb := state.QueueStartRank(a.CompetitionStartTime), state.QueueStartRank(b.CompetitionStartTime)
-	if ra != rb {
-		return ra < rb
-	}
-	if a.CompetitionID != b.CompetitionID {
-		return a.CompetitionID < b.CompetitionID
-	}
-	return a.DrawIndex < b.DrawIndex
 }
 
 // paceReadsFinished is projectCourtPace's test for a finished match it may

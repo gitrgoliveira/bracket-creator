@@ -270,9 +270,15 @@ func SideResolved(name, id string) bool {
 	return id != "" || (name != "" && !helper.IsWinnerOfPlaceholder(name) && !helper.IsPoolFinalistPlaceholder(name))
 }
 
+// BothSidesResolved reports whether both sides of a match are SideResolved:
+// neither is a bye nor a placeholder still to be resolved.
+func BothSidesResolved(nameA, idA, nameB, idB string) bool {
+	return SideResolved(nameA, idA) && SideResolved(nameB, idB)
+}
+
 // hasBothCompetitors reports whether both sides are SideResolved.
 func (m *BracketMatch) hasBothCompetitors() bool {
-	return SideResolved(m.SideA, m.SideAID) && SideResolved(m.SideB, m.SideBID)
+	return BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
 }
 
 // ResultRecorded reports whether the match has a result recorded or is under

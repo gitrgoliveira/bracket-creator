@@ -33,6 +33,7 @@ import { FORMAT_SWISS, isTeamCompetition } from './competition_shape.jsx';
 import { publicNamesApplies } from './public_names_fields.jsx';
 import { Modal, LoadingSpinner, prefersReducedMotion } from './ui.jsx';
 import { useStableId } from './stable_id.jsx';
+import { HELD_PUSH_WAIT_MS } from './refetch_gate.jsx';
 import {
     fetchAddressStatus, confirmAddress, recordPostersPrint, clearPrintRecords, makeCheckCode,
 } from './api_client_requests.jsx';
@@ -354,9 +355,19 @@ export function useAddressStatus({ password, publicURL }) {
 
     useEffect(() => { refresh(); }, [refresh, publicURL]);
 
-    useEffect(() => window.API.subscribeToEvents((event) => {
-        if (event && REFRESH_EVENTS.has(event.type)) refreshRef.current();
-    }), []);
+    // An event's read waits HELD_PUSH_WAIT_MS, as every refetch gate's does,
+    // and a burst is one read. A reset sends tournament_updated just before
+    // password_reset: read at once, it went out with the old password (a 401);
+    // by the time the wait is over, password_reset has signed this page out
+    // and the timer is cleared with the screen.
+    useEffect(() => {
+        let timer = null;
+        const off = window.API.subscribeToEvents((event) => {
+            if (!event || !REFRESH_EVENTS.has(event.type) || timer) return;
+            timer = setTimeout(() => { timer = null; refreshRef.current(); }, HELD_PUSH_WAIT_MS);
+        });
+        return () => { if (timer) clearTimeout(timer); if (off) off(); };
+    }, []);
 
     const apply = useCallback((next) => {
         // A read already out answers older facts than this write's.

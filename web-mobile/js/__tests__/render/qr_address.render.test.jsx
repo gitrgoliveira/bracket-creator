@@ -32,6 +32,7 @@ const {
     SET_PUBLIC_URL_HINT, TESTED_LABEL, UNTESTED_LABEL, EDIT_DETAILS_LABEL, TEST_PHONE_LABEL,
     ADDRESS_RIGHT_LABEL, REPRINTED_LABEL, REPRINT_SAVE_FIRST, REPRINT_MOVED_FIRST, NEW_CODE_LABEL, TAGS_GROUP_TITLE,
 } = await import('../../qr_address.jsx');
+const { HELD_PUSH_WAIT_MS } = await import('../../refetch_gate.jsx');
 
 const OLD = 'http://192.168.1.20:8093';
 const NEW = 'http://10.0.4.37:8093';
@@ -870,6 +871,28 @@ describe('useAddressStatus', () => {
         await act(async () => listeners.forEach((l) => l({ type: 'address_status_updated' })));
         await waitFor(() => expect(screen.queryByTestId('qr-moved-banner')).not.toBeInTheDocument());
         expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits after an event before reading, makes one read for a burst, and none once the screen is gone', async () => {
+        vi.useFakeTimers();
+        try {
+            req.fetchAddressStatus.mockResolvedValue(status());
+            const { unmount } = render(<Probe publicURL={OLD} />);
+            await act(async () => {});
+            expect(req.fetchAddressStatus).toHaveBeenCalledTimes(1);
+            // A reset sends tournament_updated just before password_reset: no read goes out at once.
+            await act(async () => listeners.forEach((l) => { l({ type: 'tournament_updated' }); l({ type: 'address_status_updated' }); }));
+            expect(req.fetchAddressStatus).toHaveBeenCalledTimes(1);
+            await act(async () => { vi.advanceTimersByTime(HELD_PUSH_WAIT_MS); });
+            expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
+            // Signed out (the screen unmounts) inside the wait: the read is never sent.
+            await act(async () => listeners.forEach((l) => l({ type: 'tournament_updated' })));
+            unmount();
+            await act(async () => { vi.advanceTimersByTime(HELD_PUSH_WAIT_MS * 2); });
+            expect(req.fetchAddressStatus).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('ignores other events and reads again when the Public URL changes', async () => {

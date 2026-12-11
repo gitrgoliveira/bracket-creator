@@ -170,8 +170,13 @@ describe('crossing the /admin boundary', () => {
   afterEach(() => document.querySelectorAll('script[data-bundle-test]').forEach((s) => s.remove()));
 
   it('serves /admin and everything under it with the operator bundle, the rest with the viewer one', () => {
-    for (const p of ['/admin', '/admin/', '/admin/shiaijo/A', '/admin/competition/x/settings']) expect(bundleForPath(p), p).toBe('operator');
-    for (const p of ['/', '/display', '/competition/x', '/reset', '/schedule']) expect(bundleForPath(p), p).toBe('viewer');
+    // The table the server's isOperatorPath is tested against too (paths as the
+    // browser's location.pathname gives them, still percent-encoded).
+    const { cases } = JSON.parse(fs.readFileSync(
+      path.resolve(JS, '..', '..', 'internal', 'mobileapp', 'testdata', 'operator_path_cases.json'), 'utf8',
+    ));
+    expect(cases.length).toBeGreaterThan(0);
+    for (const c of cases) expect(bundleForPath(c.path), c.path).toBe(c.operator ? 'operator' : 'viewer');
   });
 
   it('reads the bundle off the page, and crosses nothing where no bundle runs (the tests)', () => {

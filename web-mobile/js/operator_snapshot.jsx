@@ -152,6 +152,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
     let copy = null;          // the record as held (validCopy shape), or null
     let fromStore = false;    // the copy is the stored one: no list read has replaced it yet
     let loading = null;       // load()'s one promise
+    let epoch = 0;            // counts clear()s: a read begun before one is dropped
     const stale = new Set();  // competitions an event changed since their detail was read
     // What the page shows from the store, by part ('list', or 'detail:<id>'),
     // as the part's { seq, takenAt }: removed as a read of it lands.
@@ -217,11 +218,14 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // the same promise). Answers the record, or null when none can be shown.
         load() {
             if (!loading) {
+                const readAt = epoch;
                 loading = Promise.resolve()
                     .then(() => backend.get(SNAPSHOT_KEY))
                     .then((rec) => {
-                        // A copy already written by this page is newer.
-                        if (!copy) {
+                        // A copy already written by this page is newer, and a
+                        // sign-out since the read began means the record read
+                        // is not to come back.
+                        if (!copy && readAt === epoch) {
                             copy = validCopy(rec);
                             fromStore = !!copy;
                         }
@@ -493,6 +497,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // clear: the organiser signed out: the copy, its marks and the record
         // go.
         clear() {
+            epoch += 1;
             copy = null;
             fromStore = false;
             pendingCalendar = null;

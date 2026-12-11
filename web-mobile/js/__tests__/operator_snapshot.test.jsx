@@ -86,6 +86,25 @@ describe('the stored copy (operator_snapshot.jsx)', () => {
         expect(await snap.openList(AUDIENCE)).toBeNull();
     });
 
+    it('a sign-out while the stored record is being read keeps it from coming back', async () => {
+        const now = clock();
+        const stored = await storedBackend(now);
+        let release;
+        const slow = {
+            ...stored,
+            // The record as it was when the read began, answered later.
+            get: (key) => { const read = stored.get(key); return new Promise((resolve) => { release = () => resolve(read); }); },
+        };
+        const snap = createOperatorSnapshot({ backend: slow, now });
+        const loading = snap.load();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await snap.clear();
+        release();
+        expect(await loading).toBeNull();
+        expect(await snap.openList(AUDIENCE)).toBeNull();
+        expect(await stored.get(SNAPSHOT_KEY)).toBeNull();
+    });
+
     it('a read that lands replaces what was shown from the store', async () => {
         const now = clock();
         const backend = await storedBackend(now);

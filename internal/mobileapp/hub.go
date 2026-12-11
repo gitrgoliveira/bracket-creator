@@ -705,7 +705,7 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 				// A gap-free replay is impossible. Tell the client to resync (reset
 				// its in-memory lastSeq + full refetch). Fall through to the normal
 				// streaming loop afterwards.
-				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d); sending resync_required\n", lastEventID, complete, currentHeadSeq)
+				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d, clientRun=%q, serverRun=%q); sending resync_required\n", lastEventID, complete, currentHeadSeq, resumeRun, eventRun)
 				resyncEvent := SSEEvent{Type: EventResyncRequired, Seq: currentHeadSeq, Run: eventRun}
 				resyncPayload, err := json.Marshal(resyncEvent)
 				if err != nil {

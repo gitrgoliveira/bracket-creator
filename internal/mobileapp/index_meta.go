@@ -29,7 +29,7 @@ const defaultAppTitle = "Bracket Creator Mobile"
 // keep surfacing a stale preview.
 func serveIndexHTML(c *gin.Context, indexHTML []byte, store *state.Store, assetPrefix string) {
 	page := injectPreviewMeta(string(indexHTML), store, requestBaseURL(c))
-	page = withAssetPrefix(withBundle(page, isOperatorPath(c.Request.URL.Path)), assetPrefix)
+	page = withAssetPrefix(withBundle(page, isOperatorPath(c.Request.URL.EscapedPath())), assetPrefix)
 	// no-store (not no-cache): the injected tags depend on mutable tournament
 	// state, so no intermediary should store this response at all, not merely
 	// revalidate it, or a crawler could be served a stale preview from a proxy.
@@ -53,7 +53,10 @@ const (
 // with "/admin", the very test the page's own router makes (parsePath in
 // web-mobile/js/app.jsx, bundleForPath in router.jsx). Were the two to differ,
 // a page would load one bundle while its router asked for the other and load
-// again, so this test is never narrowed on one side alone.
+// again, so this test is never narrowed on one side alone. It reads the path as
+// the browser's location.pathname does, still percent-encoded (URL.EscapedPath,
+// never the decoded URL.Path), so "/%61dmin" is a viewer page on both sides;
+// testdata/operator_path_cases.json is the table both sides are tested against.
 func isOperatorPath(urlPath string) bool {
 	return strings.HasPrefix(urlPath, "/admin")
 }

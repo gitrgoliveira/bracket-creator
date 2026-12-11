@@ -2,9 +2,12 @@ package mobileapp
 
 import (
 	"crypto/tls"
+	"encoding/json"
 	"html"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -226,17 +229,26 @@ func TestWithBundle(t *testing.T) {
 		`<script type="module" src="/dist/bundle_operator.js" onerror="bcModuleFailed(this)"></script>`,
 		withBundle(page, true), "an operator page runs the operator bundle")
 
-	for path, operator := range map[string]bool{
-		"/":                    false,
-		"/display":             false,
-		"/competition/x/pools": false,
-		"/reset":               false,
-		"/admin":               true,
-		"/admin/":              true,
-		"/admin/shiaijo/A":     true,
-		"/admin/competition/x": true,
-	} {
-		assert.Equal(t, operator, isOperatorPath(path), path)
+}
+
+// The table the router's bundleForPath is tested against too
+// (web-mobile/js/__tests__/bundle_contents.test.jsx): the server reads the
+// path percent-encoded, as the browser's location.pathname does.
+func TestIsOperatorPath_SharedCases(t *testing.T) {
+	raw, err := os.ReadFile("testdata/operator_path_cases.json")
+	require.NoError(t, err)
+	var table struct {
+		Cases []struct {
+			Path     string `json:"path"`
+			Operator bool   `json:"operator"`
+		} `json:"cases"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &table))
+	require.NotEmpty(t, table.Cases)
+	for _, tc := range table.Cases {
+		u, err := url.Parse(tc.Path)
+		require.NoError(t, err, tc.Path)
+		assert.Equal(t, tc.Operator, isOperatorPath(u.EscapedPath()), tc.Path)
 	}
 }
 

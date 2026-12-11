@@ -2276,12 +2276,14 @@ function App() {
         : window.confirm(message);
       if (!ok) return;
     }
+    // bc-slim FR16: the tournament stored on the tablet goes with the
+    // sign-in that read it. Waited for before the mode changes, since the
+    // switch reloads the page into the viewer bundle, which never loads the
+    // owner and so could not delete the copy a reload cut short.
+    if (window.operatorSnapshot) await window.operatorSnapshot.clear();
     setAuthed(false);
     setMode("viewer");
     setPassword("");
-    // bc-slim FR16: the tournament stored on the tablet goes with the
-    // sign-in that read it.
-    if (window.operatorSnapshot) window.operatorSnapshot.clear();
     // Security: clear the offline write queue so the stale plaintext password
     // and any pending writes don't survive logout in localStorage.
     if (window.API && window.API.clearQueue) window.API.clearQueue();

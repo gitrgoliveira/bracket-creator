@@ -22,7 +22,7 @@ import { sameCompetitor, nameBesideBadge } from './competitor_identity.jsx';
 // NumberedName: single owner of the number-chip-on-the-outer-side rule
 // (bc-dnst); see that file's header for why this stays an ES import.
 import { NumberedName } from './numbered_name.jsx';
-import { SideLabel, SidePointsChips, sidePointsBesideTeamMark } from './side_cell.jsx';
+import { SideLabel, SidePointsChips } from './side_cell.jsx';
 // teamNameMark: the match-level Kiken/Fus. mark a default-win decision gives
 // a TEAM row, placed beside the withdrawn team's name (bc-tmfn). Reused here
 // rather than re-derived: see its header in match_scoreboard.jsx.
@@ -31,6 +31,7 @@ import { barredNameMark } from './barred_chip.jsx';
 import { Icon } from './icon.jsx';
 import { engiShape } from './engi_entry.jsx';
 import { isTeamCompetition } from './competition_shape.jsx';
+import { matchShowsScore } from './match_shows_score.jsx';
 
 const { useState, useMemo } = React;
 const EmptyState = window.EmptyState;
@@ -740,21 +741,23 @@ export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi, 
         {shiroWonDH ? <DHBadge /> : null}
         {bDN ? <span className="pool-match-numbered-row__name">{bDN}</span> : null}
       </div>
-      {scoresBySide && (m.status === "running" || m.status === "completed") ? (
+      {scoresBySide && matchShowsScore(m) ? (
         // The team's Kiken/Fus. stays beside its name (teamNameMark above), so
         // the chips carry the figures without it.
-        <SidePointsChips match={m} isTeam={isTeam} pointsFor={sidePointsBesideTeamMark} className="pool-match-numbered-row__score" />
+        <SidePointsChips match={m} isTeam={isTeam} className="pool-match-numbered-row__score" />
       ) : (
-      <span className="pool-match-numbered-row__score">
-        {/* Running matches are ALSO signalled by the row highlight (shared
-            .is-running), not just a centre score: matchStateCell shows the
-            final score once completed, the live IV/PW aggregate for a
-            running TEAM match (never a side mark, so no closed-set risk in
-            this [name][score][name] row), and otherwise the plain "vs"
-            middle -- a running INDIVIDUAL match stays "vs" here until it
-            completes (a dash is never a middle value either way). */}
-        {scoresBySide ? "vs" : window.matchStateCell(m, isTeam)}
-      </span>
+        <span className="pool-match-numbered-row__score">
+          {/* Running matches are ALSO signalled by the row highlight (shared
+              .is-running), not just a centre score: matchStateCell shows the
+              final score once completed, the live IV/PW aggregate for a
+              running TEAM match (never a side mark, so no closed-set risk in
+              this [name][score][name] row), and otherwise the plain "vs"
+              middle -- a running INDIVIDUAL match stays "vs" here until it
+              completes (a dash is never a middle value either way). An
+              unscored match under scoresBySide reaches here and reads "vs"
+              through the same gate. */}
+          {window.matchStateCell(m, isTeam)}
+        </span>
       )}
       <div className="pool-match-numbered-row__side pool-match-numbered-row__side--aka">
         <SideLabel side="aka" />

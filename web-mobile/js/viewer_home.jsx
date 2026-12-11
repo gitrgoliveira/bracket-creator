@@ -655,12 +655,13 @@ export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all", 
   matches.forEach((m) => {
     if ((m.status === "running" || m.status === "scheduled") && m.court) named.add(m.court);
   });
-  const courts = [...named].sort((x, y) => {
-    const ix = order.indexOf(x);
-    const iy = order.indexOf(y);
-    if (ix !== iy) return (ix === -1 ? Infinity : ix) < (iy === -1 ? Infinity : iy) ? -1 : 1;
-    return x.localeCompare(y);
-  });
+  // A court the list lacks ranks last; two such (Infinity - Infinity is NaN)
+  // fall through to their names.
+  const rank = (court) => {
+    const i = order.indexOf(court);
+    return i === -1 ? Infinity : i;
+  };
+  const courts = [...named].sort((x, y) => (rank(x) - rank(y)) || x.localeCompare(y));
   return courts
     .filter((court) => courtFilter === "all" || court === courtFilter)
     .map((court) => {
@@ -723,9 +724,7 @@ function HomeBoard({ courts, courtFilter, paceLookup, onOpen }) {
       <section className="court-board" aria-labelledby="home-now-title">
         <div className="court-board__head"><h2 className="section-title" id="home-now-title">Now</h2></div>
         <div className="court-board__none" data-testid="home-board-none">
-          {courtFilter === "all"
-            ? "No match is running or waiting on any shiaijo right now. Each competition's page has its full schedule."
-            : `No match is running or waiting on Shiaijo ${courtFilter} right now. Each competition's page has its full schedule.`}
+          {`No match is running or waiting on ${courtFilter === "all" ? "any shiaijo" : `Shiaijo ${courtFilter}`} right now. Each competition's page has its full schedule.`}
         </div>
       </section>
     );

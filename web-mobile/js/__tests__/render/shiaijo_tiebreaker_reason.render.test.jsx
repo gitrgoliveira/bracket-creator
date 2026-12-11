@@ -1,5 +1,5 @@
 // The court console says why a tie-breaker bout is on the court: a line on its
-// queue row (and its Up next card) naming the place it decides. A league reads
+// queue row (and its Next card) naming the place it decides. A league reads
 // the league table, a pool the competition detail's rows for the bout's pool.
 // Before the standings are known, or when the two sides are no longer level,
 // the line still says the bout is a tie-breaker. A regular bout and a finished

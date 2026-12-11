@@ -261,15 +261,24 @@ func (a *queueBoundsAcc) scanBracket(s *Store, compID string) error {
 	return nil
 }
 
-// hasBothCompetitors reports whether both sides are resolved competitors: a
-// side with an id is one, and so is a named side a repair has not reached yet,
-// unless the name is a "Winner of ..." or "Pool A-1st" placeholder (the court
-// console's hasBothSides, admin_helpers.jsx).
+// SideResolved reports whether one side of a knockout match is a resolved
+// competitor: a side with an id is one, and so is a named side a repair has not
+// reached yet, unless the name is a "Winner of ..." or "Pool A-1st" placeholder
+// (the court console's hasBothSides, admin_helpers.jsx). An empty side (a bye)
+// is not. It is the one Go owner of that rule.
+func SideResolved(name, id string) bool {
+	return id != "" || (name != "" && !helper.IsWinnerOfPlaceholder(name) && !helper.IsPoolFinalistPlaceholder(name))
+}
+
+// BothSidesResolved reports whether both sides of a match are SideResolved:
+// neither is a bye nor a placeholder still to be resolved.
+func BothSidesResolved(nameA, idA, nameB, idB string) bool {
+	return SideResolved(nameA, idA) && SideResolved(nameB, idB)
+}
+
+// hasBothCompetitors reports whether both sides are SideResolved.
 func (m *BracketMatch) hasBothCompetitors() bool {
-	resolved := func(name, id string) bool {
-		return id != "" || (name != "" && !helper.IsWinnerOfPlaceholder(name) && !helper.IsPoolFinalistPlaceholder(name))
-	}
-	return resolved(m.SideA, m.SideAID) && resolved(m.SideB, m.SideBID)
+	return BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
 }
 
 // ResultRecorded reports whether the match has a result recorded or is under

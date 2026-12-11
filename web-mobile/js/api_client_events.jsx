@@ -70,11 +70,36 @@ const _subscribers = new Set();
 // it (or answers resync_required when it cannot). A resync_required with no
 // id (a restarted server that has sent nothing yet) resets it, since the
 // browser keeps the old id when a frame carries none.
+//
+// bc-slim FR17: an id is a place in ONE server process's stream, its run, which
+// the stream names in its first frame (the hello) and on resync_required. The
+// id rides with its run (`run=`), and the hub answers resync_required for a run
+// it did not issue, so a restarted server whose seq has passed the id never
+// replays its own events as the ones this page missed. A hello naming another
+// run than the id's drops the id: the stream is the new run's from then on, and
+// its resync_required (sent for the old run) names the new place.
 let _lastEventId = '';
+let _eventRun = '';
+// The id seedEventResume last took, so a newer seed may replace it while the
+// stream has given the page no id of its own.
+let _seededId = '';
+// Whether the stream open now was opened as a resume (an id and its run sent):
+// the hub then either replays what the page missed or answers resync_required,
+// so the page need not read everything again (streamResumedByReplay).
+let _streamResumes = false;
 function _noteEventId(id, parsed) {
-    if (parsed && parsed.type === 'resync_required' && !(parsed.seq > 0)) {
-        _lastEventId = '';
+    if (parsed && parsed.type === 'heartbeat' && parsed.hello && typeof parsed.run === 'string' && parsed.run) {
+        if (parsed.run !== _eventRun) _lastEventId = '';
+        _eventRun = parsed.run;
         return;
+    }
+    if (parsed && parsed.type === 'resync_required') {
+        _streamResumes = false;
+        if (typeof parsed.run === 'string' && parsed.run) _eventRun = parsed.run;
+        if (!(parsed.seq > 0)) {
+            _lastEventId = '';
+            return;
+        }
     }
     if (id) _lastEventId = id;
 }
@@ -82,7 +107,37 @@ function _eventsUrl(ticket) {
     const params = [];
     if (ticket) params.push(`ticket=${encodeURIComponent(ticket)}`);
     if (_lastEventId) params.push(`lastEventId=${encodeURIComponent(_lastEventId)}`);
+    if (_lastEventId && _eventRun) params.push(`run=${encodeURIComponent(_eventRun)}`);
     return params.length ? `/api/events?${params.join('&')}` : '/api/events';
+}
+
+// seedEventResume (bc-slim FR17): a page opened from the operator's stored copy
+// (operator_snapshot.jsx) resumes the stream from the place that copy holds,
+// `{ lastEventId, run }`, so the hub replays what happened since it was taken
+// (or answers resync_required when it cannot). Only before the page has a place
+// of its own: an id the stream gave it is always newer. Never while a stream is
+// open either: it was opened with no id, so it replays nothing from the seed and
+// the run it named is the stream's own. A place an earlier seed gave is replaced
+// by a newer one in the same run (the court console's feed is read after the
+// list the copy resumes from, and the list is never read again there). True when
+// it took it.
+export function seedEventResume(resume) {
+    if (_sharedSource !== null || !resume || !resume.lastEventId || !resume.run) return false;
+    const id = String(resume.lastEventId);
+    const run = String(resume.run);
+    if (_lastEventId && (_lastEventId !== _seededId || run !== _eventRun || !(Number(id) > Number(_lastEventId)))) return false;
+    _lastEventId = id;
+    _eventRun = run;
+    _seededId = id;
+    return true;
+}
+
+// streamResumedByReplay: the stream open now was opened as a resume in a known
+// run, and no resync_required has said the hub could not replay it. A page told
+// the stream reopened reads everything again only when this is false: when it
+// is true the replay brings every event it missed through its own handlers.
+export function streamResumedByReplay() {
+    return _sharedSource !== null && _streamResumes;
 }
 
 // bc-hnam: the stream is masked per subscriber, by the credential its
@@ -116,7 +171,7 @@ function _eventsUrl(ticket) {
 // `startedAt` is when the try's present phase began; `capTimer` ends an open
 // still not answered at the cap.
 const MAX_TRIES = 2;
-/** @type {Array<{startedAt: number, timer: ReturnType<typeof setTimeout>|null, capTimer: ReturnType<typeof setTimeout>|null, ticketAbort: AbortController|null, source: EventSource|null}>} */
+/** @type {Array<{startedAt: number, timer: ReturnType<typeof setTimeout>|null, capTimer: ReturnType<typeof setTimeout>|null, ticketAbort: AbortController|null, source: EventSource|null, resumes?: boolean}>} */
 const _tries = [];
 // A ticket was refused for the organiser's password: nothing is retried until
 // the audience changes (setAudienceAndReconnect).
@@ -253,7 +308,7 @@ function _startTry() {
     // read has not answered): no ticket is asked for until it is, since a
     // self-run tournament gives none (setAudienceAndReconnect connects then).
     if (!noTicket && !_audienceSettled) return false;
-    const t = { startedAt: 0, timer: null, capTimer: null, ticketAbort: null, source: null };
+    const t = { startedAt: 0, timer: null, capTimer: null, ticketAbort: null, source: null, resumes: false };
     _tries.push(t);
     _armTryLimit(t);
     if (noTicket) {
@@ -419,6 +474,8 @@ function _openTry(t, url) {
     // fire after being replaced: can't close the live connection or fan out a
     // false status/message to current subscribers.
     let source;
+    // The url was made in this same tick from the place held (_eventsUrl).
+    t.resumes = !!(_lastEventId && _eventRun);
     try {
         source = new EventSource(url);
     } catch (err) {
@@ -463,6 +520,7 @@ function _openTry(t, url) {
         t.source = null;
         _retireAllTries();
         _sharedSource = source;
+        _streamResumes = !!t.resumes;
         _linkBackUsed = false;
         _connectFailedAt = 0;
         // F2: record activity and arm the watchdog on every (re)connect.

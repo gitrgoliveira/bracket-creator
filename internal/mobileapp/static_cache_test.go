@@ -65,6 +65,22 @@ func TestBuildAssetETag(t *testing.T) {
 		assert.NotEqual(t, a, renamed, "the path is hashed alongside the bytes")
 	})
 
+	t.Run("covers the whole built front end, the fonts folder included", func(t *testing.T) {
+		// bc-slim FR4: the stylesheet, vendor.js, the icon and the fonts sit
+		// under dist/ beside the bundles, so a changed font is a new build
+		// directory too, and nothing the page loads is outside the hash.
+		withFont := func(font string) string {
+			return buildAssetETag(fstest.MapFS{
+				"dist/bundle_viewer.js":      {Data: []byte("v")},
+				"dist/app.css":               {Data: []byte(`@font-face{src:url("fonts/a/a.woff2")}`)},
+				"dist/fonts/archivo/a.woff2": {Data: []byte(font)},
+				"dist/favicon.jpeg":          {Data: []byte("icon")},
+				"dist/vendor.js":             {Data: []byte("preact")},
+			})
+		}
+		assert.NotEqual(t, withFont("one"), withFont("two"))
+	})
+
 	t.Run("an unreadable tree yields no validator rather than a wrong one", func(t *testing.T) {
 		// No dist/ directory at all: WalkDir errors, and we must fall back to
 		// "uncacheable" rather than to a constant that would pin stale assets.

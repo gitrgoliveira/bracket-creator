@@ -5,11 +5,10 @@
 // §263 (individual: ippon-letter slots) and §277 (team: IV/PW summary row +
 // per-bout rows + Daihyosen).
 //
-// The build (Makefile `esbuild-jsx`) runs esbuild with --outdir and NO --bundle,
-// so each web-mobile/js/*.jsx is TRANSFORMED in place and its imports stay as
-// runtime ESM the browser resolves and caches once. Importing this from both
-// viewer.jsx and display.jsx is therefore the established DRY mechanism (same as
-// lineup_resolver.jsx). This file imports only small leaves and reaches
+// The build (Makefile `frontend/build`) bundles every module into the page's
+// one script, so a module imported from both viewer.jsx and display.jsx is
+// evaluated once. Importing this from both is therefore the established DRY
+// mechanism (same as lineup_resolver.jsx). This file imports only small leaves and reaches
 // bracket.jsx's display primitives through window globals — for the dependency
 // reasoning, see the ONE statement in result_slot.jsx's header; do not restate
 // it here.

@@ -53,10 +53,10 @@ const watchedNames = () => [...document.querySelectorAll(
   '[data-testid=viewer-home-watchlist] button[aria-label^="Remove "]',
 )].map((b) => b.getAttribute('aria-label').slice('Remove '.length));
 
-async function mount(tournament, search) {
+async function mount(tournament, search, props = {}) {
   window.history.replaceState(null, '', '/' + search);
   let view;
-  await act(async () => { view = render(<ViewerHome tournament={tournament} />); });
+  await act(async () => { view = render(<ViewerHome tournament={tournament} {...props} />); });
   return view;
 }
 
@@ -113,6 +113,24 @@ describe('the home address bar mirrors the watchlist', () => {
     await mount(BOTH, '?w=K1');
     expect(watchedNames()).toEqual(['Bob Baba', 'Alice Abe']);
     expect(window.location.search).toBe('?w=K2,K1');
+  });
+
+  it('an inbound link waits for the whole list while the home holds only its window', async () => {
+    // The window lists only the competitors its kept matches name, and every
+    // competition's roster reports itself available, so M1 resolving to nobody
+    // says nothing yet. Settling then stripped ?w= and M1 was lost for good.
+    const windowComps = [comp('A', 'K', [ALICE]), comp('B', 'M', [])];
+    const slim = { name: 'T', competitions: windowComps };
+    const view = await mount(slim, '?w=K1,M1', { windowCompetitions: windowComps });
+    expect(watchedNames()).toEqual(['Alice Abe']);
+    expect(window.location.search).toBe('?w=K1,M1');
+
+    // The whole tournament arrives beside the window (app.jsx's fullList).
+    await act(async () => {
+      view.rerender(<ViewerHome tournament={HEALED} windowCompetitions={windowComps} />);
+    });
+    expect(watchedNames()).toEqual(['Alice Abe', 'Mei Mori']);
+    expect(window.location.search).toBe('?w=K1,M1');
   });
 
   it('a tag scanned before its competition loads still lands when it does', async () => {

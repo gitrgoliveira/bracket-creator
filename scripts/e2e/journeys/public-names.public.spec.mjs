@@ -29,7 +29,7 @@ import { PUBLIC_NAMES, choosePublicNames, createCompetition, publicNamesGroup } 
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
 import { dwell } from '../fixtures/pace.mjs';
 import {
-  competitionTab, matchCard, namesHiddenNote, namesOnPage, numbersOf, numbersOnPage, openRevealLink, openViewer,
+  competitionTab, homeNowRow, matchCard, namesHiddenNote, namesOnPage, numbersOf, numbersOnPage, openRevealLink, openViewer,
   revealPage, scheduleRows,
 } from '../fixtures/public.mjs';
 import { start } from '../../screenshots/lib/server.mjs';
@@ -169,7 +169,7 @@ test.describe('competitor names hidden on the public pages', () => {
       await page.goto('/');
       await expect(page.locator('.viewer__title')).toHaveText('Junior Cup');
       await expect(page.locator('.vlist-item--comp', { hasText: 'Junior Open' })).toContainText('6 players');
-      await expect(page.locator('button.vsched-item').first()).toContainText(/[JC]\d+/);
+      await expect(homeNowRow(page).first()).toContainText(/[JC]\d+/);
       expect(await namesOnPage(page, EVERY_NAME), 'no name on the home').toEqual([]);
       await shot(page, 'home', { fullPage: true });
     });

@@ -100,7 +100,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 		c.Writer.Header().Set(BuildHeader, AppBuild())
 		// The viewer reads name the newest event they already hold
 		// (bc-sseq FR3), which a page reads to skip a refetch.
-		c.Writer.Header().Set("Access-Control-Expose-Headers", BuildHeader+", "+eventSeqHeader)
+		c.Writer.Header().Set("Access-Control-Expose-Headers", BuildHeader+", "+eventSeqHeader+", "+eventRunHeader)
 
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)
@@ -209,7 +209,26 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	RegisterPublicAnnouncementHandlers(api, store)
 	RegisterPublicRegistrationHandlers(api, store, hub)
 	RegisterPublicSponsorHandlers(api, store)
-	RegisterPublicBrandingHandlers(api, store)
+	// The built front end (web-mobile/dist) and the content hash that names
+	// its directory, /dist/<hash>/. One validator per ROUTER, computed on
+	// first use rather than at startup, and captured by the handlers that
+	// need it (the default logo's redirect here, the static files below).
+	// sync.OnceValue keeps the laziness (nothing hashes unless something
+	// asks) without the package-level Once+string this used to need: those
+	// made a per-router value process-global, so a second FS root or an
+	// alternate asset dir would silently share one validator, and every test
+	// touching the headers had to reset package state or leak a consumed memo
+	// into whatever ran next.
+	mobileFS := res.GetMobileWebFS()
+	subFS, subErr := fs.Sub(mobileFS, mobileWebRoot)
+	assetETag := sync.OnceValue(func() string {
+		// A nil FS has nothing to hash, and fs.Sub accepts it without error.
+		if mobileFS == nil || subErr != nil {
+			return ""
+		}
+		return buildAssetETag(subFS)
+	})
+	RegisterPublicBrandingHandlers(api, store, func() string { return builtAssetPath(assetPrefix(assetETag()), "logo.jpeg") })
 	registerPublicLeagueTiebreakHandlers(api, eng, store, names)
 
 	// Public password-reset + auth-config endpoints. Both must live
@@ -296,20 +315,11 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	RegisterBrandingHandlers(adminBrandingBody, store, hub)
 
 	// Static files & SPA Fallback
-	mobileFS := res.GetMobileWebFS()
-	subFS, err := fs.Sub(mobileFS, mobileWebRoot)
-	if err != nil {
-		log.Printf("Warning: web-mobile directory not found: %v", err)
+	if subErr != nil {
+		log.Printf("Warning: web-mobile directory not found: %v", subErr)
 	} else {
-		// One validator per ROUTER, computed on first use rather than at
-		// startup, and captured by the handler below. sync.OnceValue keeps the
-		// laziness (nothing hashes unless a static asset is actually requested)
-		// without the package-level Once+string this used to need: those made a
-		// per-router value process-global, so a second FS root or an alternate
-		// asset dir would silently share one validator, and every test touching
-		// the headers had to reset package state or leak a consumed memo into
-		// whatever ran next.
-		assetETag := sync.OnceValue(func() string { return buildAssetETag(subFS) })
+		// The built files' gzip forms, made once each (static_compress.go).
+		gz := newStaticGzip(subFS)
 		// Custom handler to serve from embedded FS with SPA fallback
 		r.NoRoute(func(c *gin.Context) {
 			path := c.Request.URL.Path
@@ -353,34 +363,27 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 			}
 
 			// Check if file exists in FS
-			_, err := fs.Stat(subFS, filePath)
-			if err == nil {
+			info, err := fs.Stat(subFS, filePath)
+			if err == nil && !info.IsDir() {
 				// File exists, serve it. http.ServeContent honours the ETag we
 				// set here against the request's If-None-Match, so an unchanged
-				// build answers 304 without a body.
+				// build answers 304 without a body. A built file goes
+				// compressed to a browser that takes gzip.
 				setStaticCacheHeaders(c, assetETag(), filePath, scoped)
+				if strings.HasPrefix(filePath, "dist/") && serveStaticGzip(c, gz, filePath, assetETag()) {
+					return
+				}
 				fileServer := http.FileServer(http.FS(subFS))
 				fileServer.ServeHTTP(c.Writer, c.Request)
 				return
 			}
 
-			// Browser-build rewrite: source .jsx files (web-mobile/js/*.jsx)
-			// import siblings via `./X.jsx` paths. esbuild compiles to
-			// .js (web-mobile/dist/*.js) but does NOT rewrite the import
-			// strings, so a browser's `import "./X.jsx"` falls through to
-			// here looking for a non-existent `dist/X.jsx`. Map to the
-			// compiled `.js` sibling. Without this rewrite the SPA fails
-			// to mount because every entry chunk has an unresolved
-			// `.jsx` import. Vitest tests pass because Node-side resolves
-			// `.jsx` to the source file directly.
-			if strings.HasPrefix(filePath, "dist/") && strings.HasSuffix(filePath, ".jsx") {
-				rewritten := strings.TrimSuffix(filePath, ".jsx") + ".js"
-				if _, err := fs.Stat(subFS, rewritten); err == nil {
-					setStaticCacheHeaders(c, assetETag(), rewritten, scoped)
-					c.Request.URL.Path = "/" + rewritten
-					http.FileServer(http.FS(subFS)).ServeHTTP(c.Writer, c.Request)
-					return
-				}
+			// Anything else under /dist/ (a file the build does not have, a
+			// folder such as fonts/) is a 404, never the page and never a
+			// folder listing: a script, stylesheet or font cannot use either.
+			if strings.HasPrefix(filePath, "dist/") {
+				c.String(http.StatusNotFound, "Not found")
+				return
 			}
 
 			// If it's a sub-route (SPA), serve index.html
@@ -491,6 +494,18 @@ func setStaticCacheHeaders(c *gin.Context, etag, filePath string, scoped bool) {
 // name: buildAssetETag's 16 hex characters.
 const assetPrefixSegmentLen = 16
 
+// builtAssetPath is the URL of a file of the built front end (web-mobile/dist)
+// under the build's own directory, /dist/<prefix>/<name>, which is served
+// immutable. With no prefix (the content hash could not be made) it is the
+// copy the binary keeps at the root, /<name>, which only the favicon and the
+// default logo have.
+func builtAssetPath(prefix, name string) string {
+	if prefix == "" {
+		return "/" + name
+	}
+	return "/dist/" + prefix + "/" + name
+}
+
 // assetPrefix is the name of the build's own module directory, /dist/<prefix>/:
 // the content hash of the compiled front-end (buildAssetETag) without its
 // quotes, "" when it could not be made.
@@ -499,8 +514,8 @@ func assetPrefix(etag string) string {
 }
 
 // isAssetPrefixSegment reports whether a path segment under /dist/ has the
-// shape of a build's module directory (16 lowercase hex characters). web-mobile/dist
-// has no subdirectories of its own, so such a segment is never a real folder.
+// shape of a build's module directory (16 lowercase hex characters). The one
+// folder web-mobile/dist holds is fonts/, so such a segment is never a real one.
 func isAssetPrefixSegment(seg string) bool {
 	if len(seg) != assetPrefixSegmentLen {
 		return false

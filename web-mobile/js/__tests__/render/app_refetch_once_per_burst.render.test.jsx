@@ -15,6 +15,12 @@ import { mountApp, propsProbe } from '../helpers/mount_app.js';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 import { noteReadSeq } from '../../read_seq.jsx';
 
+
+// The lobby (the public home) reads the live window (fetchViewerWindow), not
+// the whole tournament; it answers as the whole list does.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn() }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 const page = propsProbe(() => <div data-testid="viewer-competition" />);
 
 // withSeq: a read's value as the fetcher returns it, carrying its answer's seq.
@@ -26,6 +32,8 @@ const detail = () => withSeq({
   config: { id: 'c1', name: 'Open', kind: 'individual', format: 'league', status: 'pools', courts: ['A'], date: '2026-11-01' },
   pools: [], poolMatches: [running([])], standings: {}, bracket: null,
 }, head.detail);
+
+fetchViewerWindow.mockImplementation(async () => withSeq([{ id: 'c1', name: 'Open', date: '2026-11-01' }], head.competitions));
 
 const sse = { emit: null, status: null };
 

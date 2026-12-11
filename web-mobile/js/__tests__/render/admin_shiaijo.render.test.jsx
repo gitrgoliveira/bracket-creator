@@ -16,7 +16,7 @@ describe('AdminShiaijoPage render-smoke', () => {
     expect(() => renderPage(makeMinimalTournament())).not.toThrow();
   });
 
-  it('renders without throwing with an individual match in "Up Next"', () => {
+  it('renders without throwing with an individual match in "Next"', () => {
     const upNextMatch = {
       id: 'm1', compId: 'c1', status: 'scheduled',
       phase: 'pool', poolName: 'Pool 1', court: 'A',
@@ -76,7 +76,7 @@ describe('AdminShiaijoPage render-smoke', () => {
   // The bracket highlight there means "play this next", so the heading says so
   // rather than the meaningless "Context" it used to lead with (operator ruling
   // 2026-09-19).
-  it('says "Up next" before the court has played anything', () => {
+  it('says "Next" before the court has played anything', () => {
     const upcoming = {
       id: 'm-k1', compId: 'c1', compName: 'Cup', status: 'scheduled', phase: 'bracket',
       court: 'A', scheduledAt: '09:00', round: 'Quarterfinals',
@@ -86,7 +86,7 @@ describe('AdminShiaijoPage render-smoke', () => {
     window.filterMatchesByCourt = (matches) => matches;
     const { container } = renderPage(makeMinimalTournament());
     const heading = container.querySelector('.shiaijo-context__toggle').textContent;
-    expect(heading).toContain('Up next');
+    expect(heading.startsWith('Next'), heading).toBe(true);
     expect(heading).not.toContain('Context');
     expect(heading).toContain('Quarterfinals');
   });
@@ -106,7 +106,7 @@ describe('AdminShiaijoPage render-smoke', () => {
     const heading = container.querySelector('.shiaijo-context__toggle').textContent;
     expect(heading).toContain('Bracket');
     expect(heading).not.toContain('Context');
-    expect(heading).not.toContain('Up next');
+    expect(heading.startsWith('Next'), heading).toBe(false);
   });
 
   it('keeps the live heading while a bout is running, even with a finished bout behind it', () => {
@@ -141,8 +141,8 @@ describe('AdminShiaijoPage render-smoke', () => {
   // mp-y3nk: a scheduled knockout final whose sides are still "Winner of rX-mY"
   // feeders must appear in the queue as a non-actionable "Later" row (so a court
   // whose only remaining bout is a downstream final is not shown as empty/done),
-  // and must NEVER become the startable Up Next card.
-  it('shows a pending placeholder final as a non-actionable "Later" row, never as Up Next', () => {
+  // and must NEVER become the startable Next card.
+  it('shows a pending placeholder final as a non-actionable "Later" row, never as Next', () => {
     const completedFeeder = {
       id: 'r2-m0', compId: 'c1', compName: 'Cup', status: 'completed',
       phase: 'bracket', matchNumber: 1, court: 'A',
@@ -165,14 +165,14 @@ describe('AdminShiaijoPage render-smoke', () => {
     expect(getByText('Winner of r2-m1')).toBeTruthy();
     // It is flagged as waiting, not actionable.
     expect(getByText('Waiting')).toBeTruthy();
-    // Crucially: it never surfaces a Start button (no real Up Next exists here).
+    // Crucially: it never surfaces a Start button (no real Next exists here).
     expect(queryByText('Start match')).toBeNull();
   });
 
   // bc-bzlb (operator decision 2026-10-11): the 3rd-place match has no match
   // number, so the console names it with the owner's words, the ones the Scores
   // list and the refusal dialogs use, rather than with nothing.
-  it('names the 3rd-place match on the Up next card', () => {
+  it('names the 3rd-place match on the Next card', () => {
     const bronze = {
       id: 'm-bronze', compId: 'c1', compName: 'Cup', status: 'scheduled',
       phase: 'bracket', matchNumber: 0, court: 'A', scheduledAt: '10:55',
@@ -532,7 +532,7 @@ describe('AdminShiaijoPage render-smoke', () => {
     });
 
     it('the court move: focus goes in, Escape cancels and gives it back', async () => {
-      // A queued row after Up next carries the court control (as in the move
+      // A queued row after Next carries the court control (as in the move
       // confirm test below; mountCourt seeds a court feed).
       const c = await mountCourt([courtMatch('m1', 'running'), courtMatch('m2', 'scheduled'), courtMatch('m3', 'scheduled')]);
       try {
@@ -669,7 +669,7 @@ describe('AdminShiaijoPage render-smoke', () => {
   // cleared and eligibility restored, and after that match started it sat
   // under the NEXT match. It must go once it may no longer apply (an
   // eligibility change in its competition, or its match leaving scheduled), and
-  // stay while it still does. A change of Up next by itself no longer drops it:
+  // stay while it still does. A change of Next by itself no longer drops it:
   // 'a stored Start refusal is bound to the refused match', below, pins that.
   it('a refused Start is dropped when eligibility changes or its match leaves scheduled, and kept while it still applies', async () => {
     const side = (id, name) => ({ id, name });
@@ -694,7 +694,7 @@ describe('AdminShiaijoPage render-smoke', () => {
       let utils;
       await act(async () => { utils = renderPage(makeMinimalTournament(), 'A', { onEditScore }); });
       const refusal = () => utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
-      // The Up next card's own Start (an Upcoming row carries one too).
+      // The Next card's own Start (an Upcoming row carries one too).
       const start = async () => {
         const card = utils.container.querySelector('.shiaijo-upnext__card');
         const btn = [...card.querySelectorAll('button')].find((b) => /start match/i.test(b.textContent));
@@ -703,8 +703,8 @@ describe('AdminShiaijoPage render-smoke', () => {
       const refresh = async () => { await act(async () => { utils.getByRole('button', { name: /refresh/i }).click(); }); };
       const send = async (event) => { await act(async () => { emit(event); }); };
 
-      // A Start refused for an UPCOMING row's match is not shown under Up
-      // next, which is a different match (the toast names it at the time).
+      // A Start refused for an UPCOMING row's match is not shown under
+      // Next, which is a different match (the toast names it at the time).
       await act(async () => { utils.container.querySelector('.shiaijo-row__pick').click(); });
       expect(onEditScore).toHaveBeenCalledTimes(1);
       expect(refusal()).toBeNull();
@@ -712,7 +712,7 @@ describe('AdminShiaijoPage render-smoke', () => {
       await start();
       expect(refusal()?.textContent).toBe('kiken-voluntary at Pool A-2');
 
-      // Still applies: a refetch with the same Up next, an unrelated event, and
+      // Still applies: a refetch with the same Next, an unrelated event, and
       // an eligibility change in ANOTHER competition all leave it.
       await refresh();
       await send({ type: 'match_updated', data: { competitionId: 'c1', matchId: 'm9' } });
@@ -724,7 +724,7 @@ describe('AdminShiaijoPage render-smoke', () => {
       expect(refusal()).toBeNull();
 
       // Refused again, then m1 starts elsewhere: the refusal was about m1, which
-      // has left scheduled, so it must not sit under the match Up next is now.
+      // has left scheduled, so it must not sit under the match Next is now.
       await start();
       expect(refusal()).not.toBeNull();
       current = [{ ...m1, status: 'running' }, m2];
@@ -746,11 +746,11 @@ describe('AdminShiaijoPage render-smoke', () => {
   // A Start refused for a match picked from further down the queue (here its
   // competitor is fighting on another court) is kept keyed to that match, and
   // belongs to it: it stays on that match's row, and is on the card once the
-  // match reaches Up next, for as long as the match is still scheduled here. It
-  // used to be dropped by any change of Up next, which also took away a notice
+  // match reaches Next, for as long as the match is still scheduled here. It
+  // used to be dropped by any change of Next, which also took away a notice
   // whose cause still held. The cost is accepted: a cause that is gone is not
   // noticed until the operator taps Start again, which asks the server again.
-  it('a refused Start for a match further down the queue is still there when it becomes Up next', async () => {
+  it('a refused Start for a match further down the queue is still there when it becomes Next', async () => {
     const side = (id, name) => ({ id, name });
     const m1 = {
       id: 'm1', compId: 'c1', compName: 'Cup', status: 'scheduled', phase: 'pool', poolName: 'Pool A',
@@ -774,14 +774,14 @@ describe('AdminShiaijoPage render-smoke', () => {
       const refusal = () => utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__error');
       const refresh = async () => { await act(async () => { utils.getByRole('button', { name: /refresh/i }).click(); }); };
 
-      // Picked from the queue below Up next and refused: not shown under Up
-      // next, which is m1.
+      // Picked from the queue below Next and refused: not shown under
+      // Next, which is m1.
       await act(async () => { utils.container.querySelector('.shiaijo-row__pick').click(); });
       expect(onEditScore).toHaveBeenCalledTimes(1);
       expect(onEditScore.mock.calls[0][1]).toBe('m2');
       expect(refusal()).toBeNull();
 
-      // m1 starts, so m2 is now Up next. The refusal is about m2, which is still
+      // m1 starts, so m2 is now Next. The refusal is about m2, which is still
       // scheduled here, so it is on the card with it.
       current = [{ ...m1, status: 'running' }, m2];
       await refresh();
@@ -795,15 +795,15 @@ describe('AdminShiaijoPage render-smoke', () => {
 
   // The advance's own start (here the one after a decision) refused for the
   // next match: the refusal stays on the card once a refetch makes that match
-  // Up next. The refetch is the very event a change of Up next used to drop it
+  // Next. The refetch is the very event a change of Next used to drop it
   // on (an effect since removed: the refusal is bound to its match now).
-  it('a refused advance start for the next match stays on Up next once that match becomes Up next', async () => {
+  it('a refused advance start for the next match stays on Next once that match becomes Next', async () => {
     const side = (id, name) => ({ id, name });
     const mRun = {
       id: 'm-run', compId: 'c1', compName: 'Cup', status: 'running', phase: 'pool', poolName: 'Pool A',
       court: 'A', sideA: side('p1', 'Yamada'), sideB: side('p2', 'Tanaka'),
     };
-    // Up next before the decision. It involves the withdrawing Yamada, so the
+    // Next before the decision. It involves the withdrawing Yamada, so the
     // advance passes over it to m3.
     const m2 = {
       id: 'm2', compId: 'c1', compName: 'Cup', status: 'scheduled', phase: 'pool', poolName: 'Pool A',
@@ -831,14 +831,14 @@ describe('AdminShiaijoPage render-smoke', () => {
           status: 'completed', decision: 'kiken-voluntary', decisionBy: 'aka',
         });
       });
-      // The advance's start of m3 is refused. Up next is still m2, so the
+      // The advance's start of m3 is refused. Next is still m2, so the
       // refusal is not on the card yet.
       expect(onEditScore).toHaveBeenCalledTimes(1);
       expect(onEditScore.mock.calls[0][1]).toBe('m3');
       const upNextCard = () => utils.container.querySelector('.shiaijo-upnext__card');
       expect(upNextCard().querySelector('.shiaijo-upnext__error')).toBeNull();
 
-      // The refetch: m2 carries the barred stamp the server writes, so Up next
+      // The refetch: m2 carries the barred stamp the server writes, so Next
       // moves onto m3, the match the refused start was for.
       current = [{ ...mRun, status: 'completed' }, { ...m2, ineligibleSides: { a: 'kiken-voluntary' } }, m3];
       await act(async () => { utils.getByRole('button', { name: /refresh/i }).click(); });
@@ -850,9 +850,9 @@ describe('AdminShiaijoPage render-smoke', () => {
     }
   });
 
-  // A refused Start for a queue row's match (not Up next) shows on that row,
+  // A refused Start for a queue row's match (not Next) shows on that row,
   // so the operator sees why it did not start where they tapped it.
-  it('a refused Start shows on the queue row of the match it refused, not on Up next', async () => {
+  it('a refused Start shows on the queue row of the match it refused, not on Next', async () => {
     const side = (id, name) => ({ id, name });
     const m1 = {
       id: 'm1', compId: 'c1', compName: 'Cup', status: 'scheduled', phase: 'pool', poolName: 'Pool A',

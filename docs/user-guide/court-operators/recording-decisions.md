@@ -49,7 +49,7 @@ Encho is the extra period played when a match is level at the end of regulation 
 
 An individual knockout match cannot be finished level. While the score is tied, the **Finish** button reads **Needs a winner** instead. Fight encho, then record a hantei if the competitors are still level after it. A league tie-breaker cannot be finished level either. Refer to [Ties in a league](../organisers/team-tournaments.md#ties-in-a-league).
 
-To record a hantei, tap **Decide by hantei** and pick the winning side. Each button names the side's colour and competitor, for example **Shiro (white) wins: Tanaka** and **Aka (red) wins: Yamada**. Then finish the match as usual: tap **Finish** and tap it again to confirm. On the court console that button is **Finish + Start Next**, or plain **Finish** when no later match of this competition is waiting on the court. When you are correcting a result, use **Save correction** instead. Picking a side on its own records nothing. A slip of the thumb between the two buttons can be put right before anything is saved.
+To record a hantei, tap **Decide by hantei** and pick the winning side. Each button names the side's colour and competitor, for example **Shiro (white) wins: Tanaka** and **Aka (red) wins: Yamada**. Then finish the match as usual: tap **Finish** and tap it again to confirm. On the court console that button is **Finish + Start Next**, or plain **Finish** when the court's **Next** match is another competition's or nothing is waiting. When you are correcting a result, use **Save correction** instead. Picking a side on its own records nothing. A slip of the thumb between the two buttons can be put right before anything is saved.
 
 In the score editor, open the **Overtime** control and tick **Encho started**. A counter appears so you can record how many overtime periods were fought, using the **+** and **-** buttons. The counter starts at 1 and has no upper limit. How many periods are fought, and how a match still level after them is finally settled, is the shimpan's call. That may be a judges' decision for an individual bout, or a daihyosen for a team encounter. Record what actually happened on court, however many periods that took.
 
@@ -62,7 +62,7 @@ Completed results follow the paper score sheet's layout. The centre, between the
 - **(E)** for a match that went to overtime
 - **(DH)** for a team encounter sent to a representative bout
 
-The marks never combine: a match that went to encho cannot end in a tie, and a daihyosen has no overtime. A side with no points shows a plain dash. On the court console and the public viewer, a match won by men in regulation reads **M vs –**. The same win in overtime reads **M (E) –**. The exported results workbook carries the same **(E)** marker in its centre column, but leaves a no-points cell blank rather than dashed. The marker is the same however many overtime periods were fought. The counter records the number for the tournament log, but results never show it.
+The marks never combine: a match that went to encho cannot end in a tie, and a daihyosen has no overtime. A side with no points shows a plain dash. On the public viewer's match cards, a match won by men in regulation reads **M vs –**. The same win in overtime reads **M (E) –**. The court console's Completed list puts each side's points under its name, meeting at the centre. That centre shows **(E)** or **X**, and stays blank for a plain win. The public schedule and the home page stack the two sides, so they have no centre. There a tie shows **X** beside each side, and the overtime mark is not shown. The exported results workbook carries the same **(E)** marker in its centre column, but leaves a no-points cell blank rather than dashed. The marker is the same however many overtime periods were fought. The counter records the number for the tournament log, but results never show it.
 
 Everything else is a result, written beside the competitor it names:
 
@@ -159,7 +159,7 @@ A kiken or fusenpai marks the competitor who withdrew or did not appear as ineli
 
 A barred competitor's other scheduled matches cannot be started, so the app steers everyone around them instead of leaving a dead entry in the queue. They are skipped by:
 
-- **Up next**
+- **Next** on the court console, and **Next**, **Get ready** and **Go to court** on the public home page
 - **Finish + Start Next**
 - the shiai-jo display's next line
 - the lobby view
@@ -172,7 +172,7 @@ On the court console queue, the Scores tab, and the score editor, the match inst
 - If the competitor is still barred, the match goes back to the queue. Record the fusensho again, or reinstate them first. A match going back to the queue takes no court, so another match running on that court does not stop it.
 - If they have since been reinstated, the match goes back to in progress, ready to score.
 
-Recording a kiken or fusenpai changes only that match. It does not do anything to the withdrawn competitor's other scheduled matches. Each of those matches shows its own notice and one-tap **Record fusensho for `<opponent>`** button, described above. They appear when that match comes up in the queue or when you open it in the score editor. As with **Finish + Start Next**, the court console then starts the court's next match in the same competition, passing over the withdrawn competitor's own. The **Scores** tab never starts a match by itself, so start the next one from its row. The app never switches you to another competition or court by itself.
+Recording a kiken or fusenpai changes only that match. It does not do anything to the withdrawn competitor's other scheduled matches. Each of those matches shows its own notice and one-tap **Record fusensho for `<opponent>`** button, described above. They appear when that match comes up in the queue or when you open it in the score editor. As with **Finish + Start Next**, the court console then starts the court's **Next** match when it belongs to the same competition, passing over the withdrawn competitor's own. When **Next** is another competition's match, the button is plain **Finish** and starts nothing. The **Scores** tab never starts a match by itself, so start the next one from its row. The app never switches you to another competition or court by itself.
 
 You can also open one of the competitor's other matches in the score editor and record **Fusenpai** for the barred competitor. The match records a fusenpai against them. Their eligibility record still names the match where they withdrew, so an injury kiken can still be reinstated. That match then offers **Clear fusenpai**, which works as it does for a fusensho. While the competitor is still withdrawn, the match goes back to the queue. Recording a second **Kiken** for a competitor who already withdrew elsewhere is refused: a competitor withdraws only once.
 

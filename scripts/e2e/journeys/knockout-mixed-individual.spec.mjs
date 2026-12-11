@@ -30,7 +30,7 @@ import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
 import {
   openShiaijo, upNextCard, inlineEditor, sides, completedRows, completedRowFor, lastCompleted,
-  editorIdentity, UP_NEXT,
+  editorIdentity, resultPoints, UP_NEXT,
 } from '../fixtures/shiaijo.mjs';
 import {
   INLINE_EDITOR, EDITOR, clearMarks, ipponButton, notHeld, filledSlots, finishButton, armedFinishButton, armFinish, finishMatch,
@@ -71,17 +71,19 @@ async function settle(page, root = INLINE_EDITOR) {
   await settled(page);
 }
 
-// Which side's cell of a score string carries the Ht mark: 'shiro', 'aka' or
-// null. A score string reads [Shiro cell] [middle] [Aka cell], the middle one
-// of vs, X, (E), (DH), and Ht rides beside the winner, never in the middle
-// ("M Ht (E) K" is Shiro's hantei, "M (E) K Ht" Aka's).
-function htSide(score) {
-  const m = /^(.*?)(?:^|\s)(vs|X|\(E\)|\(DH\))(?:\s|$)(.*)$/.exec(score.trim());
-  if (!m) return null;
-  if (/\bHt\b/.test(m[1])) return 'shiro';
-  if (/\bHt\b/.test(m[3])) return 'aka';
-  return null;
+// Which side's cell carries the Ht mark: 'shiro', 'aka' or null. A Completed
+// row puts each side's marks in that side's own cell (resultPoints), and Ht
+// rides beside the winner ({ shiro: "M Ht", aka: "K" } is Shiro's hantei).
+function htSide(points) {
+  const shiro = /\bHt\b/.test(points.shiro);
+  const aka = /\bHt\b/.test(points.aka);
+  return shiro === aka ? null : (shiro ? 'shiro' : 'aka');
 }
+// Both sides' marks as one line, for a check that some side scored.
+const bothCells = (points) => `${points.shiro} | ${points.aka}`;
+// The centre of a Completed row's result line, between the two sides' cells:
+// the match's middle mark, (E) or a tie's X, empty for a plain finish.
+const resultMiddle = async (row) => (await row.getByTestId('qrow-result-middle').innerText()).trim();
 
 test.describe('knockout-mixed-individual', () => {
   test.describe.configure({ mode: 'serial' });
@@ -119,18 +121,18 @@ test.describe('knockout-mixed-individual', () => {
     expect(await isCoarse(page)).toBe(true);
     await shot(page, 'court-A-idle');
 
-    // Start match from the Up next card, twice inside 300ms.
+    // Start match from the Next card, twice inside 300ms.
     const card = upNextCard(page);
     const firstPair = await sides(card);
     const startBtn = card.getByRole('button', { name: /Start match|Starting…/ });
-    row({ step: 'start bout', action: 'Start match (Up next card)', variant: 'size', ...(await tapSize(startBtn)) });
+    row({ step: 'start bout', action: 'Start match (Next card)', variant: 'size', ...(await tapSize(startBtn)) });
     const dbl = await doubleTap(startBtn);
     await expect.poll(() => inlineRunning(page), { timeout: EXPECT_TIMEOUT_MS }).toBe(true);
     const running1 = await editorSides(page);
     const inProgress = (await page.locator('.admin-live-strip, .live-strip').allInnerTexts()).join(' ');
     await expect.poll(async () => JSON.stringify(await sides(upNextCard(page)).catch(() => null))).not.toBe(JSON.stringify(running1));
     const upNextAfter = await sides(upNextCard(page)).catch(() => null);
-    row({ step: 'start bout', action: 'Start match (Up next card)', variant: 'V2 doubleTap', ...dbl,
+    row({ step: 'start bout', action: 'Start match (Next card)', variant: 'V2 doubleTap', ...dbl,
       intended: firstPair, editorHolds: running1, upNextAfter, liveStrip: inProgress,
       shot: await shot(page, 'start-double-tapped') });
     expect(running1).toEqual(firstPair);
@@ -233,7 +235,7 @@ test.describe('knockout-mixed-individual', () => {
     }
     const r1 = await lastCompleted(page);
     expect(r1).toMatchObject({ shiro: running1.shiro, aka: running1.aka });
-    expect(r1.result).toMatch(/M/);
+    expect(bothCells(r1.points)).toMatch(/M/);
 
     // Finish + Start Next started the next bout on THIS court.
     await expect.poll(() => inlineRunning(page), { timeout: EXPECT_TIMEOUT_MS }).toBe(true);
@@ -284,13 +286,13 @@ test.describe('knockout-mixed-individual', () => {
     row({ step: 'send back', action: 'Send back to queue confirm', variant: 'V4 hastyConfirm', ...hasty,
       marksOnBoard: marksBeforeSendBack, dialogShot: sendBackDialogShot, courtIdle: idleAfter, upNext: upNextAfterRevert,
       shot: await shot(page, 'send-back-hasty') });
-    // It is back in the queue: the court shows it Up next, and stays so, before
+    // It is back in the queue: the court shows it Next, and stays so, before
     // it is started again (a start tapped while the console still holds the old
     // bout as running sends that one back a second time).
     const upNextSettled = await untilStable(async () => sides(upNextCard(page)).catch(() => null), { quietMs: 1_500 });
-    expect(upNextSettled, 'the sent-back bout is Up next').toEqual({ shiro: running3.shiro, aka: running3.aka });
+    expect(upNextSettled, 'the sent-back bout is Next').toEqual({ shiro: running3.shiro, aka: running3.aka });
     const again = await ensureRunning(page);
-    expect(again, 'the sent-back bout is Up next and starts again').not.toBeNull();
+    expect(again, 'the sent-back bout is Next and starts again').not.toBeNull();
     row({ step: 'send back', action: 'restart the sent-back bout', variant: 'recovery',
       restarted: again, sameAsSentBack: !!again && again.shiro === running3.shiro && again.aka === running3.aka,
       marksAfterRestart: again ? await slotMarks(page, winnerOf(again)) : null });
@@ -326,10 +328,10 @@ test.describe('knockout-mixed-individual', () => {
     const backToCourt = page.getByRole('button', { name: /Back to court/ });
     const stillCorrecting = await backToCourt.isVisible().catch(() => false);
     row({ step: 'correct', action: 'Save correction (reason prompt, loud button)', variant: 'V4 hasty (inline prompt)',
-      editorCourt: corrId.court, stayedOnCorrection: stillCorrecting, result: (await completedRowFor(page, running1).locator('.shiaijo-qrow__result').innerText()).trim(),
+      editorCourt: corrId.court, stayedOnCorrection: stillCorrecting, result: await resultPoints(completedRowFor(page, running1)),
       shot: await shot(page, 'correction-saved') });
     if (stillCorrecting) await backToCourt.tap();
-    // Start the sent-back bout again: it is Up next, with the point it had.
+    // Start the sent-back bout again: it is Next, with the point it had.
     const lastPoolA = await ensureRunning(page);
     expect(lastPoolA, 'the bout sent back for the correction starts again').not.toBeNull();
     const marksAfterRestart = await slotMarks(page, winnerOf(lastPoolA));
@@ -347,14 +349,14 @@ test.describe('knockout-mixed-individual', () => {
       const meta = running ? (await editorIdentity(page)).meta : '';
       if ((await queuedPoolBouts(page)) === 0 && !/Pool/.test(meta)) break;
       const played = await playRunningBout(page);
-      bOrder.push({ ...played, meta: meta || '(started from Up next)' });
+      bOrder.push({ ...played, meta: meta || '(started from Next)' });
       // Did Finish + Start Next leave the court idle with pool bouts queued?
       // Give it the time a start takes; an idle court is what the row records.
       const restarted = await expect.poll(() => inlineRunning(page), { timeout: 1500 }).toBe(true).then(() => true, () => false);
       if (!restarted && (await queuedPoolBouts(page)) > 0) {
         const toasts = (await page.locator('.toast, [role="status"]').allInnerTexts()).join(' | ');
         row({ step: 'court B pools', action: `Finish + Start Next after ${meta || 'a bout'}`, variant: 'correct path',
-          happened: 'court left idle although pool bouts wait in Up next', upNext: await sides(upNextCard(page)).catch(() => null),
+          happened: 'court left idle although pool bouts wait on the Next card', upNext: await sides(upNextCard(page)).catch(() => null),
           label: 'Finish + Start Next', toasts, shot: await shot(page, 'court-B-idle-after-finish-next') });
       }
     }
@@ -398,7 +400,7 @@ test.describe('knockout-mixed-individual', () => {
 
     // Docs (Score a match): on a laptop, Left / Right move to the previous or
     // next match on the court and Esc closes the editor. Tried on the console.
-    // A third knockout bout is running or Up next on A: the draw and the
+    // A third knockout bout is running or Next on A: the draw and the
     // winner rule are fixed, so the court always has one here.
     const liveK = await ensureRunning(page);
     expect(liveK, 'the next knockout bout on court A starts').not.toBeNull();
@@ -538,10 +540,12 @@ test.describe('knockout-mixed-individual', () => {
     expect(recordLabel).toBe('Record: Shiro withdrew');
     const kikenRow = completedRowFor(page, b1);
     await expect(kikenRow).toBeVisible();
-    const kikenResult = (await kikenRow.locator('.shiaijo-qrow__result').innerText()).trim();
+    const kikenResult = await resultPoints(kikenRow);
     // Docs: the winner shows two circles, Kiken sits beside the withdrawer.
-    expect(kikenResult).toMatch(/○/);
-    expect(kikenResult).toMatch(/Kiken/);
+    // Shiro was recorded as withdrawing, so Aka's cell has the circles and
+    // Shiro's the Kiken, from the row's first render.
+    expect(kikenResult.aka).toMatch(/○/);
+    expect(kikenResult.shiro).toMatch(/Kiken/);
 
     // The withdrawn competitor's other matches are closed one at a time, each
     // from its own notice. The operator looks up at the shiaijo for a moment
@@ -577,21 +581,22 @@ test.describe('knockout-mixed-individual', () => {
     const dblFusensho = await doubleTap(fusenshoBtn);
     const chainRow = completedRowFor(page, pairW);
     await expect(chainRow).toBeVisible({ timeout: 8000 });
-    const chainResult = (await chainRow.locator('.shiaijo-qrow__result').innerText()).trim();
+    const chainResult = await resultPoints(chainRow);
+    const presentSide = pairW.shiro === withdrawnName ? 'aka' : 'shiro';
     row({ step: 'kiken chain', action: 'Record fusensho for the opponent (barred-match notice)', variant: 'V2 doubleTap', ...dblFusensho,
       result: chainResult, cardLeftQueue: !(await nextOfWithdrawn.isVisible().catch(() => false)),
       shot: await shot(page, 'chain-fusensho-recorded') });
     // The notice records a fusensho: the winner shows two circles and the
     // Fus. mark sits beside them, the side that was present (sideMarks).
-    expect(chainResult).toMatch(/○/);
-    expect(chainResult).toMatch(/Fus\./);
+    expect(chainResult[presentSide]).toMatch(/○/);
+    expect(chainResult[presentSide]).toMatch(/Fus\./);
 
     // The undo, performed the way it happens: the court has already moved on
-    // (Up next started), then the operator realises Aka withdrew, not Shiro.
+    // (Next started), then the operator realises Aka withdrew, not Shiro.
     await openShiaijo(page, 'E');
     const moved = await ensureRunning(page);
-    expect(moved, 'the court moves on to the Up next bout').not.toBeNull();
-    row({ step: 'kiken undo', action: 'court moves on: Up next started', variant: 'correct path', running: moved,
+    expect(moved, 'the court moves on to the Next bout').not.toBeNull();
+    row({ step: 'kiken undo', action: 'court moves on: Next started', variant: 'correct path', running: moved,
       involvesRealWithdrawer: !!moved && (moved.shiro === b1.aka || moved.aka === b1.aka) });
     // Correct is refused while that bout runs (bc-crpn): send it back first.
     const undoOpen = await correctCompleted(page, b1);
@@ -601,9 +606,10 @@ test.describe('knockout-mixed-individual', () => {
     const undo = await recordDecision(page, 'kiken-voluntary', { side: 'aka', reason: 'wrong side recorded' });
     // Docs: the kiken now sits beside Aka, the real withdrawer. No confirm
     // asks first any more (bc-dlck): the correction changes only this match.
-    const undoneRow = completedRowFor(page, b1).locator('.shiaijo-qrow__result');
-    await expect.poll(async () => (await undoneRow.innerText()).trim(), { timeout: 8000 }).toMatch(/○○ vs Kiken|○○.*Kiken$/);
-    const undoneResult = (await undoneRow.innerText()).trim();
+    const undoneRow = completedRowFor(page, b1);
+    await expect.poll(() => resultPoints(undoneRow), { timeout: 8000 })
+      .toEqual({ shiro: expect.stringMatching(/^○○/), aka: expect.stringMatching(/Kiken$/) });
+    const undoneResult = await resultPoints(undoneRow);
     const confirmShown = await page.locator('.modal[role="dialog"]').filter({ has: page.locator('.modal__foot') }).isVisible().catch(() => false);
     row({ step: 'kiken undo', action: 'Kiken - Voluntary on the other side (correction)', variant: 'correct path (no confirm, bc-dlck)',
       ...undo, confirmShown, result: undoneResult, shot: await shot(page, 'kiken-undo-recorded') });
@@ -666,7 +672,7 @@ test.describe('knockout-mixed-individual', () => {
     }
     const fusRow = completedRowFor(page, b2);
     await expect(fusRow).toBeVisible();
-    const fusResult = (await fusRow.locator('.shiaijo-qrow__result').innerText()).trim();
+    const fusResult = await resultPoints(fusRow);
     // Recording it starts the court's next bout in the same competition, and
     // skips every bout with a barred side. Two of the bouts left on E have
     // one: the real withdrawer's (b1.aka) remaining pool A bout and the
@@ -686,8 +692,8 @@ test.describe('knockout-mixed-individual', () => {
       from: id2.meta, result: fusResult, dialogAfterDoubleTap: dialogAfterDbl, dialog: dblDialog,
       advancedTo: id3 && id3.meta, court: id3 && id3.court, shot: await shot(page, 'fusenpai-recorded') });
     // Docs: the winner shows two circles and Fus. sits beside the no-show.
-    expect(fusResult).toMatch(/○/);
-    expect(fusResult).toMatch(/Fus\./);
+    expect(fusResult.shiro).toMatch(/○/);
+    expect(fusResult.aka).toMatch(/Fus\./);
     if (advance) throw advance;
     expect(id3.court).toBe('E');
     expect(id3.meta).toMatch(/Pool B/);
@@ -782,20 +788,21 @@ test.describe('knockout-mixed-individual', () => {
     // The hasty operator Finishes without reading which side is picked.
     await finishMatch(page, INLINE_EDITOR);
     const committed = await semiRow.waitFor({ state: 'visible', timeout: 6000 }).then(() => true, () => false);
-    const firstRead = committed ? (await semiRow.locator('.shiaijo-qrow__result').innerText()).trim() : null;
-    const updatedInPlace = await expect.poll(async () => (await semiRow.locator('.shiaijo-qrow__result').innerText()).trim(), { timeout: 6000 })
+    const firstRead = committed ? await resultPoints(semiRow) : null;
+    const updatedInPlace = await expect.poll(async () => bothCells(await resultPoints(semiRow)), { timeout: 6000 })
       .toMatch(/Ht/).then(() => true, () => false);
     await page.reload();
     await expect(semiRow).toBeVisible();
-    const wrongResult = (await semiRow.locator('.shiaijo-qrow__result').innerText()).trim();
+    const wrongResult = await resultPoints(semiRow);
+    const wrongMiddle = await resultMiddle(semiRow);
     row({ step: 'hantei', action: 'the recorded hantei result, read before and after a reload', variant: 'correct path',
-      firstRead, htShownWithin6sWithoutReload: updatedInPlace, afterReload: wrongResult, shot: await shot(page, 'hantei-result-after-reload') });
+      firstRead, htShownWithin6sWithoutReload: updatedInPlace, afterReload: wrongResult, middle: wrongMiddle, shot: await shot(page, 'hantei-result-after-reload') });
     row({ step: 'hantei', action: 'Finish (two taps) on the neighbour\'s pick', variant: 'V4 hasty (did not read the pick)',
       picked, committed, result: wrongResult });
     // The recorded result reads as the docs describe: the winner's points,
     // Ht beside the winner (the side the neighbour tap picked), (E) in the centre.
     expect(htSide(wrongResult)).toBe(picked.aka === 'true' ? 'aka' : 'shiro');
-    expect(wrongResult).toMatch(/\(E\)/);
+    expect(wrongMiddle, 'the row marks the overtime, (E), in its centre').toBe('(E)');
 
     // Recovery: Correct the semi-final and give hantei to Shiro. Finish +
     // Start Next has started the other semi-final, so Correct is refused
@@ -812,16 +819,17 @@ test.describe('knockout-mixed-individual', () => {
     const reasonAsked = await reasonPrompt.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
     if (reasonAsked) await reasonPrompt.locator('button.btn--primary').tap();
     // The verdict moved to Shiro: Ht now sits in Shiro's cell, still with (E).
-    await expect.poll(async () => htSide((await semiRow.locator('.shiaijo-qrow__result').innerText()).trim()), { timeout: 10_000 })
+    await expect.poll(async () => htSide(await resultPoints(semiRow)), { timeout: 10_000 })
       .toBe('shiro');
     // The refusal's own toast may still be up; only a toast the save raised counts.
     const toast = (await page.locator('.toast').allInnerTexts().catch(() => []))
       .filter((t) => t !== htOpen.refusal?.toast).join(' | ');
-    const fixed = (await semiRow.locator('.shiaijo-qrow__result').innerText()).trim();
+    const fixed = await resultPoints(semiRow);
+    const fixedMiddle = await resultMiddle(semiRow);
     row({ step: 'hantei', action: 'Correct -> SHIRO wins -> Save correction', variant: 'recovery', reasonAsked, toast, result: fixed,
       shot: await shot(page, 'hantei-corrected') });
     expect(htSide(fixed)).toBe('shiro');
-    expect(fixed).toMatch(/\(E\)/);
+    expect(fixedMiddle, 'the row still marks the overtime, (E), in its centre').toBe('(E)');
   });
   // J6. Confirm + advance OFFLINE (F2, court C): the second semi-final is
   // finished with the network down. The write is queued, the local bracket
@@ -839,7 +847,7 @@ test.describe('knockout-mixed-individual', () => {
     const liveNow = (await inlineRunning(page)) ? (await editorIdentity(page)).meta : '';
     const upNow = ((await page.locator('.shiaijo-upnext__time').allInnerTexts())[0] || '');
     if (/Match 1\b/.test(liveNow) || (!liveNow && /Match 1\b/.test(upNow))) played = await playRunningBout(page);
-    // Start the remaining semi-final from Up next unless it is already live.
+    // Start the remaining semi-final from Next unless it is already live.
     let semi = null;
     await expect.poll(async () => {
       if (await inlineRunning(page)) {
@@ -907,7 +915,7 @@ test.describe('knockout-mixed-individual', () => {
       shot: await shot(page, 'offline-retry-double-tapped') });
 
     // V5: the operator, unsure whether Finish landed, sees the bout offered
-    // again in Up next and taps Start match (still offline).
+    // again on the Next card and taps Start match (still offline).
     const upAgain = await sides(upNextCard(page)).catch(() => null);
     let restart = null;
     if (upAgain && upAgain.shiro === semi.shiro && upAgain.aka === semi.aka) {
@@ -918,7 +926,7 @@ test.describe('knockout-mixed-individual', () => {
         running: await inlineRunning(page) ? await editorSides(page) : null,
         banner: (await page.locator('.pending-write-banner').allInnerTexts()).join(' | ') };
     }
-    row({ step: 'finish offline', action: 'Start match on the same bout, offered again in Up next (offline)', variant: 'V5 lost place',
+    row({ step: 'finish offline', action: 'Start match on the same bout, offered again on the Next card (offline)', variant: 'V5 lost place',
       upNextWasTheFinishedBout: !!restart, ...(restart || {}), shot: await shot(page, 'offline-restart-same-bout') });
 
     // V3: the iPad reloads the tab while still offline.
@@ -931,13 +939,13 @@ test.describe('knockout-mixed-individual', () => {
     await page.goto('/admin/shiaijo/C');
     await expect(page.getByRole('heading', { level: 1, name: 'Shiaijo C' })).toBeVisible();
     const landed = await expect(completedRowFor(page, semi)).toBeVisible({ timeout: 20_000 }).then(() => true, () => false);
-    const semiResult = landed ? (await completedRowFor(page, semi).locator('.shiaijo-qrow__result').innerText()).trim() : null;
+    const semiResult = landed ? await resultPoints(completedRowFor(page, semi)) : null;
     const courtNow = { running: await inlineRunning(page) ? await editorSides(page) : null,
       upNext: await sides(upNextCard(page)).catch(() => null) };
     row({ step: 'reconnect', action: 'back online, reopen the court', variant: 'V5 lost place', semiLanded: landed, semiResult, ...courtNow,
       shot: await shot(page, 'online-again') });
     expect(landed).toBe(true);
-    expect(semiResult).toMatch(/M/);
+    expect(bothCells(semiResult)).toMatch(/M/);
 
     // The first device's held write has gone out: its topbar shows no held-writes
     // count once the queue is empty.
@@ -1190,8 +1198,8 @@ test.describe('knockout-mixed-individual bead guards', () => {
     const done = completedRowFor(page, semi);
     await expect(done).toBeVisible();
     await expect(done.locator('.shiaijo-qrow__result')).toContainText('Ht');
-    // Recorded for Aka: Ht in Aka's cell ("M vs K Ht").
-    expect(htSide((await done.locator('.shiaijo-qrow__result').innerText()).trim())).toBe('aka');
+    // Recorded for Aka: Ht in Aka's cell ({ shiro: "M", aka: "K Ht" }).
+    expect(htSide(await resultPoints(done))).toBe('aka');
     // Finish + Start Next started the other semi-final: send it back, then correct (bc-crpn).
     await correctCompleted(page, semi);
     const arm = inlineEditor(page).getByTestId('scoring-modal-hantei-arm');
@@ -1201,8 +1209,8 @@ test.describe('knockout-mixed-individual bead guards', () => {
     // Docs: a correction asks for a short reason, then applies.
     const reason = inlineEditor(page).locator('.reason-prompt');
     if (await reason.isVisible().catch(() => false)) await reason.locator('button.btn--primary').tap();
-    // The verdict moved to Shiro: Ht now in Shiro's cell ("M Ht vs K").
-    await expect.poll(async () => htSide((await done.locator('.shiaijo-qrow__result').innerText()).trim()), { timeout: 10_000 })
+    // The verdict moved to Shiro: Ht now in Shiro's cell ({ shiro: "M Ht", aka: "K" }).
+    await expect.poll(async () => htSide(await resultPoints(done)), { timeout: 10_000 })
       .toBe('shiro');
   });
 
@@ -1243,11 +1251,11 @@ test.describe('knockout-mixed-individual bead guards', () => {
     await hastyShiaijoConfirm(page);
     // The court shows the bout queued before it is started again.
     await awaitSentBack(page);
-    // The queue shows it back as Up next before it is started again: the slow
+    // The queue shows it back as Next before it is started again: the slow
     // reads the journey held back are still landing (3 s each), and until they
-    // have the court can show another bout Up next.
+    // have the court can show another bout Next.
     const upNextNow = await untilStable(async () => sides(upNextCard(page)).catch(() => null), { quietMs: 3_500 });
-    expect(upNextNow, 'the sent back bout is Up next').toEqual(pair);
+    expect(upNextNow, 'the sent back bout is Next').toEqual(pair);
     // The dialog's promise holds: started again, the bout still has its point.
     const again = await ensureRunning(page);
     expect(again).toEqual(pair);

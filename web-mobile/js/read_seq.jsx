@@ -18,12 +18,21 @@
 //   - readSeqOf(value): that seq, or 0 when the answer carried none (a
 //     missing or unreadable header covers no event).
 //
+// bc-slim FR17: a seq is a place in ONE server process's stream, its run, which
+// the same reads name in `X-Event-Run`. noteReadSeq keeps it beside the seq,
+// holdReadSeq takes it as a third argument (a host joining two answers passes
+// their run when they agree, '' when not), and readRunOf answers it ('' when
+// none was named). The operator's stored copy (operator_snapshot.jsx) stores it
+// with the seq, so a stream resumed from that seq names the run it belongs to.
+//
 // Leaf module: it imports nothing, so patch.jsx and the API pieces can import
 // it without a load cycle.
 
 const EVENT_SEQ_HEADER = 'X-Event-Seq';
+const EVENT_RUN_HEADER = 'X-Event-Run';
 
 const seqs = new WeakMap();
+const runs = new WeakMap();
 
 const keyable = (value) => value !== null && (typeof value === 'object' || typeof value === 'function');
 
@@ -39,22 +48,37 @@ function headerSeq(res) {
     return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
 
-// holdReadSeq keeps `seq` as `value`'s place in the stream (0 clears it) and
-// returns `value`: for a host that joins two answers into one value, which is
-// covered only up to the lower of their seqs.
-function holdReadSeq(value, seq) {
+// headerRun reads the run header off a fetch Response, '' when there is none.
+function headerRun(res) {
+    const headers = res && res.headers;
+    if (!headers || typeof headers.get !== 'function') return '';
+    const raw = headers.get(EVENT_RUN_HEADER);
+    return raw == null ? '' : String(raw).trim();
+}
+
+// holdReadSeq keeps `seq` as `value`'s place in the stream (0 clears it), in
+// the stream's `run` ('' clears it), and returns `value`: for a host that joins
+// two answers into one value, which is covered only up to the lower of their
+// seqs.
+function holdReadSeq(value, seq, run = '') {
     if (!keyable(value)) return value;
     if (seq > 0) seqs.set(value, seq);
     else seqs.delete(value);
+    if (run) runs.set(value, run);
+    else runs.delete(value);
     return value;
 }
 
 function noteReadSeq(value, res) {
-    return holdReadSeq(value, headerSeq(res));
+    return holdReadSeq(value, headerSeq(res), headerRun(res));
 }
 
 function readSeqOf(value) {
     return keyable(value) ? seqs.get(value) || 0 : 0;
 }
 
-export { EVENT_SEQ_HEADER, holdReadSeq, noteReadSeq, readSeqOf };
+function readRunOf(value) {
+    return keyable(value) ? runs.get(value) || '' : '';
+}
+
+export { EVENT_SEQ_HEADER, EVENT_RUN_HEADER, holdReadSeq, noteReadSeq, readSeqOf, readRunOf };

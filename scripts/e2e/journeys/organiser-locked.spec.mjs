@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, serverOptionsFor } from '../fixtures/test.mjs';
 import { journeyShots } from '../fixtures/shots.mjs';
 import { auditLog } from '../fixtures/audit.mjs';
-import { createTournament, login } from '../fixtures/setup.mjs';
+import { createTournament, login, signOut } from '../fixtures/setup.mjs';
 import { dwell } from '../fixtures/pace.mjs';
 
 const PASSWORD = 'e2e-locked-secret';
@@ -59,7 +59,7 @@ test.describe('organiser locked mode', () => {
     });
 
     await test.step('the sign-in dialog has no Forgot password?, and the password signs in', async () => {
-      await page.getByRole('button', { name: 'Sign out' }).tap();
+      await signOut(page);
       // The dialog decides on Forgot password? from the auth config: wait for
       // that answer, so its absence is not just the config not having come yet.
       const authConfig = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/auth-config' && r.ok());

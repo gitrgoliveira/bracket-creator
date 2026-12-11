@@ -11,6 +11,11 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle } from '../helpers/mount_app.js';
 import { readHeaders } from '../../api_client_requests.jsx';
 
+// The public home reads the live window (fetchViewerWindow), which the server
+// masks as it masks the whole tournament.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn() }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 const names = (props) => ((props.tournament && props.tournament.competitions) || []).map((c) => c.shown).join(',');
 
 function ProbeAdminApp(props) {
@@ -28,12 +33,15 @@ function ProbeViewerHome(props) {
 
 // What a read returns depends on the credential it was sent with, as the
 // server's masking does.
+const competitionsAsRead = () => [{ id: 'juniors', shown: readHeaders()['X-Tournament-Password'] ? 'Aiko Sato' : 'J1' }];
+fetchViewerWindow.mockImplementation(async () => competitionsAsRead());
+
 const STUBBED_GLOBALS = {
   AdminApp: ProbeAdminApp,
   ViewerHome: ProbeViewerHome,
   API: {
     fetchTournament: vi.fn(async () => ({ name: 'London Cup', courts: ['A'] })),
-    fetchCompetitions: vi.fn(async () => [{ id: 'juniors', shown: readHeaders()['X-Tournament-Password'] ? 'Aiko Sato' : 'J1' }]),
+    fetchCompetitions: vi.fn(async () => competitionsAsRead()),
     fetchAuthConfig: vi.fn(async () => ({ mode: 'file', resetEnabled: true })),
     fetchAnnouncements: vi.fn(async () => []),
     fetchCompetitionDetails: vi.fn(async () => null),
@@ -62,12 +70,13 @@ describe('the competitions held are keyed by who they were read as', () => {
   });
 
   it('the public page on the same laptop reads again without it, and never shows the first read', async () => {
-    const reads = window.API.fetchCompetitions.mock.calls.length;
+    const reads = fetchViewerWindow.mock.calls.length;
     await act(async () => { screen.getByText('Public viewer').click(); });
     // Before the new read lands, the organiser's read is not on the page.
     expect(document.body.textContent).not.toContain('Aiko Sato');
     await settle();
-    expect(window.API.fetchCompetitions.mock.calls.length).toBe(reads + 1);
+    // The public home reads its window, once.
+    expect(fetchViewerWindow.mock.calls.length).toBe(reads + 1);
     expect(screen.getByTestId('viewer-comps').textContent).toBe('J1');
     expect(document.body.textContent).not.toContain('Aiko Sato');
   });

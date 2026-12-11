@@ -331,6 +331,33 @@ describe('Viewer Utils', () => {
       expect(dh.poolPosition).toBeUndefined();
     });
 
+    it('uses poolMatchTotals for poolCount when the window holds only part of a pool', () => {
+      const c = mkComp({
+        poolMatchTotals: { 'Pool A': 6 },
+        poolMatches: [
+          { id: 'Pool A-4', status: 'scheduled' },
+          { id: 'Pool A-5', status: 'scheduled' },
+        ],
+      });
+      expect(compMatches(c).map((m) => [m.id, m.poolPosition, m.poolCount])).toEqual([
+        ['Pool A-4', 5, 6],
+        ['Pool A-5', 6, 6],
+      ]);
+    });
+
+    it('falls back to the held pool match count when poolMatchTotals is absent', () => {
+      const c = mkComp({
+        poolMatches: [
+          { id: 'Pool A-4', status: 'scheduled' },
+          { id: 'Pool A-5', status: 'scheduled' },
+        ],
+      });
+      expect(compMatches(c).map((m) => [m.id, m.poolPosition, m.poolCount])).toEqual([
+        ['Pool A-4', 5, 2],
+        ['Pool A-5', 6, 2],
+      ]);
+    });
+
     // mp-116: compKind/teamSize must be threaded onto every match so that
     // MatchDetailCard.isTeam and MatchViewerModal.isTeam evaluate correctly.
     it('threads compKind and teamSize onto pool matches for team comps', () => {
@@ -1761,9 +1788,9 @@ describe('ViewerHome empty-state discoverability (mp-og2g)', () => {
 });
 
 // -----------------------------------------------------------------------
-// ViewerHome globalRunning de-dup render test (mp-42rg)
+// ViewerHome Now section: every shiaijo's running match (mp-42rg)
 // -----------------------------------------------------------------------
-describe('ViewerHome globalRunning de-dup (mp-42rg)', () => {
+describe('ViewerHome Now section keeps watched matches (mp-42rg)', () => {
   const realReact = global.React;
   let runtime;
   let ViewerHomeComp;
@@ -1860,44 +1887,47 @@ describe('ViewerHome globalRunning de-dup (mp-42rg)', () => {
     vi.resetModules();
   });
 
-  it('excludes watched running matches from .hero-running and shows unwatched ones', () => {
-    // Alice is watched. Alice's match (m-alice) must be excluded from
-    // .hero-running; Carol's unwatched match (m-carol) must appear there.
+  // The home's Now section holds every shiaijo's running match, so a spectator
+  // follows every live score in one place: a watched competitor's match stays
+  // there too, beside the follower's own watchlist card above it.
+  // The shim renders the root alone, so the board is the HomeBoard element
+  // and its Now section is each court's `now` in that element's `courts`.
+  const nowSection = (tree) => findNode(tree, n => Array.isArray(n.props?.courts) && 'courtFilter' in n.props);
+  const holdsMatch = (board, id) => board.props.courts.some(c => c.now && c.now.id === id);
+
+  it('keeps a watched running match in the Now section beside an unwatched one', () => {
     window.localStorage.setItem('bc_watchlist',
       JSON.stringify([{ type: 'player', id: 'p-alice', name: 'Alice' }]));
     const aliceMatch = mkRunning('m-alice', 'p-alice', 'p-bob');
-    const carolMatch = mkRunning('m-carol', 'p-carol', 'p-dave');
+    const carolMatch = { ...mkRunning('m-carol', 'p-carol', 'p-dave'), court: 'B' };
     const tree = runtime.mount(ViewerHomeComp, {
       tournament: mkTournament([aliceMatch, carolMatch]),
       sseConnected: true, onSelectCompetition: NOOP, onAdminClick: NOOP,
       onOpenSchedule: NOOP, onRegister: NOOP, onOpenResults: NOOP,
     });
-    const heroRunning = findNode(tree, n => n.props?.className === 'hero-running');
-    // .hero-running present because Carol's match is not watched
-    expect(heroRunning).toBeTruthy();
-    // Alice's match key must NOT appear inside .hero-running
-    const aliceKey = findNode(heroRunning, n => n.props?.key === 'c1:m-alice');
-    expect(aliceKey).toBeNull();
-    // Carol's match key MUST appear inside .hero-running
-    const carolKey = findNode(heroRunning, n => n.props?.key === 'c1:m-carol');
-    expect(carolKey).toBeTruthy();
+    const now = nowSection(tree);
+    expect(now).toBeTruthy();
+    expect(holdsMatch(now, 'm-alice')).toBeTruthy();
+    expect(holdsMatch(now, 'm-carol')).toBeTruthy();
   });
 
-  it('hides .hero-running entirely when every running match is in the watchlist', () => {
-    // Both Alice and Carol watched → globalRunning is empty → no .hero-running
+  it('keeps the Now section when every running match is watched', () => {
     window.localStorage.setItem('bc_watchlist',
       JSON.stringify([
         { type: 'player', id: 'p-alice', name: 'Alice' },
         { type: 'player', id: 'p-carol', name: 'Carol' },
       ]));
     const aliceMatch = mkRunning('m-alice', 'p-alice', 'p-bob');
-    const carolMatch = mkRunning('m-carol', 'p-carol', 'p-dave');
+    const carolMatch = { ...mkRunning('m-carol', 'p-carol', 'p-dave'), court: 'B' };
     const tree = runtime.mount(ViewerHomeComp, {
       tournament: mkTournament([aliceMatch, carolMatch]),
       sseConnected: true, onSelectCompetition: NOOP, onAdminClick: NOOP,
       onOpenSchedule: NOOP, onRegister: NOOP, onOpenResults: NOOP,
     });
-    const heroRunning = findNode(tree, n => n.props?.className === 'hero-running');
-    expect(heroRunning).toBeNull();
+    const now = nowSection(tree);
+    expect(now).toBeTruthy();
+    expect(holdsMatch(now, 'm-alice')).toBeTruthy();
+    expect(holdsMatch(now, 'm-carol')).toBeTruthy();
+    expect(findNode(tree, n => n.props?.className === 'hero-running')).toBeNull();
   });
 });

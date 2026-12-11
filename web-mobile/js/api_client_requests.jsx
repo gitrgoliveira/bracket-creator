@@ -20,6 +20,7 @@ import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut } from './r
 import { noteServerBuild } from './app_version.jsx';
 import { late } from './api_client_store.jsx';
 import { revealKeysHeader } from './reveal_key.jsx';
+import { noteReadSeq } from './read_seq.jsx';
 
 // ---------------------------------------------------------------------------
 // Who this page reads as (bc-hnam)
@@ -322,6 +323,20 @@ export function normalizeViewerCompItem(item) {
         // them off the flattened competition; dropped here, no pace projects.
         slotMinutes: item.slotMinutes,
         knockoutSlotMinutes: item.knockoutSlotMinutes,
+        // The whole roster's size, a sibling of config on the slim window read
+        // (GET /api/viewer/window), whose config.players is cut to the
+        // competitors the kept matches name. Absent on the aggregate, where
+        // players is the whole roster. Read it through competitorCount
+        // (competition_shape.jsx), never off players.length.
+        playerCount: item.playerCount,
+        // The window's stand-in for the matches the cut takes away, also a
+        // sibling of config there: {done, total} over the competition's
+        // matches with both sides known, so the home's card reads its count
+        // as it does over the whole list. Absent on the aggregate.
+        matchCounts: item.matchCounts,
+        // The window's real pool totals, since it holds only some of a pool's
+        // matches; absent on the aggregate.
+        poolMatchTotals: item.poolMatchTotals,
         // bc-pnum: the members map is ALSO a sibling of config on the wire,
         // where it is called `teamMembers` (present only for a team
         // competition, keyed by the team's participant id --
@@ -339,6 +354,27 @@ export function normalizeViewerCompItem(item) {
         squads: late._withListedMembersForgotten(item.teamMembers, c.id),
         players: (c.players || []).map(normalizePlayer),
     });
+}
+
+// fetchViewerWindow reads the public home's slim window (bc-slim, GET
+// /api/viewer/window): every competition in the aggregate's item shape with its
+// matches cut to the window (each running match, the next ones on every
+// shiaijo, and the finished ones the time estimate reads), normalized as the
+// aggregate is (normalizeViewerCompItem) so every reader of a competition reads
+// it unchanged. It goes as the page reads (readHeaders: a public page's reveal
+// keys) and is bounded (_fetchJson). `overlay` maps each competition after it
+// is normalized (app.jsx passes the outbox's _overlayPendingFields, so a court
+// or time this device still has queued shows, as on the other reads). The
+// answer's stream position rides on the array (read_seq.jsx). Its life (when
+// it is applied in place, fetched again or refreshed) is viewer_window.jsx's.
+export async function fetchViewerWindow({ overlay } = {}) {
+    const { res, body } = await _fetchJson('/api/viewer/window', { headers: readHeaders() });
+    if (!res.ok) throw readFailure(res.status, body.error, 'the live window');
+    // _fetchJson reads an unreadable body as {}: never hand that on as a
+    // window with no competition, which would empty the home.
+    if (!body || !Array.isArray(body.competitions)) throw new Error('Failed to fetch the live window (unreadable answer)');
+    const each = typeof overlay === 'function' ? overlay : (c) => c;
+    return noteReadSeq(body.competitions.map((c) => each(normalizeViewerCompItem(c))), res);
 }
 
 // bc-kcdg: parses the 409 downstream_knockout_played refusal (correcting a

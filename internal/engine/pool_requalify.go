@@ -255,7 +255,7 @@ func (e *Engine) tiedQualifyingLabels(tx state.StoreTx, compID string, comp *sta
 	var existing []state.MatchResult
 	court, courtSet := "", false
 	for _, m := range rows {
-		if pn, ok := poolNameFromMatchID(m.ID); !ok || pn != poolName {
+		if pn, ok := PoolNameFromMatchID(m.ID); !ok || pn != poolName {
 			continue
 		}
 		if !courtSet {
@@ -352,7 +352,7 @@ func (e *Engine) requalifyAfterPoolWrite(tx state.StoreTx, compID string, comp *
 	if !poolWriteCanMoveQualifiers(matchID, result.Status) {
 		return nil, nil
 	}
-	poolName, ok := poolNameFromMatchID(matchID)
+	poolName, ok := PoolNameFromMatchID(matchID)
 	if !ok {
 		return nil, nil
 	}

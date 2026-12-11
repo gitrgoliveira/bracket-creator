@@ -11,6 +11,11 @@ function findAll(node, predicate) {
   if (node == null) return [];
   if (Array.isArray(node)) return node.flatMap(n => findAll(n, predicate));
   if (typeof node !== 'object') return [];
+  // The banner is its own component (offline_banner.jsx); a shallow call of
+  // ViewerHome leaves it unrendered, so expand it to reach its markup.
+  if (typeof node.type === 'function' && node.type.name === 'OfflineBanner') {
+    return findAll(node.type(node.props), predicate);
+  }
   const results = [];
   if (predicate(node)) results.push(node);
   const kids = Array.isArray(node.children) ? node.children : node.children != null ? [node.children] : [];

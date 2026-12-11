@@ -60,7 +60,7 @@ describe('the console toasts a thrown Start refusal once', () => {
     { onEditScore: vi.fn().mockRejectedValue(error) },
   );
 
-  it('the Up next card: a marked refusal toasts nothing here and shows on the card', async () => {
+  it('the Next card: a marked refusal toasts nothing here and shows on the card', async () => {
     const c = await mountRefused(markToasted(new Error(SENTENCE)));
     try {
       const card = c.utils.container.querySelector('.shiaijo-upnext__card');
@@ -99,7 +99,7 @@ describe('the console toasts a thrown Start refusal once', () => {
 // {applied:false, reason:'superseded'}: a newer change to the match is stored,
 // nothing of the start was written) is a REFUSED start on the console, through
 // the path a thrown or clock_skew refusal takes: the sentence is stored on the
-// refused match (its Up next card or its queue row, shown while it is still
+// refused match (its Next card or its queue row, shown while it is still
 // scheduled), toasted once, and the panel is not pinned on a match the server
 // did not start. Before this it said nothing at all.
 describe('the console reports a superseded Start that holds its result as a refused one', () => {
@@ -110,7 +110,7 @@ describe('the console reports a superseded Start that holds its result as a refu
     { onEditScore: vi.fn().mockResolvedValue({ applied: false, reason: 'superseded', heldGroups: ['result'] }) },
   );
 
-  it('the Up next card: the superseded sentence on the card, one toast, the panel not pinned', async () => {
+  it('the Next card: the superseded sentence on the card, one toast, the panel not pinned', async () => {
     const c = await mountSuperseded();
     try {
       const card = c.utils.container.querySelector('.shiaijo-upnext__card');
@@ -162,7 +162,7 @@ describe('the console reports a superseded Start that holds its result as a refu
       { onEditScore: vi.fn().mockResolvedValue({ applied: false, reason: 'superseded' }) },
     );
 
-    it('the Up next card: no sentence, no toast, the panel pinned on the match', async () => {
+    it('the Next card: no sentence, no toast, the panel pinned on the match', async () => {
       const c = await mountEcho();
       try {
         const card = c.utils.container.querySelector('.shiaijo-upnext__card');
@@ -195,7 +195,7 @@ describe('the console reports a superseded Start that holds its result as a refu
 // the match is still scheduled on this court, and goes when the match leaves
 // scheduled, when a NON-EMPTY court list no longer holds it, when eligibility
 // moves in its competition (the adapted test above) or when the operator starts
-// another match. Up next changing by itself no longer drops it, and a Finish +
+// another match. Next changing by itself no longer drops it, and a Finish +
 // Start Next refusal is no different from a tap's.
 describe('a stored Start refusal is bound to the refused match', () => {
   const REFUSAL = 'Kato is fighting on shiaijo B';
@@ -210,16 +210,16 @@ describe('a stored Start refusal is bound to the refused match', () => {
     await act(async () => {});
   };
 
-  it('stays on its queue row when Up next moves on to another match while it is still scheduled', async () => {
+  it('stays on its queue row when Next moves on to another match while it is still scheduled', async () => {
     const c = await mountCourt(three(), { onEditScore: refusing() });
     try {
       await refuseOnRow(c, 'Aka m3');
       expect(noteIn(rowOf(c, 'Aka m3'))).toBe(REFUSAL);
-      // m1 starts elsewhere: Up next is now m2, and m3 is still waiting here.
+      // m1 starts elsewhere: Next is now m2, and m3 is still waiting here.
       c.feed.current = [courtMatch('m1', 'running'), courtMatch('m2', 'scheduled'), courtMatch('m3', 'scheduled')];
       await c.refresh();
       expect(card(c).textContent).toContain('Aka m2');
-      expect(noteIn(card(c)), 'the refusal is about m3, not about Up next').toBeNull();
+      expect(noteIn(card(c)), 'the refusal is about m3, not about Next').toBeNull();
       expect(noteIn(rowOf(c, 'Aka m3'))).toBe(REFUSAL);
     } finally { c.restore(); }
   });
@@ -265,8 +265,8 @@ describe('a stored Start refusal is bound to the refused match', () => {
   });
 
   it('is bound the same way when it is a Finish + Start Next that was refused', async () => {
-    // m2 is Up next after m1 finishes, and its start is refused. No `advance`
-    // option is left to pass: the refusal outlives a change of Up next exactly
+    // m2 is Next after m1 finishes, and its start is refused. No `advance`
+    // option is left to pass: the refusal outlives a change of Next exactly
     // as a tap's does, while m2 is still scheduled.
     const onEditScore = vi.fn(async (_c, id) => { if (id === 'm2') throw new Error(REFUSAL); return { applied: true }; });
     const c = await mountCourt([courtMatch('m1', 'running'), courtMatch('m2', 'scheduled'), courtMatch('m3', 'scheduled')], { onEditScore });
@@ -307,7 +307,7 @@ describe('a stored Start refusal is bound to the refused match', () => {
       await act(async () => {});
       expect(onEditScore.mock.calls.map((x) => x[1])).toEqual(['m3']);
       await act(async () => { await advance({ status: 'completed', winner: courtSide('m1-a', 'Aka m1') }); });
-      // m2 is Up next and was asked for while m3's start was out: refused, present tense.
+      // m2 is Next and was asked for while m3's start was out: refused, present tense.
       const label = scoreRowMatchName(courtMatch('m3', 'scheduled'));
       expect(noteIn(card(c))).toBe(startWhileStartingMessage({ label }));
       expect(onEditScore.mock.calls.map((x) => x[1])).not.toContain('m2');
@@ -332,7 +332,7 @@ describe('a stored Start refusal is bound to the refused match', () => {
 // suite publishes none (it used to publish a bare vi.fn()); the test removes any
 // another file left behind, so the console cannot be reading it.
 describe('the console writes a Start without any window.startPatch', () => {
-  it('Start on the Up next card sends the real start patch', async () => {
+  it('Start on the Next card sends the real start patch', async () => {
     const saved = window.startPatch;
     delete window.startPatch;
     const onEditScore = vi.fn().mockResolvedValue({ applied: true });

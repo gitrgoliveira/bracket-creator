@@ -231,7 +231,7 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) error {
 
 	res := GetResources()
 	if mobileapp.FrontendBundleMissing(res.GetMobileWebFS()) {
-		slog.Warn("the tournament app front-end bundle is missing (web-mobile/dist or web-mobile/vendor holds only its placeholder), so the mobile-app web UI will render blank", "hint", "build with make go/build or use a release binary")
+		slog.Warn("the tournament app front-end bundle is missing (web-mobile/dist lacks the two app bundles, vendor.js or app.css), so the mobile-app web UI will render blank", "hint", "run make frontend/build (make go/build does it too) or use a release binary")
 	}
 	r, _, apiLimiter := mobileapp.NewRouterWithHub(store, eng, res, verifier, hub, scheduleEnabled)
 	if err := mobileapp.ApplyTrustedProxies(r, trustedProxies); err != nil {

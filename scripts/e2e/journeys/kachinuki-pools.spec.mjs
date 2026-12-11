@@ -35,7 +35,7 @@ import { auditLog } from '../fixtures/audit.mjs';
 import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { completedRowFor, openShiaijo, sides, upNextCard } from '../fixtures/shiaijo.mjs';
+import { completedRowFor, openShiaijo, resultPoints, sides, upNextCard } from '../fixtures/shiaijo.mjs';
 import { EXPECT_TIMEOUT_MS, PUBLIC_DEVICE } from '../fixtures/devices.mjs';
 import { FIGURES, openAdminPools, openViewerPools, poolBlocks, poolTeams, rowFigures } from '../fixtures/pools.mjs';
 import {
@@ -87,7 +87,7 @@ test.describe('kachinuki in pools', () => {
 
   test.afterAll(() => audit.flush());
 
-  // Name the members of every team on the Up next card that has none yet.
+  // Name the members of every team on the Next card that has none yet.
   async function ensureLineups(page, pair) {
     const needing = [pair.shiro, pair.aka].filter((t) => !lineupDone.has(t));
     if (!needing.length) return;
@@ -143,14 +143,17 @@ test.describe('kachinuki in pools', () => {
     return line;
   }
 
-  // The Completed row's result string for a finished encounter, by side.
-  const resultText = (pair, line) => new RegExp(
-    `IV ${line[pair.shiro].IV}–${line[pair.aka].IV}\\s+PW ${line[pair.shiro].PW}–${line[pair.aka].PW}`);
+  // The Completed row's result for a finished encounter: each side's IV and PW
+  // in that side's own cell.
+  const resultText = (pair, line) => ({
+    shiro: `IV ${line[pair.shiro].IV} PW ${line[pair.shiro].PW}`,
+    aka: `IV ${line[pair.aka].IV} PW ${line[pair.aka].PW}`,
+  });
 
   async function expectCompleted(page, pair, line) {
     const row = completedRowFor(page, pair);
     await expect(row).toBeVisible();
-    await expect(row.locator('.shiaijo-qrow__result')).toHaveText(resultText(pair, line));
+    await expect.poll(() => resultPoints(row)).toEqual(resultText(pair, line));
     return (await row.innerText()).replace(/\s+/g, ' ');
   }
 
@@ -347,7 +350,7 @@ test.describe('kachinuki in pools', () => {
       return [pair.shiro, pair.aka].sort();
     }, { message: 'the final seats the pool winners', timeout: EXPECT_TIMEOUT_MS }).toEqual(winners);
     const text = (await upNextCard(page).innerText()).replace(/\s+/g, ' ');
-    record({ journey: JOURNEY, step: 'knockout', action: 'Up next after the pools', winners, text,
+    record({ journey: JOURNEY, step: 'knockout', action: 'Next after the pools', winners, text,
       screenshot: await shot(page, 'final-seated') });
   });
 });

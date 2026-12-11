@@ -148,6 +148,10 @@ type SSEEvent struct {
 	Type EventType `json:"type"`
 	Data any       `json:"data"`
 	Seq  int64     `json:"seq"`
+	// Run names the stream's run (eventRun) on resync_required, the frame
+	// that starts a client's seqs again; a broadcast event leaves it out, as
+	// the stream's hello already named it (bc-slim FR17).
+	Run string `json:"run,omitempty"`
 }
 
 // historyEntry pairs the stamped seq with the marshalled JSON payload.
@@ -580,11 +584,15 @@ func (h *Hub) snapshotHistorySinceLocked(since int64) (entries []historyEntry, c
 // browser's auto-reconnect carries the right Last-Event-ID without any
 // JS work. The SPA never relies on that auto-reconnect: it closes the
 // source on an error and opens a new one, which carries no header, so it
-// sends the last id it saw as the `lastEventId` query parameter instead.
+// sends the last id it saw as the `lastEventId` query parameter instead,
+// with the run that id belongs to as `run` (bc-slim FR17, eventRun).
 // The header wins when both are present.
 func (h *Hub) HandleEvents() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var lastEventID int64
+		// The run the client's Last-Event-ID belongs to (bc-slim FR17): a
+		// seq another process issued is no place in this one's stream.
+		resumeRun := c.Query("run")
 		raw := c.GetHeader("Last-Event-ID")
 		if raw == "" {
 			raw = c.Query("lastEventId")
@@ -664,7 +672,7 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 		// server's build, so a tab running an older bundle can tell it must
 		// reload. It is shaped as a heartbeat (no id:, no seq consumed), which
 		// every client already takes as liveness only.
-		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild()}); err == nil {
+		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild(), Run: eventRun}); err == nil {
 			if _, werr := fmt.Fprintf(c.Writer, "data: %s\n\n", hello); werr == nil {
 				c.Writer.Flush()
 			}
@@ -686,13 +694,19 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 			// client that keeps an in-memory lastSeq across reconnects would treat
 			// the first post-restart event (seq=1) as a stale duplicate and drop it,
 			// leaving the screen silently stale.
-			unsatisfiable := !complete || lastEventID > currentHeadSeq
+			// And when the client names the run its Last-Event-ID came from
+			// and it is not this process's (bc-slim FR17): a restarted server
+			// whose seq has already passed the client's would otherwise
+			// replay its own events from there, which are not the ones the
+			// client missed. A client that names no run (an integration from
+			// before runs) is judged on the seq alone, as it always was.
+			unsatisfiable := !complete || lastEventID > currentHeadSeq || (resumeRun != "" && resumeRun != eventRun)
 			if unsatisfiable {
 				// A gap-free replay is impossible. Tell the client to resync (reset
 				// its in-memory lastSeq + full refetch). Fall through to the normal
 				// streaming loop afterwards.
-				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d); sending resync_required\n", lastEventID, complete, currentHeadSeq)
-				resyncEvent := SSEEvent{Type: EventResyncRequired, Seq: currentHeadSeq}
+				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d, clientRun=%q, serverRun=%q); sending resync_required\n", lastEventID, complete, currentHeadSeq, resumeRun, eventRun)
+				resyncEvent := SSEEvent{Type: EventResyncRequired, Seq: currentHeadSeq, Run: eventRun}
 				resyncPayload, err := json.Marshal(resyncEvent)
 				if err != nil {
 					fmt.Printf("SSE resync marshal error: %v\n", err)
@@ -785,12 +799,14 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 // logged so a degraded connection leaves a breadcrumb without
 // stalling the broadcast path.
 // sseHello is the stream's first data frame (bc-evts F2): a heartbeat that
-// also names the server's build (AppBuild).
+// also names the server's build (AppBuild) and the stream's run (eventRun,
+// bc-slim FR17), which every event after it on the stream belongs to.
 type sseHello struct {
 	Type  string `json:"type"`
 	Hello bool   `json:"hello"`
 	NowMs int64  `json:"nowMs"`
 	Build string `json:"build"`
+	Run   string `json:"run"`
 }
 
 func writeSSEEnvelope(w io.Writer, seq int64, payload string) {

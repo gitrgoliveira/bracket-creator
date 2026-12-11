@@ -13,15 +13,10 @@
 // This is a leaf on purpose (no window reads; its one import is
 // first_result_confirm.jsx, the question attemptScoreWrite asks before a drawn
 // competition's first result, itself import-only and importing only the
-// recorded_result.jsx leaf), and it is import-only: it has no
-// <script type="module"> tag of its own and must never gain one. A module
-// that is BOTH script-tagged and ES-imported loads twice under two URLs and
-// splits its module-level singleton state -- a known, previously-shipped
-// failure here (mp-zd1v), and the reason a script-tagged
-// surface like admin_shiaijo.jsx cannot import api_client.jsx to reach this
-// rule. Because THIS file is never tagged, importing it is safe from either
-// kind of module, which is what makes the direct import available everywhere
-// and the `window` mirrors unnecessary.
+// recorded_result.jsx leaf), and it is import-only: it is no entry of a bundle
+// and is reached only through imports, so every importer shares its one
+// instance. Importing it is safe from any module, which is what makes the
+// direct import available everywhere and the `window` mirrors unnecessary.
 //
 // Prefer the import over any re-derivation of the test: two of the shiaijo call
 // sites sit inside a swallowing catch, where a missing binding would degrade
@@ -1352,7 +1347,7 @@ export function downstreamKnockoutReopenedNotice(matches) {
 // attemptScoreWrite (bc-kcdg / bc-cse): the generic confirm+retry loop for the
 // refusal above. Takes recordScore/confirmDialog as INJECTED collaborators
 // (never read off `window`, never imported from a host module) so it works
-// from the script-tagged host that needs it: admin.jsx's editMatchScore
+// from the host that needs it: admin.jsx's editMatchScore
 // (the single chokepoint every score-editor host and both editor bodies route
 // a score write through). The shared loop lives here beside the refusal shape
 // it orchestrates, which this file is safe to import from anywhere.

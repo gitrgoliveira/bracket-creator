@@ -164,7 +164,7 @@ export const lineupsSelected = async (page, label) => (await lineupsSelect(page,
 
 // The per-match lineup panel (MatchLineupPanel, admin_schedule_lineup.jsx), a
 // dialog named "Lineup for this match", opened by "Enter lineup" on the
-// shiaijo page's Up next card or the Scores tab. Its sides are found by index
+// shiaijo page's Next card or the Scores tab. Its sides are found by index
 // (0 = Shiro, left; 1 = Aka, right) or by the team name they show.
 const lineupPanel = (page) => page.getByRole('dialog', { name: 'Lineup for this match' });
 const panelSides = (page) => lineupPanel(page).locator('[data-testid^="match-lineup-side-"]');
@@ -179,7 +179,7 @@ export const panelSource = (page, i) => sideSource(panelSide(page, i));
 // something on that side and reads "Saving…" while the write is out.
 export const panelSaveButton = (page, i) => panelSide(page, i).getByRole('button', { name: /^(Save lineup|Saving…)$/ });
 
-// Open the Up next card's "Enter lineup".
+// Open the Next card's "Enter lineup".
 export async function openPanelFromUpNext(page) {
   await upNextCard(page).getByRole('button', { name: 'Enter lineup' }).tap();
   await expect(lineupPanel(page)).toBeVisible();
@@ -345,7 +345,7 @@ export async function sheetState(root, bouts = 5) {
   return out;
 }
 
-// Start the Up next team match and return once the court has it running:
+// Start the Next team match and return once the court has it running:
 // the sheet is running once it holds the match without a Pre-match pill (a
 // strike tapped during Pre-match is a draft, sent only by Start).
 export async function startUpNextTeam(page) {

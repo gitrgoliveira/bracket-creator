@@ -6,7 +6,8 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 // bc-shcr: one shiaijo hosting two competitions. Pins only what the operator
 // rulings call correct (2026-09-26/27: one match at a time on a court; the
 // operator may switch the console to the other competition on the same court;
-// an automatic advance stays in the scored match's competition). It does NOT
+// an automatic advance stays in the scored match's competition; FR15: Next and
+// the queue follow the court-wide order of every competition). It does NOT
 // pin which competition the console shows by itself when nothing was picked.
 
 // Captures the latest ScoreEditorModal props so a test can drive
@@ -83,9 +84,10 @@ async function mountCourt(initial, onEditScore = vi.fn().mockResolvedValue({ sta
     picker,
     pick: async (compId) => { await act(async () => { fireEvent.change(picker(), { target: { value: compId } }); }); },
     refresh: async () => { await act(async () => { utils.getByRole('button', { name: /refresh/i }).click(); }); },
-    nudges: () => utils.queryAllByTestId('shiaijo-nudge').map((n) => n.querySelector('.shiaijo-nudge__text').textContent),
+    alsoLine: () => utils.queryByTestId('shiaijo-also'),
+    fromLine: () => { const el = utils.queryByTestId('shiaijo-next-other'); return el ? el.textContent : ''; },
     upNext: () => {
-      const title = [...utils.container.querySelectorAll('.section-title')].find((t) => t.textContent === 'Up next');
+      const title = [...utils.container.querySelectorAll('.section-title')].find((t) => t.textContent === 'Next');
       return title ? title.parentElement.textContent : '';
     },
   };
@@ -108,7 +110,7 @@ describe('the competition picker on a shared court (bc-shcr)', () => {
     expect([...c.picker().options].map((o) => o.textContent)).toEqual(['Cup', 'League']);
   });
 
-  it("keeps an explicit pick and shows the picked competition's queue", async () => {
+  it("keeps an explicit pick, while Next stays the court's next match", async () => {
     const c = await mountCourt([
       row('m1', 'running', '09:01'),
       row('m2', 'scheduled', '09:02'),
@@ -116,41 +118,46 @@ describe('the competition picker on a shared court (bc-shcr)', () => {
     ]);
     await c.pick('c2');
     expect(c.picker().value).toBe('c2');
-    expect(c.upNext(), "League's queue").toContain('Shiro m3');
-    expect(c.upNext()).not.toContain('Shiro m2');
+    expect(c.upNext(), "the court's next match, whatever the pick (FR15)").toContain('Shiro m2');
+    expect(c.fromLine()).toBe('From Cup. Start match switches this console to that competition first.');
     // A refetch keeps the operator's pick even though Cup's bout still runs here.
     await c.refresh();
     expect(c.picker().value, 'the pick is held across a refresh').toBe('c2');
-    expect(c.upNext()).toContain('Shiro m3');
+    expect(c.upNext()).toContain('Shiro m2');
   });
 });
 
-describe('the switch nudge on a shared court (bc-shcr)', () => {
-  it('says "Switch to" with the other competition\'s count only when the picked one has nothing running or scheduled here', async () => {
+describe('the queue on a shared court lists every competition (FR15)', () => {
+  it("offers the other competition's match as Next once the picked one has nothing here, with no switch rows", async () => {
     const c = await mountCourt([
       row('m1', 'completed', '09:01', { winner: side('m1-a', 'Aka m1') }),
       row('m2', 'scheduled', '09:02', league),
       row('m3', 'scheduled', '09:03', league),
     ]);
     await c.pick('c1');
-    expect(c.nudges()).toEqual(['Switch to League: 2 matches waiting on this court.']);
-    expect(c.utils.getByTestId('shiaijo-nudge').classList.contains('alert--warn')).toBe(true);
+    expect(c.upNext()).toContain('Shiro m2');
+    expect(c.fromLine()).toContain('From League.');
+    expect(c.utils.queryByTestId('shiaijo-nudge'), 'the switch rows are gone').toBeNull();
+    expect(c.alsoLine(), 'League is in the queue, so the line names nobody').toBeNull();
   });
 
-  it('stays quiet while the picked competition still has a scheduled match here', async () => {
+  it("lists the other competition's waiting matches in Upcoming while the picked one still has work", async () => {
     const c = await mountCourt([
       row('m1', 'scheduled', '09:01'),
       row('m2', 'scheduled', '09:02', league),
       row('m3', 'scheduled', '09:03', league),
     ]);
     await c.pick('c1');
-    expect(c.nudges()).toEqual(['2 League matches also waiting on this court.']);
-    expect(c.utils.getByTestId('shiaijo-nudge').classList.contains('alert--warn')).toBe(false);
+    expect(c.upNext()).toContain('Shiro m1');
+    const upcoming = [...c.utils.container.querySelectorAll('.shiaijo-group .shiaijo-qrow')].map((r) => r.textContent);
+    expect(upcoming.some((t) => t.includes('Shiro m2'))).toBe(true);
+    expect(upcoming.some((t) => t.includes('Shiro m3'))).toBe(true);
+    expect(c.alsoLine()).toBeNull();
   });
 
   // Stage 6 review 2, F4: the bout this console just started (its start still
-  // out) is the picked competition's live bout, so no amber "switch" nudge.
-  it('stays quiet while the operator scores the bout this console just started', async () => {
+  // out) is the picked competition's live bout, not a waiting match.
+  it('takes the bout this console just started out of Next, which moves on to the other competition', async () => {
     const pendingStart = vi.fn().mockResolvedValue({ applied: true, pending: true, key: 'k', settled: new Promise(() => {}) });
     const c = await mountCourt([
       row('m1', 'scheduled', '09:01', { modifiedAt: 100 }),
@@ -161,13 +168,13 @@ describe('the switch nudge on a shared court (bc-shcr)', () => {
     await act(async () => { start.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(probe.props && probe.props.match.id, 'the editor runs the started bout').toBe('m1');
-    expect(c.nudges()).toEqual(['1 League match also waiting on this court.']);
-    expect(c.utils.getByTestId('shiaijo-nudge').classList.contains('alert--warn')).toBe(false);
+    expect(c.upNext()).toContain('Shiro m2');
+    expect(c.upNext()).not.toContain('Shiro m1');
   });
 
   // Stage 6 review 7 (minor 18): the bout this console just started is never
-  // counted as waiting, in the other competition's count either.
-  it("never counts the bout this console just started among another competition's waiting matches", async () => {
+  // counted as waiting, whichever competition the console shows.
+  it("never counts the bout this console just started among the waiting matches", async () => {
     const pendingStart = vi.fn().mockResolvedValue({ applied: true, pending: true, key: 'k', settled: new Promise(() => {}) });
     const c = await mountCourt([
       row('m1', 'scheduled', '09:01', { modifiedAt: 100 }),
@@ -178,16 +185,9 @@ describe('the switch nudge on a shared court (bc-shcr)', () => {
     await act(async () => { start.click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     await c.pick('c2');
-    expect(c.nudges(), 'Cup has nothing waiting: its one match is the live bout').toEqual([]);
-  });
-
-  it('stays quiet while the picked competition still has a running match here', async () => {
-    const c = await mountCourt([
-      row('m1', 'running', '09:01'),
-      row('m2', 'scheduled', '09:02', league),
-    ]);
-    await c.pick('c1');
-    expect(c.nudges()).toEqual(['1 League match also waiting on this court.']);
+    const queue = c.utils.container.querySelector('#shiaijo-queue').textContent;
+    expect(queue, 'Cup has nothing waiting: its one match is the live bout').not.toContain('Shiro m1');
+    expect(c.alsoLine()).toBeNull();
   });
 });
 
@@ -214,29 +214,31 @@ describe('the "Another bout is running" alert on a shared court (bc-shcr)', () =
   });
 });
 
-describe('the automatic advance stays in the scored competition on a shared court (bc-shcr)', () => {
-  // League's m2 is scheduled EARLIER than Cup's m3: the advance must still
-  // start Cup's next match, never the other competition's.
+describe('the automatic advance never crosses competitions on a shared court (bc-shcr, FR15)', () => {
+  // League's m2 is the court's Next (scheduled EARLIER than Cup's m3): the
+  // advance must not start the other competition's match, nor skip the Next
+  // card to start Cup's later one. The Finish there finishes only.
   const sharedQueue = () => [
     row('m1', 'running', '09:01'),
     row('m2', 'scheduled', '09:02', league),
     row('m3', 'scheduled', '09:03'),
   ];
 
-  it("Finish + Start Next starts the scored competition's next match", async () => {
+  it("Finish finishes only while the court's Next is another competition's", async () => {
     const onEditScore = vi.fn().mockImplementation((_cid, _mid, patch) =>
       Promise.resolve({ applied: true, status: patch && patch.status }));
     const c = await mountCourt(sharedQueue(), onEditScore);
     expect(probe.props.match?.id).toBe('m1');
+    expect(probe.props.startsNext, 'the button reads plain Finish').toBe(false);
+    expect(c.utils.getByTestId('shiaijo-finish-note').textContent).toBe('Next is from League. Start it from the Next card.');
     await act(async () => {
       await probe.props.onSubmitAndNext({ status: 'completed', winner: 'Aka m1' });
     });
-    expect(c.onEditScore).toHaveBeenCalledTimes(2);
+    expect(c.onEditScore).toHaveBeenCalledTimes(1);
     expect(c.onEditScore.mock.calls[0].slice(0, 2), 'the finish').toEqual(['c1', 'm1']);
-    expect(c.onEditScore.mock.calls[1].slice(0, 2), "Cup's next match, not League's earlier one").toEqual(['c1', 'm3']);
   });
 
-  it("the start after a withdrawal starts the scored competition's next match", async () => {
+  it('starts nothing after a withdrawal while Next is another competition\'s', async () => {
     const c = await mountCourt(sharedQueue());
     expect(probe.props.match?.id).toBe('m1');
     await act(async () => {
@@ -245,12 +247,15 @@ describe('the automatic advance stays in the scored competition on a shared cour
         winner: 'Shiro m1', winnerId: 'm1-b', status: 'completed', decision: 'kiken-voluntary', decisionBy: 'aka',
       });
     });
-    expect(c.onEditScore).toHaveBeenCalledTimes(1);
-    expect(c.onEditScore.mock.calls[0].slice(0, 2), "Cup's next match, not League's earlier one").toEqual(['c1', 'm3']);
+    expect(c.onEditScore).not.toHaveBeenCalled();
   });
 
-  it("the start after a no-show starts the scored competition's next match", async () => {
-    const c = await mountCourt(sharedQueue());
+  it("the start after a no-show starts the court's Next when it is the scored competition's", async () => {
+    const c = await mountCourt([
+      row('m1', 'running', '09:01'),
+      row('m3', 'scheduled', '09:02'),
+      row('m2', 'scheduled', '09:03', league),
+    ]);
     await act(async () => {
       await probe.props.onAfterDecision({
         id: 'm1', sideA: 'Aka m1', sideB: 'Shiro m1', sideAId: 'm1-a', sideBId: 'm1-b',

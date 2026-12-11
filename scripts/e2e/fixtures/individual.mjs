@@ -124,9 +124,9 @@ export async function inlineRunning(page) {
 }
 
 // Make sure the shiaijo page has a running bout in its editor, and return its
-// pairing. When the court is idle ("Ready when you are") the Up next card's
+// pairing. When the court is idle ("Ready when you are") the Next card's
 // Start match is tapped, once. Returns null only when the court has nothing to
-// start: idle with no startable Up next card (none, or one whose Start is off,
+// start: idle with no startable Next card (none, or one whose Start is off,
 // e.g. a barred match), or done, held for a moment so a court between two
 // renders is not taken for one with nothing left. Throws when Start was tapped
 // and no bout runs by the deadline, or the console never settles.
@@ -146,7 +146,7 @@ export async function ensureRunning(page, { timeout = EXPECT_TIMEOUT_MS } = {}) 
       // the match it shows): a tap that finds it gone did not happen, and the
       // next look reads the editor.
       if (await start.tap({ timeout: 2_000 }).then(() => true, () => false)) tappedAt = Date.now();
-      throw new Error('Start match tapped on the Up next card; waiting for the bout to run');
+      throw new Error('Start match tapped on the Next card; waiting for the bout to run');
     }
     if (tappedAt !== null) throw new Error(`Start match was tapped ${Date.now() - tappedAt} ms ago and no bout is running`);
     if (done || idle) {
@@ -185,7 +185,7 @@ export async function playRunningBout(page, { waza = 'M' } = {}) {
   return { ...pair, winner: side };
 }
 
-// Play the running bout (or start the Up next one) as a script says, and Finish.
+// Play the running bout (or start the Next one) as a script says, and Finish.
 // `script({ shiro, aka })` returns what to record for that pairing, or throws for
 // a pairing the journey did not plan:
 //   { draw: true }                       Mark draw (hikiwake, no points)
@@ -258,7 +258,7 @@ export async function correctCompleted(page, pair, { readLive = liveIndividualBo
   return { live, refusal };
 }
 
-// How many POOL bouts still wait in this court's queue (the Up next card and
+// How many POOL bouts still wait in this court's queue (the Next card and
 // the Upcoming rows; not Later, not Completed). A pool bout reads
 // "Match n of m" in its header, a knockout bout "Match n".
 export async function queuedPoolBouts(page) {

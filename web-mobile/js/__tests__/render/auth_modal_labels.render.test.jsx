@@ -11,6 +11,12 @@ import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
 
+
+// The public home reads the live window (fetchViewerWindow), not the whole
+// tournament; here it answers with no competition.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn(async () => []) }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 function ProbeViewerHome(props) {
   return <button type="button" onClick={props.onAdminClick}>Open admin</button>;
 }

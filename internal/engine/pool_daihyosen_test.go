@@ -40,7 +40,7 @@ func TestPoolNameFromMatchID(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.id, func(t *testing.T) {
-			got, ok := poolNameFromMatchID(tc.id)
+			got, ok := PoolNameFromMatchID(tc.id)
 			assert.Equal(t, tc.wantOK, ok)
 			assert.Equal(t, tc.want, got)
 		})

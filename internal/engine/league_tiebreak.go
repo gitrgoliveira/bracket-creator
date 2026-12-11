@@ -277,7 +277,7 @@ func (e *Engine) GenerateLeagueTiebreakMatches(compID string, tiedTeamIDs []stri
 		existingCount := 0
 		var existingRows []state.MatchResult
 		for _, m := range allMatches {
-			pn, ok := poolNameFromMatchID(m.ID)
+			pn, ok := PoolNameFromMatchID(m.ID)
 			if !ok {
 				continue
 			}

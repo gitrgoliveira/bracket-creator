@@ -142,12 +142,12 @@ function firstMatchWith(patch) {
   return [{ ...m1, ...patch }, m2];
 }
 
-// Every "Call to court" control on the page, in DOM order: the Up next card's
+// Every "Call to court" control on the page, in DOM order: the Next card's
 // first, then one per queue row.
 const callButtons = () => screen.getAllByTitle(CALL_TITLE);
 
 describe('Call to court double tap (bc-cdbl)', () => {
-  it('a double tap on the Up next card sends one announcement', async () => {
+  it('a double tap on the Next card sends one announcement', async () => {
     renderConsole();
     await pointerTap(callButtons()[0]);
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
@@ -168,7 +168,7 @@ describe('Call to court double tap (bc-cdbl)', () => {
 
   it('a double tap on a queue row sends one announcement, for that row', async () => {
     renderConsole();
-    // callButtons()[1] is the queue row: the Up next card holds m1, so the queue
+    // callButtons()[1] is the queue row: the Next card holds m1, so the queue
     // lists m2 (Suzuki v Sato) alone.
     const rowButton = callButtons()[1];
     await pointerTap(rowButton);

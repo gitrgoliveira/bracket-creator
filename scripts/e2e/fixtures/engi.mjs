@@ -35,7 +35,7 @@ export async function engiPair(page, root = INLINE_EDITOR) {
   return { shiro: await first('shiro'), aka: await first('aka') };
 }
 
-// Start the Up next match from its card and return its competitors once the
+// Start the Next match from its card and return its competitors once the
 // engi editor holds it.
 export async function startUpNextEngi(page) {
   const card = upNextCard(page);
@@ -43,7 +43,7 @@ export async function startUpNextEngi(page) {
   await card.getByRole('button', { name: 'Start match' }).tap();
   await expect(engiEditor(page)).toBeVisible();
   const held = await engiPair(page);
-  // Each card holds its own pair: Shiro's the one the Up next card showed on
+  // Each card holds its own pair: Shiro's the one the Next card showed on
   // Shiro, Aka's the one it showed on Aka.
   const firstMember = (name) => name.split(' - ')[0].trim();
   expect(held.shiro, 'the Shiro card holds the Shiro pair').toBe(firstMember(pair.shiro));

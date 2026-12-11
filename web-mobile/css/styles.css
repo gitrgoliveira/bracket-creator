@@ -13618,9 +13618,6 @@ button.bc-side.swap-pick.swap-pick--worse {
   line-height: 1.45;
   color: var(--ink-2);
 }
-.qr-address strong {
-  color: var(--ink);
-}
 .qr-switch-note {
   margin: -4px 0 0 24px;
 }
@@ -13666,8 +13663,8 @@ button.bc-side.swap-pick.swap-pick--worse {
   grid-column: 1 / -1;
   margin: 0;
   font-weight: 600;
-  font-size: var(--fs-title-card);
-  color: var(--ink);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
 }
 .qr-phone-test__hint {
   margin: 0;

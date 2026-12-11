@@ -392,6 +392,29 @@ describe('PhoneTest', () => {
         fireEvent.click(el);
         expect(el).not.toHaveClass('qr-phone-test--jumped');
     });
+
+    it('scrollToPhoneTest respects prefers-reduced-motion when scrolling', async () => {
+        req.makeCheckCode.mockResolvedValue({ code: 'abc', expiresInMs: 600000 });
+        render(<PhoneTest qr={qrOf(status())} address={NEW} />);
+        await screen.findByTestId('qr-test-code');
+        const el = screen.getByTestId('qr-phone-test');
+        el.scrollIntoView = vi.fn();
+
+        const savedMatchMedia = window.matchMedia;
+        try {
+            window.matchMedia = vi.fn(() => ({ matches: true }));
+            expect(scrollToPhoneTest()).toBe(true);
+            expect(el.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'auto' });
+
+            el.scrollIntoView.mockClear();
+            window.matchMedia = vi.fn(() => ({ matches: false }));
+            expect(scrollToPhoneTest()).toBe(true);
+            expect(el.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
+        } finally {
+            if (savedMatchMedia === undefined) delete window.matchMedia;
+            else window.matchMedia = savedMatchMedia;
+        }
+    });
 });
 
 describe('TagsQrGroup', () => {
@@ -664,7 +687,8 @@ describe('PostersQrGroup and PhoneTestDialog', () => {
         render(<PhoneTestDialog qr={qrOf(status())} address={`${OLD}/`} onClose={vi.fn()} />);
         const line = screen.getByTestId('qr-phone-test-address');
         expect(line).toHaveTextContent(`This code opens ${OLD}. ${PHONE_TEST_DIALOG_NOTE}`);
-        expect(line.querySelector('strong code')).toHaveTextContent(OLD);
+        expect(line.querySelector('code')).toHaveTextContent(OLD);
+        expect(line.querySelector('strong')).toBeNull();
         const test = screen.getByTestId('qr-phone-test');
         expect(line.compareDocumentPosition(test) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         await screen.findByTestId('qr-test-code');
@@ -674,7 +698,8 @@ describe('PostersQrGroup and PhoneTestDialog', () => {
         render(<PhoneTestDialog qr={qrOf(status())} address={OLD} moved onClose={vi.fn()} />);
         const line = screen.getByTestId('qr-phone-test-address');
         expect(line).toHaveTextContent(`This code opens ${OLD}. ${PHONE_TEST_DIALOG_MOVED_NOTE}`);
-        expect(line.querySelector('strong code')).toHaveTextContent(OLD);
+        expect(line.querySelector('code')).toHaveTextContent(OLD);
+        expect(line.querySelector('strong')).toBeNull();
         await screen.findByTestId('qr-test-code');
     });
 });

@@ -377,7 +377,11 @@ export const PHONE_TEST_TESTID = 'qr-phone-test';
 export function scrollToPhoneTest() {
     const el = typeof document !== 'undefined' && document.querySelector(`[data-testid="${PHONE_TEST_TESTID}"]`);
     if (!el) return false;
-    if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (typeof el.scrollIntoView === 'function') {
+        const reduce = typeof window.matchMedia === 'function'
+            && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    }
     if (typeof el.focus === 'function') {
         el.classList.add('qr-phone-test--jumped');
         el.addEventListener('blur', () => el.classList.remove('qr-phone-test--jumped'), { once: true });
@@ -538,7 +542,7 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
 export function QrAddressLine({ noun, address }) {
     return (
         <p className="qr-address" data-testid="qr-address-line">
-            QR codes on these {noun} open <strong><code>{baseOf(address)}</code></strong>. That address must still reach this server during the tournament.
+            QR codes on these {noun} open <code>{baseOf(address)}</code>. That address must still reach this server during the tournament.
         </p>
     );
 }
@@ -852,7 +856,7 @@ export function PhoneTestDialog({ qr, address, moved = false, onClose }) {
             footer={<button type="button" className="btn" onClick={onClose}>Close</button>}
         >
             <div className="qr-group qr-group--dialog" data-testid="qr-phone-test-dialog">
-                <p className="qr-address" data-testid="qr-phone-test-address">This code opens <strong><code>{baseOf(address)}</code></strong>. {moved ? PHONE_TEST_DIALOG_MOVED_NOTE : PHONE_TEST_DIALOG_NOTE}</p>
+                <p className="qr-address" data-testid="qr-phone-test-address">This code opens <code>{baseOf(address)}</code>. {moved ? PHONE_TEST_DIALOG_MOVED_NOTE : PHONE_TEST_DIALOG_NOTE}</p>
                 <PhoneTest qr={qr} address={address} title={false} />
             </div>
         </Modal>

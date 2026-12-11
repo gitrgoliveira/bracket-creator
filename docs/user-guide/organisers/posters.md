@@ -68,7 +68,7 @@ Under the print buttons, a line names the address the codes open: "QR codes on t
 
 Scan the test code with a phone on the network attendees will use. A phone that reaches the address opens the public viewer page, and the badge on this page turns to **Tested on this network** without a reload. A code works once, for 10 minutes; **New code** makes another. Refer to [Test with your phone](run-tournament.md#test-with-your-phone) for the details.
 
-## When the address changes after you print
+## When the address changes
 
 Two more warnings tell you when the address has changed. The first, the moved-network banner, shows whenever this computer has moved, whether or not you have printed anything. While it shows, it takes the place of the local-address warning and of the **Printed with another address** reprint list, so you never see them together. The second is the reprint list of posters and tags printed with another address, which shows once the Public URL changes.
 

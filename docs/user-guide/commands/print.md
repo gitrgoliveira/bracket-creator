@@ -78,7 +78,7 @@ If the record cannot be written, the PDFs are still made and the console shows a
 If the tournament app is running on that folder, reload its pages to see the new records in the list, because the command cannot tell the running app.
 Tags printed with `--no-qr`, team workbooks and `--input` workbooks are not recorded.
 
-The command prints whatever public URL the data directory holds, and does not check that phones can reach it. Test the address first from the tournament app's **Test with your phone** (refer to [Test with your phone](../organisers/run-tournament.md#test-with-your-phone)).
+The command prints whatever public URL the data directory holds, and does not check that phones can reach it. Test the address first with the tournament app's [**Test with your phone**](../organisers/run-tournament.md#test-with-your-phone).
 
 --8<-- "qr-address-warning.md"
 

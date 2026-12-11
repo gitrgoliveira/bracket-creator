@@ -236,13 +236,13 @@ scripts/vm/macos.sh open
 scripts/vm/macos.sh restore   # when the checks are done
 ```
 
-Check Gatekeeper's refusal of the downloaded app and **Open Anyway** in System Settings, seen in screenshots. There is no need to give your password there: clear the mark by command instead, then carry on.
+The user guide offers the Mac app only through the Homebrew cask, which clears that mark as it installs, so the app opens with no Gatekeeper warning. Clear it the same way by command:
 
 ```sh
 xattr -dr com.apple.quarantine ~/Library/VMs/bracket-creator/macos/Applications/"Bracket Creator.app"
 ```
 
-Then check the Documents access question, the browser opening at the folder page with no Terminal window and no Dock icon, **Browse**, the menu-bar icon and its entries, the court address QR code, and **Quit Bracket Creator**. Take each screenshot of the window or dialog alone, never of the whole screen, which shows your own work.
+Then check that the app opens with no warning. Check the Documents access question, the browser opening at the folder page with no Terminal window and no Dock icon, **Browse**, the menu-bar icon and its entries, the court address QR code, and **Quit Bracket Creator**. Take each screenshot of the window or dialog alone, never of the whole screen, which shows your own work.
 
 ### Run the end-to-end journeys
 

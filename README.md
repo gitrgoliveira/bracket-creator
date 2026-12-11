@@ -24,15 +24,15 @@
 
 ## Install
 
-**Download it and double-click it.** Each [release](https://github.com/gitrgoliveira/bracket-creator/releases/latest) carries a Windows installer, a macOS disk image and Linux packages that add Bracket Creator to the Start menu, Applications or the application menu. Opened that way, it shows a folder page in the browser where you pick or make the tournament's folder, and an icon in the tray or menu bar. The [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/) walks through each computer, including the questions Windows and macOS ask the first time.
+**Install it and double-click it.** The Windows installer, the Homebrew cask on macOS and the Linux packages add Bracket Creator to the Start menu, Applications or the application menu. Opened that way, it shows a folder page in the browser where you pick or make the tournament's folder, and an icon in the tray or menu bar. The [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/) walks through each computer, including the questions Windows and macOS ask the first time.
 
-Docker runs it on every platform with no folder page, which suits a server. Homebrew, pre-compiled binaries, other methods, and upgrade notes are covered in the [install guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/install/).
+Docker runs it on every platform with no folder page, which suits a server. Pre-compiled binaries, other methods, and upgrade notes are covered in the [install guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/install/).
 
 <details>
   <summary><b>Windows, macOS and Linux</b> (recommended)</summary>
 
 * **Windows:** download [`bracket-creator_windows_x86_64_setup.exe`](https://github.com/gitrgoliveira/bracket-creator/releases/latest/download/bracket-creator_windows_x86_64_setup.exe) and run it. It is not code-signed, so choose **More info**, then **Run anyway** if Windows asks. Then open **Bracket Creator** from the Start menu.
-* **macOS:** download the `.dmg` from the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest) and drag **Bracket Creator** onto Applications. The first time, macOS asks you to allow it in **System Settings > Privacy & Security** with **Open Anyway**.
+* **macOS:** with [Homebrew](https://brew.sh) installed, run `brew tap gitrgoliveira/tap`, `brew trust gitrgoliveira/tap` and `brew install --cask bracket-creator`, then open **Bracket Creator** from Applications. It opens with no warning. The app is offered only through Homebrew, because Apple has not checked it, so a copy downloaded in a browser would show a warning; the [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/#why-only-homebrew) explains why.
 * **Linux:** install the `.deb`, `.rpm` or `.apk` from the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest), then open **Bracket Creator** from the application menu.
 
 </details>
@@ -67,7 +67,7 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source, so it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 
-On macOS, `brew install --cask bracket-creator` installs the disk image's app instead, with its menu-bar icon; macOS asks to allow it once with **Open Anyway**, as for the disk image. Quit it from its menu-bar icon before `brew upgrade --cask bracket-creator`.
+On macOS, `brew install --cask bracket-creator` installs the Mac app instead, with its menu-bar icon, and it opens with no warning. Quit it from its menu-bar icon before `brew upgrade --cask bracket-creator`.
 
 The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). On macOS, the formula's build has no menu-bar icon: `bracket-creator` alone opens the folder page, and Ctrl+C stops it, as does **Stop Bracket Creator** at the bottom of the folder page. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
 

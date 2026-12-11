@@ -93,7 +93,8 @@ CI publishes **three images** to GHCR, each built for amd64 and arm64:
 - **Releases.** The same tag runs GoReleaser, which repeats the build preparation (go generate,
   vendor-frontend, esbuild) and adds shell completions and man pages. It publishes archives for
   Linux and Windows (zip on Windows) and deb, rpm, and apk packages. macOS has no archive: its
-  release is the app's disk image, built on a Mac, which Homebrew's cask also installs.
+  release is the app's disk image, built on a Mac, which Homebrew's cask downloads and installs.
+  The cask is the only Mac install route the user guide offers, because the app is not notarised.
 - Three jobs follow the release:
     - **Smoke test Linux packages** installs the amd64 deb, rpm, and apk and runs the binary.
     - **Release packages** builds the Windows installer and the macOS disk image, uploads both,

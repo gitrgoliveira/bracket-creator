@@ -57,31 +57,17 @@ The program file is the same one, so typed commands work too. Open the folder in
 
 The window waits while the app runs, and Ctrl+C stops it. An installed copy is in `C:\Program Files\Bracket Creator\bracket-creator.exe`.
 
-## macOS: the disk image
-
-The disk image holds the Mac app, built for Apple chips and Intel alike. It needs macOS 13 (Ventura) or later. Homebrew's cask, below, installs the same app.
-
-1. Open the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest) and download `bracket-creator_<version>_darwin_universal.dmg`.
-2. Open the disk image and drag **Bracket Creator** onto **Applications**.
-3. Open **Bracket Creator** from Applications. The app is not notarised by Apple, so the first time macOS refuses with "Apple could not verify". Select **Done**.
-4. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the line about Bracket Creator, select **Open Anyway**, enter your password, and select **Open**.
-
-On macOS 14 and earlier you can instead Control-click the app in Applications and choose **Open**. macOS 15 removed that shortcut, so System Settings is the way there. Either way it is asked once.
-
-The browser opens at the folder page, and the Bracket Creator icon appears in the menu bar at the top right. There is no Dock icon and no Terminal window. The icon's menu reopens the organiser page, shows the court address, opens the tournament folder, and quits the app.
-
-macOS may ask two more questions:
-
-* **Access to the Documents folder.** New tournaments are suggested in `Documents/Bracket Creator`, so macOS asks whether Bracket Creator may access files there. Select **Allow**.
-* **Incoming network connections.** When the Mac's firewall is on, macOS asks whether Bracket Creator may accept incoming connections. Select **Allow**, or the courts cannot connect.
-
-Both questions come back after an upgrade, because each release's app carries a new signature. Answer them the same way.
-
-**Upgrading.** Quit Bracket Creator from its menu-bar icon. Then drag the new release's app onto Applications and choose **Replace**. Your tournament folders stay where they are.
-
 ## macOS: Homebrew
 
-Homebrew's cask installs the disk image's app, menu-bar icon included:
+On a Mac, Bracket Creator installs through [Homebrew](https://brew.sh) only. Install Homebrew first if you do not have it yet: its home page gives the one command to paste into Terminal.
+
+### Why only Homebrew
+
+Apple checks an app before it opens on a Mac only when its maker pays for an Apple developer account. Bracket Creator is free and has no such account, so Apple has not checked it. A copy downloaded in a web browser therefore opens only after a warning that Apple could not verify it. Installing through Homebrew avoids that warning, so the app opens like any other.
+
+### Install the Mac app
+
+Homebrew's cask installs **Bracket Creator** in Applications, built for Apple chips and Intel alike, with its menu-bar icon. It needs macOS 13 (Ventura) or later. In Terminal:
 
 ```bash
 brew tap gitrgoliveira/tap
@@ -89,13 +75,22 @@ brew trust gitrgoliveira/tap
 brew install --cask bracket-creator
 ```
 
-`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Open **Bracket Creator** from Applications. The first time, macOS shows the same "Apple could not verify" alert as for the disk image. Allow it once with **Open Anyway**, as in [steps 3 and 4 above](#macos-the-disk-image).
+`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Then open **Bracket Creator** from Applications. It opens with no warning.
 
-**Upgrading.** Quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`. macOS asks its questions again, as after a disk image upgrade.
+The browser opens at the folder page, and the Bracket Creator icon appears in the menu bar at the top right. There is no Dock icon and no Terminal window. The icon's menu reopens the organiser page, shows the court address, opens the tournament folder, and quits the app.
+
+macOS may ask two questions:
+
+* **Access to the Documents folder.** New tournaments are suggested in `Documents/Bracket Creator`, so macOS asks whether Bracket Creator may access files there. Select **Allow**.
+* **Incoming network connections.** When the Mac's firewall is on, macOS asks whether Bracket Creator may accept incoming connections. Select **Allow**, or the courts cannot connect.
+
+Both questions come back after an upgrade, because each release's app carries a new signature. Answer them the same way.
+
+**Upgrading.** Quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`. Your tournament folders stay where they are.
 
 ### The formula, for Terminal and servers
 
-The Homebrew formula builds the program on your Mac instead, with no menu-bar icon and no first-open alert. After the same `brew tap` and `brew trust` lines:
+The Homebrew formula builds the program on your Mac instead, with no menu-bar icon. After the same `brew tap` and `brew trust` lines:
 
 ```bash
 brew install bracket-creator

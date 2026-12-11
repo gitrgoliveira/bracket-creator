@@ -1,6 +1,6 @@
 # Install
 
-bracket-creator installs with the Windows installer, the macOS disk image or the Linux packages (`.deb`, `.rpm`, `.apk`). Docker suits a server with no folder page, and Homebrew, a pre-compiled binary, Go and a source build are the other routes. [Download](download.md) walks through the recommended one for each computer, including the questions Windows and macOS ask the first time.
+bracket-creator installs with the Windows installer, Homebrew on macOS or the Linux packages (`.deb`, `.rpm`, `.apk`). Docker suits a server with no folder page, and a pre-compiled binary, Go and a source build are the other routes. [Download](download.md) walks through the recommended one for each computer, including the questions Windows and macOS ask the first time.
 
 Every route installs the same single program. Opened with no command (a double-click, the Start menu, the Mac app, the Linux application menu), it shows the folder page in the browser; refer to [launch](../commands/launch.md). Typed with a command, such as `bracket-creator mobile-app`, it runs that command.
 
@@ -68,14 +68,6 @@ The installer does not add the program to the command path. To type a command, g
 
 The installer and the uninstaller never touch a tournament folder or the list of recent tournaments. While Bracket Creator is running, they ask you to quit it from its icon and try again. The installer is for x64 Windows; it also runs on Windows on Arm, where the arm64 [pre-compiled binary](#pre-compiled-binaries) is the native alternative.
 
-## macOS disk image
-
-Each release attaches `bracket-creator_<version>_darwin_universal.dmg` to the [release page](https://github.com/gitrgoliveira/bracket-creator/releases). It holds **Bracket Creator.app**, one app for Apple chips and Intel. Drag it onto Applications. It needs macOS 13 (Ventura) or later. The app shows an icon in the menu bar and none in the Dock.
-
-The app carries a signature made by the build, not by an Apple developer account, and is not notarised. macOS therefore asks you to allow it once in System Settings; [Download](download.md#macos-the-disk-image) shows how. After each upgrade it asks again for access to the Documents folder and for incoming connections.
-
-Homebrew's cask installs the same app, with the same menu-bar icon and the same first-open question. Homebrew's formula builds the program without the icon. Stop that copy with Ctrl+C in the terminal it was started from, or select **Stop Bracket Creator** at the bottom of the folder page or the organiser page, in a browser on this Mac.
-
 ## Homebrew
 
 ```bash
@@ -86,7 +78,7 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`.
 
-On macOS, `brew install --cask bracket-creator` installs the [disk image's](#macos-disk-image) app instead, with its menu-bar icon. macOS asks to allow it once with **Open Anyway**, as for the disk image. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon.
+On macOS, `brew install --cask bracket-creator` installs **Bracket Creator.app** instead, one app for Apple chips and Intel, with an icon in the menu bar and none in the Dock. It needs macOS 13 (Ventura) or later, and it opens with no warning. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon. After each upgrade macOS asks again for access to the Documents folder and for incoming connections. Homebrew is the only way the Mac app is offered; [Download](download.md#why-only-homebrew) explains why.
 
 The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 
@@ -169,7 +161,6 @@ The binary is at `./bin/bracket-creator`.
 Take a backup of the whole tournament before you upgrade (refer to [Backup and restore](../organisers/backup-and-restore.md)). Version 2.3.0 and earlier have no backups: stop the server and copy the whole data folder instead. Then:
 
 * **Windows installer**: quit Bracket Creator from its icon, then run the new release's installer. It replaces the program and keeps every tournament folder and the list of recent tournaments.
-* **macOS disk image**: quit Bracket Creator from its menu-bar icon, then drag the new release's app onto Applications and choose **Replace**.
 * **Docker**: `docker pull ghcr.io/gitrgoliveira/bracket-creator-mobile:latest` to fetch the newer image, then stop the running container and start it again with the same `docker run` command.
 * **Homebrew**: `brew upgrade bracket-creator`. For the cask, quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`.
 * **Linux packages**: there is no hosted package repository, so upgrades are not automatic. Download the new release's package and install it the same way.

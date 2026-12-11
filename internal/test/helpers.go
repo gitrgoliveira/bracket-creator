@@ -140,11 +140,14 @@ type CourtBand struct {
 // header is a failure, and saying so in the words that sheet's operator needs,
 // stays with the test that knows which workbook it is looking at.
 func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
-	if len(rows) == 0 {
-		return nil
-	}
+	// The header row is the first one, read through firstRow rather than as
+	// rows[0]: gosec (G602, golangci-lint v2.16.0) flags rows[0] as a
+	// possible out-of-range index even right after the length check, the
+	// same class of false positive forcePoolSizeFromCounts and
+	// excel_data.go's pool loop work round.
+	header := firstRow(rows)
 	var bands []CourtBand
-	for col, value := range rows[0] {
+	for col, value := range header {
 		court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
 		if !ok {
 			continue
@@ -156,6 +159,14 @@ func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
 		})
 	}
 	return bands
+}
+
+// firstRow is rows' first row, or nil when rows is empty.
+func firstRow(rows [][]string) []string {
+	for _, row := range rows {
+		return row
+	}
+	return nil
 }
 
 // bandOccupied reports whether any row BELOW the header row carries a non-blank

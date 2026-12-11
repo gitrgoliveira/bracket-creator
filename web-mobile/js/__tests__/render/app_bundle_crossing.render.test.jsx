@@ -6,6 +6,7 @@
 import React from 'react';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import { createOperatorSnapshot, memoryBackend } from '../../operator_snapshot.jsx';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
 import { setOutboxIdleProbe } from '../../app_version.jsx';
 
@@ -194,7 +195,7 @@ describe('crossing between viewer and operator bundles in App', () => {
     expect(screen.queryByTestId('viewer-home')).toBeNull();
   });
 
-  it('keeps the operator bundle on /admin, opens Admin sign in, clears stored credentials and parks the queue on password_reset', async () => {
+  it('keeps the operator bundle on /admin, opens Admin sign in, clears stored credentials and the stored copy, and parks the queue on password_reset', async () => {
     currentBundle = 'operator';
     // The page the operator bundle serves; set here so this test needs no
     // earlier one to have crossed to it.
@@ -206,6 +207,11 @@ describe('crossing between viewer and operator bundles in App', () => {
     expect(window.location.pathname).toBe('/admin');
 
     const removeItem = vi.spyOn(Object.getPrototypeOf(window.localStorage), 'removeItem');
+    // The real stored-copy owner, kept in memory, so every call the page
+    // makes on it works; only its clear is watched.
+    const storedCopy = window.operatorSnapshot;
+    window.operatorSnapshot = createOperatorSnapshot({ backend: memoryBackend() });
+    const clearStoredCopy = vi.spyOn(window.operatorSnapshot, 'clear');
     try {
       await act(async () => { sse.emit({ type: 'password_reset', seq: 50, data: {} }); });
       await settle();
@@ -218,8 +224,11 @@ describe('crossing between viewer and operator bundles in App', () => {
       expect(removeItem).toHaveBeenCalledWith('bc_password');
       expect(window.localStorage.getItem('bc_password') || '').toBe('');
       expect(window.localStorage.getItem('bc_authed')).not.toBe('true');
+      // The organiser's stored copy goes with the refused password.
+      expect(clearStoredCopy).toHaveBeenCalledTimes(1);
     } finally {
       removeItem.mockRestore();
+      window.operatorSnapshot = storedCopy;
     }
   });
 

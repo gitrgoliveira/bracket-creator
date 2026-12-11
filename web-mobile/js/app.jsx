@@ -1011,6 +1011,11 @@ function App() {
     setAuthed(false);
     setPassword("");
     if (window.API && window.API.parkQueueForReauth) window.API.parkQueueForReauth();
+    // bc-slim FR16: the tournament stored on the tablet goes with the sign-in
+    // that read it, here as on sign-out, so a device locked out by a password
+    // reset keeps no organiser view (every name, hidden draws). Not waited
+    // for: the operator page stays loaded, and the delete never rejects.
+    if (window.operatorSnapshot) window.operatorSnapshot.clear();
     try {
       localStorage.removeItem("bc_authed");
       localStorage.removeItem("bc_password");

@@ -47,7 +47,7 @@ describe('the stored copy (operator_snapshot.jsx)', () => {
         expect(opened.tournament.competitions.map((c) => c.id)).toEqual(['c1', 'c2']);
         expect(opened.seq).toBe(10);
         expect(opened.resume).toEqual({ lastEventId: '10', run: 'R1' });
-        expect(next.storedDetail('c1').data).toEqual(detail('c1'));
+        expect((await next.openDetail('c1', AUDIENCE)).data).toEqual(detail('c1'));
     });
 
     it('is loaded once per page load, never re-read per event', async () => {

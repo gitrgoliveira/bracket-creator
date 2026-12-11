@@ -69,6 +69,7 @@ const STORE_NAME = 'operator-snapshot';
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const isSeq = (v) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
+const seqOrZero = (v) => (isSeq(v) ? v : 0);
 
 const copyOf = (value) => (typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value)));
 
@@ -204,12 +205,15 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         }
     };
 
+    // unshow: the part `key` no longer counts as shown from the store.
+    const unshow = (key) => { if (shownStored.delete(key)) tell(); };
+
     // landed: a read of the part `key` landed: the page shows it live, whether
     // or not the copy can store it. Answers the time.
     const landed = (key) => {
         const at = now();
         currentAt = at;
-        if (shownStored.delete(key)) tell();
+        unshow(key);
         return at;
     };
 
@@ -287,13 +291,12 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
             if (!sameAudience) stale.clear();
             // The first list read of the page life: what the store held was
             // read before this page's stream began.
-            else if (fromStore) markMissed(isSeq(seq) ? seq : 0, run || '');
+            else if (fromStore) markMissed(seqOrZero(seq), run || '');
             fromStore = false;
             const at = now();
-            copy = { v: SNAPSHOT_VERSION, audience, tournament: copyOf(tournament), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at, details, courts, calendar };
+            copy = { v: SNAPSHOT_VERSION, audience, tournament: copyOf(tournament), seq: seqOrZero(seq), run: run || '', takenAt: at, details, courts, calendar };
             currentAt = at;
-            const wasShown = shownStored.delete('list');
-            if (wasShown) tell();
+            unshow('list');
             return persist();
         },
 
@@ -304,7 +307,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         keepDetail(compId, data, { seq = 0, run = '', audience } = {}) {
             const at = landed(`detail:${compId}`);
             if (!copy || !compId || !isObject(data) || copy.audience !== audience) return undefined;
-            copy = { ...copy, details: { ...copy.details, [compId]: { data: copyOf(data), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at } } };
+            copy = { ...copy, details: { ...copy.details, [compId]: { data: copyOf(data), seq: seqOrZero(seq), run: run || '', takenAt: at } } };
             stale.delete(compId);
             return persist();
         },
@@ -333,7 +336,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         keepCourt(court, comps, { seq = 0, run = '', audience } = {}) {
             const at = landed(`court:${court}`);
             if (!copy || !court || !Array.isArray(comps) || copy.audience !== audience) return undefined;
-            copy = { ...copy, courts: { ...copy.courts, [court]: { comps: copyOf(comps), seq: isSeq(seq) ? seq : 0, run: run || '', takenAt: at } } };
+            copy = { ...copy, courts: { ...copy.courts, [court]: { comps: copyOf(comps), seq: seqOrZero(seq), run: run || '', takenAt: at } } };
             return persist();
         },
 
@@ -368,15 +371,11 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
 
         // closeCalendar: the calendar page was left: a stored calendar it
         // showed no longer counts as shown.
-        closeCalendar() {
-            if (shownStored.delete('calendar')) tell();
-        },
+        closeCalendar() { unshow('calendar'); },
 
         // closeCourt: the court console of `court` was left: a stored feed it
         // showed no longer counts as shown.
-        closeCourt(court) {
-            if (shownStored.delete(`court:${court}`)) tell();
-        },
+        closeCourt(court) { unshow(`court:${court}`); },
 
         // showsStoredCourt: the page shows `court`'s feed from the store, and
         // no read of it has landed since. A stream that reopens reads it then:
@@ -392,13 +391,6 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // in, else 0 (an unseeded gate reads on its first event).
         seedFor(stored) {
             return stored && copy && copy.run && stored.run === copy.run ? stored.seq : 0;
-        },
-
-        // storedDetail: the detail held for `compId` ({ data, seq, takenAt }),
-        // or null.
-        storedDetail(compId) {
-            const d = copy && copy.details[compId];
-            return d ? { data: copyOf(d.data), seq: d.seq, takenAt: d.takenAt } : null;
         },
 
         // noteEvent: an event the stream brought, with the competition on
@@ -464,9 +456,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
 
         // closeList: the stored list opened by openList was not shown after
         // all (a read landed first): it no longer counts as shown.
-        closeList() {
-            if (shownStored.delete('list')) tell();
-        },
+        closeList() { unshow('list'); },
 
         // showsStoredCopy: the page shows a part of the stored copy that no
         // read and no stream has made current since.

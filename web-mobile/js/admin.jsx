@@ -110,6 +110,13 @@ const AdminScoreEditorPage = window.AdminScoreEditorPage;
 const AdminShiaijoPage = window.AdminShiaijoPage;
 const Modal = window.Modal;
 
+// storeDetailRead: bc-slim FR16: a competition's detail read is stored on the
+// tablet as the audience it was sent as, with the place in the stream it
+// answered with (operator_snapshot.jsx keepDetail).
+function storeDetailRead(compId, data, audience) {
+  return operatorSnapshot.keepDetail(compId, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
+}
+
 // Pure helper for the "merge an updated competition into the latest
 // tournament state" pattern used by AdminApp's async handlers. Takes
 // the freshest tournament (from a ref, not the closure-captured prop)
@@ -1011,9 +1018,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     setAdminLoading(true);
     const keep = pushes.detail();
     const compId = view.id;
-    // bc-slim FR16: the read is stored on the tablet as the audience it was
-    // sent as, with the place in the stream it answered with
-    // (operator_snapshot.jsx keepDetail).
+    // bc-slim FR16: the audience the read is sent as (storeDetailRead).
     const audience = currentReadAudienceKey();
     window.API.fetchCompetitionDetails(compId)
       .then(data => {
@@ -1021,7 +1026,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         if (lateDetailRead(compId, data)) { setAdminLoading(false); return; }
         setAdminCompData((prev) => keep(prev, data));
         reportDetailRead(compId, data);
-        operatorSnapshot.keepDetail(compId, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
+        storeDetailRead(compId, data, audience);
         setAdminLoading(false);
       })
       .catch(async (err) => {
@@ -1063,7 +1068,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       const audience = currentReadAudienceKey();
       window.API.fetchCompetitionDetails(id)
         .then((data) => {
-          if (!stopped) operatorSnapshot.keepDetail(id, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
+          if (!stopped) storeDetailRead(id, data, audience);
         }, () => { failedAt.set(id, Date.now()); })
         .finally(() => { inFlight = false; });
     };
@@ -1099,7 +1104,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
             // shape.
             if (cancelled || data?.config?.id !== compId) return false;
             setAdminCompData((prev) => keep(prev, data));
-            operatorSnapshot.keepDetail(compId, data, { seq: readSeqOf(data), run: readRunOf(data), audience });
+            storeDetailRead(compId, data, audience);
             return true;
           };
         },

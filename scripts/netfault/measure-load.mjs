@@ -213,14 +213,14 @@ async function startStack(opts, work) {
   await seed(appPort);
   run('python3', ['-I', LAG_PY, String(proxyH1), String(appPort), modeFile], {}, path.join(work, 'lag-h1.log'));
   const tls = makeCert(work);
-  const front = await startTlsFront(frontPort, appPort, tls);
+  await startTlsFront(frontPort, appPort, tls);
   run('python3', ['-I', LAG_PY, String(proxyH2), String(frontPort), modeFile], {}, path.join(work, 'lag-h2.log'));
   await waitFor('the proxies', async () => {
     await fetch(`http://127.0.0.1:${proxyH1}/api/auth-config`);
     return true;
   });
   return {
-    appPort, modeFile, front, spki: tls.spki,
+    appPort, modeFile, spki: tls.spki,
     origin: { h1: `http://127.0.0.1:${proxyH1}`, h2: `https://127.0.0.1:${proxyH2}` },
   };
 }
@@ -323,15 +323,24 @@ async function newContext(browser, surface, origin) {
   return ctx;
 }
 
-// Opens the surface in a new page of `ctx` and reads the cell: time to first
-// screen, and the requests up to that moment and up to settling.
-async function loadOnce(ctx, surface, quietMs) {
+const kilobytes = (bytes) => Math.round(bytes / 102.4) / 10;
+
+// Opens the surface in a new page of `ctx`, its network watched, and waits for
+// its first screen.
+async function openSurface(ctx, surface) {
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Network.enable');
   const net = watchNetwork(cdp);
   await page.goto(surface.path, { waitUntil: 'commit', timeout: 120_000 });
   await page.waitForFunction(() => window.__bcFirstScreen !== undefined, null, { timeout: 120_000, polling: 50 });
+  return { page, net };
+}
+
+// Opens the surface in a new page of `ctx` and reads the cell: time to first
+// screen, and the requests up to that moment and up to settling.
+async function loadOnce(ctx, surface, quietMs) {
+  const { page, net } = await openSurface(ctx, surface);
   const firstScreenMs = await page.evaluate(() => window.__bcFirstScreen);
   const atFirstScreen = tally(net);
   await settle(net, quietMs);
@@ -341,7 +350,7 @@ async function loadOnce(ctx, surface, quietMs) {
     firstScreenMs: Math.round(firstScreenMs),
     requestsAtFirstScreen: atFirstScreen.requests,
     requests: settled.requests, static: settled.static, api: settled.api,
-    kilobytes: Math.round(settled.bytes / 102.4) / 10,
+    kilobytes: kilobytes(settled.bytes),
     cacheHits: settled.cacheHits, protocol: settled.protocols, paths: settled.paths,
   };
 }
@@ -377,12 +386,7 @@ async function measureSurface(browser, stack, protocol, name, opts, quietMs) {
 async function measureTaps(browser, stack, protocol, opts, quietMs) {
   const surface = SURFACES.home;
   const ctx = await newContext(browser, surface, stack.origin[protocol]);
-  const page = await ctx.newPage();
-  const cdp = await ctx.newCDPSession(page);
-  await cdp.send('Network.enable');
-  const net = watchNetwork(cdp);
-  await page.goto(surface.path, { waitUntil: 'commit', timeout: 120_000 });
-  await page.waitForFunction(() => window.__bcFirstScreen !== undefined, null, { timeout: 120_000, polling: 50 });
+  const { net } = await openSurface(ctx, surface);
   await settle(net, quietMs);
   // The first tap is sent only once the event stream has answered, and a round
   // trip later, so no tap is missed for want of a listener.
@@ -406,7 +410,7 @@ async function measureTaps(browser, stack, protocol, opts, quietMs) {
     await settle(net, quietMs);
     const fresh = { reqs: new Map([...net.reqs].filter(([id]) => !before.has(id))) };
     const t = tally(fresh);
-    perTap.push({ requests: t.requests, kilobytes: Math.round(t.bytes / 102.4) / 10, paths: t.paths, events: net.events.slice(heard).filter((n) => n !== 'heartbeat').length });
+    perTap.push({ requests: t.requests, kilobytes: kilobytes(t.bytes), paths: t.paths, events: net.events.slice(heard).filter((n) => n !== 'heartbeat').length });
   }
   await ctx.close();
   // Back to the queue, so the next protocol's taps start from the same match.

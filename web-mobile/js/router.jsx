@@ -54,7 +54,7 @@ const BUNDLE_FILES = { viewer: 'bundle_viewer.js', operator: 'bundle_operator.js
 
 // bundleForPath: the bundle a path is served with.
 function bundleForPath(pathname) {
-    return typeof pathname === 'string' && pathname.startsWith('/admin') ? 'operator' : 'viewer';
+    return pathname.startsWith('/admin') ? 'operator' : 'viewer';
 }
 
 // pageBundle: the bundle this page runs, read off its own script tag; null

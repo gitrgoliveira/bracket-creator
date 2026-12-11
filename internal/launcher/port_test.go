@@ -33,19 +33,23 @@ type portFixture struct {
 	answerFrom int32
 	dialled    map[int]bool
 	bindFails  map[int]bool
-	looks      atomic.Int32
+	calls      atomic.Int32
+	probed     int32
 	listened   []int
 }
 
 func (p *portFixture) finder(first int) *PortFinder {
 	f := NewPortFinder(first)
 	f.ProbeBudget = time.Second
-	firstProbed := f.Probe[0]
+	// A look asks every probed port once, all at the same time, and the next
+	// look starts only after the last answer. The look a call belongs to is
+	// therefore its call number divided by the ports a look asks, whatever
+	// order the goroutines run in (counting only the first port's call let a
+	// later port's goroutine run before it and miss the look).
+	p.probed = int32(len(f.Probe))
 	f.Answers = func(_ context.Context, port int) bool {
-		if port == firstProbed {
-			p.looks.Add(1)
-		}
-		return p.answering[port] && p.looks.Load() >= p.answerFrom
+		look := (p.calls.Add(1)-1)/p.probed + 1
+		return p.answering[port] && look >= p.answerFrom
 	}
 	f.Dial = func(_ context.Context, _, address string) (net.Conn, error) {
 		if p.dialled[portOf(address)] {
@@ -69,6 +73,12 @@ func (p *portFixture) finder(first int) *PortFinder {
 		return fakeListener{port: port}, nil
 	}
 	return f
+}
+
+// looks is how many looks the finder has made: every look asks each probed
+// port once.
+func (p *portFixture) looks() int32 {
+	return p.calls.Load() / p.probed
 }
 
 func portOf(address string) int {
@@ -124,8 +134,8 @@ func TestFindListensOnTheFirstFreePort(t *testing.T) {
 	if fmt.Sprint(p.listened) != "[8081 8082]" {
 		t.Fatalf("binds tried: %v (a port that answers a dial is never bound)", p.listened)
 	}
-	if p.looks.Load() != 2 {
-		t.Fatalf("looked %d times for a running Bracket Creator, want 2", p.looks.Load())
+	if p.looks() != 2 {
+		t.Fatalf("looked %d times for a running Bracket Creator, want 2", p.looks())
 	}
 }
 
@@ -145,8 +155,8 @@ func TestFindLooksAgainOnce(t *testing.T) {
 	if err != nil || choice.Port != 8083 {
 		t.Fatalf("Find = %+v, %v", choice, err)
 	}
-	if p.looks.Load() != 2 {
-		t.Fatalf("looked %d times, want 2", p.looks.Load())
+	if p.looks() != 2 {
+		t.Fatalf("looked %d times, want 2", p.looks())
 	}
 }
 

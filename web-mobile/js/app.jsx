@@ -2293,6 +2293,9 @@ function App() {
     // switch reloads the page into the viewer bundle, which never loads the
     // owner and so could not delete the copy a reload cut short.
     if (window.operatorSnapshot) await window.operatorSnapshot.clear();
+    // The page stayed signed in during that wait, so a write tapped then was
+    // queued with the password: the queue is cleared again before it goes.
+    if (window.API && window.API.clearQueue) window.API.clearQueue();
     setAuthed(false);
     setMode("viewer");
     setPassword("");

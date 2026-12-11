@@ -157,7 +157,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
       </>
     )}
     {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} moved={moved} onClose={() => setPhoneTestOpen(false)} />}
-    <div className="row">
+    <div className="row row--start">
       <div className="card">
         <div className="card__title" style={{ marginBottom: 8 }}>Export {c.name}</div>
         <div className="card__sub" style={{ marginBottom: 14 }}>Download this competition as an Excel workbook.</div>

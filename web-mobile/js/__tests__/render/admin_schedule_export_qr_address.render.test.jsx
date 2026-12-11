@@ -77,6 +77,13 @@ describe('AdminExport QR address safety', () => {
     expect(screen.getByTestId('qr-on-switch').checked).toBe(true);
   });
 
+  it('lets the Export and Public viewer link cards keep their own height', async () => {
+    const { container } = await mount(comp(), { id: 't1', publicURL: NEW });
+    const row = container.querySelector('.export-qr').closest('.row');
+    expect(row.classList.contains('row--start')).toBe(true);
+    expect(row.querySelectorAll(':scope > .card').length).toBe(2);
+  });
+
   it.each([
     ['before the draw', comp({ top: { status: 'setup' } }), { publicURL: NEW }],
     ['for Swiss', comp({ config: { format: 'swiss' } }), { publicURL: NEW }],

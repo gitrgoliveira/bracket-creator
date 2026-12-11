@@ -1433,6 +1433,12 @@ a:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Cards that keep their own height: the Export page's QR group makes its card
+   tall, and the Public viewer link card beside it must not stretch to match. */
+.row--start {
+  align-items: start;
+}
+
 .row-3 {
   display: grid;
   /* minmax(0, ...) so a wide control (the day select, a time input) shrinks

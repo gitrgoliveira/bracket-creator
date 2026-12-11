@@ -126,6 +126,26 @@ function alsoWaitingText(entries) {
     return `${list} ${one ? "match" : "matches"}.`;
 }
 
+// withQueueMeta: a console match with the court-day queue fields
+// sortShiaijoMatches reads, from its queue entry in `entryMeta`; `date` falls
+// back to `fallbackDate` when the entry has none.
+function withQueueMeta(entryMeta, m, fallbackDate = "") {
+    const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
+    return {
+        ...m,
+        competitionId: meta.competitionId || m.compId || "",
+        competitionStartTime: meta.competitionStartTime || "",
+        date: meta.date || fallbackDate,
+        drawIndex: meta.drawIndex ?? 0,
+    };
+}
+
+// The line saying the court's Next is another competition's match, under the
+// editor (its Finish starts nothing) and on the done panel.
+function nextElsewhereText(next) {
+    return `Next is from ${next.compName || "another competition"}. Start it from the Next card.`;
+}
+
 function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, onMoveCourt, onLogout, onViewerMode, password, showToast, tweaks, onSwitchCourt }) {
     // Normalize once: filterMatchesByCourt trims its param, so a bookmarked URL
     // with stray whitespace must use the trimmed value everywhere.
@@ -664,17 +684,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // so itself (withOwnStatusMove): every list below (running, Next,
     // allDone, the advance target) agrees on it.
     const allMatches = useMemo(
-        () => courtMatchesRaw.filter(hasBothSides).map((m) => {
-            const moved = withOwnStatusMove(m, ownMoveOf(m));
-            const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
-            return {
-                ...moved,
-                competitionId: meta.competitionId || m.compId || "",
-                competitionStartTime: meta.competitionStartTime || "",
-                date: meta.date || "",
-                drawIndex: meta.drawIndex ?? 0,
-            };
-        }),
+        () => courtMatchesRaw.filter(hasBothSides).map((m) => withQueueMeta(entryMeta, withOwnStatusMove(m, ownMoveOf(m)))),
         // ownMoveOf: a move queued, answered, refused or discarded.
         [courtMatchesRaw, entryMeta, ownMoveOf]
     );
@@ -713,16 +723,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     const pendingPlaceholder = useMemo(
         () => courtMatchesRaw
             .filter((m) => window.isPendingBracketMatch(m, roundsFor(m.compId)))
-            .map((m) => {
-                const meta = entryMeta.get(`${m.compId}/${m.id}`) || {};
-                return {
-                    ...m,
-                    competitionId: meta.competitionId || m.compId || "",
-                    competitionStartTime: meta.competitionStartTime || "",
-                    date: meta.date || m.date || m.compDate || "",
-                    drawIndex: meta.drawIndex ?? 0,
-                };
-            }),
+            .map((m) => withQueueMeta(entryMeta, m, m.date || m.compDate || "")),
         [courtMatchesRaw, roundsFor, entryMeta]
     );
     // A "Later" row shows the placeholder sides of a bout whose feeders are not
@@ -1142,7 +1143,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // competition's (FR15): the Finish there starts nothing.
     const finishNoteMatch = selectedMatch ? nextAfter(selectedMatch) : null;
     const finishNote = finishNoteMatch && finishNoteMatch.compId !== selectedMatch.compId
-        ? `Next is from ${finishNoteMatch.compName || "another competition"}. Start it from the Next card.`
+        ? nextElsewhereText(finishNoteMatch)
         : "";
 
     // The "Also waiting here" line (FR15): the competitions with matches
@@ -1161,7 +1162,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         const byComp = Object.create(null);
         for (const m of [...courtScheduled, ...allPending.filter((m) => compareQueueDays(m.date, queueDay) > 0)]) {
             if (listed.has(m.compId)) continue;
-            if (!byComp[m.compId]) byComp[m.compId] = { id: m.compId, name: m.compName || m.compId, count: 0 };
+            if (!byComp[m.compId]) byComp[m.compId] = { name: m.compName || m.compId, count: 0 };
             byComp[m.compId].count++;
         }
         const entries = Object.values(byComp);
@@ -1497,7 +1498,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     <p style={{ fontSize: 13, color: "var(--ink-3)" }}>
                                         {filteredCompleted.length} match{filteredCompleted.length === 1 ? "" : "es"} scored.{" "}
                                         {courtNext
-                                            ? `Next is from ${courtNext.compName || "another competition"}. Start it from the Next card.`
+                                            ? nextElsewhereText(courtNext)
                                             : (courtScheduled.length > 0 || courtPending.length > 0)
                                                 ? "Another competition still has matches on this court."
                                                 : "Nothing left to run on this court."}

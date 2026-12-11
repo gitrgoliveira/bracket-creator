@@ -387,7 +387,8 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
     // bc-tmwn: for completed rows, determine which side won and get team marks.
     const winnerSide = isComplete ? winnerSideLR(m) : null;
     // teamMatchMarks itself returns no marks for a non-team row or one not completed.
-    const { shiro: teamShiroMark, aka: teamAkaMark } = teamMatchMarks(m, isTeamMatch(m));
+    const team = isTeamMatch(m);
+    const { shiro: teamShiroMark, aka: teamAkaMark } = teamMatchMarks(m, team);
     // Derive position in the full scheduled list to know when to disable ↑/↓.
     // `scheduled` is the court's complete scheduled array (including Next);
     // the row may be in the Upcoming slice but we disable based on absolute pos.
@@ -402,7 +403,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
     // handlers were passed, so the row can only ever be informational.
     const showActions = !pending && m.status === "scheduled" && (
         (onMoveCourt && courts.length > 1) ||
-        (onEnterLineup && isTeamMatch(m)) || onPick || onMove
+        (onEnterLineup && team) || onPick || onMove
     );
     return (
         <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}`}>
@@ -472,7 +473,6 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 the two meet at the centre, which keeps the width of the "vs"
                 above so the cells line up with the names. */}
             {isComplete && (() => {
-                const team = isTeamMatch(m);
                 const middle = resultRowMiddle(m, team);
                 return (
                     <div className="shiaijo-qrow__match shiaijo-qrow__result" data-testid="qrow-result">
@@ -504,7 +504,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         would just refuse the Start this exists to prepare
                         for, and BarredMatchNotice above already owns the
                         one-tap resolution instead. */}
-                    {onEnterLineup && isTeamMatch(m) && !barred && (
+                    {onEnterLineup && team && !barred && (
                         <button type="button" className="btn btn--ghost btn--sm" onClick={() => onEnterLineup(m)} title="Set the team lineup before starting">Lineup</button>
                     )}
                     {onMove && (

@@ -13,12 +13,12 @@
 // stub (the console's header states the rule). The helpers used to be read off
 // `window` there, behind a guard that painted nothing when the global was
 // missing; they are imported from here instead. side_marks_leaf.node.test.jsx pins
-// the one-import rule.
+// the leaf's imports.
 //
 // The middle of a score lives here too (enchoLabel, middleMark, boutMiddle):
 // the console's Completed rows carry the middle mark in their centre
-// (operator ruling 2026-12-10), so it reads the one rule from this leaf. Its
-// second import, result_slot.jsx, is a leaf with no imports, for enchoOn.
+// (operator ruling 2026-12-10), so it reads the one rule from this leaf
+// (result_slot.jsx is imported for enchoOn).
 //
 // bracket.jsx imports the helpers it uses from here (joinSp, placeMarks,
 // sideMarks, winnerSideLR, teamMatchMarks, isDrawResult, enchoLabel,
@@ -30,7 +30,7 @@ import { sameCompetitor } from './competitor_identity.jsx';
 import { enchoOn } from './result_slot.jsx';
 
 // Local kiken check, so this leaf relies on no window global (the twin of
-// bracket.jsx's isHikiwakeBC). The kiken family is the wire's `kiken`,
+// isDrawResult's hikiwake test below). The kiken family is the wire's `kiken`,
 // `kiken-voluntary` and `kiken-injury`: see specs/openapi.yaml.
 export function isKikenDecisionBC(v) { return v === "kiken" || v === "kiken-voluntary" || v === "kiken-injury"; }
 

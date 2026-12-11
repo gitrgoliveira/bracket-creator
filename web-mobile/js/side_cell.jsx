@@ -197,11 +197,11 @@ export function resultRowMiddle(match, isTeam) {
 // match list). Each chip is that side's own SidePoints in that side's tint, so
 // no figure reads as the other side's. A team chip stacks IV over PW. `null`
 // where there is nothing to show yet (a scheduled match): the caller keeps its
-// own middle ("vs"). `pointsFor` is sidePointsFor or sidePointsBesideTeamMark,
-// as the row decides where a team's mark goes.
-export function SidePointsChips({ match, isTeam, className = "", pointsFor = sidePointsFor }) {
-  const shiro = pointsFor(match, "shiro", isTeam);
-  const aka = pointsFor(match, "aka", isTeam);
+// own middle ("vs"). A team's mark sits beside its chip
+// (sidePointsBesideTeamMark).
+export function SidePointsChips({ match, isTeam, className = "" }) {
+  const shiro = sidePointsBesideTeamMark(match, "shiro", isTeam);
+  const aka = sidePointsBesideTeamMark(match, "aka", isTeam);
   if (!shiro || !aka) return null;
   const chip = (side, points) => (
     <span className={["pts-split__s", points.kind === "team" ? "pts-split__s--team" : "", sideFillClass(side, "mid")].filter(Boolean).join(" ")}>
@@ -226,42 +226,44 @@ export function SidePointsChips({ match, isTeam, className = "", pointsFor = sid
 export function SidePoints({ side, points }) {
   if (!points) return null;
   const word = sideWord(side);
-  const mark = points.mark ? <span className="side-pts__k">{points.mark}</span> : null;
+  const none = points.kind !== "team" && !points.text;
+  let body;
   if (points.kind === "team") {
-    return (
-      <span className="side-pts" data-testid={`side-pts-${side}`}>
+    body = (
+      <>
         <span className="sr-only">{word} score: individual victories {points.iv}, points won {points.pw}</span>
         <span className="side-pts__vis" aria-hidden="true">
           <span><span className="side-pts__k">IV</span> {points.iv}</span>
           <span><span className="side-pts__k">PW</span> {points.pw}</span>
         </span>
-        {mark}
-      </span>
+      </>
     );
-  }
-  if (!points.text) {
-    return (
-      <span className="side-pts side-pts--none" data-testid={`side-pts-${side}`}>
+  } else if (none) {
+    body = (
+      <>
         <span className="sr-only">{word}: no points</span>
         <span aria-hidden="true">–</span>
-        {mark}
-      </span>
+      </>
     );
-  }
-  if (points.flags) {
-    return (
-      <span className="side-pts" data-testid={`side-pts-${side}`}>
+  } else if (points.flags) {
+    body = (
+      <>
         <span className="sr-only">{word} flags: </span>
         <span><span className="side-pts__k" aria-hidden="true">Flags</span> {points.text}</span>
-        {mark}
-      </span>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <span className="sr-only">{word} points: </span>
+        <span>{points.text}</span>
+      </>
     );
   }
   return (
-    <span className="side-pts" data-testid={`side-pts-${side}`}>
-      <span className="sr-only">{word} points: </span>
-      <span>{points.text}</span>
-      {mark}
+    <span className={none ? "side-pts side-pts--none" : "side-pts"} data-testid={`side-pts-${side}`}>
+      {body}
+      {points.mark ? <span className="side-pts__k">{points.mark}</span> : null}
     </span>
   );
 }

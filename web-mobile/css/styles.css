@@ -11258,19 +11258,6 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .shiaijo-qrow__result .side-pts { margin-left: 0; padding-left: 0; }
 .shiaijo-qrow__result .shiaijo-qrow__vs { font-size: inherit; color: var(--ink); }
 
-/* Team encounter score in the queue row. The value self-labels ("IV s-a" over
-   "PW s-a") so a bare figure is never shown out of context; pre-line stacks the
-   two totals. */
-.shiaijo-row__teamscore { display: inline-block; text-align: center; white-space: pre-line; line-height: 1.25; }
-.shiaijo-row__iv {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  color: var(--ink-3);
-  text-decoration: none;
-  border: 0;
-}
-
 .shiaijo-context__toggle {
   background: none; border: 0; cursor: pointer; width: 100%; text-align: left;
   display: flex; align-items: center; gap: 6px;

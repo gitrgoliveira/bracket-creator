@@ -14,6 +14,12 @@ import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest
 import { mountApp, settle } from '../helpers/mount_app.js';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 
+
+// The public home reads the live window (fetchViewerWindow), not the whole
+// tournament; here it answers with no competition.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn(async () => []) }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 function ProbeViewerHome(props) {
   return <div data-testid="viewer-home">{props.tournament && props.tournament.name}</div>;
 }

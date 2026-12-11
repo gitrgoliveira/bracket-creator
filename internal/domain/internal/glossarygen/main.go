@@ -1,4 +1,4 @@
-// Package main, glossarygen emits web-mobile/{js,dist}/glossary_data.js
+// Package main, glossarygen emits web-mobile/js/glossary_data.js
 // from internal/domain/glossary.go (the Go-side dictionary). Invoked
 // via `go generate ./internal/domain/...` (the //go:generate directive
 // in glossary.go) and from `make go/build` so the JS bundle always
@@ -7,13 +7,11 @@
 // run vitest); CI verifies the working tree stays clean after
 // regeneration.
 //
-// Two-target write: the same bytes go to BOTH
-//   - web-mobile/js/glossary_data.js   (vitest/source resolution)
-//   - web-mobile/dist/glossary_data.js (compiled-bundle relative import)
-//
-// so the compiled `dist/glossary.js` (built from glossary.jsx) can do
-// `import { GLOSSARY } from './glossary_data.js'` and resolve at both
-// test-time AND browser-time without a server-side rewrite hack.
+// One target: glossary.jsx imports it as `./glossary_data.js`, and the
+// front-end build (`make frontend/build`) runs `go generate` before it
+// bundles, so the bundles carry the regenerated dictionary. Nothing is
+// written under web-mobile/dist: the browser loads bundles, never this
+// module on its own.
 //
 // Output shape (web-mobile/js/glossary_data.js):
 //
@@ -46,21 +44,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("glossarygen: %v", err)
 	}
-	// Write to BOTH paths so the same file is reachable from vitest
-	// (which resolves bare `.js` imports against the source tree) AND
-	// the browser bundle (which loads `/dist/glossary.js` and needs a
-	// sibling `glossary_data.js` in `/dist/`). The contents are
-	// byte-identical; the duplication is harmless and avoids a
-	// browser/server import-rewrite hack.
-	for _, dest := range destPaths() {
-		if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
-			log.Fatalf("glossarygen: mkdir %s: %v", dest, err)
-		}
-		if err := os.WriteFile(dest, out, 0o600); err != nil {
-			log.Fatalf("glossarygen: write %s: %v", dest, err)
-		}
-		fmt.Printf("glossarygen: wrote %d entries → %s\n", len(domain.Glossary), dest)
+	dest := destPath()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o750); err != nil {
+		log.Fatalf("glossarygen: mkdir %s: %v", dest, err)
 	}
+	if err := os.WriteFile(dest, out, 0o600); err != nil {
+		log.Fatalf("glossarygen: write %s: %v", dest, err)
+	}
+	fmt.Printf("glossarygen: wrote %d entries → %s\n", len(domain.Glossary), dest)
 }
 
 // generate is the pure function under test (or under reuse if/when we
@@ -128,15 +119,12 @@ func generate() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// destPaths resolves to the two write targets:
-//   - <repo>/web-mobile/js/glossary_data.js      (source-tree, vitest)
-//   - <repo>/web-mobile/dist/glossary_data.js    (browser, served from
-//     the same dir as the compiled dist/glossary.js so the relative
-//     `./glossary_data.js` import in the compiled bundle resolves)
+// destPath resolves to the write target,
+// <repo>/web-mobile/js/glossary_data.js, beside glossary.jsx, which imports it.
 //
 // Computed off the caller's file location so the generator runs
 // correctly from `go generate` regardless of the working directory.
-func destPaths() []string {
+func destPath() string {
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		log.Fatal("glossarygen: runtime.Caller failed")
@@ -144,8 +132,5 @@ func destPaths() []string {
 	// file = .../internal/domain/internal/glossarygen/main.go
 	// repo = .../
 	repo := filepath.Join(filepath.Dir(file), "..", "..", "..", "..")
-	return []string{
-		filepath.Join(repo, "web-mobile", "js", "glossary_data.js"),
-		filepath.Join(repo, "web-mobile", "dist", "glossary_data.js"),
-	}
+	return filepath.Join(repo, "web-mobile", "js", "glossary_data.js")
 }

@@ -172,7 +172,7 @@ describe('a pick right after this console\'s own start sends that bout back firs
     expect(starts(onEditScore).map(([id]) => id)).toEqual(['m2']);
     expect(shownMatch(), 'the started bout is the court\'s live bout').toBe('m2');
 
-    // Y = m3, the next bout in Up next.
+    // Y = m3, the next bout on the Next card.
     await keyboardClick(upNextStart());
     await settle();
 

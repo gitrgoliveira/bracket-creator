@@ -1,12 +1,10 @@
 // viewer_watchlist.jsx: the watchlist personalisation UI, extracted from
 // viewer.jsx to keep that file's component count manageable (mp-42rg follow-up).
 //
-// Sharing model: this module keeps its OWN <script type="module"> tag in
-// index.html because viewer.js does NOT import it (unlike the other viewer_*
-// modules, which viewer.js is the sole entry for). It shares code with viewer.jsx
-// via `window.*` reads at RENDER time to break the runtime cycle with
-// viewer_home.jsx: NOT because ES imports would fail: the server rewrites
-// `/dist/X.jsx` → the compiled `X.js`, so `import "./X.jsx"` resolves fine.
+// Sharing model: both entry bundles import this module directly (bundle_viewer.jsx
+// and bundle_operator.jsx), ahead of viewer.jsx. It shares code with
+// viewer.jsx via `window.*` reads at RENDER time to break the runtime cycle with
+// viewer_home.jsx: NOT because ES imports would fail.
 //
 // This file and viewer_home.jsx form a runtime CYCLE: ViewerHome (in
 // viewer_home.jsx) renders WatchlistPanel (here), while these components
@@ -14,38 +12,40 @@
 // entryKey, …). The cycle is safe
 // because every cross-boundary helper is read from `window` at RENDER time
 // (inside the component body), by which point both scripts have evaluated and
-// populated `window`. Only React (a vendor global) and pluralize (from ui.js,
-// loaded before this file) are read at module-eval time.
+// populated `window`. Only React (a vendor global) and pluralize (from ui.jsx,
+// imported before this file) are read at module-eval time.
 //
 // numbered_name.jsx, side_cell.jsx, competitor_search.jsx and
 // watchlist_link.jsx are the ES imports here, and all are safe where a window
-// read would be pointless: none is script-tagged, so these imports and every
-// other module's resolve to the same /dist/<name>.jsx URL and the browser
-// evaluates each once. None is on `window` at all, so there is nothing to
-// read.
+// read would be pointless: none is on `window` at all, so there is nothing to
+// read, and a bundle evaluates each module once.
 //
 // watchlist_link.jsx is the one that is not a bare leaf: it imports
 // competitor_identity.jsx, which has no imports of its own. That is still
-// safe, because the leaf wording above is a sufficient condition and not the
-// real one -- what matters is that the chain is ACYCLIC and no module in it is
-// script-tagged, so none of it can be evaluated twice or mid-cycle.
+// safe, because what matters is that the chain is ACYCLIC, so none of it can
+// be evaluated mid-cycle. viewer_window.jsx (useWantFullList) is imported on
+// the same terms: its chain (refetch_gate.jsx, patch.jsx and their leaves)
+// never reaches this module or viewer_home.jsx.
 import { NumberedName } from './numbered_name.jsx';
 import { Icon } from './icon.jsx';
 import { sideWord, sideFillClass } from './side_cell.jsx';
 import { competitorMatchesQuery } from './competitor_search.jsx';
-import { buildWatchlistLink } from './watchlist_link.jsx';
+import { buildWatchlistLink, parseWatchlistTokens } from './watchlist_link.jsx';
+import { useWantFullList } from './viewer_window.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { dojoKey, rosterDojos, sameDojo, preparingDrawsFor } from './viewer_watchlist_core.jsx';
 import { PUBLIC_DRAW_PREPARING } from './draw_visibility.jsx';
 
 // The one line the picker and the hero-empty state show while a competition's
 // participants failed to load (rosterAvailable:false on the aggregate, see
-// rosterFullyLoaded). Everything else those two say is a claim ABOUT the
+// rosterFullyLoaded), or while the home holds only its window and the whole
+// list is on its way (viewer_home.jsx), so it says "have not loaded" and fits
+// both. Everything else those two say is a claim ABOUT the
 // roster, and with part of it missing the honest answer is this rather than
 // silence: silence looked like a control that had stopped working (bc-wlhc),
 // and the chips' own silence already covers the per-entry claim.
 export const ROSTER_NOT_LOADED =
-  "Some competitor lists could not be loaded, so not everyone can be found here yet.";
+  "Some competitor lists have not loaded, so not everyone can be found here yet.";
 
 const { useState, useMemo, useCallback, useRef } = React;
 const pluralize = window.pluralize;
@@ -71,6 +71,9 @@ window.BellIcon = BellIcon;
 function WatchPicker({ roster, rosterLoaded = true, dojos, watchedPlayerIds, watchedDojos, onPickPlayer, onPickDojo, placeholder }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  // bc-slim: the home reads only the window; an open picker lists the whole
+  // roster, so the whole tournament is read while it is open.
+  useWantFullList(open);
   const ref = useRef(null);
   const excludedPlayers = useMemo(() => new Set(watchedPlayerIds || []), [watchedPlayerIds]);
   const excludedDojos = useMemo(() => new Set((watchedDojos || []).map(dojoKey)), [watchedDojos]);
@@ -433,8 +436,8 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
 //
 // ShareLinkModal is read from `window` at RENDER time, which is this file's
 // convention for anything outside its leaf imports (see the header). ui.jsx is
-// script-tagged ahead of this module, exactly as the /display overlay consumes
-// renderQR.
+// imported ahead of this module by both bundles, exactly as the /display
+// overlay consumes renderQR.
 function WatchlistShareModal({ base, watchlist, roster, onClose }) {
   // "" / "ok" / "fail", not a boolean. `onCopy={setCopied}` looked complete
   // and could not say FAILED: ShareLinkModal calls onCopy(false) when the
@@ -517,6 +520,10 @@ function WatchlistPanel({ tournament, roster, rosterLoaded = true, watchlist, se
 
   const count = watchlist.length;
   const multi = count >= 2;
+  // bc-slim: the home reads only the window; a visitor who follows someone, or
+  // opened a link naming someone, needs the whole roster and every match of
+  // theirs, so the whole tournament is read beside the window meanwhile.
+  useWantFullList(count > 0 || parseWatchlistTokens(typeof window !== "undefined" ? window.location.search || "" : "").length > 0);
   const effectiveKey = effectivePrimaryKey(watchlist, primaryKey);
 
   const firstAddFiredRef = useRef(false);

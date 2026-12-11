@@ -1,7 +1,7 @@
 // admin_competition_overview.jsx: Overview + Fighting-Spirit awards sections
 // of the competition admin. Split out of admin_competition.jsx (mp-hpe3) as
-// cohesive section modules; loaded only via the admin_competition.js entry's
-// imports (no standalone <script> tag) and consumed by the AdminCompetition
+// cohesive section modules; loaded only via admin_competition.jsx's
+// imports (not an entry of a bundle) and consumed by the AdminCompetition
 // shell via window.*.
 
 import { formatEstimateMinutes, finishClock, timeToMinutes } from './admin_schedule_utils.jsx';

@@ -9,8 +9,11 @@ import {
 import { readRetimePreview } from './retime_warning.jsx';
 import { Icon } from './icon.jsx';
 import { pushToast } from './toast_queue.jsx';
+import { operatorSnapshot } from './operator_snapshot.jsx';
+import { currentReadAudienceKey } from './api_client_requests.jsx';
+import { asOfClock } from './link_status.jsx';
 
-const { useState, useEffect, useRef, useMemo, useCallback } = React;
+const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = React;
 
 export const MOUSE_SLOP_PX = 6;
 export const TOUCH_SLOP_PX = 10;
@@ -616,6 +619,15 @@ export function AdminCalendarPage({
   const [calendar, setCalendar] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // The time of the tablet's stored calendar while that is what is shown (bc-slim
+  // FR16): a calendar the server could not be asked for, to look at only.
+  const [storedAt, setStoredAt] = useState(null);
+  const calendarRef = useRef(null);
+  const storedAtRef = useRef(null);
+  useLayoutEffect(() => {
+    calendarRef.current = calendar;
+    storedAtRef.current = storedAt;
+  });
 
   const [desktopPage, setDesktopPage] = useState(0);
   const [phoneDay, setPhoneDay] = useState(1);
@@ -676,11 +688,30 @@ export function AdminCalendarPage({
       if (!apiFn) {
         throw new Error('API client not available');
       }
+      const audience = currentReadAudienceKey();
       const data = await apiFn(password, controller.signal);
       setCalendar(data);
+      setStoredAt(null);
+      operatorSnapshot.keepCalendar(data, { audience });
     } catch (err) {
       if (err.name === 'AbortError') return;
-      setError(err.message || 'Could not load the calendar.');
+      // A first read the server never answered (an error with no `status`)
+      // opens the calendar this tablet stored, when it holds one; an answer (a
+      // refused password, a server fault) is shown as it is, and a read that
+      // fails with a calendar already shown keeps it.
+      const unanswered = !err.status;
+      const stored = unanswered && !calendarRef.current
+        ? await operatorSnapshot.openCalendar(currentReadAudienceKey(), controller.signal)
+        : null;
+      if (controller.signal.aborted) return;
+      if (stored) {
+        setCalendar(stored.data);
+        setStoredAt(stored.takenAt);
+      } else if (unanswered && storedAtRef.current !== null) {
+        setError('Still cannot reach the server.');
+      } else {
+        setError(err.message || 'Could not load the calendar.');
+      }
     } finally {
       // A newer fetch aborted this one and owns the loading flag now.
       if (abortControllerRef.current === controller) setLoading(false);
@@ -709,10 +740,15 @@ export function AdminCalendarPage({
         if (event && CALENDAR_SSE_EVENTS.has(event.type)) {
           debouncedRefresh();
         }
+      }, (status) => {
+        // The link is back: a stored calendar is read again, whatever the
+        // stream replays (the calendar has no place in it).
+        if (status === 'open' && storedAtRef.current !== null) debouncedRefresh();
       });
     }
 
     return () => {
+      operatorSnapshot.closeCalendar();
       if (abortControllerRef.current) abortControllerRef.current.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
       unsub();
@@ -806,12 +842,16 @@ export function AdminCalendarPage({
     }
   };
 
+  // A calendar shown from the tablet's copy is looked at only: a move needs
+  // the server to place it.
+  const canMove = (comp) => storedAt === null && isMovable(comp);
+
   const handleBlockKeyDown = (e, comp) => {
     if (e.target !== e.currentTarget) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onOpenCompetition?.(comp.id, 'overview');
-    } else if ((e.key === 'm' || e.key === 'M') && isMovable(comp)) {
+    } else if ((e.key === 'm' || e.key === 'M') && canMove(comp)) {
       e.preventDefault();
       setMoveDialog({ comp });
     }
@@ -906,7 +946,7 @@ export function AdminCalendarPage({
   // up). Esc puts it back.
   const handleBlockPointerDown = (e, comp, block) => {
     handlePointerDown(e);
-    if (!isMovable(comp) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!canMove(comp) || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.target.closest && e.target.closest('.cal-block__move-btn')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const isTouch = e.pointerType === 'touch';
@@ -1125,7 +1165,15 @@ export function AdminCalendarPage({
         <div className="page-head">
           <div>
             <h1 className="page-head__title">Competition calendar</h1>
-            <div className="cal-key-line">{instructionCopy}</div>
+            {storedAt === null ? (
+              <div className="cal-key-line">{instructionCopy}</div>
+            ) : (
+              <div className="cal-key-line" role="status" data-testid="cal-stored-line">
+                This is the calendar this tablet saved at {asOfClock(storedAt)}. It cannot be changed until the connection is back.{' '}
+                {error ? <span data-testid="cal-stored-error">{error}{' '}</span> : null}
+                <button type="button" className="btn btn--sm" onClick={fetchCal}>Try again</button>
+              </div>
+            )}
             {unreadableComps.length > 0 && (
               <div className="cal-unused-pauses">
                 <div className="cal-unused-pause">
@@ -1362,10 +1410,10 @@ export function AdminCalendarPage({
                         // touch tablet's block too short for Move shows its name
                         // only, as a phone's short block does.
                         const phoneTouch = isCoarse && layout.isPhone;
-                        const moveShown = isMovable(comp) && !phoneTouch && (!isCoarse || touchMoveFits(block.height, narrow));
+                        const moveShown = canMove(comp) && !phoneTouch && (!isCoarse || touchMoveFits(block.height, narrow));
                         const extras = renderBlockExtras?.(comp);
                         if (moveShown) blockClass += ' cal-block--movable';
-                        else if (phoneTouch ? block.short && !isPlaceholder : isMovable(comp)) blockClass += ' cal-block--name-only';
+                        else if (phoneTouch ? block.short && !isPlaceholder : canMove(comp)) blockClass += ' cal-block--name-only';
                         if (block.hasOverlap || block.pastMidnight) {
                           blockClass += ' cal-block--warn';
                         }

@@ -4,17 +4,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <link rel="icon" type="image/jpeg" href="/favicon.jpeg">
+    <link rel="icon" type="image/jpeg" href="/dist/favicon.jpeg">
     <title>Bracket Creator Mobile</title>
     <base href="/">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/posters.css">
-
-    <!-- Load Preact locally -->
-    <script src="/vendor/preact.min.js"></script>
-    <script src="/vendor/hooks.umd.js"></script>
-    <script src="/vendor/compat.umd.js"></script>
-    <script src="/vendor/preact-router.umd.js"></script>
+    <!-- The whole front end sits under /dist/, which the server names after
+         the build (/dist/<content hash>/, withAssetPrefix) and serves
+         immutable: app.css is styles.css and posters.css in one file, with
+         the fonts beside it in fonts/, vendor.js the four Preact files in
+         one (make frontend/build). -->
+    <link rel="stylesheet" href="/dist/app.css">
 
     <script>
         // bcModuleFailed: a module of this page's build directory that cannot be
@@ -24,8 +22,8 @@
         // server runs. Once per build directory per tab (sessionStorage), so a
         // page that still cannot load its modules never loops; a tab that cannot
         // note the reload (sessionStorage refusing) does not reload at all, and
-        // neither does a page that knows it is offline. Every /dist/ module tag
-        // below carries onerror="bcModuleFailed(this)".
+        // neither does a page that knows it is offline. Every /dist/ script tag
+        // below carries onerror="bcModuleFailed(this)", so it is defined first.
         window.bcModuleFailed = function (script) {
             try {
                 if (navigator.onLine === false) return;
@@ -39,45 +37,54 @@
             window.location.reload();
         };
     </script>
+
+    <!-- Preact, hooks, compat and preact-router, served locally as one file. -->
+    <script src="/dist/vendor.js" onerror="bcModuleFailed(this)"></script>
+
     <script>
         console.log("Preact loaded:", !!window.preact);
         console.log("PreactHooks loaded:", !!window.preactHooks);
         console.log("PreactCompat loaded:", !!window.preactCompat);
         console.log("PreactRouter loaded:", !!window.preactRouter);
 
-        // Alias for React/ReactDOM compatibility
-        window.React = window.preactCompat;
-        window.ReactDOM = window.preactCompat;
+        // A stale tab's vendor.js answers 404 (its build directory is gone), so
+        // there is no Preact to alias; the reload bcModuleFailed starts brings
+        // the current build, and nothing here may throw before it does.
+        if (window.preactCompat) {
+            // Alias for React/ReactDOM compatibility
+            window.React = window.preactCompat;
+            window.ReactDOM = window.preactCompat;
 
-        // React 18 createRoot polyfill for Preact.
-        window.ReactDOM.createRoot = (container) => {
-            let mounted = false;
-            return {
-                render: (children) => {
-                    console.log("Mounting application...");
-                    // React's createRoot().render() REPLACES the container's
-                    // existing DOM. Preact's render() instead diffs/appends, so
-                    // the server-rendered static "Loading…" placeholder (the
-                    // .loading-page child of #root) survives the first mount and
-                    // re-appears when the user scrolls to the top. Clear it on the
-                    // initial mount so Preact owns #root outright; subsequent
-                    // renders diff Preact's own tree and must NOT be wiped.
-                    if (!mounted) {
-                        // replaceChildren() is the clean modern API, but fall
-                        // back to innerHTML on the off chance it's missing, this
-                        // is the critical mount path; it must never throw before
-                        // the app renders.
-                        if (typeof container.replaceChildren === "function") {
-                            container.replaceChildren();
-                        } else {
-                            container.innerHTML = "";
+            // React 18 createRoot polyfill for Preact.
+            window.ReactDOM.createRoot = (container) => {
+                let mounted = false;
+                return {
+                    render: (children) => {
+                        console.log("Mounting application...");
+                        // React's createRoot().render() REPLACES the container's
+                        // existing DOM. Preact's render() instead diffs/appends, so
+                        // the server-rendered static "Loading…" placeholder (the
+                        // .loading-page child of #root) survives the first mount and
+                        // re-appears when the user scrolls to the top. Clear it on the
+                        // initial mount so Preact owns #root outright; subsequent
+                        // renders diff Preact's own tree and must NOT be wiped.
+                        if (!mounted) {
+                            // replaceChildren() is the clean modern API, but fall
+                            // back to innerHTML on the off chance it's missing, this
+                            // is the critical mount path; it must never throw before
+                            // the app renders.
+                            if (typeof container.replaceChildren === "function") {
+                                container.replaceChildren();
+                            } else {
+                                container.innerHTML = "";
+                            }
+                            mounted = true;
                         }
-                        mounted = true;
+                        window.preact.render(children, container);
                     }
-                    window.preact.render(children, container);
-                }
+                };
             };
-        };
+        }
     </script>
 
 </head>
@@ -92,123 +99,16 @@
       </div>
     </div>
 
-    <!-- Modules that are BOTH script-tagged here AND ES-imported by other modules
-         (e.g. patch.jsx imports data.jsx/api_serializers.jsx; app.jsx imports
-         patch.jsx) use the ".jsx" specifier, identical to the import URL, so the
-         browser keys them as ONE module and evaluates them once. Using ".js?v=5"
-         here would be a second, distinct URL → double module-eval (mp-zd1v).
-         They keep their early position so the window globals they set are
-         available to eval-time readers in later modules. -->
-    <script type="module" src="/dist/api_serializers.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/api_client.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/data.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/patch.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/router.js" onerror="bcModuleFailed(this)"></script>
-    <!-- NO tag here carries a "?v=N" query, and that is deliberate.
-         The server names every module this page loads under the build's own
-         directory: it rewrites each script source /dist/X below to
-         /dist/<hash>/X, where <hash> is the CONTENT hash of the embedded
-         front-end (internal/mobileapp/server.go, staticCacheControlScoped,
-         and index_meta.go, withAssetPrefix), and serves that directory
-         "immutable" with an ETag. Every import inside a module is relative,
-         so it resolves under the same directory. A load therefore asks
-         nothing for a module it already holds, and a new build is a new
-         directory. The version queries predated all of this and were busting
-         a cache that did not exist: measured before the change, a page load
-         transferred 1.17 MB across 69 files with NONE served from cache,
-         versioned and unversioned alike.
-
-         What that means for a DEPLOY, since this comment is what you are
-         reading before you reach for "?v=N" again: index.html is no-store and
-         names the server's build (<meta name="app-build">, which the version
-         reload reads, app_version.jsx) and the build's module directory, so a
-         reload after an upgrade brings the page and its modules from the one
-         new build, and a directory of an older build answers 404. A "?v=N"
-         would not help anyway: it busts one tag while every IMPORT of that
-         same module keeps its own URL, which is how the double-load below
-         started.
-
-         They were also actively harmful on three tags: bracket, ui and qr had
-         drifted into the exact tag-vs-import URL mismatch described in the
-         comment above the first script block, so each was evaluating twice.
-         The server rewrites "/dist/X.jsx" to the compiled "dist/X.js", which
-         is why the .jsx form is what makes a tag agree with its import.
-
-         check-imports.mjs now fails the build if a tagged module's URL differs
-         from how it is imported, so re-adding a query here is caught rather
-         than merely discouraged.
-    -->
-    <script type="module" src="/dist/bracket.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/ui.jsx" onerror="bcModuleFailed(this)"></script>
-    <!-- glossary_data.js is generated from internal/domain/glossary.go
-         via `go generate` (runs as part of `make go/build`). glossary.jsx
-         (compiled to dist/glossary.js) imports it via a relative path. -->
-    <script type="module" src="/dist/glossary.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/reset.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/registration.js" onerror="bcModuleFailed(this)"></script>
-    <!-- sponsor_strip.js exports SponsorStrip to window. Must load before
-         display.js and viewer.js, both consume window.SponsorStrip (mp-c38). -->
-    <script type="module" src="/dist/sponsor_strip.js" onerror="bcModuleFailed(this)"></script>
-    <!-- qr.jsx exposes window.renderQR; must load before display.js so the
-         StreamingOverlay's QR ("scan for results") can draw. It is a leaf the
-         poster modules import, so the browser holds one module URL for it. -->
-    <script type="module" src="/dist/qr.jsx" onerror="bcModuleFailed(this)"></script>
-    <!-- display.js exports queueLabel / queueLabelCompact to window for the
-         viewer pills. Must load *before* viewer.js so the first viewer render
-         picks up the labels. -->
-    <script type="module" src="/dist/display.js" onerror="bcModuleFailed(this)"></script>
-    <!-- Viewer modules (mp-pxxc split). viewer.js statically imports all ten
-         viewer_* helper modules (viewer_utils, viewer_watchlist_core, viewer_alerts,
-         viewer_notifications, viewer_match, viewer_standings, viewer_awards,
-         viewer_schedule, viewer_competition, viewer_home), so it is the SOLE entry
-         that loads them, they must NOT also have their own <script type="module">
-         tags. A separate tag uses a different module URL (".js?v=5") than the import
-         specifier (".jsx"), which the browser keys as a distinct module and would
-         evaluate a SECOND time, doubling the viewer JS download/parse and splitting
-         module-level singleton state across two instances.
-         viewer_watchlist.js is the one exception: viewer.js does NOT import it (it is
-         wired via window.* lazy reads at render time, forming a deliberate runtime
-         cycle with viewer_home.jsx), so it keeps its own tag and loads exactly once.
-         It reads only window.pluralize (from ui.js, above) at module-eval; the
-         viewer.jsx-owned deps it uses are read from window at render time. -->
-    <script type="module" src="/dist/viewer_watchlist.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/viewer.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_helpers.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_shell.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_scoring_modal.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_lineup.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_participants.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_pools.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_schedule.js" onerror="bcModuleFailed(this)"></script>
-    <!-- admin_competition.js (mp-hpe3 split) is the SOLE entry that imports the
-         four section modules (overview/settings/bracket/swiss). Like the viewer_*
-         split (mp-pxxc / mp-zd1v), those modules must NOT also have their own
-         <script> tags: a tag would use a different module URL (".js?v=6") than the
-         import specifier (".jsx"), so the browser would key it as a distinct module
-         and evaluate it a SECOND time. The entry loads/evaluates them via its
-         imports; their window.* component globals are set before the entry's alias
-         block runs (ES evaluates imports before the importing module body). The
-         globals they read (CourtPicker, compMatchStats, …) come from admin_* files
-         tagged earlier, which run before this entry in document order. -->
-    <script type="module" src="/dist/admin_competition.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_announcement.js" onerror="bcModuleFailed(this)"></script>
-    <!-- admin_sponsors.js exports SponsorsManager. Loaded before admin_setup.js
-         (which embeds it inside the Edit Tournament page), mp-c38. -->
-    <script type="module" src="/dist/admin_sponsors.js" onerror="bcModuleFailed(this)"></script>
-    <!-- admin_branding.js exports BrandingManager. Loaded before admin_setup.js
-         (which embeds it inside the Edit Tournament page), mp-scf. -->
-    <script type="module" src="/dist/admin_branding.jsx" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_setup.js" onerror="bcModuleFailed(this)"></script>
-    <!-- admin_shiaijo.js exports AdminShiaijoPage to window. Must load before
-         admin.js which reads window.AdminShiaijoPage (mp-c2yr). -->
-    <script type="module" src="/dist/admin_shiaijo.js" onerror="bcModuleFailed(this)"></script>
-    <!-- admin_registration_desk.js exports AdminRegistrationDeskPage to window.
-         Must load before admin.js which reads window.AdminRegistrationDeskPage
-         in its "registrationDesk" view branch (mp-25bk). -->
-    <script type="module" src="/dist/admin_registration_desk.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin_backup.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/admin.js" onerror="bcModuleFailed(this)"></script>
-    <script type="module" src="/dist/app.js" onerror="bcModuleFailed(this)"></script>
+    <!-- The app: ONE script, the viewer bundle (js/bundle_viewer.jsx, built by
+         make frontend/build). The server names the operator bundle in its
+         place on every page under /admin (serveIndexHTML), so a public page
+         never downloads the operator's code, and moves the tag under the
+         build's own directory, /dist/<content hash>/ (withAssetPrefix). A
+         bundle evaluates its modules once, in its entry's import order, so no
+         module can load twice. No "?v=N" query: the hashed directory is
+         what changes with a build, and a directory of an older build answers
+         404, which bcModuleFailed above turns into one reload. -->
+    <script type="module" src="/dist/bundle_viewer.js" onerror="bcModuleFailed(this)"></script>
 </body>
 
 </html>

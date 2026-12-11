@@ -35,67 +35,53 @@ describe('the court moves on past the withdrawn competitor', () => {
 
 // Operator request 2026-10-03: a match moved onto this court from another one,
 // for a competition other than the one shown, was visible only through the
-// competition picker. The court names the other competition's waiting matches
-// quietly while its own still has work, keeps the amber "Switch to" for when it
-// has none, and never switches by itself. The move confirm names the MATCH,
-// both competitors, not one person.
+// competition picker. Since FR15 the queue lists every competition on the
+// shiaijo in court order, so that match is in Upcoming (or is Next) like any
+// other; the console never switches by itself, only when the operator starts
+// another competition's match. The move confirm names the MATCH, both
+// competitors, not one person.
 describe('a court shared with another competition', () => {
   const shared = () => [
     courtMatch('m1', 'running'),
     courtMatch('m2', 'scheduled'),
     courtMatch('m3', 'scheduled', { compId: 'c2', compName: 'League' }),
   ];
-  const nudge = (c) => c.utils.queryByTestId('shiaijo-nudge');
+  const picker = (c) => c.utils.container.querySelector('select[aria-label="Select competition to officiate"]');
+  const queueText = (c) => c.utils.container.querySelector('#shiaijo-queue').textContent;
 
-  it("names the other competition's waiting match quietly while this one still has work", async () => {
+  it("lists the other competition's waiting match in the queue while this one still has work", async () => {
     const c = await mountCourt(shared());
     try {
-      const n = nudge(c);
-      expect(n, 'the other competition is named on the court').toBeTruthy();
-      expect(n.textContent).toContain('1 League match also waiting on this court.');
-      expect(n.classList.contains('shiaijo-nudge--also')).toBe(true);
-      expect(n.classList.contains('alert--warn')).toBe(false);
+      expect(queueText(c), 'the other competition is in the queue').toContain('Shiro m3');
+      expect(c.utils.queryByTestId('shiaijo-nudge'), 'no switch rows above the editor').toBeNull();
+      expect(c.utils.queryByTestId('shiaijo-also'), 'nothing left out of the queue to name').toBeNull();
       expect(c.editorMatch(), 'nothing switched by itself').toBe('m1');
-    } finally { c.restore(); }
-  });
-
-  it('switches only when tapped', async () => {
-    const c = await mountCourt(shared());
-    try {
-      const picker = () => c.utils.container.querySelector('select[aria-label="Select competition to officiate"]');
-      expect(picker().value).toBe('c1');
-      await act(async () => { nudge(c).click(); });
-      expect(picker().value).toBe('c2');
+      expect(picker(c).value).toBe('c1');
     } finally { c.restore(); }
   });
 
   // One operator per court: the competition shown is held, so the bout that
-  // finishes does not swap the court to the other competition. It turns
-  // amber and waits for the tap instead.
-  it('holds the competition when its last bout here finishes, and turns amber, "Switch to"', async () => {
+  // finishes does not swap the court to the other competition. Next shows
+  // the other competition's match, and its Start switches.
+  it('holds the competition when its last bout here finishes, and offers the other one as Next', async () => {
     const c = await mountCourt([
       courtMatch('m1', 'running'),
       courtMatch('m3', 'scheduled', { compId: 'c2', compName: 'League' }),
     ]);
     try {
-      const picker = () => c.utils.container.querySelector('select[aria-label="Select competition to officiate"]');
-      expect(picker().value).toBe('c1');
+      expect(picker(c).value).toBe('c1');
       c.feed.current = [
         courtMatch('m1', 'completed', { winner: courtSide('m1-a', 'Aka m1') }),
         courtMatch('m3', 'scheduled', { compId: 'c2', compName: 'League' }),
       ];
       await c.refresh();
-      expect(picker().value, 'the console did not switch by itself').toBe('c1');
-      const n = nudge(c);
-      expect(n.textContent).toContain('Switch to League: 1 match waiting on this court.');
-      expect(n.classList.contains('alert--warn')).toBe(true);
-      expect(n.classList.contains('shiaijo-nudge--also')).toBe(false);
-      await act(async () => { n.click(); });
-      expect(picker().value).toBe('c2');
+      expect(picker(c).value, 'the console did not switch by itself').toBe('c1');
+      expect(c.utils.getByTestId('shiaijo-next').textContent).toContain('Shiro m3');
+      expect(c.utils.getByTestId('shiaijo-next-other').textContent).toBe('From League. Start match switches this console to that competition first.');
     } finally { c.restore(); }
   });
 
-  it('names every other competition waiting here, each with its own switch', async () => {
+  it('lists every other competition waiting here in court order', async () => {
     const c = await mountCourt([
       courtMatch('m1', 'running'),
       courtMatch('m3', 'scheduled', { compId: 'c2', compName: 'League' }),
@@ -103,15 +89,9 @@ describe('a court shared with another competition', () => {
       courtMatch('m5', 'scheduled', { compId: 'c3', compName: 'Teams' }),
     ]);
     try {
-      const lines = c.utils.getAllByTestId('shiaijo-nudge');
-      expect(lines.map((l) => l.querySelector('.shiaijo-nudge__text').textContent)).toEqual([
-        '2 Teams matches also waiting on this court.',
-        '1 League match also waiting on this court.',
-      ]);
-      // The accessible name carries the visible text and what the tap does.
-      expect(lines[1].getAttribute('aria-label')).toBe('1 League match also waiting on this court. Switch to League');
-      await act(async () => { lines[1].click(); });
-      expect(c.utils.container.querySelector('select[aria-label="Select competition to officiate"]').value).toBe('c2');
+      expect(c.utils.getByTestId('shiaijo-next').textContent).toContain('Shiro m3');
+      const rows = [...c.utils.container.querySelectorAll('.shiaijo-group .shiaijo-qrow')];
+      expect(rows.map((r) => (r.textContent.match(/Shiro (m\d)/) || [])[1])).toEqual(['m4', 'm5']);
     } finally { c.restore(); }
   });
 

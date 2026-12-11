@@ -39,7 +39,7 @@ import { auditLog } from '../fixtures/audit.mjs';
 import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { completedRowFor, openShiaijo, sides, upNextCard } from '../fixtures/shiaijo.mjs';
+import { completedRowFor, openShiaijo, resultPoints, sides, upNextCard } from '../fixtures/shiaijo.mjs';
 import { PUBLIC_DEVICE, EXPECT_TIMEOUT_MS } from '../fixtures/devices.mjs';
 import { openViewer, recentResult } from '../fixtures/public.mjs';
 import { scoreRows } from '../fixtures/scores.mjs';
@@ -135,7 +135,7 @@ test.describe('J5 kachinuki from the court console', () => {
 
   // bc-crpn (fixed): the court console never holds a running match and an
   // open correction at once. While a finished match is open for correction,
-  // Start match on the Up next card is refused with a notice at the card, the
+  // Start match on the Next card is refused with a notice at the card, the
   // correction stays open and the queued match is not started.
   async function guardCrpn(page) {
     const next = await sides(upNextCard(page));
@@ -146,7 +146,7 @@ test.describe('J5 kachinuki from the court console', () => {
     const notice = upNextCard(page).locator('.shiaijo-upnext__error');
     await expect(notice).toHaveText(new RegExp(
       `^Save the correction of .*${m1.shiro} vs ${m1.aka}, or leave it with Back to court, then start this match\\.$`));
-    record({ step: 'bc-crpn', action: 'Start match (Up next) while M1 is open for correction', variant: 'refused',
+    record({ step: 'bc-crpn', action: 'Start match (Next) while M1 is open for correction', variant: 'refused',
       notice: (await notice.innerText()).trim(),
       toast: (await page.locator('.toast').allInnerTexts().catch(() => [])).join(' | '),
       screenshot: await shot(page, 'bc-crpn-start-refused-during-correction') });
@@ -155,7 +155,7 @@ test.describe('J5 kachinuki from the court console', () => {
     await expect(recordBoutButton(page)).toHaveCount(0);
     await expect(start).toBeVisible();
     expect(await sides(upNextCard(page))).toEqual(next);
-    // Leave the correction; the court is as it was, with the final up next.
+    // Leave the correction; the court is as it was, with the final as Next.
     await page.getByRole('button', { name: /Back to court/ }).tap();
     await expect(reopenButton(page)).toHaveCount(0);
     await expect(notice).toHaveCount(0);
@@ -314,14 +314,14 @@ test.describe('J5 kachinuki from the court console', () => {
         .waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
       const v1Shot = await shot(page, 'v1-start-neighbour');
       if (lineupOpened) await closeLineupPanel(page);
-      record({ step: 'M1 start', action: 'Start match (Up next card)', variant: 'V1 tapNeighbour right', ...v1,
+      record({ step: 'M1 start', action: 'Start match (Next card)', variant: 'V1 tapNeighbour right', ...v1,
         lineupOpened, startBox: box, screenshot: v1Shot });
       // V2: two taps inside 300ms on Start match.
       const v2 = await doubleTap(start);
       await expect(editor(page)).toBeVisible();
       await expect(recordBoutButton(page)).toBeVisible();
       const v2Shot = await shot(page, 'v2-start-double-tap');
-      record({ step: 'M1 start', action: 'Start match (Up next card)', variant: 'V2 doubleTap', ...v2,
+      record({ step: 'M1 start', action: 'Start match (Next card)', variant: 'V2 doubleTap', ...v2,
         meta: (await editor(page).locator('.editor-modal__meta').first().innerText()).trim(),
         running: await recordBoutButton(page).isVisible(), screenshot: v2Shot });
       await expectPairing(1, S[0], A[0]);
@@ -755,20 +755,20 @@ test.describe('J5 kachinuki from the court console', () => {
       // strike paced past its side's bounce window; an unpaced pair left it at M
       // (the second strike swallowed) and this line read 7-3. Does the court's
       // own Completed record say so?
-      const want = /IV 4–2\s+PW 8–3/;
-      const result = row.locator('.shiaijo-qrow__result');
-      const settledWithoutRefresh = await expect(result).toHaveText(want, { timeout: 6000 }).then(() => true, () => false);
-      const shownAtFirst = (await result.innerText()).replace(/\s+/g, ' ');
+      // Each side's IV and PW sit in that side's own cell (the by-side row).
+      const want = { shiro: 'IV 4 PW 8', aka: 'IV 2 PW 3' };
+      const settledWithoutRefresh = await expect.poll(() => resultPoints(row), { timeout: 6000 }).toEqual(want).then(() => true, () => false);
+      const shownAtFirst = await resultPoints(row);
       const staleShot = await shot(page, 'm1-completed');
       await page.getByRole('button', { name: 'Refresh' }).tap();
-      await expect(completedRowFor(page, m1).locator('.shiaijo-qrow__result')).toHaveText(want);
-      record({ step: 'M1 end', action: 'Completed row after End match', variant: 'result', expected: 'IV 4–2 PW 8–3',
+      await expect.poll(() => resultPoints(completedRowFor(page, m1))).toEqual(want);
+      record({ step: 'M1 end', action: 'Completed row after End match', variant: 'result', expected: want,
         shownFor6s: shownAtFirst, settledWithoutRefresh,
-        afterRefresh: (await completedRowFor(page, m1).locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' '),
+        afterRefresh: await resultPoints(completedRowFor(page, m1)),
         screenshot: staleShot });
       // Whatever the row showed before the refresh (recorded above), the totals
       // the bouts add up to must be what the Completed record settles on.
-      await expect(completedRowFor(page, m1).locator('.shiaijo-qrow__result')).toHaveText(want, { timeout: 8000 });
+      await expect.poll(() => resultPoints(completedRowFor(page, m1)), { timeout: 8000 }).toEqual(want);
       // The bracket advanced: the final on A now names M1's winner (Shiro).
       await expect(page.locator('.shiaijo-pending, .shiaijo-upnext').first()).toContainText(m1.shiro);
     });
@@ -900,12 +900,13 @@ test.describe('J5 kachinuki from the court console', () => {
       const row = completedRowFor(page, m1);
       await expect(row).toBeVisible();
       await expect(row.locator('.shiaijo-qrow__result')).toContainText('IV');
-      const immediately = (await row.locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' ');
+      const immediately = await resultPoints(row);
       const immediateShot = await shot(page, 'm1-ended-again');
       // Bout 8 is now a men (1 point) instead of the walkover (2 maru).
-      await expect(row.locator('.shiaijo-qrow__result')).toHaveText(/IV 4–2\s+PW 7–3/, { timeout: 8000 });
-      record({ step: 'M1 reopen', action: 'ended again: Completed row', variant: 'result', expected: 'IV 4–2 PW 7–3',
-        immediately, settledWithin8s: true, after: (await row.locator('.shiaijo-qrow__result').innerText()).replace(/\s+/g, ' '),
+      const wantAgain = { shiro: 'IV 4 PW 7', aka: 'IV 2 PW 3' };
+      await expect.poll(() => resultPoints(row), { timeout: 8000 }).toEqual(wantAgain);
+      record({ step: 'M1 reopen', action: 'ended again: Completed row', variant: 'result', expected: wantAgain,
+        immediately, settledWithin8s: true, after: await resultPoints(row),
         screenshot: immediateShot });
       // Still Kawasemi's (Shiro's) win: the final keeps its side.
       await expect(page.locator('.shiaijo-pending, .shiaijo-upnext').first()).toContainText(m1.shiro);
@@ -1001,7 +1002,7 @@ test.describe('J5 kachinuki from the court console', () => {
       // End match is tapped, before the server has answered, so a page loaded
       // afresh is asked.
       await completedOnServer(page, m1);
-      // The operator carries straight on: Start match on the Up next card.
+      // The operator carries straight on: Start match on the Next card.
       await expect(upNextCard(page)).toBeVisible();
       expect(await sides(upNextCard(page))).toEqual(m2);
       await upNextCard(page).getByRole('button', { name: 'Start match' }).tap();
@@ -1016,7 +1017,7 @@ test.describe('J5 kachinuki from the court console', () => {
         m2Live: await recordBoutButton(page).isVisible(),
         backToCourt: await page.getByRole('button', { name: /Back to court/ }).count(),
       };
-      record({ step: 'M1 reopen, court busy', action: 'End M1 again, then Start match on Up next (M2)', variant: 'V5 lost place',
+      record({ step: 'M1 reopen, court busy', action: 'End M1 again, then Start match on Next (M2)', variant: 'V5 lost place',
         ...afterStart, screenshot: await shot(page, 'v5-m2-started-after-m1-ended') });
       await expect(recordBoutButton(page)).toBeVisible();
       // Nothing to recover from: the row stays to say so.

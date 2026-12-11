@@ -120,7 +120,9 @@ export const competitionsApi = {
     async fetchCourtMatches(court) {
         const { res, body: data } = await _fetchJson(`/api/viewer/court/${encodeURIComponent(court)}/matches`, { headers: readHeaders() });
         if (!res.ok) {
-            throw readFailure(res.status, data.error || `Failed to fetch court matches (Status ${res.status})`);
+            const e = readFailure(res.status, data.error || `Failed to fetch court matches (Status ${res.status})`);
+            e.status = res.status;
+            throw e;
         }
         // _fetchJson reads an unreadable body as {}: never hand that on as a
         // court with no matches, which would empty the console's feed.
@@ -497,7 +499,11 @@ export const competitionsApi = {
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to load the calendar");
+            // The server answered: the page tells that from a read that never
+            // reached it (admin_calendar.jsx opens the stored calendar only then).
+            const e = readFailure(res.status, err.error || "Failed to load the calendar");
+            e.status = res.status;
+            throw e;
         }
         return res.json();
     },

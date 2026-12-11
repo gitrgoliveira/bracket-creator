@@ -2,6 +2,9 @@ package main
 
 import (
 	"embed"
+	// The zone database, so TZ names a zone in the FROM scratch image too, where
+	// no /usr/share/zoneinfo exists (Go would otherwise fall back to UTC unseen).
+	_ "time/tzdata"
 
 	"github.com/gitrgoliveira/bracket-creator/cmd"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -21,17 +24,21 @@ import (
 var webFiles embed.FS
 
 // Mobile-app assets; only the files the HTTP server actually serves.
-// web-mobile/js (JSX sources) and dev tooling are excluded; the browser
-// loads compiled output from dist/ and vendor libraries from vendor/.
-// Tracked "keep" placeholders in dist/ and vendor/ ensure the directories
-// exist on clean checkouts so this directive compiles before esbuild runs.
+// web-mobile/js (JSX sources), web-mobile/css and the Preact files in
+// web-mobile/vendor are the build's inputs, not served: `make frontend/build`
+// turns them into web-mobile/dist (the two bundles, vendor.js, app.css, the
+// fonts, the icon and the default logo), which the page loads under
+// /dist/<content hash>/. The root favicon.jpeg and logo.jpeg stay, at stable
+// URLs, for link-preview crawlers and the logo fallbacks; web-mobile/vendor/fonts
+// stays for the CLI's web page (cmd/serve.go serves it at /fonts/). The tracked
+// "keep" placeholder in dist/ ensures the directory exists on clean checkouts
+// so this directive compiles before the front end is built.
 //
 //go:embed web-mobile/index.html
 //go:embed web-mobile/favicon.jpeg
 //go:embed web-mobile/logo.jpeg
-//go:embed web-mobile/css
 //go:embed web-mobile/dist
-//go:embed web-mobile/vendor
+//go:embed web-mobile/vendor/fonts
 var mobileWebFiles embed.FS
 
 func main() {

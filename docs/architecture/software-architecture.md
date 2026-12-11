@@ -407,8 +407,8 @@ of four paths by format:
 flowchart TB
     subgraph build["Build (make go/build)"]
         direction TB
-        jsx["web-mobile/js/*.jsx"]
-        dist["web-mobile/dist/*.js"]
+        jsx["web-mobile/js/*.jsx<br/>bundle_viewer.jsx<br/>bundle_operator.jsx"]
+        dist["web-mobile/dist/<br/>two bundles · vendor.js<br/>app.css · fonts"]
         binemb["embedded in binary"]
         jsx -->|esbuild| dist -->|go embed| binemb
     end
@@ -438,11 +438,22 @@ flowchart TB
     binemb ~~~ appc
 ```
 
+The front end ships as two bundles, each built from one entry file. `bundle_viewer.jsx` holds
+every public page, including the display surfaces. `bundle_operator.jsx` holds the console under
+`/admin` and also carries the viewer code, so a page loads exactly one app script. The server
+names the bundle, `vendor.js` and `app.css` in the page it serves, and serves them under
+`/dist/<content hash>/`, so a browser caches each build for good and fetches the new files after
+a release. Going from a public page to `/admin`, or back, is a full page load. The router
+(`crossesBundle` in `router.jsx`) starts it in place of an in-page route change. The app's own
+mode changes, such as signing in or Viewer mode, start it from an effect in `app.jsx` that asks
+`modeCrossesBundle` (`bundle_crossing.jsx`, which also carries the sign-in across the load).
+
 `app.jsx` is the root shell. It reads the route and switches between the public viewer, the
-operator console and the display surface. Every surface talks to the server through
-`api_client.jsx` (the `API` object, which it assembles from the member pieces
-`api_client_tournament.jsx`, `api_client_competitions.jsx`, `api_client_matches.jsx`,
-`api_client_teams.jsx`, `api_client_outbox.jsx` and the two event members in `api_client_events.jsx`).
+operator console and the display surface inside the bundle the page loaded. Every surface
+talks to the server through `api_client.jsx` (the `API` object, which it assembles from the
+member pieces `api_client_tournament.jsx`, `api_client_competitions.jsx`,
+`api_client_matches.jsx`, `api_client_teams.jsx`, `api_client_outbox.jsx` and the two event
+members in `api_client_events.jsx`).
 Its `api_client_*.jsx` modules do three jobs:
 
 - make the requests (`api_client_requests.jsx`);

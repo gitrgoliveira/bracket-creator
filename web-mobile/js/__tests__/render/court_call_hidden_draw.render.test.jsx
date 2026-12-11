@@ -107,7 +107,7 @@ function renderConsole({ comp = HIDDEN, mode } = {}) {
   );
 }
 
-// The Up next card's Call to court first, then one per queue row.
+// The Next card's Call to court first, then one per queue row.
 const callButtons = () => screen.getAllByTitle(CALL_TITLE);
 const callDialog = () => screen.queryByRole('dialog', { name: 'Call to court?' });
 
@@ -179,7 +179,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
 
   it('a queue row asks too', async () => {
     renderConsole();
-    // The Up next card holds m1, so the queue row is m2 (Suzuki v Sato).
+    // The Next card holds m1, so the queue row is m2 (Suzuki v Sato).
     await askFrom(callButtons()[1]);
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
     await pointerTap(within(callDialog()).getByRole('button', { name: CALL_ANYWAY_LABEL }));

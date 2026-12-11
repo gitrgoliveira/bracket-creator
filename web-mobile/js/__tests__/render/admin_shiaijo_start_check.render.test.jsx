@@ -2,7 +2,7 @@
 // bout back (operator ruling 2026-10-12, option A), and asks the operator when
 // it cannot check (Q1, 2026-10-27).
 //
-// m1 runs on Shiaijo A; the Up next card holds m2. Starting m2 asks
+// m1 runs on Shiaijo A; the Next card holds m2. Starting m2 asks
 // API.checkStart first: a refusal leaves m1 running and shows the reason on m2
 // with one toast; an acceptance keeps today's path (send back, then the start
 // queued `after` it); no answer, offline or unsent writes ask the operator,

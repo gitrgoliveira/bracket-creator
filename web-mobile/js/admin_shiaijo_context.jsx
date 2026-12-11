@@ -29,10 +29,12 @@ export function shiaijoStandingsKind(match) {
 //   • pool phase  → live standings + results for the current pool, routed by
 //     shiaijoStandingsKind. Pools also show which pool is next on this
 //     court; leagues have no "next pool" concept.
+//     Both lists put each side's score in a tinted chip beside that side
+//     (scoresBySide), which the public pages sharing these viewers do not.
 //   • bracket phase → a bracket fragment with the anchored match highlighted.
 // `lead` replaces the heading's leading word when the anchored match is not the
-// live bout: "Up next" for a bout not yet fought, "Just played" for a finished
-// one the panel fell back to, "Correcting" for one the operator opened to fix.
+// live bout: "Next" for the court's next bout, "Coming up" for a later one not yet
+// fought, "Just played" for a finished one the panel fell back to, "Correcting" for one the operator opened to fix.
 // Without it the highlight reads as the bout now being fought (mp-jnvl). With
 // no lead the word names the panel's CONTENT - standings for a pool, the
 // bracket fragment for a knockout; "Context" said nothing and was dropped
@@ -88,6 +90,25 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
     const currentPool = detail && Array.isArray(detail.pools)
         ? detail.pools.find((p) => p.poolName === match.poolName)
         : null;
+
+    // Overlay running matches from the live court feed: poolSig ignores a
+    // running match's live score so standings do not refetch on every mark,
+    // which otherwise leaves detail.poolMatches showing the score as of load.
+    // Finished matches change poolSig and are refetched instead.
+    const poolMatchesLive = useMemo(() => {
+        if (!detail || !Array.isArray(detail.poolMatches)) return detail && detail.poolMatches;
+        const live = comp && Array.isArray(comp.poolMatches) ? comp.poolMatches : null;
+        if (!live) return detail.poolMatches;
+        const runningById = new Map();
+        for (const m of live) {
+            if (m && m.status === "running") runningById.set(m.id, m);
+        }
+        if (runningById.size === 0) return detail.poolMatches;
+        return detail.poolMatches.map((d) => {
+            const l = runningById.get(d.id);
+            return l ? { ...d, ...l } : d;
+        });
+    }, [detail, comp]);
 
     // Shared loading placeholder for the self-fetching standings viewers
     // (swiss + league branches below).
@@ -149,6 +170,7 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
                                         onMatchClick={null}
                                         highlightPlayers={[]}
                                         showDataIssues
+                                        scoresBySide
                                     />
                                 </div>
                             ) : standingsLoader
@@ -164,12 +186,13 @@ export function ShiaijoContext({ match, competitions, court, nextPoolName, tweak
                                         <PoolsViewer
                                             pools={[currentPool]}
                                             standings={detail.standings}
-                                            poolMatches={detail.poolMatches}
+                                            poolMatches={poolMatchesLive}
                                             competition={comp || detail}
                                             tweaks={tweaks || { showDojo: true }}
                                             onMatchClick={null}
                                             highlightPlayers={[]}
                                             showDataIssues
+                                            scoresBySide
                                         />
                                     </div>
                                 ) : (

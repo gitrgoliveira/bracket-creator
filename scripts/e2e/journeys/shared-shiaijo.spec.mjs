@@ -18,16 +18,23 @@
 // after a withdrawal or no-show) stays in the scored match's competition, on
 // the console and on the Scores page; picking another bout sends the running
 // one back to the queue with its score (bc-sbq); Correct is refused while a
-// bout is live (bc-crpn). Everything else is an audit row with a screenshot,
-// judged by a person: the picker's default, the nudge lines, the done state,
-// the alert, the court_busy copy, the public queue order, the slot times.
+// bout is live (bc-crpn). The console's queue is court-wide (FR15): Next is the
+// court's next match in court order, whichever competition holds it, with a
+// "From <competition>" line when it is not the one shown; while it is another
+// competition's, Finish is a plain Finish and nothing starts after a decision,
+// and the operator starts the shown competition's next bout from its Upcoming
+// row. Everything else is an audit row with a screenshot, judged by a person:
+// the picker's default, the "Also waiting here" line, the done state, the
+// alert, the court_busy copy, the public queue order, the slot times.
 //
 // What changed since bc-shcr's plan (2026-09-27) and is walked as main has it:
 // the console HOLDS the competition it shows (PR #453), so P7 is asserted as
-// "held"; the receiving court names the other competition's waiting matches in
-// a quiet line (#453); Correct is refused while a bout is live and Start while
+// "held"; the receiving court lists the other competition's waiting matches in
+// its own queue (FR15, which replaced #453's quiet line); Correct is refused while a bout is live and Start while
 // a correction is open (#462, bc-crpn), so S4 opens its correction by sending
 // the live bout back first; the withdrawal prompt picks no side (bc-dsid).
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '../fixtures/test.mjs';
 import { journeyShots } from '../fixtures/shots.mjs';
 import { auditLog } from '../fixtures/audit.mjs';
@@ -53,8 +60,8 @@ import {
 import * as T from '../fixtures/team.mjs';
 import {
   seedCompetitions, readScoresTab, readScoresRows, bracketSlots, operatorDevice, publicDevice,
-  competitionPicker, officiatingName, pickCompetition, nudges, nudgeLines, courtState, runningOnCourt,
-  playTeamMatch, liveBout, correctAcross, chooseCourt,
+  competitionPicker, officiatingName, pickCompetition, courtState, runningOnCourt,
+  playTeamMatch, liveBout, correctAcross, chooseCourt, startWaitingOf,
 } from '../fixtures/shared-court.mjs';
 
 test.describe.configure({ mode: 'serial' });
@@ -129,20 +136,49 @@ async function liveOnConsole() {
   return l ? { comp: compOfMeta(l.meta), ...l } : null;
 }
 
+// The app's own pace rule as one ES module: court_pace.jsx (with the server
+// clock leaf it reads, whose offset the page sets) bundled from the source by
+// the esbuild the build uses (`make e2e` passes the Makefile's pinned ESBUILD;
+// run on its own, the journey falls back to `npx --yes esbuild`). The page's bundles keep their modules
+// inside them, so the rule cannot be imported from the page's build directory;
+// built here, it is the same source the bundles hold. Built once per run.
+let paceModuleSource = null;
+function paceModule() {
+  if (paceModuleSource) return paceModuleSource;
+  const [cmd, ...pre] = (process.env.ESBUILD || 'npx --yes esbuild').split(/\s+/).filter(Boolean);
+  const js = fileURLToPath(new URL('../../../web-mobile/js/', import.meta.url));
+  paceModuleSource = execFileSync(cmd, [...pre,
+    '--bundle', '--format=esm', '--log-level=warning',
+    '--loader=jsx', '--loader:.jsx=jsx', '--sourcefile=pace_entry.jsx',
+    '--jsx-factory=React.createElement', '--jsx-fragment=React.Fragment',
+  ], {
+    // The entry comes on stdin, whose imports esbuild resolves from the cwd.
+    input: "export * from './court_pace.jsx';\nexport { setServerClockOffsetMs } from './server_clock.jsx';\n",
+    encoding: 'utf8',
+    cwd: js,
+  });
+  return paceModuleSource;
+}
+
 // What the court's pace makes of `court`'s waiting matches right now, worked
-// out in `page` by the app's own rule: court_pace.jsx, imported from the
-// build's directory the page loaded (the same URL app.jsx imports it by, so the
-// same module and the same server clock), over the competitions as the server
-// holds them (fetchCompetitions, the viewer's input to courtPaceLookup) and the
-// page's clock (paceClockNow). Each waiting match gets its display at this
-// minute and the next, since a screen loaded after this read computes its own
-// at one of the two (its pace tick is 60 s). `match` is the one with
-// competition `compId` planned at `planned`.
+// out in `page` by the app's own rule (paceModule), in the server's clock frame
+// as the page learns it (GET /api/time, half the round trip added, as
+// api_client_clock.jsx does), over the competitions as the server holds them
+// (fetchCompetitions, the viewer's input to courtPaceLookup) and the page's
+// clock (paceClockNow). Each waiting match gets its display at this minute and
+// the next, since a screen loaded after this read computes its own at one of
+// the two (its pace tick is 60 s). `match` is the one with competition
+// `compId` planned at `planned`.
 async function paceExpected(page, { court, compId, planned }) {
   await expect.poll(() => page.evaluate(() => typeof window.API?.fetchCompetitions === 'function')).toBe(true);
-  return page.evaluate(async ({ court, compId, planned }) => {
-    const src = [...document.querySelectorAll('script[type="module"][src*="/dist/"]')][0].src;
-    const pace = await import(new URL('court_pace.jsx', src).href);
+  return page.evaluate(async ({ court, compId, planned, code }) => {
+    const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+    const pace = await import(url);
+    URL.revokeObjectURL(url);
+    const t0 = Date.now();
+    const time = await (await fetch('/api/time')).json();
+    const t1 = Date.now();
+    pace.setServerClockOffsetMs((time.nowMs + Math.round((t1 - t0) / 2)) - t1);
     const comps = await window.API.fetchCompetitions();
     const clock = pace.paceClockNow();
     const waiting = pace.courtPaceEntriesOf(comps)
@@ -157,15 +193,16 @@ async function paceExpected(page, { court, compId, planned }) {
       match: one ? { matchId: one.matchId, displays: displays(one) } : null,
       waiting: waiting.map((e) => ({ competitionId: e.competitionId, matchId: e.matchId, scheduledAt: e.scheduledAt, displays: displays(e) })),
     };
-  }, { court, compId, planned });
+  }, { court, compId, planned, code: paceModule() });
 }
 
-// Finish the running SI bout (starting Up next when the court is idle) for the
+// Finish the running SI bout (starting SI's first waiting bout from its place
+// in the queue when the court is idle: the court's Next may be ST's) for the
 // deterministic winner, adding a men only when the winner is not already ahead
 // (a reopened bout keeps the marks it had). Finish (+ Start Next) through the
 // two-tap guard. Returns the pairing.
 async function finishSiBout(page) {
-  const pair = await ensureRunning(page);
+  const pair = await startWaitingOf(page, SI);
   if (!pair) throw new Error('finishSiBout: nothing running or startable');
   const w = winnerOf(pair);
   const o = w === 'shiro' ? 'aka' : 'shiro';
@@ -192,9 +229,11 @@ async function nextLive(prev) {
 // Move a court on by one match: a barred match in its queue (a competitor
 // this journey withdrew or recorded as a no-show earlier, who still qualified)
 // is closed from its own notice with the fusensho it offers, the way the
-// operator does; otherwise the running or Up next bout is played. Returns what
+// operator does; otherwise the running or Next bout is played. With `comp`, a
+// court where another competition's match may be the Next starts `comp`'s
+// first waiting bout from its place in the queue instead (FR15). Returns what
 // was done.
-async function advanceCourt(page) {
+async function advanceCourt(page, comp = null) {
   const fusensho = page.locator('.shiaijo__queue').getByTestId('barred-match-record-fusensho').first();
   if (!(await inlineRunning(page)) && await fusensho.isVisible().catch(() => false)) {
     const label = (await fusensho.innerText()).trim();
@@ -202,6 +241,7 @@ async function advanceCourt(page) {
     await expect(fusensho).toBeHidden({ timeout: 10_000 });
     return { resolved: label };
   }
+  if (comp) await startWaitingOf(page, comp);
   return { played: await playRunningBout(page) };
 }
 
@@ -320,7 +360,7 @@ test.describe('shared-shiaijo', () => {
     const s1 = await courtState(C);
     r({ step: 'S1 picker', action: 'open /admin/shiaijo/A', variant: 'correct path', officiating: s1.officiating, options: s1.pickerOptions,
       why: 'no bout running: the default is the first competition with a scheduled match on the court (effectiveCompId)',
-      upNext: s1.upNext, nudges: s1.nudges, shot: await shot(C, 's1-court-A-picker') });
+      upNext: s1.upNext, nextFrom: s1.nextFrom, alsoWaiting: s1.alsoWaiting, shot: await shot(C, 's1-court-A-picker') });
     expect([...s1.pickerOptions].sort()).toEqual([SI, ST]);
     // V1: the thumb meant the picker and landed beside it.
     let nb = { hit: null, note: [] };
@@ -493,19 +533,40 @@ test.describe('shared-shiaijo', () => {
     expect(await slotMarks(C, winnerOf(bouts.b2))).toEqual(marksB2);
 
     // S2b: Kiken - Voluntary on the running SI bout. Shiro withdraws: their
-    // other pool bout on A becomes barred, and the advance must skip it and
-    // start the next SI bout on A, never ST's match although ST's is earlier on
-    // the clock.
+    // other pool bout on A becomes barred and the court's Next skips it. The
+    // advance must never start ST's match: when ST's semi-final is earlier on
+    // the clock than the next SI bout it is the court's Next (FR15), so nothing
+    // starts, the Next card names ST in its From line, and the operator starts
+    // the next SI bout from its Upcoming row. Were an SI bout the court's Next,
+    // the advance would start it; the step takes whichever the clock gives.
     const withdrawn = bouts.b2.shiro;
     const kiken = await recordDecision(C, 'kiken-voluntary', { side: 'shiro' });
     await expect(completedRowFor(C, bouts.b2)).toBeVisible();
+    let afterKiken;
+    await expect.poll(async () => {
+      afterKiken = await courtState(C);
+      const l = await liveOnConsole();
+      return (!!l && !same(l, bouts.b2)) || (!l && !!afterKiken.nextFrom);
+    }, { timeout: EXPECT_TIMEOUT_MS }).toBe(true);
+    const nextFromAfterKiken = afterKiken.nextFrom;
+    if (!(await liveOnConsole())) {
+      // Nothing starts across the whole window, not only at its end.
+      const quietKikenUntil = Date.now() + 2000;
+      while (Date.now() < quietKikenUntil) {
+        expect(await liveOnConsole(), `a start landed after the kiken while ${ST} is the court's Next`).toBeNull();
+        await C.waitForTimeout(250);
+      }
+      expect(nextFromAfterKiken).toBe(`From ${ST}. Start match switches this console to that competition first.`);
+      expect((await courtState(C)).officiating).toBe(SI);
+      expect(await startWaitingOf(C, SI), 'an SI bout waits on A').not.toBeNull();
+    }
     live = await nextLive(bouts.b2);
     bouts.b3 = pairOf(live);
     const barredRow = C.locator('.shiaijo__queue .shiaijo-qrow').filter({ hasText: withdrawn }).filter({ has: C.getByTestId('barred-match-notice') }).first();
     const barredText = await barredRow.getByTestId('barred-match-notice').innerText().then((t) => t.replace(/\s+/g, ' ').trim(), () => null);
     const nextSiTime = (siA.find((m) => same(pairOf(m), bouts.b3)) || {}).time;
     r({ step: 'S2b advance', action: 'Kiken - Voluntary (Shiro), side picked by the operator', variant: 'V4 hasty (inline prompt, bc-dsid)',
-      ...kiken, withdrawn, next: live, nextSiAt: nextSiTime, stEarliestAt: draw.st[0] && draw.st[0].time, barredRow: barredText,
+      ...kiken, withdrawn, next: live, nextFrom: nextFromAfterKiken, nextSiAt: nextSiTime, stEarliestAt: draw.st[0] && draw.st[0].time, barredRow: barredText,
       shot: await shot(C, 's2b-advance-after-kiken') });
     expect(kiken.preselected).toBeNull();
     expect(live).toMatchObject({ comp: SI, court: 'A' });
@@ -597,14 +658,14 @@ test.describe('shared-shiaijo', () => {
     await C.locator(EDITOR).getByRole('button', { name: /^Close$/ }).tap();
 
     // S3: back on the console, SI's bout running with a point. The operator
-    // switches the picker to ST and starts ST's Up next.
+    // switches the picker to ST and starts ST's semi-final, the court's Next.
     await openShiaijo(C, 'A');
     await expect.poll(async () => (await liveOnConsole()) && same(await liveOnConsole(), bouts.b5), { timeout: EXPECT_TIMEOUT_MS }).toBe(true);
     const marksB5 = await slotMarks(C, winnerOf(bouts.b5));
     await pickCompetition(C, ST);
     const s3 = await courtState(C);
     r({ step: 'S3 switch', action: `picker -> ${ST} while an SI bout runs with a point`, variant: 'correct path', editor: s3.editor,
-      upNext: s3.upNext, nudges: s3.nudges, shot: await shot(C, 's3-picked-st-si-running') });
+      upNext: s3.upNext, nextFrom: s3.nextFrom, alsoWaiting: s3.alsoWaiting, shot: await shot(C, 's3-picked-st-si-running') });
     expect(same({ shiro: s3.editor.names[0], aka: s3.editor.names[1] }, bouts.b5)).toBe(true);
     // P1: a reload drops the pick.
     await interrupt(C, 'reload');
@@ -627,7 +688,7 @@ test.describe('shared-shiaijo', () => {
     // opens nothing, which the read below takes as it finds it.
     if (/lineup/i.test((nbStart.hit && nbStart.hit.label) || '')) await expect(lineupPanel).toBeVisible();
     const panelOpen = await lineupPanel.isVisible().catch(() => false);
-    r({ step: 'S3 switch', action: "Start match (ST's Up next)", variant: 'V1 tapNeighbour right', hit: nbStart.hit && nbStart.hit.label,
+    r({ step: 'S3 switch', action: "Start match (the Next card, ST's)", variant: 'V1 tapNeighbour right', hit: nbStart.hit && nbStart.hit.label,
       note: nbStart.note, lineupPanelOpened: panelOpen, stillRunning: await liveOnConsole(), shot: await shot(C, 's3-start-neighbour-tapped') });
     if (panelOpen) await T.closePanel(C);
     // V2: Start match double-tapped. Count the match writes it sends.
@@ -666,13 +727,14 @@ test.describe('shared-shiaijo', () => {
     }
     const onAafterSwitch = await runningOnCourt(H, 'A');
     const s3b = await courtState(C);
-    r({ step: 'S3 switch', action: "Start match (ST's Up next) while the SI bout runs", variant: 'V2 doubleTap', ...dblStart, writes,
-      runningOnA: onAafterSwitch, alsoRunning: s3b.alsoRunning, nudges: s3b.nudges, shot: await shot(C, 's3-st-started') });
+    r({ step: 'S3 switch', action: "Start match (the Next card, ST's) while the SI bout runs", variant: 'V2 doubleTap', ...dblStart, writes,
+      runningOnA: onAafterSwitch, alsoRunning: s3b.alsoRunning, alsoWaiting: s3b.alsoWaiting, shot: await shot(C, 's3-st-started') });
     expect(onAafterSwitch).toHaveLength(1);
     expect(onAafterSwitch[0]).toMatchObject({ comp: ST, shiro: stPair.shiro, aka: stPair.aka });
     expect(s3b.alsoRunning).toBeNull();
 
-    // ST's semi-final played; Finish + Start Next stays in ST.
+    // ST's semi-final played; Finish + Start Next stays in ST (its other
+    // semi-final is the court's Next).
     const sf1 = await playTeamMatch(C);
     live = await nextLive(sf1);
     r({ step: 'S3 switch', action: `Finish + Start Next on ${ST}'s semi-final`, variant: 'correct path', played: sf1, next: live,
@@ -681,8 +743,9 @@ test.describe('shared-shiaijo', () => {
     bouts.sf2 = pairOf(live);
     await T.boutIppon(inlineEditor(C), 1, 'shiro', 'M');
 
-    // Back to SI: its sent-back bout is Up next with its point. Starting it
-    // sends ST's semi-final back; one bout runs, and the point is still there.
+    // Back to SI: its sent-back bout is the court's Next (the barred bout is
+    // skipped), with its point. Starting it sends ST's semi-final back; one bout
+    // runs, and the point is still there.
     await pickCompetition(C, SI);
     expect(same(await sides(upNextCard(C)), bouts.b5)).toBe(true);
     await upNextCard(C).getByRole('button', { name: 'Start match' }).tap();
@@ -702,8 +765,9 @@ test.describe('shared-shiaijo', () => {
     expect(onAback[0]).toMatchObject({ comp: SI, shiro: bouts.b5.shiro, aka: bouts.b5.aka });
     expect(marksBack).toEqual(marksB5);
 
-    // S2b tail: a no-show on SI's last startable bout on A. Nothing is left to
-    // start in SI here, so nothing starts: ST's waiting semi-final stays queued.
+    // S2b tail: a no-show on SI's last startable bout on A. ST's semi-final,
+    // sent back, is the court's Next, and the advance never crosses
+    // competitions, so nothing starts: it stays queued.
     const fus2 = await recordDecision(C, 'fusenpai', { side: 'aka' });
     await expect(completedRowFor(C, bouts.b5)).toBeVisible();
     // Nothing starts across the whole window, not only at its end: a start
@@ -724,13 +788,13 @@ test.describe('shared-shiaijo', () => {
   });
 
   // S4b Correct on SI while ST runs (P4); S6d/P2 the reopen court_busy panel;
-  // S5 the done state (P3) and the nudge (P7), with B's pools played meanwhile.
+  // S5 the done state (P3) and the Next card from ST (P7), with B's pools played meanwhile.
   test('S4b S6d S5: correcting across competitions, then SI done on A', async () => {
     test.setTimeout(600_000);
     const r = (x) => row('S4b-S5', x);
     if (!/\/admin\/shiaijo\/A$/.test(C.url())) await openShiaijo(C, 'A');
 
-    // ST's semi-final starts again from its Up next, with the point it had.
+    // ST's semi-final starts again from the Next card, with the point it had.
     await pickCompetition(C, ST);
     expect(same(await sides(upNextCard(C)), bouts.sf2)).toBe(true);
     await T.startUpNextTeam(C);
@@ -808,8 +872,11 @@ test.describe('shared-shiaijo', () => {
     await C.waitForTimeout(2500);
     const ii = await courtState(C);
     r({ step: 'S5 SI done on A', action: 'the console with SI pools done on A, B pools still to play', variant: 'P3 / P7 record', court: ii,
-      nudges: await nudgeLines(C), shot: await shot(C, 's5-ii-si-complete-on-A') });
+      shot: await shot(C, 's5-ii-si-complete-on-A') });
     expect(ii.officiating).toBe(SI);
+    // ST's semi-final is the court's Next, named as another competition's.
+    expect(same({ shiro: ii.upNext.names[0], aka: ii.upNext.names[1] }, bouts.sf2)).toBe(true);
+    expect(ii.nextFrom).toBe(`From ${ST}. Start match switches this console to that competition first.`);
     // P1 / P7: a reload with no pick now.
     await interrupt(C, 'reload');
     await expect(C.getByRole('heading', { level: 1, name: 'Shiaijo A' })).toBeVisible();
@@ -825,7 +892,11 @@ test.describe('shared-shiaijo', () => {
       if (id && !/Pool/.test(id)) break;
       bPlayed.push(await playRunningBout(Bc));
     }
-    await expect.poll(async () => ((await courtState(C)).upNext || {}).head || '', { timeout: 20_000 }).toMatch(/Shared Individual, Match \d+$/);
+    // SI's quarter-finals join A's queue behind ST's semi-final, the court's Next.
+    await expect.poll(async () => {
+      const s = await courtState(C);
+      return [s.upNext, ...s.upcoming].filter(Boolean).some((x) => /Shared Individual, Match \d+$/.test(x.head || ''));
+    }, { timeout: 20_000 }).toBe(true);
     const koOnA = await courtState(C);
     r({ step: 'S5 SI knockout on A', action: 'court B finishes its pools; court A, untouched', variant: 'correct path (P7: held, no reload)',
       bPlayed: bPlayed.length, court: koOnA, shot: await shot(C, 's5-quarter-finals-arrive-on-A') });
@@ -836,14 +907,14 @@ test.describe('shared-shiaijo', () => {
     // Finish that gets there re-tapped while it saves (V2).
     const quarters = [];
     for (let i = 0; i < 2; i += 1) quarters.push({ court: 'B', ...(await advanceCourt(Bc)) });
-    for (let i = 0; i < 2; i += 1) quarters.push({ court: 'A', ...(await advanceCourt(C)) });
+    for (let i = 0; i < 2; i += 1) quarters.push({ court: 'A', ...(await advanceCourt(C, SI)) });
     r({ step: 'S5 SI knockout on A', action: 'quarter-finals on both courts', variant: 'correct path', quarters });
     const m6 = await ensureRunning(Bc);
     expect(m6).not.toBeNull();
     await ipponButton(Bc, winnerOf(m6), 'M').tap();
     await settleOn(Bc);
     bouts.m6 = m6;
-    const m5 = await ensureRunning(C);
+    const m5 = await startWaitingOf(C, SI);
     expect(m5).not.toBeNull();
     await ipponButton(C, winnerOf(m5), 'M').tap();
     await settleOn(C);
@@ -853,22 +924,26 @@ test.describe('shared-shiaijo', () => {
     r({ step: 'S5 SI knockout on A', action: 'Finish on SI semi-final M5', variant: 'V2 retapWhileSaving', pair: m5, ...retap });
 
     // S5 (i): SI has nothing running or scheduled on A, its final waits on
-    // M6 (running on B): a Later row. 3 s later the console still shows SI.
+    // M6 (running on B): a Later row, beside ST's final (waiting on its second
+    // semi-final), since Later is court-wide too. 3 s later the console still
+    // shows SI, with ST's semi-final as the court's Next.
     // Deliberate: the console must NOT switch by itself, so the time is the evidence.
     await C.waitForTimeout(3000);
     const i5 = await courtState(C);
-    const lines = await nudgeLines(C);
-    r({ step: 'S5 SI final waits', action: 'the console with SI waiting on a feeder from B', variant: 'P3 / P7 record', court: i5, nudges: lines,
+    r({ step: 'S5 SI final waits', action: 'the console with SI waiting on a feeder from B', variant: 'P3 / P7 record', court: i5,
       shot: await shot(C, 's5-i-final-waits-on-B') });
     expect(i5.officiating).toBe(SI);
-    expect(i5.later.length).toBe(1);
-    // The switch happens on the tap, not before.
-    const amber = nudges(C).filter({ hasText: ST }).first();
-    await expect(amber).toBeVisible();
-    await amber.tap();
-    await expect.poll(() => officiatingName(C)).toBe(ST);
-    r({ step: 'S5 SI final waits', action: `tap the nudge line (${ST})`, variant: 'correct path', officiating: await officiatingName(C),
-      upNext: (await courtState(C)).upNext, shot: await shot(C, 's5-switched-by-tap') });
+    expect(i5.later.filter((x) => /Shared Individual, Match \d+$/.test(x.head || ''))).toHaveLength(1);
+    expect(same({ shiro: i5.upNext.names[0], aka: i5.upNext.names[1] }, bouts.sf2)).toBe(true);
+    expect(i5.nextFrom).toBe(`From ${ST}. Start match switches this console to that competition first.`);
+    // The switch happens when the operator picks, not before. (A Start on the
+    // Next card would switch and start the semi-final at once; bc-pace reads it
+    // waiting.)
+    await pickCompetition(C, ST);
+    const switched = await courtState(C);
+    r({ step: 'S5 SI final waits', action: `competition picker -> ${ST}`, variant: 'correct path', officiating: switched.officiating,
+      upNext: switched.upNext, nextFrom: switched.nextFrom, shot: await shot(C, 's5-switched-by-pick') });
+    expect(switched.nextFrom).toBeNull();
   });
 
   // bc-rnrm: the Run now button on court console rows was removed (operator
@@ -892,7 +967,7 @@ test.describe('shared-shiaijo', () => {
   // quarter-finals and semi-final, on a day that began an hour before the run,
   // so the court is well behind its plan), its next match, ST's second
   // semi-final, shows the projected time ALONE, as "~HH:MM" (spoken "about
-  // HH:MM", the plan not beside it), on the court console's Up next card and the
+  // HH:MM", the plan not beside it), on the court console's Next card and the
   // public schedule row, while the Scores tab still shows the plan. What it must
   // show is computed from the court's state at the time, by the app's own rule
   // (paceExpected, court_pace.jsx), before each screen is loaded: the "~" time
@@ -938,7 +1013,7 @@ test.describe('shared-shiaijo', () => {
     await openShiaijo(C, 'A');
     if ((await officiatingName(C)) !== ST) await pickCompetition(C, ST);
     expect(same(await sides(upNextCard(C)), bouts.sf2)).toBe(true);
-    const onConsole = await showsPace(upNextCard(C), 'the console Up next card', atConsole);
+    const onConsole = await showsPace(upNextCard(C), 'the console Next card', atConsole);
     const atSchedule = await expectSf(P);
     await P.goto('/schedule');
     const sfRow = scheduleColumn(P, 'A').locator('.tw-match').filter({ hasText: bouts.sf2.shiro }).filter({ hasText: bouts.sf2.aka }).first();
@@ -1080,10 +1155,12 @@ test.describe('shared-shiaijo', () => {
         bout2ShiroOnBoardBefore: pointTried.after, bout2ShiroStored: stored, shot: await shot(H, 's6a-scored-point-read-back') });
       await hed.getByRole('button', { name: /^Close$/ }).tap().catch(() => {});
     }
-    // Leave ST running on A and M6 queued on A for subsequent steps.
+    // Leave ST running on A and M6 queued on A for subsequent steps. M6 went
+    // first in A's queue (a running match moved goes first there, bc-mvrq), so
+    // the court's Next may be SI's: ST's semi-final starts from its own row.
     await openShiaijo(C, 'A');
     await pickCompetition(C, ST);
-    await T.startUpNextTeam(C);
+    expect(await startWaitingOf(C, ST), `${ST}'s semi-final waits on A`).not.toBeNull();
     await expect.poll(async () => ((await liveOnConsole()) || {}).comp, { timeout: EXPECT_TIMEOUT_MS }).toBe(ST);
   });
 
@@ -1103,7 +1180,7 @@ test.describe('shared-shiaijo', () => {
     if (!/\/admin\/shiaijo\/A$/.test(C.url())) await openShiaijo(C, 'A');
     // ST's semi-final runs on A.
     await pickCompetition(C, ST);
-    if (((await liveOnConsole()) || {}).comp !== ST) await T.startUpNextTeam(C);
+    if (((await liveOnConsole()) || {}).comp !== ST) await startWaitingOf(C, ST);
     await expect.poll(async () => ((await liveOnConsole()) || {}).comp, { timeout: EXPECT_TIMEOUT_MS }).toBe(ST);
     const stLive = await liveOnConsole();
     // M6, waiting on A, moves to B (a waiting move asks nothing) and starts there.

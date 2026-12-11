@@ -60,7 +60,7 @@ func TestPoolCourtByNameRequiresEveryMatchToAgree(t *testing.T) {
 		},
 		{
 			// A hyphenated pool name and the -TB- suffix both go through
-			// poolNameFromMatchID, not a first-hyphen split, so neither folds
+			// PoolNameFromMatchID, not a first-hyphen split, so neither folds
 			// two pools into one key and reports the pair as split.
 			name:    "a tiebreaker bout counts toward its own pool",
 			matches: []state.MatchResult{m("Pool A-0", "C"), m("Pool A-TB-0", "C")},

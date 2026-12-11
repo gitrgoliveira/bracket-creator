@@ -550,4 +550,168 @@ describe('AdminCalendarPage render tests', () => {
     });
     expect(screen.queryByText('Loading the calendar…')).not.toBeInTheDocument();
   });
+  // bc-slim FR16: the calendar this tablet last read is shown, to look at
+  // only, when a read of it fails.
+  describe('with the tablet\'s stored calendar', () => {
+    const STORED = {
+      days: [{ day: 1, date: '16-05-2026' }],
+      courts: ['A'],
+      competitions: [{ id: 'c1', name: 'Open Individual', status: 'setup', placement: { placed: true, day: 1, courts: ['A'], windows: { A: { start: 540, end: 600 } } } }],
+    };
+    let snapshot;
+    let audience;
+
+    beforeAll(async () => {
+      ({ operatorSnapshot: snapshot } = await import('../../operator_snapshot.jsx'));
+      ({ currentReadAudienceKey: audience } = await import('../../api_client_requests.jsx'));
+    });
+
+    beforeEach(async () => {
+      await snapshot.keepList({ name: 'Cup', competitions: [] }, { seq: 1, run: 'R1', audience: audience() });
+    });
+
+    afterEach(async () => {
+      await snapshot.clear();
+    });
+
+    const renderPage = () => render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
+
+    it('stores each calendar it reads', async () => {
+      window.API.fetchCalendar.mockResolvedValue(STORED);
+      renderPage();
+      await waitFor(() => expect(screen.getByText('Open Individual')).toBeInTheDocument());
+      expect((await snapshot.openCalendar(audience())).data).toEqual(STORED);
+    });
+
+    it('shows it when the read fails, with its time and no way to move a competition, and Try again reads it afresh', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      window.API.fetchCalendar = vi.fn()
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockResolvedValueOnce({ ...STORED, competitions: [{ ...STORED.competitions[0], name: 'Open Individual, read again' }] });
+      renderPage();
+
+      await waitFor(() => expect(screen.getByText('Open Individual')).toBeInTheDocument());
+      expect(screen.queryByText('Could not load the calendar.')).toBeNull();
+      expect(screen.getByTestId('cal-stored-line')).toHaveTextContent(/This is the calendar this tablet saved at \d{2}:\d{2}\. It cannot be changed until the connection is back\./);
+      expect(screen.queryByRole('button', { name: 'Move Open Individual' })).toBeNull();
+      expect(snapshot.showsStoredCopy()).toBe(true);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(screen.getByText('Open Individual, read again')).toBeInTheDocument());
+      expect(screen.queryByTestId('cal-stored-line')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Move Open Individual, read again' })).toBeInTheDocument();
+      expect(snapshot.showsStoredCopy()).toBe(false);
+    });
+
+    it('reads the calendar again when the connection comes back', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      let onStatus = null;
+      window.API.subscribeToEvents = vi.fn((_cb, status) => { onStatus = status; return () => {}; });
+      window.API.fetchCalendar = vi.fn()
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockResolvedValue(STORED);
+      vi.useFakeTimers();
+      renderPage();
+      await act(async () => { await vi.advanceTimersByTimeAsync(50); });
+      expect(screen.getByTestId('cal-stored-line')).toBeInTheDocument();
+
+      act(() => { onStatus('open'); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(window.API.fetchCalendar).toHaveBeenCalledTimes(2);
+      expect(screen.queryByTestId('cal-stored-line')).toBeNull();
+    });
+
+    it('does not count as shown from the store once the page is left', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      window.API.fetchCalendar.mockRejectedValue(new Error('Failed to fetch'));
+      const { unmount } = renderPage();
+      await waitFor(() => expect(screen.getByTestId('cal-stored-line')).toBeInTheDocument());
+      unmount();
+      expect(snapshot.showsStoredCopy()).toBe(false);
+    });
+
+    it('opens no move from a press-and-drag on a block nor from the M key, which opens one once the calendar is read again', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      window.API.fetchCalendar = vi.fn()
+        .mockRejectedValueOnce(new Error('Failed to fetch'))
+        .mockResolvedValueOnce(STORED);
+      window.API.fetchCompetitions = vi.fn().mockResolvedValue([{ id: 'c1', name: 'Open Individual', status: 'setup', configVersion: 'v1', date: '16-05-2026', startTime: '09:00', courts: ['A'] }]);
+      window.API.previewMove = vi.fn().mockResolvedValue({ placement: {}, overlaps: [] });
+      window.API.updateCompetition = vi.fn().mockResolvedValue({ id: 'c1', configVersion: 'v2' });
+      const real = Element.prototype.getBoundingClientRect;
+      Element.prototype.getBoundingClientRect = function rect() {
+        const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
+        if (this.getAttribute && this.getAttribute('data-cal-day')) return box(100, 100, 380, 900);
+        if (this.classList && this.classList.contains('cal-block')) return box(100, 160, 100, 60);
+        return real.call(this);
+      };
+      try {
+        renderPage();
+        await waitFor(() => expect(screen.getByTestId('cal-stored-line')).toBeInTheDocument());
+        const drag = () => {
+          const block = screen.getByRole('button', { name: /^Open Individual, / });
+          fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 165 });
+          fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 285 });
+          fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 285 });
+        };
+        drag();
+        fireEvent.keyDown(screen.getByRole('button', { name: /^Open Individual, / }), { key: 'm' });
+        await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+        expect(screen.queryByTestId('cal-move-dialog')).toBeNull();
+        expect(window.API.updateCompetition).not.toHaveBeenCalled();
+        expect(window.API.previewMove).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        await waitFor(() => expect(screen.queryByTestId('cal-stored-line')).toBeNull());
+        fireEvent.keyDown(screen.getByRole('button', { name: /^Open Individual, / }), { key: 'm' });
+        await waitFor(() => expect(screen.getByTestId('cal-move-dialog')).toBeInTheDocument());
+      } finally {
+        Element.prototype.getBoundingClientRect = real;
+      }
+    });
+
+    it('says it still cannot reach the server when Try again fails again', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      window.API.fetchCalendar = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
+      renderPage();
+      await waitFor(() => expect(screen.getByTestId('cal-stored-line')).toBeInTheDocument());
+      expect(screen.queryByTestId('cal-stored-error')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(screen.getByTestId('cal-stored-error')).toHaveTextContent('Still cannot reach the server.'));
+      expect(window.API.fetchCalendar).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens no stored calendar for a read the server answered: a refused password, a server fault', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      for (const status of [401, 500]) {
+        const refused = Object.assign(new Error(`Failed to load the calendar (${status})`), { status });
+        window.API.fetchCalendar = vi.fn().mockRejectedValue(refused);
+        const { unmount } = renderPage();
+        await waitFor(() => expect(screen.getByText('Could not load the calendar.')).toBeInTheDocument());
+        expect(screen.queryByTestId('cal-stored-line')).toBeNull();
+        expect(snapshot.showsStoredCopy()).toBe(false);
+        unmount();
+      }
+    });
+
+    it('does not count as shown when the page is left while the stored calendar is being opened', async () => {
+      await snapshot.keepCalendar(STORED, { audience: audience() });
+      let fail;
+      window.API.fetchCalendar = vi.fn(() => new Promise((_resolve, reject) => { fail = reject; }));
+      const { unmount } = renderPage();
+      await waitFor(() => expect(fail).toBeTypeOf('function'));
+      await act(async () => {
+        fail(new Error('Failed to fetch'));
+        unmount();
+        await new Promise((r) => setTimeout(r, 20));
+      });
+      expect(snapshot.showsStoredCopy()).toBe(false);
+    });
+
+    it('with none stored still says it could not load the calendar', async () => {
+      window.API.fetchCalendar.mockRejectedValue(new Error('Failed to fetch'));
+      renderPage();
+      await waitFor(() => expect(screen.getByText('Could not load the calendar.')).toBeInTheDocument());
+    });
+  });
 });

@@ -82,6 +82,8 @@ func CourtQueues(entries []CourtQueueEntry) map[CourtKey][]int {
 		byCourt[key] = append(byCourt[key], i)
 	}
 
+	// Each queue's indexes were appended in ascending order, so the stable sort
+	// leaves entries equal on every key in their input order.
 	for _, idxs := range byCourt {
 		sort.SliceStable(idxs, func(i, j int) bool {
 			ei, ej := entries[idxs[i]], entries[idxs[j]]
@@ -89,25 +91,29 @@ func CourtQueues(entries []CourtQueueEntry) map[CourtKey][]int {
 			if ri != rj {
 				return ri
 			}
-			ti, tj := QueueSortTime(ei.ScheduledAt), QueueSortTime(ej.ScheduledAt)
-			if ti != tj {
-				return ti < tj
-			}
-			ci, cj := QueueStartRank(ei.CompetitionStartTime), QueueStartRank(ej.CompetitionStartTime)
-			if ci != cj {
-				return ci < cj
-			}
-			if ei.CompetitionID != ej.CompetitionID {
-				return ei.CompetitionID < ej.CompetitionID
-			}
-			if ei.DrawIndex != ej.DrawIndex {
-				return ei.DrawIndex < ej.DrawIndex
-			}
-			return idxs[i] < idxs[j]
+			return CourtOrderLess(ei, ej)
 		})
 	}
 
 	return byCourt
+}
+
+// CourtOrderLess is the court queue's order after its running-first key
+// (compareCourtQueue, court_queue.jsx): planned time (untimed last),
+// competition start time, competition id, draw index.
+func CourtOrderLess(a, b CourtQueueEntry) bool {
+	ta, tb := QueueSortTime(a.ScheduledAt), QueueSortTime(b.ScheduledAt)
+	if ta != tb {
+		return ta < tb
+	}
+	ra, rb := QueueStartRank(a.CompetitionStartTime), QueueStartRank(b.CompetitionStartTime)
+	if ra != rb {
+		return ra < rb
+	}
+	if a.CompetitionID != b.CompetitionID {
+		return a.CompetitionID < b.CompetitionID
+	}
+	return a.DrawIndex < b.DrawIndex
 }
 
 // CourtQueuePositions returns, per entry (same index), its queuePosition (0 when none).

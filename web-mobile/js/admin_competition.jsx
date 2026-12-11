@@ -5,8 +5,7 @@
 // which set their window.* component globals) and re-exports the full pure-helper
 // surface so existing `import { … } from './admin_competition.jsx'` test sites
 // keep resolving. This entry is the SOLE loader of the section modules: they
-// have no <script> tag of their own (avoids a duplicate module-eval; see
-// index.html) and are pulled in only by the imports here.
+// are not entries of a bundle and are pulled in only by the imports here.
 
 // Evaluate section modules so their window.* globals are set before the alias
 // block below reads them. Settings/bracket/swiss are pulled in via their

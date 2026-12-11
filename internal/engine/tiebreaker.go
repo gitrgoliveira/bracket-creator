@@ -816,7 +816,7 @@ func orphanedEngiTBRow(m state.MatchResult, standings map[string][]state.PlayerS
 	if !isBlockingEngiTBRow(m) || m.ResultRecorded() || m.HoldsScore() {
 		return false
 	}
-	poolName, ok := poolNameFromMatchID(m.ID)
+	poolName, ok := PoolNameFromMatchID(m.ID)
 	if !ok {
 		return true
 	}
@@ -962,7 +962,7 @@ func (e *Engine) injectTiebreakerMatches(compID string) ([]state.MatchResult, bo
 		// "all regular matches complete" gate; per-pool seeding needs it here.)
 		regularIncomplete := map[string]bool{}
 		for _, m := range allMatches {
-			pn, ok := poolNameFromMatchID(m.ID)
+			pn, ok := PoolNameFromMatchID(m.ID)
 			if !ok {
 				continue
 			}
@@ -1117,7 +1117,7 @@ func (e *Engine) RunTiebreakerRound(compID, poolName string, memberIDs []string)
 		var poolTB []state.MatchResult
 		court, lastTB := "", -1
 		for _, m := range allMatches {
-			if pn, ok := poolNameFromMatchID(m.ID); !ok || pn != poolName {
+			if pn, ok := PoolNameFromMatchID(m.ID); !ok || pn != poolName {
 				continue
 			}
 			if court == "" && lastTB < 0 {

@@ -65,7 +65,7 @@ export function useCourtStart({
     // running bout before it reaches startMatch (and so before startingRef is
     // set). startMatch is handed its own pick, which is exempt from the guard.
     const pickingRef = useRef(null);
-    // bc-sdtp: one bounce guard for every Start match on this console (Up next
+    // bc-sdtp: one bounce guard for every Start match on this console (Next
     // and the queue rows), keyless, because the bounce lands on a DIFFERENT
     // button: the first start can land inside the bounce window, the card then
     // shows the next match, and a per-match key would let the bounce start it
@@ -172,9 +172,9 @@ export function useCourtStart({
     // the same one, admin_schedule_score_editor.jsx). It is
     // dropped when the match leaves scheduled (started here or elsewhere, closed
     // by a decision), or when the court's list is non-empty and no longer holds
-    // it (the match moved). Up next changing by itself drops nothing: a refusal
+    // it (the match moved). Next changing by itself drops nothing: a refusal
     // for a match picked from further down the queue stays on its row, and is
-    // there on the card if the match later reaches Up next. A refusal is about
+    // there on the card if the match later reaches Next. A refusal is about
     // one match at one moment, so a stale one never revives when that match is
     // later sent back to the queue: the next tap asks the server again. A start
     // by the operator clears it too (startMatch), and so does an eligibility
@@ -295,7 +295,7 @@ export function useCourtStart({
             // One start at a time. An advance (Finish + Start Next, or the one
             // after a decision) that asks for another match while a start is out
             // is refused, and the refusal says so where the refused match is
-            // shown (refuseTap: its Up next card or its queue row) and toasts,
+            // shown (refuseTap: its Next card or its queue row) and toasts,
             // rather than doing nothing (bc-aadv). A repeat for the match already
             // being started is silent: it is on its way.
             if (inFlight.key !== key && mountedRef.current) refuseTap(m, "starting");
@@ -633,14 +633,19 @@ export function useCourtStart({
     };
 }
 
-// The Up next card: the first scheduled match of the selected competition
-// that can be fought, with its Start, Enter lineup, Call to court and Move
-// down. `starting` is the page's startingKey reading this match; `notice` is
-// the card's alert line (startNoticeFor).
-export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called, calling, onStart, onEnterLineup, onCall, onMoveDown }) {
+// The Next card (FR15, renamed from "Up next"): the court's next match that
+// can be fought, in the court-wide order of every competition sharing the
+// shiaijo (the page asks courtStages, court_queue.jsx, as the public board
+// does), with its Start, Enter lineup, Call to court and Move down.
+// `starting` is the page's startingKey reading this match; `notice` is the
+// card's alert line (startNoticeFor). `fromComp` names the match's
+// competition when it is not the one the console shows: its Start switches
+// the console to that competition first (the page's onStart), and the card
+// says so.
+export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called, calling, onStart, onEnterLineup, onCall, onMoveDown, fromComp = "" }) {
     return (
-        <div className="shiaijo-upnext">
-            <div className="section-title">Up next</div>
+        <div className="shiaijo-upnext" data-testid="shiaijo-next">
+            <div className="section-title">Next</div>
             <div className={`shiaijo-upnext__card ${called ? "is-called" : ""}`}>
                 <div className="shiaijo-upnext__time">
                     <PaceTime display={paceDisplayOf(paceLookup, upNext.compId, upNext.id)} fallback={upNext.scheduledAt || "-"} />, {upNext.compName}
@@ -659,7 +664,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called
                 <TieBreakerReason m={upNext} className="shiaijo-upnext__hint" />
                 <div className="shiaijo-upnext__actions">
                     {/* Route through pickMatch (not startMatch) so starting the
-                        Up Next bout honours the same rules as the Upcoming
+                        Next bout honours the same rules as the Upcoming
                         "Start match" buttons: refused while a correction is open,
                         and a running bout is sent back to the queue first,
                         keeping its score (bc-sbq). With neither, it simply
@@ -691,6 +696,11 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called
                     )}
                 </div>
                 {notice && <div className="shiaijo-upnext__error" role="alert">{notice}</div>}
+                {fromComp && (
+                    <div className="shiaijo-upnext__hint shiaijo-upnext__hint--other" data-testid="shiaijo-next-other">
+                        From {fromComp}. Start match switches this console to that competition first.
+                    </div>
+                )}
                 <div className="shiaijo-upnext__hint">
                     {called
                         ? "Announced to spectators. Start the match when both are at the line."

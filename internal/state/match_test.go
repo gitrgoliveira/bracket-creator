@@ -152,3 +152,21 @@ func TestRunningMatchOnCourt_EmptyCourtIsNeverBusy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, occ, "empty court string should never be considered busy")
 }
+
+func TestSideResolved(t *testing.T) {
+	cases := []struct {
+		name, side, id string
+		want           bool
+	}{
+		{"an id is a competitor", "", "p1", true},
+		{"a named side a repair has not reached", "Aiko Tanaka", "", true},
+		{"an empty side is a bye", "", "", false},
+		{"a Winner of placeholder", "Winner of r1-m3", "", false},
+		{"a pool finalist placeholder", "Pool A-1st", "", false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want, SideResolved(tc.side, tc.id))
+		})
+	}
+}

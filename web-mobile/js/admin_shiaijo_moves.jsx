@@ -17,6 +17,7 @@ import { scoreRowMatchName } from './pool_ids.jsx';
 import { holdsUnsaved, discardUnsaved, UNSAVED_ENTRIES_DISCARDED } from './unsaved_entries.jsx';
 import { confirmMatchLabel, SCORE_KEPT_SENTENCE } from './court_move.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
+import { timeSwapMoves } from './admin_shiaijo_queue.jsx';
 // A tab that does not run the shiaijo moves nothing (bc-sseq FR9), and a
 // confirm left open when the control went elsewhere sends nothing.
 import { refusedNotHeld } from './admin_shiaijo_control.jsx';
@@ -63,7 +64,8 @@ export function useCourtMoves({
     const editorUnsavedFor = (compId, matchId) => !!selectedMatch && selectedMatch.compId === compId
         && selectedMatch.id === matchId && holdsUnsaved(editorUnsavedRef);
 
-    // moveMatch: reorder by swapping scheduledAt with the adjacent row.
+    // moveMatch: reorder by swapping scheduledAt with the adjacent row, when
+    // that swap changes the queue order (timeSwapMoves, admin_shiaijo_queue.jsx).
     // direction: "up" (earlier) or "down" (later). Only scheduled matches
     // can be reordered; running/completed are stable.
     //
@@ -78,15 +80,29 @@ export function useCourtMoves({
         if (!window.API || typeof window.API.updateMatchTime !== "function") return;
         if (m.status === "running" || m.status === "completed") return;
         if (refusedNotHeld(controlRef)) return;
-        // Reorder WITHIN the filtered (selected-competition) queue: the same list
-        // the rows render and compute first/last against. Swapping against the full
-        // court list would exchange ScheduledAt with a hidden match from another
-        // competition, silently reordering a queue the operator can't even see.
+        // Reorder within the court's queue for the day: the same court-wide list
+        // the rows render and compute first/last against (the caller passes
+        // admin_shiaijo.jsx's queueList), so the neighbour is the match the
+        // operator sees above or below, whichever competition it belongs to.
         const idx = filteredScheduled.findIndex((x) => matchKey(x) === matchKey(m));
         if (idx < 0) return;
         const neighbour = direction === "up" ? filteredScheduled[idx - 1] : filteredScheduled[idx + 1];
         if (!neighbour) return; // already first/last
         const label = (m.sideB && m.sideB.name) || (m.sideA && m.sideA.name) || "Match";
+        const way = direction === "up" ? "earlier" : "later";
+        // The queue is shared by every competition on the shiaijo and keeps an
+        // earlier day's leftovers, so the neighbour may share this match's time
+        // or sit on another day, where swapping times moves nothing. Say so and
+        // send nothing, rather than two writes and a "Moved" that did not.
+        if (!timeSwapMoves(m, neighbour, direction)) {
+            if (showToast) {
+                const why = (m.date || "") !== (neighbour.date || "")
+                    ? `the match ${direction === "up" ? "above" : "below"} it is on another day`
+                    : `it has the same time as the match ${direction === "up" ? "above" : "below"} it`;
+                showToast(`${label} cannot move ${way} here: ${why}. Change its time on the Schedule page.`, "error");
+            }
+            return;
+        }
         const myTime = m.scheduledAt || "";
         const neighbourTime = neighbour.scheduledAt || "";
         // Says a refusal, and answers whether it was said (R2: an unsaid one is
@@ -114,7 +130,7 @@ export function useCourtMoves({
                 onRefusal: (e) => { putBack(m, myTime, neighbourTime); return failed(e); },
                 was: { scheduledAt: neighbourTime },
             });
-            if (showToast) showToast(`Moved ${label} ${direction === "up" ? "earlier" : "later"} in the queue`);
+            if (showToast) showToast(`Moved ${label} ${way} in the queue`);
         } catch (e) {
             failed(e);
         }

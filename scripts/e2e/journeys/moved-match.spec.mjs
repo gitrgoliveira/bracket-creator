@@ -10,13 +10,15 @@
 //
 // Asserted, as shipped in PR #453 (operator decisions 2026-10-03): the move
 // confirm names the match (both competitors); A's queue drops the match; B
-// gains the competition picker without a reload, keeps showing Teams, keeps
-// the moved match out of its own queue and names it in the quiet "also
-// waiting" line; picking Individual shows it as Up next; B holds Teams while
-// Teams still has work, even when a Teams bout finishes on another device;
-// the amber "Switch to Individual" line appears once Teams has nothing left
-// and switches only on the tap; a move made from the competition's Scores tab
-// reaches both consoles the same way.
+// gains the competition picker without a reload and keeps showing Teams. The
+// court's queue is court-wide (FR15), so the moved match joins B's queue, last,
+// with no line naming it apart; picking Individual leaves Next on the court's
+// next match in court order (Teams' other semi-final, with its "From Teams"
+// line). B holds Teams while Teams still has work, even when a Teams bout
+// finishes on another device; once Teams has nothing left B still shows Teams,
+// its Next card holds the moved match with the "From Individual" line, and the
+// console switches only when the operator picks or starts; a move made from the
+// competition's Scores tab reaches both consoles the same way.
 //
 // Step 5 differs from the bead's text, which predates bc-sbq (PR #447): the
 // console's OWN Start match never meets the court gate, because picking another
@@ -38,7 +40,7 @@ import { ROSTER_6, recordDecision, slotMarks } from '../fixtures/individual.mjs'
 import * as T from '../fixtures/team.mjs';
 import {
   seedCompetitions, readScoresTab, readScoresRows, operatorDevice, markPage, pageMark,
-  competitionPicker, officiatingName, pickCompetition, nudges, nudgeLines, courtState,
+  competitionPicker, officiatingName, pickCompetition, courtState,
   upcomingRow, chooseCourt, runningOnCourt, playTeamMatch, liveBout,
 } from '../fixtures/shared-court.mjs';
 
@@ -65,7 +67,7 @@ async function bStillOpen() {
 const queueNames = (s) => [s.upNext, ...s.upcoming].filter(Boolean).map((r) => r.names.join(' vs '));
 const pairText = (p) => `${p.shiro} vs ${p.aka}`;
 const samePair = (a, b) => !!a && !!b && a.shiro === b.shiro && a.aka === b.aka;
-// A pairing's Start, on the Up next card or its Upcoming row, whichever holds it.
+// A pairing's Start, on the Next card or its Upcoming row, whichever holds it.
 const startButton = (page, pair) => upNextCard(page).filter({ hasText: pair.shiro }).filter({ hasText: pair.aka })
   .or(upcomingRow(page, pair)).first().getByRole('button', { name: 'Start match' });
 
@@ -141,30 +143,35 @@ test.describe('moved-match', () => {
     row({ step: '3 move', action: "court A's queue after the move", variant: 'correct path', queue: queueNames(await courtState(A)),
       shot: await shot(A, 'court-A-after-move') });
 
-    // 4. Court B, untouched: the picker appears, Teams stays, the moved match
-    // is not in B's queue and is named by the quiet line (PR #453 (b)).
+    // 4. Court B, untouched: the picker appears and Teams stays. The queue is
+    // court-wide (FR15): the moved match is in B's queue, LAST (a waiting match
+    // moved to a court goes one minute after its latest timed waiting match,
+    // bc-mvrq), and no line names it apart: Next is Teams' own.
     await expect(competitionPicker(B)).toBeVisible({ timeout: 10_000 });
     await bStillOpen();
+    await expect.poll(async () => queueNames(await courtState(B)).at(-1), { timeout: 10_000 }).toBe(pairText(moved));
     const options = await competitionPicker(B).locator('option').allInnerTexts();
     const bAfter = await courtState(B);
-    const lines = await nudgeLines(B);
     row({ step: '4 court B live', action: 'court B after the move (no reload)', variant: 'correct path', options, officiating: bAfter.officiating,
-      queue: queueNames(bAfter), nudges: lines, shot: await shot(B, 'court-B-picker-appeared') });
+      queue: queueNames(bAfter), alsoWaiting: bAfter.alsoWaiting, nextFrom: bAfter.nextFrom, shot: await shot(B, 'court-B-picker-appeared') });
     expect(options.map((o) => o.trim()).sort()).toEqual(['Individual', 'Teams']);
     expect(bAfter.officiating).toBe('Teams');
-    expect(queueNames(bAfter)).not.toContain(pairText(moved));
-    expect(lines).toEqual([{ text: '1 Individual match also waiting on this court.', quiet: true, amber: false }]);
+    expect(bAfter.alsoWaiting).toBeNull();
+    expect(bAfter.nextFrom).toBeNull();
 
-    // 5. B picks Individual: the moved match is Up next. A waiting match moved
-    // to a court now goes LAST in that court's queue (one minute after its
-    // latest timed waiting match, bc-mvrq); it is still Up next here because it
-    // is the only Individual match waiting on B, so nothing below depends on its
-    // time, and the console's confirm words (step 3) are unchanged.
+    // 5. B picks Individual. Next is the court's next match in court order,
+    // Teams' other semi-final, so the card names Teams in its From line; the
+    // moved match stays the last row of the queue, with its own Start.
     await pickCompetition(B, 'Individual');
     await bStillOpen();
-    expect(await sides(upNextCard(B))).toEqual(moved);
+    const bPicked = await courtState(B);
     row({ step: '5 pick Individual', action: 'competition picker -> Individual', variant: 'correct path',
-      upNext: await sides(upNextCard(B)), editorStill: (await courtState(B)).editor, shot: await shot(B, 'court-B-individual-picked') });
+      upNext: bPicked.upNext, nextFrom: bPicked.nextFrom, queue: queueNames(bPicked), editorStill: bPicked.editor,
+      shot: await shot(B, 'court-B-individual-picked') });
+    expect(bPicked.upNext.names).not.toEqual([moved.shiro, moved.aka]);
+    expect(bPicked.nextFrom).toBe('From Teams. Start match switches this console to that competition first.');
+    expect(queueNames(bPicked).at(-1)).toBe(pairText(moved));
+    await expect(upcomingRow(B, moved).getByRole('button', { name: 'Start match' })).toBeVisible();
 
     // 5a. The court busy warning: the same device's other tab, the competition's
     // Scores tab, starts the moved match while the Teams bout is fought.
@@ -209,7 +216,7 @@ test.describe('moved-match', () => {
     const bLive = await courtState(B);
     const showsMoved = bLive.editor && samePair({ shiro: bLive.editor.names[0], aka: bLive.editor.names[1] }, moved);
     row({ step: '5b both running', action: 'court B shows both running bouts', variant: 'correct path',
-      runningOnB: await runningOnCourt(H, 'B'), alsoRunning: bLive.alsoRunning, nudges: bLive.nudges, editor: bLive.editor,
+      runningOnB: await runningOnCourt(H, 'B'), alsoRunning: bLive.alsoRunning, alsoWaiting: bLive.alsoWaiting, editor: bLive.editor,
       showsMoved, shot: await shot(B, 'court-B-both-running') });
     expect(bLive.alsoRunning).toContain('Another bout is running on Shiaijo B');
     await bStillOpen();
@@ -262,8 +269,8 @@ test.describe('moved-match', () => {
     // Close the head table's editor if Finish + Start Next left it open.
     if (await hed.isVisible().catch(() => false)) await hed.getByRole('button', { name: /^Close$/ }).tap().catch(() => {});
 
-    // Court B plays the other semi-final itself (started by the head table's
-    // Finish + Start Next, or from Up next).
+    // Court B plays the other semi-final itself (started from the Next card,
+    // which holds it: it comes before the moved match in court order).
     await expect.poll(async () => {
       const s = await courtState(B);
       return !!(s.upNext || (s.editor && !s.editor.pill));
@@ -288,23 +295,28 @@ test.describe('moved-match', () => {
     for (const n of [1, 2, 3]) await T.boutIppon(hed, n, 'shiro', 'M');
     await T.finishTeam(hed);
 
-    // Teams has nothing left on B: B still shows Teams, now with the amber
-    // line, and switches only on the tap.
-    await expect.poll(async () => (await nudgeLines(B)).map((l) => l.amber), { timeout: EXPECT_TIMEOUT_MS }).toEqual([true]);
+    // Teams has nothing left on B: B still shows Teams, its done state points
+    // at the Next card, and the card holds the moved match with the "From
+    // Individual" line (FR15). Nothing switches by itself: the operator picks
+    // Individual here (a Start on the card would switch and start it at once,
+    // and step 8 starts it itself).
+    await expect.poll(async () => (await courtState(B)).done || '', { timeout: EXPECT_TIMEOUT_MS })
+      .toContain('Next is from Individual. Start it from the Next card.');
     // Deliberate: the court must NOT switch by itself, so the time is the evidence.
     await B.waitForTimeout(3000);
     const bDone = await courtState(B);
-    const amber = await nudgeLines(B);
-    row({ step: '6 nudge', action: 'court B once Teams has nothing left, 3s later', variant: 'correct path', courtB: bDone, nudges: amber,
-      shot: await shot(B, 'court-B-switch-to-individual') });
+    row({ step: '6 next from Individual', action: 'court B once Teams has nothing left, 3s later', variant: 'correct path', courtB: bDone,
+      shot: await shot(B, 'court-B-next-from-individual') });
     expect(bDone.officiating).toBe('Teams');
-    expect(amber).toEqual([{ text: 'Switch to Individual: 1 match waiting on this court.', quiet: false, amber: true }]);
+    expect(bDone.upNext.names).toEqual([moved.shiro, moved.aka]);
+    expect(bDone.nextFrom).toBe('From Individual. Start match switches this console to that competition first.');
+    expect(bDone.alsoWaiting).toBeNull();
     await bStillOpen();
-    await nudges(B).first().tap();
-    await expect.poll(() => officiatingName(B)).toBe('Individual');
+    await pickCompetition(B, 'Individual');
     expect(await sides(upNextCard(B))).toEqual(moved);
-    row({ step: '6 nudge', action: 'tap the Switch line', variant: 'correct path', officiating: await officiatingName(B),
-      upNext: await sides(upNextCard(B)), shot: await shot(B, 'court-B-switched-by-tap') });
+    expect((await courtState(B)).nextFrom).toBeNull();
+    row({ step: '6 next from Individual', action: 'competition picker -> Individual', variant: 'correct path', officiating: await officiatingName(B),
+      upNext: await sides(upNextCard(B)), shot: await shot(B, 'court-B-switched-by-pick') });
     await bStillOpen();
 
     // 7. The other door: the head table moves another waiting Individual match
@@ -334,7 +346,7 @@ test.describe('moved-match', () => {
     // (start-check); the competitor is busy, so the start is refused and the
     // first moved match stays running, with the reason shown (bc-stpf; the
     // test below asserts it).
-    // The pairing's Start, on the Up next card or its Upcoming row, whichever
+    // The pairing's Start, on the Next card or its Upcoming row, whichever
     // holds it when the tap lands: a start just made moves the next pairing
     // from its row onto the card while a hurried tap is on its way.
     const startOf = async (pair) => upNextCard(B).filter({ hasText: pair.shiro }).filter({ hasText: pair.aka })
@@ -354,7 +366,7 @@ test.describe('moved-match', () => {
     row({ step: '8 second start', action: `Start match on ${pairText(secondPair)} at once after starting ${pairText(moved)}`,
       variant: 'V2 hurried second start (inside the list refresh)', notice: await notice(), courtB: await courtState(B),
       runningOnB: await runningOnCourt(H, 'B'), shot: await shot(B, 'court-B-second-start-at-once') });
-    // 8b. Again once the list shows the first one running (Up next moved on),
+    // 8b. Again once the list shows the first one running (Next moved on),
     // when 8a left it running: a quicker list makes 8a defer it already, and
     // then 8a's row is this shape.
     const stillRunning = (await runningOnCourt(H, 'B')).some((m) => m.shiro === moved.shiro && m.aka === moved.aka);

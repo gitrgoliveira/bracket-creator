@@ -25,7 +25,7 @@ import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { toastText } from '../fixtures/roster.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
-import { openShiaijo, completedRows, sides, upNextCard } from '../fixtures/shiaijo.mjs';
+import { openShiaijo, completedRows, resultPoints, sides, upNextCard } from '../fixtures/shiaijo.mjs';
 import { INLINE_EDITOR } from '../fixtures/scoring.mjs';
 import { openViewer } from '../fixtures/public.mjs';
 import { holdScoreWrites } from '../fixtures/held-write.mjs';
@@ -101,9 +101,9 @@ test.describe('engi', () => {
     const rowText = await readRow();
     expect(rowText, 'Aka, who held the two flags, is marked the winner').toContain(`Aka: Winner: ${pair.aka}`);
     expect(rowText.match(WINNER_MARK), 'and only Aka').toHaveLength(1);
-    const result = (await row.locator('.shiaijo-qrow__result').innerText()).trim();
+    const result = await resultPoints(row);
     record({ journey: 'engi', action: 'console result row', result });
-    expect(result, 'the result reads in flags, Shiro 1 and Aka 2').toBe('Flags1–2');
+    expect(result, 'the result reads in flags, Shiro 1 and Aka 2, each in its own cell').toEqual({ shiro: 'Flags 1', aka: 'Flags 2' });
     await shot(page, 'console-after-save');
 
     const spectator = await browser.newContext({ ...PUBLIC_DEVICE, baseURL });
@@ -127,8 +127,8 @@ test.describe('engi', () => {
     await login(page);
     await openShiaijo(page, 'A');
     // The previous test's Finish + Start Next left the second semi-final running;
-    // when this test runs alone the Up next card shows instead. Wait for either,
-    // and start the Up next match only when the editor is not the one showing.
+    // when this test runs alone the Next card shows instead. Wait for either,
+    // and start the Next match only when the editor is not the one showing.
     const upNextStart = upNextCard(page).getByRole('button', { name: 'Start match' });
     await expect(engiEditor(page).or(upNextStart)).toBeVisible({ timeout: EXPECT_TIMEOUT_MS });
     if (!(await engiEditor(page).isVisible())) await startUpNextEngi(page);
@@ -212,7 +212,7 @@ test.describe('engi', () => {
       [key(CAS, DEE), { [CAS]: 3, [DEE]: 2 }],
     ]);
     // A side's first member as the console shows it: the editor's pair line,
-    // or the first member of the whole pair name the Up next card carries.
+    // or the first member of the whole pair name the Next card carries.
     const start = upNextCard(page).getByRole('button', { name: 'Start match' });
     const offeredPair = () => sides(upNextCard(page))
       .then((p) => ({ shiro: first(p.shiro), aka: first(p.aka) })).catch(() => null);
@@ -220,7 +220,7 @@ test.describe('engi', () => {
     const editorOrCard = async () => ((await start.isVisible().catch(() => false))
       ? offeredPair()
       : engiPair(page).catch(() => null));
-    // The Up next card offers Start match beside a RUNNING bout too (starting it
+    // The Next card offers Start match beside a RUNNING bout too (starting it
     // sends the running one back to the queue), so a visible card does not say
     // no bout runs. The editor holds the running bout unless it holds the very
     // pair the card offers, which is a bout not started yet.
@@ -265,7 +265,7 @@ test.describe('engi', () => {
 
     const shots = {};
     let tbPair;
-    await test.step('the court console: the tie-breaker is Up next, runs, is decided 2-1 in flags for Ann, and finishes', async () => {
+    await test.step('the court console: the tie-breaker is Next, runs, is decided 2-1 in flags for Ann, and finishes', async () => {
       await openShiaijo(page, 'B');
       await expect.poll(async () => {
         const p = await editorOrCard();
@@ -294,7 +294,7 @@ test.describe('engi', () => {
       await expect(completedRows(page)).toHaveCount(7);
       shots.after = await shot(page, `${flow}-console-after`, { fullPage: true });
       record({ journey: 'engi', flow, action: 'the tie-breaker on the court console', upNext, pair: tbPair, total, shots });
-      expect(upNext === '' || /tie-?break/i.test(upNext), 'the Up next card says it is a tie-breaker').toBe(true);
+      expect(upNext === '' || /tie-?break/i.test(upNext), 'the Next card says it is a tie-breaker').toBe(true);
       expect(total).toBe(`Total: 3, ${tbPair.shiro === ANN ? 'Shiro' : 'Aka'} wins`);
     });
 
@@ -386,12 +386,15 @@ test.describe('engi', () => {
       await shot(page, `${flow}-flags-entered`);
       const landed = await saveEngiResult(page);
       record({ journey: 'engi', flow, action: 'Save result', pair, landed: landed.detail });
-      await expect(completedRows(page)).toHaveCount(1);
-      const rowText = (await completedRows(page).first().innerText()).replace(/\s+/g, ' ');
+      // Completed lists the whole shiaijo, so B's earlier engi bouts are there
+      // too: this bout is the one row naming both solo competitors.
+      const done = completedRows(page).filter({ hasText: pair.shiro }).filter({ hasText: pair.aka });
+      await expect(done).toHaveCount(1);
+      const rowText = (await done.first().innerText()).replace(/\s+/g, ' ');
       expect(rowText, 'Aka, who held the two flags, is marked the winner').toContain(`Aka: Winner: ${pair.aka}`);
       expect(rowText.match(WINNER_MARK), 'and only Aka').toHaveLength(1);
-      const result = (await completedRows(page).first().locator('.shiaijo-qrow__result').innerText()).trim();
-      expect(result, 'the result reads in flags, Shiro 1 and Aka 2').toBe('Flags1–2');
+      const result = await resultPoints(done.first());
+      expect(result, 'the result reads in flags, Shiro 1 and Aka 2, each in its own cell').toEqual({ shiro: 'Flags 1', aka: 'Flags 2' });
       await shot(page, `${flow}-console-after-save`);
     });
 

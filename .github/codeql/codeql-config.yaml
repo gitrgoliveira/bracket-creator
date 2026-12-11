@@ -2,8 +2,10 @@
 #
 # paths-ignore keeps the JavaScript analysis on SOURCE only:
 #
-#   web-mobile/dist    esbuild's output of web-mobile/js, produced by the build
-#                      and embedded in the binary. Scanning it alongside the
+#   web-mobile/dist    what `make frontend/build` produces: the two minified
+#                      bundles esbuild makes of web-mobile/js (bundle_viewer.js
+#                      and bundle_operator.js), vendor.js, app.css and the
+#                      fonts, embedded in the binary. Scanning it alongside the
 #                      source reports every finding twice and points the second
 #                      copy at a generated file nobody can edit.
 #   web-mobile/vendor  third-party libraries shipped verbatim; upgrading them is

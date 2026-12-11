@@ -126,7 +126,7 @@ func TestDrawnSupplementaryRuledByChusen_SharedCases(t *testing.T) {
 			}
 			m := state.MatchResult{ID: tc.ID, Status: state.MatchStatusCompleted, Winner: tc.Winner, WinnerID: tc.WinnerID, SideAID: tc.SideAID, SideBID: tc.SideBID}
 			// The case's standings are the bout's own pool's.
-			poolName, ok := poolNameFromMatchID(tc.ID)
+			poolName, ok := PoolNameFromMatchID(tc.ID)
 			require.True(t, ok)
 			rows := []state.PlayerStanding{}
 			for _, s := range tc.Standings {

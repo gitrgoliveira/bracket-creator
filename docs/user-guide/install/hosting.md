@@ -28,6 +28,29 @@ Any deployment reachable over the internet should run in locked mode rather than
 
 Behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range it connects from, so the per-visitor request limit sees each visitor's own address. The ready-made deployments already set it to their Compose network's fixed subnet. If you put your own proxy or load balancer in front, refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
 
+## Time zone
+
+The public home page shows what is on each shiai-jo now and next. It judges "now", today's date and the 30-minute edge from the clock of the machine that runs the app, in that machine's time zone, and compares it with the planned start times you typed in the venue's time. Set the zone of the app's host to the venue's zone, or the home page keeps the wrong matches: a server on UTC at a venue in Tokyo thinks the morning matches are still hours away.
+
+Set the `TZ` environment variable to the venue's zone, for example `TZ=Europe/London` in `app.env` or under `environment:` in the Compose file. Use the zone's name, not an offset such as `UTC+1`.
+
+The app carries its own copy of the time zone database, so `TZ` works in both images with nothing to mount. A zone name the database does not know is not an error: the app quietly uses UTC, so check the spelling. A phone or tablet still shows times in its own zone, so set those devices to the venue's zone too. Refer to [Projected start times](../spectators/following.md#projected-start-times).
+
+## Caching and compression
+
+The app prepares its own pages for a slow venue link, and a reverse proxy only needs to pass them through:
+
+- Every script, stylesheet, font and the page icon is served from a folder named after the build, `/dist/<build id>/`. These files never change within a build, so a phone keeps them for a year and a later visit asks the server for nothing but the page itself.
+- The page is never cached, so a visitor always gets the file names of the build the server is running. After an upgrade, a tab that was open before it reloads itself once and picks up the new build.
+- Scripts and stylesheets are compressed once when first asked for and kept in memory, so a first visit downloads a few compressed files rather than dozens.
+- The public pages load only the public code. The operator's code downloads only on the admin pages.
+
+Do not strip or rewrite the `Cache-Control`, `ETag`, `Content-Encoding` and `Vary` headers in your proxy, and do not add your own cache for `/dist/` that ignores them. The Caddy setup in the ready-made deployments needs nothing extra.
+
+## Building from source
+
+`make go/build` builds the front end first, with `make frontend/build`, and then the binary. The front end build needs Node.js, because it runs a pinned esbuild through `npx`. It also downloads the four Preact files once, and again only when the saved copies do not match their checksums. A packager without `npx` stages esbuild first and passes it in: `make frontend/build ESBUILD=/path/to/esbuild`. The binary holds the whole front end, so rebuild it after any change to the web files.
+
 ## Backups
 
 The app keeps its daily backup copies in the `backups/` folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to [Backup and restore](../organisers/backup-and-restore.md).

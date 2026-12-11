@@ -141,10 +141,11 @@ type CourtBand struct {
 // stays with the test that knows which workbook it is looking at.
 func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
 	var bands []CourtBand
-	// The header is the first row, when there is one. Ranging over rows[:1]
-	// rather than indexing rows[0] behind a length check keeps gosec's G602
-	// quiet: v2.16.0 no longer sees that check.
-	for _, header := range rows[:min(len(rows), 1)] {
+	// The court headings sit in the first row. Ranging over the first row,
+	// sliced, reads it only when there is one, without indexing rows[0]
+	// (gosec G602 in golangci-lint v2.16.0 flagged that index despite a
+	// len guard before it).
+	for _, header := range rows[:min(1, len(rows))] {
 		for col, value := range header {
 			court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
 			if !ok {

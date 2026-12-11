@@ -139,7 +139,7 @@ describe('Send back to queue keeps the score and is always offered (bc-sbq)', ()
     const c = await mountCourt([courtMatch('m1', 'running', { ipponsA: ['M'] }), courtMatch('m2', 'scheduled')]);
     try {
       const startNext = c.utils.getAllByRole('button').find((b) => /^start/i.test(b.textContent.trim()));
-      expect(startNext, 'the Up Next card offers Start for m2').toBeTruthy();
+      expect(startNext, 'the Next card offers Start for m2').toBeTruthy();
       await act(async () => { startNext.click(); });
       expect(window.API.revertMatchToQueue.mock.calls[0].slice(0, 3)).toEqual(['c1', 'm1', '']);
       expect(c.showToast).not.toHaveBeenCalledWith('Finish or correct the bout in progress first', 'error');
@@ -214,7 +214,7 @@ describe('Send back to queue keeps the score and is always offered (bc-sbq)', ()
   });
 });
 
-// bc-strt: the console opens a match its Up next card started while the court
+// bc-strt: the console opens a match its Next card started while the court
 // list still says scheduled. It tells the editor so (`started`), for the
 // scheduled snapshot the start was made from and no other, so a point struck
 // before the refetch saves at once and a later send back to the queue is not

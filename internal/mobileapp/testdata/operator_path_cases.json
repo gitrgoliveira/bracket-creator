@@ -1,0 +1,17 @@
+{
+  "comment": "Page paths as a browser sends them (percent-encoded, as location.pathname reads them), and whether each is an operator page. The server's isOperatorPath (internal/mobileapp/index_meta.go) and the router's bundleForPath (web-mobile/js/router.jsx) both read this table.",
+  "cases": [
+    { "path": "/", "operator": false },
+    { "path": "/display", "operator": false },
+    { "path": "/competition/x/pools", "operator": false },
+    { "path": "/reset", "operator": false },
+    { "path": "/schedule", "operator": false },
+    { "path": "/admin", "operator": true },
+    { "path": "/admin/", "operator": true },
+    { "path": "/admin/shiaijo/A", "operator": true },
+    { "path": "/admin/competition/x", "operator": true },
+    { "path": "/admin/competition/x/settings", "operator": true },
+    { "path": "/%61dmin", "operator": false },
+    { "path": "/%61dmin/schedule", "operator": false }
+  ]
+}

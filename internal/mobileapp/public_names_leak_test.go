@@ -113,6 +113,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"GET /api/viewer/competitions/:id":                              leakPublicVaries,
 	"GET /api/viewer/court/:court/current":                          leakPublicVaries,
 	"GET /api/viewer/court/:court/matches":                          leakPublicVaries,
+	"GET /api/viewer/window":                                        leakPublicVaries,
 	"GET /api/competitions/:id/competitor-status":                   leakPublicVaries,
 	"GET /api/competitions/:id/league/standings":                    leakPublicVaries,
 	"GET /api/competitions/:id/league-tiebreak/candidates":          leakPublicVaries,
@@ -892,6 +893,41 @@ func TestPublicNamesLeak(t *testing.T) {
 				assert.Contains(t, body, `"`+n[1]+`"`, "%s shows competitor number %s", c.id, n[1])
 			}
 		}
+	})
+
+	t.Run("the window carries the hiding competitions' matches, masked", func(t *testing.T) {
+		// The walk above finds no hidden name on the window; this says the
+		// window had something to hide: matches of the hiding competitions,
+		// each entry stamped as masked.
+		rec := w.do(http.MethodGet, "/api/viewer/window", nil, nil)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var body struct {
+			Competitions []struct {
+				Config      struct{ ID string }                   `json:"config"`
+				PoolMatches []json.RawMessage                     `json:"poolMatches"`
+				Bracket     *struct{ Rounds [][]json.RawMessage } `json:"bracket"`
+				NamesHidden bool                                  `json:"namesHidden"`
+			} `json:"competitions"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		carried := 0
+		for _, c := range body.Competitions {
+			comp, ok := w.byID[c.Config.ID]
+			if !ok || !comp.hides() {
+				continue
+			}
+			n := len(c.PoolMatches)
+			if c.Bracket != nil {
+				for _, round := range c.Bracket.Rounds {
+					n += len(round)
+				}
+			}
+			if n > 0 {
+				carried++
+				assert.True(t, c.NamesHidden, "%s's window entry is masked", c.Config.ID)
+			}
+		}
+		assert.NotZero(t, carried, "the window carries matches of a hiding competition")
 	})
 
 	t.Run("each reveal key reveals what it unlocks", func(t *testing.T) {

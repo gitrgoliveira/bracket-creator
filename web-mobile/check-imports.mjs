@@ -16,9 +16,10 @@
 //      the module. A new module must be added to the list by hand, so it
 //      cannot slip in unnoticed; a listed module that vanished is a bad
 //      rename or move.
-//   3. Script tags: index.html's <script type="module"> tags against the
-//      imports (see checkScriptTagUrls), including the rule that no module
-//      imports an entry whose tag is its compiled ".js" URL.
+//   3. Bundles: the two bundle entries (js/bundle_viewer.jsx and
+//      js/bundle_operator.jsx) and index.html's one app script against the
+//      rules of checkBundles: no operator code in the viewer bundle, the two
+//      entries in one order, and the page naming the viewer bundle.
 //
 // Import and export statements are read only where one begins a line, from the
 // source with its comments blanked out, so a header comment that quotes
@@ -29,12 +30,15 @@
 // Usage:   node web-mobile/check-imports.mjs
 // Exit 0   all imports resolved, the list matches the folder
 // Exit 1   a named import is missing from its source module, the list and the
-//          folder differ, or a script tag would load a module twice
+//          folder differ, or a bundle rule is broken
+//
+// The functions of the bundle check are exported for its test
+// (js/__tests__/bundle_contents.test.jsx); importing this file runs nothing.
 
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from './check-helpers.mjs';
+import { stripComments, isMainModule } from './check-helpers.mjs';
 
 const JS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'js');
 
@@ -178,6 +182,9 @@ const CHECK_MODULES = [
   'base_sender_lease.jsx',
   'blob_download.jsx',
   'bronze_feeders.jsx',
+  'bundle_crossing.jsx',
+  'bundle_operator.jsx',
+  'bundle_viewer.jsx',
   'calendar_move.jsx',
   'calendar_rules.jsx',
   'competition_put_body.jsx',
@@ -218,6 +225,8 @@ const CHECK_MODULES = [
   'minted_members.jsx',
   'notification_keys.jsx',
   'numbered_name.jsx',
+  'offline_banner.jsx',
+  'operator_snapshot.jsx',
   'own_status.jsx',
   'patch.jsx',
   'pause_list.jsx',
@@ -267,6 +276,7 @@ const CHECK_MODULES = [
   'viewer_utils.jsx',
   'viewer_watchlist.jsx',
   'viewer_watchlist_core.jsx',
+  'viewer_window.jsx',
   'watchlist_link.jsx',
   'write_result.jsx',
 ];
@@ -331,197 +341,277 @@ function getCachedExports(absPath) {
   return exportCache.get(absPath);
 }
 
-const folderModules = readdirSync(JS_DIR).filter((f) => f.endsWith('.jsx')).sort();
-const listed = new Set(CHECK_MODULES);
+// ---------------------------------------------------------------------------
+// Phase 2: the two bundles (bc-slim FR1, FR3)
+// ---------------------------------------------------------------------------
+//
+// The page runs ONE app script: js/bundle_viewer.jsx on every public page,
+// js/bundle_operator.jsx under /admin (make frontend/build bundles each; the
+// server names one by path, serveIndexHTML). A bundle evaluates each module
+// once, in its entry's import order, so the double evaluation the script tags
+// once risked cannot happen. What can go wrong instead:
+//   - the viewer bundle growing the operator's code: a public module that
+//     imports an operator screen (or anything only the operator needs) puts it
+//     on every phone. An operator screen is an import of the operator entry
+//     that the viewer entry does not make; an admin_* module in the viewer
+//     bundle must be one the public pages reach on purpose
+//     (VIEWER_ADMIN_MODULES).
+//   - the two entries loading their shared modules in different orders: a
+//     window.* global one module sets and another reads as it loads would be
+//     there on one page and missing on the other. The viewer entry's imports
+//     must appear in the operator entry in the same order.
+//   - an entry that reads anything: an entry only lists modules to load, and
+//     app.jsx, which mounts the page as it loads, comes last in both.
+//   - a module importing an entry, which would run a whole bundle inside the
+//     other.
+//   - index.html naming anything but the viewer bundle as its one app script.
+export const VIEWER_ENTRY = 'bundle_viewer.jsx';
+export const OPERATOR_ENTRY = 'bundle_operator.jsx';
+export const LAST_IMPORT = 'app.jsx';
 
-// Import errors: every module in the folder, listed or not.
-const importErrors = [];
-for (const modName of folderModules) {
-  const code = stripComments(readFileSync(resolve(JS_DIR, modName), 'utf8'));
-  for (const { importedNames, fromPath } of extractSiblingImports(code)) {
-    const sibPath = resolve(JS_DIR, fromPath);
-    const sibName = fromPath.replace(/^\.\//, '');
-    // Containment guard: a `from` path that resolves outside js/ (e.g. a
-    // committed `../../etc/...` traversal) must fail the check, not silently
-    // read an arbitrary file. JS_DIR is computed from import.meta.url, so the
-    // separator is platform-correct.
-    if (sibPath !== JS_DIR && !sibPath.startsWith(JS_DIR + sep)) {
-      importErrors.push(`${modName}: import path escapes js/ directory: ${fromPath}`);
+// The admin_* modules the public pages reach on purpose: the helpers the
+// viewer reads through window.* (hasBothSides, the date helpers), the score
+// editor family the self-run public score sheet opens (ScoreEditorModal and
+// the editors and helpers it imports, with the lineup helpers its team editor
+// resolves members through, window.AdminLineupHelpers), and the branding
+// defaults app.jsx imports. Any other admin_* module in the viewer bundle fails
+// the check.
+export const VIEWER_ADMIN_MODULES = new Set([
+  'admin_branding.jsx',
+  'admin_helpers.jsx',
+  'admin_lineup.jsx',
+  'admin_scoring_autosave.jsx',
+  'admin_scoring_engi.jsx',
+  'admin_scoring_individual.jsx',
+  'admin_scoring_modal.jsx',
+  'admin_scoring_shared.jsx',
+  'admin_scoring_team.jsx',
+  'admin_scoring_team_bouts.jsx',
+  'admin_scoring_team_kachinuki.jsx',
+]);
+
+// relativeImports: every sibling module a module's comment-free source loads,
+// in source order: static imports and re-exports (`from './x'`), side-effect
+// imports (`import './x'`) and dynamic ones (`import('./x')`), each as the file
+// name ('x.jsx'). \b so an identifier ENDING in "import" (myImport('./x')) does
+// not read as the keyword.
+export function relativeImports(code) {
+  const out = [];
+  for (const m of code.matchAll(/\b(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) out.push(m[1]);
+  return out;
+}
+
+// entryImports: an entry's imports, in order, and whether each is a bare
+// side-effect import (`import './x.jsx';` on a line of its own, reading
+// nothing).
+export function entryImports(code) {
+  const all = relativeImports(code);
+  const bare = [...code.matchAll(/^import\s+['"]\.\/([^'"]+)['"];?\s*$/gm)].map((m) => m[1]);
+  return { all, bare };
+}
+
+// bundleClosure: every module an entry's bundle holds, the entry excluded,
+// following relativeImports from the entry. `read(file)` gives a module's
+// comment-free source, or null when there is no such module.
+export function bundleClosure(entry, read) {
+  const seen = new Set();
+  const stack = [...relativeImports(read(entry) ?? '')];
+  while (stack.length > 0) {
+    const file = stack.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const src = read(file);
+    if (src !== null) stack.push(...relativeImports(src));
+  }
+  return seen;
+}
+
+// isSubsequence: whether every item of `part` appears in `whole`, in order.
+function isSubsequence(part, whole) {
+  let i = 0;
+  for (const item of whole) if (i < part.length && item === part[i]) i++;
+  return i === part.length;
+}
+
+// checkBundles: the rules above over a set of modules and the page, as error
+// sentences. `read(file)` gives a module's comment-free source (null when there
+// is none), `files` names every module of the folder, `html` is index.html.
+export function checkBundles({ read, files, html }) {
+  const errors = [];
+  const entries = {};
+  for (const entry of [VIEWER_ENTRY, OPERATOR_ENTRY]) {
+    const src = read(entry);
+    if (src === null) {
+      errors.push(`${entry}: the bundle entry is missing`);
       continue;
     }
-    const exported = getCachedExports(sibPath);
-    if (exported === null) {
-      importErrors.push(`${modName}: imports from "${sibName}", which does not exist`);
-      continue;
+    const { all, bare } = entryImports(src);
+    entries[entry] = all;
+    if (all.length === 0) errors.push(`${entry}: imports nothing`);
+    if (all.length !== bare.length || all.some((f, i) => f !== bare[i])) {
+      errors.push(`${entry}: an entry only lists modules to load, one bare \`import './x.jsx';\` per line, reading nothing`);
     }
-    for (const name of importedNames) {
-      if (!exported.has(name)) {
-        importErrors.push(`${modName}: imports "${name}" from "${sibName}", not exported by "${sibName}"`);
+    if (all.length > 0 && all[all.length - 1] !== LAST_IMPORT) {
+      errors.push(`${entry}: ${LAST_IMPORT} must be its last import (it mounts the page as it loads), not ${all[all.length - 1]}`);
+    }
+    for (const f of all) {
+      if (read(f) === null) errors.push(`${entry}: imports ${f}, which does not exist`);
+    }
+  }
+  const viewer = entries[VIEWER_ENTRY];
+  const operator = entries[OPERATOR_ENTRY];
+  if (viewer && operator) {
+    if (!isSubsequence(viewer, operator)) {
+      errors.push(`${VIEWER_ENTRY}: its imports must appear in ${OPERATOR_ENTRY} in the same order, so a window.* global is set before its readers on every page`);
+    }
+    const closure = bundleClosure(VIEWER_ENTRY, read);
+    const viewerImports = new Set(viewer);
+    for (const screen of operator) {
+      if (!viewerImports.has(screen) && closure.has(screen)) {
+        errors.push(`${screen}: an operator screen (${OPERATOR_ENTRY} imports it, ${VIEWER_ENTRY} does not) is in the viewer bundle; a public module imports it`);
+      }
+    }
+    const screens = new Set(operator.filter((f) => !viewerImports.has(f)));
+    for (const file of [...closure].sort()) {
+      if (file.startsWith('admin_') && !VIEWER_ADMIN_MODULES.has(file) && !screens.has(file)) {
+        errors.push(`${file}: an admin module in the viewer bundle that is not on VIEWER_ADMIN_MODULES (check-imports.mjs); a public page would download it`);
       }
     }
   }
-}
-
-console.log(`Checking named imports of ${folderModules.length} modules...`);
-if (importErrors.length === 0) {
-  console.log(`  ✓ every named import and re-export resolves`);
-} else {
-  for (const e of importErrors) console.error(`  ✗ ${e}`);
-}
-
-// List drift: the declared set (CHECK_MODULES) against the observed set (the
-// folder). Printed apart from the import errors so a task can tell its own
-// broken imports from list entries it still has to add.
-console.log('\nChecking CHECK_MODULES against the folder...');
-const driftErrors = [];
-for (const modName of folderModules) {
-  if (!listed.has(modName)) {
-    driftErrors.push(`${modName}: not on CHECK_MODULES, add it to the rest-of-the-folder block in web-mobile/check-imports.mjs`);
-  }
-}
-for (const modName of CHECK_MODULES) {
-  if (!existsSync(resolve(JS_DIR, modName))) {
-    // A listed module that has vanished almost always means a bad rename/move:
-    // failing the check is correct, not a soft skip, otherwise js/validate
-    // would go green on a broken refactor.
-    driftErrors.push(`${modName}: listed in CHECK_MODULES but file not found, bad rename/move?`);
-  }
-}
-const listedTwice = CHECK_MODULES.filter((m, i) => CHECK_MODULES.indexOf(m) !== i);
-for (const modName of listedTwice) driftErrors.push(`${modName}: listed twice in CHECK_MODULES`);
-if (driftErrors.length === 0) {
-  console.log(`  ✓ the list names exactly the ${folderModules.length} modules in the folder`);
-} else {
-  for (const e of driftErrors) console.error(`  ✗ ${e}`);
-}
-
-// ---------------------------------------------------------------------------
-// Phase 2: script-tag / import URL agreement (the double-evaluation guard)
-// ---------------------------------------------------------------------------
-//
-// A browser keys an ES module by its EXACT URL. A module that is both
-// <script type="module" src="...">-tagged in index.html AND imported by another
-// module therefore loads TWICE unless the two URLs match character for
-// character — once per key. The file evaluates twice, doubling its download and
-// parse, and any module-level state (a cache, a counter, a singleton) exists in
-// two independent copies while `window.*` assignments race.
-//
-// It is easy to reintroduce because the two halves live apart and each looks
-// right on its own: a "?v=N" cache-bust added to a tag, or a new import of a
-// module that happens to be tagged. index.html already carried a note about
-// this for the viewer modules; bracket, ui and qr had drifted into it anyway,
-// which is why the rule is checked here rather than described again.
-//
-// The server rewrites "/dist/X.jsx" to the compiled "dist/X.js"
-// (internal/mobileapp/server.go), so tagging the ".jsx" form is what makes a
-// tag agree with an import of "./X.jsx".
-function checkScriptTagUrls() {
-  const htmlPath = resolve(dirname(fileURLToPath(import.meta.url)), 'index.html');
-  const html = readFileSync(htmlPath, 'utf8');
-  // Ignore commented-out tags: the file documents this very rule in comments
-  // that contain example src="..." strings.
-  // Only HTML comments are stripped. Running the JS comment-stripper over HTML
-  // would delete from any "//" (e.g. inside an absolute src) to end of line,
-  // which could swallow a live <script> tag and hide a real divergence.
-  // A single pass can leave a "<!--" behind when markers are nested or
-  // overlapping, so repeat the strip until it stops changing the string.
-  let htmlLive = html;
-  for (let prev = null; prev !== htmlLive; ) {
-    prev = htmlLive;
-    htmlLive = htmlLive.replace(/<!--[\s\S]*?-->/g, '');
-  }
-
-  // stem -> [full src]. A LIST, not a single value: a module tagged twice is
-  // the worst case this check exists for (two tags = two evaluations even
-  // without any import), and keeping only the last would hide it.
-  const tagged = new Map();
-  for (const m of htmlLive.matchAll(/<script[^>]+src="(\/dist\/([^"?]+)(?:\?[^"]*)?)"/g)) {
-    const [, fullSrc, file] = m;
-    const stem = file.replace(/\.[^.]+$/, '');
-    if (!tagged.has(stem)) tagged.set(stem, []);
-    tagged.get(stem).push(fullSrc);
-  }
-
-  // url -> Set(importers). The stem is derivable from the url, so one level.
-  const importedBy = new Map();
-  for (const file of readdirSync(JS_DIR)) {
-    if (!/\.(jsx|js)$/.test(file)) continue;
-    const src = stripComments(readFileSync(resolve(JS_DIR, file), 'utf8'));
-    // `from './x'` covers static named/default/namespace imports and re-exports;
-    // `import './x'` covers side-effect-only imports, which load the module just
-    // as surely and so must agree with any tag too. `import('./x')` is the same
-    // again for a DYNAMIC one: it was invisible here because the separator was
-    // written as \s+, which a "(" does not satisfy, so a module lazily importing
-    // a script-tagged sibling would evaluate twice with the build still green.
-    // \b so the now-optional whitespace cannot let an identifier ENDING in
-    // "import" (myImport('./x')) read as the keyword.
-    for (const m of src.matchAll(/\b(?:from|import)\s*\(?\s*['"]\.\/([^'"]+)['"]/g)) {
-      const url = `/dist/${m[1]}`;
-      if (!importedBy.has(url)) importedBy.set(url, new Set());
-      importedBy.get(url).add(file);
+  for (const file of [...files].sort()) {
+    if (file === VIEWER_ENTRY || file === OPERATOR_ENTRY) continue;
+    for (const f of relativeImports(read(file) ?? '')) {
+      if (f === VIEWER_ENTRY || f === OPERATOR_ENTRY) errors.push(`${file}: imports the bundle entry ${f}, which would run a whole bundle inside the other`);
     }
   }
-  const stemOf = (url) => url.replace(/^\/dist\//, '').replace(/\?.*$/, '').replace(/\.[^.]+$/, '');
-
-  let errors = 0;
-  // Rule 2 of the module split: no module imports an entry whose tag is its
-  // compiled ".js" URL (api_client.js, admin_shiaijo.js, ...). Whatever
-  // spelling the import uses, the browser would hold a second module URL for
-  // the file and run it a second time (two outboxes, or two pages). What an
-  // importer needs from an entry belongs in a module of its own. A module
-  // tagged with its ".jsx" URL (a leaf that index.html loads first) is not an
-  // entry: importing it by that same URL is one module, which the URL check
-  // below confirms.
-  const isEntryTag = (tagSrc) => /\.js(\?|$)/.test(tagSrc);
-  for (const [stem, srcs] of tagged) {
-    const entryTag = srcs.find(isEntryTag);
-    if (!entryTag) continue;
-    for (const [url, importers] of importedBy) {
-      if (stemOf(url) !== stem) continue;
-      for (const importer of [...importers].sort()) {
-        errors++;
-        console.error(
-          `  ✗ ${importer}: imports "${url.replace(/^\/dist\//, '')}", an entry that index.html loads as ` +
-          `<script src="${entryTag}">, so the browser holds two module URLs and runs it twice. ` +
-          `Move what ${importer} needs out of the entry into a module of its own.`);
-      }
-    }
-  }
-  for (const [stem, srcs] of tagged) {
-    if (srcs.length > 1) {
-      errors++;
-      console.error(`  ✗ ${stem}: tagged ${srcs.length} times (${srcs.join(', ')}) — each tag is its own module URL.`);
-    }
-  }
-  for (const [url, importers] of importedBy) {
-    const srcs = tagged.get(stemOf(url));
-    if (!srcs) continue; // imported only: one URL, nothing to agree with
-    for (const tagSrc of srcs) {
-      if (url === tagSrc || isEntryTag(tagSrc)) continue; // an entry tag: rule 2 above
-      errors++;
-      console.error(
-        `  ✗ ${stemOf(url)}: <script src="${tagSrc}"> but imported as "${url}" ` +
-        `by ${[...importers].sort().join(', ')} — two module URLs, so it ` +
-        `evaluates twice. Make the tag match the import specifier.`);
-    }
-  }
-  if (errors === 0) console.log('  ✓ every script tag agrees with its import URL');
+  errors.push(...checkPage(html));
   return errors;
 }
 
-console.log('\nChecking script-tag / import URL agreement...');
-const tagErrors = checkScriptTagUrls();
+// checkPage: index.html names one app script, the viewer bundle's built file,
+// as a module, with the reload handler on it; the server swaps it for the
+// operator bundle under /admin. Only HTML comments are stripped (repeatedly,
+// so nested markers cannot leave a live "<!--" behind): the JS comment
+// stripper would delete from any "//" in a src to the end of the line.
+export function checkPage(html) {
+  let live = html;
+  for (let prev = null; prev !== live; ) {
+    prev = live;
+    live = live.replace(/<!--[\s\S]*?-->/g, '');
+  }
+  const errors = [];
+  const modules = [...live.matchAll(/<script\b[^>]*\btype="module"[^>]*>/g)].map((m) => m[0]);
+  const want = `src="/dist/${VIEWER_ENTRY.replace(/\.jsx$/, '.js')}"`;
+  if (modules.length !== 1 || !modules[0].includes(want)) {
+    errors.push(`index.html: must name exactly one module script, ${want} (found ${modules.length}: ${modules.join(' ') || 'none'})`);
+  } else if (!modules[0].includes('onerror="bcModuleFailed(this)"')) {
+    errors.push('index.html: the app script must carry onerror="bcModuleFailed(this)", the one reload of a stale tab');
+  }
+  for (const m of live.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
+    if (!m[1].startsWith('/dist/')) errors.push(`index.html: the script ${m[1]} is outside /dist/, so it is not under the build's directory`);
+  }
+  return errors;
+}
 
-const failed = importErrors.length + driftErrors.length + tagErrors;
-if (importErrors.length > 0) {
-  console.error(`\n${importErrors.length} import mismatch(es), fix exports or imports before merging.`);
+function checkBundlesHere(folderModules) {
+  const sources = new Map();
+  const read = (file) => {
+    if (!sources.has(file)) {
+      const abs = resolve(JS_DIR, file);
+      sources.set(file, existsSync(abs) ? stripComments(readFileSync(abs, 'utf8')) : null);
+    }
+    return sources.get(file);
+  };
+  const html = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), 'index.html'), 'utf8');
+  return checkBundles({ read, files: folderModules, html });
 }
-if (driftErrors.length > 0) {
-  console.error(`\n${driftErrors.length} difference(s) between CHECK_MODULES and the folder, fix the list before merging.`);
-}
-if (tagErrors > 0) {
-  console.error(`\n${tagErrors} module(s) would load twice, fix index.html or the import before merging.`);
-}
-if (failed > 0) process.exit(1);
 
-console.log('\nAll sibling imports OK.');
+function main() {
+  const folderModules = readdirSync(JS_DIR).filter((f) => f.endsWith('.jsx')).sort();
+  const listed = new Set(CHECK_MODULES);
+
+  // Import errors: every module in the folder, listed or not.
+  const importErrors = [];
+  for (const modName of folderModules) {
+    const code = stripComments(readFileSync(resolve(JS_DIR, modName), 'utf8'));
+    for (const { importedNames, fromPath } of extractSiblingImports(code)) {
+      const sibPath = resolve(JS_DIR, fromPath);
+      const sibName = fromPath.replace(/^\.\//, '');
+      // Containment guard: a `from` path that resolves outside js/ (e.g. a
+      // committed `../../etc/...` traversal) must fail the check, not silently
+      // read an arbitrary file. JS_DIR is computed from import.meta.url, so the
+      // separator is platform-correct.
+      if (sibPath !== JS_DIR && !sibPath.startsWith(JS_DIR + sep)) {
+        importErrors.push(`${modName}: import path escapes js/ directory: ${fromPath}`);
+        continue;
+      }
+      const exported = getCachedExports(sibPath);
+      if (exported === null) {
+        importErrors.push(`${modName}: imports from "${sibName}", which does not exist`);
+        continue;
+      }
+      for (const name of importedNames) {
+        if (!exported.has(name)) {
+          importErrors.push(`${modName}: imports "${name}" from "${sibName}", not exported by "${sibName}"`);
+        }
+      }
+    }
+  }
+
+  console.log(`Checking named imports of ${folderModules.length} modules...`);
+  if (importErrors.length === 0) {
+    console.log(`  ✓ every named import and re-export resolves`);
+  } else {
+    for (const e of importErrors) console.error(`  ✗ ${e}`);
+  }
+
+  // List drift: the declared set (CHECK_MODULES) against the observed set (the
+  // folder). Printed apart from the import errors so a task can tell its own
+  // broken imports from list entries it still has to add.
+  console.log('\nChecking CHECK_MODULES against the folder...');
+  const driftErrors = [];
+  for (const modName of folderModules) {
+    if (!listed.has(modName)) {
+      driftErrors.push(`${modName}: not on CHECK_MODULES, add it to the rest-of-the-folder block in web-mobile/check-imports.mjs`);
+    }
+  }
+  for (const modName of CHECK_MODULES) {
+    if (!existsSync(resolve(JS_DIR, modName))) {
+      // A listed module that has vanished almost always means a bad rename/move:
+      // failing the check is correct, not a soft skip, otherwise js/validate
+      // would go green on a broken refactor.
+      driftErrors.push(`${modName}: listed in CHECK_MODULES but file not found, bad rename/move?`);
+    }
+  }
+  const listedTwice = CHECK_MODULES.filter((m, i) => CHECK_MODULES.indexOf(m) !== i);
+  for (const modName of listedTwice) driftErrors.push(`${modName}: listed twice in CHECK_MODULES`);
+  if (driftErrors.length === 0) {
+    console.log(`  ✓ the list names exactly the ${folderModules.length} modules in the folder`);
+  } else {
+    for (const e of driftErrors) console.error(`  ✗ ${e}`);
+  }
+
+  console.log('\nChecking the two bundles...');
+  const bundleErrors = checkBundlesHere(folderModules);
+  if (bundleErrors.length === 0) {
+    console.log(`  ✓ the viewer bundle holds no operator code, both entries load in one order, the page names the viewer bundle`);
+  } else {
+    for (const e of bundleErrors) console.error(`  ✗ ${e}`);
+  }
+
+  const failed = importErrors.length + driftErrors.length + bundleErrors.length;
+  if (importErrors.length > 0) {
+    console.error(`\n${importErrors.length} import mismatch(es), fix exports or imports before merging.`);
+  }
+  if (driftErrors.length > 0) {
+    console.error(`\n${driftErrors.length} difference(s) between CHECK_MODULES and the folder, fix the list before merging.`);
+  }
+  if (bundleErrors.length > 0) {
+    console.error(`\n${bundleErrors.length} bundle rule(s) broken, fix the entries, the import or index.html before merging.`);
+  }
+  if (failed > 0) process.exit(1);
+
+  console.log('\nAll sibling imports OK.');
+}
+
+if (isMainModule(import.meta.url)) main();

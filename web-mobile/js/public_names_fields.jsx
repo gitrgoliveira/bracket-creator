@@ -2,9 +2,9 @@
 // "competitor names on the public pages" option (bc-hnam, bc-anon), shared by
 // the tournament settings and the Add competition form (admin_setup.jsx), the
 // competition settings (admin_competition_settings.jsx) and the participant
-// list (admin_participants.jsx). Those three modules each have their own
-// script tag, so none may import another: this leaf is the one place they meet,
-// ES-imported and never script-tagged, like competition_fields.jsx.
+// list (admin_participants.jsx). Those three modules do not import one
+// another: this leaf is the one place they meet, ES-imported by each, like
+// competition_fields.jsx.
 //
 import { PillGroup } from './competition_fields.jsx';
 import { FORMAT_SWISS, isTeamCompetition, tournamentShowsEveryName } from './competition_shape.jsx';

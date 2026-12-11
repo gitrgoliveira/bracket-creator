@@ -97,7 +97,7 @@ test.describe('smoke', () => {
       await shot(page, 'shiaijo-A');
     });
 
-    await test.step('bout 1: start from Up next, interrupted three ways, one ippon, Finish', async () => {
+    await test.step('bout 1: start from Next, interrupted three ways, one ippon, Finish', async () => {
       const pair = await startUpNext(page);
       const identity = await editorIdentity(page);
 
@@ -125,7 +125,8 @@ test.describe('smoke', () => {
       await finishMatch(page, INLINE_EDITOR);
       bout1 = await lastCompleted(page);
       expect(bout1).toMatchObject({ shiro: pair.shiro, aka: pair.aka });
-      expect(bout1.result).toMatch(/^M\b/);
+      // One ippon, Shiro's men: M in Shiro's cell, the no-points dash in Aka's.
+      expect(bout1.points).toEqual({ shiro: 'M', aka: '–' });
       await shot(page, 'bout-1-finished');
     });
 
@@ -156,7 +157,7 @@ test.describe('smoke', () => {
       const retap = await retapWhileSaving(armed);
       const finished = await lastCompleted(page);
       record({ variant: 'V2 retapWhileSaving', action: 'Finish (armed)', ...retap,
-        completedIsBout2: finished.shiro === pair.shiro && finished.aka === pair.aka, result: finished.result });
+        completedIsBout2: finished.shiro === pair.shiro && finished.aka === pair.aka, result: finished.points });
       await shot(page, 'bout-2-finished');
     });
 
@@ -206,7 +207,7 @@ test.describe('smoke', () => {
       try {
         const phone = await spectator.newPage();
         await openViewer(phone, compId);
-        await expect(recentResult(phone, bout1)).toContainText(bout1.result);
+        await expect(recentResult(phone, bout1)).toContainText(`${bout1.points.shiro} vs ${bout1.points.aka}`);
         await shot(phone, 'viewer-recent-results', { fullPage: true });
         await openTvBoard(phone, 'A');
         await expect(tvBoard(phone)).toContainText(bout1.shiro);

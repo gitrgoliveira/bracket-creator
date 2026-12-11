@@ -566,10 +566,10 @@ function ShiaijoCountNotes({ error, hint }) {
 // a limit. It also fixes the admin sheet, which used to render-and-catch and
 // showed an empty canvas for an over-long registration URL.
 //
-// window.renderQR / window.qrFits rather than imports: index.html script-tags
-// ui.jsx BEFORE qr.jsx, so the globals do not exist at module-eval time here.
-// Reading them at render defers that to a point where every module script has
-// run.
+// window.renderQR / window.qrFits rather than imports: bundle_viewer.jsx and
+// bundle_operator.jsx import ui.jsx BEFORE qr.jsx, so the globals do not exist
+// at module-eval time here. Reading them at render defers that to a point where
+// every module has run.
 //
 // `children` may be a node or a function of showQR. The registration sheet's
 // note says "scan this QR code", which is a lie on the very sheet that drops
@@ -580,9 +580,9 @@ function ShareLinkModal({ title, url, onClose, onCopy, children }) {
   const showQR = React.useMemo(() => window.qrFits(url), [url]);
 
   React.useEffect(() => {
-    // No `window.renderQR` check: index.html script-tags ui.jsx and qr.jsx
-    // ahead of app.jsx, and module scripts execute in order, so the global is
-    // published before anything renders. The canvas check is inherited from
+    // No `window.renderQR` check: both bundles import ui.jsx and qr.jsx
+    // ahead of app.jsx, and a bundle evaluates its modules in order, so the
+    // global is published before anything renders. The canvas check is inherited from
     // the admin sheet this replaced and stays.
     if (!showQR || !canvasRef.current) return;
     try {

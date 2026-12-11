@@ -37,6 +37,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isMainModule } from './check-helpers.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const JS_DIR = resolve(HERE, 'js');
@@ -452,7 +453,7 @@ async function loadParser() {
   }
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   const parseSync = await loadParser();
   const sources = {};
   for (const f of readdirSync(JS_DIR).filter((n) => n.endsWith('.jsx')).sort()) {

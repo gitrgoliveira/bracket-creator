@@ -14,7 +14,7 @@ setupShiaijoConsole();
 describe('a Start tapped while another start is still out is refused before anything is sent back (bc-aadv)', () => {
   const rowOf = (c, text) => [...c.utils.container.querySelectorAll('.shiaijo-qrow')].find((r) => r.textContent.includes(text));
   const startButton = (el) => [...el.querySelectorAll('button')].find((b) => /^start/i.test(b.textContent.trim()));
-  // m1 runs on the court; m2 (Up next) and m3 wait. Up next's start is held in
+  // m1 runs on the court; m2 (Next) and m3 wait. Next's start is held in
   // flight until the test calls land().
   const setup = async () => {
     let land;
@@ -55,8 +55,8 @@ describe('a Start tapped while another start is still out is refused before anyt
       await act(async () => { land({ applied: true }); });
       await act(async () => {});
       // m3 was asked for and never started; the court is not free, so it is not
-      // started on its own, and the row says so. With m2 started, m3 is the Up
-      // next card (stage 6 review 1: a started bout leaves the queue).
+      // started on its own, and the row says so. With m2 started, m3 is the
+      // Next card (stage 6 review 1: a started bout leaves the queue).
       const m3 = () => rowOf(c, 'Aka m3') || c.utils.container.querySelector('.shiaijo-upnext__card');
       expect(m3().textContent).toContain('Aka m3');
       expect(m3().querySelector('.shiaijo-upnext__error').textContent).toBe(startWasBlockedByStartMessage({ label }));
@@ -91,7 +91,7 @@ describe('a Start tapped while another start is still out is refused before anyt
   it('c) a repeat Start on the match already being started does nothing: no revert, no notice', async () => {
     const { c, onEditScore } = await setup();
     try {
-      // While its start is out, Up next's own button reads "Starting…" and is disabled.
+      // While its start is out, Next's own button reads "Starting…" and is disabled.
       const card = c.utils.container.querySelector('.shiaijo-upnext__card');
       const again = startButton(card);
       expect(again.disabled).toBe(true);
@@ -292,7 +292,7 @@ describe('the one-start guard reads the start in flight now, not the render that
     window.API.revertMatchToQueue = prevRevert;
   });
 
-  it('a) a finish that answers after a queue start began sends no second start, and says why Up next was not started', async () => {
+  it('a) a finish that answers after a queue start began sends no second start, and says why Next was not started', async () => {
     const finish = deferred();
     // The queue start hangs; the finish of the running bout waits on `finish`.
     const onEditScore = vi.fn((_compId, matchId) => {
@@ -371,14 +371,14 @@ describe('the one-start guard reads the start in flight now, not the render that
 });
 
 // Stage 6 review 1: while this console's own Start is out (and long while
-// offline), the editor runs the match it started, so the Up next card and the
+// offline), the editor runs the match it started, so the Next card and the
 // Upcoming list never offer that bout again (Start match, Call to court). A
 // start refused later puts it back, as startedFrom's unpin does.
-describe('an own Start still out takes the match out of Up next and Upcoming', () => {
+describe('an own Start still out takes the match out of Next and Upcoming', () => {
   const upNextText = (c) => { const el = c.utils.container.querySelector('.shiaijo-upnext__card'); return el ? el.textContent : ''; };
   const startOnCard = (c) => [...c.utils.container.querySelector('.shiaijo-upnext__card').querySelectorAll('button')].find((b) => /start match/i.test(b.textContent));
 
-  it('the started bout leaves the card at once and the next bout is Up next', async () => {
+  it('the started bout leaves the card at once and the next bout is Next', async () => {
     const pendingStart = { applied: true, pending: true, key: 'k', settled: new Promise(() => {}) };
     const onEditScore = vi.fn().mockImplementation(() => Promise.resolve(pendingStart));
     const c = await mountCourt([courtMatch('m1', 'scheduled', { modifiedAt: 100 }), courtMatch('m2', 'scheduled', { modifiedAt: 100 })], { onEditScore });
@@ -387,14 +387,14 @@ describe('an own Start still out takes the match out of Up next and Upcoming', (
       await act(async () => { startOnCard(c).click(); });
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
       expect(c.editorMatch(), 'the editor runs the started bout').toBe('m1');
-      expect(upNextText(c), 'Up next moves on').toContain('Aka m2');
+      expect(upNextText(c), 'Next moves on').toContain('Aka m2');
       expect(upNextText(c)).not.toContain('Aka m1');
       const queueText = [...c.utils.container.querySelectorAll('.shiaijo-queue-row, .shiaijo-queue__row, li')].map((n) => n.textContent).join(' ');
       expect(queueText, 'nor is it in Upcoming').not.toContain('Aka m1');
     } finally { c.restore(); }
   });
 
-  it('a start refused later puts the bout back on Up next', async () => {
+  it('a start refused later puts the bout back on Next', async () => {
     const onEditScore = vi.fn().mockImplementation(() => Promise.resolve({ applied: true, pending: true, key: 'k', settled: new Promise(() => {}) }));
     const c = await mountCourt([courtMatch('m1', 'scheduled', { modifiedAt: 100 }), courtMatch('m2', 'scheduled', { modifiedAt: 100 })], { onEditScore });
     try {
@@ -404,7 +404,7 @@ describe('an own Start still out takes the match out of Up next and Upcoming', (
       // The outbox hands a later refusal to the caller's onRefusal.
       const { onRefusal } = onEditScore.mock.calls[0][4];
       await act(async () => { onRefusal(new Error('Sato is fighting on shiaijo B')); });
-      expect(upNextText(c), 'the refused bout is Up next again').toContain('Aka m1');
+      expect(upNextText(c), 'the refused bout is Next again').toContain('Aka m1');
     } finally { c.restore(); }
   });
 });

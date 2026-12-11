@@ -2,8 +2,8 @@
 // its label or description (htmlFor, aria-labelledby, aria-describedby).
 //
 // An import-only leaf: ES-imported by glossary.jsx and competition_fields.jsx
-// (and any form that renders more than once on a page), never script-tagged in
-// index.html, so the browser keeps one module instance.
+// (and any form that renders more than once on a page), so a bundle keeps one
+// module instance.
 //
 // useId is React 18+; preact/compat aliases it to a deterministic-per-mount
 // counter, so the wiring stays valid across re-renders. React is read at CALL

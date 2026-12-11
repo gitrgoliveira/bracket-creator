@@ -55,7 +55,7 @@ import {
   retiredControls, rewriteBackup, saveSettings, seedLeague, setTwoThirdPlaces, tiebreakBanner, withFrontMatterLine,
 } from '../fixtures/league.mjs';
 import { inlineEditor, openShiaijo } from '../fixtures/shiaijo.mjs';
-import { competitionPicker, pickCompetition } from '../fixtures/shared-court.mjs';
+import { competitionPicker, pickCompetition, startWaitingOf } from '../fixtures/shared-court.mjs';
 import * as T from '../fixtures/team.mjs';
 
 const JOURNEY = 'league-team-settings';
@@ -168,7 +168,7 @@ function boutsFor(names, script, pair) {
 
 // Score every encounter of the league at the court console of its shiaijo, as
 // the court operator does (the admin pages are for corrections, operator
-// ruling 2026-11-27): the first encounter started from Up next, each next one
+// ruling 2026-11-27): the first encounter started from Next, each next one
 // started by Finish + Start Next, in the court's order. The Pools tab only
 // reads: the numbered rows before, the table after. `name` is the
 // competition's, chosen in the console's picker when the shiaijo holds more
@@ -182,11 +182,15 @@ async function playLeague(page, { id, court, name }, names, script) {
   if (await competitionPicker(page).count()) await pickCompetition(page, name);
   const ed = inlineEditor(page);
   for (let played = 1; played <= script.length; played += 1) {
-    // Finish + Start Next left the next encounter running; the first waits as Up next.
-    if (!(await T.boutRow(ed, 1).isVisible().catch(() => false)) || (await ed.locator('.editor-head-pill').count()) > 0) {
-      await T.startUpNextTeam(page);
-    }
-    const [shiro, aka] = (await ed.locator('.numbered-name__text').allInnerTexts()).map((t) => t.trim());
+    // Finish + Start Next left the next encounter running (it never crosses
+    // competitions); otherwise start this competition's first waiting
+    // encounter from its own place in the queue. The queue is court-wide
+    // (FR15), so the Next card may hold another competition's match on this
+    // shiaijo, which this league must leave alone.
+    const pair = await startWaitingOf(page, name);
+    expect(pair, `an encounter of ${name} is waiting or running (${played} of ${script.length})`).not.toBeNull();
+    await expect(T.boutRow(ed, 1)).toBeVisible();
+    const { shiro, aka } = pair;
     await playEncounter(ed, boutsFor(names, script, { shiro, aka }));
   }
   await openLeague(page, id);

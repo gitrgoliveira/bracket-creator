@@ -396,15 +396,20 @@ jobs:
             curl -fs -o /dev/null http://localhost:18080/api/auth-config && break
             sleep 1
           done
-          for path in /dist/app.js /dist/glossary_data.js /vendor/preact.min.js \
-            /vendor/hooks.umd.js /vendor/compat.umd.js /vendor/preact-router.umd.js; do
-            if ! curl -fsS -o /dev/null "http://localhost:18080$path"; then
-              echo "::error::the DMG's app did not serve $path"
-              cat "$log"
-              exit 1
-            fi
+          # The built front end (make frontend/build), as release.yaml's
+          # package check fetches it: the two bundles, vendor.js with the four
+          # Preact files, app.css and a font, and each page naming its own
+          # bundle. An app built with no front end still runs `version` fine
+          # but serves a blank page, which this catches.
+          fail() { echo "::error::$1"; cat "$log"; exit 1; }
+          for path in /dist/bundle_viewer.js /dist/bundle_operator.js /dist/app.css \
+            /dist/fonts/archivo/archivo-latin.woff2; do
+            curl -fsS -o /dev/null "http://localhost:18080$path" || fail "the DMG's app did not serve $path"
           done
-          echo "The DMG's app served the page's script and Preact"
+          [ "$(curl -fsS http://localhost:18080/dist/vendor.js | wc -c)" -gt 20000 ] || fail "the DMG's app served no Preact in /dist/vendor.js"
+          curl -fsS http://localhost:18080/ | grep -q 'bundle_viewer.js"' || fail "the DMG's public page does not name the viewer bundle"
+          curl -fsS http://localhost:18080/admin | grep -q 'bundle_operator.js"' || fail "the DMG's organiser page does not name the operator bundle"
+          echo "The DMG's app served its front end and Preact"
 
       - name: Keep the DMG
         uses: actions/upload-artifact@v7

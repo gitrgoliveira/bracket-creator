@@ -96,13 +96,21 @@ test.describe('spectator on a phone', () => {
       const women = page.locator('.vlist-item--comp', { hasText: 'Women Open' });
       await expect(kendo).toContainText('12 players');
       await expect(women).toContainText('6 players');
-      await expect(page.locator('.viewer-nav-card')).toContainText('18 matches · 2 courts');
-      // Up next: the first three bouts of court A, K numbers beside the names.
-      await expect(page.locator('.viewer__upnext-title')).toHaveText(/^Up next · 3$/);
-      await expect(page.locator('button.vsched-item')).toHaveCount(3);
-      await expect(page.locator('button.vsched-item').first()).toContainText(ids.first.shiro);
-      await expect(page.locator('button.vsched-item').first()).toContainText(ids.first.aka);
-      await expect(page.locator('button.vsched-item').first()).toContainText(/K\d+/);
+      await expect(kendo.locator('.vlist-item__pct')).toHaveText('0 matches / 12');
+      await expect(page.locator('.viewer-nav-card').first()).toContainText('Every match');
+      // The board: nothing runs yet, so each shiaijo's row in Now reads
+      // "Between matches"; each shiaijo's card holds its next three bouts.
+      const now = page.getByTestId('home-now');
+      await expect(now.locator('.court-slot--empty')).toHaveCount(2);
+      await expect(now).toContainText('Between matches');
+      const courtA = page.getByTestId('home-court-A');
+      await expect(courtA.locator('.slot-lbl')).toHaveText(['Next', 'Get ready', 'Go to court']);
+      await expect(page.getByTestId('home-court-B').locator('.slot-lbl')).toHaveText(['Next', 'Get ready', 'Go to court']);
+      // Court A's Next is the operator's Up next, K numbers beside the names.
+      const next = courtA.locator('button.court-slot').first();
+      await expect(next).toContainText(ids.first.shiro);
+      await expect(next).toContainText(ids.first.aka);
+      await expect(next).toContainText(/K\d+/);
       await shot(page, 'home', { fullPage: true });
     });
 
@@ -368,8 +376,10 @@ test.describe('spectator on a phone', () => {
       });
     };
 
+    // The first row on Home's board is Shiaijo A's in the Now section: the
+    // running second bout (Shiaijo B is between matches and has no row to tap).
     await door('Home: the Now list',
-      async () => { await page.goto('/'); await homeNowRow(page).tap(); },
+      async () => { await page.goto('/'); await homeNowRow(page).first().tap(); },
       { shiro: '', aka: '' },
       () => awardIppon(op, 'shiro', 'M'),
       { shiro: 'M', aka: '' });

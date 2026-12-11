@@ -271,12 +271,12 @@ func (e *Engine) computeStandingsFrom(loader poolStandingsLoader, compId string)
 		band = newBreakBand(comp, pools, bracket)
 	}
 
-	// Map match results by pool using poolNameFromMatchID so hyphenated pool
+	// Map match results by pool using PoolNameFromMatchID so hyphenated pool
 	// names (e.g. "Pool A-East") are handled correctly for all ID forms
 	// ("Pool A-East-0", "Pool A-East-TB-0", "Pool A-East-DH-0").
 	poolResults := make(map[string][]state.MatchResult)
 	for _, r := range results {
-		if pn, ok := poolNameFromMatchID(r.ID); ok {
+		if pn, ok := PoolNameFromMatchID(r.ID); ok {
 			poolResults[pn] = append(poolResults[pn], r)
 		}
 	}
@@ -584,7 +584,7 @@ func applyJointThirdRanks(comp *state.Competition, sorted []state.PlayerStanding
 //     exemption (LeagueTwoThirdPlaces + MinPosition >= 3).
 //
 // matches contains only the regular+supplementary matches for this specific
-// pool (already filtered upstream by poolNameFromMatchID).
+// pool (already filtered upstream by PoolNameFromMatchID).
 //
 // rosterIndex is computeStandingsFrom's OWN identity index (playerStandings,
 // built from p.Players in the pool's on-disk roster order), threaded through

@@ -340,18 +340,17 @@ if (typeof window !== 'undefined') {
     // C2: expose sync-status pub/sub so components loaded as window.* globals
     // (admin_scoring_modal.jsx, etc.) can subscribe without an ES import.
     window.subscribeSyncStatus = subscribeSyncStatus;
-    // bc-offl: the held-writes count, for the admin topbar (admin_shell.jsx is
-    // script-tagged and cannot ES-import this script-tagged module).
+    // bc-offl: the held-writes count, for the admin topbar (admin_shell.jsx
+    // reads it off `window` rather than importing this module).
     window.subscribeUnsentWrites = subscribeUnsentWrites;
     // mp-gpra: terminal-write failure pub/sub: lets the score editor show an
     // explicit "not saved" state when a queued terminal write is permanently dropped.
     window.subscribeTerminalWriteFailed = subscribeTerminalWriteFailed;
     window.subscribeQueueAlert = subscribeQueueAlert;
     // No `window` mirror for the not-landed predicates or their banner copy:
-    // every consumer imports write_result.jsx directly. That module is
-    // import-only (never script-tagged), so even a script-tagged surface can
-    // import it without the double-module-eval hazard the mirrors existed to
-    // dodge.
+    // every consumer imports write_result.jsx directly. That module is an
+    // import-only leaf, so any surface can import it without taking on this
+    // module's write queue, which the mirrors existed to avoid.
     // mp-gpra: reconnectEvents and hasPendingTerminalWrite are on window.API
     // (via the API object above): no separate window assignments needed.
 }

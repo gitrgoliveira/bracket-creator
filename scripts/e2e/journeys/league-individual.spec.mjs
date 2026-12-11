@@ -24,7 +24,7 @@
 //                restored as a copy): the same tie at 4th-5th, no bout, the
 //                two sharing 4th
 //   both barred  a tie at 1st between two competitors who both withdrew: the
-//                court console lists their ippon-shobu but never as Up next,
+//                court console lists their ippon-shobu but never as Next,
 //                records it drawn (neither can fight), and the desk draws lots;
 //                giving that drawn bout a winner then warns that its result
 //                replaces the lots, and Cancel keeps them
@@ -159,7 +159,7 @@ async function playOnPools(page, nums, planFor) {
 }
 
 // The court operator: wait until the console holds a bout between two of
-// `among` (Up next, or already running after a Finish + Start Next), and
+// `among` (Next, or already running after a Finish + Start Next), and
 // return its pairing.
 async function boutOnCourt(page, among) {
   let pair = null;
@@ -217,7 +217,7 @@ async function readDesk(page) {
   };
 }
 
-// What the court operator reads: the Up next card, the Upcoming rows, and the
+// What the court operator reads: the Next card, the Upcoming rows, and the
 // running bout's meta line when one runs.
 async function readCourt(page) {
   const card = upNextCard(page);
@@ -493,7 +493,7 @@ test.describe('league-individual', () => {
       await boutOnCourt(page, [A, B]);
       const court = await readCourt(page);
       shots.upNext = await shot(page, `${flow}-console-up-next`, { fullPage: true });
-      record({ step: 'court', action: 'the ippon-shobu Up next', ...court, screenshot: shots.upNext });
+      record({ step: 'court', action: 'the ippon-shobu Next', ...court, screenshot: shots.upNext });
       expect(court.upNext).toMatch(/tie-?break/i);
       await ensureRunning(page);
       shots.running = await shot(page, `${flow}-console-running`, { fullPage: true });
@@ -710,9 +710,9 @@ test.describe('league-individual', () => {
   // bar closes nothing else. A and B end level at 1st (W2 L1 D1, the same
   // points), E 3rd (W2 L2), C and D level at 4th (shared, nothing asked). The
   // engine adds the A v B ippon-shobu; neither can fight it, so the court
-  // console lists it but never as Up next, the operator records it drawn, and
+  // console lists it but never as Next, the operator records it drawn, and
   // the desk draws lots for 1st.
-  test('both sides barred at 1st: the console lists the ippon-shobu but never as Up next, records it drawn, and lots decide 1st', async ({ page, browser, baseURL }) => {
+  test('both sides barred at 1st: the console lists the ippon-shobu but never as Next, records it drawn, and lots decide 1st', async ({ page, browser, baseURL }) => {
     test.setTimeout(600_000);
     const { record, shot } = recorder('both-barred');
     const flow = 'both-barred';
@@ -768,7 +768,7 @@ test.describe('league-individual', () => {
       expect(desk.finished).toBe(false);
     });
 
-    await test.step('court: the ippon-shobu is listed with the barred notice and is never Up next', async () => {
+    await test.step('court: the ippon-shobu is listed with the barred notice and is never Next', async () => {
       await openShiaijo(page, court);
       const row = page.locator('.shiaijo-qrow').filter({ has: page.getByTestId('barred-match-notice') });
       await expect(row, 'the ippon-shobu is listed with why it cannot start').toHaveCount(1);
@@ -783,7 +783,7 @@ test.describe('league-individual', () => {
       record({ step: 'court', action: 'the console with the barred ippon-shobu', ...court1,
         notice: (await notice.innerText()).replace(/\s+/g, ' ').trim(),
         screenshot: await shot(page, `${flow}-console-up-next`, { fullPage: true }) });
-      expect(await upNextCard(page).count(), 'a bout neither side can fight is never Up next').toBe(0);
+      expect(await upNextCard(page).count(), 'a bout neither side can fight is never Next').toBe(0);
       expect(court1.running).toBe(false);
       await expect(notice.getByRole('button', { name: TEXT.recordDrawn })).toBeVisible();
       // This bout never runs (neither side can fight it), so the flow has no

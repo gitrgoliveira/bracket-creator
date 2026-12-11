@@ -62,11 +62,12 @@ const finalRow = (overrides = {}) => ({
 });
 
 // Another competition whose final has the same match id, listed first, so a
-// lookup by id alone would find it instead.
+// lookup by id alone would find it instead. It runs on Shiaijo B, since the
+// home's Now section shows one running match per shiaijo.
 const otherComp = {
   id: 'c0', name: 'Veterans', kind: 'individual', teamSize: 0, format: 'knockout',
-  status: 'knockout', courts: ['A'], players: [], poolMatches: [],
-  bracket: { rounds: [[finalRow({ sideA: side('p8', 'Suzuki'), sideB: side('p9', 'Kato'), modifiedAt: 999, ipponsA: ['D'] })]] },
+  status: 'knockout', courts: ['B'], players: [], poolMatches: [],
+  bracket: { rounds: [[finalRow({ court: 'B', sideA: side('p8', 'Suzuki'), sideB: side('p9', 'Kato'), modifiedAt: 999, ipponsA: ['D'] })]] },
 };
 
 const openComp = (overrides = {}) => ({
@@ -76,7 +77,7 @@ const openComp = (overrides = {}) => ({
   ...overrides,
 });
 
-const tournament = (comp) => ({ mode: 'self-run', name: 'T', date: '', courts: ['A'], competitions: [otherComp, comp] });
+const tournament = (comp) => ({ mode: 'self-run', name: 'T', date: '', courts: ['A', 'B'], competitions: [otherComp, comp] });
 
 const home = (t) => <ViewerHome tournament={t} onSelectCompetition={vi.fn()} onAdminClick={vi.fn()} onOpenSchedule={vi.fn()} onRegister={vi.fn()} onOpenResults={vi.fn()} />;
 const schedule = (t) => <ViewerSchedule tournament={t} onBack={vi.fn()} tweaks={{ showDojo: true }} />;
@@ -85,7 +86,7 @@ const schedule = (t) => <ViewerSchedule tournament={t} onBack={vi.fn()} tweaks={
 const yamadaRow = (selector) => [...document.querySelectorAll(selector)].find((el) => el.textContent.includes('Yamada'));
 
 describe.each([
-  ['Home', home, 'button.vsched-item'],
+  ['Home', home, 'button.court-slot'],
   ['Schedule', schedule, 'button.tw-match'],
 ])('%s: a match opened from the page follows the live data (bc-dhas)', (_name, page, rowSelector) => {
   async function openEditor() {

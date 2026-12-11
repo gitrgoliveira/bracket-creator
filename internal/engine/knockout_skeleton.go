@@ -378,11 +378,11 @@ func PoolCourtByName(matches []state.MatchResult) map[string]string {
 	courts := make(map[string]string)
 	split := make(map[string]bool)
 	for _, m := range matches {
-		// poolNameFromMatchID, not a first-hyphen split: it is this package's
+		// PoolNameFromMatchID, not a first-hyphen split: it is this package's
 		// owner of that parse and it handles the -TB-/-DH- suffixes and a pool
 		// name that itself contains a hyphen, where a naive cut silently folds
 		// two pools into one key and reports the pair as split.
-		pool, ok := poolNameFromMatchID(m.ID)
+		pool, ok := PoolNameFromMatchID(m.ID)
 		if !ok || pool == "" {
 			continue
 		}

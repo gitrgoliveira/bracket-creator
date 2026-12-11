@@ -235,11 +235,23 @@ export const recipes = [
     route: '/',
     viewport: { width: 804, height: 900 },
     capture: 'fullPage',
-    // viewer_home.jsx:300, the tournament name header. Not
-    // [data-testid="viewer-home-display-modes"] (viewer_home.jsx:535): that
-    // testid sits inside a collapsed <details>, present in the DOM but not
-    // "visible" per Playwright's default waitFor state, so it times out.
-    waitFor: '.viewer__title--lg',
+    // The home's board (HomeBoard, viewer_home.jsx): its Now section, or the
+    // line saying nothing is running. The board reads the slim window, which
+    // arrives after the tournament name header does, so waiting on the header
+    // alone could photograph the page before the Now and Next sections drew.
+    // Not [data-testid="viewer-home-display-modes"]: that testid sits inside a
+    // collapsed <details>, present in the DOM but not "visible" per
+    // Playwright's default waitFor state, so it times out.
+    waitFor: '[data-testid="home-now"], [data-testid="home-board-none"]',
+    // The demo tournament has competitions under way, so the home shows its
+    // Now section and the Next card of each shiaijo.
+    assert: async ({ page }) => {
+      for (const id of ['home-now', 'home-next']) {
+        if (!(await page.locator(`[data-testid="${id}"]`).first().isVisible())) {
+          throw new Error(`viewer-home: the home board has no ${id} section`);
+        }
+      }
+    },
   },
   {
     name: 'viewer-competition',

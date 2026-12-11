@@ -1,14 +1,11 @@
 // viewer_standings.jsx: pool/standings components extracted from viewer.jsx
 // (mp-pxxc step 5). Pure file split: no behaviour change.
 //
-// Sharing model: esbuild compiles each .jsx to dist/.js individually (no bundle);
-// the server rewrites `/dist/X.jsx` → the compiled `X.js`, so ES `import "./X.jsx"`
-// specifiers resolve in the browser. viewer.js is the SOLE viewer entry script in
-// index.html and imports this module: do NOT give it its own <script type="module">
-// tag, or the browser fetches it under a second URL (.js?v=N vs .jsx) and evaluates
-// it twice (double-load; same class as mp-zd1v). admin_pools.jsx also imports
-// rankOrdinal from here by the same ".jsx" specifier, so it shares this one
-// module instance rather than loading a second copy.
+// Sharing model: `make frontend/build` bundles the whole module graph into one
+// script per page (bundle_viewer.jsx, bundle_operator.jsx), so this module is
+// ES-imported only and every importer shares the one instance of it. Give it no
+// script tag of its own. admin_pools.jsx also imports
+// rankOrdinal from here, so it shares this one module instance.
 //
 // Cycle note: viewer.jsx imports from this file and re-exports every symbol
 // here (plus window.* assignments) so the public surface of viewer.jsx is
@@ -25,7 +22,7 @@ import { sameCompetitor, nameBesideBadge } from './competitor_identity.jsx';
 // NumberedName: single owner of the number-chip-on-the-outer-side rule
 // (bc-dnst); see that file's header for why this stays an ES import.
 import { NumberedName } from './numbered_name.jsx';
-import { SideLabel } from './side_cell.jsx';
+import { SideLabel, SidePointsChips } from './side_cell.jsx';
 // teamNameMark: the match-level Kiken/Fus. mark a default-win decision gives
 // a TEAM row, placed beside the withdrawn team's name (bc-tmfn). Reused here
 // rather than re-derived: see its header in match_scoreboard.jsx.
@@ -34,6 +31,7 @@ import { barredNameMark } from './barred_chip.jsx';
 import { Icon } from './icon.jsx';
 import { engiShape } from './engi_entry.jsx';
 import { isTeamCompetition } from './competition_shape.jsx';
+import { matchShowsScore } from './match_shows_score.jsx';
 
 const { useState, useMemo } = React;
 const EmptyState = window.EmptyState;
@@ -264,7 +262,7 @@ export function SwissStandingsViewer({ competition, poolMatches, tweaks }) {
 // showDataIssues: see PoolsViewer below. A league is a single round-robin pool
 // and its team encounters carry the same sub-bouts, so it needs the same
 // notices and the same admin-only gate.
-export function LeagueStandingsViewer({ competition, poolMatches, tweaks, onMatchClick, highlightPlayers, showDataIssues }) {
+export function LeagueStandingsViewer({ competition, poolMatches, tweaks, onMatchClick, highlightPlayers, showDataIssues, scoresBySide }) {
   const c = competition;
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -433,6 +431,8 @@ export function LeagueStandingsViewer({ competition, poolMatches, tweaks, onMatc
                         m={m}
                         num={idx + 1}
                         onMatchClick={onMatchClick ? () => onMatchClick(enriched) : null}
+                        scoresBySide={scoresBySide}
+                        isTeam={!isRepBout}
                       />
                       {showDataIssues && matchDataUnreadable(m) ? <UnreadableBoutsNote /> : null}
                     </React.Fragment>
@@ -446,6 +446,8 @@ export function LeagueStandingsViewer({ competition, poolMatches, tweaks, onMatc
                         num={idx + 1}
                         isEngi={isEngi}
                         onMatchClick={onMatchClick ? () => onMatchClick(enriched) : null}
+                        scoresBySide={scoresBySide}
+                        isTeam={false}
                       />
                       {showDataIssues && matchDataUnreadable(m) ? <UnreadableBoutsNote /> : null}
                     </React.Fragment>
@@ -684,7 +686,14 @@ export function rankOrdinal(rank) {
 // in a solo engi competition, one competitor. A pair renders member1 over
 // member2 stacked, matching the engi score editor layout; a one-name side
 // renders one line, since engiPairParts returns no second part for it.
-export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi }) => {
+// scoresBySide: the court console's editor only, passed down from
+// ShiaijoContext through PoolsViewer / LeagueStandingsViewer. A running or
+// finished match's middle becomes two tinted chips, one per side
+// (SidePointsChips), and an unscored one keeps "vs"; every public page keeps
+// the single middle score. isTeam: the list's own team signal for a row (a
+// representative bout in a team competition is an individual bout), so a team
+// match just started reads "IV 0 PW 0" rather than an individual's dash.
+export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi, scoresBySide, isTeam }) => {
   // Competitor numbers ride on the OUTER side of the name: Shiro's before it,
   // Aka's after it.
   const aFull = typeof m.sideA === "object" ? (m.sideA?.name || "TBD") : m.sideA;
@@ -708,13 +717,14 @@ export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi }
   const akaWonDH = wonDH(m.sideA);   // aka = sideA
 
   // bc-tmfn: a TEAM row's score cell (window.matchStateCell → teamIVPWScore)
-  // is deliberately free of marks, so the match-level Kiken/Fus. a default
-  // win closed a team match with rides beside the withdrawn team's NAME
-  // instead -- the ONE shared computation (window.teamMatchMarks,
-  // bracket.jsx), which derives its own team-row signal from m.subResults
-  // (bc-cse) so an individual match's own mark, already inline in
-  // matchStateCell's score string, is never doubled here.
-  const { shiro: teamShiroMark, aka: teamAkaMark } = window.teamMatchMarks ? window.teamMatchMarks(m) : { shiro: "", aka: "" };
+  // is deliberately free of marks, so the match-level Kiken/Fus. a kiken,
+  // fusenpai or fusensho decision closed a team match with rides beside the
+  // team's NAME instead -- the ONE shared computation (window.teamMatchMarks).
+  // Pass the row's own isTeam signal so a team match closed before any bout
+  // (empty subResults) still keeps its mark; callers that omit isTeam keep
+  // teamMatchMarks's m.subResults derivation so an individual match's inline
+  // score mark is never doubled here.
+  const { shiro: teamShiroMark, aka: teamAkaMark } = window.teamMatchMarks ? window.teamMatchMarks(m, isTeam) : { shiro: "", aka: "" };
 
   const handleClick = onMatchClick ? () => onMatchClick(m) : undefined;
 
@@ -731,16 +741,24 @@ export const PoolNumberedMatchRow = React.memo(({ m, num, onMatchClick, isEngi }
         {shiroWonDH ? <DHBadge /> : null}
         {bDN ? <span className="pool-match-numbered-row__name">{bDN}</span> : null}
       </div>
-      <span className="pool-match-numbered-row__score">
-        {/* Running matches are ALSO signalled by the row highlight (shared
-            .is-running), not just a centre score: matchStateCell shows the
-            final score once completed, the live IV/PW aggregate for a
-            running TEAM match (never a side mark, so no closed-set risk in
-            this [name][score][name] row), and otherwise the plain "vs"
-            middle -- a running INDIVIDUAL match stays "vs" here until it
-            completes (a dash is never a middle value either way). */}
-        {window.matchStateCell(m)}
-      </span>
+      {scoresBySide && matchShowsScore(m) ? (
+        // The team's Kiken/Fus. stays beside its name (teamNameMark above), so
+        // the chips carry the figures without it.
+        <SidePointsChips match={m} isTeam={isTeam} className="pool-match-numbered-row__score" />
+      ) : (
+        <span className="pool-match-numbered-row__score">
+          {/* Running matches are ALSO signalled by the row highlight (shared
+              .is-running), not just a centre score: matchStateCell shows the
+              final score once completed, the live IV/PW aggregate for a
+              running TEAM match (never a side mark, so no closed-set risk in
+              this [name][score][name] row), and otherwise the plain "vs"
+              middle -- a running INDIVIDUAL match stays "vs" here until it
+              completes (a dash is never a middle value either way). An
+              unscored match under scoresBySide reaches here and reads "vs"
+              through the same gate. */}
+          {window.matchStateCell(m, isTeam)}
+        </span>
+      )}
       <div className="pool-match-numbered-row__side pool-match-numbered-row__side--aka">
         <SideLabel side="aka" />
         {/* Aka is right-aligned, so the DH pill goes BEFORE the name to sit on
@@ -850,7 +868,7 @@ export function qualifiersForPool(competition, pool) {
 // the competitor with the place a swap names them by, or null) and a match
 // opens nothing. Like showDataIssues it is the whole audience gate: the public
 // viewer never passes it, and without it this renders exactly as before.
-export function PoolsViewer({ pools, standings, poolMatches, tweaks, competition, onMatchClick, highlightPlayers, showDataIssues, swap }) {
+export function PoolsViewer({ pools, standings, poolMatches, tweaks, competition, onMatchClick, highlightPlayers, showDataIssues, swap, scoresBySide }) {
   const isTeam = isTeamCompetition(competition);
   // Engi-Kyogi (kata competition): flag-count scoring. Standings show
   // Victories (V) and total Flags columns only.
@@ -1076,6 +1094,8 @@ export function PoolsViewer({ pools, standings, poolMatches, tweaks, competition
                             m={m}
                             num={idx + 1}
                             onMatchClick={matchClick ? () => matchClick(enriched) : null}
+                            scoresBySide={scoresBySide}
+                            isTeam={!isRepBout}
                           />
                           {/* Its own line rather than a glyph in the row: the row
                               is a four-column grid whose centre cell is the
@@ -1094,6 +1114,8 @@ export function PoolsViewer({ pools, standings, poolMatches, tweaks, competition
                             num={idx + 1}
                             isEngi={isEngi}
                             onMatchClick={matchClick ? () => matchClick(enriched) : null}
+                            scoresBySide={scoresBySide}
+                            isTeam={false}
                           />
                           {showDataIssues && matchDataUnreadable(m) ? <UnreadableBoutsNote /> : null}
                         </React.Fragment>

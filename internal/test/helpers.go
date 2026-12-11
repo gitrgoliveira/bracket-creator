@@ -140,33 +140,25 @@ type CourtBand struct {
 // header is a failure, and saying so in the words that sheet's operator needs,
 // stays with the test that knows which workbook it is looking at.
 func ReadCourtBands(rows [][]string, columnsPerCourt int) []CourtBand {
-	// The header row is the first one, read through firstRow rather than as
-	// rows[0]: gosec (G602, golangci-lint v2.16.0) flags rows[0] as a
-	// possible out-of-range index even right after the length check, the
-	// same class of false positive forcePoolSizeFromCounts and
-	// excel_data.go's pool loop work round.
-	header := firstRow(rows)
 	var bands []CourtBand
-	for col, value := range header {
-		court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
-		if !ok {
-			continue
+	// The court headings sit in the first row. Ranging over the first row,
+	// sliced, reads it only when there is one, without indexing rows[0]
+	// (gosec G602 in golangci-lint v2.16.0 flagged that index despite a
+	// len guard before it).
+	for _, header := range rows[:min(1, len(rows))] {
+		for col, value := range header {
+			court, ok := strings.CutPrefix(value, ShiaijoHeaderPrefix)
+			if !ok {
+				continue
+			}
+			bands = append(bands, CourtBand{
+				Court:    court,
+				Col:      col,
+				Occupied: bandOccupied(rows, col, columnsPerCourt),
+			})
 		}
-		bands = append(bands, CourtBand{
-			Court:    court,
-			Col:      col,
-			Occupied: bandOccupied(rows, col, columnsPerCourt),
-		})
 	}
 	return bands
-}
-
-// firstRow is rows' first row, or nil when rows is empty.
-func firstRow(rows [][]string) []string {
-	for _, row := range rows {
-		return row
-	}
-	return nil
 }
 
 // bandOccupied reports whether any row BELOW the header row carries a non-blank

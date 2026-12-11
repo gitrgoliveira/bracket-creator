@@ -44,6 +44,46 @@ function Route(props) {
     return React.createElement(props.component || 'div', props);
 }
 
+// The two bundles (bc-slim FR1). A page under /admin runs the operator bundle
+// and every other page the viewer bundle; the server names the one the path
+// asks for (serveIndexHTML, internal/mobileapp/index_meta.go), with the same
+// test as parsePath's in app.jsx, a path that starts with "/admin". The viewer
+// bundle does not hold the operator's screens, so a move across that boundary
+// is a full page load, in both directions, and never a history change.
+const BUNDLE_FILES = { viewer: 'bundle_viewer.js', operator: 'bundle_operator.js' };
+
+// bundleForPath: the bundle a path is served with.
+function bundleForPath(pathname) {
+    return pathname.startsWith('/admin') ? 'operator' : 'viewer';
+}
+
+// pageBundle: the bundle this page runs, read off its own script tag; null
+// where no bundle tag is on the page (the tests), where nothing crosses.
+function pageBundle() {
+    if (typeof document === 'undefined') return null;
+    for (const s of document.querySelectorAll('script[src]')) {
+        const src = s.getAttribute('src') || '';
+        for (const [name, file] of Object.entries(BUNDLE_FILES)) {
+            if (src.endsWith('/' + file)) return name;
+        }
+    }
+    return null;
+}
+
+// crossesBundle: whether going to `url` (a path, or a whole URL) needs the
+// other bundle than the one this page runs.
+function crossesBundle(url) {
+    const loaded = pageBundle();
+    if (!loaded) return false;
+    let pathname;
+    try {
+        pathname = new URL(url, window.location.href).pathname;
+    } catch {
+        return false;
+    }
+    return bundleForPath(pathname) !== loaded;
+}
+
 // Imperative navigation.
 //
 // NOTE: we deliberately do NOT delegate to preact-router's route() here.
@@ -73,6 +113,13 @@ function Route(props) {
 // and the URL-sync effect's `location.pathname !== url` guard prevents
 // any re-entry on a possible re-render.
 function route(url, replace = false) {
+    // A move across the /admin boundary loads the page afresh: the other side
+    // runs the other bundle (crossesBundle below).
+    if (crossesBundle(url)) {
+        if (replace) window.location.replace(url);
+        else window.location.assign(url);
+        return true;
+    }
     if (typeof window !== 'undefined' && window.history) {
         if (replace) window.history.replaceState(null, '', url);
         else window.history.pushState(null, '', url);
@@ -162,8 +209,8 @@ function getCurrentUrl() {
 
 const Link = _Link || ((props) => React.createElement('a', props, props.children));
 
-export { Router, Route, route, Link, useQuery, getCurrentUrl, parseSearch };
+export { Router, Route, route, Link, useQuery, getCurrentUrl, parseSearch, bundleForPath, pageBundle, crossesBundle };
 
 if (typeof window !== 'undefined') {
-    window.AppRouter = { Router, Route, route, Link, useQuery, getCurrentUrl, parseSearch };
+    window.AppRouter = { Router, Route, route, Link, useQuery, getCurrentUrl, parseSearch, bundleForPath, pageBundle, crossesBundle };
 }

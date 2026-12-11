@@ -1351,7 +1351,7 @@ func TestPoolRescore_CorruptBracket_FailsClosed(t *testing.T) {
 
 // TestKnockoutRescore_NotGatedAsPoolMatch verifies the requalification check
 // does not mistake a knockout (bracket) match for a pool match. Bracket IDs
-// ("m-rN-i") parse as a pool via poolNameFromMatchID's trailing-"-digits"
+// ("m-rN-i") parse as a pool via PoolNameFromMatchID's trailing-"-digits"
 // rule, so without the IsPoolMatchID gate a KO re-score would run the pool
 // check. Re-scoring a KO match with nothing downstream must succeed.
 // (Copilot review, PR #246.)

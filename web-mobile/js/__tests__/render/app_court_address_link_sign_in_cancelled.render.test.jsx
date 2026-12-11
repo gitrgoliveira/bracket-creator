@@ -9,6 +9,11 @@ import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle } from '../helpers/mount_app.js';
 
+// The public home reads the live window (fetchViewerWindow); the open
+// folder holds no competitions here.
+const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn(async () => []) }));
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({ ...(await importOriginal()), fetchViewerWindow }));
+
 function ProbeAdminApp() {
   return <div data-testid="admin-app">organiser page</div>;
 }

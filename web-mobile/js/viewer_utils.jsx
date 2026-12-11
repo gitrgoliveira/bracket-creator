@@ -1,16 +1,14 @@
 // viewer_utils.jsx: utility helpers extracted from viewer.jsx (mp-pxxc step 1).
 // Pure file split: no behaviour change.
 //
-// Sharing model: esbuild compiles each .jsx to dist/.js individually (no bundle);
-// the server rewrites `/dist/X.jsx` → the compiled `X.js`, so ES `import "./X.jsx"`
-// specifiers resolve in the browser. viewer.js is the SOLE viewer entry script in
-// index.html and imports this module: do NOT give it its own <script type="module">
-// tag, or the browser fetches it under a second URL (.js?v=N vs .jsx) and evaluates
-// it twice (double-load; same class as mp-zd1v).
+// Sharing model: `make frontend/build` bundles the whole module graph into one
+// script per page (bundle_viewer.jsx, bundle_operator.jsx), so this module is
+// ES-imported only and every importer shares the one instance of it. Give it no
+// script tag of its own.
 //
 // pool_ids.jsx and competition_shape.jsx are leaf modules (no imports, no side
 // effects), so importing them here does not introduce a load-order dependency
-// or a double-eval risk.
+// or a cycle.
 import { isTeamCompetition } from './competition_shape.jsx';
 import { isSupplementaryBout, teamMatchTypeFor, poolNameOf, swissRoundLabel, poolMatchNumberOf } from './pool_ids.jsx';
 
@@ -56,9 +54,9 @@ if (typeof window !== 'undefined') {
 }
 
 // Lazy window proxy for the shared DD-MM-YYYY date comparator. window.compareDmy
-// is attached by admin_helpers.jsx, whose <script> tag loads AFTER viewer.js:
-// safe because this proxy is only invoked at render time (after every module tag
-// has executed). Kept here so both viewer_schedule.jsx and viewer_home.jsx import
+// is attached by admin_helpers.jsx, which the bundles import AFTER viewer.jsx:
+// safe because this proxy is only invoked at render time (after every module
+// has evaluated). Kept here so both viewer_schedule.jsx and viewer_home.jsx import
 // a single source rather than re-declaring it.
 export const compareDmy = (a, b) => window.compareDmy(a, b);
 
@@ -113,6 +111,8 @@ export function compMatches(c) {
   if (!c.status || c.status === "setup") return out;
 
   const compTMT = teamMatchTypeFor(c);
+  // The day the server numbers this competition's queue places on (courtStages).
+  const compDate = (c.date || c.config?.date || "").trim();
   const rawPoolMatches = c.poolMatches || (c.pools ? c.pools.flatMap(p => (p.matches || []).map(m => ({ ...m, phase: "pool", poolName: p.poolName || p.name, phaseName: p.poolName || p.name }))) : []);
   // Pool supplementary bouts (daihyosen "Pool X-DH-N" and tiebreaker
   // "Pool X-TB-N") are representative bouts scored as individual matches even in
@@ -132,7 +132,7 @@ export function compMatches(c) {
     // omit (or null) phase/poolName/phaseName, so if `...m` came last it would
     // clobber the derived pool name with undefined. derivedPool already prefers
     // m.poolName when present, so putting it last is both safe and authoritative.
-    out.push({ ...m, phase: "pool", poolName: derivedPool, phaseName: derivedPool, compId: c.id, compName: c.name, compFormat: c.format, compKind: isRepBout ? "" : c.kind, teamSize: isRepBout ? 0 : c.teamSize, compEngi: !!c.engi, teamMatchType: isRepBout ? "" : compTMT });
+    out.push({ ...m, phase: "pool", poolName: derivedPool, phaseName: derivedPool, compId: c.id, compName: c.name, compFormat: c.format, compKind: isRepBout ? "" : c.kind, teamSize: isRepBout ? 0 : c.teamSize, compEngi: !!c.engi, teamMatchType: isRepBout ? "" : compTMT, compDate });
   });
 
   // mp-9dz: a preview bracket on a mixed source carries pool-origin
@@ -165,6 +165,7 @@ export function compMatches(c) {
     teamSize: c.teamSize,
     compEngi: !!c.engi,
     teamMatchType: compTMT,
+    compDate,
   })));
 
   // Bronze (3rd-place) knockout: a sibling of bracket.rounds (naginata only),
@@ -188,6 +189,7 @@ export function compMatches(c) {
       teamSize: c.teamSize,
       compEngi: !!c.engi,
       teamMatchType: compTMT,
+      compDate,
     });
   }
 
@@ -198,10 +200,12 @@ export function compMatches(c) {
   // the draw numbers a pool's bouts in the order they are played (operator
   // ruling 2026-10-04), so a new draw's N is its place in the playing order,
   // and a bout keeps its number when the queue is reordered. poolCount is the number of REGULAR round-robin matches with the same
-  // poolName, which equals N*(N-1)/2 for a pool of N players. Tiebreak
-  // ("-TB-") and pool-daihyosen ("-DH-") bouts are NOT part of the RR schedule,
-  // so they are excluded here: counting them would inflate poolCount and shift
-  // "Match N of M" for the regular bouts. Such bouts simply get no position.
+  // poolName, which equals N*(N-1)/2 for a pool of N players (or the
+  // server's pre-cut poolMatchTotals on the window read, which holds only some
+  // of a pool's matches). Tiebreak ("-TB-") and pool-daihyosen ("-DH-") bouts
+  // are NOT part of the RR schedule, so they are excluded here: counting them
+  // would inflate poolCount and shift "Match N of M" for the regular bouts.
+  // Such bouts simply get no position.
   const NON_RR_ID_RE = /-(?:TB|DH)-\d+$/;
   // Null-prototype: poolName is user-controlled, so a pool literally named
   // "__proto__"/"constructor" must not pollute the map or collide with
@@ -214,8 +218,10 @@ export function compMatches(c) {
     if (!poolMatchesByPool[pn]) poolMatchesByPool[pn] = [];
     poolMatchesByPool[pn].push(m);
   }
-  for (const pms of Object.values(poolMatchesByPool)) {
-    const count = pms.length;
+  for (const [pn, pms] of Object.entries(poolMatchesByPool)) {
+    const count = c.poolMatchTotals && Object.hasOwn(c.poolMatchTotals, pn)
+      ? c.poolMatchTotals[pn]
+      : pms.length;
     pms.forEach((m) => {
       m.poolPosition = poolMatchNumberOf(m.id);
       m.poolCount = count;

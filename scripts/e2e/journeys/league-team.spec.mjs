@@ -548,10 +548,10 @@ test.describe('league-team', () => {
       expect(dh.score).toBe('vs');
     });
 
-    await test.step('court console: the daihyosen Up next (F12), decided by one men for A', async () => {
+    await test.step('court console: the daihyosen Next (F12), decided by one men for A', async () => {
       await openShiaijo(page, court);
       // The court operator runs the tie-breaker: it must reach the console.
-      await expect(upNextCard(page), 'the daihyosen is Up next on the court console').toBeVisible();
+      await expect(upNextCard(page), 'the daihyosen is Next on the court console').toBeVisible();
       const played = await playTiebreakOnCourt(page, { among: [A, B], winner: A, shot, flow: 'tie-at-1st' });
       const why = /tie-?breaker|daihyosen|representative|play-?off|podium|decid/i;
       f12 = { cardText: played.upNext, meta: played.meta };
@@ -940,7 +940,7 @@ test.describe('league-team', () => {
 
     await test.step('court console: the daihyosen for 3rd, decided by one men for C', async () => {
       await openShiaijo(page, court);
-      await expect(upNextCard(page), 'the daihyosen is Up next on the court console').toBeVisible();
+      await expect(upNextCard(page), 'the daihyosen is Next on the court console').toBeVisible();
       const played = await playTiebreakOnCourt(page, { among: [C, D], winner: C, shot, flow: 'tie-at-3rd' });
       record({ step: 'console', action: 'the daihyosen for 3rd', ...played });
       expect(played.finishLabel).toBe('Finish');

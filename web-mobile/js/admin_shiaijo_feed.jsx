@@ -1,10 +1,11 @@
 // The court console's feed: keeping the console's copy of the court current.
-// The status moves this device made that the feed does not show yet, local
-// bracket propagation, and the reconnect refetcher. Moved out of
+// The status moves this device made that the feed does not show yet and local
+// bracket propagation. Moved out of
 // admin_shiaijo.jsx; a leaf of the admin_shiaijo family (it imports none of its
 // siblings).
 
 import { sideKeyForDecisionBy } from './ineligible_match.jsx';
+import { defaultWinMaru } from './result_slot.jsx';
 
 export const matchKey = (m) => `${m.compId}:${m.id}`;
 
@@ -103,15 +104,20 @@ export function ownStatusMoveEnded(mv, m) {
 // with the winner the finish names (an engi finish, which names none: the side
 // its flags decide), or for a decision the side that did not withdraw, the
 // finish's counts laid on, so the court row never shows a finished match
-// without its winner. The same after a reload or with the console mounted
-// again: the move is read from the outbox, never from the page's memory.
+// without its winner. A decision also lays on what its answer holds
+// (decisionFieldsOf), so the row shows its marks (Kiken, Fus.) and the
+// winner's maru from the first render, never a plain finish. The same after a
+// reload or with the console mounted again: the move is read from the outbox,
+// never from the page's memory.
 export function withOwnStatusMove(m, mv) {
     if (!ownStatusMoveHolds(mv, m)) return m;
     if (mv.status === "scheduled") return { ...m, status: "scheduled" };
     const p = mv.payload || {};
     let winner;
     let winnerId = "";
+    let fields = null;
     if (mv.kind === "decision") {
+        fields = decisionFieldsOf(p);
         const lost = sideKeyForDecisionBy(p.decisionBy);
         if (lost === "a") {
             winner = m.sideB;
@@ -138,7 +144,7 @@ export function withOwnStatusMove(m, mv) {
     }
     return {
         ...m,
-        ...finishFieldsOf(p),
+        ...(fields || finishFieldsOf(p)),
         status: "completed",
         ...(winner ? { winner } : {}),
         ...(winnerId ? { winnerId } : {}),
@@ -168,6 +174,27 @@ function finishFieldsOf(patch) {
     const a = Number(patch.flagsA);
     const b = Number(patch.flagsB);
     return Number.isFinite(a) && Number.isFinite(b) ? { flagsA: a, flagsB: b } : null;
+}
+
+// decisionFieldsOf: what the server's answer to a decision holds beside its
+// verdict, built from the decision as the server builds it
+// (engine.buildDecisionResult): the decision, the side it names and its
+// reason, the overtime it was made in, and the winner's scoreline replaced by
+// the default-win maru (one in overtime, two otherwise). The side the decision
+// names (decisionBy) keeps the points it had struck (preserveLoserScore). A
+// decision that names no side (a hikiwake between two barred sides) changes
+// no scoreline.
+function decisionFieldsOf(patch) {
+    const fields = {
+        decision: patch.decision,
+        decisionBy: patch.decisionBy || "",
+        decisionReason: patch.decisionReason || "",
+        encho: patch.encho || null,
+    };
+    const lost = sideKeyForDecisionBy(patch.decisionBy);
+    if (lost === "a") fields.ipponsB = defaultWinMaru(patch.encho);
+    else if (lost === "b") fields.ipponsA = defaultWinMaru(patch.encho);
+    return fields;
 }
 
 const _WINNER_OF_RE = /^Winner of r(\d+)-m(\d+)$/;
@@ -325,32 +352,4 @@ export function applyBronzeLoserLocal(rounds, matchId, winner, thirdPlaceMatch) 
         return { ...thirdPlaceMatch, sideA: loserSide, ...(loserSideId ? { sideAId: loserSideId } : {}) };
     }
     return { ...thirdPlaceMatch, sideB: loserSide, ...(loserSideId ? { sideBId: loserSideId } : {}) };
-}
-
-// makeReconnectRefetcher builds an SSE onStatus handler that fires onReconnect()
-// only on an 'open' that FOLLOWS an 'error' (a genuine reconnect), never on the
-// first connect (mp-y3nk Phase 2). A court whose tablet dropped offline can miss
-// events while disconnected (e.g. a feeder resolved on another court); refetching
-// on reconnect self-heals its queue instead of waiting for the next ordinary
-// event. Gating on a prior error avoids a redundant double-fetch on page load,
-// where the mount fetch already runs. Exported for unit testing.
-//
-// markLost() counts as such an error. The stream does not always error when the
-// device loses its connection: api_client_events.jsx reopens it when the device
-// comes back online (its _onOnline reconnects a stream that still reads open,
-// which closes the old one and fires no error; a stream that is down is linked
-// back, _linkBack), so that reopen arrives as an 'open' with nothing before it,
-// and a court that went offline kept its stale queue (offering Start for a
-// match another device had started) until a manual refresh. The console marks
-// the stream lost on 'online', and the reopen that follows refetches. The
-// reopen, not 'online' itself, is the moment to fetch: it is when the device is
-// known to reach the server again.
-export function makeReconnectRefetcher(onReconnect) {
-    let sawError = false;
-    const onStatus = (status) => {
-        if (status === "error") { sawError = true; return; }
-        if (status === "open" && sawError) { sawError = false; onReconnect(); }
-    };
-    onStatus.markLost = () => { sawError = true; };
-    return onStatus;
 }

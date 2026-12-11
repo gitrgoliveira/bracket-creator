@@ -77,10 +77,9 @@ export function _tellRefusal(info, alert) {
 }
 
 // The "did this write land?" predicates live in write_result.jsx, a leaf (its
-// one import is the first_result_confirm.jsx leaf), so that admin_scoring_shared.jsx can import the same rule without
-// importing THIS module (api_client is script-tagged; a module both
-// script-tagged and ES-imported loads twice and splits its singleton write
-// queue). EVERY consumer imports that leaf directly — this module included —
+// one import is the first_result_confirm.jsx leaf), so that
+// admin_scoring_shared.jsx can import the same rule without importing THIS
+// module (api_client owns the singleton write queue). EVERY consumer imports that leaf directly — this module included —
 // so there is no `window` mirror of them to keep in step. See that file for why
 // the rule has a single owner.
 

@@ -1,0 +1,119 @@
+{
+  "about": "The finished matches the viewer window keeps for the home's pace estimate (engine.ViewerWindow rule 5). Each case is one court of one day: the competitions on it, their matches in draw order, the clock, and which finished matches the window keeps. The Go test (viewer_window_test.go) asserts ViewerWindow keeps exactly those finished matches; the JS test (pace_finished_cases.test.jsx) asserts projectCourtPace gives the same drift and projections over the full list as over the list without the finished matches the window leaves out. Times are local to the day below; finishedAt is the finish stamp (modifiedAt) as HH:MM or HH:MM:SS, null for an unstamped match.",
+  "date": "05-12-2026",
+  "court": "A",
+  "cases": [
+    {
+      "name": "the last finished match passes: only it is kept",
+      "now": "09:25",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:11" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:22" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:20" },
+        { "id": "w2", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:30" }
+      ],
+      "kept": ["f2"]
+    },
+    {
+      "name": "a match closed before its planned start is skipped: kept back to the first that passes",
+      "now": "09:25",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:12" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:20" },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "09:30", "finishedAt": "09:21" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:40" }
+      ],
+      "kept": ["f2", "f3"]
+    },
+    {
+      "name": "none passes: every finished match is kept",
+      "now": "09:15",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "08:55" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": null },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "09:20", "finishedAt": "09:05" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:30" }
+      ],
+      "kept": ["f1", "f2", "f3"]
+    },
+    {
+      "name": "an untimed finished match sorts last and never passes",
+      "now": "09:35",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:08" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:24" },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "", "finishedAt": "09:30" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:40" }
+      ],
+      "kept": ["f2", "f3"]
+    },
+    {
+      "name": "court order is by plan, not by finish time",
+      "now": "09:45",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:40" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:20" },
+        { "id": "r1", "competitionId": "c1", "status": "running", "scheduledAt": "09:20" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:30" }
+      ],
+      "kept": ["f2"]
+    },
+    {
+      "name": "two competitions on the court order by plan, then competition start time",
+      "now": "09:50",
+      "competitions": [
+        { "id": "c1", "startTime": "09:00", "slotMinutes": 10 },
+        { "id": "c2", "startTime": "08:30", "slotMinutes": 8 }
+      ],
+      "matches": [
+        { "id": "a1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:10" },
+        { "id": "a2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:30", "finishedAt": "09:28" },
+        { "id": "b1", "competitionId": "c2", "status": "completed", "scheduledAt": "09:30", "finishedAt": "09:41" },
+        { "id": "a3", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:45" },
+        { "id": "b2", "competitionId": "c2", "status": "scheduled", "scheduledAt": "09:45" }
+      ],
+      "kept": ["a2", "b1"]
+    },
+    {
+      "name": "a competition with no slot never passes",
+      "now": "09:40",
+      "competitions": [
+        { "id": "c1", "startTime": "09:00", "slotMinutes": 10 },
+        { "id": "c2", "startTime": "09:15", "slotMinutes": 0 }
+      ],
+      "matches": [
+        { "id": "a1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:12" },
+        { "id": "b1", "competitionId": "c2", "status": "completed", "scheduledAt": "09:20", "finishedAt": "09:31" },
+        { "id": "a2", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:45" }
+      ],
+      "kept": ["a1", "b1"]
+    },
+    {
+      "name": "seconds count: a finish half a minute before the plan fails, one on the minute passes",
+      "now": "09:30",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "finishedAt": "09:08:00" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:10:00" },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "09:20", "finishedAt": "09:19:30" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:30" }
+      ],
+      "kept": ["f2", "f3"]
+    },
+    {
+      "name": "no finished match: nothing is kept",
+      "now": "09:05",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "r1", "competitionId": "c1", "status": "running", "scheduledAt": "09:00" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:10" }
+      ],
+      "kept": []
+    }
+  ]
+}

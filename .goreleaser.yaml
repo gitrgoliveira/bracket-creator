@@ -4,21 +4,14 @@ env:
 before:
   hooks:
     - go mod tidy
-    - go generate ./...
-    - mkdir -p web-mobile/dist
-    # web-mobile/vendor/* (preact, hooks, compat, preact-router) is gitignored
-    # and fetched only by the Makefile's vendor-frontend target, which local
-    # builds and the Dockerfiles depend on but goreleaser never called.
-    # Without this, every release artifact embeds web-mobile/vendor's tracked
-    # placeholder instead of Preact and the mobile app's UI renders blank.
-    - make vendor-frontend
-    # Mirror Makefile's esbuild-jsx target so release builds bundle every
-    # web-mobile/js/*.jsx entry, not just the four legacy names. The
-    # previous explicit list went stale as sources moved from .js to .jsx
-    # and per-screen modules (glossary.jsx, reset.jsx, admin_*.jsx) were
-    # added; release artifacts would 404 on /dist/reset.js (and others)
-    # at runtime while local `make go/build` worked fine.
-    - npx --yes esbuild web-mobile/js/*.jsx --outdir=web-mobile/dist --loader:.jsx=jsx --jsx-factory=React.createElement --jsx-fragment=React.Fragment
+    # The front end has ONE build, the Makefile's frontend/build target: it
+    # stages the Preact files (vendor-frontend, which downloads only what is
+    # not already staged), runs go generate, and builds web-mobile/dist/ (the
+    # two bundles, vendor.js, app.css and the fonts) exactly as a local
+    # `make go/build` does, so a release cannot embed a front end that differs
+    # from the one tested. A copy of its esbuild line here once went stale and
+    # shipped release artifacts that 404'd on modules a local build had.
+    - make frontend/build
     - ./scripts/completions.sh
     - ./scripts/manpages.sh
 

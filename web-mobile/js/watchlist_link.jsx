@@ -54,8 +54,8 @@
 // Not a pure leaf: it imports competitor_identity.jsx for the one thing it
 // must not restate, "what number does this competitor hold". That module has
 // no imports at all, so the chain viewer_watchlist -> watchlist_link ->
-// competitor_identity is acyclic and none of the three is script-tagged,
-// which is the real safety condition behind viewer_watchlist.jsx's note.
+// competitor_identity is acyclic, which is the real safety condition behind
+// viewer_watchlist.jsx's note.
 //
 // This said competitor_search.jsx until 2026-09-23, naming an edge that does
 // not exist: the accessor was moved to the identity leaf precisely so that a

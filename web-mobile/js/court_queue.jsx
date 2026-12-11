@@ -47,15 +47,19 @@ export function compareCourtQueue(a, b) {
     return 0;
 }
 
+// compareQueueDays orders two days of a court queue: an undated competition
+// first, then chronologically.
+export function compareQueueDays(a, b) {
+    const da = (a || "").trim();
+    const db = (b || "").trim();
+    if (da === db) return 0;
+    if (da === "") return -1;
+    if (db === "") return 1;
+    return compareDmy(da, db);
+}
+
 export function compareCourtDayQueue(a, b) {
-    const da = (a?.date || "").trim();
-    const db = (b?.date || "").trim();
-    if (da !== db) {
-        if (da === "") return -1;
-        if (db === "") return 1;
-        return compareDmy(da, db);
-    }
-    return compareCourtQueue(a, b);
+    return compareQueueDays(a?.date, b?.date) || compareCourtQueue(a, b);
 }
 
 export function courtQueueKey(date, court) {
@@ -205,6 +209,71 @@ export function orderOnCourt(competitions, court) {
     entries.sort(compareCourtDayQueue);
 
     return entries;
+}
+
+// The stages of one shiaijo (FR14, FR15), asked by the public home's board and
+// by the court console's Next card (courtNextOf, admin_shiaijo.jsx), so the
+// two name the same match for the same feed. Reads matches carrying the
+// server's queuePosition, which it numbers per day and court, and compDate,
+// the day of the match's competition (compMatches stamps it): now is the
+// running match (the earlier scheduled time when two run); next, getReady and
+// goToCourt are the first three waiting ones in queuePosition order, all of
+// one waiting day. When `today` (DD-MM-YYYY) is given, the waiting day is
+// chosen per shiaijo as the earliest day among waiting matches whose compDate
+// is blank or today-or-later, falling back to that shiaijo's own earliest
+// earlier-day leftover only when none is left: the console reads the whole
+// shiaijo's feed, so a shiaijo whose only waiting matches are from an earlier
+// day shows that leftover as its Next (a match that can still be fought),
+// while the home board is fed by the viewer window (viewerWindowDay picks one
+// day for the whole tournament and rule 3 drops other days' queues), so it
+// shows only the window day's matches. Without `today`, the waiting day is the
+// earliest day overall. A barred match (a side withdrawn or barred) cannot be
+// fought as scheduled and is skipped, and a waiting match with no
+// queuePosition sorts after every queued one, in the order given. A slot with
+// no match is null.
+export function courtStages(matches, court, today = "") {
+    const onCourt = [];
+    (matches || []).forEach((m, i) => {
+        if (m && (m.court || "") === (court || "")) onCourt.push({ m, i });
+    });
+
+    const running = onCourt
+        .filter(({ m }) => m.status === 'running')
+        .sort((x, y) => {
+            const tx = queueSortTime(x.m.scheduledAt);
+            const ty = queueSortTime(y.m.scheduledAt);
+            if (tx !== ty) return tx < ty ? -1 : 1;
+            return x.i - y.i;
+        });
+
+    const queued = onCourt
+        .filter(({ m }) => m.status === 'scheduled' && !isBarredMatch(m))
+        .sort((x, y) => {
+            const byDay = compareQueueDays(x.m.compDate, y.m.compDate);
+            if (byDay !== 0) return byDay;
+            const px = Number(x.m.queuePosition) || Infinity;
+            const py = Number(y.m.queuePosition) || Infinity;
+            if (px !== py) return px < py ? -1 : 1;
+            return x.i - y.i;
+        });
+
+    const floor = (today || "").trim();
+    const first = floor
+        ? (queued.find(({ m }) => {
+            const d = (m.compDate || "").trim();
+            return d === "" || compareDmy(d, floor) >= 0;
+        }) || queued[0])
+        : queued[0];
+    const waiting = first
+        ? queued.filter(({ m }) => compareQueueDays(m.compDate, first.m.compDate) === 0)
+        : [];
+
+    return {
+        now: running[0]?.m || null,
+        next: waiting[0]?.m || null,
+        getReady: waiting[1]?.m || null,
+        goToCourt: waiting[2]?.m || null,
+    };
 }
 
 // queueMoveCourts answers the courts on which another competition's match

@@ -485,9 +485,18 @@ export function competitionCallsByNumber(tournament, comp) {
 export function isTeamCompetition(comp) {
   return !!comp && (comp.kind === "team" || Number(comp.teamSize) > 0);
 }
+// competitorCount: how many competitors a competition holds. The slim window
+// read cuts config.players to the competitors its kept matches name and sends
+// the whole roster's size as playerCount; every other read sends the whole
+// roster, so its length is the count. The ONE owner of that question.
+export function competitorCount(comp) {
+  return comp.playerCount ?? comp.players.length;
+}
 // competitionUnderWay: whether the public page lists a competition's matches
 // as running and next (the home page's Now and Up next, the Overview's Up
-// next). The ONE owner of that question for the viewer pages.
+// next), pinned to engine.ViewerWindowCompetition.matchesCalled by
+// testdata/competition_under_way_cases.json, which the Go and JS tests both
+// read.
 //
 // A competition with a draw that is past draw-ready is under way. A
 // draw-ready one is under way only in a SELF-RUN tournament: there the

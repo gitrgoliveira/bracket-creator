@@ -140,7 +140,7 @@ func (a *appInstance) build(opts appOptions) error {
 
 	res := GetResources()
 	if mobileapp.FrontendBundleMissing(res.GetMobileWebFS()) {
-		slog.Warn("the tournament app front-end bundle is missing (web-mobile/dist or web-mobile/vendor holds only its placeholder), so the web UI will render blank", "hint", "build with make go/build or use a release binary")
+		slog.Warn("the tournament app front-end bundle is missing (web-mobile/dist lacks the two app bundles, vendor.js or app.css), so the web UI will render blank", "hint", "run make frontend/build (make go/build does it too) or use a release binary")
 	}
 	// The app mounts no stateless /create endpoint: "Download blank template"
 	// is always GET /api/competitions/:id/export, which serves the stored draw

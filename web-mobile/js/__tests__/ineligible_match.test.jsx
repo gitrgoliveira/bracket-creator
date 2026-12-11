@@ -48,7 +48,7 @@ describe('ineligible_match', () => {
   // A tie-breaker the organiser's lots settled, fought again after one of its two
   // sides was reinstated (the confirmed Fight it again): the reopen lands it
   // scheduled because the other side is still barred. The console treats it as
-  // any barred match: not Up next, with the barred notice and the one-tap
+  // any barred match: not Next, with the barred notice and the one-tap
   // fusensho for the side that can fight.
   it('treats a reopened tie-breaker with one side still barred as a barred match', () => {
     const m = match({ id: 'Pool A-TB-0', sideA: { id: 'a', name: 'Ayu' }, sideB: { id: 'b', name: 'Ben' }, ineligibleSides: { a: 'kiken-voluntary' } });

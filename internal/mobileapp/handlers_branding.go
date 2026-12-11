@@ -27,12 +27,15 @@ var validBrandingContentTypes = map[string]string{
 
 // RegisterPublicBrandingHandlers wires the unauthenticated GET and HEAD routes
 // that serve the tournament logo bytes. When no custom logo is configured, GET
-// redirects to the bundled default (/logo.jpeg) so image consumers never see a
-// 404. HEAD answers 404 while none is set, as it always has, but the app no
-// longer asks: BrandingManager reads theme.hasLogo off the tournament instead
-// (bc-lgnf), so a console never logs this 404. HEAD is registered explicitly
-// because Gin does not auto-route HEAD to GET.
-func RegisterPublicBrandingHandlers(r *gin.RouterGroup, store *state.Store) {
+// redirects to the bundled default so image consumers never see a 404: to the
+// URL defaultLogo answers, the default logo under the build's own directory
+// (/dist/<content hash>/logo.jpeg, builtAssetPath), which the browser keeps
+// for good, or /logo.jpeg when the build has no hash. HEAD answers 404 while
+// none is set, as it always has, but the app no longer asks: BrandingManager
+// reads theme.hasLogo off the tournament instead (bc-lgnf), so a console never
+// logs this 404. HEAD is registered explicitly because Gin does not auto-route
+// HEAD to GET.
+func RegisterPublicBrandingHandlers(r *gin.RouterGroup, store *state.Store, defaultLogo func() string) {
 	// serveLogo serves the custom logo when one is configured; otherwise it
 	// calls onMissing, which differs by method (GET redirects to the default,
 	// HEAD 404s for the existence probe).
@@ -77,7 +80,7 @@ func RegisterPublicBrandingHandlers(r *gin.RouterGroup, store *state.Store) {
 	// never logs a console 404 (it would otherwise swap to /logo.jpeg via its
 	// onError handler anyway). Redirecting keeps that outcome without the noise.
 	r.GET("/branding/logo", func(c *gin.Context) {
-		serveLogo(c, func(c *gin.Context) { c.Redirect(http.StatusFound, "/logo.jpeg") })
+		serveLogo(c, func(c *gin.Context) { c.Redirect(http.StatusFound, defaultLogo()) })
 	})
 	// HEAD reports custom-logo existence without the payload: 404 when none is
 	// set. The app reads theme.hasLogo instead of probing, so this is for

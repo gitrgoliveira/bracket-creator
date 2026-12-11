@@ -45,7 +45,7 @@ func viewerFlightKeyFor(base, compID string, aud audience) string {
 }
 
 // viewerFlightKeyAt is viewerFlightKey for a read of every competition (the
-// viewer list, a court feed): the base carries the store's count of config.md
+// viewer list, a court feed, the window): the base carries the store's count of config.md
 // writes as the request found it (state.Store.ConfigWritesToken), so a request
 // made after a draw is published or hidden again (bc-drpb), or after any other
 // config write, never joins a build begun before it and answered from the old
@@ -56,9 +56,9 @@ func viewerFlightKeyAt(base string, configWrites uint64, aud audience) string {
 }
 
 // viewerSingleFlight collapses concurrent identical builds of the expensive
-// polled viewer endpoints (GET /api/viewer/competitions, its /:id variant, and
-// the court feed GET /api/viewer/court/:court/matches) to a single in-flight
-// execution per key.
+// polled viewer endpoints (GET /api/viewer/competitions, its /:id variant, the
+// court feed GET /api/viewer/court/:court/matches and the public home's window
+// GET /api/viewer/window) to a single in-flight execution per key.
 //
 // Staleness bound vs SSE: a key stays in-flight only while the elected
 // caller is still executing. The moment it finishes, the result is returned
@@ -71,8 +71,8 @@ func viewerFlightKeyAt(base string, configWrites uint64, aud audience) string {
 // names the seq its build read before the write's event (X-Event-Seq), so a
 // page that skips covered events still refetches for that one. The writes a
 // key carries a token for are the exception: the detail's competition write
-// token (viewerFlightKeyFor's base) and the list's and court feeds' config
-// write token (viewerFlightKeyAt), after which no request joins an earlier
+// token (viewerFlightKeyFor's base) and the list's, the court feeds' and the
+// window's config write token (viewerFlightKeyAt), after which no request joins an earlier
 // build.
 //
 // Scalability goal (P2, mp-9afd): 1000 concurrent GET /api/viewer/competitions

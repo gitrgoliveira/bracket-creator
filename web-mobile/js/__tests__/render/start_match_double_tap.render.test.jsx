@@ -1,6 +1,6 @@
 // bc-sdtp: a double tap on the court console's Start match starts ONE match.
 //
-// The first start can land inside the bounce window of its tap; the Up next
+// The first start can land inside the bounce window of its tap; the Next
 // card then shows the next match, whose Start match is enabled, and the bounce
 // used to start it, sending the match just started back to the queue. Every
 // Start match on the console now shares one keyless bounce guard (acceptTap,
@@ -100,8 +100,8 @@ function showMatches(rerender, onEditScore, matches) {
 const started = (onEditScore) => onEditScore.mock.calls.filter((c) => c[2] && c[2].status === 'running').map((c) => c[1]);
 const upNextStart = () => screen.getAllByRole('button', { name: 'Start match' })[0];
 
-// Start m1 from the Up next card and let the start land: the refetch shows m1
-// running, so the Up next card now holds m2 with its Start match enabled.
+// Start m1 from the Next card and let the start land: the refetch shows m1
+// running, so the Next card now holds m2 with its Start match enabled.
 async function startFirstAndLand() {
   window.tournamentMatches = () => threeMatches();
   window.filterMatchesByCourt = (matches) => matches;
@@ -128,7 +128,7 @@ describe('Start match double tap on the court console (bc-sdtp)', () => {
   it('a bounce landing on a queue row\'s Start match is ignored too', async () => {
     const onEditScore = await startFirstAndLand();
     await wait(30);
-    // The queue lists m3 beside the Up next card's m2: its row has a Start match.
+    // The queue lists m3 beside the Next card's m2: its row has a Start match.
     const rowStart = screen.getAllByRole('button', { name: 'Start match' }).at(-1);
     await pointerTap(rowStart);
     await act(async () => {});

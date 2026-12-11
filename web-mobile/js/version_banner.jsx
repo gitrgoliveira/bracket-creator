@@ -15,15 +15,24 @@ import { QUEUED_UNSAVED_NOTICE } from './write_result.jsx';
 // review 8, L2: storage that refuses every access kept such a page on the old
 // build for good). Answers whether it reloaded.
 function reloadKeepingTheOutbox() {
+  if (!outboxSurvivesReload()) return false;
+  reloadApp();
+  return true;
+}
+
+// outboxSurvivesReload stores the outbox and answers whether a page load keeps
+// what it holds: stored, or empty and idle with nothing to lose. The banner's
+// Reload above goes only on it. The full page load that crosses between the
+// viewer and the operator bundle (askBeforeCrossing, bundle_crossing.jsx) goes
+// on it too, and otherwise asks only when writes are still unsent.
+export function outboxSurvivesReload() {
   let stored = true;
   try {
     if (window.API && typeof window.API.persistQueue === 'function') stored = window.API.persistQueue() !== false;
   } catch (_e) {
     stored = false;
   }
-  if (!stored && !outboxIsIdle()) return false;
-  reloadApp();
-  return true;
+  return stored || outboxIsIdle();
 }
 
 export function VersionBanner({ onReload = reloadKeepingTheOutbox } = {}) {

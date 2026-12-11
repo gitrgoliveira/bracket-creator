@@ -172,8 +172,8 @@ func pdlEntryOf(list any, compID string) any {
 }
 
 // pdlView is the part of an answer to route that belongs to compID: the
-// competition's entry on the list and the court feed (which carry the others
-// too), nothing for the tournament (which carries no competition), and the
+// competition's entry on the list, the court feed and the window (which carry
+// the others too), nothing for the tournament (which carries no competition), and the
 // whole answer otherwise, each with the volatile fields taken out.
 func pdlView(route, compID string, body []byte) any {
 	if !json.Valid(body) {
@@ -188,7 +188,7 @@ func pdlView(route, compID string, body []byte) any {
 		return nil
 	case "GET /api/viewer/competitions":
 		return pdlNormalise(pdlEntryOf(v, compID), compID)
-	case "GET /api/viewer/court/:court/matches":
+	case "GET /api/viewer/court/:court/matches", "GET /api/viewer/window":
 		obj, _ := v.(map[string]any)
 		return pdlNormalise(pdlEntryOf(obj["competitions"], compID), compID)
 	}

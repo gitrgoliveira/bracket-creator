@@ -21,9 +21,9 @@ func appFiles() fstest.MapFS {
 
 // The launcher serves the app's own files through mobileapp.NewSPAHandler
 // before a folder is open: the page carries the launch tag on every page
-// path, a compiled module is served with its caching policy, a browser's
-// ".jsx" import reaches its compiled module, and an /api/ path is still the
-// launcher's "not open yet" answer, never the page.
+// path, a built file is served with its caching policy, a file the build
+// does not have under /dist/ is a 404 (never the page), and an /api/ path is
+// still the launcher's "not open yet" answer, never the page.
 func TestLauncherServesTheAppThroughTheSPAHandler(t *testing.T) {
 	spa := mobileapp.NewSPAHandler(resources.NewResources(nil, appFiles()), nil, true)
 	f := newServerFixture(t, func(c *Config) { c.Assets = spa })
@@ -49,9 +49,8 @@ func TestLauncherServesTheAppThroughTheSPAHandler(t *testing.T) {
 		t.Fatal("a compiled module is served with no ETag")
 	}
 
-	rec = f.do(httptest.NewRequest(http.MethodGet, "/dist/app.jsx", nil))
-	if rec.Code != http.StatusOK || rec.Body.String() != "console.log('app')" {
-		t.Fatalf("a .jsx import does not reach its compiled module: %d %q", rec.Code, rec.Body.String())
+	if rec := f.do(httptest.NewRequest(http.MethodGet, "/dist/missing.js", nil)); rec.Code != http.StatusNotFound {
+		t.Fatalf("a built file the build does not have: %d, want 404", rec.Code)
 	}
 
 	if rec := f.do(httptest.NewRequest(http.MethodGet, "/missing.png", nil)); rec.Code != http.StatusNotFound {

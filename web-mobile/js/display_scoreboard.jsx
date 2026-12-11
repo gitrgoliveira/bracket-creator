@@ -13,7 +13,7 @@ import { subBoutHasResult } from './team_default_credit.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
 import { useCourtPaceLookup, paceDisplayOf, PaceTime } from './court_pace.jsx';
 
-const { useMemo } = React;
+const { useMemo, useEffect } = React;
 
 // One empty bout list, so a match with none keeps the same value between
 // renders and the memos that read it are not worked out again for nothing.
@@ -660,13 +660,38 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
 // is hidden when connected, amber when court-local (server down but the
 // operator broadcast is fresh), and red when stale. The rest of the layout
 // stays put so a state change doesn't reflow the board.
-function TvDisplay({ court, tournament, competitions, withZekkenName, linkState = 'connected' }) {
+//
+// Data (bc-slim): `competitions` is the court feed of this shiaijo (app.jsx),
+// each competition with a match on it whole, so `feedAnswered` says an empty
+// list is the server's answer (nothing on this shiaijo) rather than a board
+// still loading. `onBoardEmpty(empty)` reports whether the board has no match
+// to show, and `otherCourtsCompetitions` (the window the display reads only
+// then, DisplayRoute) feeds the line naming the other shiaijo still playing,
+// which this shiaijo's feed cannot answer.
+function TvDisplay({ court, tournament, competitions, withZekkenName, linkState = 'connected', feedAnswered = false, onBoardEmpty, otherCourtsCompetitions }) {
     const running = useMemo(() => findRunningOnCourt(competitions, court), [competitions, court]);
     const upcoming = useMemo(() => findUpcomingOnCourt(competitions, court, running ? 2 : 3), [competitions, court, running]);
     const counts = useMemo(() => countCourtMatches(competitions, court), [competitions, court]);
     const pace = useCourtPaceLookup(competitions);
+    const loaded = !!competitions && (competitions.length > 0 || feedAnswered);
+    const boardEmpty = loaded && !running && upcoming.length === 0;
+    useEffect(() => {
+        if (typeof onBoardEmpty === 'function') onBoardEmpty(boardEmpty);
+    }, [boardEmpty, onBoardEmpty]);
+    // The other shiaijo still playing, for the empty board's wayfinding line.
+    const otherCourts = useMemo(
+        () => {
+            const source = otherCourtsCompetitions || competitions;
+            return (tournament?.courts || []).filter(c => {
+                if (c === court) return false;
+                const cts = countCourtMatches(source, c);
+                return cts.running + cts.scheduled > 0;
+            });
+        },
+        [tournament, competitions, otherCourtsCompetitions, court]
+    );
 
-    if (!competitions || competitions.length === 0) {
+    if (!loaded) {
         return <div className="tvd tvd--empty" style={{
             position: 'fixed', inset: 0,
             background: 'var(--tv-board)', color: 'var(--accent-fg)',
@@ -813,14 +838,6 @@ function TvDisplay({ court, tournament, competitions, withZekkenName, linkState 
     // scheduled matches so operators can redirect spectators.
     // ─────────────────────────────────────────────────────────────────────────
     const qrUrl = typeof window !== 'undefined' ? window.location.origin + '/viewer' : '';
-    const otherCourts = useMemo(
-        () => (tournament?.courts || []).filter(c => {
-            if (c === court) return false;
-            const cts = countCourtMatches(competitions, c);
-            return cts.running + cts.scheduled > 0;
-        }),
-        [tournament, competitions, court]
-    );
 
     return (
         <div className="tvd tvd--white" data-testid="tv-display-root" style={{

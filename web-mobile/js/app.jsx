@@ -1,9 +1,9 @@
 // Main App: single tournament per app/url. Tournament has multiple Competitions
 // (Men's Individual, Women's Individual, Teams, etc.). Auth gates admin mode.
 
-import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
+import { applyPatch as patchCompetitionData, checkSeqGap, createPushLedger, keepNewerTournament, keepNewerCompetitions, keepConsoleBoards, releaseConsoleBoards } from './patch.jsx';
 import { createRefetchGate } from './refetch_gate.jsx';
-import { holdReadSeq, readSeqOf } from './read_seq.jsx';
+import { holdReadSeq, readSeqOf, readRunOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 import { LS_NOTIFICATIONS_ENABLED } from './notification_keys.jsx';
 import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, boardLowersVersion, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
@@ -13,6 +13,7 @@ import {
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
 } from './write_result.jsx';
 import { VersionBanner } from './version_banner.jsx';
+import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, askBeforeCrossing } from './bundle_crossing.jsx';
 import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { tapWords } from './match_history_view.jsx';
@@ -26,11 +27,16 @@ import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
 import {
   readAudienceKey, currentReadAudienceKey, CREDENTIAL_REFUSED, onCredentialRefused, _fetchJson, requestHeaders,
-  noteTournamentNamed,
+  noteTournamentNamed, fetchViewerWindow,
 } from './api_client_requests.jsx';
+import { _overlayPendingFields } from './api_client_overlays.jsx';
+import {
+  createSlimRead, slimListKind, courtOfListKind, isSlimListKind, patchHeldList, readListOfKind, useFullListWanted,
+  LIST_AGGREGATE, LIST_WINDOW, WINDOW_REFRESH_MS,
+} from './viewer_window.jsx';
 import { REQUEST_DEADLINE_MAX_MS } from './request_deadline.jsx';
 import { FETCH_TIMEOUT_MS } from './write_result.jsx';
-import { setAudienceAndReconnect } from './api_client_events.jsx';
+import { setAudienceAndReconnect, seedEventResume, streamResumedByReplay } from './api_client_events.jsx';
 import { onRevealKeysChange } from './reveal_key.jsx';
 import {
   learnTournamentId, afterTournamentKnown, storedCredential, storeCredential, forgetStoredCredential,
@@ -52,6 +58,14 @@ const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 // admin section sub-tab); the Router only hydrates and updates that
 // state from the URL.
 const AppRouter = window.AppRouter || null;
+
+// crossingUrl is the URL of the page a crossing (bundle_crossing.jsx) loads: the
+// address bar's own when it already shows a page of `mode` (back or forward
+// across /admin, which leaves a path the builder would spell differently, so no
+// entry is added), else the `built` one for the state the organiser moved to.
+export function crossingUrl(mode, here, built) {
+  return mode === "display" || parsePath(here).mode === mode ? here : built;
+}
 
 // bc-hnam: how long the page waits before reading again when a read as a new
 // audience failed (the reload effect in App).
@@ -391,7 +405,7 @@ export function diffAnnouncementSnapshot(seenRef, list) {
 // Delegates the query-string parse to the shared AppRouter.parseSearch (the one
 // canonical implementation in router.jsx) rather than re-rolling the loop, via
 // the module-level AppRouter binding (same pattern as AppRouter.route() below).
-// router.js is script-tagged before app.js in index.html, so window.AppRouter
+// Both bundles import router.jsx before app.jsx, so window.AppRouter
 // is always set by the time this module evaluates; the fallback only guards a
 // non-browser/never-rendered context and degrades to the default court.
 function parseCourtFromSearch() {
@@ -399,6 +413,15 @@ function parseCourtFromSearch() {
   const query = AppRouter && AppRouter.parseSearch ? AppRouter.parseSearch(s) : {};
   const raw = query.court || 'A';
   return raw.toLowerCase() === 'all' ? 'ALL' : raw.toUpperCase();
+}
+
+// displayShowsOverlay: whether the /display URL asks for the streaming overlay
+// (`?overlay=true` or `=1`, as DisplayRoute reads it), which reads the whole
+// tournament rather than one shiaijo's court feed (slimListKind).
+function displayShowsOverlay() {
+  const s = typeof window !== 'undefined' ? (window.location.search || '') : '';
+  const query = AppRouter && AppRouter.parseSearch ? AppRouter.parseSearch(s) : {};
+  return query.overlay === 'true' || query.overlay === '1';
 }
 
 // alertNamedInCompetition: an outbox alert about a match names it by `where`,
@@ -652,11 +675,14 @@ function App({ launchConfig = null } = {}) {
   // `mobile-app` page learns it from its own auth-config read below, or from
   // the tournament once one is created (tournament_scope.jsx).
   useState(() => learnTournamentId(launchConfig && launchConfig.tournamentId));
+  // A password carried across from the other bundle's page signs this one in
+  // first (takeCrossingCredential), whatever the stored copy holds or refuses.
+  const [crossingPassword] = useState(takeCrossingCredential);
   // The organiser's sign-in is kept per tournament (storedCredential, which
   // reads nothing until the tournament is known and is safe where storage
   // throws): a password saved for another tournament asks for sign-in here,
   // and is left as it is.
-  const [authed, setAuthed] = useState(() => storedCredential().authed);
+  const [authed, setAuthed] = useState(() => (crossingPassword ? true : storedCredential().authed));
   // authedRef mirrors `authed` so the SSE handler: created once per
   // viewerCompId/mode change: observes the current auth state instead
   // of the closure-captured value from when it was attached. Without
@@ -665,7 +691,7 @@ function App({ launchConfig = null } = {}) {
   // ignore later password_reset events. authedRef is updated in the
   // localStorage-persist effect below.
   const authedRef = useRef(authed);
-  const [password, setPassword] = useState(() => storedCredential().password);
+  const [password, setPassword] = useState(() => crossingPassword || storedCredential().password);
   // A deep link to /admin without a sign-in opens the AuthModal at once.
   const [authPrompt, setAuthPrompt] = useState(() => initialRoute.mode === "admin" && !authed);
   // bc-hnam: who this page reads as. An admin route signed in reads with the
@@ -695,6 +721,9 @@ function App({ launchConfig = null } = {}) {
   // Whether the last read as audienceNow failed: the spinner then says the
   // page is trying again (the reload effect below).
   const [audienceReadFailed, setAudienceReadFailed] = useState(false);
+  // Whether the last list-gate read failed, so a waiting screen (e.g. Schedule
+  // before the whole tournament arrives) can explain the stall while offline.
+  const [listReadFailed, setListReadFailed] = useState(false);
   // Set before any effect reads (a layout effect runs first), and the event
   // stream reopened with a ticket for it when it changed. Until the first read
   // of the tournament answers (`undefined`), whether it shows every name is not
@@ -855,12 +884,54 @@ function App({ launchConfig = null } = {}) {
   // also notifying any mounted Routers: letting <Router>-driven
   // listeners react to programmatic navigation without a separate
   // popstate dispatch.
+  // A mode of the other bundle (modeCrossesBundle) loads its page afresh: the
+  // page of the mode's URL, or this one again when the address bar already
+  // shows a page of that mode (back or forward across /admin, crossingUrl), carrying the organiser's
+  // password with it (handCredentialAcross). The URL sync below stands aside.
+  // Writes the load would lose are asked about first (askBeforeCrossing), once
+  // while the question is open; Stay goes back to the last mode this bundle
+  // showed (ownModeRef; when the first mode already crosses, the other one,
+  // which is this bundle's). The answer is judged on what the page holds when
+  // it comes (crossingRef), not on what it held when asked.
+  const crossingRef = useRef({ mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password });
+  useLayoutEffect(() => {
+    crossingRef.current = { mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password };
+  });
+  const ownModeRef = useRef(mode === "admin" ? "viewer" : "admin");
+  const crossingAskedRef = useRef(false);
+  useEffect(() => {
+    if (!modeCrossesBundle(mode)) {
+      ownModeRef.current = mode;
+      return;
+    }
+    if (crossingAskedRef.current) return;
+    crossingAskedRef.current = true;
+    askBeforeCrossing().catch(() => false).then((go) => {
+      crossingAskedRef.current = false;
+      const now = crossingRef.current;
+      if (!modeCrossesBundle(now.mode)) return;
+      if (!go) {
+        // After a back or forward press the address bar still shows the other
+        // bundle's page: the URL sync replaces that entry with this page's path,
+        // keeping the history ahead of it, rather than pushing a new one.
+        if (modeCrossesBundle(parsePath(window.location.pathname).mode)) replaceNextUrlSyncRef.current = true;
+        setMode(ownModeRef.current);
+        return;
+      }
+      const here = window.location.pathname;
+      const url = crossingUrl(now.mode, here, pathFromState(now.mode, now.viewerScreen, now.viewerCompId, now.adminView, now.viewerTab));
+      handCredentialAcross(url, now.authed ? now.password : "");
+      window.location.reload();
+    });
+  }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);
+
   useEffect(() => {
     // Display mode doesn't have an internal state machine: the URL is
     // already at /display?... and DisplayRoute reads the query params
     // on its own. Skip URL syncing here to avoid stripping the
     // query string (pathFromState only emits the path, not the query).
     if (mode === "display") return;
+    if (modeCrossesBundle(mode)) return;
     const url = pathFromState(mode, viewerScreen, viewerCompId, adminView, viewerTab);
     if (window.location.pathname !== url) {
       // Consume the replace flag only when we actually rewrite, so a no-op
@@ -911,7 +982,8 @@ function App({ launchConfig = null } = {}) {
     // certain enterprise policies) localStorage.setItem throws a
     // SecurityError or QuotaExceededError. Without the guard, a storage
     // failure here would propagate out of the effect and crash the React
-    // tree. The credential is lost on page reload in those contexts, but
+    // tree. The credential is lost on page reload in those contexts (a load
+    // of the other bundle's page carries it: handCredentialAcross), but
     // the session continues: the user just re-authenticates after
     // closing the tab (same experience as if cookies were blocked).
     // bc-dclk FR15: kept for the open tournament; nothing is written while
@@ -959,11 +1031,19 @@ function App({ launchConfig = null } = {}) {
     setAuthed(false);
     setPassword("");
     if (window.API && window.API.parkQueueForReauth) window.API.parkQueueForReauth();
+    // bc-slim FR16: the tournament stored on the tablet goes with the sign-in
+    // that read it, here as on sign-out, so a device locked out by a password
+    // reset keeps no organiser view (every name, hidden draws). Not waited
+    // for: the operator page stays loaded, and the delete never rejects.
+    if (window.operatorSnapshot) window.operatorSnapshot.clear();
     // The open tournament's saved sign-in only (safe where storage throws;
     // the in-memory state above is the load-bearing fix anyway).
     forgetStoredCredential();
     if (mode === "admin") {
-      setMode("viewer");
+      // On the operator bundle's page the prompt opens over the viewer home
+      // at /admin, as a sign-in deep link does: leaving admin mode would load
+      // the viewer page, which would not open it.
+      if (!modeCrossesBundle("viewer")) setMode("viewer");
       setAuthPrompt(true);
       authPromptRef.current = true;
     }
@@ -976,6 +1056,11 @@ function App({ launchConfig = null } = {}) {
   // refreshes and this load both feed the Scores tab, and two of them can be
   // in flight at once.
   const updateTournament = useCallback((next) => setTournament((prev) => keepNewerTournament(prev, next)), []);
+
+  // The tournament the snapshot's name mask asks about self-run
+  // (court_bridge.jsx), the display's console boards (below) and the first
+  // load's stored copy (openStoredList) are read from.
+  const tournamentRef = useLatestRef(tournament);
 
   // The SSE effect's refetch gates (createRefetchGate, refetch_gate.jsx), told of the
   // reads made outside it: listGateRef the tournament's (load below), and
@@ -1000,6 +1085,63 @@ function App({ launchConfig = null } = {}) {
   const [listUnread, setListUnread] = useState(false);
   const listAnsweredRef = useRef(false);
 
+  // bc-slim: which list the page reads (slimListKind, viewer_window.jsx): the
+  // public home reads the window, a single-court display its shiaijo's court
+  // feed, every other page the whole tournament, each when it opens. fetchList
+  // reads the kind current when it is called and the answer names it
+  // (`listKind`), so an answer read for another screen is never shown on this
+  // one (showList, load) and a change of kind reads again (the effect after the
+  // SSE one).
+  const fullListWanted = useFullListWanted();
+  const listKind = slimListKind({ mode, viewerScreen, viewerCompId, displayCourt, displayOverlay: displayShowsOverlay() });
+  const listKindRef = useLatestRef(listKind);
+  // The aggregate the home also reads while a screen on it wants it
+  // (useWantFullList: the watchlist once a visitor follows someone or opens
+  // its picker), beside the window, kept in its own effect and keyed by the
+  // audience it was read as so another audience's read is never shown. The
+  // SSE effect patches it and asks fullGateRef.current for refetches.
+  const [fullRead, setFullRead] = useState(null);
+  const fullList = fullRead && fullRead.audience === audienceNow ? fullRead.list : null;
+  const fullGateRef = useRef(null);
+
+  // readListFor sends the read of a list kind: the window (with the court and
+  // time this device still has queued, as on every other read), a court feed,
+  // or the aggregate.
+  const readListFor = (kind) => readListOfKind(kind, {
+    api: window.API,
+    readWindow: () => fetchViewerWindow({ overlay: (c) => _overlayPendingFields(c) }),
+  });
+
+  // bc-slim FR16: the operator's stored copy (operator_snapshot.jsx, loaded
+  // by the operator bundle alone), on a signed-in admin route only. A public
+  // page holds none.
+  const operatorCopy = () => (mode === "admin" && authed && window.operatorSnapshot) || null;
+  useEffect(() => {
+    if (mode === "admin" && authed && window.operatorSnapshot) window.operatorSnapshot.load();
+  }, [mode, authed]);
+
+  // openStoredList: the first read failed; show the stored copy read as this
+  // audience, if the tablet holds one, and resume the stream and the list gate
+  // from the place it holds, so the hub replays what happened since. Answers
+  // the stored tournament, or null.
+  const openStoredList = async () => {
+    const snap = operatorCopy();
+    if (!snap) return null;
+    const stored = await snap.openList(currentReadAudienceKey());
+    if (!stored) return null;
+    if (tournamentRef.current !== undefined) {
+      // A read landed meanwhile: it is newer.
+      snap.closeList();
+      return null;
+    }
+    seedEventResume(stored.resume);
+    const seed = snap.seedFor(stored);
+    if (listGateRef.current) listGateRef.current.seed(seed);
+    else listSeedRef.current = seed;
+    holdReadSeq(stored.tournament, stored.seq, stored.run);
+    return stored.tournament;
+  };
+
   // fetchList reads the tournament and its competitions and answers the
   // tournament with its competitions set, or null when no tournament is
   // configured. The answer is covered only up to the lower of the two reads'
@@ -1014,9 +1156,15 @@ function App({ launchConfig = null } = {}) {
       // the bootstrap state (a 200 with a null body on newer servers, or a 404
       // on older ones). Open the create-tournament gate without logging an error.
       if (!t || t.error) return null;
-      const comps = await window.API.fetchCompetitions();
+      const kind = listKindRef.current;
+      const comps = await readListFor(kind);
       t.competitions = comps;
-      return holdReadSeq(t, Math.min(readSeqOf(t), readSeqOf(comps)));
+      t.listKind = kind;
+      // bc-slim FR17: the two reads' seqs are places in one stream only when
+      // they name the same run (a server restarted between them did not), so
+      // the joined answer holds a run only then (read_seq.jsx).
+      const run = readRunOf(t) === readRunOf(comps) ? readRunOf(t) : "";
+      return holdReadSeq(t, Math.min(readSeqOf(t), readSeqOf(comps)), run);
     } catch (e) {
       // A failed fetch (network, 5xx) says nothing about whether a tournament
       // exists, so it never opens the create-tournament gate over one already
@@ -1028,9 +1176,13 @@ function App({ launchConfig = null } = {}) {
       // A refused password says nothing about whether a tournament exists
       // either: dropStaleCredential has taken the page off the admin audience,
       // and that change of audience reads again.
+      // bc-slim FR16: on an operator's tablet the first load that fails opens
+      // the stored copy instead, with its time (operator_snapshot.jsx).
       if (!(e && e.code === CREDENTIAL_REFUSED)) {
-        setTournament((prev) => (prev === undefined ? null : prev));
-        if (!listAnsweredRef.current) setListUnread(true);
+        const stored = tournamentRef.current === undefined ? await openStoredList() : null;
+        if (stored) applyTheme(stored.theme);
+        setTournament((prev) => (prev === undefined ? stored : prev));
+        if (!stored && !listAnsweredRef.current) setListUnread(true);
       }
       setLoading(false);
       throw e;
@@ -1045,6 +1197,10 @@ function App({ launchConfig = null } = {}) {
   const showList = (t, readAs) => {
     setLoading(false);
     if (t === READ_SUPERSEDED || currentReadAudienceKey() !== readAs) return READ_SUPERSEDED;
+    // bc-slim: a list read for another screen (the window, a court feed or
+    // the whole tournament) is not this one's: the change of kind reads again.
+    if (t && t.listKind && t.listKind !== listKindRef.current) return READ_SUPERSEDED;
+    setListReadFailed(false);
     listAnsweredRef.current = true;
     setListUnread(false);
     if (!t) {
@@ -1061,6 +1217,10 @@ function App({ launchConfig = null } = {}) {
     if (mode === "display") setTournament((prev) => keepConsoleBoards(prev, t, Date.now(), freshnessMs));
     else updateTournament(t);
     applyTheme(t.theme); // mp-scf: apply custom colors
+    // bc-slim FR16: the whole tournament an operator read is stored on the
+    // tablet, with the place in the stream it holds.
+    const snap = operatorCopy();
+    if (snap && t.listKind === LIST_AGGREGATE) snap.keepList(t, { seq: readSeqOf(t), run: readRunOf(t), audience: readAs });
     return t;
   };
 
@@ -1077,7 +1237,13 @@ function App({ launchConfig = null } = {}) {
     const readAs = currentReadAudienceKey();
     let read;
     try {
-      const fetched = await fetchList();
+      let fetched = await fetchList();
+      // A read that was out when the page changed list kind (bc-slim) holds
+      // the kind it was sent for, which showList would drop, and nothing else
+      // reads again for a page still holding no tournament (the kind effect
+      // waits for one) or reloading as another audience: so read the kind now
+      // current before showing anything.
+      while (fetched && fetched.listKind && fetched.listKind !== listKindRef.current) fetched = await fetchList();
       const gate = listGateRef.current;
       read = gate && gate.late(readSeqOf(fetched)) ? showList(READ_SUPERSEDED, readAs) : showList(fetched, readAs);
     } catch (e) {
@@ -1110,15 +1276,23 @@ function App({ launchConfig = null } = {}) {
   const loadRef = useLatestRef(load);
   useEffect(() => { loadRef.current(); }, [loadRef]);
 
+  // What the home reads (bc-slim): its board the window, and, while a screen
+  // on it wants the whole tournament (fullList), every other part of it the
+  // aggregate, as before the window. Memoized so a render that changed
+  // neither hands the home the same tournament.
+  const homeTournament = React.useMemo(
+    () => (tournament && fullList ? { ...tournament, competitions: fullList } : tournament),
+    [tournament, fullList]
+  );
+  const windowCompetitions = tournament && tournament.listKind === LIST_WINDOW ? tournament.competitions : null;
+
   // Pace projections move on with the clock on the pace tick. The tournament
   // refetch that keeps shared-court pace drift current runs on the same period
-  // from the SSE effect below, through its gates and jitter.
-  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? tournament?.competitions : null);
+  // from the SSE effect below, through its gates and jitter. Built from
+  // homeTournament so a watched match outside the home's slim window still
+  // gets its projected time in MatchViewerModal.
+  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
-
-  // The tournament the snapshot's name mask asks about self-run
-  // (court_bridge.jsx), and the display's console boards (below) are read from.
-  const tournamentRef = useLatestRef(tournament);
 
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.
   //
@@ -1491,6 +1665,41 @@ function App({ launchConfig = null } = {}) {
       setSelectedCompData(prev => (prev && prev.config && prev.config.id === cid ? patchCompetitionData(prev, event) : prev));
     });
   }, []);
+  // The aggregate the home reads beside its window while a screen wants it
+  // (fullRead): kept in its own effect so opening or closing the picker does
+  // not tear down the event stream, listGate or detailGate. Its first read
+  // is sent at once (nowAtOnce); events, resyncs and restarts reach it
+  // through fullGateRef from the SSE effect below.
+  useEffect(() => {
+    if (listKind !== LIST_WINDOW || !fullListWanted) return undefined;
+    const timerPool = createTimerPool();
+    const gate = createRefetchGate({
+      schedule: timerPool.schedule,
+      fetch: () => window.API.fetchCompetitions(),
+      take: () => {
+        const sentAs = currentReadAudienceKey();
+        return (comps) => {
+          if (!Array.isArray(comps) || currentReadAudienceKey() !== sentAs) return false;
+          setFullRead((prev) => ({
+            audience: sentAs,
+            list: keepNewerCompetitions(prev && prev.audience === sentAs ? prev.list : null, comps),
+          }));
+          return true;
+        };
+      },
+      maxDelayMs: 2000,
+      random: () => Math.random(),
+      onError: (err) => console.error('Tournament refresh failed:', err),
+    });
+    fullGateRef.current = gate;
+    gate.nowAtOnce();
+    return () => {
+      gate.dispose();
+      timerPool.clearAll();
+      if (fullGateRef.current === gate) fullGateRef.current = null;
+      setFullRead(null);
+    };
+  }, [listKind, fullListWanted, audienceNow]);
   useEffect(() => {
     // Track every pending jittered timer so the cleanup can cancel them when
     // viewerCompId / mode changes. Without this, a timer queued for
@@ -1548,15 +1757,30 @@ function App({ launchConfig = null } = {}) {
     // again; the gate, not the fetch, shows what was read (takeList). While
     // the load is skipped an event asks the gate for nothing: its fetch would
     // cover no seq, so every event would still cost a flight and its deadline.
-    const listGate = createRefetchGate({
+    // bc-slim: a slim list (the home's window, a display's court feed) is read
+    // through its owner (createSlimRead, viewer_window.jsx): the same gate,
+    // plus what a push does to it (slimEvent below) and, for the window, the
+    // refresh after WINDOW_REFRESH_MS with no answer.
+    const listGateOptions = {
         schedule: timerPool.schedule,
         fetch: () => (listLoadSkipped() ? null : fetchListRef.current()),
         take: () => (listLoadSkipped() ? undefined : takeList()),
         maxDelayMs: 2000,
         // Read at each schedule, so a test's Math.random stub reaches it.
         random: () => Math.random(),
-        onError: (err) => console.error('Tournament refresh failed:', err),
-    });
+        onError: (err) => {
+            console.error('Tournament refresh failed:', err);
+            setListReadFailed(true);
+        },
+    };
+    const listIsSlim = isSlimListKind(listKind);
+    const listGate = listIsSlim
+        ? createSlimRead({
+            ...listGateOptions,
+            court: courtOfListKind(listKind),
+            refreshMs: listKind === LIST_WINDOW ? WINDOW_REFRESH_MS : null,
+        })
+        : createRefetchGate(listGateOptions);
     const detailGate = viewerCompId ? createRefetchGate({
         schedule: timerPool.schedule,
         fetch: () => window.API.fetchCompetitionDetails(viewerCompId),
@@ -1600,6 +1824,7 @@ function App({ launchConfig = null } = {}) {
         if (loadNow) maybeLoad();
         else listGate.now();
         if (detailGate) detailGate.now();
+        if (fullGateRef.current) fullGateRef.current.now();
     };
 
     // restartReads is what a new stream asks of the page (resync_required, a
@@ -1611,6 +1836,20 @@ function App({ launchConfig = null } = {}) {
     const restartReads = () => {
         listGate.restart();
         if (detailGate) detailGate.restart();
+        if (fullGateRef.current) fullGateRef.current.restart();
+    };
+
+    // catchUpReads is what a stream that reopened as a resume asks instead
+    // (bc-slim FR17, streamResumedByReplay): the hub replays every event the
+    // page missed, so nothing is read again for them; only a gate still behind
+    // the last event the page saw (its read failed while the link was down)
+    // reads, once. Before any event was seen there is nothing to be behind.
+    const catchUpReads = () => {
+        const seen = sseSeq.lastSeq;
+        if (!(seen > 0)) return;
+        if (!listLoadSkipped()) listGate.event(seen);
+        if (detailGate) detailGate.event(seen);
+        if (fullGateRef.current) fullGateRef.current.event(seen);
     };
 
     // F8: resync on tab resume. When the tab becomes visible again after
@@ -1642,7 +1881,22 @@ function App({ launchConfig = null } = {}) {
     };
     window.addEventListener('online', onOnline);
 
+    // bc-slim FR16, FR17: the operator's stored copy hears the stream: its
+    // hello (whether it resumed in the copy's run), each frame (the time what
+    // is shown was last current), a resync, and each event (another
+    // competition's is marked stale; the one open is updated as below). Read
+    // per event, so a sign-in on this route reaches it (authedRef).
     const unsub = window.API.subscribeToEvents((event) => {
+        const storedCopy = mode === "admin" && authedRef.current ? window.operatorSnapshot : null;
+        if (storedCopy) {
+            if (event.type === 'heartbeat' && event.hello) storedCopy.streamOpened(event.run);
+            else storedCopy.heard();
+            if (event.type === 'resync_required') storedCopy.resyncRequired();
+            else if (event.type !== 'heartbeat') {
+                const view = adminViewRef.current;
+                storedCopy.noteEvent(event, view && view.kind === "competition" ? view.id : null);
+            }
+        }
         // F6b: heartbeat: liveness only, do not patch or advance seq.
         if (event.type === 'heartbeat') return;
 
@@ -1675,7 +1929,41 @@ function App({ launchConfig = null } = {}) {
         //     walls so they don't simultaneously storm GET /api/viewer/competitions.
         // Each asks its gate, which sends one fetch per burst (bc-sseq FR4).
         const refetchDetail = () => { if (detailGate) detailGate.event(event.seq); };
-        const refetchList = () => { if (!listLoadSkipped()) listGate.event(event.seq); };
+        const refetchList = () => {
+            if (!listLoadSkipped()) listGate.event(event.seq);
+            if (fullGateRef.current) fullGateRef.current.event(event.seq);
+        };
+        // bc-slim: a push to a slim list (the home's window, a display's court
+        // feed) is judged by its owner (createSlimRead's onEvent,
+        // viewer_window.jsx): applied in place through patch.jsx when it names a
+        // match the list holds, and fetched again (one fetch per burst) only
+        // when it moves a stage or names a match the list should gain.
+        const slimEvent = () => {
+            if (listLoadSkipped()) return;
+            const held = tournamentRef.current && tournamentRef.current.competitions;
+            const action = listGate.onEvent(event, held);
+            if (!action.apply) return;
+            setTournament((prev) => {
+                if (!prev || !Array.isArray(prev.competitions)) return prev;
+                const comps = patchHeldList(prev.competitions, event);
+                return comps === prev.competitions ? prev : { ...prev, competitions: comps };
+            });
+        };
+        // The aggregate beside the home's window keeps the list's handling
+        // from before the window: every push patches it, and it is fetched
+        // again as the list was.
+        const followFullList = () => {
+            const fullGate = fullGateRef.current;
+            if (!fullGate) return;
+            if (event.type === "match_updated") {
+                setFullRead((prev) => {
+                    if (!prev || prev.audience !== audienceRef.current) return prev;
+                    const next = patchHeldList(prev.list, event, { full: true });
+                    return next === prev.list ? prev : { audience: prev.audience, list: next };
+                });
+            }
+            fullGate.event(event.seq);
+        };
         // another competition's event: refetch the open competition only when the two share a day (and, when `courts` is given, a court on that day)
         const refetchIfSharesDay = (event, courts) => {
             const otherDate = (compsRef.current || []).find(c => c.id === event.data?.competitionId)?.date || "";
@@ -1738,7 +2026,8 @@ function App({ launchConfig = null } = {}) {
             // thundering the server when many displays are mounted on
             // the same venue LAN.
             if (mode === "display") {
-                refetchList();
+                if (listIsSlim) slimEvent();
+                else refetchList();
             } else if (isWithheldMatchEvent(event)) {
                 // bc-drpb: a hidden draft's match moved (its court, time or
                 // status), sent with no data. Its matches still take their
@@ -1780,8 +2069,13 @@ function App({ launchConfig = null } = {}) {
             // refetch for all non-display viewers so status badges update.
             // Display mode is excluded because it already fires load() in the
             // `mode === "display"` block earlier in this same event handler.
+            // bc-slim: the home's window takes the push through its owner
+            // (slimEvent), so a score tap fetches nothing.
             if (mode !== "display" && (event.type === "competition_started" || event.type === "competition_completed" || (event.type === "match_updated" && !viewerCompId))) {
-                refetchList();
+                if (listIsSlim) {
+                    slimEvent();
+                    followFullList();
+                } else refetchList();
             }
         } else if (event.type === "schedule_updated") {
             // Court/time move: no competitionId in payload, so refresh the
@@ -1892,9 +2186,12 @@ function App({ launchConfig = null } = {}) {
             streamLost = true;
         } else if (streamLost) {
             streamLost = false;
-            // The server may have restarted (its seqs begin again): no
+            // A stream reopened as a resume in a known run is replayed what
+            // the page missed, or told resync_required (bc-slim FR17). Any
+            // other may be a restarted server's (its seqs begin again): no
             // answer held counts as applied, and one refetch follows.
-            restartReads();
+            if (streamResumedByReplay()) catchUpReads();
+            else restartReads();
         }
     });
     return () => {
@@ -1913,7 +2210,28 @@ function App({ launchConfig = null } = {}) {
         document.removeEventListener('visibilitychange', onVisibilityChange);
         window.removeEventListener('online', onOnline);
     };
-  }, [viewerCompId, mode, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef]);
+  }, [viewerCompId, mode, listKind, loadRef, fetchListRef, takeList, compPushes, dropStaleCredentialRef, tournamentRef]);
+
+  // bc-slim: a page whose list kind changed (the home's window, a court feed,
+  // the whole tournament) reads the new one when it opens, through the gate
+  // the SSE effect above just made for it, and at once: the visitor asked for
+  // the page. Not on the first render (the first load reads it), nor while no
+  // tournament is held (the first load is out, or the server said there is
+  // none), nor while the page reads again as another audience, which reads the
+  // kind current as it does.
+  const holdsTournament = !!tournament;
+  const heldListKind = tournament ? tournament.listKind : undefined;
+  const listKindSettledRef = useRef(false);
+  useEffect(() => {
+    if (!listKindSettledRef.current) {
+      listKindSettledRef.current = true;
+      return;
+    }
+    if (!holdsTournament || !dataReadAsNow || heldListKind === listKind) return;
+    const gate = listGateRef.current;
+    if (gate) gate.nowAtOnce();
+    else Promise.resolve(loadRef.current()).catch((err) => console.error('Tournament refresh failed:', err));
+  }, [listKind, heldListKind, holdsTournament, dataReadAsNow, loadRef]);
 
   useEffect(() => { selectedCompDataRef.current = selectedCompData; }, [selectedCompData]);
 
@@ -2029,13 +2347,23 @@ function App({ launchConfig = null } = {}) {
         : window.confirm(message);
       if (!ok) return;
     }
+    // Security: clear the offline write queue so the stale plaintext password
+    // and any pending writes don't survive logout in localStorage. The stored
+    // credential goes first, before the wait below, so a page reloaded during
+    // that wait opens signed out.
+    if (window.API && window.API.clearQueue) window.API.clearQueue();
+    forgetStoredCredential();
+    // bc-slim FR16: the tournament stored on the tablet goes with the
+    // sign-in that read it. Waited for before the mode changes, since the
+    // switch reloads the page into the viewer bundle, which never loads the
+    // owner and so could not delete the copy a reload cut short.
+    if (window.operatorSnapshot) await window.operatorSnapshot.clear();
+    // The page stayed signed in during that wait, so a write tapped then was
+    // queued with the password: the queue is cleared again before it goes.
+    if (window.API && window.API.clearQueue) window.API.clearQueue();
     setAuthed(false);
     setMode("viewer");
     setPassword("");
-    // Security: clear the offline write queue so the stale plaintext password
-    // and any pending writes don't survive logout in localStorage.
-    if (window.API && window.API.clearQueue) window.API.clearQueue();
-    forgetStoredCredential();
   };
 
   // Stable dismiss callback: wrapping in useCallback prevents the
@@ -2053,6 +2381,8 @@ function App({ launchConfig = null } = {}) {
     setAnnouncements(prev => prev.filter(a => a.id !== id));
   }, []);
 
+  // A mode of the other bundle is on its way (the full load above).
+  if (modeCrossesBundle(mode)) return <window.LoadingSpinner text="Loading..." />;
   if (loading && !selectedCompData) return <window.LoadingSpinner text="Loading..." />;
   // bc-hnam: data read as another audience is never shown; it is being read
   // again as this one (the reload effect above).
@@ -2094,6 +2424,9 @@ function App({ launchConfig = null } = {}) {
         competitions={displayTournament.competitions || []}
         connected={sseConnected}
         linkState={linkState}
+        // bc-slim: the court feed answered (an empty one is a shiaijo with
+        // nothing on it, not a board still loading).
+        feedAnswered={!!tournament && courtOfListKind(tournament.listKind) !== null}
       />
     );
   }
@@ -2183,6 +2516,9 @@ function App({ launchConfig = null } = {}) {
   }
 
   // viewer mode
+  // bc-slim: whether the list held is the whole tournament (not the home's
+  // window): the screens that list everything wait for it.
+  const listShowsWhole = tournament.listKind !== LIST_WINDOW;
   return (
     <>
       <PublicHeldWrites competitions={tournament && tournament.competitions} />
@@ -2238,11 +2574,16 @@ function App({ launchConfig = null } = {}) {
           paceLookup={paceLookup}
         />
       ) : viewerScreen === "schedule" ? (
+        // bc-slim: the schedule lists every match, so it waits for the whole
+        // tournament it reads when it opens, never showing the home's window.
         <window.ViewerSchedule
           tournament={tournament}
           onBack={() => setViewerScreen("home")}
           tweaks={THEME}
           paceLookup={paceLookup}
+          waiting={!listShowsWhole}
+          readFailed={listReadFailed}
+          sseConnected={sseConnected}
         />
       ) : viewerScreen === "glossary" ? (
         // U1 /glossary: the kendo-term reference page. Lives in
@@ -2282,8 +2623,9 @@ function App({ launchConfig = null } = {}) {
             />
           : <window.LoadingSpinner text="Loading…" />
       ) : viewerScreen === "results" ? (
-        // mp-koqh: public results summary: all competition placings.
-        window.AllWinnersView
+        // mp-koqh: public results summary: all competition placings. It reads
+        // the whole tournament, read when it opens (bc-slim).
+        window.AllWinnersView && listShowsWhole
           ? <window.AllWinnersView
               tournament={tournament}
               onBack={() => setViewerScreen("home")}
@@ -2292,7 +2634,8 @@ function App({ launchConfig = null } = {}) {
           : <window.LoadingSpinner text="Loading…" />
       ) : (
         <window.ViewerHome
-          tournament={tournament}
+          tournament={homeTournament}
+          windowCompetitions={windowCompetitions}
           onSelectCompetition={(compId) => { setViewerCompId(compId); setViewerTab(null); }}
           onOpenSchedule={() => setViewerScreen("schedule")}
           onAdminClick={requestAdmin}

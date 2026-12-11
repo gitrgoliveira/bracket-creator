@@ -18,10 +18,10 @@
 //
 // Node.js built-ins plus the parser rolldown ships (see stripComments).
 
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // Tests may legitimately construct a forbidden shape as a fixture and assert
 // on it; they are not consumers deciding control flow. dist/ is the compiled
@@ -85,6 +85,16 @@ export function scanWholeFile(src, rules, kind = 'js') {
     }
   }
   return hits.sort((a, b) => a.line - b.line);
+}
+
+// isMainModule: whether the module at `metaUrl` (its import.meta.url) is the
+// script node was started on, so a gate runs when it is invoked and only
+// exports when a test imports it. Both sides go through realpath: run through a
+// symlinked path, a plain comparison was false, the gate's main() never ran and
+// the gate exited 0 having checked nothing.
+export function isMainModule(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  return realpathSync(resolve(argv1)) === realpathSync(fileURLToPath(metaUrl));
 }
 
 // printViolations: one block per hit, in the file:line form editors link.

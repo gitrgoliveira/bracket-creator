@@ -172,17 +172,21 @@ describe('Projected times on public surfaces (bc-pace)', () => {
     expect(document.querySelector('.pace-projected')).toBeNull();
   });
 
-  it('case h: the Home page Up next list shows the same projected time as the schedule', () => {
+  it('case h: the Home page shows the same projected time as the schedule', () => {
     const c1 = makeComp1(20);
     const c2 = makeComp2();
-    const tournament = makeTournament({ ...c1, players: [] }, { ...c2, players: [] });
+    // The window's item shape: the matches cut to the window, the counts beside them.
+    const tournament = makeTournament(
+      { ...c1, players: [], matchCounts: { done: 1, total: 1 } },
+      { ...c2, players: [], matchCounts: { done: 0, total: 1 }, poolMatches: [{ ...c2.poolMatches[0], queuePosition: 1 }] },
+    );
     const lookup = courtPaceLookup(tournament.competitions, { now: 9 * 60 + 30, today: '29-10-2026' });
 
-    render(<ViewerHome tournament={tournament} onSelectCompetition={vi.fn()} paceLookup={lookup} />);
+    render(<ViewerHome tournament={tournament} windowCompetitions={tournament.competitions} onSelectCompetition={vi.fn()} paceLookup={lookup} />);
 
-    const title = [...document.querySelectorAll('.viewer__upnext-title')][0];
-    expect(title).toBeTruthy();
-    const projected = document.querySelector('.pace-projected');
+    const next = document.querySelector('[data-testid="home-court-A"] .court-slot');
+    expect(next).toBeTruthy();
+    const projected = next.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
     expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
   });

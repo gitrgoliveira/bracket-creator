@@ -1,10 +1,11 @@
 // The court operator's page, /admin/shiaijo/:court (admin_shiaijo.jsx): the
-// queue on the left (Up next, Upcoming, Completed) and the inline score
+// queue on the left (Next, Upcoming, Completed) and the inline score
 // editor on the right. Every selector for the court console's own surfaces
 // lives here; the editor's insides belong to the scoring fixtures.
 import { expect } from '@playwright/test';
 import { INLINE_EDITOR } from '../../screenshots/lib/editor.mjs';
 import { awaitControl, takeControl } from './court-control.mjs';
+import { sidePoints } from './text.mjs';
 
 // Open the court console of `court` and wait until its claim is answered (one
 // tab runs each shiaijo, fixtures/court-control.mjs). The operator opening a
@@ -67,7 +68,7 @@ export async function editorIdentity(page, root = INLINE_EDITOR) {
   };
 }
 
-// Start the Up next match the way the operator does, from its card, and
+// Start the Next match the way the operator does, from its card, and
 // return the pairing once the inline editor holds it. Only the card's own
 // "Start match" is used: every Upcoming row carries one too. The Start goes
 // through the outbox and never waits (bc-evts): the editor holds the match at
@@ -88,9 +89,14 @@ export function completedRowFor(page, { shiro, aka }) {
   return completedRows(page).filter({ hasText: shiro }).filter({ hasText: aka }).last();
 }
 
-// The newest completed match with its score string, e.g. "M vs –".
+// A Completed row's result, each side's marks read from that side's own cell
+// (the by-side row): { shiro: "M", aka: "–" }, { shiro: "IV 2 PW 4", ... }.
+export const resultPoints = (row) => sidePoints(row.locator('.shiaijo-qrow__result'));
+
+// The newest completed match with each side's marks, e.g. points
+// { shiro: "M", aka: "–" }.
 export async function lastCompleted(page) {
   const row = completedRows(page).last();
   await expect(row).toBeVisible();
-  return { ...(await sides(row)), result: (await row.locator('.shiaijo-qrow__result').innerText()).trim() };
+  return { ...(await sides(row)), points: await resultPoints(row) };
 }

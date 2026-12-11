@@ -139,7 +139,7 @@ function renderConsole(tournament, court = 'A') {
 }
 
 describe('Court projected times on court surfaces (bc-pace)', () => {
-  it('Console: the Up next card shows "~HH:MM" when behind, plan is not shown beside it, and second competition completed match counts toward drift', async () => {
+  it('Console: the Next card shows "~HH:MM" when behind, plan is not shown beside it, and second competition completed match counts toward drift', async () => {
     vi.setSystemTime(new Date(2026, 9, 29, 10, 40, 0));
     const { c1, c2, m1Done, m1Sched, m2Done, m2Sched } = makeScenario({ drift: 15 });
 

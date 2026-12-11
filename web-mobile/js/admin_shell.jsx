@@ -4,7 +4,7 @@
 // web-mobile/admin_split_plan.md.
 
 // The held-writes copy (bc-offl). write_result.jsx is an import-only leaf, so
-// this script-tagged module can import it without a double evaluation.
+// this module can import it without pulling in the write queue.
 import { heldWritesText, shownMessage } from './write_result.jsx';
 import { HeldWritesPanel } from './held_writes_panel.jsx';
 import { publishHeight } from './published_height.jsx';
@@ -14,7 +14,7 @@ import { whenConfirmed } from './unsaved_entries.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
-import { useLinkStatus } from './link_status.jsx';
+import { useLinkStatus, pillLabel, outageText } from './link_status.jsx';
 import { acceptTap } from './tap_guard.jsx';
 import { CourtAddressModal } from './court_address.jsx';
 import { goToFolderPage } from './launch_api.jsx';
@@ -190,7 +190,7 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
   // current value on subscribe. While queued writes fail for network reasons
   // the event stream may still read open; the pill says what the writes found
   // (operator decision 2026-09-27): useLinkStatus's linkUp.
-  const { connected, syncStatus, linkUp } = useLinkStatus((up) => {
+  const { connected, syncStatus, linkUp, asOfText, storedCopy } = useLinkStatus((up) => {
     if (monitorRef.current) monitorRef.current.note(up);
   });
 
@@ -243,13 +243,13 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
             (DESIGN.md Principle 3). role=status + aria-live announce the
             change to assistive tech without alarming. */}
         <span
-          className={`topbar__conn${linkUp ? "" : " topbar__conn--down"}`}
+          className={`topbar__conn${linkUp ? "" : " topbar__conn--down"}${linkUp && storedCopy && asOfText ? " topbar__conn--stored" : ""}`}
           role="status"
           aria-live="polite"
           title={linkUp ? "Receiving real-time updates" : "Connection lost, reconnecting"}
         >
           <span aria-hidden="true" className="topbar__conn__dot"></span>
-          <span className="topbar__label">{linkUp ? "Connected" : "Reconnecting…"}</span>
+          <span className="topbar__label">{pillLabel(linkUp, asOfText, storedCopy, sustainedDown || syncStatus === "offline")}</span>
         </span>
         {heldText && (
           // Opens the list of what is held (HeldWritesPanel), where a write
@@ -285,7 +285,7 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
       {!connected && sustainedDown && (
         <div className="conn-alert" role="alert">
           <span className="conn-alert__dot" aria-hidden="true"></span>
-          Connection interrupted. Reconnecting… Scores on screen may be out of date.
+          <span data-testid="conn-alert-text">{outageText(asOfText)}</span>
           <button type="button" className="conn-alert__retry" data-testid="conn-retry" onClick={retryNow}>
             {retrying ? "Trying now…" : "Retry now"}
           </button>

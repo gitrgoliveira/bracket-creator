@@ -53,9 +53,14 @@ export async function enterTournament(page, { name = 'E2E Cup', courts = 2, date
   return { created: false };
 }
 
+// Sign out lands on the public home: on the operator bundle's page that is a
+// reload into the viewer bundle (app.jsx crossing), still to come when the
+// button goes, so wait for the viewer page itself. A navigation made before
+// then (goto('/admin') to sign in again) would be overtaken by that reload.
 export async function signOut(page) {
   await page.getByRole('button', { name: 'Sign out' }).tap();
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+  await expect(page.locator('.viewer__body')).toBeVisible();
 }
 
 // Sign in through the real form: /admin on a signed-out page opens the

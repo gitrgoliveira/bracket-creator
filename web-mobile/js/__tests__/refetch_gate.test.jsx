@@ -772,6 +772,72 @@ describe('createRefetchGate', () => {
     expect(h.errors).toHaveLength(0);
     expect(h.timers).toHaveLength(0);
   });
+
+  it('nowAtOnce() schedules with delay 0 while now() waits at least HELD_PUSH_WAIT_MS', () => {
+    const atOnce = harness({ maxDelayMs: 2000, random: () => 0 });
+    atOnce.gate.nowAtOnce();
+    expect(atOnce.timers).toHaveLength(1);
+    expect(atOnce.timers[0].delay).toBe(0);
+    atOnce.fireTimers();
+    expect(atOnce.sent).toHaveLength(1);
+
+    const jittered = harness({ maxDelayMs: 2000, random: () => 0 });
+    jittered.gate.now();
+    expect(jittered.timers).toHaveLength(1);
+    expect(jittered.timers[0].delay).toBeGreaterThanOrEqual(HELD_PUSH_WAIT_MS);
+  });
+
+  it('nowAtOnce() while a jittered ask is already scheduled replaces it and sends one fetch', async () => {
+    const h = harness({ maxDelayMs: 2000, random: () => 0.5 });
+    h.gate.event(1);
+    expect(h.timers).toHaveLength(1);
+    expect(h.timers[0].delay).toBeGreaterThanOrEqual(HELD_PUSH_WAIT_MS);
+    h.gate.nowAtOnce();
+    expect(h.timers).toHaveLength(2);
+    expect(h.timers[1].delay).toBe(0);
+    // The replaced jittered timer does nothing even if it runs before the at-once timer.
+    h.timers[0].run();
+    expect(h.sent).toHaveLength(0);
+    h.timers[1].run();
+    expect(h.sent).toHaveLength(1);
+    await h.answer(answerAt(1));
+    expect(h.gate.appliedSeq()).toBe(1);
+
+    // Repeating nowAtOnce() coalesces onto the already-scheduled at-once timer,
+    // and an old jittered timer running after the at-once fetch answered sends nothing.
+    const ordered = harness({ maxDelayMs: 2000, random: () => 0.5 });
+    ordered.gate.event(2);
+    ordered.gate.nowAtOnce();
+    ordered.gate.nowAtOnce();
+    expect(ordered.timers).toHaveLength(2);
+    expect(ordered.timers[1].delay).toBe(0);
+    ordered.timers[1].run();
+    expect(ordered.sent).toHaveLength(1);
+    await ordered.answer(answerAt(2));
+    ordered.timers[0].run();
+    expect(ordered.sent).toHaveLength(1);
+  });
+
+  it('nowAtOnce() while a fetch is out lets it go and sends a new one at delay 0', async () => {
+    const h = harness({ maxDelayMs: 2000, random: () => 0.5 });
+    h.gate.event(1);
+    h.fireTimers();
+    expect(h.sent).toHaveLength(1);
+    h.gate.nowAtOnce();
+    expect(h.timers).toHaveLength(1);
+    expect(h.timers[0].delay).toBe(0);
+    h.fireTimers();
+    expect(h.sent).toHaveLength(2);
+    await h.answer(answerAt(7), 1);
+    expect(h.gate.appliedSeq()).toBe(7);
+    await h.answer(answerAt(3), 0);
+    h.fireDeadlines();
+    expect(h.gate.appliedSeq()).toBe(7);
+    expect(h.taken).toHaveLength(1);
+    expect(h.errors).toHaveLength(0);
+    expect(h.sent).toHaveLength(2);
+    expect(h.timers).toHaveLength(0);
+  });
 });
 
 describe('the reads note the answer seq on the value they finally return', () => {

@@ -42,7 +42,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { walk, scanSource, scanWholeFile, printViolations } from './check-helpers.mjs';
+import { walk, scanSource, scanWholeFile, printViolations, isMainModule } from './check-helpers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const JS_DIR = resolve(ROOT, 'js');
@@ -318,7 +318,7 @@ export function findViolations() {
   return violations;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMainModule(import.meta.url)) {
   const violations = findViolations();
   if (violations.length === 0) {
     console.log('  ✓ the not-landed rule is asked, never re-derived');

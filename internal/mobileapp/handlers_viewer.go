@@ -194,6 +194,27 @@ var viewerLoadCompetition = func(store *state.Store, compID string) (*state.Comp
 // the public as the same competition in setup. names nil masks nothing; the
 // organiser's audience reads every name and every draw.
 func buildViewerCompetitionPayloads(store *state.Store, courtFilter string, names *publicNames, aud audience) ([]any, error) {
+	loaded, err := loadViewerCompetitions(store, courtFilter, names, aud)
+	if err != nil {
+		return nil, err
+	}
+
+	tournament := loadTournamentForSlots(store)
+
+	comps := make([]any, 0, len(loaded))
+	for _, l := range loaded {
+		if l != nil && l.inFeed {
+			comps = append(comps, l.payload(tournament))
+		}
+	}
+	return comps, nil
+}
+
+// loadViewerCompetitions is buildViewerCompetitionPayloads' first pass, shared
+// with the window (GET /window, buildViewerWindowPayload): every competition
+// loaded for aud (loadViewerCompetition), in listing order with nil for one
+// that did not load, each holding its slice of the one court-wide queue.
+func loadViewerCompetitions(store *state.Store, courtFilter string, names *publicNames, aud audience) ([]*viewerCompetition, error) {
 	ids, err := store.ListCompetitions()
 	if err != nil {
 		return nil, err
@@ -241,16 +262,7 @@ func buildViewerCompetitionPayloads(store *state.Store, courtFilter string, name
 	for l, span := range spans {
 		l.queuePositions = positions[span[0]:span[1]]
 	}
-
-	tournament := loadTournamentForSlots(store)
-
-	comps := make([]any, 0, len(ids))
-	for _, l := range loaded {
-		if l != nil && l.inFeed {
-			comps = append(comps, l.payload(tournament))
-		}
-	}
-	return comps, nil
+	return loaded, nil
 }
 
 // viewerCompetition is one competition as loadViewerCompetition read it: what
@@ -284,7 +296,8 @@ type viewerCompetition struct {
 }
 
 // loadViewerCompetition reads the public per-competition viewer data shared by
-// the aggregate GET /competitions and the court-scoped GET /court/:court/matches.
+// the aggregate GET /competitions, the window GET /window and the court-scoped
+// GET /court/:court/matches.
 // It applies the identical participant/number merge, preview-bracket strip and
 // ineligibility stamp, so every PUBLIC surface sees the same non-sensitive
 // data. Returns nil when the competition cannot be loaded.
@@ -933,8 +946,8 @@ func RegisterViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 // first (names.judge: the organiser, a reveal scope or the public; a password
 // sent but wrong is 401, and every answer is no-store) and answers for that
 // audience, so a competition that hides names (bc-hnam) answers numbers to
-// the public. The tournament, list and detail answers name the hub's event
-// seq their read began at (X-Event-Seq, event_seq.go).
+// the public. The tournament, list, window and detail answers name the hub's
+// event seq their read began at (X-Event-Seq, event_seq.go).
 func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.Engine, names *publicNames, hub *Hub) {
 	// P2 (mp-9afd): singleflight group for the two expensive viewer read
 	// endpoints. Created once per router setup and shared by all requests
@@ -1015,6 +1028,25 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			return json.Marshal(comps)
 		})
 
+		serveSingleFlightJSON(c, res, err)
+	})
+
+	// The public home's slim read (handlers_viewer_window.go): every
+	// competition in the list's item shape, its matches cut to the window.
+	// Judged, masked, collapsed and stamped as the list is, on a key of its
+	// own at the config write token the request found.
+	r.GET("/window", func(c *gin.Context) {
+		aud, ok := names.judge(c)
+		if !ok {
+			return
+		}
+		res, err := sf.Do(viewerFlightKeyAt("window", store.ConfigWritesToken(), aud), acceptsGzip(c.Request), func() ([]byte, error) {
+			comps, err := buildViewerWindowPayload(store, names, aud, viewerWindowNow())
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(gin.H{"competitions": comps})
+		})
 		serveSingleFlightJSON(c, res, err)
 	})
 

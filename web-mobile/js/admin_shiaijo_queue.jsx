@@ -3,7 +3,7 @@
 // shared standings. Moved out of admin_shiaijo.jsx.
 
 import { compareCourtDayQueue } from './court_queue.jsx';
-import { SideCell, WinnerTick } from './side_cell.jsx';
+import { SideCell, WinnerTick, sidePointsBesideTeamMark, resultRowMiddle } from './side_cell.jsx';
 import { Icon } from './icon.jsx';
 import { swissRoundLabel, scoreRowMatchLabel, isSupplementaryBout, poolNameOf } from './pool_ids.jsx';
 // rankOrdinal: "1st", "2nd"... for the place a tie-breaker bout decides.
@@ -42,21 +42,37 @@ const CourtPicker = window.CourtPicker;
 export function sortShiaijoMatches(matches) {
     const groupRank = (s) => (s === "running" || s === "scheduled" ? 0 : s === "completed" ? 1 : 2);
 
-    const toEntry = (m) => ({
+    return [...matches].sort((a, b) => {
+        const ra = groupRank(a.status);
+        const rb = groupRank(b.status);
+        if (ra !== rb) return ra - rb;
+        return compareCourtDayQueue(queueEntry(a), queueEntry(b));
+    });
+}
+
+// A console match as the court-day queue comparator reads it.
+function queueEntry(m) {
+    return {
         competitionId: m.competitionId || m.compId || "",
         competitionStartTime: m.competitionStartTime || "",
         date: m.date || "",
         status: m.status || "",
         scheduledAt: m.scheduledAt || "",
         drawIndex: m.drawIndex ?? 0,
-    });
+    };
+}
 
-    return [...matches].sort((a, b) => {
-        const ra = groupRank(a.status);
-        const rb = groupRank(b.status);
-        if (ra !== rb) return ra - rb;
-        return compareCourtDayQueue(toEntry(a), toEntry(b));
-    });
+// timeSwapMoves: whether swapping the times of a waiting match and its
+// neighbour in the court's queue (direction "up": the neighbour is above it,
+// "down": below) puts the match on the neighbour's side of it. A swap moves
+// nothing when the two share a time (a court shared by competitions timed into
+// the same slots, or two matches with no time) or when either is on another
+// day, which the queue sorts on before the time.
+export function timeSwapMoves(m, neighbour, direction) {
+    const after = compareCourtDayQueue(
+        queueEntry({ ...m, scheduledAt: neighbour.scheduledAt }),
+        queueEntry({ ...neighbour, scheduledAt: m.scheduledAt }));
+    return direction === "up" ? after < 0 : after > 0;
 }
 
 // Completed bouts read in the order they were PLAYED, oldest first, which is
@@ -95,7 +111,7 @@ export const isTeamMatch = (m) => !!m && (m.compKind === "team" || m.teamSize > 
 // swapping scheduledAt between adjacent rows via moveMatch, which calls
 // updateMatchTime for both the moved match and its neighbour.)
 
-// shiaijoMatchNo: the match's identity on the Up next card and a queue row,
+// shiaijoMatchNo: the match's identity on the Next card and a queue row,
 // after the time and the competition. A pool bout keeps the console's own
 // "Match N of M". A knockout match is named by the owner the Scores list and
 // the refusal dialogs use (scoreRowMatchLabel -> matchLabel), so the 3rd-place
@@ -110,45 +126,17 @@ export function shiaijoMatchNo(m) {
     return label ? `, ${label}` : "";
 }
 
-// shiaijoScoreCell: decide what the queue row's middle score column shows.
-// Exported so the team-vs-individual routing is unit-testable. A team
-// encounter's headline number is Individual Victories (IV); it must always
-// carry the IV label and never appear as a bare figure (which could be read
-// as wins or points). Engi (flag-count scoring) is the ONLY competition type
-// where the headline figure is a number at all; it also carries an explicit
-// label so it isn't mistaken for an ippon count. Every other individual bout
-// shows the self-explanatory ippon LETTERS, never digits.
-// Returns one of: {kind:"team",iv} | {kind:"engi",flags} | {kind:"ippon",ippon} | {kind:"vs"} | {kind:"none"}.
-export function shiaijoScoreCell(m) {
-    if (!m) return { kind: "none" };
-    if (m.status === "scheduled") return { kind: "vs" };
-    if (m.status !== "completed" && m.status !== "running") return { kind: "none" };
-    const flags = window.engiFlagScore ? window.engiFlagScore(m) : null;
-    if (flags) return { kind: "engi", flags };
-    const isTeam = isTeamMatch(m);
-    if (isTeam) {
-        const iv = window.teamIVPWScore ? window.teamIVPWScore(m) : (window.teamIVScore ? window.teamIVScore(m) : null);
-        return iv ? { kind: "team", iv } : { kind: "none" };
-    }
-    const ipponsA = m.ipponsA || [];
-    const ipponsB = m.ipponsB || [];
-    const s = window.formatIpponsScore
-        ? window.formatIpponsScore(ipponsB, ipponsA, m.score, m.decision, m.encho, m.decidedByHantei,
-            winnerSideLR(m))
-        : "";
-    return s ? { kind: "ippon", ippon: s } : { kind: "none" };
-}
-
 // A queued match row: plain info (the court reassign and reorder controls
 // work) but the row itself can't be opened in the scoring panel: you start a
-// match from the Up Next card, not by clicking it. The console never shows a
+// match from the Next card or the row's Start match, not by clicking it. The console never shows a
 // running match in these groups (the running bout is officiated in the scoring
 // panel on the right), so only scheduled/completed states render here.
 //
-// `scheduled` is the filtered (selected-competition) scheduled list: the same
-// list `moveMatch` reorders against: used to derive first/last position for
+// `scheduled` is the court's queue as the console lists it (every competition
+// on the shiaijo, in court order): the same list `moveMatch` reorders against: used to derive first/last position for
 // disabling the ↑/↓ buttons. `onMove(m, direction)` swaps scheduledAt with the
-// adjacent same-competition row via two updateMatchTime calls.
+// adjacent row of the court's queue, whichever competition it belongs to, via
+// two updateMatchTime calls.
 // Group an Upcoming slice for display so the operator sees what they'll be
 // scoring: pool matches by pool ("Pool A", "Pool B"), knockout matches by round
 // ("Final", "Round 16"). League is a single round-robin table and needs no
@@ -160,34 +148,72 @@ export function groupQueueMatches(matches) {
     const order = [];
     const byKey = new Map();
     for (const m of matches) {
-        let key, label;
-        if (m.phase === "bracket") {
-            // Key on the LABEL, not roundIndex: m.round is the EFFECTIVE round
-            // (bracketRoundLabel), and one backend round can hold two of them
-            // when a bye collapses a round, while two backend rounds can share
-            // one. Keying on roundIndex therefore both put a quarterfinal under
-            // a "Semifinals" heading and split one round name across two
-            // identically-titled groups. Keying on the displayed string keeps
-            // the invariant the operator relies on: the heading describes every
-            // match under it. Same cross-competition behaviour as before, since
-            // a shared roundIndex already merged those.
-            key = "round:" + (m.round || "");
-            label = m.round || "Knockout";
-        } else if (m.phase === "pool") {
-            key = "pool:" + (m.poolName || "");
-            // Swiss rounds piggyback on the pool pipeline with a synthetic
-            // "Swiss-RN" pool name (mp-pglr); show the operator "Round N".
-            label = m.compFormat === "swiss"
-                ? swissRoundLabel(m.poolName)
-                : (m.poolName || "Pool");
-        } else {
-            key = "other";
-            label = null;
-        }
+        const { key, label } = queueGroupOf(m);
         if (!byKey.has(key)) { byKey.set(key, { key, label, matches: [] }); order.push(key); }
         byKey.get(key).matches.push(m);
     }
     return order.map((k) => byKey.get(k));
+}
+
+// queueGroupOf: the group one queue match belongs to, as { key, label }: its
+// pool ("Pool A", a Swiss round "Round N"), its knockout round, or none.
+function queueGroupOf(m) {
+    let key, label;
+    if (m.phase === "bracket") {
+        // Key on the LABEL, not roundIndex: m.round is the EFFECTIVE round
+        // (bracketRoundLabel), and one backend round can hold two of them
+        // when a bye collapses a round, while two backend rounds can share
+        // one. Keying on roundIndex therefore both put a quarterfinal under
+        // a "Semifinals" heading and split one round name across two
+        // identically-titled groups. Keying on the displayed string keeps
+        // the invariant the operator relies on: the heading describes every
+        // match under it. Same cross-competition behaviour as before, since
+        // a shared roundIndex already merged those.
+        key = "round:" + (m.round || "");
+        label = m.round || "Knockout";
+    } else if (m.phase === "pool") {
+        key = "pool:" + (m.poolName || "");
+        // Swiss rounds piggyback on the pool pipeline with a synthetic
+        // "Swiss-RN" pool name (mp-pglr); show the operator "Round N".
+        label = m.compFormat === "swiss"
+            ? swissRoundLabel(m.poolName)
+            : (m.poolName || "Pool");
+    } else {
+        key = "other";
+        label = null;
+    }
+    return { key, label };
+}
+
+// groupCourtQueue: the court-wide Upcoming list (FR15), where individual and
+// team competitions sharing the shiaijo mix in court order. The rows keep that
+// order: a group is a RUN of consecutive rows of one competition and one pool
+// or round, so an alternating court reads "Teams · Pool D", "Men up to 2D ·
+// Pool I", "Teams · Pool D" again. A league, which has no pool to name, is
+// titled with its competition alone.
+export function groupCourtQueue(matches) {
+    const groups = [];
+    for (const m of matches) {
+        const g = queueGroupOf(m);
+        const runKey = `${m.compId || ""}\u0000${g.key}`;
+        const last = groups[groups.length - 1];
+        if (last && last.runKey === runKey) {
+            last.matches.push(m);
+            continue;
+        }
+        const label = m.compFormat === "league"
+            ? (m.compName || null)
+            : ([m.compName, g.label].filter(Boolean).join(" · ") || null);
+        groups.push({ key: `${runKey}\u0000${groups.length}`, runKey, label, matches: [m] });
+    }
+    return groups;
+}
+
+// A list holds more than one competition: the court-wide queue of a shared
+// shiaijo, grouped by groupCourtQueue.
+function mixesCompetitions(matches) {
+    const first = matches.length ? (matches[0].compId || "") : "";
+    return matches.some((m) => (m.compId || "") !== first);
 }
 
 export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
@@ -201,7 +227,7 @@ export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts,
             password={password}
         />
     );
-    const groups = subGroup ? groupQueueMatches(matches) : null;
+    const groups = !subGroup ? null : (mixesCompetitions(matches) ? groupCourtQueue(matches) : groupQueueMatches(matches));
     return (
         <div className="shiaijo-group">
             {label && <div className="section-title">{label}</div>}
@@ -358,13 +384,13 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
     // "Later" row passes it (bronzeSlotLabels), since its sides have no slot value.
     const aName = slotName(m.sideA?.name || "", (m.feeders || [])[0]) || (emptyNames ? emptyNames.a : "");
     const bName = slotName(m.sideB?.name || "", (m.feeders || [])[1]) || (emptyNames ? emptyNames.b : "");
-    const scoreCell = shiaijoScoreCell(m);
     // bc-tmwn: for completed rows, determine which side won and get team marks.
     const winnerSide = isComplete ? winnerSideLR(m) : null;
     // teamMatchMarks itself returns no marks for a non-team row or one not completed.
-    const { shiro: teamShiroMark, aka: teamAkaMark } = teamMatchMarks(m, isTeamMatch(m));
+    const team = isTeamMatch(m);
+    const { shiro: teamShiroMark, aka: teamAkaMark } = teamMatchMarks(m, team);
     // Derive position in the full scheduled list to know when to disable ↑/↓.
-    // `scheduled` is the court's complete scheduled array (including Up Next);
+    // `scheduled` is the court's complete scheduled array (including Next);
     // the row may be in the Upcoming slice but we disable based on absolute pos.
     const scheduledIdx = onMove ? (scheduled || []).findIndex((x) => matchKey(x) === matchKey(m)) : -1;
     const isFirst = scheduledIdx === 0;
@@ -377,7 +403,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
     // handlers were passed, so the row can only ever be informational.
     const showActions = !pending && m.status === "scheduled" && (
         (onMoveCourt && courts.length > 1) ||
-        (onEnterLineup && isTeamMatch(m)) || onPick || onMove
+        (onEnterLineup && team) || onPick || onMove
     );
     return (
         <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}`}>
@@ -385,7 +411,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 <span className="shiaijo-qrow__time">
                     {m.scheduledAt || "-"}, {m.compName}
                     {shiaijoMatchNo(m)}
-                    {/* DH-only label (not "-TB-"): see the Up Next card note above. */}
+                    {/* DH-only label (not "-TB-"): see the Next card note. */}
                     {window.isPoolDaihyosenBout && window.isPoolDaihyosenBout(m.id) && (
                         <span className="tag-badge" style={{ marginLeft: 4 }}>
                             {window.Term ? React.createElement(window.Term, { name: "daihyosen" }, "DH") : "DH"}
@@ -434,19 +460,28 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 dead Start button. BarredMatchNotice (admin_scoring_shared.jsx) is
                 the one component: same note/action/reinstate on every surface. */}
             {barred && <BarredMatchNotice match={m} password={password} />}
-            {/* Completed result on its own centred line BELOW the names: the
-                canonical "marks in the centre" position, but stacked so the
-                (often long) names keep the full-width line and never crowd. The
-                ippon string is shiro: aka, matching the Shiro-left/Aka-right
-                names above. */}
-            {isComplete && (scoreCell.kind === "ippon" || scoreCell.kind === "team" || scoreCell.kind === "engi") && (
-                <div className="shiaijo-qrow__result">
-                    {/* scoreCell.iv already self-labels ("IV s-a · PW s-a"), so no separate IV abbr prefix. */}
-                    {scoreCell.kind === "team" && <span className="shiaijo-row__teamscore">{scoreCell.iv}</span>}
-                    {scoreCell.kind === "engi" && <span className="shiaijo-row__teamscore"><abbr className="shiaijo-row__iv" title="Total flags received">Flags</abbr>{scoreCell.flags}</span>}
-                    {scoreCell.kind === "ippon" && scoreCell.ippon}
-                </div>
-            )}
+            {/* A completed result is a second row under the names, on the same
+                grid: each side's marks sit in that side's own tinted cell,
+                under that side's name (team "IV n PW n"; individual the waza
+                letters, a muted dash for none), so no figure reads as the
+                other side's. A team's Kiken/Fus. stays beside its name
+                (teamNameMark above), so its cell carries the figures alone.
+                The row is EXPANDED, so it has a middle: the centre carries the
+                match's middle mark, (E) or a tie's X, and the cells carry no
+                X; it is empty for a plain "vs" (operator ruling 2026-12-10).
+                Shiro's marks sit at its inner edge and Aka's at its own, so
+                the two meet at the centre, which keeps the width of the "vs"
+                above so the cells line up with the names. */}
+            {isComplete && (() => {
+                const middle = resultRowMiddle(m, team);
+                return (
+                    <div className="shiaijo-qrow__match shiaijo-qrow__result" data-testid="qrow-result">
+                        <SideCell side="shiro" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--shiro" points={sidePointsBesideTeamMark(m, "shiro", team, true)} />
+                        <span className="shiaijo-qrow__vs" data-testid="qrow-result-middle" aria-hidden={middle ? undefined : "true"}>{middle}</span>
+                        <SideCell side="aka" density="mid" className="shiaijo-qrow__pts shiaijo-qrow__pts--aka" points={sidePointsBesideTeamMark(m, "aka", team, true)} />
+                    </div>
+                );
+            })()}
             {/* Correct: reopen/fix a completed match in place (parity with the
                 Scores page). A pending placeholder final has no real result to
                 correct, so it never gets the button. */}
@@ -469,7 +504,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         would just refuse the Start this exists to prepare
                         for, and BarredMatchNotice above already owns the
                         one-tap resolution instead. */}
-                    {onEnterLineup && isTeamMatch(m) && !barred && (
+                    {onEnterLineup && team && !barred && (
                         <button type="button" className="btn btn--ghost btn--sm" onClick={() => onEnterLineup(m)} title="Set the team lineup before starting">Lineup</button>
                     )}
                     {onMove && (
@@ -478,7 +513,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                             <button type="button" className="btn btn--ghost btn--sm shiaijo-row__move" aria-label="Move down" disabled={isLast} onClick={() => onMove(m, "down")} title="Move later in the queue"><Icon name="arrow-down" size={14} /></button>
                         </>
                     )}
-                    {/* Optional announce: mirrors the Up Next card so any queued match is a
+                    {/* Optional announce: mirrors the Next card so any queued match is a
                         complete view: call it to the floor, or start it directly.
                         bc-cse: never offered on a barred row -- there is nobody to
                         call to the court for a match the server would refuse to
@@ -489,7 +524,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         </button>
                     )}
                     {/* Start match is the primary per-row action: pushed to the end (the "go" slot).
-                        Same pickMatch path as the Up Next card: refused while a correction is
+                        Same pickMatch path as the Next card: refused while a correction is
                         open (the notice below the actions), a running bout goes back to the
                         queue keeping its score (bc-sbq), then this match starts for scoring.
                         bc-cse: never offered on a barred row -- BarredMatchNotice above owns its

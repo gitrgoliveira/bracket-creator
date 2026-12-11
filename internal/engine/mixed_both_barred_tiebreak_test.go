@@ -329,7 +329,7 @@ func TestMixedPool_BarredDrawWhoseSidesStandAloneDecidesNoPlace(t *testing.T) {
 	all, err := f.store.LoadPoolMatches(f.compID)
 	require.NoError(t, err)
 	for _, m := range all {
-		if pn, _ := poolNameFromMatchID(m.ID); pn != "Pool A" {
+		if pn, _ := PoolNameFromMatchID(m.ID); pn != "Pool A" {
 			continue
 		}
 		require.NoError(t, f.write(m.ID, &state.MatchResult{

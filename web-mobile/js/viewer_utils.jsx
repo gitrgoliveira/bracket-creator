@@ -273,7 +273,7 @@ export const isLoopbackOrigin = (origin) => {
   } catch { return false; }
   if (host === "localhost" || host === "0.0.0.0") return true;
   if (host === "::1" || host === "[::1]") return true;  // IPv6 loopback
-  if (host.startsWith("127.")) return true;
+  if (/^127\.\d+\.\d+\.\d+$/.test(host)) return true;
   return false;
 };
 
@@ -297,9 +297,9 @@ export const isNonPublicOrigin = (origin) => {
     hasPort = u.port !== "";
   } catch { return true; }
   if (host.endsWith(".local")) return true;
-  if (host.startsWith("10.")) return true;
-  if (host.startsWith("192.168.")) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(host)) return true;
+  if (/^192\.168\.\d+\.\d+$/.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host)) return true;
   if (/^169\.254\.\d+\.\d+$/.test(host)) return true;
   if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host)) return true;
   if (/^\[f[cd][0-9a-f]{2}:/i.test(host)) return true;

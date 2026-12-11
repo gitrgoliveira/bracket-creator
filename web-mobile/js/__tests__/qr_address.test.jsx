@@ -124,6 +124,25 @@ describe('isLoopbackOrigin and publicURLIsLoopback', () => {
         expect(isNonPublicOrigin('not a url')).toBe(true);
         expect(isNonPublicOrigin('https://kendo.example.org')).toBe(false);
     });
+    it('does not match domain names that start with a loopback or private IPv4 prefix', () => {
+        expect(isLoopbackOrigin('https://127.club.example.org')).toBe(false);
+        expect(publicURLIsLoopback('https://127.club.example.org')).toBe(false);
+        for (const origin of [
+            'https://127.club.example.org',
+            'https://10.example.org',
+            'https://192.168.example.org',
+            'https://172.16.example.org',
+        ]) {
+            expect(isNonPublicOrigin(origin), origin).toBe(false);
+        }
+        for (const origin of [
+            'http://10.1.2.3',
+            'http://172.20.1.1',
+            'http://192.168.1.20',
+        ]) {
+            expect(isNonPublicOrigin(origin), origin).toBe(true);
+        }
+    });
 });
 
 describe('computerMoved', () => {

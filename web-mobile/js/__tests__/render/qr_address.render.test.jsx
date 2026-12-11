@@ -545,6 +545,45 @@ describe('TagsQrGroup', () => {
         expect(swap.style.minHeight).toBe('');
     });
 
+    it('does not release the height reserve on pointerdown, touch pointermove, or a click inside the tick box label, and releases on a click outside', async () => {
+        function Harness() {
+            const [codesOn, setCodesOn] = React.useState(true);
+            return (
+                <div data-testid="scroll-wrap" style={{ overflowY: 'auto' }}>
+                    <TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={codesOn} onCodesOn={setCodesOn} />
+                </div>
+            );
+        }
+        const { container } = render(<Harness />);
+        await screen.findByTestId('qr-test-code');
+
+        const wrap = screen.getByTestId('scroll-wrap');
+        const swap = container.querySelector('.qr-tags-swap');
+        Object.defineProperty(wrap, 'scrollHeight', { configurable: true, value: 1000 });
+        Object.defineProperty(wrap, 'clientHeight', { configurable: true, value: 300 });
+        Object.defineProperty(wrap, 'scrollTop', { configurable: true, value: 700 });
+        Object.defineProperty(swap, 'offsetHeight', { configurable: true, value: 200 });
+
+        const box = screen.getByTestId('qr-on-switch');
+        fireEvent.click(box);
+        expect(swap.style.minHeight).toBe('200px');
+
+        fireEvent.pointerDown(document.body);
+        expect(swap.style.minHeight).toBe('200px');
+
+        fireEvent.pointerMove(document.body, { pointerType: 'touch' });
+        expect(swap.style.minHeight).toBe('200px');
+
+        // Prevent the label's default checkbox activation so only the document click listener is exercised.
+        const label = box.closest('label');
+        label.addEventListener('click', (e) => e.preventDefault(), { once: true });
+        fireEvent.click(label);
+        expect(swap.style.minHeight).toBe('200px');
+
+        fireEvent.click(document.body);
+        expect(swap.style.minHeight).toBe('');
+    });
+
     // Export PDFs shows its paper warning above the rows only while codes are on, so a tick
     // moved the box by the warning's height (117 px measured) until the group held its place.
     it('keeps the tick box in place when what sits above the group comes or goes with the tick', async () => {

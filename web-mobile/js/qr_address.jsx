@@ -719,13 +719,20 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
     const pendingRef = useRef(null);
     const has = !!String(publicURL || '').trim();
     const on = has && !!codesOn;
-    // Release the held heights on the next scroll or when the pointer moves away
-    // from the tick box, so a tick does not leave a lasting blank band.
+    // Release the held heights on the next scroll, on a mouse moving away from
+    // the tick box, or on a click elsewhere (never on a touch's pointerdown or
+    // move, which would shift the layout under the finger), so a tick does not
+    // leave a lasting blank band.
     useEffect(() => {
         if (reserve <= 0 && lift <= 0) return undefined;
         const release = () => { setReserve(0); setLift(0); };
-        const onPointer = (e) => {
-            if (labelRef.current && e.target instanceof Node && labelRef.current.contains(e.target)) return;
+        const insideLabel = (e) => labelRef.current && e.target instanceof Node && labelRef.current.contains(e.target);
+        const onMove = (e) => {
+            if (e.pointerType === 'touch' || insideLabel(e)) return;
+            release();
+        };
+        const onClick = (e) => {
+            if (insideLabel(e)) return;
             release();
         };
         // A scroll that leaves the box where it was tapped (the browser clamping
@@ -736,12 +743,12 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
             release();
         };
         document.addEventListener('scroll', onScroll, { capture: true, passive: true });
-        document.addEventListener('pointermove', onPointer);
-        document.addEventListener('pointerdown', onPointer);
+        document.addEventListener('pointermove', onMove);
+        document.addEventListener('click', onClick);
         return () => {
             document.removeEventListener('scroll', onScroll, { capture: true });
-            document.removeEventListener('pointermove', onPointer);
-            document.removeEventListener('pointerdown', onPointer);
+            document.removeEventListener('pointermove', onMove);
+            document.removeEventListener('click', onClick);
         };
     }, [reserve, lift]);
     // What the host shows above the group can come and go with the tick (the

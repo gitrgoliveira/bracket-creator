@@ -78,7 +78,7 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`.
 
-On macOS, `brew install --cask bracket-creator` installs **Bracket Creator.app** instead, one app for Apple chips and Intel, with an icon in the menu bar and none in the Dock. It needs macOS 13 (Ventura) or later, and it opens with no warning. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon. After each upgrade macOS asks again for access to the Documents folder and for incoming connections. Homebrew is the only way the Mac app is offered; [Download](download.md#why-only-homebrew) explains why.
+On macOS, `brew install --cask bracket-creator` installs **Bracket Creator.app** instead, one app for Apple chips and Intel, with an icon in the menu bar and none in the Dock. It needs macOS 13 (Ventura) or later, and it opens with no warning. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon. If macOS asks again after an upgrade for access to the Documents folder or for incoming connections, allow it again. Homebrew is the only way the Mac app is offered; [Download](download.md#why-only-homebrew) explains why.
 
 The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 

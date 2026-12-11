@@ -84,7 +84,7 @@ macOS may ask two questions:
 * **Access to the Documents folder.** New tournaments are suggested in `Documents/Bracket Creator`, so macOS asks whether Bracket Creator may access files there. Select **Allow**.
 * **Incoming network connections.** When the Mac's firewall is on, macOS asks whether Bracket Creator may accept incoming connections. Select **Allow**, or the courts cannot connect.
 
-Both questions come back after an upgrade, because each release's app carries a new signature. Answer them the same way.
+If macOS asks either question again after an upgrade, answer it the same way.
 
 **Upgrading.** Quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`. Your tournament folders stay where they are.
 

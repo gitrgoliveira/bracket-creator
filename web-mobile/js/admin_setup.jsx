@@ -208,7 +208,7 @@ import {
   HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
 import {
-  useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, reprintRecords, addressKeyOf,
+  useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, publicURLIsLoopback, reprintRecords, addressKeyOf,
   computerMoved, currentAddressURLs,
 } from './qr_address.jsx';
 
@@ -350,11 +350,12 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
   const moved = computerMoved(addressQr.status);
   const currentAddresses = moved ? currentAddressURLs(addressQr.status) : [];
-  // Hide the paper warning while moved and the typed address is not a current
-  // one: "only works on the network this computer is on now" would contradict
-  // the current-address line above it.
+  // While moved and the typed address is not a current one, hide the LAN
+  // paper warning: "only works on the network this computer is on now" would
+  // contradict the current-address line above it. A loopback address always
+  // warns: its sentence contradicts nothing, and no phone can open that code.
   const typedIsCurrent = currentAddresses.some((u) => addressKeyOf(u) === addressKeyOf(publicURL));
-  const paperWarns = publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent);
+  const paperWarns = publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent || publicURLIsLoopback(publicURL));
   const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
   const addressWarns = paperWarns || reprintShows;
   // A warning must never sit behind a collapsed card: open it when one shows.

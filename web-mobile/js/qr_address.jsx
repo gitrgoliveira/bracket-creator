@@ -827,10 +827,12 @@ export function TagsQrGroup({ qr, publicURL, codesOn, onCodesOn, revealNote, onE
                         <PhoneTest qr={qr} address={publicURL} level={3} />
                     </>
                 ) : (
-                    <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
+                    <>
+                        <p className="qr-address">{TAGS_WITHOUT_CODES}</p>
+                        {has && revealNote && <p className="field__hint qr-reveal-note" data-testid="qr-off-reveal-note">{revealNote}</p>}
+                    </>
                 )}
             </div>
-            {has && !on && revealNote && <p className="field__hint qr-switch-note" data-testid="qr-off-reveal-note">{revealNote}</p>}
         </div>
     );
 }

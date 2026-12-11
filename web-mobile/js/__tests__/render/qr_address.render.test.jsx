@@ -435,6 +435,8 @@ describe('TagsQrGroup', () => {
         render(<TagsQrGroup qr={qrOf(status())} publicURL={NEW} codesOn={false} revealNote="Men hides names." />);
         expect(screen.getByTestId('qr-tags-group')).toHaveTextContent(TAGS_WITHOUT_CODES);
         expect(screen.getByTestId('qr-off-reveal-note')).toHaveTextContent('Men hides names.');
+        // Inside the swapped block, so a held blank band can never sit between the two lines.
+        expect(screen.getByTestId('qr-off-reveal-note').parentElement.classList.contains('qr-tags-swap')).toBe(true);
         expect(screen.queryByTestId('qr-phone-test')).not.toBeInTheDocument();
         expect(req.makeCheckCode).not.toHaveBeenCalled();
     });

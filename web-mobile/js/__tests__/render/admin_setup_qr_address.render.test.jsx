@@ -329,6 +329,18 @@ describe('Edit details: moved-network guidance, accessibility and field notes', 
     expect(urlInput(container).getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-current-address-0 edit-public-url-paper-warning');
   });
 
+  it('shows the loopback paper warning while moved, since it never contradicts the current-address line', async () => {
+    req.fetchAddressStatus.mockResolvedValue(status({
+      publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'],
+    }));
+    const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: OLD }));
+    expect(queryByTestId('qr-paper-warning')).toBeNull();
+    await act(async () => { fireEvent.input(urlInput(container), { target: { value: 'http://localhost:8094' } }); });
+    const warning = queryByTestId('qr-paper-warning');
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('only opens on this computer');
+  });
+
   it('shows the paper warning with no Edit details button when not moved and Public URL is local', async () => {
     req.fetchAddressStatus.mockResolvedValue(status({ held: true }));
     const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: NEW }));

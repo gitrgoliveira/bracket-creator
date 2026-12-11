@@ -21,8 +21,9 @@ import (
 // restore merges the live records of competitions kept in place with the
 // archive's posters records and the archive's tags records for competitions
 // created or replaced under their own id (removing the file when the merged
-// list is empty). A competition restore leaves it alone. A competition's
-// tags records go with it when it is deleted or removed by a restore.
+// list is empty). A competition restore keeps the records of the competitions it
+// leaves or replaces and drops those of any it removes. A competition's tags
+// records go with it when it is deleted.
 const QRAddressFilename = backup.QRAddressFilename
 
 // The kinds of printout that carry QR codes.

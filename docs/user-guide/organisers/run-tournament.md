@@ -159,6 +159,7 @@ Under the address line, **Test with your phone** shows a QR code made for the te
 
 - A code works once, for 10 minutes. After that the line says "This code has expired." Click **New code** for another.
 - If the phone opens nothing, the address does not work from that network. Fix the Public URL before you print.
+- Restarting the app forgets every test code. A page left open across a restart still shows its old code, and a phone that scans it opens the public viewer page but the badge stays **Not tested on this network**. Click **New code** and scan that one.
 - The badge goes back to **Not tested on this network** when the Public URL changes or this computer's network address changes.
 - An address too long for a QR code gets no test code. The line says "This address is too long to put in a QR code. Shorten the Public URL in Edit details."
 

@@ -36,6 +36,6 @@ The app keeps its daily backup copies in the `backups/` folder of the data direc
 
 A fully digital setup still leaves one job on paper: organisers print competitor tags and numbers before the event. Everything else (pools, scoring, scoreboards, and result pages) runs on screen. Refer to [Digitisation level](../start-here/choosing-your-setup.md#digitisation-level) for how this mode compares to the offline and partially connected setups.
 
-Prefer a domain name for the tournament's **Public URL** on **Edit details**, such as `https://kendo.example.org`. Codes printed with a domain name keep working for as long as the name points at the server, even if the server's IP address changes. Refer to [Printed QR codes and the network](../organisers/run-tournament.md#printed-qr-codes-and-the-network).
+Prefer a domain name for the tournament's **Public URL** on **Edit details**, such as `https://kendo.example.org`, with no port number. The app treats an address with a port, such as `https://kendo.example.org:8443`, as one that only works on the local network and warns about it. Codes printed with a domain name keep working for as long as the name points at the server, even if the server's IP address changes. Refer to [Printed QR codes and the network](../organisers/run-tournament.md#printed-qr-codes-and-the-network).
 
 --8<-- "qr-address-warning.md"

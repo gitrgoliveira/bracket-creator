@@ -45,8 +45,8 @@ import {
     _clockOffsetLearned, _learnServerClockOffset, _relearnClockThrottled, _noteOwnStamp, _restampFor,
 } from './api_client_clock.jsx';
 import {
-    QUEUE_STORAGE_KEY, LEGACY_QUEUE_STORAGE_KEY, subscribeQueueAlert, _notifyQueueAlert, _persistQueue,
-    _writeQueue, _queueSet, _markSettled,
+    QUEUE_STORAGE_NAME, queueStorageKey, PRE_ID_QUEUE_STORAGE_KEYS, _holdPreIdQueue, subscribeQueueAlert,
+    _notifyQueueAlert, _persistQueue, _writeQueue, _queueSet, _markSettled,
 } from './api_client_queue.jsx';
 import { _statusEntriesByBase } from './api_client_overlays.jsx';
 import { _onToldTapsStored, _landed, _landedBeat } from './api_client_taps.jsx';
@@ -59,7 +59,7 @@ import {
 import { BASE_LEASE_WAKE_KEY } from './base_sender_lease.jsx';
 import {
     _migratedLegacyLineup, _storedEntryProblem, enqueueRunningWrite, _withoutDownstreamConfirmation,
-    _onStoredQueueChanged, _takeOverLegacyQueue,
+    _onStoredQueueChanged,
 } from './api_client_enqueue.jsx';
 import { _announceKeptMember, _learnDropped } from './api_client_members.jsx';
 import { eventsApi } from './api_client_events.jsx';
@@ -69,6 +69,11 @@ import { matchesApi } from './api_client_matches.jsx';
 import { teamsApi } from './api_client_teams.jsx';
 import { outboxApi } from './api_client_outbox.jsx';
 import { _minted } from './api_client_store.jsx';
+// Launch mode: the stored queue loads only once a tournament folder is open.
+import { afterLaunchBoot, launchBootOpen } from './launch_api.jsx';
+// bc-dclk FR15: the stored queue and every per-device record are the open
+// tournament's, so the load waits for the page to know which one it is.
+import { afterTournamentKnown, unscopeKey } from './tournament_scope.jsx';
 export { subscribeLocalMatchPatch, subscribeLocalParticipantPatch } from './api_client_overlays.jsx';
 
 if (typeof setInterval === 'function') {
@@ -98,24 +103,32 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 if (typeof window !== 'undefined') {
     if (window.__bcStoredQueueHandler) window.removeEventListener('storage', window.__bcStoredQueueHandler);
     const onStorage = (e) => {
-        if (e.key === QUEUE_STORAGE_KEY) _onStoredQueueChanged(e.oldValue, e.newValue);
+        // Launch mode before a folder is open (the folder page): this tab holds
+        // no queue and sends nothing; what another tab queues is that tab's.
+        if (!launchBootOpen()) return;
+        // The open tournament's keys, under the names the stores know them
+        // by; another tournament's (and every key before the tournament is
+        // known) reads null, so nothing of another tournament is taken up.
+        const key = unscopeKey(e.key);
+        if (key === QUEUE_STORAGE_NAME) _onStoredQueueChanged(e.oldValue, e.newValue);
         // Another tab sent all it held of a base: send what is left of it, if this
         // tab was turned away from it.
         if (e.key === BASE_LEASE_WAKE_KEY) _wakeLeaseWaiters();
-        if (typeof e.key === 'string' && e.key.startsWith(TOLD_TAPS_PREFIX)) _onToldTapsStored(e.key, e.oldValue, e.newValue);
+        if (typeof key === 'string' && key.startsWith(TOLD_TAPS_PREFIX)) _onToldTapsStored(key, e.oldValue, e.newValue);
         // Another tab learned something of a minted member: a member that
         // never was comes off this tab's writes, and a write held back for one
         // may now go (minted_members.jsx).
-        if (e.key === MINTED_MEMBERS_KEY) {
+        if (key === MINTED_MEMBERS_KEY) {
             const { dropped, kept, unblocks } = _minted.onStored(e.oldValue, e.newValue);
             for (const m of kept) _announceKeptMember(m);
             if (dropped.length > 0) _learnDropped(dropped);
             else if (unblocks) _rerunFlushSoon();
         }
-        // An older tab wrote what it queues under the old key: take it over (F4).
-        if (e.key === LEGACY_QUEUE_STORAGE_KEY && e.newValue && _takeOverLegacyQueue(e.newValue)) {
-            _recomputeSyncStatus();
-            _flushQueue();
+        // A tab of a build before the tournament id, still open, wrote what
+        // it queues: held with the writes saved before the update, never
+        // sent by itself (bc-dclk FR15).
+        if (PRE_ID_QUEUE_STORAGE_KEYS.includes(e.key) && e.newValue) {
+            _holdPreIdQueue(e.key, e.newValue, { fromOtherTab: true });
         }
     };
     window.__bcStoredQueueHandler = onStorage;
@@ -194,12 +207,32 @@ if (typeof fetch === 'function') {
     })(CLOCK_LEARN_RETRY_BASE_MS);
 }
 
-;(function _rehydrateQueue() {
+// bc-dclk FR15, the load-time migration: what a build before the tournament id
+// stored (its own key, and the one before it) carries no tournament, so it
+// is held under `unknown` at once, before any queue loads, and never sent by
+// itself (the held-writes panel offers it to the open
+// tournament).
+for (const k of PRE_ID_QUEUE_STORAGE_KEYS) _holdPreIdQueue(k);
+
+// Launch mode holds the load until a tournament folder is open
+// (afterLaunchBoot, launch_api.jsx): before then every write would
+// answer `tournament_not_open`. Then it waits for the page to know the open
+// tournament (afterTournamentKnown, tournament_scope.jsx: auth-config names
+// it as the App starts) and loads that tournament's queue alone, so writes,
+// overlays, shared answers and applied results never mix two tournaments.
+afterLaunchBoot(() => afterTournamentKnown(function _rehydrateQueue() {
     try {
-        const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
-        if (!raw) return;
-        const entries = JSON.parse(raw);
-        if (!Array.isArray(entries)) return;
+        // Writes queued before the tournament was known are in memory only
+        // (_persistQueue stores nothing until then): stored with the load.
+        const heldInMemory = _writeQueue.size > 0;
+        const raw = localStorage.getItem(queueStorageKey());
+        const entries = raw ? JSON.parse(raw) : null;
+        if (!Array.isArray(entries)) {
+            // Nothing readable is stored (none, or not a queue): what was held
+            // in memory is stored now that the tournament is known.
+            if (heldInMemory) _persistQueue();
+            return;
+        }
         let anyLoaded = false;
         // bc-qttl: every drop below is COUNTED and reported. These entries are
         // finished operator work that never reached the server, and the previous
@@ -253,7 +286,7 @@ if (typeof fetch === 'function') {
         // never used to write back, so a dropped entry stayed in localStorage
         // untouched, and each refresh would re-read, re-drop and re-announce it.
         // With the queue now empty _persistQueue() stores it as "[]".
-        if (unreadable > 0 || migrated) _persistQueue();
+        if (unreadable > 0 || migrated || heldInMemory) _persistQueue();
         if (unreadable > 0) {
             console.warn(`[sync] discarded ${unreadable} unreadable queued write(s) on rehydration`);
             _notifyQueueAlert({ kind: 'unreadable', count: unreadable, terminalCount: unreadableTerminal });
@@ -263,18 +296,7 @@ if (typeof fetch === 'function') {
             _flushQueue();
         }
     } catch (_e) { /* private-browsing / malformed JSON: silently skip */ }
-}());
-
-// After this build's own queue: what an older build left under the old key
-// (F4). A key both hold keeps this build's entry.
-;(function _takeOverLegacyQueueOnLoad() {
-    try {
-        if (_takeOverLegacyQueue(localStorage.getItem(LEGACY_QUEUE_STORAGE_KEY))) {
-            _recomputeSyncStatus();
-            _flushQueue();
-        }
-    } catch (_e) { /* private-browsing: nothing to take over */ }
-}());
+}));
 
 // The members live in their domain pieces (bc-jsxs), each a plain object of
 // methods: the tournament (api_client_tournament.jsx), the competitions

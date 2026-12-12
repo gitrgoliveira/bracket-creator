@@ -11,7 +11,7 @@
 // called directly, never through `API`. Never import api_client.jsx from here
 // (it would run the outbox twice).
 
-import { _fetchJson, _readLineup, _refusalError, readHeaders } from './api_client_requests.jsx';
+import { _fetchJson, _readLineup, _refusalError, readHeaders, requestHeaders, apiFetch } from './api_client_requests.jsx';
 import { _outboxWrite, _queuedLineupSave } from './api_client_enqueue.jsx';
 import {
     _withListedMembersForgotten, _memberWrite, _newClientId, _shownMember,
@@ -58,8 +58,8 @@ export const teamsApi = {
         });
     },
     async fetchSquads(compID, password) {
-        const res = await fetch(`/api/competitions/${compID}/team-members`, {
-            headers: password ? { 'X-Tournament-Password': password } : {}
+        const res = await apiFetch(`/api/competitions/${compID}/team-members`, {
+            headers: requestHeaders({ password })
         });
         if (!res.ok) {
             // A refusal keeps its code (team_members_unreadable names the file).

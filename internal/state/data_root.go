@@ -2,10 +2,13 @@ package state
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 )
 
 // dataRoot is the one door through which the store opens, reads, writes,
@@ -23,10 +26,15 @@ import (
 // and puts the folder back in front of the name an error carries, so a
 // message still names the file as the store built it.
 //
-// The root holds one open descriptor for the life of the Store. The Store has
-// no Close: the app keeps one for the life of the process, NewStore closes the
-// root when the store fails to open, and os.Root closes its descriptor when a
-// Store a test dropped is collected.
+// The root holds one open descriptor until the Store is closed (Store.Close,
+// when the app switches to another tournament folder or shuts down), NewStore
+// closes it when the store fails to open, and os.Root closes its descriptor
+// when a Store a test dropped is collected. Every call names its path through
+// name, which answers ErrStoreClosed once the root is closed, so a call made
+// after Close never reaches a descriptor; a call Close overtakes is answered
+// fs.ErrClosed by os.Root itself (its descriptor is released only once the
+// calls holding it return, so it is never one the system has handed out
+// again), which closedErr reports as ErrStoreClosed too.
 //
 // It also holds one os.Root per competition folder (comps, comp_roots.go). A
 // call on a path strictly under competitions/<id>/ runs on that folder's root;
@@ -40,6 +48,9 @@ type dataRoot struct {
 	root   *os.Root
 	folder string
 	comps  compRoots
+	// closed is set by close, before any root is closed, so a call that
+	// starts after it is refused by name.
+	closed atomic.Bool
 }
 
 func openDataRoot(folder string) (*dataRoot, error) {
@@ -52,9 +63,40 @@ func openDataRoot(folder string) (*dataRoot, error) {
 	return d, nil
 }
 
-// close closes every competition folder root it holds, then the data root.
+// close closes the data root, then every competition folder root it holds.
+// The data root goes first, so no folder root can be opened from it once the
+// pass over the held ones begins (compRoots.acquire opens one from it). A
+// second call does nothing and answers nil.
 func (d *dataRoot) close() error {
-	return errors.Join(d.comps.close(), d.root.Close())
+	if !d.closed.CompareAndSwap(false, true) {
+		return nil
+	}
+	err := d.root.Close()
+	return errors.Join(d.comps.close(), err)
+}
+
+// closeLateRoots closes any competition folder root a call opened while close
+// ran: a call that passed name before close began can open one from the data
+// root just before it closes and store it after close's pass over the held
+// ones, which would keep that descriptor open until the Store is collected.
+// Every call on a competition folder asks it as it returns, holding no entry
+// lock; it does nothing until the store is closed.
+func (d *dataRoot) closeLateRoots() {
+	if !d.closed.Load() {
+		return
+	}
+	if err := d.comps.close(); err != nil {
+		slog.Debug("state: closing a competition folder root after Close failed", "error", err)
+	}
+}
+
+// closedErr reports a call that close overtook as ErrStoreClosed, keeping the
+// fs.ErrClosed os.Root answered for it. Any other error is left as it is.
+func (d *dataRoot) closedErr(err error) error {
+	if err != nil && d.closed.Load() && errors.Is(err, fs.ErrClosed) && !errors.Is(err, ErrStoreClosed) {
+		return fmt.Errorf("%w: %w", ErrStoreClosed, err)
+	}
+	return err
 }
 
 // compDirPrefix is "competitions" plus a separator: the start of a name, made
@@ -96,6 +138,7 @@ func isNotExist(err error) bool { return errors.Is(err, fs.ErrNotExist) }
 // it was.
 func (d *dataRoot) onChecked(id string, suspect func(error) bool, onComp func(r *os.Root) error, onData func() error) error {
 	if id != "" {
+		defer d.closeLateRoots()
 		base := filepath.Join(d.folder, compFolderRel(id))
 		for try := 0; try < 2; try++ {
 			e, r := d.comps.acquire(id)
@@ -106,12 +149,12 @@ func (d *dataRoot) onChecked(id string, suspect func(error) bool, onComp func(r 
 			stale := try == 0 && suspect(err) && d.comps.heldFolderGone(id, e)
 			e.mu.RUnlock()
 			if !stale {
-				return absUnder(base, err)
+				return d.closedErr(absUnder(base, err))
 			}
 			d.comps.dropIf(id, r)
 		}
 	}
-	return absUnder(d.folder, onData())
+	return d.closedErr(absUnder(d.folder, onData()))
 }
 
 // at resolves path for a call by one name: the competition id it lies
@@ -126,8 +169,12 @@ func (d *dataRoot) at(op, path string) (id, rest, rel string, err error) {
 	return id, rest, rel, nil
 }
 
-// name is path relative to the data folder.
+// name is path relative to the data folder. Every call names its path here, so
+// once the store is closed it is refused here with ErrStoreClosed.
 func (d *dataRoot) name(op, path string) (string, error) {
+	if d.closed.Load() {
+		return "", &fs.PathError{Op: op, Path: path, Err: ErrStoreClosed}
+	}
 	rel, err := filepath.Rel(d.folder, path)
 	if err != nil {
 		return "", &fs.PathError{Op: op, Path: path, Err: err}
@@ -353,9 +400,9 @@ func (d *dataRoot) walkDir(path string, fn fs.WalkDirFunc) error {
 		if p != "." {
 			full = filepath.Join(d.folder, filepath.FromSlash(p))
 		}
-		return fn(full, entry, d.abs(walkErr))
+		return fn(full, entry, d.closedErr(d.abs(walkErr)))
 	})
-	return d.abs(err)
+	return d.closedErr(d.abs(err))
 }
 
 // atomicWrite writes data to path through atomicWriteFile on this root.

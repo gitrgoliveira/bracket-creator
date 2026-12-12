@@ -2,6 +2,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { makeReactive } from './helpers/reactive_react.js';
 import { collectText } from './helpers/vdom.js';
 
+// The sign-in is kept per tournament (tournament_scope.jsx): the page has
+// learned the open tournament's id before the reset form saves it.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+  const scope = await importOriginal();
+  scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+  return scope;
+});
+
 // reset.jsx ships:
 //   - ResetPasswordForm: the /reset SPA page. Renders either the
 //     password-set form (file mode) or the operator-disabled message
@@ -205,8 +214,8 @@ describe('ResetPasswordForm', () => {
       await submit();
 
       expect(window.API.resetPassword).toHaveBeenCalledWith('newpw', 'client-zzz');
-      expect(mockStorage.setItem).toHaveBeenCalledWith('bc_password', 'newpw');
-      expect(mockStorage.setItem).toHaveBeenCalledWith('bc_authed', 'true');
+      expect(mockStorage.setItem).toHaveBeenCalledWith(`bc_password:${TOURNAMENT_ID}`, 'newpw');
+      expect(mockStorage.setItem).toHaveBeenCalledWith(`bc_authed:${TOURNAMENT_ID}`, 'true');
       expect(onSuccess).toHaveBeenCalledWith('newpw');
     });
 
@@ -223,7 +232,7 @@ describe('ResetPasswordForm', () => {
       expect(collectText(runtime.currentTree())).toContain('Password reset has been disabled by the operator.');
       expect(onSuccess).not.toHaveBeenCalled();
       // localStorage must NOT have been written: the reset failed.
-      expect(mockStorage.setItem).not.toHaveBeenCalledWith('bc_password', expect.anything());
+      expect(mockStorage.setItem).not.toHaveBeenCalledWith(expect.stringMatching(/^bc_password/), expect.anything());
     });
 
     it('shows the local-only sentence when the server refuses a reset from another machine', async () => {
@@ -239,7 +248,7 @@ describe('ResetPasswordForm', () => {
 
       expect(collectText(runtime.currentTree())).toContain('Reset the password on the machine running the server.');
       expect(onSuccess).not.toHaveBeenCalled();
-      expect(mockStorage.setItem).not.toHaveBeenCalledWith('bc_password', expect.anything());
+      expect(mockStorage.setItem).not.toHaveBeenCalledWith(expect.stringMatching(/^bc_password/), expect.anything());
     });
 
     it('surfaces a generic error from the server on non-404 failures', async () => {

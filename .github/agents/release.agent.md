@@ -8,7 +8,7 @@ You are a release manager for bracket-creator. Your job is to safely create GitH
 
 ## Release Flow
 1. Git tag push (`v*.*.*`) triggers `.github/workflows/release.yaml`
-2. GoReleaser builds multi-platform binaries (linux/darwin/windows × amd64/arm64)
+2. GoReleaser builds multi-platform binaries (linux/windows × amd64/arm64; macOS ships as the DMG built on a Mac)
 3. GitHub Release is created with changelog, checksums, and archives
 4. Docker release workflow (`.github/workflows/docker-release.yaml`) pushes three images to `ghcr.io/gitrgoliveira` (`bracket-creator`, `bracket-creator-mobile`, `bracket-creator-mobile-pdf`), each tagged `vX.Y.Z` plus the floating tags the release is the newest of: `vX.Y`, `vX` and `latest`. A prerelease or a patch to an older line moves only what it is the newest of. `:main` is the build of the main branch (`docker-publish.yaml`); `latest` is never a main build. To repair the floating tags of a published release without rebuilding, run the workflow by hand with `tag` set and `retag_only` ticked
 5. Docs workflow (`.github/workflows/doc.yaml`) publishes the tag's docs as version `X.Y` on the docs site, and moves `latest` (the site's default) to it when it is the newest release; the same newest-of-its-line rule as the Docker tags. To publish a release's docs again, run that workflow by hand with `ref` set to the tag
@@ -132,13 +132,13 @@ After pushing a tag, the GitHub Actions workflow takes 2-5 minutes to complete. 
    - Release URL: `https://github.com/gitrgoliveira/bracket-creator/releases/tag/vX.Y.Z`
    - Published status (not draft)
    - Binary assets for each platform:
-     - `bracket-creator_darwin_all.tar.gz` (universal binary)
      - `bracket-creator_linux_x86_64.tar.gz`
      - `bracket-creator_linux_arm64.tar.gz`
      - `bracket-creator_windows_x86_64.zip`
      - `bracket-creator_windows_arm64.zip`
      - `checksums.txt`
      - Linux packages (`.deb`, `.rpm`, `.apk`)
+     - `bracket-creator_windows_x86_64_setup.exe`, `bracket-creator_vX.Y.Z_darwin_universal.dmg` and `packages-checksums.txt` (uploaded later by the Release packages job)
 
 ### Manual Verification
 If MCP GitHub tools are unavailable:

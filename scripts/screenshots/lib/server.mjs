@@ -1,9 +1,11 @@
 // Boot one bracket-creator server per run, on a throwaway data dir.
 //
-// Two commands are captured from: `mobile-app` (the tournament app, most of the
-// shots) and `serve` (the CLI web UI behind the webui-* shots). They differ in
-// how state arrives - the first over its API, the second by uploading a CSV
-// through the page - so the recipe says which one it needs.
+// Three ways in are captured from: `mobile-app` (the tournament app, most of
+// the shots), `serve` (the CLI web UI behind the webui-* shots) and launch mode
+// (the bare `bracket-creator` a double-click starts, behind the folder page
+// shots). They differ in how state arrives - the first over its API, the second
+// by uploading a CSV through the page, the third from the folders this
+// computer remembers - so the recipe says which one it needs.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +21,31 @@ const BIN = path.join(REPO, 'bin', 'bracket-creator');
 // The two commands expose different readiness probes: /health is registered by
 // the tournament app only (internal/mobileapp/server.go:96), while `serve` has
 // /api/status (cmd/serve.go:112). Polling the wrong one never succeeds.
-const READY_PATH = { mobile: '/health', web: '/api/status' };
+// Launch mode answers /api/auth-config itself before any folder is open
+// (internal/launcher), while /health belongs to an open folder's app.
+const READY_PATH = { mobile: '/health', web: '/api/status', launch: '/api/auth-config' };
+
+// The command line each kind runs: launch mode is the program with no command.
+const COMMAND = { mobile: ['mobile-app'], web: ['serve'], launch: [] };
+
+// Launch mode is the organiser's own computer: it opens the browser, shows a
+// tray icon and keeps its files under the user's home folder. In the harness
+// it must do none of that to the person running it. SSH_CONNECTION makes the
+// session headless (launcher.DetectDisplay: no browser, no tray, no folder
+// window), and HOME points at the throwaway data dir, so the remembered
+// folders, the launch log and the suggested new folder all land there. The
+// XDG overrides are dropped so HOME decides on Linux too, and the locked-mode
+// settings, which a launch only reports as ignored, are dropped so the folder
+// page does not show that notice.
+const LAUNCH_ENV_DROPPED = [
+  'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'LOCK_PASSWORD', 'TOURNAMENT_PASSWORD_HASH',
+  'TOURNAMENT_DATA_DIR', 'BIND_ADDRESS',
+];
+function launchEnv(base, dataDir) {
+  const env = { ...base, HOME: dataDir, SSH_CONNECTION: 'docs-capture 0 localhost 0' };
+  for (const name of LAUNCH_ENV_DROPPED) delete env[name];
+  return env;
+}
 
 // Has the child gone? Both halves matter: a process killed by a SIGNAL reports
 // a null exitCode, so testing exitCode alone reads a dead server as still
@@ -71,7 +97,7 @@ function disarmSignals() {
   signalHandlers.clear();
 }
 
-// start("mobile" | "web", { args, env }?) -> { base, dataDir, stop() }
+// start("mobile" | "web" | "launch", { args, env }?) -> { base, dataDir, stop() }
 // `args` (extra command-line arguments after the command) and `env` (extra
 // environment, applied last) are optional and default to none, so a caller
 // that passes neither starts exactly the server it always did. The e2e harness
@@ -83,16 +109,16 @@ export async function start(kind, { args = [], env = {} } = {}) {
   }
   const readyPath = READY_PATH[kind];
   if (!readyPath) {
-    throw new Error(`unknown server kind "${kind}" - a recipe's server must be 'mobile' or 'web'`);
+    throw new Error(`unknown server kind "${kind}" - a recipe's server must be 'mobile', 'web' or 'launch'`);
   }
   const port = await freePort();
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-shots-'));
   // --folder defaults from TOURNAMENT_DATA_DIR (cmd/mobile_app.go), so the env
   // var alone is enough and works for both commands. `serve` keeps no state.
-  const command = kind === 'web' ? 'serve' : 'mobile-app';
-
-  const child = spawn(BIN, [command, ...args], {
-    env: { ...process.env, PORT: String(port), TOURNAMENT_DATA_DIR: dataDir, ...env },
+  // Launch mode reads no folder from the environment: dataDir is its home.
+  const baseEnv = { ...process.env, PORT: String(port), TOURNAMENT_DATA_DIR: dataDir };
+  const child = spawn(BIN, [...COMMAND[kind], ...args], {
+    env: { ...(kind === 'launch' ? launchEnv(baseEnv, dataDir) : baseEnv), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   // Only the startup failure path reads this, so keep a bounded tail rather
@@ -145,7 +171,12 @@ export async function start(kind, { args = [], env = {} } = {}) {
     // stop() is never handed out on this path, so the data dir it would have
     // removed is removed here.
     removeData();
-    throw new Error(`${err.message}\n--- server output ---\n${log.join('')}`);
+    // A launch that finds a Bracket Creator already answering on a port from
+    // 8080 to 8099 (a development server, say) goes there and exits 0.
+    const hint = kind === 'launch' && child.exitCode === 0
+      ? ' - launch mode found another Bracket Creator on this computer (ports 8080 to 8099) and went there; stop it and run again'
+      : '';
+    throw new Error(`${err.message}${hint}\n--- server output ---\n${log.join('')}`);
   }
 
   let stopped = false;

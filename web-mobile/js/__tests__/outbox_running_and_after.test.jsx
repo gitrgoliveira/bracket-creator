@@ -8,6 +8,17 @@
 // once the send back has settled.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _lsStore;
@@ -48,7 +59,7 @@ const writes = () => global.fetch.mock.calls.filter(([u]) => !isClock(u));
 const bodyOf = (call) => JSON.parse(call[1].body);
 const ok = (body) => Promise.resolve({ ok: true, status: 200, json: async () => body });
 const status = (code, body) => Promise.resolve({ ok: false, status: code, json: async () => body });
-const stored = () => JSON.parse(_lsStore.bc_write_queue_v2 || '[]');
+const stored = () => JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]');
 // A fetch the test answers by hand, one per call.
 function heldFetches() {
     const held = [];

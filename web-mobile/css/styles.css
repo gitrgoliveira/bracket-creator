@@ -8018,6 +8018,24 @@ details[open] > summary::before { transform: rotate(90deg); }
   color: var(--ink-2);
 }
 
+/* Export PDFs: LibreOffice missing (ExportPdfModal, admin_shell.jsx). Composes
+   .alert .alert--warn (amber: an action is needed, nothing is lost); only the
+   stacking is its own. The link is the standard button, left-aligned, and the
+   lines break without a one-word last line. */
+.pdf-needs-lo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-sm);
+}
+.pdf-needs-lo p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.pdf-needs-lo .btn {
+  align-self: flex-start;
+}
+
 /* Data-integrity notices (data_integrity.jsx). They ride on the shared .alert
    families rather than inventing a colour. The competition banner is
    .alert--error (--danger): a file that will not load has every write to it
@@ -13657,6 +13675,407 @@ button.bc-side.swap-pick.swap-pick--worse {
 .swap-mode__key-line--quiet {
   color: var(--ink-3);
 }
+
+/* ---------- Launch mode: the folder page (launch_folder.jsx, bc-dclk) ----------
+   A bare `bracket-creator` run opens the browser here, on the computer running
+   the app, to choose the folder that keeps the tournament. One column of
+   choices on the page itself (no card around them: a card of cards read as
+   nesting), the recent folders first, one primary button whose words say what
+   it does. Every value is a token of this sheet. */
+.folder-page {
+  max-width: 640px;
+  margin: 40px auto 48px;
+  padding: 0 16px;
+}
+.folder-page__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.folder-page__brand img {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+}
+.folder-page__title {
+  margin: 0 0 8px;
+  text-wrap: balance;
+  font-size: var(--fs-xl);
+  color: var(--ink);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.folder-page__sub {
+  margin: 0 0 20px;
+  color: var(--ink-3);
+}
+.folder-page__open-now {
+  margin: -8px 0 20px;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.folder-page__open-now a {
+  color: var(--text-link);
+}
+.folder-page__notice {
+  margin-bottom: 20px;
+}
+.folder-group {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.folder-group > legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.folder-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.folder-choice:hover {
+  border-color: var(--line-strong);
+}
+.folder-choice:has(input:checked) {
+  border-color: var(--accent);
+  box-shadow: var(--ring-active);
+}
+.folder-choice:has(input[type="radio"]:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.folder-choice input[type="radio"] {
+  margin: 4px 0 0;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+.folder-choice input:disabled {
+  cursor: not-allowed;
+}
+.folder-choice__body {
+  flex: 1;
+  min-width: 0;
+}
+.folder-choice__name {
+  display: block;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.folder-choice__path {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.folder-choice__meta {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+/* A choice that carries its own fields: the label holds only the radio and
+   its words, so a text box is never inside the radio's label (a tap in the box
+   would pick the radio again, and a screen reader would read both as one). */
+.folder-choice--fields {
+  display: block;
+}
+.folder-choice__pick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+}
+.folder-choice__pick:active {
+  background: var(--surface-2);
+}
+.folder-choice__fields {
+  margin-top: 12px;
+}
+.folder-choice--fields > .folder-choice__fields {
+  margin-inline-start: 28px;
+}
+.folder-choice__fields .field {
+  margin-bottom: 0;
+}
+.folder-choice__fields .field__hint {
+  margin-top: 4px;
+}
+/* A recent folder that is gone: shown, not openable, removable. */
+.folder-choice--missing {
+  background: var(--surface-2);
+}
+.folder-choice--missing:hover {
+  border-color: var(--line);
+}
+.folder-choice--missing .folder-choice__name,
+.folder-choice--missing .folder-choice__path {
+  color: var(--ink-3);
+}
+.folder-choice__missing {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--warn-ink);
+}
+.folder-choice__remove {
+  align-self: center;
+}
+.folder-error__path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* The path box and its Browse button, which opens this computer's own folder
+   window and writes the chosen path into the box. */
+.path-pick {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.path-pick .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.path-pick__browse {
+  flex: 0 0 auto;
+  min-width: 112px;
+}
+.path-pick__browse:disabled,
+.folder-where .btn:disabled {
+  cursor: not-allowed;
+}
+.path-pick__browse[aria-busy="true"],
+.folder-where .btn[aria-busy="true"] {
+  cursor: progress;
+}
+.folder-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.folder-where .field__hint {
+  margin: 0;
+}
+.folder-where--typed {
+  display: block;
+}
+.folder-where--typed .input {
+  width: 100%;
+  margin-top: 4px;
+}
+.folder-where__path {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+/* The box a refused check names looks refused too, not only its error line. */
+.path-pick .input[aria-invalid="true"],
+.folder-where--typed .input[aria-invalid="true"],
+.folder-choice__fields .input[aria-invalid="true"],
+.folder-page__password .input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+/* The way back from the create-tournament form of a launch's empty folder. */
+.create-away {
+  max-width: 600px;
+  margin: 16px auto 0;
+  text-align: center;
+}
+.create-away .btn {
+  margin-top: 8px;
+}
+.folder-page__password {
+  margin-bottom: 20px;
+}
+.folder-page__password .input {
+  width: 100%;
+}
+.folder-page .alert {
+  margin-bottom: 16px;
+}
+.folder-page__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.folder-page__actions .btn {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.folder-page__actions .btn[aria-busy="true"] {
+  cursor: progress;
+}
+.folder-page__note {
+  margin: 16px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+
+/* The Stop button (launch_folder.jsx StopLaunchButton), drawn where no tray
+   icon can show: set apart below the page's own content on the folder page and
+   the organiser page, the question taking its place when tapped, Keep running
+   where the first button was. */
+.launch-stop {
+  margin: 32px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+}
+.launch-stop__hint,
+.launch-stop__text {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  text-wrap: pretty;
+}
+.launch-stop__question {
+  margin: 0;
+}
+.launch-stop__warning {
+  margin: 8px 0 0;
+}
+.launch-stop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* The page a device sees in launch mode while there is no tournament to show
+   it (launch_not_open.jsx); it reads again by itself. */
+.not-open {
+  max-width: 480px;
+  margin: 48px auto 0;
+  padding: 0 16px;
+  text-align: center;
+}
+.not-open__icon {
+  color: var(--ink-3);
+}
+.not-open__title {
+  margin: 12px 0 8px;
+  text-wrap: balance;
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+.not-open p {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+}
+.not-open .not-open__wait {
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+/* Body copy breaks without a one-word last line. */
+.folder-page__sub,
+.folder-choice__meta,
+.folder-choice__missing,
+.folder-page__note,
+.not-open p {
+  text-wrap: pretty;
+}
+
+/* ---------- Court address dialog (bc-dclk, court_address.jsx) ----------
+   The organiser page's "Court address": ui.jsx's share sheet (.share-link)
+   with a larger QR, the lead sentence, a picker for a computer with more than
+   one address, and the firewall and Wi-Fi help line. */
+.court-address__lead {
+  margin: 0 0 16px;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+/* Drawn at moduleSize 7 in court_address.jsx (231px for a v2 address QR, large
+   enough to scan from arm's length); pixelated keeps the module edges sharp. */
+.court-address__qr {
+  image-rendering: pixelated;
+}
+.court-address__others {
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.court-address__others > legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+}
+.court-address__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Standard-size buttons (not .btn--sm): the tap floor on a tablet. */
+.court-address__pick .btn {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+.court-address__pick .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: var(--ring-active);
+  color: var(--accent);
+}
+.court-address__help {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-3);
+  text-align: center;
+}
+.court-address__help a {
+  color: var(--text-link);
+}
+.court-address__empty {
+  text-align: center;
+  padding: 8px 0;
+}
+.court-address__empty p {
+  margin: 0 0 12px;
+  color: var(--ink-2);
+}
+.court-address__skeleton {
+  width: 232px;
+  height: 232px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.court-address__skeleton-line {
+  width: 100%;
+  height: 34px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.court-address .alert code {
+  font-family: var(--font-mono);
+}
+/* The "Open another tournament" tile's line naming the open folder: a path is
+   one long token, so it may break anywhere rather than widen the tile. */
+.tcard__folder {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
 
 /* ==========================================================================
    Printed QR address safety (qr_address.jsx): the moved-network banner, the

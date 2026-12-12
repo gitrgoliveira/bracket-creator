@@ -51,6 +51,19 @@ type Store struct {
 	// FileVersion does. Read by CompetitionWriteToken.
 	compWrites sync.Map
 
+	// lineupArrivals holds, per competition, the last stamp LineupArrivalStamp
+	// gave there (an *atomic.Int64 by competition id). Per competition (stage
+	// 6 review 9, G4): the stamps one competition's lineups.yaml holds order
+	// that competition's changes only, so a stamp far ahead in one (a clock
+	// stepped back since, a hand-edited file) never moves another's arrival
+	// stamps into the future, where an unstamped change would outrank the
+	// device changes made after it. Per store: the stamps belong to this
+	// store's data folder, so a store opened on another folder starts from
+	// that folder's lineups, never from this one's. Never reset, a deleted
+	// and recreated competition included: the counter only climbs for the
+	// life of the store.
+	lineupArrivals sync.Map
+
 	// configWrites counts the moves of any competition's config.md version
 	// (fileCache.bump, through bumpFileVersion and invalidate), store-wide.
 	// Never reset. Read by ConfigWritesToken.
@@ -194,11 +207,37 @@ func NewStore(folder string) (*Store, error) {
 	// prevents NewStore from succeeding.
 	s.sweepLegacyUpgrades()
 
+	// Before the ceremony upgrade, so the id derives from the settings as a
+	// backup of this folder holds them (a restore derives it from the archive
+	// before its own upgrade): the write carries the legacy keys along
+	// unchanged, for the upgrade that reads them next. A tournament the store
+	// could not give an id is still served: with no id, no request is refused
+	// as naming another tournament, and the next start tries again.
+	if err := s.ensureTournamentID(); err != nil {
+		slog.Warn("state: could not give the tournament its id; it is tried again on the next start", "err", err)
+	}
+
 	if err := s.upgradeLegacyCeremonies(); err != nil {
 		slog.Warn("state: startup ceremony upgrade failed; it runs again on the next start", "err", err)
 	}
 
 	return s, nil
+}
+
+// ErrStoreClosed is the error every read and write of a closed Store answers.
+var ErrStoreClosed = errors.New("state: the tournament folder has been closed")
+
+// Close closes the store's data folder: its root and the root of every
+// competition folder it holds (dataRoot.close). From then on every file the
+// store reads or writes through its root answers ErrStoreClosed, so a request
+// still running when the app switches to another tournament folder fails
+// rather than reaching the next folder. A call that was already inside the
+// folder when Close ran finishes on the descriptor it holds, which the system
+// releases only once that call returns. Calling Close again does nothing and
+// answers nil. Close does not wait for writers: the caller stops taking
+// requests and waits for those in flight first.
+func (s *Store) Close() error {
+	return s.root.close()
 }
 
 func (s *Store) AnnouncementStore() *AnnouncementStore {

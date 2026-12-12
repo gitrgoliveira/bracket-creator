@@ -182,7 +182,7 @@ func (o *printOptions) run(cmd *cobra.Command, args []string) error {
 	gen, err := pdf.NewGenerator()
 	if err != nil {
 		if errors.Is(err, pdf.ErrSofficeNotFound) {
-			return errors.Join(reportErr, fmt.Errorf("PDF generation requires LibreOffice.\n  Install it via your platform's package manager and ensure 'soffice' is on PATH,\n  or set $LIBREOFFICE_PATH to the soffice binary.\n(%w)", err))
+			return errors.Join(reportErr, fmt.Errorf("PDF generation requires LibreOffice.\n  Install LibreOffice the usual way for your system (on Windows and macOS its\n  standard install is found by itself), or set $LIBREOFFICE_PATH to the soffice binary.\n(%w)", err))
 		}
 		return errors.Join(reportErr, err)
 	}

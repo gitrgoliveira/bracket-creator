@@ -18,7 +18,7 @@ import { NOT_SENT_NO_CONNECTION } from './write_result.jsx';
 import { awardsBase } from './document_versions.jsx';
 import {
     normalizeViewerCompItem, parseSkippedCompetitionsHeader, _fetchJson, _directFetch,
-    readHeaders, readFailure, publishDraw, unpublishDraw,
+    readHeaders, readFailure, publishDraw, unpublishDraw, requestHeaders, apiFetch,
 } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import { _poolRanksBase } from './api_client_queue.jsx';
@@ -38,7 +38,7 @@ import { noteReadSeq } from './read_seq.jsx';
 async function _drawReviewRead(path, password, what) {
     let answer;
     try {
-        answer = await _fetchJson(path, { headers: password ? { 'X-Tournament-Password': password } : {} });
+        answer = await _fetchJson(path, { headers: requestHeaders({ password }) });
     } catch {
         throw new Error(`Could not read ${what}. Check the connection and try again.`);
     }
@@ -58,7 +58,7 @@ async function _drawReviewRead(path, password, what) {
 async function _downloadWorkbook(path, password, fallback) {
     const res = await _directFetch(path, {
         method: 'GET',
-        headers: password ? { 'X-Tournament-Password': password } : {}
+        headers: requestHeaders({ password })
     }, NOT_SENT_NO_CONNECTION);
     if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -94,7 +94,7 @@ export const competitionsApi = {
             if (!Array.isArray(body)) throw new Error('Failed to fetch competitions (unreadable answer)');
             return noteReadSeq(body.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
         }
-        const res = await fetch('/api/viewer/competitions', { headers: readHeaders() });
+        const res = await apiFetch('/api/viewer/competitions', { headers: readHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw readFailure(res.status, err.error, 'competitions');
@@ -130,7 +130,7 @@ export const competitionsApi = {
         return noteReadSeq(data.competitions.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
     },
     async fetchCompetitionDetails(id) {
-        const res = await fetch(`/api/viewer/competitions/${id}`, { headers: readHeaders() });
+        const res = await apiFetch(`/api/viewer/competitions/${id}`, { headers: readHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             const e = readFailure(res.status, err.error, 'competition details');
@@ -167,10 +167,7 @@ export const competitionsApi = {
         }
         const res = await _directFetch(`/api/competitions/${id}`, {
             method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Tournament-Password': password
-            },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(body)
         });
         if (!res.ok) {
@@ -201,10 +198,7 @@ export const competitionsApi = {
     async createCompetition(config, password) {
         const res = await _directFetch('/api/competitions', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Tournament-Password': password
-            },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(config)
         });
         if (!res.ok) {
@@ -223,18 +217,23 @@ export const competitionsApi = {
     // LibreOffice is absent, 422 when every competition was skipped or no
     // pages were produced); the thrown Error also carries a `skipped` array
     // (from the JSON body's `skipped` field, e.g. the all-skipped 422 case),
-    // empty when the body carries none. Generation runs LibreOffice and can
-    // take 30–60s, so callers should show a busy state. `qr` is the optional
-    // qrOption value: 'off' prints the tags without QR codes.
+    // empty when the body carries none. It also carries the HTTP `status` and
+    // the body's `code` when it names one, so the Export PDFs dialog can tell
+    // LibreOffice missing (a 503 with no code) from any other refusal.
+    // Generation runs LibreOffice and can take 30–60s, so callers should show
+    // a busy state. `qr` is the optional qrOption value: 'off' prints the tags
+    // without QR codes.
     async exportPDFs(type, password, qr) {
         const res = await _directFetch(_withQrOption(`/api/print/${type}`, qr), {
             method: 'POST',
-            headers: password ? { 'X-Tournament-Password': password } : {}
+            headers: requestHeaders({ password })
         }, NOT_SENT_NO_CONNECTION); // generating PDFs changes nothing
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             const e = new Error(err.error || "Failed to generate PDFs");
             e.skipped = Array.isArray(err.skipped) ? err.skipped : [];
+            e.status = res.status;
+            if (typeof err.code === 'string' && err.code) e.code = err.code;
             throw e;
         }
         const skipped = parseSkippedCompetitionsHeader(res.headers.get('X-Skipped-Competitions'));
@@ -265,7 +264,7 @@ export const competitionsApi = {
     async startCompetition(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/start`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -277,7 +276,7 @@ export const competitionsApi = {
     async generateDraw(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/generate-draw`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -298,8 +297,8 @@ export const competitionsApi = {
     // fetch.
     async fetchDrawWarnings(id, password) {
         try {
-            const res = await fetch(`/api/competitions/${id}/draw-warnings`, {
-                headers: password ? { 'X-Tournament-Password': password } : {}
+            const res = await apiFetch(`/api/competitions/${id}/draw-warnings`, {
+                headers: requestHeaders({ password })
             });
             if (!res.ok) return [];
             const data = await res.json();
@@ -356,10 +355,7 @@ export const competitionsApi = {
     async swapDrawPlaces(id, body, password) {
         const res = await _directFetch(`/api/competitions/${id}/draw/swap`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(password ? { 'X-Tournament-Password': password } : {}),
-            },
+            headers: requestHeaders({ password, json: true }),
             body: JSON.stringify(body),
         }, body && body.dryRun ? NOT_SENT_NO_CONNECTION : undefined);
         const data = await res.json().catch(() => ({}));
@@ -375,7 +371,7 @@ export const competitionsApi = {
     async discardDraw(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/draw`, {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -400,7 +396,7 @@ export const competitionsApi = {
     async quarantineBracket(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/bracket/quarantine`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
@@ -420,7 +416,7 @@ export const competitionsApi = {
     async completeCompetition(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/complete`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -457,8 +453,8 @@ export const competitionsApi = {
         }
         const qs = params.toString();
         const url = qs ? `/api/schedule/draft-estimate?${qs}` : '/api/schedule/draft-estimate';
-        const res = await fetch(url, {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch(url, {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -468,8 +464,8 @@ export const competitionsApi = {
         return res.json();
     },
     async estimateCompetitionSchedule(compID, password, signal) {
-        const res = await fetch(`/api/competitions/${compID}/schedule/estimate`, {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch(`/api/competitions/${compID}/schedule/estimate`, {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -482,8 +478,8 @@ export const competitionsApi = {
     // (same day, shared court, overlapping time windows). Returns a possibly
     // empty array of ClashWarning objects. Non-blocking: surfaced as a warning.
     async getScheduleClashes(compID, password, signal) {
-        const res = await fetch(`/api/competitions/${compID}/schedule/clashes`, {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch(`/api/competitions/${compID}/schedule/clashes`, {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -493,8 +489,8 @@ export const competitionsApi = {
         return res.json();
     },
     async fetchCalendar(password, signal) {
-        const res = await fetch('/api/schedule/calendar', {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch('/api/schedule/calendar', {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -523,8 +519,8 @@ export const competitionsApi = {
         }
         const qs = params.toString();
         const url = qs ? `/api/schedule/calendar/preview?${qs}` : '/api/schedule/calendar/preview';
-        const res = await fetch(url, {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch(url, {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -546,8 +542,8 @@ export const competitionsApi = {
     async getNumberPrefixDefault(name, password, signal) {
         const params = new URLSearchParams();
         if (name) params.append('name', name);
-        const res = await fetch(`/api/number-prefix-default?${params.toString()}`, {
-            headers: { 'X-Tournament-Password': password },
+        const res = await apiFetch(`/api/number-prefix-default?${params.toString()}`, {
+            headers: requestHeaders({ password, always: true }),
             signal,
         });
         if (!res.ok) {
@@ -559,7 +555,7 @@ export const competitionsApi = {
     async importCompetitions(formData, password) {
         const res = await _directFetch('/api/tournament/import', {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
             body: formData
         });
         if (!res.ok) {
@@ -579,7 +575,7 @@ export const competitionsApi = {
     async deleteCompetition(id, password, confirmPassword) {
         const res = await _directFetch(`/api/competitions/${id}`, {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password, 'X-Confirm-Password': confirmPassword ?? '' }
+            headers: requestHeaders({ password, always: true, confirmPassword: confirmPassword ?? '' })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -596,7 +592,7 @@ export const competitionsApi = {
     async invalidateCompetition(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/invalidate`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -633,7 +629,7 @@ export const competitionsApi = {
     async swissGenerateRound(compID, password) {
         const res = await _directFetch(`/api/competitions/${compID}/swiss/generate-round`, {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password }
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -652,7 +648,7 @@ export const competitionsApi = {
     // when the competition hasn't started yet. Each entry is a
     // state.PlayerStanding (same shape used by pool standings).
     async swissStandings(compID) {
-        const res = await fetch(`/api/competitions/${compID}/swiss/standings`, { headers: readHeaders() });
+        const res = await apiFetch(`/api/competitions/${compID}/swiss/standings`, { headers: readHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw readFailure(res.status, err.error || "Failed to load Swiss standings");
@@ -660,7 +656,7 @@ export const competitionsApi = {
         return res.json();
     },
     async leagueStandings(compID) {
-        const res = await fetch(`/api/competitions/${compID}/league/standings`, { headers: readHeaders() });
+        const res = await apiFetch(`/api/competitions/${compID}/league/standings`, { headers: readHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw readFailure(res.status, err.error || "Failed to load league standings");
@@ -722,7 +718,7 @@ export const competitionsApi = {
     async addParticipant(compID, payload, password) {
         const res = await _directFetch(`/api/competitions/${encodeURIComponent(compID)}/participants`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(payload)
         });
         if (!res.ok) {
@@ -734,7 +730,7 @@ export const competitionsApi = {
     async replaceParticipant(compID, pid, payload, password) {
         const res = await _directFetch(`/api/competitions/${encodeURIComponent(compID)}/participants/${encodeURIComponent(pid)}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(payload)
         });
         if (!res.ok) {
@@ -747,7 +743,7 @@ export const competitionsApi = {
     // decisions. Endpoint is read-only and unauthenticated: same contract as
     // the other /api/competitions/:id/* GETs surfaced to the viewer.
     async fetchCompetitorStatuses(compID) {
-        const res = await fetch(`/api/competitions/${compID}/competitor-status`, { headers: readHeaders() });
+        const res = await apiFetch(`/api/competitions/${compID}/competitor-status`, { headers: readHeaders() });
         if (!res.ok) throw readFailure(res.status, "", "competitor statuses");
         const data = await res.json();
         return data.statuses || [];
@@ -811,7 +807,7 @@ export const competitionsApi = {
     // where teams is [{id, name, dojo}] (id "" for a legacy competitor): groupTeamIds
     // in admin_pools.jsx derives the teamIds a namesake group needs from it.
     async leagueTiebreakCandidates(compID) {
-        const res = await fetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak/candidates`, { headers: readHeaders() });
+        const res = await apiFetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak/candidates`, { headers: readHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw readFailure(res.status, err.error || `Failed to load league tie-breaker candidates (${res.status})`);
@@ -824,8 +820,8 @@ export const competitionsApi = {
     async chusenCandidates(compID, password) {
         // Lives in the admin-gated competition router, so it needs the
         // admin password header (unlike the public league candidates GET).
-        const res = await fetch(`/api/competitions/${encodeURIComponent(compID)}/chusen-candidates`, {
-            headers: { 'X-Tournament-Password': password || '' }
+        const res = await apiFetch(`/api/competitions/${encodeURIComponent(compID)}/chusen-candidates`, {
+            headers: requestHeaders({ password, always: true })
         });
         if (!res.ok) {
             // Surface the server-provided error + status so auth/config failures
@@ -856,7 +852,7 @@ export const competitionsApi = {
         const body = { teamNames, teamIds };
         const res = await _directFetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(body),
         });
         if (!res.ok) {
@@ -881,7 +877,7 @@ export const competitionsApi = {
         const body = { teamNames, teamIds };
         const res = await _directFetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak`, {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(body),
         });
         if (!res.ok) {
@@ -902,7 +898,7 @@ export const competitionsApi = {
     async runTiebreakerRound(compID, poolName, playerIds, password) {
         const res = await _directFetch(`/api/competitions/${encodeURIComponent(compID)}/pools/${encodeURIComponent(poolName)}/tiebreak-round`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify({ playerIds }),
         });
         if (!res.ok) {

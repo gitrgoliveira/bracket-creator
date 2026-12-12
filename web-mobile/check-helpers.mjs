@@ -1,10 +1,11 @@
-// check-helpers.mjs: the scanning primitives behind the two RULE gates,
-// check-write-result.mjs and check-competitor-search.mjs.
+// check-helpers.mjs: the scanning primitives behind the RULE gates,
+// check-write-result.mjs, check-competitor-search.mjs and
+// check-request-headers.mjs.
 //
 // Each gate owns its rule: the regexes, the owner module, the ruled
 // exemptions and the prose saying why. This file owns the mechanics -- how the
 // tree is walked, how comments are blanked, how a line is judged and how a hit
-// is printed -- so the two gates agree on those without either carrying a copy.
+// is printed -- so the gates agree on those without any carrying a copy.
 //
 // They did carry copies, byte-identical ones, and both copies had the same
 // faults: every violation either gate reported after a block comment named the

@@ -50,7 +50,7 @@ func newAddressRig(t *testing.T, mode, publicURL string) *addressRig {
 	a := newAddressStatus(store, func() ([]interfaceAddress, error) { return rig.ifs.list() }, rig.hub)
 	a.now = func() time.Time { return rig.clock }
 	r := gin.New()
-	RegisterAddressStatusHandlers(adminGroup(r, DefaultMaxBodyBytes, NewFileVerifier(store), store), a)
+	RegisterAddressStatusHandlers(adminGroup(r, DefaultMaxBodyBytes, NewFileVerifier(store), store, false), a)
 	rig.r = r
 	return rig
 }

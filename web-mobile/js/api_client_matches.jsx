@@ -16,7 +16,7 @@ import { toBackendMatchResult } from './api_serializers.jsx';
 import { isOffline, writeCourtNotHeld } from './write_result.jsx';
 import {
     fetchWithTimeout, reopenBody, START_CHECK_TIMEOUT_MS, _serverKeepsRetrying, START_CHECK_NOT_FOUND_MESSAGE,
-    START_CHECK_WRITE_KINDS, _reasonHumanError, _fetchJson,
+    START_CHECK_WRITE_KINDS, _reasonHumanError, _fetchJson, requestHeaders,
 } from './api_client_requests.jsx';
 import { _serverNowMs, _seenOfScore, _stampPayload, _nextRev, _revSession } from './api_client_clock.jsx';
 import { _revKey } from './api_client_queue.jsx';
@@ -275,7 +275,7 @@ export const matchesApi = {
         try {
             const { res, body } = await _fetchJson(url, {
                 method: 'GET',
-                headers: password ? { 'X-Tournament-Password': password } : {},
+                headers: requestHeaders({ password }),
             }, START_CHECK_TIMEOUT_MS);
             if (res.ok && body && body.ok === true) return { ok: true };
             if (res.status === 409) return { refused: _reasonHumanError(body || {}, 'Could not start the match') };
@@ -411,7 +411,7 @@ export const matchesApi = {
     // disclosure (match_history_view.jsx) is its one reader.
     async fetchMatchHistory(compID, matchID, password) {
         const res = await fetchWithTimeout(`/api/competitions/${encodeURIComponent(compID)}/matches/${encodeURIComponent(matchID)}/history`, {
-            headers: password ? { 'X-Tournament-Password': password } : {}
+            headers: requestHeaders({ password })
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));

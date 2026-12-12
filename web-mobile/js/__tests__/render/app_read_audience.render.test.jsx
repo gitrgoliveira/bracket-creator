@@ -11,6 +11,17 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle } from '../helpers/mount_app.js';
 import { readHeaders } from '../../api_client_requests.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 // The public home reads the live window (fetchViewerWindow), which the server
 // masks as it masks the whole tournament.
 const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn() }));
@@ -54,8 +65,8 @@ const STUBBED_GLOBALS = {
 let unmount;
 
 beforeAll(async () => {
-  window.localStorage.setItem('bc_authed', 'true');
-  window.localStorage.setItem('bc_password', 'pw');
+  window.localStorage.setItem(`bc_authed:${TOURNAMENT_ID}`, 'true');
+  window.localStorage.setItem(`bc_password:${TOURNAMENT_ID}`, 'pw');
   ({ unmount } = await mountApp({ path: '/admin', globals: STUBBED_GLOBALS }));
 });
 

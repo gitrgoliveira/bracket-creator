@@ -29,6 +29,7 @@ import { client } from './lib/api.mjs';
 import { pngSize, pixelDiff } from './lib/png.mjs';
 import { changedPaths, scope } from './lib/scope.mjs';
 import { CONTEXT_DEFAULTS, authAdmin, blurEveryFrame } from './lib/ui.mjs';
+import { HALL_HOST } from './lib/net.mjs';
 import { recipes, families, recipeFiles } from './recipes/index.mjs';
 
 const OUT = path.join(REPO, 'scripts', 'screenshots', 'out');
@@ -355,7 +356,14 @@ async function main() {
   // replaced passed --no-sandbox unconditionally, which is broader than needed.
   const asRoot = typeof process.getuid === 'function' && process.getuid() === 0;
   const browser = await chromium.launch({
-    args: [...DETERMINISTIC_RENDERING, ...(asRoot ? ['--no-sandbox'] : [])],
+    args: [
+      ...DETERMINISTIC_RENDERING,
+      // A device in the hall, for the captures that show what one sees
+      // (lib/net.mjs, HALL_HOST). Only that name is mapped; every other
+      // lookup is untouched.
+      `--host-resolver-rules=MAP ${HALL_HOST} 127.0.0.1`,
+      ...(asRoot ? ['--no-sandbox'] : []),
+    ],
   });
   try {
     // Families run one at a time, by operator decision (2026-09-23): separate

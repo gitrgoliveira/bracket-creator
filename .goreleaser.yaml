@@ -16,11 +16,15 @@ before:
     - ./scripts/manpages.sh
 
 builds:
+  # No darwin: the macOS release is the DMG's app, which needs cgo for its
+  # menu-bar icon and is built on a Mac (packaging/macos/build-dmg.sh, the
+  # macos-app job of release-packages.yaml), and Homebrew's cask installs that
+  # app while its formula builds from source. A darwin build here would only
+  # make a plain macOS archive, which the release does not carry.
   - env:
       - CGO_ENABLED=0
     goos:
       - linux
-      - darwin
       - windows
     goarch:
       - "386"
@@ -35,8 +39,6 @@ builds:
     ldflags:
       - -s -w
     ignore:
-      - goos: darwin
-        goarch: "386"
       - goos: linux
         goarch: arm
         goarm: 7
@@ -50,9 +52,6 @@ builds:
       - goarm: mips64
       - gomips: hardfloat
       - goamd64: v4
-universal_binaries:
-  - replace: true
-
 nfpms:
   - package_name: bracket-creator
     formats:
@@ -66,7 +65,25 @@ nfpms:
     license: MPL-2.0
     file_name_template: "{{ .ConventionalFileName }}"
     bindir: /usr/bin
+    # The folder window (Browse...) and the error box run the zenity program
+    # on Linux, and the browser opens through xdg-open; without them the app
+    # still serves and prints its address. deb and rpm honour recommends;
+    # apk has no such field and ignores it.
+    recommends:
+      - zenity
+      - xdg-utils
     contents:
+      # The application menu entry: it runs the bare command (launch mode)
+      # with no terminal, under the logo. The desktop's own triggers
+      # (update-desktop-database, gtk-update-icon-cache) pick both up.
+      - src: ./packaging/linux/bracket-creator.desktop
+        dst: /usr/share/applications/bracket-creator.desktop
+        file_info:
+          mode: 0644
+      - src: ./logo/icons/app-256.png
+        dst: /usr/share/icons/hicolor/256x256/apps/bracket-creator.png
+        file_info:
+          mode: 0644
       - src: ./completions/bracket-creator.bash
         dst: /usr/share/bash-completion/completions/bracket-creator
       - src: ./completions/bracket-creator.zsh

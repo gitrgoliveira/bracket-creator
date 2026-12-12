@@ -86,7 +86,7 @@ func newWSWorld(t *testing.T) *wsWorld {
 	hub := NewHub()
 	t.Cleanup(hub.Close)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html></html>")}})
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	return &wsWorld{r: r, store: store, hub: hub}
 }

@@ -1,0 +1,541 @@
+name: Release packages
+
+# Builds the release's packages that goreleaser does not make, and checks
+# each one on its own system:
+#   - the Windows installer (Inno Setup), wrapping the bracket-creator.exe in
+#     goreleaser's Windows zip, so the installer and the zip carry the same
+#     program file;
+#   - the macOS app and its DMG (packaging/macos/build-dmg.sh), built on a Mac
+#     with cgo for the menu-bar icon, which goreleaser cannot cross-compile.
+#
+# How it runs:
+#   - from the release workflow, after goreleaser, with the release's tag:
+#     the installer wraps the exe from the zip goreleaser published (checked
+#     against goreleaser's checksums.txt), and both packages are uploaded to
+#     that release with packages-checksums.txt beside goreleaser's
+#     checksums.txt, which cannot list files uploaded after it; then, for a
+#     stable tag, the Homebrew cask (packaging/homebrew/bracket-creator.rb)
+#     is filled with the DMG's version and SHA-256 and written to
+#     gitrgoliveira/homebrew-tap;
+#   - on a pull request that touches the packaging, and by hand (Actions,
+#     Release packages, Run workflow): a dry run of the same jobs from a
+#     goreleaser snapshot, which publishes nothing and keeps the packages as
+#     the run's artifacts.
+# The Windows checks on a virtual machine are a release step done by hand on
+# a developer's Mac, written in the developer guide; nothing here starts one.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag to upload the packages to; empty for a dry run.
+        type: string
+        required: false
+        default: ""
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        description: A token with contents:write on gitrgoliveira/homebrew-tap, for the cask bump.
+        required: false
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/**"
+      - "cmd/**"
+      - "internal/launcher/**"
+      - ".goreleaser.yaml"
+      - "winres/**"
+      - "rsrc_windows_*.syso"
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces its dry run; a release run
+# is never cancelled.
+concurrency:
+  group: release-packages-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # The Windows program file the installer wraps. On a release, the zip
+  # goreleaser published, so the installer carries the very program the zip
+  # does; on a dry run, goreleaser's own build of every target as a snapshot
+  # (nothing is published).
+  snapshot:
+    name: Windows program file
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version || steps.meta.outputs.version }}
+    steps:
+      - name: Fetch the release's Windows zip
+        id: release
+        if: inputs.tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          zip=bracket-creator_windows_x86_64.zip
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
+            --pattern "$zip" --pattern checksums.txt
+          line="$(awk -v f="$zip" '$2 == f' dist/checksums.txt)"
+          if [ -z "$line" ]; then
+            echo "::error::goreleaser's checksums.txt on $TAG does not list $zip"
+            exit 1
+          fi
+          (cd dist && printf '%s\n' "$line" | sha256sum -c -)
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Checkout
+        if: ${{ !inputs.tag }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Go
+        if: ${{ !inputs.tag }}
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+      - name: Run GoReleaser (snapshot)
+        if: ${{ !inputs.tag }}
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "v2.20.3"
+          args: release --snapshot --clean
+      - name: Read the snapshot's version
+        id: meta
+        if: ${{ !inputs.tag }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r '.version' dist/metadata.json)"
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "::error::dist/metadata.json names no version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Keep the Windows zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: goreleaser-windows
+          path: dist/bracket-creator_windows_x86_64.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  windows-installer:
+    name: Windows installer
+    needs: snapshot
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      ZIP: dist/bracket-creator_windows_x86_64.zip
+      SETUP_NAME: bracket-creator_windows_x86_64_setup
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Fetch the Windows zip
+        uses: actions/download-artifact@v8
+        with:
+          name: goreleaser-windows
+          path: dist
+
+      # The program carries a manifest asking Windows 11 24H2 and later for no
+      # command window when it is opened from Explorer, and on older Windows a
+      # copy of itself with no console replaces a program that is alone on a
+      # new console. A typed command shares the shell's console, so it must
+      # still print here and return only when done: its output appearing in
+      # this step, with exit code 0, shows both.
+      - name: Run the zip's program as a typed command
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Expand-Archive -LiteralPath $env:ZIP -DestinationPath dist/zip -Force
+          $exe = (Resolve-Path 'dist/zip/bracket-creator.exe').Path
+
+          $help = & $exe --help | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "bracket-creator --help exited $LASTEXITCODE" }
+          Write-Host $help
+          if ($help -notmatch 'Usage:') { throw 'bracket-creator --help printed no usage here' }
+
+          $version = & $exe version | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "bracket-creator version exited $LASTEXITCODE" }
+          Write-Host $version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'bracket-creator version printed nothing here' }
+
+      - name: Build the installer
+        env:
+          VERSION: ${{ needs.snapshot.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = & ./packaging/windows/build-installer.ps1 `
+            -Exe dist/zip/bracket-creator.exe `
+            -Version $env:VERSION `
+            -OutDir dist `
+            -OutputName $env:SETUP_NAME
+          Write-Host "Built $installer"
+
+      # Silent install, reinstall and uninstall, as an administrator (the
+      # runner is one, so no approval prompt). After each: the program, the
+      # Start-menu entry and exactly one inbound firewall rule for the
+      # program (private and public networks), and after the uninstall none of
+      # them, while the remembered-folder file and a tournament folder stay
+      # untouched.
+      - name: Install, reinstall and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Resolve-Path "dist/$env:SETUP_NAME.exe").Path
+          $logs = Join-Path $env:RUNNER_TEMP 'installer-logs'
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+
+          $appDir = Join-Path $env:ProgramFiles 'Bracket Creator'
+          $exe = Join-Path $appDir 'bracket-creator.exe'
+          $shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Bracket Creator.lnk'
+          $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{4015c89c-4091-4c5a-b6db-afea52008412}_is1'
+          $ruleName = 'Bracket Creator'
+
+          # What the installer must never touch: the remembered-folder file
+          # and a tournament folder.
+          $configDir = Join-Path $env:APPDATA 'bracket-creator'
+          New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+          $configFile = Join-Path $configDir 'launcher.json'
+          Set-Content -LiteralPath $configFile -Value '{"recent":["C:\\Users\\Public\\Documents\\Bracket Creator\\Tournament check"]}'
+          $configHash = (Get-FileHash -LiteralPath $configFile).Hash
+          $dataDir = Join-Path $env:PUBLIC 'Documents\Bracket Creator\Tournament check'
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          $dataFile = Join-Path $dataDir 'tournament.md'
+          Set-Content -LiteralPath $dataFile -Value "---`nname: Installer check`n---"
+          $dataHash = (Get-FileHash -LiteralPath $dataFile).Hash
+
+          function Test-IsProgram($filter) {
+            # A rule may store the path with %ProgramFiles% in it; compare
+            # the expanded path, without regard to case, as Windows does.
+            [Environment]::ExpandEnvironmentVariables("$($filter.Program)") -eq $exe
+          }
+
+          function Get-ProgramRules {
+            # Every firewall rule for the installed program, whatever its name.
+            @(Get-NetFirewallApplicationFilter |
+              Where-Object { Test-IsProgram $_ } |
+              Get-NetFirewallRule)
+          }
+
+          function Assert-OneRule([string]$when) {
+            $named = @(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)
+            $forProgram = Get-ProgramRules
+            if ($named.Count -ne 1 -or $forProgram.Count -ne 1) {
+              throw "${when}: expected one firewall rule, found $($named.Count) named '$ruleName' and $($forProgram.Count) for $exe"
+            }
+            $rule = $named[0]
+            $filter = $rule | Get-NetFirewallApplicationFilter
+            if (-not (Test-IsProgram $filter)) {
+              throw "${when}: the rule named '$ruleName' is for '$($filter.Program)', not $exe"
+            }
+            $profiles = "$($rule.Profile)"
+            if ("$($rule.Direction)" -ne 'Inbound' -or "$($rule.Action)" -ne 'Allow' -or "$($rule.Enabled)" -ne 'True') {
+              throw "${when}: the rule is $($rule.Direction) $($rule.Action), enabled $($rule.Enabled); expected an enabled inbound allow"
+            }
+            if ($profiles -notmatch 'Private' -or $profiles -notmatch 'Public') {
+              throw "${when}: the rule covers '$profiles'; expected private and public networks"
+            }
+            Write-Host "${when}: one rule, $($rule.Direction) $($rule.Action), profiles $profiles"
+          }
+
+          function Assert-Installed([string]$when) {
+            if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "${when}: $exe is missing" }
+            if (-not (Test-Path -LiteralPath $shortcut -PathType Leaf)) { throw "${when}: the Start-menu entry $shortcut is missing" }
+            $target = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut).TargetPath
+            if ($target -ne $exe) { throw "${when}: the Start-menu entry points at '$target', not $exe" }
+            if (-not (Test-Path -LiteralPath $uninstallKey)) { throw "${when}: no uninstaller is registered" }
+            $printed = & $exe version | Out-String
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($printed)) { throw "${when}: the installed program's version did not run" }
+            Assert-OneRule $when
+          }
+
+          function Invoke-Setup([string]$name) {
+            $log = Join-Path $logs "$name.log"
+            $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList @(
+              '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$log`"")
+            if ($p.ExitCode -ne 0) {
+              Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Out-Host
+              throw "${name}: Setup exited $($p.ExitCode)"
+            }
+          }
+
+          if (@(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue).Count -ne 0) {
+            throw "a firewall rule named '$ruleName' exists before the install"
+          }
+
+          Invoke-Setup 'install'
+          Assert-Installed 'install'
+
+          Invoke-Setup 'reinstall'
+          Assert-Installed 'reinstall'
+
+          $uninstaller = (Get-ItemProperty -LiteralPath $uninstallKey).UninstallString.Trim('"')
+          $log = Join-Path $logs 'uninstall.log'
+          $p = Start-Process -FilePath $uninstaller -Wait -PassThru -ArgumentList @(
+            '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"")
+          if ($p.ExitCode -ne 0) { throw "uninstall: the uninstaller exited $($p.ExitCode)" }
+          # The uninstaller hands over to a copy of itself in the temp folder
+          # and returns at once; the copy removes the uninstaller's registry
+          # entry last, after the firewall rule and the files.
+          $deadline = (Get-Date).AddMinutes(3)
+          while ((Test-Path -LiteralPath $uninstallKey) -or (Test-Path -LiteralPath $exe)) {
+            if ((Get-Date) -gt $deadline) {
+              Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Out-Host
+              throw 'uninstall: the program or its uninstaller entry is still there after 3 minutes'
+            }
+            Start-Sleep -Seconds 1
+          }
+
+          $named = @(Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue)
+          $forProgram = Get-ProgramRules
+          if ($named.Count -ne 0 -or $forProgram.Count -ne 0) {
+            throw "uninstall: $($named.Count) rule(s) named '$ruleName' and $($forProgram.Count) for $exe remain"
+          }
+          if (Test-Path -LiteralPath $shortcut) { throw 'uninstall: the Start-menu entry remains' }
+          if ((Get-FileHash -LiteralPath $configFile).Hash -ne $configHash) { throw 'uninstall: the remembered-folder file changed' }
+          if ((Get-FileHash -LiteralPath $dataFile).Hash -ne $dataHash) { throw 'uninstall: the tournament folder changed' }
+          Write-Host 'uninstall: no firewall rule, no Start-menu entry; the remembered-folder file and the tournament folder are untouched'
+
+      - name: Keep the installer logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer-logs
+          path: ${{ runner.temp }}/installer-logs
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: dist/bracket-creator_windows_x86_64_setup.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  macos-app:
+    name: macOS app
+    runs-on: macos-15
+    env:
+      OUT_DIR: dist/macos
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # go generate names the version from the tags when VERSION is not
+          # set, as on a dry run.
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.4"
+      # build-dmg.sh bundles the frontend with npx esbuild, as goreleaser does.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      # On a release the app carries the tag as its version, the version
+      # goreleaser's programs carry; a dry run takes the one go generate
+      # finds.
+      - name: Build the app and the DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$TAG" ]; then export VERSION="$TAG"; fi
+          ./packaging/macos/build-dmg.sh
+
+      # The DMG as a user gets it: the app and the link to Applications in it,
+      # the ad-hoc signature intact, one program for both Apple silicon and
+      # Intel, each part built with cgo (the menu-bar icon), and the app
+      # serving the mobile app's page with its bundled script and Preact.
+      - name: Check the DMG's app
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          dmgs=("$OUT_DIR"/*.dmg)
+          if [ ${#dmgs[@]} -ne 1 ]; then
+            echo "::error::expected one DMG in $OUT_DIR, found ${#dmgs[@]}"
+            exit 1
+          fi
+          dmg="${dmgs[0]}"
+          mnt="$(mktemp -d)"
+          data="$(mktemp -d)"
+          log="$RUNNER_TEMP/dmg-app.log"
+          pid=""
+          cleanup() {
+            if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+            hdiutil detach "$mnt" -force >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt" >/dev/null
+
+          app="$mnt/Bracket Creator.app"
+          bin="$app/Contents/MacOS/bracket-creator"
+          test -x "$bin"
+          test -L "$mnt/Applications"
+          test -s "$app/Contents/Resources/AppIcon.icns"
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --strict --verbose=1 "$app"
+          for arch in arm64 x86_64; do
+            lipo "$bin" -verify_arch "$arch"
+            lipo "$bin" -thin "$arch" -output "$RUNNER_TEMP/bracket-creator-$arch"
+            if ! grep -q 'CGO_ENABLED=1' <<<"$(go version -m "$RUNNER_TEMP/bracket-creator-$arch")"; then
+              echo "::error::the DMG's $arch program was built without cgo, so it has no menu-bar icon"
+              exit 1
+            fi
+          done
+          "$bin" version
+
+          TOURNAMENT_DATA_DIR="$data" "$bin" mobile-app --port 18080 >"$log" 2>&1 &
+          pid=$!
+          for _ in $(seq 1 30); do
+            curl -fs -o /dev/null http://localhost:18080/api/auth-config && break
+            sleep 1
+          done
+          # The built front end (make frontend/build), as release.yaml's
+          # package check fetches it: the two bundles, vendor.js with the four
+          # Preact files, app.css and a font, and each page naming its own
+          # bundle. An app built with no front end still runs `version` fine
+          # but serves a blank page, which this catches.
+          fail() { echo "::error::$1"; cat "$log"; exit 1; }
+          for path in /dist/bundle_viewer.js /dist/bundle_operator.js /dist/app.css \
+            /dist/fonts/archivo/archivo-latin.woff2; do
+            curl -fsS -o /dev/null "http://localhost:18080$path" || fail "the DMG's app did not serve $path"
+          done
+          [ "$(curl -fsS http://localhost:18080/dist/vendor.js | wc -c)" -gt 20000 ] || fail "the DMG's app served no Preact in /dist/vendor.js"
+          curl -fsS http://localhost:18080/ | grep -q 'bundle_viewer.js"' || fail "the DMG's public page does not name the viewer bundle"
+          curl -fsS http://localhost:18080/admin | grep -q 'bundle_operator.js"' || fail "the DMG's organiser page does not name the operator bundle"
+          echo "The DMG's app served its front end and Preact"
+
+      - name: Keep the DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg
+          path: ${{ env.OUT_DIR }}/*.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  # On a release only: both packages go to the release, with their SHA-256 in
+  # packages-checksums.txt. goreleaser's checksums.txt is written before these
+  # files exist, so it cannot list them. A dry run publishes nothing.
+  publish:
+    name: Upload the packages to the release
+    if: inputs.tag
+    needs: [windows-installer, macos-app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the installer
+        uses: actions/download-artifact@v8
+        with:
+          name: windows-installer
+          path: packages
+      - name: Fetch the DMG
+        uses: actions/download-artifact@v8
+        with:
+          name: macos-dmg
+          path: packages
+      - name: Write the checksums and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        working-directory: packages
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(*.exe *.dmg)
+          if [ ${#files[@]} -ne 2 ]; then
+            echo "::error::expected the installer and the DMG, found: ${files[*]}"
+            exit 1
+          fi
+          sha256sum "${files[@]}" > packages-checksums.txt
+          cat packages-checksums.txt
+          gh release upload "$TAG" "${files[@]}" packages-checksums.txt \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+  # On a stable release only: the Homebrew cask, which installs the DMG's app,
+  # filled from packaging/homebrew/bracket-creator.rb with the version and the
+  # SHA-256 of the DMG just uploaded, and written to Casks/bracket-creator.rb
+  # in gitrgoliveira/homebrew-tap. The formula (Formula/bracket-creator.rb) is
+  # the release workflow's homebrew job; this job never touches it.
+  homebrew-cask:
+    name: Bump Homebrew cask
+    if: inputs.tag
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Fetch the DMG
+        uses: actions/download-artifact@v8
+        with:
+          name: macos-dmg
+          path: dmg
+      - name: Push the cask to gitrgoliveira/homebrew-tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-*)
+              echo "Prerelease tag ${TAG}; skipping the Homebrew cask."
+              exit 0
+              ;;
+          esac
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or write Casks/bracket-creator.rb manually from packaging/homebrew/bracket-creator.rb (version + sha256)."
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag ${TAG} is not vMAJOR.MINOR.PATCH; the cask's url cannot be built from it. Write Casks/bracket-creator.rb manually."
+            exit 1
+          fi
+          dmg="dmg/bracket-creator_${TAG}_darwin_universal.dmg"
+          if [ ! -f "$dmg" ]; then
+            echo "::error::The macos-dmg artifact holds no ${dmg#dmg/}, the file the cask's url names: $(ls dmg)"
+            exit 1
+          fi
+          SHA="$(sha256sum "$dmg" | cut -d' ' -f1)"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
+          CASK=Casks/bracket-creator.rb
+          mkdir -p tap/Casks
+          # Fill both placeholders on their exact lines, then verify each
+          # landed and none is left, so a template drift aborts the job
+          # instead of shipping a half-filled cask.
+          sed -E \
+            -e "s|^  version \"@VERSION@\"$|  version \"${VERSION}\"|" \
+            -e "s|^  sha256 \"@SHA256@\"$|  sha256 \"${SHA}\"|" \
+            packaging/homebrew/bracket-creator.rb > "tap/$CASK"
+          if ! grep -Fxq "  version \"${VERSION}\"" "tap/$CASK" \
+            || ! grep -Fxq "  sha256 \"${SHA}\"" "tap/$CASK" \
+            || grep -Eq '^[^#]*@[A-Z0-9]+@' "tap/$CASK"; then
+            echo "::error::The cask template's version or sha256 line did not match the expected format; aborting. Write ${CASK} manually."
+            exit 1
+          fi
+          cd tap
+          git add "$CASK"
+          if git diff --cached --quiet; then
+            echo "Cask already at ${TAG}; nothing to do."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bump bracket-creator cask to ${TAG}"
+          # The formula bump pushes to the same branch at about the same time,
+          # so a refused push rebases onto it and tries again.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push refused (attempt ${attempt}); rebasing onto the tap's main."
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push ${CASK} to gitrgoliveira/homebrew-tap after 3 attempts."
+          exit 1

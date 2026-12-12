@@ -10,6 +10,16 @@ import { createOperatorSnapshot, memoryBackend } from '../../operator_snapshot.j
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
 import { setOutboxIdleProbe } from '../../app_version.jsx';
 
+// bc-dclk FR15: the organiser's sign-in is kept per tournament, and the page
+// learns which one is open before it reads it (app.jsx, from auth-config).
+// Every fresh copy of tournament_scope.jsx knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../../tournament_scope.jsx', async (importOriginal) => {
+  const scope = await importOriginal();
+  scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+  return scope;
+});
+
 const { fetchViewerWindow } = vi.hoisted(() => ({ fetchViewerWindow: vi.fn() }));
 vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -51,8 +61,8 @@ let unmount;
 
 beforeAll(async () => {
   window.localStorage.clear();
-  window.localStorage.setItem('bc_authed', 'true');
-  window.localStorage.setItem('bc_password', 'pw');
+  window.localStorage.setItem(`bc_authed:${TOURNAMENT_ID}`, 'true');
+  window.localStorage.setItem(`bc_password:${TOURNAMENT_ID}`, 'pw');
   window.history.replaceState(null, '', '/');
   currentBundle = 'viewer';
   ({ unmount } = await mountApp({ path: '/', globals: STUBBED_GLOBALS }));
@@ -220,10 +230,10 @@ describe('crossing between viewer and operator bundles in App', () => {
       expect(screen.getByText('Admin sign in')).toBeInTheDocument();
       expect(screen.queryByTestId('admin-app')).toBeNull();
       expect(window.API.parkQueueForReauth).toHaveBeenCalledTimes(1);
-      expect(removeItem).toHaveBeenCalledWith('bc_authed');
-      expect(removeItem).toHaveBeenCalledWith('bc_password');
-      expect(window.localStorage.getItem('bc_password') || '').toBe('');
-      expect(window.localStorage.getItem('bc_authed')).not.toBe('true');
+      expect(removeItem).toHaveBeenCalledWith(`bc_authed:${TOURNAMENT_ID}`);
+      expect(removeItem).toHaveBeenCalledWith(`bc_password:${TOURNAMENT_ID}`);
+      expect(window.localStorage.getItem(`bc_password:${TOURNAMENT_ID}`) || '').toBe('');
+      expect(window.localStorage.getItem(`bc_authed:${TOURNAMENT_ID}`)).not.toBe('true');
       // The organiser's stored copy goes with the refused password.
       expect(clearStoredCopy).toHaveBeenCalledTimes(1);
     } finally {

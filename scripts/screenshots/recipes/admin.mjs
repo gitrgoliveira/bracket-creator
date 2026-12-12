@@ -49,9 +49,11 @@ const ROSTER_JUNIORS = [
 ].map(([name, dojo]) => ({ name, dojo }));
 
 // A fixed stamp for the stand-in daily copy, so the copy list reads the same on
-// every run (the before-restore copy's stamp is the real clock, which no recipe
-// can pin).
+// every run (the before-restore copy's stamp is the real clock, which
+// backup-restore-done replaces on the page with SAFETY_COPY_STAMP).
 const DAILY_COPY_STAMP = '20260514T070000Z';
+// The moment shown in place of the real one for the safety copy taken by a restore.
+const SAFETY_COPY_STAMP = '20260514T090000Z';
 
 // Local helpers for driving the backup and restore interface.
 
@@ -387,9 +389,10 @@ export const recipes = [
     waitFor: '[data-testid="export-not-shuffled"]',
     // The viewer link carries the capture server's random port, which would
     // change the still on every run: show a fixed address instead. The tab
-    // re-renders when its address status answer lands (useAddressStatus), and
-    // a re-render puts the real link back, so the fixed one is set again until
-    // it has held for half a second.
+    // re-renders when it learns the tournament's id and when its address
+    // status answer lands (useAddressStatus), and a re-render puts the real
+    // link back, so the fixed one is set again until it has held for half a
+    // second.
     drive: async ({ page }) => {
       await page.waitForFunction(() => {
         const want = 'https://taikai.example.org/competition/export-setup';
@@ -571,6 +574,24 @@ export const recipes = [
       // the restore's broadcast starts after a random 0-2 s delay; the badges
       // above come from the page's own state and can land first.
       await page.getByText('Womens Individual (Copy)', { exact: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+
+      // The safety copy is named and listed by the moment the restore ran,
+      // which the app reads from the real clock and a capture cannot freeze.
+      // Put a fixed moment in its place in the three spots that show it, so
+      // the picture does not change on every run. The Daily row above is
+      // already a fixed stand-in (DAILY_COPY_STAMP).
+      await page.evaluate((stamp) => {
+        const [, y, mo, d, h, mi, sec] = stamp.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+        const shown = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec))
+          .toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+        const restamp = (el) => { el.textContent = el.textContent.replace(/^\d{8}T\d{6}Z/, stamp); };
+        document.querySelectorAll('.backup-detail strong').forEach(restamp);
+        for (const row of document.querySelectorAll('.backup-row')) {
+          if (!row.querySelector('.badge')?.textContent.includes('Before restore')) continue;
+          row.querySelector('.backup-row__name').textContent = shown;
+          restamp(row.querySelector('.backup-row__file'));
+        }
+      }, SAFETY_COPY_STAMP);
 
       await settle(page);
       await scrollToTop(page);

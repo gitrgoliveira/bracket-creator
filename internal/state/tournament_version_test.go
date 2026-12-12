@@ -269,6 +269,7 @@ func assertCovered(t *testing.T, what string, fields, hashed reflect.Type, exclu
 // overwrite each other's change with no tournament_changed.
 func TestTournamentVersionCoversEveryTournamentField(t *testing.T) {
 	assertCovered(t, "Tournament", reflect.TypeOf(Tournament{}), reflect.TypeOf(tournamentVersionPayload{}), map[string]string{
+		"ID":                 "no save changes it: the tournament PUT and POST copy the stored id over the body",
 		"Password":           "served on no public GET, so never in the version",
 		"Sponsors":           "changed by the sponsor routes; the PUT carries the stored list over",
 		"LunchBlockLegacy":   "legacy key, never on the wire",

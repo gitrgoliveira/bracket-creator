@@ -654,7 +654,7 @@ There may be nothing to size the template from: fewer than two places (no expect
 PDF exports (registration sheets, name sheets, competitor tags, pool and match sheets, and bracket trees) are available to admins only. To see what each one looks like before you print, open the [sample printouts](sample-printouts.md). Rendering requires LibreOffice:
 
 - Use the `ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf:latest` container image, which includes LibreOffice.
-- Or install LibreOffice on the host and ensure `soffice` is on the system path.
+- Or install LibreOffice on the host. On Windows and macOS the standard install is found by itself; on Linux, make sure `soffice` is on the system path.
 
 The lean container image omits LibreOffice and returns a clear message when a PDF is requested.
 

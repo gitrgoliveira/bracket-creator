@@ -35,7 +35,7 @@ func newAssetRouter(t *testing.T, files fstest.MapFS) http.Handler {
 	require.NoError(t, err)
 	hub := NewHub()
 	t.Cleanup(hub.Close)
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, files), nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, files), nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	return r
 }
@@ -249,7 +249,7 @@ func TestBuildScopedAssets_NilFrontEndRedirectsTheDefaultLogo(t *testing.T) {
 	require.NoError(t, err)
 	hub := NewHub()
 	t.Cleanup(hub.Close)
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, nil), nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), resources.NewResources(nil, nil), nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 
 	w := getPath(r, "/api/branding/logo")

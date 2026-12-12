@@ -2,9 +2,6 @@ package engine
 
 import (
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/pdf"
 )
@@ -48,69 +45,7 @@ type SkippedCompetition struct {
 // handlers_print.go and cmd/print.go both depend on it and neither can see
 // the other's assumption.
 func (e *Engine) ExportTournamentWorkbooks(tmpDir string, compIDs ...string) ([]pdf.SourceWorkbook, []SkippedCompetition, error) {
-	ids := compIDs
-	if len(ids) == 0 {
-		all, err := e.store.ListCompetitions()
-		if err != nil {
-			return nil, nil, fmt.Errorf("list competitions: %w", err)
-		}
-		ids = all
-	}
-	if len(ids) == 0 {
-		return nil, nil, fmt.Errorf("no competitions to export")
-	}
-
-	sources := make([]pdf.SourceWorkbook, 0, len(ids))
-	var skipped []SkippedCompetition
-	for _, id := range ids {
-		comp, err := e.store.LoadCompetition(id)
-		if err != nil {
-			return nil, nil, fmt.Errorf("load competition %s: %w", id, err)
-		}
-		if comp == nil {
-			return nil, nil, notFoundErrorf("competition %s not found", id)
-		}
-
-		title := comp.Name
-		if title == "" {
-			title = id
-		}
-
-		data, err := e.ExportCompetitionXlsx(id)
-		if err != nil {
-			// A competition this pipeline cannot render is SKIPPED, never
-			// fatal: one such competition must not make an otherwise
-			// printable tournament booklet unprintable. The skip is driven
-			// off the sentinel(s) rather than re-testing comp.Format or
-			// bracket state here, so ExportCompetitionXlsx stays the SINGLE
-			// owner of what is exportable -- a format gaining support
-			// (mp-4n9n) then changes one place, and cannot leave this loop
-			// silently skipping a competition the exporter has learned to
-			// render. Every skip is returned to the caller, which warns the
-			// operator.
-			if IsUnexportable(err) {
-				skipped = append(skipped, SkippedCompetition{
-					ID:     id,
-					Name:   title,
-					Reason: err.Error(),
-				})
-				continue
-			}
-			return nil, nil, fmt.Errorf("export competition %s: %w", id, err)
-		}
-
-		xlsxPath := filepath.Join(tmpDir, id+".xlsx")
-		if err := os.WriteFile(xlsxPath, data, 0o600); err != nil {
-			return nil, nil, fmt.Errorf("write workbook %s: %w", xlsxPath, err)
-		}
-
-		sources = append(sources, pdf.SourceWorkbook{
-			Path:   xlsxPath,
-			Title:  title,
-			IsTeam: comp.IsTeam(),
-		})
-	}
-	return sources, skipped, nil
+	return e.ExportTournamentWorkbooksWith(tmpDir, ExportOptions{}, compIDs...)
 }
 
 // IsUnexportable reports whether err is one of the sentinels

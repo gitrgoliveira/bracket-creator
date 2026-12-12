@@ -55,7 +55,7 @@ const AdminSettings = window.AdminSettings;
 const AdminBracket = window.AdminBracket;
 const AdminSwissRounds = window.AdminSwissRounds;
 
-function AdminCompetition({ tournament, competition, pools, poolMatches, standings, bracket, section, onSection, onBack, onOpenCompetition, onCreateCompetition, onUpdate, onRefreshCompetition, onMoveCourt, onEditScore, onLogout, onViewerMode, tweaks, password, showToast }) {
+function AdminCompetition({ tournament, competition, pools, poolMatches, standings, bracket, section, onSection, onBack, onOpenCompetition, onCreateCompetition, onEditTournament, onUpdate, onRefreshCompetition, onMoveCourt, onEditScore, onLogout, onViewerMode, tweaks, password, showToast }) {
   const c = competition;
   const t = tournament;
   const [starting, setStarting] = useState(false);
@@ -669,7 +669,7 @@ function AdminCompetition({ tournament, competition, pools, poolMatches, standin
             {section === "pools" && <AdminPools c={c} pools={pools} poolMatches={poolMatches} standings={standings} tweaks={tweaks} onEditScore={onEditScore} password={password} drawHidden={drawHidden} onRefreshCompetition={onRefreshCompetition} />}
             {section === "bracket" && <AdminBracket c={c} t={t} bracket={bracket} onMoveCourt={onMoveCourt} onEditScore={onEditScore} tweaks={tweaks} password={password} drawHidden={drawHidden} hostUnsavedRef={editorUnsavedRef} onRefreshCompetition={onRefreshCompetition} />}
             {section === "scores" && !isDrawReady && <AdminScoreEditor c={c} t={t} onEditScore={onEditScore} onMoveCourt={onMoveCourt} restrictToCompId={c.id} password={password} showToast={showToast} />}
-            {section === "export" && <AdminExport c={c} t={t} password={password} showToast={showToast} poolMatches={poolMatches} bracket={bracket} />}
+            {section === "export" && <AdminExport c={c} t={t} password={password} showToast={showToast} poolMatches={poolMatches} bracket={bracket} onEditTournament={onEditTournament} />}
           </div>
         </div>
       </div>

@@ -14,6 +14,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
 	"github.com/gitrgoliveira/bracket-creator/internal/pdf"
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
 // printTypeList is the human-readable list of valid: type values for the
@@ -40,7 +41,14 @@ var printTypeList = func() string {
 // one-at-a-time operation. Concurrency is bounded by the package-level
 // sofficeMu mutex in internal/pdf, which serialises every soffice invocation
 // (pdf.Converter.ConvertToPDF); no additional queue is needed here.
-func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
+//
+// `qr=off` prints the tags without QR codes, as the workbook export does
+// (exportQROption). When the Tags PDF was produced (type "tags" or "all"),
+// each non-team competition whose tags drew at least one code is recorded as
+// a `tags-pdf` printout with the Public URL its codes point at
+// (recordTagsPDFPrintouts); a record that cannot be written never fails the
+// print.
+func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.Engine, hub Broadcaster) {
 	r.POST("/print/:type", func(c *gin.Context) {
 		printType := c.Param("type")
 
@@ -58,6 +66,10 @@ func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
 				})
 				return
 			}
+		}
+		noQR, ok := exportQROption(c)
+		if !ok {
+			return
 		}
 
 		// Acquire the PDF generator, detecting LibreOffice availability.
@@ -94,7 +106,7 @@ func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
 		// whole booklet; skipped is reported to the operator below via both a
 		// response header and a text entry inside the ZIP, since a streamed
 		// application/zip response has no JSON body to carry a warning in.
-		sources, skipped, err := eng.ExportTournamentWorkbooks(workDir)
+		sources, skipped, err := eng.ExportTournamentWorkbooksWith(workDir, engine.ExportOptions{NoQR: noQR})
 		if err != nil {
 			internalError(c, err, "export workbooks")
 			return
@@ -133,6 +145,7 @@ func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
 			})
 			return
 		}
+		recordTagsPDFPrintouts(store, hub, sources, produced)
 
 		// Emit ZIP entries in a stable order (pdf.Groups order) so the archive
 		// is deterministic across runs; `produced` is a map and would otherwise
@@ -181,6 +194,22 @@ func RegisterPrintHandlers(r *gin.RouterGroup, eng *engine.Engine) {
 			return
 		}
 	})
+}
+
+// recordTagsPDFPrintouts records a `tags-pdf` printout for every competition
+// whose tags in the Tags PDF just produced carry QR codes, using the Public URL
+// its workbook's codes point at (src.TagAddress). Nothing is recorded unless the
+// Tags PDF is among the PDFs produced (a type other than "tags" or "all", or no
+// tags to print), and only the workbooks pdf.TagCodesPrinted names count: a team
+// workbook the PDF leaves out, or tags that drew no code, point at no address.
+// A record that cannot be written is logged and never fails the print.
+func recordTagsPDFPrintouts(store *state.Store, hub Broadcaster, sources []pdf.SourceWorkbook, produced map[string]string) {
+	if _, ok := produced["tags"]; !ok {
+		return
+	}
+	for _, src := range pdf.TagCodesPrinted(sources) {
+		recordTagsPrintout(store, hub, state.PrintKindTagsPDF, src.CompetitionID, src.TagAddress)
+	}
 }
 
 // streamPDFIntoZip adds one PDF the generator published in workDir to the ZIP,

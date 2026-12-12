@@ -1446,6 +1446,12 @@ a:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Cards that keep their own height: the Export page's QR group makes its card
+   tall, and the Public viewer link card beside it must not stretch to match. */
+.row--start {
+  align-items: start;
+}
+
 .row-3 {
   display: grid;
   /* minmax(0, ...) so a wide control (the day select, a time input) shrinks
@@ -13650,4 +13656,385 @@ button.bc-side.swap-pick.swap-pick--worse {
 }
 .swap-mode__key-line--quiet {
   color: var(--ink-3);
+}
+
+/* ==========================================================================
+   Printed QR address safety (qr_address.jsx): the moved-network banner, the
+   paper warning, the reprint list, the "QR codes on tags" group, the phone
+   test and its badge. Every value is an existing token; the parts compose
+   the existing .alert--warn, .btn, .checkbox, .field__hint and .badge.
+   ========================================================================== */
+
+/* The moved-network banner (FR5), the paper warning (FR1, FR2) and the
+   reprint list (FR8): one static amber banner shape with a leading icon,
+   the shape the court console's .shiaijo-nudge already uses. Amber, not red:
+   nothing stored is at risk, paper is, and the operator has a next step. */
+.qr-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 16px;
+  font-size: var(--fs-base);
+  line-height: 1.45;
+}
+.qr-banner__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 1lh;
+  color: var(--warn);
+}
+.qr-banner__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  container-type: inline-size;
+}
+.qr-banner__title {
+  margin: 0;
+  text-wrap: balance;
+  font-weight: 600;
+  color: var(--warn-ink);
+}
+.qr-banner__text {
+  margin: 0;
+  max-width: 70ch;
+  text-wrap: pretty;
+}
+/* What "This address is right" does, said under the three buttons. Its cap is
+   the paragraph's 70ch in pixels (16px over 13px), not in its own smaller font,
+   so the two share one measure. A dialog sets the paragraph at the aside's own
+   size, so there the plain 70ch is the same measure. */
+.qr-banner__aside {
+  margin: 0;
+  max-width: calc(70ch * 16 / 13);
+  font-size: var(--fs-sm);
+  color: var(--warn-ink);
+  text-wrap: pretty;
+}
+.modal .qr-banner__aside {
+  max-width: 70ch;
+}
+/* The reprint list's lines run the banner's full width, so its asides do too.
+   Where the paper warning stacks with the list (Edit details, a page banner
+   directly above it, and the Export PDFs dialog) its text runs full width as
+   well: a 70ch cap in the smaller font left the last words alone on a second
+   line, and two stacked banners with two line lengths read as unrelated. Alone on a page it keeps its 70ch measure. */
+.qr-banner--reprint .qr-banner__aside,
+.qr-field-notes .qr-banner--paper .qr-banner__text,
+.qr-page-banner.qr-banner--paper:has(+ .qr-banner--reprint) .qr-banner__text,
+.modal .qr-banner--paper .qr-banner__text {
+  max-width: none;
+}
+.qr-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+/* The plain button's hairline vanishes on the amber fill (1.2:1); the warning
+   ink gives each button an edge of 4.5:1 or more (WCAG 1.4.11 asks for 3:1). */
+.qr-banner__actions .btn,
+.qr-current-address .btn {
+  border-color: var(--warn);
+}
+.qr-banner__actions .btn:hover,
+.qr-current-address .btn:hover {
+  border-color: var(--warn-ink);
+}
+.qr-banner code,
+.qr-address code,
+.qr-current-address code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+/* The paper warning, the reprint list and the Reveal link note use the quieter field-note size and padding. */
+.qr-banner--paper,
+.qr-banner--reprint,
+.qr-current-address,
+.qr-reveal-note {
+  font-size: var(--fs-sm);
+  padding: 8px 12px;
+}
+/* Inside a modal, banners use the field-note size so they stay compact. */
+.modal .qr-banner {
+  font-size: var(--fs-sm);
+}
+/* The paper warning sits under a field with a small top gap. */
+.qr-banner--paper {
+  margin-top: 8px;
+}
+.qr-reprint__list {
+  margin: 0;
+  padding-inline-start: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Page-level placement: the banner sits under the page head, full width. */
+.qr-page-banner {
+  margin-bottom: 16px;
+}
+
+/* "QR codes on tags": the address the printout will carry, the phone test
+   and the no-QR switch, one group wherever tags are printed. It sits flat
+   inside its card or dialog (no card in a card): a divider above, no frame. */
+.qr-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.qr-tags-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.qr-group__title {
+  margin: 0;
+  /* Never above the title of the card that holds the group. */
+  font-size: var(--fs-title-card);
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The tick box is a tap target on a tablet: the whole row is 44px tall,
+   not the 22px of a one-line label (DESIGN.md Principle 4). */
+.qr-group .checkbox {
+  min-height: 44px;
+}
+/* In a dialog the group follows download rows titled at the base size, so its
+   heading takes that size; the export page keeps the cap above. */
+.modal .qr-group__title {
+  font-size: var(--fs-base);
+}
+.qr-address {
+  margin: 0;
+  text-wrap: pretty;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+.qr-switch-note {
+  margin: -4px 0 0 24px;
+}
+/* The Reveal link warning sits flush under the "without QR codes" line, in the group's text column. */
+.qr-reveal-note {
+  margin: 0;
+}
+
+/* The phone test (FR14): a scannable code, what to do, and the badge. */
+.qr-phone-test {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+/* Draw the focus frame only when the banner's "Test with your phone" button
+   jumps focus here (scrollToPhoneTest adds qr-phone-test--jumped until blur),
+   so a plain tap inside the group shows no frame. */
+.qr-phone-test:focus {
+  outline: none;
+}
+.qr-phone-test.qr-phone-test--jumped {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+}
+.qr-phone-test__code {
+  width: 112px;
+  height: 112px;
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+.qr-phone-test__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qr-phone-test__status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.qr-phone-test__title {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+/* Under a group's own title (the Tags group) the heading steps back. */
+.qr-phone-test__title--nested {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.qr-phone-test__hint {
+  margin: 0;
+  text-wrap: pretty;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--ink-3);
+}
+
+/* Tested / Not tested: a status, so a .badge. Success tokens for a pass,
+   neutral for not tested (not amber: not testing is no fault). */
+.badge--tested,
+.badge--untested {
+  /* The one sign that the printed codes were proven, read across a bright
+     hall: 13px, not the shared badge's 11px. */
+  font-size: var(--fs-sm);
+}
+.badge--tested {
+  background: var(--ok-soft);
+  color: var(--ok-ink);
+  border-color: var(--ok-border);
+}
+.badge--untested {
+  background: var(--surface);
+  color: var(--ink-2);
+  border-color: var(--line-strong);
+}
+.badge--tested svg,
+.badge--untested svg {
+  flex-shrink: 0;
+}
+
+/* Posters: the group sits under the print row, closed by a second divider
+   before the poster's own fields. */
+.posters-qr {
+  /* The save row above already leaves 12px under its reserved sentence line;
+     the rule takes that space instead of adding to it. */
+  margin: -8px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* The export page: the group under the workbook download. */
+.export-qr {
+  margin-top: 16px;
+}
+
+/* Stack banner buttons full width whenever the banner body is narrow (a phone
+   or a dialog) and the row holds two or more buttons, while a lone button stays
+   its own width. */
+@container (max-width: 560px) {
+  .qr-banner__actions:has(> .btn + .btn) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* A dialog is at most 460px wide, so the moved banner's body there is always
+   narrow enough for the container query above to stack its three buttons one
+   per line, full width. Each is a 44px-tall target. */
+.modal .qr-banner__actions--moved .btn {
+  min-height: 44px;
+  padding-inline: 8px;
+  white-space: normal;
+  line-height: 1.2;
+}
+
+@media (max-width: 520px) {
+  .qr-phone-test {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A button inside these groups keeps its label on one line. The moved banner's
+   buttons in a dialog (above) are the one exception: stacked full width, a
+   label too long for the dialog breaks between words. */
+.qr-banner__actions .btn,
+.qr-phone-test__body .btn {
+  white-space: nowrap;
+}
+
+/* The Tags and All rows of Export PDFs name the address under their hint. */
+.qr-row-address {
+  font-size: 12px;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+.qr-row-address code {
+  font-family: var(--font-mono);
+}
+
+/* What a banner's own request said when it was not saved. */
+.qr-banner__error {
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--danger-ink);
+  text-wrap: pretty;
+}
+/* The phone test's square while the code is made, or when none could be. */
+.qr-phone-test__code--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qr-phone-test__code--empty .loading-page {
+  min-height: 0;
+  padding: 0;
+}
+.qr-phone-test__code--empty .loading-spinner {
+  margin-bottom: 0;
+}
+.qr-phone-test__code--empty .loading-text:empty {
+  display: none;
+}
+/* An expired code is dimmed: New code is the way on. */
+.qr-phone-test__code--expired {
+  opacity: 0.35;
+}
+.qr-phone-test__hint--error {
+  color: var(--danger-ink);
+}
+/* The dashboard's phone-test dialog holds the test alone: no divider. */
+.qr-group--dialog {
+  padding-top: 0;
+  border-top: 0;
+}
+/* Export PDFs: the download rows above already end in a rule, so drop the
+   group's own top rule while keeping a small gap below the last row. */
+.qr-group--after-rows {
+  padding-top: 12px;
+  border-top: 0;
+}
+/* Edit details: current address(es) shown under the Public URL hint when
+   the computer has moved, with a quick button to fill the field. An amber
+   .alert--warn .qr-banner like the paper warning; its lines stack in the
+   banner body. */
+.qr-current-address {
+  margin-top: 8px;
+}
+.qr-current-address .field__hint {
+  color: var(--warn-ink);
+}
+.qr-current-address__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.qr-current-address code {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+/* Edit details: stacks the paper warning and reprint list under Public URL.
+   PaperWarning carries its own 8px top margin (.qr-banner--paper), so the
+   wrapper only adds top spacing when the reprint list appears alone. */
+.qr-field-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-field-notes--spaced {
+  margin-top: 8px;
 }

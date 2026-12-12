@@ -386,11 +386,22 @@ export const recipes = [
     auth: 'admin',
     waitFor: '[data-testid="export-not-shuffled"]',
     // The viewer link carries the capture server's random port, which would
-    // change the still on every run: show a fixed address instead.
+    // change the still on every run: show a fixed address instead. The tab
+    // re-renders when its address status answer lands (useAddressStatus), and
+    // a re-render puts the real link back, so the fixed one is set again until
+    // it has held for half a second.
     drive: async ({ page }) => {
-      await page.evaluate(() => {
-        document.querySelector('input.input[readonly]').value = 'https://taikai.example.org/competition/export-setup';
-      });
+      await page.waitForFunction(() => {
+        const want = 'https://taikai.example.org/competition/export-setup';
+        const el = document.querySelector('input.input[readonly]');
+        if (el.value !== want) {
+          el.value = want;
+          window.__exportLinkHeld = 0;
+          return false;
+        }
+        window.__exportLinkHeld = (window.__exportLinkHeld || 0) + 1;
+        return window.__exportLinkHeld >= 5;
+      }, null, { polling: 100, timeout: 10000 });
     },
   },
 

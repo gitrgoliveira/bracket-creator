@@ -10,6 +10,17 @@ import { AdminPostersPage, LEAVE_POSTERS_ANYWAY, POSTERS_CHANGED_ELSEWHERE, PRIN
 import { POSTER_RULES } from '../../posters_model.jsx';
 import { UNSAVED_ENTRIES_DISCARDED } from '../../unsaved_entries.jsx';
 
+// The page reads the printed-address status, makes a phone-test code and
+// records each print (qr_address.jsx); those are checked in
+// admin_posters_qr_address.render.test.jsx. Here they never answer, so no
+// state is set outside act().
+vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchAddressStatus: vi.fn(() => new Promise(() => {})),
+  makeCheckCode: vi.fn(() => new Promise(() => {})),
+  recordPostersPrint: vi.fn(() => new Promise(() => {})),
+}));
+
 const base = (extra) => ({
   name: 'Spring Open',
   publicURL: 'https://kendo.example.org',
@@ -39,10 +50,12 @@ beforeEach(() => {
   onEditTournament = vi.fn();
   window.confirmDialog = vi.fn(async () => true);
   window.print = vi.fn();
+  window.API = { subscribeToEvents: () => () => {} };
 });
 afterEach(() => {
   cleanup();
   delete window.confirmDialog;
+  delete window.API;
   document.body.classList.remove(PRINTING_CLASS);
 });
 

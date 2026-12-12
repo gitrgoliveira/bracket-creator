@@ -12,7 +12,7 @@ import { normalizeCompetitionDetail, normalizePlayer } from './api_serializers.j
 import {
     writeWasSuperseded, downstreamKnockoutPlayedQueueDrop, downstreamKnockoutRunningMessage,
     downstreamKnockoutRunningReopenMessage, downstreamKnockoutRunningQueueDrop, courtBusyMessage,
-    WRITE_NOT_CONFIRMED, noConnectionError,
+    WRITE_NOT_CONFIRMED, NOT_SENT_NO_CONNECTION, noConnectionError,
 } from './write_result.jsx';
 // bc-slwl: the one owner of how long a request is waited on.
 import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut } from './request_deadline.jsx';
@@ -802,4 +802,71 @@ export function _restoreForm({ file, from, only, undo, decisions }) {
     if (undo === true) fd.append('undo', 'true');
     if (decisions) fd.append('decisions', typeof decisions === 'string' ? decisions : JSON.stringify(decisions));
     return fd;
+}
+
+// ---------------------------------------------------------------------------
+// Printed QR address safety (bc-qrmv, bc-qrpr, bc-qrpt)
+// ---------------------------------------------------------------------------
+// The organiser's requests behind qr_address.jsx, the one module that uses
+// them: the address status (GET /api/tournament/address-status), "This
+// address is right", a posters print recorded, "I have reprinted them" and a
+// phone-test code. Every route is organiser-only, self-run included, so each
+// sends the password the page signed in with. The writes are direct (none is
+// an outbox door: each answers the status or the records as stored, and a
+// lost answer is repaired by the next status read). A refusal is thrown in the
+// server's words with its `code` ({code, error}, handlers_address_status.go).
+function _addressRefusal(body, e) {
+    if (body && body.code && !e.code) e.code = body.code;
+    return e;
+}
+
+async function _addressWrite(url, method, password, payload, fallback, sentence) {
+    const res = await _directFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password || '' },
+        body: JSON.stringify(payload),
+    }, sentence);
+    const body = (await res.json().catch(() => null)) || {};
+    if (!res.ok) throw _addressRefusal(body, new Error(body.error || fallback));
+    return body;
+}
+
+// fetchAddressStatus: the facts the pages judge a printed QR code's address
+// by (the AddressStatus answer). Bounded like every read (_fetchJson).
+export async function fetchAddressStatus(password) {
+    const { res, body } = await _fetchJson('/api/tournament/address-status', {
+        headers: { 'X-Tournament-Password': password || '' },
+        cache: 'no-store',
+    });
+    if (!res.ok) throw _addressRefusal(body, readFailure(res.status, body.error, 'the address status'));
+    return body;
+}
+
+// confirmAddress: "This address is right" for the Public URL the page showed.
+// Resolves the address status with the confirmation.
+export function confirmAddress(password, publicURL) {
+    return _addressWrite('/api/tournament/address-confirm', 'POST', password, { publicURL },
+        'The confirmation was not saved');
+}
+
+// recordPostersPrint: the Posters page's print, recorded before the print
+// dialog opens. Resolves {records}.
+export function recordPostersPrint(password, address) {
+    return _addressWrite('/api/tournament/print-records', 'POST', password, { kind: 'posters', address },
+        'The posters print was not recorded');
+}
+
+// clearPrintRecords: "I have reprinted them", naming exactly the records the
+// page listed (each with its stored `at`). Resolves {records} still stored.
+export function clearPrintRecords(password, records) {
+    return _addressWrite('/api/tournament/print-records', 'DELETE', password, { records },
+        'The printouts were not marked reprinted');
+}
+
+// makeCheckCode: a phone-test code for the base address the test QR carries.
+// Writes nothing to disk, so a request that never left says the "not sent"
+// sentence. Resolves {code, expiresAt, expiresInMs}.
+export function makeCheckCode(password, address) {
+    return _addressWrite('/api/tournament/check-codes', 'POST', password, { address },
+        'No test code was made', NOT_SENT_NO_CONNECTION);
 }

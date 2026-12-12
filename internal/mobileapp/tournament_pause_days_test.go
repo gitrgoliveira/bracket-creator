@@ -24,7 +24,7 @@ func pauseTestRouter(t *testing.T, dir string) *gin.Engine {
 	r := gin.New()
 	hub := NewHub()
 	t.Cleanup(hub.Close)
-	RegisterTournamentHandlers(r.Group("/api"), store, hub, NewFileVerifier(store))
+	RegisterTournamentHandlers(r.Group("/api"), store, hub, NewFileVerifier(store), store)
 	return r
 }
 

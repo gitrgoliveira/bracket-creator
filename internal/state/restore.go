@@ -371,6 +371,10 @@ func parseRestoreArchive(a *backup.Archive, only string) (*restoreArchiveInfo, e
 				return nil, unreadable(p, "", err)
 			}
 			ai.tourn = &t
+		case p == QRAddressFilename:
+			// Parsed tolerantly when merged with the live records under the
+			// restore's locks: an unparseable file reads as holding no
+			// records and never refuses a restore.
 		case strings.HasPrefix(p, BrandingDirName+"/"):
 			ai.hasBranding = true
 		case strings.HasPrefix(p, SponsorsDirName+"/"):
@@ -432,6 +436,7 @@ type restoreLiveState struct {
 	hasTournament bool
 	hasBranding   bool
 	hasSponsors   bool
+	hasQR         bool // the folder holds qr-address.json
 }
 
 // readRestoreLiveStateLocked reads the folder through s.root only, taking no
@@ -490,6 +495,9 @@ func (s *Store) readRestoreLiveStateLocked() (*restoreLiveState, error) {
 	if live.hasSponsors, err = s.root.exists(filepath.Join(s.folder, SponsorsDirName)); err != nil {
 		return nil, err
 	}
+	if live.hasQR, err = s.root.exists(s.qrAddressPath()); err != nil {
+		return nil, err
+	}
 	return live, nil
 }
 
@@ -514,6 +522,7 @@ type restoreTarget struct {
 type restoreWork struct {
 	plan        RestorePlan
 	tournament  bool
+	qrIn        bool // a merged qr-address.json was staged under tokenDir/new/
 	targets     []restoreTarget
 	replaced    []string
 	removed     []string
@@ -584,6 +593,16 @@ func (s *Store) PlanRestore(req RestoreRequest) (RestorePlan, error) {
 	if err != nil {
 		return RestorePlan{}, err
 	}
+	if w.tournament {
+		// The restore reads the live print records and refuses a file it
+		// cannot read; the dry run says so too.
+		s.mu.RLock()
+		_, err = s.readLivePrintRecordsFile()
+		s.mu.RUnlock()
+		if err != nil {
+			return RestorePlan{}, err
+		}
+	}
 	return w.plan, nil
 }
 
@@ -596,9 +615,10 @@ func (s *Store) PlanRestore(req RestoreRequest) (RestorePlan, error) {
 //     failure from here to the journal removes the staging folder.
 //  3. Lock, in the one order every arm takes: compRenameMu, courtCheckMu, the
 //     affected competitions' write locks in sorted id order, s.mu, then
-//     tournamentMu for a tournament restore. Then judge the plan again under
-//     the locks (plan_changed, copy_name_taken, matches_running), and stage
-//     tournament.md again when its password changed meanwhile.
+//     tournamentMu for a tournament restore or one that removes a competition.
+//     Then judge the plan again under the locks (plan_changed,
+//     copy_name_taken, matches_running), and stage tournament.md again when
+//     its password changed meanwhile.
 //  4. Settle every affected competition's pending WAL, so a restart cannot
 //     replay old intents over the restored files.
 //  5. BeforeSwap, fed by snapshotLocked under the locks already held.
@@ -711,7 +731,8 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if w.tournament {
+	tournamentLocked := w.tournament || len(w.removed) > 0
+	if tournamentLocked {
 		s.tournamentMu.Lock()
 		defer s.tournamentMu.Unlock()
 	}
@@ -730,12 +751,19 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	if err := w2.refusal(req); err != nil {
 		return w2.plan, err
 	}
+	if !tournamentLocked && (w2.tournament || len(w2.removed) > 0) {
+		s.tournamentMu.Lock()
+		defer s.tournamentMu.Unlock()
+	}
 	if w2.tournament {
 		if p2 := mergedPassword(req, live2); p2 != password {
 			// A PUT /api/tournament landed between staging and the lock.
 			if err := s.stageTournamentMD(tokenDir, ai, p2); err != nil {
 				return w2.plan, err
 			}
+		}
+		if err := s.stageMergedPrintRecordsLocked(tokenDir, req.Archive, w2); err != nil {
+			return w2.plan, err
 		}
 	}
 
@@ -809,6 +837,13 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 	if runErr != nil {
 		return w2.plan, fmt.Errorf("restore stopped part way; it completes when the server next starts: %w", runErr)
 	}
+	// A tournament restore already merged qr-address.json without removed
+	// competitions; a competition-scope undo drops removed ids here.
+	if !w2.tournament && len(w2.removed) > 0 {
+		if derr := s.dropPrintRecordsOfLocked(w2.removed...); derr != nil {
+			slog.Warn("state: the print records of removed competitions were not dropped", "ids", w2.removed, "error", derr)
+		}
+	}
 	if ferr := s.finishRestoreToken(tokenDir); ferr != nil {
 		// The swap is complete; the next start removes what is left.
 		slog.Warn("state: restore done, but its staging folder was not removed", "dir", tokenDir, "err", ferr)
@@ -849,8 +884,11 @@ func symmetricDifference(a, b []string) []string {
 // restoreJournalFor lists the swap: every move out first (a replaced or a
 // removed competition, and for a tournament restore each tournament path the
 // folder holds), then every move in (each restored competition, and for a
-// tournament restore tournament.md and each of branding/ and sponsors/ the
-// archive holds).
+// tournament restore tournament.md, a staged merged qr-address.json when
+// w.qrIn is set, and each of branding/ and sponsors/ the archive holds). A
+// qr-address.json the folder holds moves out when live.hasQR is set and goes
+// with the token folder when the merged list is empty. address-check.json is
+// never a step: it is this computer's.
 func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiveInfo) restoreJournal {
 	j := restoreJournal{Format: restoreJournalV1}
 	outs := slices.Concat(w.replaced, w.removed)
@@ -861,6 +899,9 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 	if w.tournament {
 		if live.hasTournament {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: "tournament.md"})
+		}
+		if live.hasQR {
+			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: QRAddressFilename})
 		}
 		if live.hasBranding {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveOut, Path: BrandingDirName})
@@ -879,6 +920,9 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 	}
 	if w.tournament {
 		j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: "tournament.md"})
+		if w.qrIn {
+			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: QRAddressFilename})
+		}
 		if ai.hasBranding {
 			j.Steps = append(j.Steps, restoreStep{Kind: restoreMoveIn, Path: BrandingDirName})
 		}
@@ -1003,6 +1047,91 @@ func (s *Store) stageTournamentMD(tokenDir string, ai *restoreArchiveInfo, passw
 		return err
 	}
 	return syncDir(s.root, newRoot)
+}
+
+func archivePrintRecords(a *backup.Archive) []PrintRecord {
+	raw, ok := a.Files[QRAddressFilename]
+	if !ok {
+		return nil
+	}
+	return parsePrintRecordsTolerant(raw, QRAddressFilename)
+}
+
+// mergeRestorePrintRecords combines every live record except those of a
+// competition the restore removes (a restore does not unprint paper, so the
+// posters records and the tags of a replaced competition stay) with the
+// archive's posters records and its tags records for competitions created or
+// replaced under their own id. A record both lists hold keeps the later time.
+func mergeRestorePrintRecords(liveRecords, archiveRecords []PrintRecord, w *restoreWork) []PrintRecord {
+	removed := map[string]bool{}
+	for _, id := range w.removed {
+		removed[id] = true
+	}
+	broughtIn := map[string]bool{}
+	for _, t := range w.targets {
+		if (t.action == RestoreCreate || t.action == RestoreReplace) && t.srcID == t.dstID {
+			broughtIn[t.dstID] = true
+		}
+	}
+	var merged []PrintRecord
+	for _, r := range liveRecords {
+		if !removed[r.CompetitionID] {
+			merged = upsertPrintRecord(merged, r)
+		}
+	}
+	for _, r := range archiveRecords {
+		if r.CompetitionID == "" || broughtIn[r.CompetitionID] {
+			merged = upsertPrintRecord(merged, r)
+		}
+	}
+	sortPrintRecords(merged)
+	return merged
+}
+
+// readLivePrintRecordsFile reads the live qr-address.json for a whole-tournament
+// restore, answering nil for a file that is not there. A file that cannot be
+// read refuses the restore, in its dry run too, before anything moves.
+func (s *Store) readLivePrintRecordsFile() ([]byte, error) {
+	raw, err := s.readOptional(s.qrAddressPath())
+	if err != nil {
+		return nil, &RestoreError{Code: RestoreCodeFileUnreadable, Path: QRAddressFilename, Err: err}
+	}
+	return raw, nil
+}
+
+// stageMergedPrintRecordsLocked merges the live and archive print records under
+// the restore's locks and stages qr-address.json when the merge is non-empty.
+// The live file moves out to old/, which the restore deletes, and the safety
+// copy carries it only when it can be read: a file that does not parse is read
+// as holding no records (the safety copy has its bytes), one that cannot be
+// read refuses the restore before anything moves.
+func (s *Store) stageMergedPrintRecordsLocked(tokenDir string, a *backup.Archive, w *restoreWork) error {
+	raw, err := s.readLivePrintRecordsFile()
+	if err != nil {
+		return err
+	}
+	var live []PrintRecord
+	if raw != nil {
+		live = parsePrintRecordsTolerant(raw, s.qrAddressPath())
+	}
+	merged := mergeRestorePrintRecords(live, archivePrintRecords(a), w)
+	if len(merged) == 0 {
+		w.qrIn = false
+		return nil
+	}
+	data, err := encodePrintRecords(merged)
+	if err != nil {
+		return err
+	}
+	newRoot := filepath.Join(tokenDir, restoreNewDir)
+	if err := s.root.writeSynced(filepath.Join(newRoot, QRAddressFilename), data, 0o600); err != nil {
+		return err
+	}
+	if err := syncDir(s.root, newRoot); err != nil {
+		return err
+	}
+	w.qrIn = true
+	return nil
 }
 
 // rewriteCopyConfig gives a copy's config.md its new id and name, and a new

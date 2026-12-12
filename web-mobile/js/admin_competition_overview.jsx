@@ -16,6 +16,7 @@ import { checkInApplies } from './competition_shape.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { isOffline, savedOfflineSentence } from './write_result.jsx';
+import { prefersReducedMotion } from './ui.jsx';
 import { onDocumentSettled } from './document_versions.jsx';
 import { dismissToastById } from './toast_queue.jsx';
 import { Icon } from './icon.jsx';
@@ -482,9 +483,7 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
   const effectiveBracket = bracket ?? c.bracket;
 
   // Honour the OS reduced-motion preference for the progress-bar animation.
-  const prefersReducedMotion = typeof window !== "undefined" && window.matchMedia
-    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    : false;
+  const reduceMotion = prefersReducedMotion();
 
   // ---------------------------------------------------------------------------
   // Status derivation (single source of truth, derived once)
@@ -870,7 +869,7 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
                 background: "var(--accent)",
                 transformOrigin: "left center",
                 transform: `scaleX(${pct / 100})`,
-                transition: prefersReducedMotion ? "none" : "transform 300ms",
+                transition: reduceMotion ? "none" : "transform 300ms",
               }}></div>
             </div>
           </div>

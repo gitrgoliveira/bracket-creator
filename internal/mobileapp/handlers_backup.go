@@ -101,7 +101,7 @@ var restoreRefusalSentence = map[string]string{
 	state.RestoreCodeNothingToRestore:      "This copy holds nothing to restore.",
 	state.RestoreCodeNotASafetyCopy:        "Only a copy taken before a restore can undo it. Restore this file without Undo.",
 	state.RestoreCodeBadDecision:           "One of the choices is not allowed for that competition. Check the choices again.",
-	state.RestoreCodeFileUnreadable:        "A file in the backup cannot be read, so nothing was restored.",
+	state.RestoreCodeFileUnreadable:        "A file cannot be read, so nothing was restored. The backup may be damaged, or the app's own list of printed QR codes cannot be read. Try another copy first; if every copy is refused, fix the permissions of qr-address.json in the data folder, or move it out, and restore again.",
 	state.RestoreCodeFolderIncomplete:      "A competition folder in the app has no settings file, so it cannot be copied before the restore replaces or removes it. Keep it, or restore it as a copy.",
 	state.RestoreCodeNotInArchive:          "That competition is not in this backup.",
 }
@@ -346,8 +346,11 @@ func respondBackupFileError(c *gin.Context, err error) {
 //
 // A full restore (one that replaces the tournament) also frees every
 // shiaijo through courts (bc-sseq FR9); a restore of one competition leaves
-// who runs each shiaijo alone.
-func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreEngine, hub Broadcaster, verifier PasswordVerifier, courts CourtControls) {
+// who runs each shiaijo alone. It also forgets this computer's address
+// checks through addressChecks (the live phone-test codes, the pass and the
+// "This address is right" confirmation, in no backup), which a competition
+// restore keeps.
+func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreEngine, hub Broadcaster, verifier PasswordVerifier, courts CourtControls, addressChecks addressCheckClearer) {
 	r.POST("/tournament/restore/plan", func(c *gin.Context) {
 		req, ok := readRestoreRequest(c, store, verifier)
 		if !ok {
@@ -403,6 +406,7 @@ func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreE
 
 		if plan.TournamentReplaced {
 			clearCourtControlAfterReplace(courts, "restore")
+			clearAddressCheckAfterReplace(addressChecks, "restore")
 		}
 		hub.Broadcast(EventTournamentUpdated, nil)
 		// A whole-tournament restore takes the archive's tournament id: the

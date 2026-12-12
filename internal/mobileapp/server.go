@@ -173,10 +173,12 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	//   1. Per-IP: prevents a single client from starving others (100 req/s default)
 	//   2. Global: circuit breaker for total server capacity (5000 req/s default)
 	// Both layers are zero-config with automatic cleanup of idle IP entries.
+	// The phone test's public link (/check/:code) is limited the same way,
+	// so its codes cannot be guessed at speed.
 	apiLimiter := NewAPIRateLimiter(rateLimitVal, burstVal)
 	apiRateLimiter := apiLimiter.Middleware()
 	r.Use(func(c *gin.Context) {
-		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
+		if p := c.Request.URL.Path; strings.HasPrefix(p, "/api/") || strings.HasPrefix(p, "/check/") {
 			apiRateLimiter(c)
 		} else {
 			c.Next()
@@ -295,9 +297,20 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	adminTinyBody := adminGroup(r, AnnouncementMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterAnnouncementHandlers(adminTinyBody, store, hub)
 
+	// The address status: whether the printed QR codes still reach this
+	// server (bc-qrmv, bc-qrpr), and the phone test's live codes (bc-qrpt).
+	// Both are held here so a whole-tournament replacement (a new tournament,
+	// a restore) forgets this computer's address checks, codes included.
+	addresses := newAddressStatus(store, listInterfaceAddresses, hub)
+	checkCodes := newCheckCodeRegistry()
+	addressChecks := addressChecksReset{codes: checkCodes, checks: addresses}
+	registerCheckRoute(r, checkCodes, store, hub)
+
 	adminSmallBody := adminGroup(r, DefaultMaxBodyBytes, verifier, store, opts.Launch)
-	RegisterTournamentHandlers(adminSmallBody, store, hub, verifier)
+	RegisterTournamentHandlers(adminSmallBody, store, hub, verifier, addressChecks)
 	RegisterCourtControlHandlers(adminSmallBody, courts)
+	RegisterAddressStatusHandlers(adminSmallBody, addresses)
+	RegisterCheckCodeHandlers(adminSmallBody, addresses, checkCodes)
 	// The addresses other devices in the hall open (the court address
 	// dialog); organiser only, and on the self-run gated list.
 	RegisterNetworkHandlers(adminSmallBody, opts)
@@ -334,7 +347,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 
 	// PDF export, POST body is effectively empty (type in URL param only);
 	// uses DefaultMaxBodyBytes for consistency with the other admin JSON tier.
-	RegisterPrintHandlers(adminSmallBody, eng)
+	RegisterPrintHandlers(adminSmallBody, store, eng, hub)
 	RegisterExportResultsHandlers(adminSmallBody, store, eng)
 	// Backups (bc-bkrs): after the confirm middleware above, so the delete is judged.
 	RegisterBackupHandlers(adminSmallBody, store)
@@ -344,7 +357,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// The restore asks for the password again; Use covers only the routes
 	// registered after it, so the import above is not judged.
 	adminLargeBody.Use(RequireConfirmPassword(verifier))
-	RegisterRestoreHandlers(adminLargeBody, store, eng, hub, verifier, courts)
+	RegisterRestoreHandlers(adminLargeBody, store, eng, hub, verifier, courts, addressChecks)
 
 	// Sponsor uploads (mp-c38), multipart logo upload needs envelope
 	// headroom for the file plus boundary/form-field overhead; so it gets

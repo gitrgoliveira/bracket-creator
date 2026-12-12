@@ -100,6 +100,9 @@ var leakRoutes = map[string]leakRouteClass{
 	"POST /api/tournament/reset":        leakPublicFixed,
 	"GET /api/tournament/announcement":  leakPublicFixed,
 	"GET /api/tournament/announcements": leakPublicFixed,
+	// The phone test's link: a 303 to the viewer page with no body, for
+	// every code, live or not (bc-qrpt).
+	"GET /check/:code": leakPublicFixed,
 	// Sign-up is self-run only (E5) and refused in an officiated tournament.
 	"GET /api/register/competitions/:id":  leakPublicFixed,
 	"POST /api/register/competitions/:id": leakPublicFixed,
@@ -138,6 +141,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"DELETE /api/competitions/:id/teams/:tid/members/:memberId":          leakOrganiser,
 	"DELETE /api/sponsors/:index":                                        leakOrganiser,
 	"DELETE /api/tournament/backups/:name":                               leakOrganiser,
+	"DELETE /api/tournament/print-records":                               leakOrganiser,
 	"GET /api/competitions":                                              leakOrganiser,
 	"GET /api/competitions/:id":                                          leakOrganiser,
 	"GET /api/competitions/:id/backup":                                   leakOrganiser,
@@ -164,6 +168,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"GET /api/schedule/calendar/preview":                                 leakOrganiser,
 	"GET /api/schedule/draft-estimate":                                   leakOrganiser,
 	"GET /api/tournament":                                                leakOrganiser,
+	"GET /api/tournament/address-status":                                 leakOrganiser,
 	"GET /api/tournament/backup":                                         leakOrganiser,
 	"GET /api/tournament/backups":                                        leakOrganiser,
 	"GET /api/tournament/backups/:name":                                  leakOrganiser,
@@ -196,8 +201,11 @@ var leakRoutes = map[string]leakRouteClass{
 	"POST /api/print/:type":                                              leakOrganiser,
 	"POST /api/sponsors":                                                 leakOrganiser,
 	"POST /api/tournament":                                               leakOrganiser,
+	"POST /api/tournament/address-confirm":                               leakOrganiser,
 	"POST /api/tournament/announce":                                      leakOrganiser,
+	"POST /api/tournament/check-codes":                                   leakOrganiser,
 	"POST /api/tournament/import":                                        leakOrganiser,
+	"POST /api/tournament/print-records":                                 leakOrganiser,
 	"POST /api/tournament/restore":                                       leakOrganiser,
 	"POST /api/tournament/restore/plan":                                  leakOrganiser,
 	"PUT /api/competitions/:id":                                          leakOrganiser,
@@ -681,6 +689,7 @@ func (c *leakComp) leakParams() map[string]string {
 		"id": c.id, "mid": match, "matchId": match, "tid": team, "pid": team, "participantId": team,
 		"memberId": member, "round": "0", "poolId": url.PathEscape(c.poolName), "court": c.court,
 		"name": "none.zip", "index": "0", "file": "none.png", "type": "pools",
+		"code": "none",
 	}
 }
 
@@ -1066,6 +1075,31 @@ func TestPublicNamesLeak(t *testing.T) {
 		assert.NotContains(t, publicBody, holder, "but not who holds the shiaijo")
 		assert.NotContains(t, publicBody, `"ipad"`)
 		assert.Contains(t, organiserBody, holder)
+	})
+
+	t.Run("a passed phone test reaches the organiser's stream only", func(t *testing.T) {
+		public := w.openStream(t, "")
+		organiser := w.openStream(t, "?ticket="+url.QueryEscape(w.ticket(t, map[string]string{"X-Tournament-Password": leakPassword})))
+		w.hub.Broadcast(EventAddressChecked, gin.H{"tested": true})
+		w.settle(t, public, organiser)
+		_, publicBody := public.close(t)
+		_, organiserBody := organiser.close(t)
+		assert.Contains(t, publicBody, string(EventAddressChecked), "the public stream still sees the event's type, which a self-run organiser's page re-reads on")
+		assert.NotContains(t, publicBody, `"tested"`, "but not its data")
+		assert.Contains(t, organiserBody, `"tested":true`)
+	})
+
+	t.Run("an address-status update reaches the organiser's stream only", func(t *testing.T) {
+		public := w.openStream(t, "")
+		organiser := w.openStream(t, "?ticket="+url.QueryEscape(w.ticket(t, map[string]string{"X-Tournament-Password": leakPassword})))
+		w.hub.Broadcast(EventAddressStatusUpdated, gin.H{"secret": "never-public"})
+		w.settle(t, public, organiser)
+		_, publicBody := public.close(t)
+		_, organiserBody := organiser.close(t)
+		assert.Contains(t, publicBody, string(EventAddressStatusUpdated), "the public stream still sees the event's type, which a self-run organiser's page re-reads on")
+		assert.NotContains(t, publicBody, "never-public", "but not its data")
+		assert.Contains(t, organiserBody, string(EventAddressStatusUpdated))
+		assert.Contains(t, organiserBody, "never-public")
 	})
 
 	t.Run("a reveal ticket's stream reveals its own names only", func(t *testing.T) {

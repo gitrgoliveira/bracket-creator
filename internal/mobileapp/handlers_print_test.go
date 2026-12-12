@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -48,7 +49,7 @@ func setupPrintTestRouter(t *testing.T) (*gin.Engine, *state.Store, *engine.Engi
 	admin := r.Group("/api")
 	admin.Use(MaxBodyBytes(DefaultMaxBodyBytes))
 	admin.Use(AuthMiddleware(NewFileVerifier(store), store))
-	RegisterPrintHandlers(admin, eng)
+	RegisterPrintHandlers(admin, store, eng, stubBroadcaster{})
 
 	return r, store, eng, dir
 }
@@ -475,4 +476,136 @@ func TestSentinelReasonsContainNoDelimiterPipe(t *testing.T) {
 		assert.NotContainsf(t, sentinel.Error(), "|",
 			"sentinel reason must not contain the header delimiter '|': %q", sentinel.Error())
 	}
+}
+
+// recordTagsPDFPrintouts records a tags-pdf printout only when the Tags PDF
+// was produced, and only for the workbooks whose tags in it drew codes: a
+// team workbook (the Tags PDF leaves it out) and tags with no code record
+// nothing, and so does an empty address.
+func TestRecordTagsPDFPrintouts_ByTheRules(t *testing.T) {
+	const address = "https://kendo.example"
+	sources := []pdf.SourceWorkbook{
+		{CompetitionID: "indiv", TagCodes: 3, TagAddress: address},
+		{CompetitionID: "teams", IsTeam: true, TagCodes: 3, TagAddress: address},
+		{CompetitionID: "nocodes", TagCodes: 0},
+	}
+	newStore := func(t *testing.T) *state.Store {
+		store, err := state.NewStore(t.TempDir())
+		require.NoError(t, err)
+		require.NoError(t, store.SaveCompetition(&state.Competition{ID: "indiv", Name: "Indiv"}))
+		return store
+	}
+
+	t.Run("no Tags PDF, no record", func(t *testing.T) {
+		store := newStore(t)
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"registration": "r.pdf"})
+		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
+	})
+	t.Run("Tags PDF records each non-team competition with codes", func(t *testing.T) {
+		store := newStore(t)
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"tags": "t.pdf"})
+		records := store.LoadPrintRecords()
+		require.Len(t, records, 1)
+		assert.Equal(t, state.PrintKindTagsPDF, records[0].Kind)
+		assert.Equal(t, "indiv", records[0].CompetitionID)
+		assert.Equal(t, address, records[0].Address)
+		assert.Equal(t, []EventType{EventAddressStatusUpdated}, hub.events)
+	})
+	t.Run("no address, no record", func(t *testing.T) {
+		store := newStore(t)
+		hub := &recordingBroadcaster{}
+		noAddr := []pdf.SourceWorkbook{{CompetitionID: "indiv", TagCodes: 3}}
+		recordTagsPDFPrintouts(store, hub, noAddr, map[string]string{"tags": "t.pdf"})
+		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
+	})
+	t.Run("competition deleted meanwhile records and broadcasts nothing", func(t *testing.T) {
+		store := newStore(t)
+		require.NoError(t, store.DeleteCompetition("indiv"))
+		hub := &recordingBroadcaster{}
+		recordTagsPDFPrintouts(store, hub, sources, map[string]string{"tags": "t.pdf"})
+		assert.Empty(t, store.LoadPrintRecords())
+		assert.Empty(t, hub.events)
+	})
+}
+
+// A qr value other than on or off is refused before any PDF work.
+func TestPrintHandler_UnknownQROptionRefused(t *testing.T) {
+	r, store, _ := qrExportFixture(t, "https://kendo.example")
+	req := httptest.NewRequest(http.MethodPost, "/api/print/tags?qr=yes", nil)
+	req.Header.Set("X-Tournament-Password", "secret")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assert.Empty(t, store.LoadPrintRecords())
+}
+
+// postPrint runs Export PDFs for printType with query (empty or "?qr=...").
+func postPrint(t *testing.T, r *gin.Engine, printType, query string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/print/"+printType+query, nil)
+	req.Header.Set("X-Tournament-Password", "secret")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+// Export PDFs through LibreOffice: a type without tags records nothing,
+// qr=off prints the tags and records nothing, the Tags PDF records the
+// individual competition and not the team one, and All records the same
+// printout again (one record, a later time).
+func TestPrintHandler_RecordsTagsPDFByTheRules(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping soffice-dependent test in short mode")
+	}
+	if !sofficeAvailable() {
+		t.Skip("soffice not available in this environment")
+	}
+	r, store, _ := qrExportFixture(t, "http://192.168.1.20:8080")
+
+	w := postPrint(t, r, "registration", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Empty(t, store.LoadPrintRecords(), "a printout with no tags records nothing")
+
+	w = postPrint(t, r, "tags", "?qr=off")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Empty(t, store.LoadPrintRecords(), "tags without codes record nothing")
+
+	w = postPrint(t, r, "tags", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	records := store.LoadPrintRecords()
+	require.Len(t, records, 1, "the team competition's tags are not in the Tags PDF")
+	assert.Equal(t, state.PrintKindTagsPDF, records[0].Kind)
+	assert.Equal(t, "indiv", records[0].CompetitionID)
+	assert.Equal(t, "http://192.168.1.20:8080", records[0].Address)
+
+	w = postPrint(t, r, "all", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	again := store.LoadPrintRecords()
+	require.Len(t, again, 1, "the same printout again is one record")
+	assert.GreaterOrEqual(t, again[0].At, records[0].At)
+}
+
+// A record that cannot be written never fails the print: the archive is
+// answered with the Tags PDF in it.
+func TestPrintHandler_RecordWriteFailureStillAnswersTheArchive(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping soffice-dependent test in short mode")
+	}
+	if !sofficeAvailable() {
+		t.Skip("soffice not available in this environment")
+	}
+	r, store, dir := qrExportFixture(t, "https://kendo.example")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, state.QRAddressFilename), 0o755))
+
+	w := postPrint(t, r, "tags", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	body := w.Body.Bytes()
+	zr, err := zip.NewReader(bytes.NewReader(body), int64(len(body)))
+	require.NoError(t, err)
+	require.NotEmpty(t, zr.File)
+	assert.Empty(t, store.LoadPrintRecords(), "the record could not be written")
 }

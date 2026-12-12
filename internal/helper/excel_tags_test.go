@@ -341,7 +341,9 @@ func TestCreateTagsSheetWithReveal(t *testing.T) {
 		return "0123abcd"
 	}}
 	f := excelize.NewFile()
-	require.NoError(t, CreateTagsSheetWithReveal(f, pools, "https://example.com", "K", reveal))
+	codes, err := CreateTagsSheetWithReveal(f, pools, "https://example.com", "K", reveal)
+	require.NoError(t, err)
+	assert.Equal(t, 2, codes, "a reveal code and a watchlist code are both codes drawn")
 	assert.Equal(t, []string{"p1"}, asked)
 	for _, cell := range []string{"A1", "A2", "A3", "A4"} {
 		pics, err := f.GetPictures(SheetTags, cell)
@@ -359,8 +361,40 @@ func TestCreateTagsSheetWithReveal_NoPublicURLPrintsNoQR(t *testing.T) {
 	pools := []Pool{{Players: []Player{{ID: "p1", Name: "Alice", Number: "K1", Dojo: "D"}}}}
 	reveal := &TagReveal{CompetitionID: "junior", KeyFor: func(string) string { return "0123abcd" }}
 	f := excelize.NewFile()
-	require.NoError(t, CreateTagsSheetWithReveal(f, pools, "", "K", reveal))
+	codes, err := CreateTagsSheetWithReveal(f, pools, "", "K", reveal)
+	require.NoError(t, err)
+	assert.Zero(t, codes, "no address, no code drawn")
 	pics, err := f.GetPictures(SheetTags, "A1")
 	require.NoError(t, err)
 	assert.Empty(t, pics)
+}
+
+// The count is one per competitor whose tag carries a code (both copies of a
+// tag are one code), and an unnumbered competitor draws none: the count
+// matches the tags that print a picture, so a caller records a printout only
+// for paper that really points at the address.
+func TestCreateTagsSheetWithReveal_CountsCodesDrawn(t *testing.T) {
+	cases := []struct {
+		name      string
+		players   []Player
+		publicURL string
+		want      int
+	}{
+		{"every numbered competitor", []Player{{Name: "A", Number: "K1", Dojo: "D"}, {Name: "B", Number: "K2", Dojo: "D"}}, "https://example.com", 2},
+		{"an unnumbered competitor draws none", []Player{{Name: "A", Number: "K1", Dojo: "D"}, {Name: "B", Dojo: "D"}}, "https://example.com", 1},
+		{"nobody numbered", []Player{{Name: "A", Dojo: "D"}, {Name: "B", Dojo: "D"}}, "https://example.com", 0},
+		{"no address", []Player{{Name: "A", Number: "K1", Dojo: "D"}}, "", 0},
+		{"nobody at all", nil, "https://example.com", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := excelize.NewFile()
+			codes, err := CreateTagsSheetWithReveal(f, []Pool{{Players: tc.players}}, tc.publicURL, "K", nil)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, codes)
+			cells, err := f.GetPictureCells(SheetTags)
+			require.NoError(t, err)
+			assert.Len(t, cells, 2*tc.want, "two printed copies per code counted")
+		})
+	}
 }

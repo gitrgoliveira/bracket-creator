@@ -1055,3 +1055,92 @@ func TestMobileAppBackupRestore_CourtControlClearedOnlyWhenTournamentReplaced(t 
 		assert.Contains(t, comps, "open-comp")
 	})
 }
+
+// CLI restore removes address-check.json (the last phone test and the "This
+// address is right" confirmation, which describe this computer's network)
+// exactly where it removes court-control.json: when the restore replaces the
+// tournament. A single-competition restore keeps it, and a removal that fails
+// is a warning on a restore that still succeeds.
+func TestMobileAppBackupRestore_AddressCheckClearedOnlyWhenTournamentReplaced(t *testing.T) {
+	srcDir, _ := buildTestPopulatedFolder(t)
+	tournZip := filepath.Join(t.TempDir(), "tournament.zip")
+	_, err := executeMobileApp("backup", "--folder", srcDir, "--out", tournZip)
+	require.NoError(t, err)
+
+	compZip := filepath.Join(t.TempDir(), "comp.zip")
+	_, err = executeMobileApp("backup", "--folder", srcDir, "--competition", "open-comp", "--out", compZip)
+	require.NoError(t, err)
+
+	pass := state.AddressPass{Address: "http://192.168.1.20:8080", Addresses: []string{"192.168.1.20"}, At: 1_700_000_000_000}
+	seedTarget := func(t *testing.T) string {
+		t.Helper()
+		dir := t.TempDir()
+		s, serr := state.NewStore(dir)
+		require.NoError(t, serr)
+		require.NoError(t, s.SaveTournament(&state.Tournament{
+			Name:     "Target Taikai",
+			Password: "pass",
+			Courts:   []string{"A"},
+		}))
+		changed, serr := s.SaveAddressPass(pass)
+		require.NoError(t, serr)
+		require.True(t, changed)
+		require.FileExists(t, filepath.Join(dir, state.AddressCheckFilename))
+		return dir
+	}
+	passAfter := func(t *testing.T, dir string) *state.AddressPass {
+		t.Helper()
+		reopened, serr := state.NewStore(dir)
+		require.NoError(t, serr)
+		comps, cerr := reopened.ListCompetitions()
+		require.NoError(t, cerr)
+		assert.Contains(t, comps, "open-comp")
+		return reopened.LoadAddressCheck().Pass
+	}
+
+	t.Run("whole-tournament restore clears address-check.json", func(t *testing.T) {
+		targetDir := seedTarget(t)
+		out, rerr := executeMobileApp("restore", "--folder", targetDir, tournZip)
+		require.NoError(t, rerr, "output: %s", out)
+		assert.NoFileExists(t, filepath.Join(targetDir, state.AddressCheckFilename))
+		assert.Nil(t, passAfter(t, targetDir))
+		assert.NotContains(t, out, "Warning: could not forget")
+	})
+
+	t.Run("competition-scope backup keeps address-check.json", func(t *testing.T) {
+		targetDir := seedTarget(t)
+		out, rerr := executeMobileApp("restore", "--folder", targetDir, compZip)
+		require.NoError(t, rerr, "output: %s", out)
+		got := passAfter(t, targetDir)
+		require.NotNil(t, got)
+		assert.Equal(t, pass, *got)
+	})
+
+	t.Run("tournament backup with --only keeps address-check.json", func(t *testing.T) {
+		targetDir := seedTarget(t)
+		out, rerr := executeMobileApp("restore", "--folder", targetDir, "--only", "open-comp", tournZip)
+		require.NoError(t, rerr, "output: %s", out)
+		got := passAfter(t, targetDir)
+		require.NotNil(t, got)
+		assert.Equal(t, pass, *got)
+	})
+
+	t.Run("a removal that fails is a warning and the restore succeeds", func(t *testing.T) {
+		targetDir := t.TempDir()
+		s, serr := state.NewStore(targetDir)
+		require.NoError(t, serr)
+		require.NoError(t, s.SaveTournament(&state.Tournament{Name: "Target Taikai", Password: "pass", Courts: []string{"A"}}))
+		// A directory with a file in it cannot be removed as a file.
+		blocked := filepath.Join(targetDir, state.AddressCheckFilename)
+		require.NoError(t, os.MkdirAll(blocked, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(blocked, "keep"), []byte("x"), 0o600))
+
+		out, rerr := executeMobileApp("restore", "--folder", targetDir, tournZip)
+		require.NoError(t, rerr, "output: %s", out)
+		assert.Contains(t, out, "Warning: could not forget the last phone test")
+		assert.Contains(t, out, "Restore completed successfully.")
+		comps, cerr := s.ListCompetitions()
+		require.NoError(t, cerr)
+		assert.Contains(t, comps, "open-comp")
+	})
+}

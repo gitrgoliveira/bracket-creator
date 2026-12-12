@@ -241,6 +241,7 @@ const CHECK_MODULES = [
   'public_names_fields.jsx',
   'published_height.jsx',
   'qr.jsx',
+  'qr_address.jsx',
   'qualifier_preview.jsx',
   'queued_writes_wait.jsx',
   'read_seq.jsx',

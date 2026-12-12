@@ -2503,6 +2503,17 @@
 <p>The app keeps its daily backup copies in the <code>backups/</code> folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to <a href="../../organisers/backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="what-still-needs-printing">What still needs printing</h2>
 <p>A fully digital setup still leaves one job on paper: organisers print competitor tags and numbers before the event. Everything else (pools, scoring, scoreboards, and result pages) runs on screen. Refer to <a href="../../start-here/choosing-your-setup/#digitisation-level">Digitisation level</a> for how this mode compares to the offline and partially connected setups.</p>
+<p>Prefer a domain name for the tournament's <strong>Public URL</strong> on <strong>Edit details</strong>, such as <code>https://kendo.example.org</code>, with no port number. The app treats an address with a port, such as <code>https://kendo.example.org:8443</code>, as one that only works on the local network and warns about it. Codes printed with a domain name keep working for as long as the name points at the server, even if the server's IP address changes. Refer to <a href="../../organisers/run-tournament/#printed-qr-codes-and-the-network">Printed QR codes and the network</a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Decide the address before you print QR codes</p>
+<p>A QR code on paper keeps the address it was printed with, and nothing can change it afterwards. Posters and competitor tags open the tournament's <strong>Public URL</strong>. Posters printed with no Public URL open the address the page was open at.</p>
+<p>An address on the network the computer is on now, such as <code>http://192.168.1.20:8080</code>, works only while the computer stays on that network. At the venue the computer usually gets another address, and every code printed with the old one opens nothing.</p>
+<ul>
+<li>Before you print anything, set the Public URL in <strong>Edit details</strong> to the address people will reach on the day.</li>
+<li>On <strong>Posters</strong>, <strong>Export PDFs</strong> or a competition's <strong>Export &amp; print</strong> tab, scan the code under <strong>Test with your phone</strong> with a phone on the network attendees will use: the venue Wi-Fi for a server in the hall, or mobile data for an address on the internet.</li>
+<li>If the address changes after you print, save the new Public URL and reprint. The app lists what was printed with the old address.</li>
+</ul>
+</div>
 
 
 

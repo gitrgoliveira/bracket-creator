@@ -2277,6 +2277,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-qr-addressjson-and-address-checkjson-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The qr-address.json and address-check.json files
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#archive-format-and-manifest" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2578,6 +2589,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         The court-control.json file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-qr-addressjson-and-address-checkjson-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The qr-address.json and address-check.json files
       </span>
     </span>
   </a>
@@ -3401,8 +3423,9 @@ in: the write ahead log, the backup archives and the restore staging area.</p>
         tournament_md["tournament.md&lt;br/&gt;Markdown with&lt;br/&gt;YAML front matter&lt;br/&gt;Tournament"]
         branding_dir["branding/&lt;br/&gt;tournament logo, on the&lt;br/&gt;lobby when the theme's&lt;br/&gt;logo_on_lobby is true"]
         sponsors_dir["sponsors/&lt;br/&gt;sponsor logos"]
+        qr_address["qr-address.json&lt;br/&gt;printouts with QR codes&lt;br/&gt;and the address each&lt;br/&gt;points at"]
         competitions_dir["competitions/&lt;br/&gt;one folder per&lt;br/&gt;competition"]
-        tournament_md ~~~ branding_dir ~~~ sponsors_dir ~~~ competitions_dir
+        tournament_md ~~~ branding_dir ~~~ sponsors_dir ~~~ qr_address ~~~ competitions_dir
     end
 
     subgraph work ["Working folders"]
@@ -3411,7 +3434,8 @@ in: the write ahead log, the backup archives and the restore staging area.</p>
         backups_dir["backups/&lt;br/&gt;zip archives: scheduled&lt;br/&gt;backups, safety copies"]
         restore_dir[".restore/&lt;br/&gt;#lt;token#gt;/journal.json&lt;br/&gt;#lt;token#gt;/new/ staged&lt;br/&gt;#lt;token#gt;/old/ moved out&lt;br/&gt;prefixes-pending.json&lt;br/&gt;requeue-pending.json"]
         court_control["court-control.json&lt;br/&gt;which tablet runs&lt;br/&gt;each shiai-jo"]
-        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control
+        address_check["address-check.json&lt;br/&gt;this computer's phone&lt;br/&gt;test and confirmation"]
+        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control ~~~ address_check
     end
 
     root --&gt; top
@@ -3592,7 +3616,7 @@ a file without the dojo or the id column is completed from the roster on first l
 <p>The <code>.restore/</code> folder under the data root holds temporary staging directories and recovery state during a restore operation:</p>
 <ul>
 <li><strong>Staging (<code>.restore/&lt;token&gt;/</code>)</strong>: each restore operation generates a unique random token and stages files under <code>.restore/&lt;token&gt;/new/</code>. If a tournament restore is performed, <code>new/tournament.md</code> is staged with the preserved or updated admin password. Any files about to be replaced are moved to <code>.restore/&lt;token&gt;/old/</code>. All staged files and directories are synced to disk before renaming begins.</li>
-<li><strong>Restore journal (<code>.restore/&lt;token&gt;/journal.json</code>)</strong>: format version 1. The journal lists every rename step in order. Each step specifies a kind (<code>out</code> to move an existing path into <code>old/</code>, or <code>in</code> to move a staged path from <code>new/</code> into the live location) and the relative live path (<code>competitions/&lt;id&gt;</code>, <code>tournament.md</code>, <code>branding</code>, <code>sponsors</code>). The journal file is written atomically and its directory is synced to disk before any live path is moved.</li>
+<li><strong>Restore journal (<code>.restore/&lt;token&gt;/journal.json</code>)</strong>: format version 1. The journal lists every rename step in order. Each step specifies a kind (<code>out</code> to move an existing path into <code>old/</code>, or <code>in</code> to move a staged path from <code>new/</code> into the live location) and the relative live path (<code>competitions/&lt;id&gt;</code>, <code>tournament.md</code>, <code>qr-address.json</code>, <code>branding</code>, <code>sponsors</code>). The journal file is written atomically and its directory is synced to disk before any live path is moved.</li>
 <li><strong>Pending number prefixes (<code>.restore/prefixes-pending.json</code>)</strong>: a restored competition's number prefix can collide with one already in use by a competition left in place, or by another competition in the same restore. The ID of each such competition is written to <code>prefixes-pending.json</code> before the journal is written. Once the store releases its locks, the server (or the <code>mobile-app restore</code> command, straight after the swap) reassigns non-colliding prefixes and removes this file.</li>
 <li><strong>Pending requeues (<code>.restore/requeue-pending.json</code>)</strong>: a restore brings no match back running. The ids of the matches the archive holds as running, keyed by the competition id as restored, are written here before the journal. Once the store releases its locks, the server (or the <code>mobile-app restore</code> command) sends each one back to the queue with its score, as the operator's send back does, writing the match's history line, and removes the file.</li>
 <li><strong>Crash recovery</strong>: when the store initializes (<code>Store.init</code>), it inspects <code>.restore/</code>. If a staging directory contains a complete journal, the store rolls forward all steps in order, skips steps already done, syncs the directories, and removes the journal and token folder. A staging folder left without a journal (meaning the process died before the live rename phase) is deleted. If <code>prefixes-pending.json</code> or <code>requeue-pending.json</code> remains after a crash, the server reassigns the prefixes and requeues the matches at startup.</li>
@@ -3618,18 +3642,33 @@ a file without the dojo or the id column is completed from the roster on first l
 <li>Take control takes it at once, as from a running holder.</li>
 </ul>
 <p>When the grace ends with no claim from that tablet, the shiai-jo is announced free. Replacing the whole tournament ends every grace at once. The grace is not in the file, so a server restart during one ends it: the shiai-jo is free after the restart, and the first court console to claim it takes it. The file is not part of any backup archive, so a restore never brings an old holder back. Every whole-tournament replacement clears it, because shiai-jo letters repeat from one tournament to the next: a full restore, live or from the command line, and the creation of a first tournament. An import only adds competitions and leaves the file as it is.</p>
+<h3 id="the-qr-addressjson-and-address-checkjson-files">The qr-address.json and address-check.json files</h3>
+<p>Two small JSON files at the root of the data folder keep track of the QR codes on printouts, so the organiser can be told when a printed code points at an address the tournament no longer has. One travels with the tournament and the other belongs to the computer.</p>
+<p><code>qr-address.json</code> holds the print records: one entry for each printout that carries QR codes. It is a tournament record, and every whole-tournament backup carries it. The file holds one list, <code>records</code>, and each record carries:</p>
+<ul>
+<li><code>kind</code>: what was printed. <code>tags-workbook</code> is a competition's workbook export, <code>tags-pdf</code> its tags in the Export PDFs print, <code>tags-cli</code> its tags printed from the command line, and <code>posters</code> the Posters page's print.</li>
+<li><code>address</code>: the address the printout's codes point at.</li>
+<li><code>at</code>: when it was printed, in unix milliseconds on the server's clock.</li>
+<li><code>competitionId</code>: the competition the tags belong to. A <code>posters</code> record has none.</li>
+</ul>
+<p>A record is kept once for each kind, competition and address. Printing the same thing again with the same address moves its <code>at</code> and adds no line, so the backup fingerprint moves too: a print day leaves one more scheduled copy. Marking printouts as reprinted removes exactly the records listed, each matched with its stored <code>at</code>, so a printout made again between reading the list and clearing it stays listed. A clear that matches nothing writes nothing. Neither does recording a print no later than the one stored. When the last record goes, the file is removed.</p>
+<p>A whole-tournament restore writes the merge of two lists. The first is every record the folder holds except those of a competition the restore removes, since a restore does not unprint paper. The second is the archive's posters records and its records for the competitions it creates or replaces under their own id. A record both lists hold keeps the later time. Archive records of a competition that is copied or kept, and the folder's records of a removed one, come from neither list, and the file is removed when the merge is empty. A folder file that cannot be read refuses the restore (<code>file_unreadable</code>) before anything moves, since the safety copy cannot carry it. A folder file that can be read but does not parse counts as holding no records: the merge replaces it, the restore deletes the old bytes, and only the safety copy keeps them.</p>
+<p>A competition archive carries no <code>qr-address.json</code>. A competition restore keeps the records of the competitions it leaves in place and of those it replaces, and drops those of any competition it removes (also on restore crash recovery and a competition-scope undo). Deleting a competition drops its records too. The creation of a first tournament on the data folder removes the file.</p>
+<p><code>address-check.json</code> holds the last phone test that passed and the organiser's "This address is right" confirmation. The file holds two optional objects, <code>pass</code> and <code>confirmation</code>, each left out when it is not recorded. <code>pass</code> carries <code>address</code> (the base address the test QR code carried), <code>addresses</code> (this computer's network addresses when the code was made, sorted) and <code>at</code>. <code>confirmation</code> carries <code>publicURL</code> (the Public URL confirmed), <code>addresses</code> and <code>at</code>. Both describe this computer's network, not the tournament, so the file is handled like <code>court-control.json</code>. No backup archive carries it, so it never moves the backup fingerprint, and a restore never brings one back. Every whole-tournament replacement removes it: a full restore, live or from the command line, and the creation of a first tournament. A competition restore leaves it alone. A pass or a confirmation that repeats the stored address and addresses writes nothing and keeps the stored time.</p>
+<p>Both files are written as a temporary file and a rename, under the same lock as <code>tournament.md</code>. A missing file holds nothing. A file that cannot be read or parsed is logged as a warning and read as empty, so it never blocks a print, an export or a backup (a backup carries <code>qr-address.json</code> as it finds it). The next write of the print records, except a whole-tournament restore's merge (described above), does not throw such a file away: one that does not parse is first renamed to <code>qr-address.json.corrupt-&lt;YYYYMMDD-HHMMSS UTC&gt;</code>, with <code>-2</code>, <code>-3</code> and so on added when that name is taken, and one that cannot be read refuses the write. Neither file is cached: every read goes to the disk, because the <code>print</code> command can record a printout into the data folder from another process. Two processes recording at the same moment can lose one of the two records; the next print of that printout records it again.</p>
 <h3 id="archive-format-and-manifest">Archive format and manifest</h3>
 <p>Backup archives are standard zip files whose internal layout mirrors the data folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>manifest.json
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>tournament.md                       (tournament scope only, password stripped)
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>branding/&lt;files&gt;                    (tournament scope only)
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>sponsors/&lt;files&gt;                    (tournament scope only)
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>competitions/&lt;id&gt;/&lt;files&gt;           (config.md, participants.csv, seeds.csv, pools.csv,
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>                                     pool-matches.csv, bracket.json, competitor-status.yaml,
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>                                     lineups.yaml, team-members.yaml, overrides.json,
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>qr-address.json                     (tournament scope only, when the folder holds one)
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>branding/&lt;files&gt;                    (tournament scope only)
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>sponsors/&lt;files&gt;                    (tournament scope only)
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>competitions/&lt;id&gt;/&lt;files&gt;           (config.md, participants.csv, seeds.csv, pools.csv,
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>                                     pool-matches.csv, bracket.json, competitor-status.yaml,
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>                                     lineups.yaml, team-members.yaml, overrides.json,
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
 </code></pre></div>
-<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
+<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code>, <code>address-check.json</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
 <p>The <code>manifest.json</code> file contains:</p>
 <ul>
 <li><code>format</code>: integer format version (currently <code>1</code>).</li>

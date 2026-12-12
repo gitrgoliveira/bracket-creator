@@ -2720,6 +2720,14 @@
 <p>When you restore a backup:</p>
 <ul>
 <li><strong>What comes back</strong>: Competitor lists, pools, brackets, recorded scores, decisions, match histories, lineups, team members, and overrides. A whole-tournament restore also brings back the tournament settings, logos, and sponsor images. A competition backup, or a restore of <strong>Only</strong> one competition, leaves the tournament settings as they are.</li>
+<li><strong>Printed QR codes and the phone test</strong>: The app keeps a list of printed QR codes so it can still tell you what to reprint after an address change.<ul>
+<li><strong>Printed-code records, whole-tournament restore</strong>: The list is kept, except the records of a competition the restore removes, and the backup's poster records are added. The backup's records are also added for the competitions the restore creates or replaces under their own id, not those restored as a copy or kept.</li>
+<li><strong>Printed-code records, one competition</strong>: A restore of one competition drops the printed-code records of a competition it removes in the same way.</li>
+<li><strong>Phone test and confirmation</strong>: A whole-tournament restore forgets this computer's last passed <strong>Test with your phone</strong> and your <strong>This address is right</strong> confirmation, because they describe this computer's network and not the backup. A restore of one competition keeps the phone test.</li>
+<li><strong>Codes on screen</strong>: A whole-tournament restore also drops every phone-test code still on screen. A phone that scans a code shown before the restore opens the page but the badge does not change to Tested, so make a new code.</li>
+<li><strong>Test again before printing</strong>: After a whole-tournament restore, the badge reads <strong>Not tested on this network</strong> again and the moved-network banner can come back, so test the address again before you print.</li>
+</ul>
+</li>
 <li><strong>Announcements are not restored</strong>: Announcements live only in temporary server memory and expire on their own. They are never saved in backup files.</li>
 <li><strong>Offline court devices</strong>: Let every court device sync before you restore. If a court table device recorded scores while offline and reconnects after a restore:<ul>
 <li>If the device's recorded change is newer than the restored match record, the server applies the change. An older change is kept in the match's history instead.</li>
@@ -2747,7 +2755,7 @@
 <li><strong>A competition has a change that could not be written to disk</strong>: free disk space or fix the data folder's permissions, then try again. The restore writes that change first, so it goes ahead once the disk accepts writes; restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or check the server log, which names the change's log file. <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains what to do with it.</li>
 <li><strong>The backup file could not be read from the upload</strong>: the upload failed. Choose the file again.</li>
 <li><strong>The backup file is over 64 MB</strong>: the page cannot take an upload that large. Restore it from the command line, or, for a daily or safety copy, from <strong>Copies kept on this computer</strong>.</li>
-<li><strong>A file in the backup cannot be read</strong>: the backup is damaged. Try another copy.</li>
+<li><strong>A file cannot be read</strong>: the backup is damaged, or the app cannot read its own list of printed QR codes. Only restoring a whole tournament reads that list, so a single-competition restore is never refused for that reason. Try another copy first. If every copy is refused, the data folder's <code>qr-address.json</code> is probably the file that cannot be read: fix its permissions, or move it out of the data folder, and restore again. Moving it makes the app forget the printouts the backup does not hold, including those of competitions that stay in place, so after an address change reprint anything you are unsure of.</li>
 <li><strong>That backup is not there any more</strong>: the kept copy was deleted, for example from another browser tab. Reload the list.</li>
 <li><strong>Wrong password. Nothing was restored.</strong>: the password typed in the confirmation dialog was wrong. Type it again.</li>
 <li><strong>This file is not a backup this app can restore</strong>: the file is damaged, was changed after it was made, is not a backup archive, or was made by a newer version of the app that stores backups differently.</li>

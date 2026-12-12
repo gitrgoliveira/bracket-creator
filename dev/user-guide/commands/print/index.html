@@ -2065,6 +2065,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tags-with-qr-codes-are-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tags with QR codes are recorded
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2361,6 +2372,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#tags-with-qr-codes-are-recorded" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Tags with QR codes are recorded
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#usage" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2483,7 +2505,7 @@ other competition still prints as usual. By default the command still exits succ
 </tr>
 <tr>
 <td><code>tags</code></td>
-<td>The competitor "Tags" sheets, with title pages (team workbooks excluded). Tags carry a <a href="../../organisers/run-tournament/#export-and-print">QR code</a> when the tournament's public URL is set.</td>
+<td>The competitor "Tags" sheets, with title pages (team workbooks excluded). Tags carry a <a href="../../organisers/run-tournament/#export-and-print">QR code</a> when the tournament's public URL is set, unless you pass <code>--no-qr</code>.</td>
 </tr>
 <tr>
 <td><code>pools-trees</code></td>
@@ -2529,6 +2551,12 @@ other competition still prints as usual. By default the command still exits succ
 <td>An <code>.xlsx</code> basename to treat as a team workbook (excluded from tags). Repeatable.</td>
 </tr>
 <tr>
+<td><code>--no-qr</code></td>
+<td></td>
+<td>off</td>
+<td>Print the tags without QR codes, as if the tournament had no public URL. Works with <code>--tournament-data</code> only: combined with <code>--input</code> it is refused with an error and no PDF is made, because a workbook read with <code>--input</code> already has its tags printed in it.</td>
+</tr>
+<tr>
 <td><code>--fail-on-skip-all</code></td>
 <td></td>
 <td>off</td>
@@ -2541,6 +2569,23 @@ other competition still prints as usual. By default the command still exits succ
 <li>For a single <code>--type</code>, provide exactly one of <code>--output</code> or <code>--output-dir</code>.</li>
 <li><code>--type=all</code> requires <code>--output-dir</code> and rejects <code>--output</code>.</li>
 </ul>
+<h2 id="tags-with-qr-codes-are-recorded">Tags with QR codes are recorded</h2>
+<p>With <code>--tournament-data</code>, printing tags that carry QR codes (<code>--type=tags</code> or <code>--type=all</code>) records them in the data directory, with the address the codes point at.
+The tournament app then lists those tags for reprinting if the public URL changes, under <strong>Printed with another address</strong> (refer to <a href="../../organisers/run-tournament/#printouts-made-with-another-address">Printouts made with another address</a>).
+If the record cannot be written, the PDFs are still made and the console shows a warning.
+If the tournament app is running on that folder, reload its pages to see the new records in the list, because the command cannot tell the running app.
+Tags printed with <code>--no-qr</code>, team workbooks and <code>--input</code> workbooks are not recorded.</p>
+<p>The command prints whatever public URL the data directory holds, and does not check that phones can reach it. Test the address first with the tournament app's <a href="../../organisers/run-tournament/#test-with-your-phone"><strong>Test with your phone</strong></a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Decide the address before you print QR codes</p>
+<p>A QR code on paper keeps the address it was printed with, and nothing can change it afterwards. Posters and competitor tags open the tournament's <strong>Public URL</strong>. Posters printed with no Public URL open the address the page was open at.</p>
+<p>An address on the network the computer is on now, such as <code>http://192.168.1.20:8080</code>, works only while the computer stays on that network. At the venue the computer usually gets another address, and every code printed with the old one opens nothing.</p>
+<ul>
+<li>Before you print anything, set the Public URL in <strong>Edit details</strong> to the address people will reach on the day.</li>
+<li>On <strong>Posters</strong>, <strong>Export PDFs</strong> or a competition's <strong>Export &amp; print</strong> tab, scan the code under <strong>Test with your phone</strong> with a phone on the network attendees will use: the venue Wi-Fi for a server in the hall, or mobile data for an address on the internet.</li>
+<li>If the address changes after you print, save the new Public URL and reprint. The app lists what was printed with the old address.</li>
+</ul>
+</div>
 <h2 id="usage">Usage</h2>
 <p>Generate every PDF group from a folder of bracket workbooks:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>all<span class="w"> </span>--input<span class="o">=</span>./xlsx/<span class="w"> </span>--output-dir<span class="o">=</span>./pdfs
@@ -2548,8 +2593,11 @@ other competition still prints as usual. By default the command still exits succ
 <p>Generate everything from a tournament-data directory:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>all<span class="w"> </span>--tournament-data<span class="o">=</span>tournament-data/<span class="w"> </span>--output-dir<span class="o">=</span>./pdfs
 </code></pre></div>
+<p>Competitor tags without QR codes, from a tournament-data directory:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>tags<span class="w"> </span>--tournament-data<span class="o">=</span>tournament-data/<span class="w"> </span>--no-qr<span class="w"> </span>-o<span class="w"> </span>./tags.pdf
+</code></pre></div>
 <p>Competitor tags only, to a single file:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>tags<span class="w"> </span>--input<span class="o">=</span>./xlsx/<span class="w"> </span>-o<span class="w"> </span>./tags.pdf
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>bracket-creator<span class="w"> </span>print<span class="w"> </span>--type<span class="o">=</span>tags<span class="w"> </span>--input<span class="o">=</span>./xlsx/<span class="w"> </span>-o<span class="w"> </span>./tags.pdf
 </code></pre></div>
 <h2 id="when-to-use-the-cli">When to use the CLI</h2>
 <p>The tournament app's in-app export needs LibreOffice <strong>in the running server</strong>. The CLI lets you keep the server on the lean default image (no LibreOffice) and render PDFs elsewhere:</p>

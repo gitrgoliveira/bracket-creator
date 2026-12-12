@@ -989,6 +989,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-the-address-before-you-print" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the address before you print
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-address-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the address changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#print-the-posters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2418,6 +2440,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#test-the-address-before-you-print" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the address before you print
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-address-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When the address changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#print-the-posters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2465,7 +2509,7 @@
 <h2 id="open-the-posters">Open the posters</h2>
 <p>Click <strong>Posters</strong> on the dashboard, beside <strong>Backup and restore</strong>. The page works before any competition exists, because the viewer-home poster does not need one. The list at the top of the page holds <strong>Viewer home</strong> and then one poster per shiai-jo, in the order of the tournament's courts.</p>
 <figure class="bc-fig">
-  <img alt="The Posters page: the list of posters, the choices for the viewer-home poster, and a live preview of it with a logo in the centre of the code and two sponsors along the foot." src="../../../screenshots/posters-viewer-home.png" />
+  <img alt="The Posters page: the list of posters, the address the codes open with the phone test under the print buttons, the choices for the viewer-home poster, and a live preview of it with a logo in the centre of the code and two sponsors along the foot." src="../../../screenshots/posters-viewer-home.png" />
 <br />
 <figcaption>The Posters page: the choices on the left and the poster as it prints on the right.</figcaption>
 </figure>
@@ -2502,8 +2546,28 @@
 <h2 id="set-the-public-address-first">Set the public address first</h2>
 <p>The codes open the tournament's <strong>Public URL</strong>. Set it on <strong>Edit details</strong> (refer to <a href="../run-tournament/#tournament-details-and-the-public-info-page">Tournament details</a>), using the address people can reach from their own phones.</p>
 <p>If no public address is set, the codes open the address the page is open at. When that address is one phones may not reach, such as <code>localhost</code>, a venue-network address like <code>192.168.1.20</code>, or any address with a port number, the page shows a warning above the poster list. The warning shows on screen only and never prints, and its <strong>Set it in Edit details</strong> button takes you to the tournament details. You can still print: the poster prints the address it would use.</p>
+<p>When the Public URL is set but only works on the network this computer is on now, the page shows the same warning as <strong>Edit details</strong> above the poster list. It names the address, for example "<code>http://192.168.1.40:8080</code> only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a <code>localhost</code> address, it says "<code>http://localhost:8080</code> only opens on this computer. No phone can open QR codes printed with it." That covers <code>localhost</code>, a venue-network address like <code>192.168.1.20</code>, and any address with a port number. The warning has an <strong>Edit details</strong> button that takes you to the field. You can still print.</p>
+<div class="admonition warning">
+<p class="admonition-title">Decide the address before you print QR codes</p>
+<p>A QR code on paper keeps the address it was printed with, and nothing can change it afterwards. Posters and competitor tags open the tournament's <strong>Public URL</strong>. Posters printed with no Public URL open the address the page was open at.</p>
+<p>An address on the network the computer is on now, such as <code>http://192.168.1.20:8080</code>, works only while the computer stays on that network. At the venue the computer usually gets another address, and every code printed with the old one opens nothing.</p>
+<ul>
+<li>Before you print anything, set the Public URL in <strong>Edit details</strong> to the address people will reach on the day.</li>
+<li>On <strong>Posters</strong>, <strong>Export PDFs</strong> or a competition's <strong>Export &amp; print</strong> tab, scan the code under <strong>Test with your phone</strong> with a phone on the network attendees will use: the venue Wi-Fi for a server in the hall, or mobile data for an address on the internet.</li>
+<li>If the address changes after you print, save the new Public URL and reprint. The app lists what was printed with the old address.</li>
+</ul>
+</div>
+<h2 id="test-the-address-before-you-print">Test the address before you print</h2>
+<p>Under the print buttons, a line names the address the codes open: "QR codes on these posters open <code>https://taikai.example.org</code>. That address must still reach this server during the tournament." Beside it, <strong>Test with your phone</strong> shows a test code and a badge, <strong>Not tested on this network</strong> or <strong>Tested on this network</strong>.</p>
+<p>Scan the test code with a phone on the network attendees will use. A phone that reaches the address opens the public viewer page, and the badge on this page turns to <strong>Tested on this network</strong> without a reload. Only the first scan of a code counts, within 10 minutes; <strong>New code</strong> makes another. Refer to <a href="../run-tournament/#test-with-your-phone">Test with your phone</a> for the details.</p>
+<h2 id="when-the-address-changes">When the address changes</h2>
+<p>Two more warnings tell you when the address has changed. While the moved-network banner shows, it takes the place of the local-address warning and of the <strong>Printed with another address</strong> reprint list, so you never see them together.</p>
+<ul>
+<li><strong>This computer has moved to another network.</strong> The Public URL is an IP address this computer no longer has, so codes printed with it open nothing. The banner's buttons are <strong>Edit details</strong>, <strong>Test with your phone</strong> and <strong>This address is right</strong>. Refer to <a href="../run-tournament/#when-this-computer-moves-to-another-network">When this computer moves to another network</a>.</li>
+<li><strong>Printed with another address.</strong> Each print is remembered with the address its codes open. Once the Public URL changes, the page lists the posters and tags printed with the old one, for example "Posters were printed on 3 Dec with <code>http://192.168.1.20:8080</code>. Reprint them." Reprint them, then click <strong>I have reprinted them</strong>. Refer to <a href="../run-tournament/#printouts-made-with-another-address">Printouts made with another address</a>.</li>
+</ul>
 <h2 id="print-the-posters">Print the posters</h2>
-<p>Click <strong>Print this poster</strong> for the poster in the preview, or <strong>Print all posters</strong> for the viewer-home poster followed by every shiai-jo poster, one per sheet. <strong>Print all posters</strong> asks first: it says how many sheets will print, whether they include changes you have not saved, and which address the codes open. When no public address is set and phones may not reach the address, the question opens with a warning and a <strong>Set the address</strong> button that takes you to <strong>Edit details</strong>. The browser's own print dialog then opens.</p>
+<p>Click <strong>Print this poster</strong> for the poster in the preview, or <strong>Print all posters</strong> for the viewer-home poster followed by every shiai-jo poster, one per sheet. <strong>Print all posters</strong> asks first: it says how many sheets will print, whether they include changes you have not saved, and which address the codes open. When no public address is set and phones may not reach the address, the question opens with a warning and a <strong>Set the address</strong> button that takes you to <strong>Edit details</strong>. The browser's own print dialog then opens. Each print first records the address the posters carry, so the page can name them if that address changes. A record that cannot be saved never stops the print, but those posters are then never listed for reprinting.</p>
 <p>The browser's own print command (Cmd+P on a Mac, Ctrl+P elsewhere) prints the same as <strong>Print this poster</strong>: the poster in the preview, on one sheet. While a heading or call to action is over its limit, that sheet says which poster to shorten instead of printing it.</p>
 <p>The page keeps this advice under <strong>Printing tips</strong>, closed until you open it:</p>
 <ul>
@@ -2512,7 +2576,7 @@
 <li><strong>Colours</strong>: the coloured band prints in colour. You do not need to turn on <strong>Background graphics</strong> in the print dialog.</li>
 <li>To keep a copy as a file, choose <strong>Save as PDF</strong> as the printer.</li>
 </ul>
-<p>Print one poster on paper first and scan it with a phone before you print the whole set, to check the logo and the address.</p>
+<p>Print one poster on paper first and scan it with a phone on the network attendees will use before you print the whole set, to check the logo and the address.</p>
 <h2 id="when-the-address-does-not-fit-a-code">When the address does not fit a code</h2>
 <p>A code holds a limited amount of text. A public address too long for any code cannot be drawn, so the poster shows a warning in place of the code, and the address line still prints. A shorter public address in the tournament details fixes it.</p>
 

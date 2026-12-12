@@ -654,10 +654,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#choose-by-your-role" class="md-nav__link">
+  <a href="#choose-according-to-your-role" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Choose by your role
+        Choose according to your role
       </span>
     </span>
   </a>
@@ -2363,10 +2363,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#choose-by-your-role" class="md-nav__link">
+  <a href="#choose-according-to-your-role" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Choose by your role
+        Choose according to your role
       </span>
     </span>
   </a>
@@ -2426,9 +2426,15 @@
 <h2 id="digitisation-level">Digitisation level</h2>
 <p>How far you digitise determines which surfaces you use on the day. The same toolkit scales from a fully printed event to a fully online one. Pick the level that matches your venue and equipment.</p>
 <ul>
-<li><strong>Offline</strong> - Runs with no internet - Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. <em>Needs:</em> a laptop with LibreOffice for the PDF export (or, with Docker, the <code>bracket-creator-mobile-pdf</code> image), an A4 printer, and an A3 printer for the name sheets. Refer to <a href="../first-tournament/#if-you-print-your-brackets-instead">If you print your brackets instead</a>, and to the <a href="../../organisers/sample-printouts/">sample printouts</a> for what is printed.</li>
-<li><strong>Partially connected</strong> - Internet is available but no TV screens - Use one device per shiai-jo to keep every court in sync, through the tournament app or a shared Google Sheet (from the Excel export). Some printed material is still needed for scoreboards and competitors. When using the tournament web app, viewers can follow the competition and be notified. <em>Needs:</em> one device per shiai-jo to update the app or spreadsheet. Refer to <a href="../../organisers/run-tournament/">Run a tournament</a>.</li>
-<li><strong>Fully digital.</strong> TV scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. <em>Needs:</em> a device and monitor per shiai-jo, plus network access for competitors. Refer to <a href="../../install/hosting/">Host the tournament app</a>.</li>
+<li>
+<p><strong>Offline</strong> - Runs with no internet - Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. <em>Needs:</em> a laptop with LibreOffice for the PDF export (or, with Docker, the <code>bracket-creator-mobile-pdf</code> image), an A4 printer, and an A3 printer for the name sheets. Refer to <a href="../first-tournament/#if-you-print-your-brackets-instead">If you print your brackets instead</a>, and to the <a href="../../organisers/sample-printouts/">sample printouts</a> for what is printed.</p>
+</li>
+<li>
+<p><strong>Partially connected</strong> - Internet is available but no TV screens - Use one device per shiai-jo to keep every court in sync, through the tournament app or a shared Google Sheet (from the Excel export). Some printed material is still needed for scoreboards and competitors. When using the tournament web app, viewers can follow the competition and be notified. <em>Needs:</em> one device per shiai-jo to update the app or spreadsheet. Refer to <a href="../../organisers/run-tournament/">Run a tournament</a>.</p>
+</li>
+<li>
+<p><strong>Fully digital.</strong> TV scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. <em>Needs:</em> a device and monitor per shiai-jo, plus network access for competitors. Refer to <a href="../../install/hosting/">Host the tournament app</a>.</p>
+</li>
 </ul>
 <h2 id="operating-model">Operating model</h2>
 <p>The operating model controls who can record scores and advance matches:</p>
@@ -2469,7 +2475,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="choose-by-your-role">Choose by your role</h2>
+<h2 id="choose-according-to-your-role">Choose according to your role</h2>
 <p>If you know your role at the event, the following table takes you directly to the guide written for you.</p>
 <table>
 <thead>
@@ -2537,10 +2543,18 @@
 </table>
 <p>A few consequences worth planning around:</p>
 <ul>
-<li><strong>The operator console is the one surface with a real minimum.</strong> Scoring screens put a full team encounter, its bout rows, and the controls on one screen. A small phone is not a practical operator device. A laptop works equally well if you have one per shiai-jo.</li>
-<li><strong>Display screens are optional.</strong> Without them you are at the partially connected level of <a href="#digitisation-level">Digitisation level</a>. Results still reach phones, but you also print scoreboards for the courts. Competitor tags are printed at every level, so they are not a cost of skipping the screens.</li>
-<li><strong>The court display is usually driven from the operator's own machine</strong> over an HDMI cable rather than from a separate device. The console and the board are then two tabs in one browser on one computer. Scores reach the board without a network hop, and it keeps updating through a Wi-Fi drop. This is a client-side arrangement at the court and holds whichever way you host the server. Refer to <a href="../../../architecture/infrastructure-architecture/#keep-the-court-scoreboard-alive-on-the-same-machine-hdmi">Keep the court scoreboard alive on the same machine</a>.</li>
-<li><strong>Spectator phones may be on cellular</strong> rather than venue Wi-Fi when the app is cloud-hosted, so they do not add to your local network load.</li>
+<li>
+<p><strong>The operator console is the one surface with a real minimum.</strong> Scoring screens put a full team encounter, its bout rows, and the controls on one screen. A phone is not recommended for the operator device. Please use a laptop per shiai-jo, which helps if you are able to connect the display screen directly. If you do not have display screens, then a tablet also works well.</p>
+</li>
+<li>
+<p><strong>Display screens are optional.</strong> Without them you are at the partially connected level of <a href="#digitisation-level">Digitisation level</a>. Results still reach phones, but you also print scoreboards for the courts. Competitor tags are printed at every level, so they are not a cost of skipping the screens.</p>
+</li>
+<li>
+<p><strong>The court display is usually driven from the operator's own machine</strong> over an HDMI cable rather than from a separate device. The console and the board are then two tabs in one browser on one computer. Scores reach the board without a network hop, and it keeps updating through a Wi-Fi drop. This is a client-side arrangement at the court and holds whichever way you host the server. Refer to <a href="../../../architecture/infrastructure-architecture/#keep-the-court-scoreboard-alive-on-the-same-machine-hdmi">Keep the court scoreboard alive on the same machine</a>.</p>
+</li>
+<li>
+<p><strong>Spectator phones may use their own network</strong> rather than venue Wi-Fi when the app is cloud-hosted, so they do not add to your local network load and interfere with the app operations.</p>
+</li>
 </ul>
 <p>Refer to <a href="../../spectators/following/">Following a tournament</a> for the full list of display and viewer URLs, including the streaming overlay variant.</p>
 <h2 id="start-with-your-first-tournament">Start with your first tournament</h2>

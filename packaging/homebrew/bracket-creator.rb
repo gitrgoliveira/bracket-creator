@@ -32,16 +32,16 @@ cask "bracket-creator" do
     strategy :github_latest
   end
 
-  # LSMinimumSystemVersion in packaging/macos/Info.plist.
-  depends_on macos: ">= :ventura"
+  # LSMinimumSystemVersion in packaging/macos/Info.plist; the symbol means
+  # this release or a later one.
+  depends_on macos: :ventura
 
   app "Bracket Creator.app"
 
   # Clears the download mark so the app opens with no Gatekeeper alert; see
   # the header comment for why.
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-dr", "com.apple.quarantine", "#{appdir}/Bracket Creator.app"]
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Bracket Creator.app"]
   end
 
   # The remembered folders (launcher.json) and the launch log.

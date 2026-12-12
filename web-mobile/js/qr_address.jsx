@@ -462,9 +462,9 @@ export function scrollToPhoneTest() {
 // when computerMoved holds. Three equal buttons: Edit details, Test with your
 // phone (the screen's own phone test, or the dashboard's dialog) and This
 // address is right, with the line under them saying what the last one does.
-// The three buttons are always in view; in a dialog they share one compact row
-// at every width (css/styles.css), so the banner leaves the downloads under it
-// in reach.
+// The three buttons are always in view, never behind a disclosure; where the
+// banner is narrow (a phone, every dialog) they stack one per line, full width
+// (css/styles.css).
 export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-page-banner' }) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -601,9 +601,11 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
         }));
         clearPrintRecords(qr.password, records).then(
             (answer) => {
-                // The list goes with the button that holds the focus.
-                focusPageAnchor(pressed);
-                qr.apply({ records: (answer && answer.records) || [] });
+                const left = (answer && answer.records) || [];
+                // The list goes with the button that holds the focus, unless a
+                // printout made again since the read keeps it listed.
+                if (reprintRecords(left, publicURL).length === 0) focusPageAnchor(pressed);
+                qr.apply({ records: left });
                 qr.refresh();
             },
             (err) => setError(shownMessage(err, 'Not saved: ')),

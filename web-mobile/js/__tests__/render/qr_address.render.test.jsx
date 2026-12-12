@@ -86,25 +86,15 @@ describe('MovedBanner', () => {
 
     it('always shows its three buttons and the line under them, in one actions row, never behind a disclosure', () => {
         const props = { qr: qrOf(status()), onEditDetails: vi.fn(), onTestPhone: vi.fn() };
-        const saved = window.matchMedia;
-        const widths = [saved, () => ({ matches: true, addEventListener() {}, removeEventListener() {} })];
-        try {
-            for (const matchMedia of widths) {
-                window.matchMedia = matchMedia;
-                const { unmount } = render(<MovedBanner {...props} />);
-                const banner = screen.getByTestId('qr-moved-banner');
-                expect(banner.querySelector('details, summary')).toBeNull();
-                const row = banner.querySelector('.qr-banner__actions--moved');
-                const buttons = [EDIT_DETAILS_LABEL, TEST_PHONE_LABEL, ADDRESS_RIGHT_LABEL].map((name) => screen.getByRole('button', { name }));
-                buttons.forEach((b) => expect(row.contains(b)).toBe(true));
-                expect(banner.querySelector('.qr-banner__aside')).toBeVisible();
-                fireEvent.click(buttons[0]);
-                expect(props.onEditDetails).toHaveBeenCalledWith(EDIT_PUBLIC_URL);
-                unmount();
-            }
-        } finally {
-            window.matchMedia = saved;
-        }
+        render(<MovedBanner {...props} />);
+        const banner = screen.getByTestId('qr-moved-banner');
+        expect(banner.querySelector('details, summary')).toBeNull();
+        const row = banner.querySelector('.qr-banner__actions--moved');
+        const buttons = [EDIT_DETAILS_LABEL, TEST_PHONE_LABEL, ADDRESS_RIGHT_LABEL].map((name) => screen.getByRole('button', { name }));
+        buttons.forEach((b) => expect(row.contains(b)).toBe(true));
+        expect(banner.querySelector('.qr-banner__aside')).toBeVisible();
+        fireEvent.click(buttons[0]);
+        expect(props.onEditDetails).toHaveBeenCalledWith(EDIT_PUBLIC_URL);
     });
 
     it('says so when the computer has no address', () => {
@@ -280,6 +270,24 @@ describe('ReprintList', () => {
             button.focus();
             fireEvent.click(button);
             await waitFor(() => expect(heading).toHaveFocus());
+        } finally {
+            heading.remove();
+        }
+    });
+
+    it('keeps the focus on its button when a printout made again keeps the list', async () => {
+        req.clearPrintRecords.mockResolvedValue({ records });
+        const heading = document.createElement('h1');
+        heading.className = 'page-head__title';
+        document.body.appendChild(heading);
+        try {
+            const qr = qrOf(status({ records }));
+            render(<ReprintList qr={qr} publicURL={NEW} competitions={comps} />);
+            const button = screen.getByRole('button', { name: REPRINTED_LABEL });
+            button.focus();
+            fireEvent.click(button);
+            await waitFor(() => expect(qr.apply).toHaveBeenCalledWith({ records }));
+            expect(button).toHaveFocus();
         } finally {
             heading.remove();
         }

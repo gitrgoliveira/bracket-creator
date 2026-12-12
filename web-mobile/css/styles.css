@@ -13949,8 +13949,8 @@ button.bc-side.swap-pick.swap-pick--worse {
 }
 
 /* A button inside these groups keeps its label on one line. The moved banner's
-   row in a dialog (above) is the one exception: it breaks between words when
-   the three labels do not fit side by side. */
+   buttons in a dialog (above) are the one exception: stacked full width, a
+   label too long for the dialog breaks between words. */
 .qr-banner__actions .btn,
 .qr-phone-test__body .btn {
   white-space: nowrap;

@@ -22,5 +22,5 @@ pyparsing==3.3.3
 PyYAML==6.0.4
 tomli==2.5.0
 verspec==0.2.1
-zensical==0.1.4
-zensical-ui==0.0.44
+zensical==0.1.6
+zensical-ui==0.0.45

@@ -74,13 +74,14 @@ const _subscribers = new Set();
 // id (a restarted server that has sent nothing yet) resets it, since the
 // browser keeps the old id when a frame carries none.
 //
-// bc-slim FR17: an id is a place in ONE server process's stream, its run, which
-// the stream names in its first frame (the hello) and on resync_required. The
-// id rides with its run (`run=`), and the hub answers resync_required for a run
-// it did not issue, so a restarted server whose seq has passed the id never
-// replays its own events as the ones this page missed. A hello naming another
-// run than the id's drops the id: the stream is the new run's from then on, and
-// its resync_required (sent for the old run) names the new place.
+// bc-slim FR17: an id is a place in ONE hub's stream (a server's, or an opened
+// folder's in launch mode), its run, which the stream names in its first frame
+// (the hello) and on resync_required. The id rides with its run (`run=`), and
+// the hub answers resync_required for a run it did not issue, so a restarted
+// server whose seq has passed the id never replays its own events as the ones
+// this page missed. A hello naming another run than the id's drops the id: the
+// stream is the new run's from then on, and its resync_required (sent for the
+// old run) names the new place.
 let _lastEventId = '';
 let _eventRun = '';
 // The id seedEventResume last took, so a newer seed may replace it while the
@@ -340,7 +341,7 @@ function _startTry() {
         // which no retry can mend: the page is told (it drops the password and
         // asks for it again) and the change of audience reopens the stream, so
         // no ticket is asked for again with the same password.
-        if (noteRefusedCredential(res.status)) {
+        if (noteRefusedCredential(res.status, headers)) {
             _credentialRefused = true;
             _retireAllTries();
             _fanOutStatus('error');

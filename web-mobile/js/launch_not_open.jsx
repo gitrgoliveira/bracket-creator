@@ -57,12 +57,14 @@ function Hourglass() {
 // when the next is due is skipped).
 // `children` is drawn under the message: the organiser's computer puts its way
 // out there (the open folder, another tournament, Stop).
-export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POLL_MS, children }) {
+// `stopped`: Bracket Creator was stopped from this page, so there is nothing
+// to wait for: only `children`, which say so, are drawn and nothing is asked.
+export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POLL_MS, stopped = false, children }) {
     const words = NOT_OPEN_WORDS[reason] || NOT_OPEN_WORDS.notOpen;
     const tickRef = useRef(onTick);
     useEffect(() => { tickRef.current = onTick; });
     useEffect(() => {
-        if (!everyMs) return undefined;
+        if (!everyMs || stopped) return undefined;
         let out = false;
         const timer = setInterval(() => {
             if (out || typeof tickRef.current !== 'function') return;
@@ -73,14 +75,18 @@ export function LaunchNotOpen({ reason = 'notOpen', onTick, everyMs = LAUNCH_POL
                 .finally(() => { out = false; });
         }, everyMs);
         return () => clearInterval(timer);
-    }, [everyMs]);
+    }, [everyMs, stopped]);
     return (
         <main className="not-open" data-testid="launch-not-open">
             <div className="card card--pad-lg">
-                <div className="not-open__icon"><Hourglass /></div>
-                <h1 className="not-open__title">{words.title}</h1>
-                <p>{words.lead}</p>
-                <p className="not-open__wait" role="status">{words.wait}</p>
+                {!stopped && (
+                    <>
+                        <div className="not-open__icon"><Hourglass /></div>
+                        <h1 className="not-open__title">{words.title}</h1>
+                        <p>{words.lead}</p>
+                        <p className="not-open__wait" role="status">{words.wait}</p>
+                    </>
+                )}
                 {children}
             </div>
         </main>

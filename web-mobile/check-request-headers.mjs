@@ -15,7 +15,9 @@
 //
 // What is policed: a string literal naming X-Tournament-Password,
 // X-Tournament-Id or X-Confirm-Password (any case: header names are), outside
-// the owner. Comments are blanked first, so prose may name the headers.
+// the owner's two functions (OWNER_FUNCTIONS). The owner's own file is scanned
+// like any other, so a request it makes itself may not build its headers by
+// hand either. Comments are blanked first, so prose may name the headers.
 //
 // The one ruled exemption, carried as data in ALLOWED below:
 //
@@ -41,13 +43,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve, dirname, relative, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { walk, scanSource, printViolations } from './check-helpers.mjs';
+import { walk, scanSource, blankFunction, printViolations } from './check-helpers.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)));
 const JS_DIR = resolve(ROOT, 'js');
 
-// The module that OWNS the headers.
+// The module that OWNS the headers, and the functions in it that may name them:
+// the one that builds them, and the one that reads back which password a refused
+// request carried.
 export const OWNER = 'api_client_requests.jsx';
+const OWNER_FUNCTIONS = ['requestHeaders', 'sentPassword'];
 
 // Exempt by ruling, with the reason above.
 export const ALLOWED = new Set(['launch_api.jsx']);
@@ -59,13 +64,17 @@ export const FORBIDDEN = [
   },
 ];
 
+// scanFile: the hits of one file, by its name and source.
+export function scanFile(name, src) {
+  if (ALLOWED.has(name)) return [];
+  return scanSource(name === OWNER ? OWNER_FUNCTIONS.reduce(blankFunction, src) : src, FORBIDDEN);
+}
+
 export function findViolations(dir = JS_DIR) {
   const violations = [];
   for (const file of walk(dir)) {
-    const name = basename(file);
-    if (name === OWNER || ALLOWED.has(name)) continue;
     const rel = relative(ROOT, file);
-    for (const hit of scanSource(readFileSync(file, 'utf8'), FORBIDDEN)) {
+    for (const hit of scanFile(basename(file), readFileSync(file, 'utf8'))) {
       violations.push({ rel, ...hit });
     }
   }

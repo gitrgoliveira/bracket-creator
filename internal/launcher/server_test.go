@@ -96,14 +96,17 @@ func (o *fakeOpener) count() int {
 // routePicker is the folder window in these tests.
 type routePicker struct {
 	available bool
-	chosen    string
-	err       error
-	block     chan struct{}
-	started   chan struct{}
+	// startDir is where the window was last opened.
+	startDir string
+	chosen   string
+	err      error
+	block    chan struct{}
+	started  chan struct{}
 }
 
 func (p *routePicker) Available() bool { return p.available }
-func (p *routePicker) PickFolder(ctx context.Context, _, _ string) (string, error) {
+func (p *routePicker) PickFolder(ctx context.Context, _, startDir string) (string, error) {
+	p.startDir = startDir
 	if p.block != nil {
 		close(p.started)
 		select {
@@ -262,6 +265,75 @@ func TestNoFolderOpenRefusesOtherAPIAndServesTheAppFiles(t *testing.T) {
 	bare := newServerFixture(t, func(c *Config) { c.Assets = nil })
 	if rec := bare.do(httptest.NewRequest(http.MethodGet, "/", nil)); rec.Code != http.StatusNotFound {
 		t.Fatalf("no assets: %d", rec.Code)
+	}
+}
+
+// TestOrganiserPagesAreNeverFramed pins that a page of another site cannot put
+// an organiser page in a frame and have its buttons pressed unseen, before and
+// after a folder is open, while a venue may still embed the public pages. The
+// paths are the app's own table of operator pages, so the launcher's test for
+// one cannot drift from the app's.
+func TestOrganiserPagesAreNeverFramed(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "mobileapp", "testdata", "operator_path_cases.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Cases []struct {
+			Path     string `json:"path"`
+			Operator bool   `json:"operator"`
+		} `json:"cases"`
+	}
+	if err := json.Unmarshal(raw, &table); err != nil || len(table.Cases) == 0 {
+		t.Fatalf("the table of operator pages: %d cases, %v", len(table.Cases), err)
+	}
+
+	f := newServerFixture(t, nil)
+	check := func(state, body string) {
+		t.Helper()
+		for _, tc := range table.Cases {
+			wantPolicy, wantOptions := "", ""
+			if tc.Operator {
+				wantPolicy, wantOptions = "frame-ancestors 'none'", "DENY"
+			}
+			rec := f.do(httptest.NewRequest(http.MethodGet, tc.Path, nil))
+			if rec.Body.String() != body {
+				t.Errorf("%s: %s answered %q", state, tc.Path, rec.Body.String())
+			}
+			if got := rec.Header().Get("Content-Security-Policy"); got != wantPolicy {
+				t.Errorf("%s: %s: Content-Security-Policy %q, want %q", state, tc.Path, got, wantPolicy)
+			}
+			if got := rec.Header().Get("X-Frame-Options"); got != wantOptions {
+				t.Errorf("%s: %s: X-Frame-Options %q, want %q", state, tc.Path, got, wantOptions)
+			}
+		}
+	}
+	check("no folder open", "assets")
+	folder := t.TempDir()
+	if rec := f.openPath(t, folder, false, ""); rec.Code != http.StatusOK {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body.String())
+	}
+	check("a folder open", "instance:"+filepath.Base(folder))
+}
+
+// TestTheFolderPageIsNeverFramedAtAnyAddress: until a folder is open, this
+// computer gets the folder page at every address, so none of them may be
+// framed there; another device gets a page with nothing to press. Once a folder
+// is open, a public page is a public page again.
+func TestTheFolderPageIsNeverFramedAtAnyAddress(t *testing.T) {
+	f := newServerFixture(t, nil)
+	framing := func(r *http.Request) string { return f.do(r).Header().Get("X-Frame-Options") }
+	if got := framing(localRequest(http.MethodGet, "/", nil)); got != "DENY" {
+		t.Errorf("no folder open, this computer: X-Frame-Options %q", got)
+	}
+	if got := framing(httptest.NewRequest(http.MethodGet, "/", nil)); got != "" {
+		t.Errorf("no folder open, another device: X-Frame-Options %q", got)
+	}
+	if rec := f.openPath(t, t.TempDir(), false, ""); rec.Code != http.StatusOK {
+		t.Fatalf("open: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := framing(localRequest(http.MethodGet, "/", nil)); got != "" {
+		t.Errorf("a folder open, this computer: X-Frame-Options %q", got)
 	}
 }
 
@@ -673,6 +745,77 @@ func TestSwitchingAwayFromATournamentAsksItsPassword(t *testing.T) {
 	}
 }
 
+// openWarned asks to make and open path, from a page that warned about running
+// matches.
+func (f *serverFixture) openWarned(path string, running int, password string) *httptest.ResponseRecorder {
+	r := localRequest(http.MethodPost, "/api/launcher/open", map[string]any{"path": path, "create": true, "running": running})
+	r.Header.Set(passwordHeader, password)
+	return f.do(r)
+}
+
+// TestSwitchingWarnsAgainWhenMoreMatchesRunThanThePageSaid pins that a switch
+// closes no running match the organiser was not warned about, and that a
+// refused one leaves nothing on disk.
+func TestSwitchingWarnsAgainWhenMoreMatchesRunThanThePageSaid(t *testing.T) {
+	f := newStopFixture(t, true)
+	old := &fakeInstance{name: "Spring", holds: true, password: "s3cret"}
+	first := f.srv.Folder()
+	f.srv.current.Store(&openFolder{path: first, inst: old})
+	parent := filepath.Join(t.TempDir(), "not made yet")
+	next := filepath.Join(parent, "Autumn")
+
+	refused := func(said, runningNow int, sentence string) {
+		t.Helper()
+		f.src.set("Spring Taikai", runningNow, nil)
+		m := expectRefusal(t, f.openWarned(next, said, "s3cret"), http.StatusConflict, openWarningCode)
+		if m["running"] != float64(runningNow) || m["error"] != sentence {
+			t.Fatalf("refusal with %d running, %d said: %v", runningNow, said, m)
+		}
+		if _, err := os.Stat(parent); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("a refused switch made the folder: %v", err)
+		}
+		if f.opener.count() != 0 || f.srv.Folder() != first || old.closes.Load() != 0 {
+			t.Fatal("a refused switch opened the new folder or closed the open one")
+		}
+	}
+	refused(0, 1, "Not opened: 1 match running: courts disconnect. Open the folder anyway?")
+	refused(1, 3, "Not opened: 3 matches running: courts disconnect. Open the folder anyway?")
+
+	// The password is asked first: the count is told to no one without it.
+	m := expectRefusal(t, f.openWarned(next, 0, "guess"), http.StatusUnauthorized, "wrong_password")
+	if _, told := m["running"]; told {
+		t.Fatalf("a wrong password was told the running matches: %v", m)
+	}
+
+	// Fewer run than the page said: the organiser was warned of them all.
+	f.src.set("Spring Taikai", 2, nil)
+	if rec := f.openWarned(next, 3, "s3cret"); rec.Code != http.StatusOK || f.srv.Folder() != next {
+		t.Fatalf("switch after the warning: %d %s", rec.Code, rec.Body.String())
+	}
+	if old.closes.Load() != 1 {
+		t.Fatalf("the folder switched from closed %d times", old.closes.Load())
+	}
+}
+
+func TestOpeningAsksNothingAboutMatchesItDoesNotClose(t *testing.T) {
+	t.Run("the folder already open", func(t *testing.T) {
+		f := newStopFixture(t, true)
+		f.src.set("Spring Taikai", 2, nil)
+		rec := f.openWarned(f.srv.Folder(), 0, "")
+		if m := decodeMap(t, rec); rec.Code != http.StatusOK || m["alreadyOpen"] != true {
+			t.Fatalf("back to the open folder: %d %v", rec.Code, m)
+		}
+	})
+	t.Run("no folder open", func(t *testing.T) {
+		f := newStopFixture(t, true)
+		f.src.set("Spring Taikai", 2, nil)
+		f.srv.current.Store(nil)
+		if rec := f.openWarned(filepath.Join(t.TempDir(), "Autumn"), 0, ""); rec.Code != http.StatusOK {
+			t.Fatalf("a first open: %d %s", rec.Code, rec.Body.String())
+		}
+	})
+}
+
 func TestSwitchingAwayFromAnEmptyFolderAsksNoPassword(t *testing.T) {
 	f := newServerFixture(t, nil)
 	first, second := t.TempDir(), t.TempDir()
@@ -902,9 +1045,27 @@ func TestBrowseOpensTheFolderWindow(t *testing.T) {
 	expectRefusal(t, none.do(localRequest(http.MethodPost, "/api/launcher/browse", nil)), http.StatusUnsupportedMediaType, badRequestCode)
 }
 
-func TestBrowseRefusesAStartFolderThatGoesUp(t *testing.T) {
-	f := newServerFixture(t, func(c *Config) { c.Browse = NewBrowse(&routePicker{available: true, chosen: t.TempDir()}) })
-	expectRefusal(t, f.do(localRequest(http.MethodPost, "/api/launcher/browse", map[string]any{"near": "~/../other"})), http.StatusBadRequest, "folder_path_not_full")
+// TestBrowseIgnoresAStartFolderThatGoesUp: the box's path only says where the
+// window starts, so one that goes up with ".." opens the window at its own
+// choice, and that path reaches no file call.
+func TestBrowseIgnoresAStartFolderThatGoesUp(t *testing.T) {
+	picker := &routePicker{available: true, chosen: t.TempDir()}
+	f := newServerFixture(t, func(c *Config) { c.Browse = NewBrowse(picker) })
+	browse := func(near string) {
+		t.Helper()
+		rec := f.do(localRequest(http.MethodPost, "/api/launcher/browse", map[string]any{"near": near}))
+		if m := decodeMap(t, rec); rec.Code != http.StatusOK || m["path"] != picker.chosen {
+			t.Fatalf("browse near %q: %d %v", near, rec.Code, m)
+		}
+	}
+	browse("~")
+	if picker.startDir != f.home {
+		t.Fatalf("near the home folder the window started at %q, want %q", picker.startDir, f.home)
+	}
+	browse("~/../" + filepath.Base(f.home))
+	if picker.startDir != "" {
+		t.Fatalf("a path that goes up started the window at %q", picker.startDir)
+	}
 }
 
 func TestDotDotStepIsAStepNotAName(t *testing.T) {

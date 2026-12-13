@@ -47,6 +47,82 @@ describe('scopeKey and unscopeKey', () => {
     });
 });
 
+// An operator's tablet that reloads while the server cannot say which
+// tournament is open takes the one it had open last, on its own word.
+describe('assumeLastTournament', () => {
+    it('takes the tournament this device learned last, and runs what waited for one', async () => {
+        scope.learnTournamentId(ID);
+        vi.resetModules();
+        scope = await import('../tournament_scope.jsx');
+        const told = vi.fn();
+        scope.afterTournamentKnown(told);
+        scope.assumeLastTournament();
+        expect(scope.openTournamentId()).toBe(ID);
+        expect(scope.tournamentAssumed()).toBe(true);
+        expect(told).toHaveBeenCalledExactlyOnceWith(ID);
+    });
+
+    it('takes none on a device that never had one open, and never over a tournament the page holds', () => {
+        scope.assumeLastTournament();
+        expect(scope.openTournamentId()).toBeNull();
+        expect(scope.tournamentAssumed()).toBe(false);
+        scope.learnTournamentId(ID);
+        scope.keepLastTournament(OTHER);
+        scope.assumeLastTournament();
+        expect(scope.openTournamentId()).toBe(ID);
+        expect(scope.tournamentAssumed()).toBe(false);
+    });
+
+    it('the server naming the same one confirms it, once; only then do the bare keys move under it', () => {
+        localStorage.setItem('bc_watchlist', '["p1"]');
+        scope.keepLastTournament(ID);
+        const confirmed = vi.fn();
+        scope.onTournamentConfirmed(confirmed);
+        scope.assumeLastTournament();
+        expect(localStorage.getItem('bc_watchlist'), 'a guess moves nothing').toBe('["p1"]');
+        expect(confirmed).not.toHaveBeenCalled();
+        expect(scope.learnTournamentId(ID)).toBe(true);
+        expect(scope.learnTournamentId(ID)).toBe(true);
+        expect(scope.tournamentAssumed()).toBe(false);
+        expect(confirmed).toHaveBeenCalledExactlyOnceWith(ID);
+        expect(localStorage.getItem(`bc_watchlist:${ID}`)).toBe('["p1"]');
+        expect(localStorage.getItem('bc_watchlist')).toBeNull();
+    });
+
+    it('the server naming another one is not learned: the page stays on the assumed one until it reloads', () => {
+        scope.keepLastTournament(ID);
+        scope.assumeLastTournament();
+        expect(scope.learnTournamentId(OTHER)).toBe(false);
+        expect(scope.openTournamentId()).toBe(ID);
+        expect(scope.tournamentAssumed()).toBe(true);
+    });
+
+    it('a tournament learned without a guess confirms nothing', () => {
+        const confirmed = vi.fn();
+        scope.onTournamentConfirmed(confirmed);
+        scope.learnTournamentId(ID);
+        expect(confirmed).not.toHaveBeenCalled();
+    });
+
+    it('forgets the tournament before when the new one cannot be stored, so a later start never takes the wrong one', () => {
+        scope.keepLastTournament(ID);
+        const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+        try {
+            scope.keepLastTournament(OTHER);
+        } finally {
+            full.mockRestore();
+        }
+        expect(localStorage.getItem('bc_last_tournament_v1')).toBeNull();
+    });
+
+    it('a server that names none is remembered as none', () => {
+        scope.keepLastTournament(ID);
+        scope.keepLastTournament('');
+        scope.assumeLastTournament();
+        expect(scope.openTournamentId()).toBeNull();
+    });
+});
+
 describe('learnTournamentId', () => {
     it('keeps the first id it learns for the page\'s life', () => {
         expect(scope.openTournamentId()).toBeNull();

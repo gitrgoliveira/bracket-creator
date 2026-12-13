@@ -995,7 +995,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			if tournamentUnclaimed(names.verifier, t) {
 				publicT.ID = ""
 			}
-			setEventSeq(c, seq)
+			setEventSeq(c, hub, seq)
 			c.JSON(http.StatusOK, versioned)
 		} else {
 			// No tournament configured yet is a normal bootstrap state, not an
@@ -1003,7 +1003,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			// tournament gate without the browser logging a console 404.
 			// fetchTournament (api_client_tournament.jsx) treats a null payload as "no
 			// tournament" exactly like it did the old 404.
-			setEventSeq(c, seq)
+			setEventSeq(c, hub, seq)
 			c.JSON(http.StatusOK, nil)
 		}
 	})
@@ -1028,7 +1028,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			return json.Marshal(comps)
 		})
 
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 
 	// The public home's slim read (handlers_viewer_window.go): every
@@ -1047,7 +1047,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			}
 			return json.Marshal(gin.H{"competitions": comps})
 		})
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 
 	r.GET("/competitions/:id", func(c *gin.Context) {
@@ -1399,6 +1399,6 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
 		}
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 }

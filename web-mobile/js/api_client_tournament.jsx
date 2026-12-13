@@ -16,7 +16,7 @@ import { NOT_SENT_NO_CONNECTION } from './write_result.jsx';
 import { TOURNAMENT_BASE, tournamentRefusal } from './document_versions.jsx';
 import {
     _directFetch, _backupRequest, _backupFilename, _restoreForm, readHeaders, readFailure,
-    requestHeaders, apiFetch, noteTournamentNamed,
+    requestHeaders, apiFetch, readAuthConfig,
 } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import { _dequeue, _entriesFor } from './api_client_queue.jsx';
@@ -29,14 +29,6 @@ import { _outboxWrite, _isFollowed } from './api_client_enqueue.jsx';
 import { _newClientId } from './api_client_members.jsx';
 import { _inFlight } from './api_client_store.jsx';
 import { noteReadSeq } from './read_seq.jsx';
-import { isLaunchMode, fetchLaunchAuthConfig } from './launch_api.jsx';
-
-// _notedAuthConfig: an auth-config answer, its tournament id told to
-// noteTournamentNamed first (another than this page's reloads it).
-function _notedAuthConfig(cfg) {
-    if (cfg && typeof cfg === 'object') noteTournamentNamed(cfg.tournamentId);
-    return cfg;
-}
 
 // The password change: direct (_directFetch), with the version it was made
 // from. A save of the settings this device still has queued is made stale
@@ -62,7 +54,8 @@ export const tournamentApi = {
     // Read as the page reads (readHeaders, bc-hnam): the organiser's password
     // from an admin route, the reveal keys from a public page.
     async fetchTournament() {
-        const res = await apiFetch('/api/viewer/tournament', { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch('/api/viewer/tournament', { headers });
         // "No tournament configured yet" is a normal bootstrap state, not an
         // error: return null so callers open the create-tournament gate quietly
         // instead of logging a console error. Newer servers signal it with a 200
@@ -74,7 +67,7 @@ export const tournamentApi = {
         }
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error, 'tournament');
+            throw readFailure(res.status, headers, err.error, 'tournament');
         }
         // A settings save this device still has queued shows (G4b). The
         // answer's stream position rides on the object returned (read_seq.jsx).
@@ -83,30 +76,8 @@ export const tournamentApi = {
     // Public endpoint: returns {mode: "file"|"locked", resetEnabled: bool}.
     // Mounted on App() boot to decide whether to render the "Forgot
     // password?" link in AuthModal and whether the /reset SPA route
-    // should show a form or an "operator-disabled" message. Always
-    // resolves (never rejects): non-2xx responses, network failures, and
-    // JSON parse errors all fall back to the file-mode default so a
-    // fresh-deploy SPA pointed at an older server without this endpoint
-    // still works, and any transport error doesn't break sign-in.
-    // A `mobile-app` server's answer fails open to file mode. A launch's never
-    // does: there a failure throws (fetchLaunchAuthConfig), since a launch that
-    // did not answer is "not open yet", never a server in file mode.
-    // It carries no X-Tournament-Id (requestHeaders), and nor does the version
-    // read: they say which tournament and build the server holds, so they are
-    // answered whatever this page holds. An answer naming another tournament
-    // than this page's reloads the page (noteTournamentNamed, bc-dclk FR15).
-    async fetchAuthConfig() {
-        if (isLaunchMode()) return _notedAuthConfig(await fetchLaunchAuthConfig());
-        try {
-            const res = await fetch('/api/auth-config');
-            if (!res.ok) {
-                return { mode: 'file', resetEnabled: true };
-            }
-            return _notedAuthConfig(await res.json());
-        } catch {
-            return { mode: 'file', resetEnabled: true };
-        }
-    },
+    // should show a form or an "operator-disabled" message.
+    fetchAuthConfig: readAuthConfig,
     async fetchVersion() {
         try {
             const res = await fetch('/api/version');

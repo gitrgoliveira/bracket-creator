@@ -1,6 +1,7 @@
 package mobileapp
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -148,7 +149,7 @@ type SSEEvent struct {
 	Type EventType `json:"type"`
 	Data any       `json:"data"`
 	Seq  int64     `json:"seq"`
-	// Run names the stream's run (eventRun) on resync_required, the frame
+	// Run names the stream's run (Hub.run) on resync_required, the frame
 	// that starts a client's seqs again; a broadcast event leaves it out, as
 	// the stream's hello already named it (bc-slim FR17).
 	Run string `json:"run,omitempty"`
@@ -213,6 +214,19 @@ type Hub struct {
 	// write lock to add to history in the same critical section so
 	// replay readers see a consistent (seq, history) snapshot).
 	seq atomic.Int64
+
+	// run names this hub's event stream (bc-slim FR17), drawn at random as the
+	// hub is made and never changed. Seqs begin again at 1 in every hub, so a
+	// seq means nothing without the run that issued it: a tablet that stored
+	// seq N and resumes on another hub whose seq has already passed N would
+	// otherwise be replayed that hub's events N+1 onwards, which are not the
+	// ones it missed. Another hub is a restarted server's, or, in launch mode,
+	// the one made for each folder opened, the same folder opened again
+	// included (bc-dclk), so the run is the hub's and never the process's. The
+	// stream names it in its first frame (sseHello) and on resync_required, the
+	// reads beside X-Event-Seq (setEventSeq), and a resume (`?run=`) naming any
+	// other run is answered resync_required (HandleEvents).
+	run string
 
 	// history is a ring buffer of the last HistorySize broadcast
 	// envelopes. Indexed by `seq % HistorySize`. Reads (via
@@ -356,6 +370,7 @@ func NewHubWithLimits(historySize, maxClients int) *Hub {
 		HistorySize:       historySize,
 		MaxClients:        maxClients,
 		HeartbeatInterval: 15 * time.Second,
+		run:               rand.Text(),
 	}
 }
 
@@ -653,13 +668,13 @@ func (h *Hub) snapshotHistorySinceLocked(since int64) (entries []historyEntry, c
 // JS work. The SPA never relies on that auto-reconnect: it closes the
 // source on an error and opens a new one, which carries no header, so it
 // sends the last id it saw as the `lastEventId` query parameter instead,
-// with the run that id belongs to as `run` (bc-slim FR17, eventRun).
+// with the run that id belongs to as `run` (bc-slim FR17, Hub.run).
 // The header wins when both are present.
 func (h *Hub) HandleEvents() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var lastEventID int64
 		// The run the client's Last-Event-ID belongs to (bc-slim FR17): a
-		// seq another process issued is no place in this one's stream.
+		// seq another hub issued is no place in this one's stream.
 		resumeRun := c.Query("run")
 		raw := c.GetHeader("Last-Event-ID")
 		if raw == "" {
@@ -742,7 +757,7 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 		// tournament's data can tell it must reload too. It is shaped as a
 		// heartbeat (no id:, no seq consumed), which every client already
 		// takes as liveness only.
-		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild(), Run: eventRun, TournamentID: h.openTournamentID()}); err == nil {
+		if hello, err := json.Marshal(sseHello{Type: "heartbeat", Hello: true, NowMs: time.Now().UnixMilli(), Build: AppBuild(), Run: h.run, TournamentID: h.openTournamentID()}); err == nil {
 			if _, werr := fmt.Fprintf(c.Writer, "data: %s\n\n", hello); werr == nil {
 				c.Writer.Flush()
 			}
@@ -765,18 +780,18 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 			// the first post-restart event (seq=1) as a stale duplicate and drop it,
 			// leaving the screen silently stale.
 			// And when the client names the run its Last-Event-ID came from
-			// and it is not this process's (bc-slim FR17): a restarted server
-			// whose seq has already passed the client's would otherwise
-			// replay its own events from there, which are not the ones the
-			// client missed. A client that names no run (an integration from
+			// and it is not this hub's (bc-slim FR17): a restarted server, or
+			// a folder opened again in launch mode, whose seq has already
+			// passed the client's would otherwise replay its own events from
+			// there, which are not the ones the client missed. A client that names no run (an integration from
 			// before runs) is judged on the seq alone, as it always was.
-			unsatisfiable := !complete || lastEventID > currentHeadSeq || (resumeRun != "" && resumeRun != eventRun)
+			unsatisfiable := !complete || lastEventID > currentHeadSeq || (resumeRun != "" && resumeRun != h.run)
 			if unsatisfiable {
 				// A gap-free replay is impossible. Tell the client to resync (reset
 				// its in-memory lastSeq + full refetch). Fall through to the normal
 				// streaming loop afterwards.
-				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d, clientRun=%q, serverRun=%q); sending resync_required\n", lastEventID, complete, currentHeadSeq, resumeRun, eventRun)
-				resyncEvent := SSEEvent{Type: EventResyncRequired, Seq: currentHeadSeq, Run: eventRun}
+				fmt.Printf("SSE replay: client Last-Event-ID=%d not satisfiable (complete=%v, headSeq=%d, clientRun=%q, serverRun=%q); sending resync_required\n", lastEventID, complete, currentHeadSeq, resumeRun, h.run)
+				resyncEvent := SSEEvent{Type: EventResyncRequired, Seq: currentHeadSeq, Run: h.run}
 				resyncPayload, err := json.Marshal(resyncEvent)
 				if err != nil {
 					fmt.Printf("SSE resync marshal error: %v\n", err)
@@ -869,7 +884,7 @@ func (h *Hub) HandleEvents() gin.HandlerFunc {
 // logged so a degraded connection leaves a breadcrumb without
 // stalling the broadcast path.
 // sseHello is the stream's first data frame (bc-evts F2): a heartbeat that
-// also names the server's build (AppBuild), the stream's run (eventRun,
+// also names the server's build (AppBuild), the stream's run (Hub.run,
 // bc-slim FR17), which every event after it on the stream belongs to, and
 // the open tournament's id (state.Tournament.ID; "" while no tournament
 // is stored).

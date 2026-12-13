@@ -22,10 +22,10 @@
 
 import {
     launcherApi, goToOrganiserPage, ORGANISER_PATH, isLaunchMode, launchBootPhase, openLaunchBoot,
-    fetchLaunchAuthConfig, LAUNCH_POLL_MS,
+    askAuthConfig, LAUNCH_POLL_MS, LAUNCH_FOLDER_PATH,
 } from './launch_api.jsx';
 import { LaunchNotOpen } from './launch_not_open.jsx';
-import { storedCredential, learnTournamentId } from './tournament_scope.jsx';
+import { storedCredential, learnTournamentId, assumeLastTournament, tournamentAssumed } from './tournament_scope.jsx';
 import { acceptTap } from './tap_guard.jsx';
 
 const { useState, useEffect, useRef, useCallback } = React;
@@ -79,6 +79,15 @@ export function primaryLabel({ choice, recent, otherPath, opening, openFolder })
     return opening ? 'Making the folder…' : 'Make the folder and start';
 }
 
+// folderNameProblem: why `name` cannot name a new tournament's folder, or ''.
+// A slash would make folders inside folders, and "." or ".." is the place
+// itself or the one above it.
+export function folderNameProblem(name) {
+    if (/[\\/]/.test(name)) return 'A folder name cannot hold / or \\. Write a date with dashes, as in Spring 5-12-2026.';
+    if (/^\.+$/.test(name)) return 'Dots alone do not name a folder. Give it a name, as in Spring 2026.';
+    return '';
+}
+
 // storedAdminPassword: the admin password this browser signed in with for the
 // tournament open now (kept per tournament, tournament_scope.jsx), sent when
 // switching away from it; the page asks for it when there is none or the
@@ -89,7 +98,7 @@ export function storedAdminPassword() {
 
 export const FOLDER_PAGE_TITLE = 'Open a tournament - Bracket Creator';
 
-const PASSWORD_CODES =new Set(['password_required', 'wrong_password']);
+const PASSWORD_CODES = new Set(['password_required', 'wrong_password']);
 const FOLDER_CODES = new Set(['folder_missing', 'folder_exists', 'folder_check_failed', 'folder_path_not_full']);
 
 const BROWSE_HINT = 'Browse opens this computer’s own folder window. You can also paste the full path.';
@@ -98,6 +107,11 @@ const NO_PICKER_HINT = 'This computer has no folder window to offer. Paste the f
 const LOCKED_NOTICE = 'Locked mode is not offered when Bracket Creator is opened this way, so the locked password settings are ignored. To run with a locked password, start it from a terminal with: bracket-creator mobile-app --lock-password';
 
 const choiceKey = (choice) => (choice ? (choice.kind === 'recent' ? `recent:${choice.path}` : choice.kind) : '');
+
+// controlOf: where focus goes for a choice, the control that names its folder.
+const controlOf = (choice) => (choice.kind === 'recent'
+    ? { kind: 'radio', path: choice.path }
+    : { kind: 'id', id: choice.kind === 'other' ? 'launch-other-path' : 'launch-new-name' });
 
 const describedBy = (...ids) => ids.filter(Boolean).join(' ') || undefined;
 
@@ -140,6 +154,11 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     useEffect(() => {
         if (!pendingFocus) return;
         setPendingFocus(null);
+        // The press of Open left the focus on that button or, once opening
+        // disabled it, nowhere; anywhere else is a control the organiser has
+        // gone to while the page was reading, and keeps it.
+        const at = document.activeElement;
+        if (pendingFocus.unlessMoved && at !== document.body && at.id !== 'launch-open-button') return;
         if (pendingFocus.kind === 'radio') {
             const el = recentRadioRefs.current.get(pendingFocus.path);
             if (el && !el.disabled) {
@@ -158,19 +177,21 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     }, [pendingFocus]);
 
     // load reads the launcher's state; the first read also sets the choice the
-    // page preselects and the suggested new folder. A read after a refused
-    // open (leaveGone) moves the choice off a recent folder that is now gone,
-    // so the button no longer offers to open it.
-    const load = useCallback(({ first = false, leaveGone = false } = {}) => api.state().then((answer) => {
+    // page preselects and the suggested new folder. A read after a refused open
+    // of a recent folder (`refused`, its path) moves the choice off that folder
+    // when it is now gone, so the button no longer offers to open it. The focus
+    // waits for that answer, since the folder's row loses its control with it.
+    const load = useCallback(({ first = false, refused = '' } = {}) => api.state().then((answer) => {
         if (!mounted.current) return;
         const next = answer || {};
         setLoadError('');
         setSt(next);
         setBrowseAvailable(next.browseAvailable !== false);
-        if (leaveGone) {
-            const gone = (c) => c && c.kind === 'recent'
-                && (next.recent || []).some((r) => r.path === c.path && r.missing);
-            setChoice((cur) => (gone(cur) ? initialChoice(next) : cur));
+        if (refused) {
+            const gone = (next.recent || []).some((r) => r.path === refused && r.missing);
+            const now = gone ? initialChoice(next) : { kind: 'recent', path: refused };
+            setChoice((cur) => (cur.kind === 'recent' && cur.path === refused ? now : cur));
+            setPendingFocus({ ...controlOf(now), unlessMoved: true });
         }
         if (first) {
             setChoice(initialChoice(next));
@@ -180,7 +201,9 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             }
         }
     }).catch((e) => {
-        if (mounted.current) setLoadError((e && e.message) || 'The folder page could not be read.');
+        if (!mounted.current) return;
+        setLoadError((e && e.message) || 'The folder page could not be read.');
+        if (refused) setPendingFocus({ ...controlOf({ kind: 'recent', path: refused }), unlessMoved: true });
     }), [api]);
 
     useEffect(() => { load({ first: true }); }, [load]);
@@ -203,7 +226,6 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
 
     const recent = Array.isArray(st.recent) ? st.recent : [];
     const openFolder = st.folderOpen ? (st.folder || '') : '';
-    const switching = !!st.folderOpen && !!st.holdsTournament;
     const key = choiceKey(choice);
     const errorAt = (k) => (error && error.at === k ? error : null);
 
@@ -264,10 +286,13 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         return { path: joinPath(newParent, newName.trim()), create: true };
     };
 
-    // The server answers the folder already open without asking a password.
+    // The server answers the folder already open without asking a password or
+    // closing a match. `askPassword` is the server's own word that the folder
+    // open now holds a tournament, perhaps one made since the page was read.
     const t0 = target();
-    const leaving = switching && !(t0 && t0.path === openFolder);
-    const running = st.runningMatches || 0;
+    const staying = !!openFolder && !!t0 && t0.path === openFolder;
+    const leaving = !staying && (askPassword || (!!st.folderOpen && !!st.holdsTournament));
+    const running = staying ? 0 : (st.runningMatches || 0);
     const showPassword = leaving && (askPassword || !storedAdminPassword());
 
     const ready = !!choice && !opening && !browsing
@@ -279,11 +304,17 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
         if (ev) ev.preventDefault();
         const t = target();
         if (!ready || !t) return;
+        const nameProblem = t.create ? folderNameProblem(newName.trim()) : '';
+        if (nameProblem) {
+            setError({ at: 'new-name', text: nameProblem });
+            setPendingFocus(controlOf(choice));
+            return;
+        }
         setOpening(true);
         setError(null);
         try {
             const sent = leaving ? (password || storedAdminPassword()) : '';
-            await api.open(t.path, { create: t.create, password: sent });
+            await api.open(t.path, { create: t.create, password: sent, running });
             if (!mounted.current) return;
             onOpened();
         } catch (e) {
@@ -297,13 +328,16 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                 setAskPassword(true);
                 setError({ at: 'password', text });
                 setPendingFocus({ kind: 'id', id: 'launch-password' });
+            } else if (code === 'open_matches_running') {
+                // More matches run than the warning said: it shows the new
+                // count, and Open sends that one.
+                setSt((prev) => ({ ...prev, runningMatches: e.data.running }));
+                setPendingFocus({ kind: 'id', id: 'launch-open-button' });
             } else if (FOLDER_CODES.has(code)) {
                 setError({ at: key, text, folder: e.folder || t.path });
                 // A recent folder may have gone since the page drew it.
-                if (choice.kind === 'recent') load({ leaveGone: true });
-                setPendingFocus(choice.kind === 'recent'
-                    ? { kind: 'radio', path: choice.path }
-                    : { kind: 'id', id: choice.kind === 'other' ? 'launch-other-path' : 'launch-new-name' });
+                if (choice.kind === 'recent') load({ refused: choice.path });
+                else setPendingFocus(controlOf(choice));
             } else {
                 setError({ at: 'page', text });
                 setPendingFocus({ kind: 'id', id: 'launch-open-button' });
@@ -321,6 +355,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                         <span className="folder-choice__name">{entry.name}</span>
                         <span className="folder-choice__path">{entry.path}</span>
                         <span className="folder-choice__missing">Not found. The folder was moved, renamed or is on a drive that is not plugged in. Removing it from the list deletes nothing.</span>
+                        <FolderError error={errorAt(k)} />
                     </span>
                     <button type="button" className="btn btn--ghost folder-choice__remove" aria-label={`Remove from list, ${entry.name}`} onClick={() => forget(entry.path)}>Remove from list</button>
                 </div>
@@ -407,10 +442,11 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                     <div className="field">
                         <label className="field__label" htmlFor="launch-new-name">Folder name</label>
                         <input id="launch-new-name" className="input" value={newName} spellCheck={false} autoComplete="off"
-                            aria-invalid={errorAt('new') ? 'true' : undefined}
-                            aria-describedby={describedBy(browseAvailable && 'launch-new-where-hint', browsing === 'new' && 'launch-new-browsing-hint', errorAt('new') && 'launch-new-error')}
+                            aria-invalid={errorAt('new') || errorAt('new-name') ? 'true' : undefined}
+                            aria-describedby={describedBy(errorAt('new-name') && 'launch-new-name-error', browseAvailable && 'launch-new-where-hint', browsing === 'new' && 'launch-new-browsing-hint', errorAt('new') && 'launch-new-error')}
                             disabled={opening}
-                            onChange={(e) => { setNewName(e.target.value); if (errorAt('new')) setError(null); }} />
+                            onChange={(e) => { setNewName(e.target.value); if (errorAt('new') || errorAt('new-name')) setError(null); }} />
+                        <FolderError id="launch-new-name-error" error={errorAt('new-name')} />
                         {browseAvailable ? (
                             <div className="folder-where">
                                 <div id="launch-new-where-hint" className="field__hint">
@@ -488,7 +524,7 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                     </div>
                 )}
                 {errorAt('page') && <div className="alert alert--error" role="alert">{errorAt('page').text}</div>}
-                {leaving && running > 0 && (
+                {running > 0 && (
                     <div className="alert alert--warn" role="alert" data-testid="launch-switch-warning">{switchWarning(running)}</div>
                 )}
                 <div className="folder-page__actions">
@@ -509,6 +545,15 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
     );
 }
 
+// OUTAGE_CONFIG: what the App is given on an operator page whose first
+// auth-config failed, when this device is signed in to the tournament it had
+// open last: it opens that tournament's stored copy (bc-slim FR16), as on a
+// `mobile-app` page, and goes on asking the server, whose own auth-config it
+// takes as soon as the server is heard from (askServerConfig, app.jsx). Once
+// the server has answered, its word stands: a folder that is not open stays
+// "not open yet".
+const OUTAGE_CONFIG = { mode: 'file', resetEnabled: true, unanswered: true, launch: { folderOpen: true, canChooseFolder: false } };
+
 // LaunchBoot: the page's boot (bc-dclk FR4, FR5). The server marks a launch's
 // index.html (the bc-launch meta tag, isLaunchMode), so the page knows before
 // any request. In launch mode nothing of a tournament starts until auth-config
@@ -516,16 +561,27 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
 // read) mounts only once a folder is open, and the stored write queue loads
 // then too (openLaunchBoot). Before that this computer sees the folder page,
 // and every other device the "not open yet" page, which asks again by itself;
-// an auth-config that failed is "not open yet" as well, never file mode. A
-// `mobile-app` page mounts the App at once, as it always did. `renderApp(cfg)`
-// draws the App with auth-config's answer (null on a `mobile-app` page).
+// an auth-config that failed is "not open yet" as well, never file mode, except
+// on a signed-in operator's tablet (OUTAGE_CONFIG). A `mobile-app` page mounts
+// the App at once, as it always did. `renderApp(cfg)` draws the App with
+// auth-config's answer (null on a `mobile-app` page).
 export function LaunchBoot({ renderApp, launch = isLaunchMode() }) {
     const [boot, setBoot] = useState(() => (launch ? { phase: 'asking', cfg: null } : { phase: 'app', cfg: null }));
+    const answeredRef = useRef(false);
     const ask = useCallback(async () => {
         let cfg;
         try {
-            cfg = await fetchLaunchAuthConfig();
+            cfg = await askAuthConfig();
+            answeredRef.current = true;
         } catch {
+            if (!answeredRef.current && window.operatorSnapshot && window.location.pathname !== LAUNCH_FOLDER_PATH) {
+                assumeLastTournament({ signedIn: true });
+                if (tournamentAssumed()) {
+                    openLaunchBoot();
+                    setBoot({ phase: 'app', cfg: OUTAGE_CONFIG });
+                    return;
+                }
+            }
             setBoot((prev) => (prev.phase === 'app' ? prev : { phase: 'unreachable', cfg: null }));
             return;
         }

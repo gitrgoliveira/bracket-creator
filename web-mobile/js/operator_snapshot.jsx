@@ -26,8 +26,9 @@
 //     (resume, given to api_client_events.jsx seedEventResume): the hub replays
 //     the events since (a few minutes of them: its ring holds 200), or answers
 //     resync_required, after which the page reads everything again. The run
-//     guards a restarted server: its seqs begin again, so a seq from another
-//     process is answered resync_required, never replayed.
+//     guards another hub (a restarted server's, or a folder opened again in
+//     launch mode): its seqs begin again, so a seq from another run is
+//     answered resync_required, never replayed.
 //   - Never shown as current without its time: asOf answers the time what is
 //     shown was last known current, and showsStoredCopy whether it came from
 //     the store with no stream confirming it since (P5.2 draws both).

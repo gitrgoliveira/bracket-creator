@@ -36,15 +36,16 @@ import { noteReadSeq } from './read_seq.jsx';
 // dropped connection or a deadline throws the plain "could not read"
 // sentence, so the card always says it read nothing.
 async function _drawReviewRead(path, password, what) {
+    const headers = requestHeaders({ password });
     let answer;
     try {
-        answer = await _fetchJson(path, { headers: requestHeaders({ password }) });
+        answer = await _fetchJson(path, { headers });
     } catch {
         throw new Error(`Could not read ${what}. Check the connection and try again.`);
     }
     const { res, body } = answer;
     if (!res.ok) {
-        const e = readFailure(res.status, body.message || body.error, what);
+        const e = readFailure(res.status, headers, body.message || body.error, what);
         if (!e.code && body.error) e.code = body.error;
         e.status = res.status;
         throw e;
@@ -86,18 +87,19 @@ export const competitionsApi = {
     // password from an admin route, the reveal keys from a public page, nothing
     // from a court board.
     async fetchCompetitions({ bounded = false } = {}) {
+        const headers = readHeaders();
         if (bounded) {
-            const { res, body } = await _fetchJson('/api/viewer/competitions', { headers: readHeaders() });
-            if (!res.ok) throw readFailure(res.status, body.error, 'competitions');
+            const { res, body } = await _fetchJson('/api/viewer/competitions', { headers });
+            if (!res.ok) throw readFailure(res.status, headers, body.error, 'competitions');
             // _fetchJson reads an unreadable body as {}: never hand that on as
             // the competitions.
             if (!Array.isArray(body)) throw new Error('Failed to fetch competitions (unreadable answer)');
             return noteReadSeq(body.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
         }
-        const res = await apiFetch('/api/viewer/competitions', { headers: readHeaders() });
+        const res = await apiFetch('/api/viewer/competitions', { headers });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error, 'competitions');
+            throw readFailure(res.status, headers, err.error, 'competitions');
         }
         const comps = await res.json();
         if (!Array.isArray(comps)) return comps;
@@ -118,9 +120,10 @@ export const competitionsApi = {
     // read left the console's Refresh on "Refreshing…" until the browser gave
     // up on the connection.
     async fetchCourtMatches(court) {
-        const { res, body: data } = await _fetchJson(`/api/viewer/court/${encodeURIComponent(court)}/matches`, { headers: readHeaders() });
+        const headers = readHeaders();
+        const { res, body: data } = await _fetchJson(`/api/viewer/court/${encodeURIComponent(court)}/matches`, { headers });
         if (!res.ok) {
-            const e = readFailure(res.status, data.error || `Failed to fetch court matches (Status ${res.status})`);
+            const e = readFailure(res.status, headers, data.error || `Failed to fetch court matches (Status ${res.status})`);
             e.status = res.status;
             throw e;
         }
@@ -130,10 +133,11 @@ export const competitionsApi = {
         return noteReadSeq(data.competitions.map((c) => _overlayPendingFields(normalizeViewerCompItem(c))), res);
     },
     async fetchCompetitionDetails(id) {
-        const res = await apiFetch(`/api/viewer/competitions/${id}`, { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch(`/api/viewer/competitions/${id}`, { headers });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            const e = readFailure(res.status, err.error, 'competition details');
+            const e = readFailure(res.status, headers, err.error, 'competition details');
             // The server answered: a caller can tell that from a request
             // that never reached it (the data-issue banner's Reload).
             e.status = res.status;
@@ -489,15 +493,13 @@ export const competitionsApi = {
         return res.json();
     },
     async fetchCalendar(password, signal) {
-        const res = await apiFetch('/api/schedule/calendar', {
-            headers: requestHeaders({ password, always: true }),
-            signal,
-        });
+        const headers = requestHeaders({ password, always: true });
+        const res = await apiFetch('/api/schedule/calendar', { headers, signal });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             // The server answered: the page tells that from a read that never
             // reached it (admin_calendar.jsx opens the stored calendar only then).
-            const e = readFailure(res.status, err.error || "Failed to load the calendar");
+            const e = readFailure(res.status, headers, err.error || "Failed to load the calendar");
             e.status = res.status;
             throw e;
         }
@@ -648,18 +650,20 @@ export const competitionsApi = {
     // when the competition hasn't started yet. Each entry is a
     // state.PlayerStanding (same shape used by pool standings).
     async swissStandings(compID) {
-        const res = await apiFetch(`/api/competitions/${compID}/swiss/standings`, { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch(`/api/competitions/${compID}/swiss/standings`, { headers });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error || "Failed to load Swiss standings");
+            throw readFailure(res.status, headers, err.error || "Failed to load Swiss standings");
         }
         return res.json();
     },
     async leagueStandings(compID) {
-        const res = await apiFetch(`/api/competitions/${compID}/league/standings`, { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch(`/api/competitions/${compID}/league/standings`, { headers });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error || "Failed to load league standings");
+            throw readFailure(res.status, headers, err.error || "Failed to load league standings");
         }
         return res.json();
     },
@@ -743,8 +747,9 @@ export const competitionsApi = {
     // decisions. Endpoint is read-only and unauthenticated: same contract as
     // the other /api/competitions/:id/* GETs surfaced to the viewer.
     async fetchCompetitorStatuses(compID) {
-        const res = await apiFetch(`/api/competitions/${compID}/competitor-status`, { headers: readHeaders() });
-        if (!res.ok) throw readFailure(res.status, "", "competitor statuses");
+        const headers = readHeaders();
+        const res = await apiFetch(`/api/competitions/${compID}/competitor-status`, { headers });
+        if (!res.ok) throw readFailure(res.status, headers, "", "competitor statuses");
         const data = await res.json();
         return data.statuses || [];
     },
@@ -807,10 +812,11 @@ export const competitionsApi = {
     // where teams is [{id, name, dojo}] (id "" for a legacy competitor): groupTeamIds
     // in admin_pools.jsx derives the teamIds a namesake group needs from it.
     async leagueTiebreakCandidates(compID) {
-        const res = await apiFetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak/candidates`, { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch(`/api/competitions/${encodeURIComponent(compID)}/league-tiebreak/candidates`, { headers });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error || `Failed to load league tie-breaker candidates (${res.status})`);
+            throw readFailure(res.status, headers, err.error || `Failed to load league tie-breaker candidates (${res.status})`);
         }
         return res.json();
     },

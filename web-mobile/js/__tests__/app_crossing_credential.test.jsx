@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { crossingUrl } from '../app.jsx';
-import { handCredentialAcross, takeCrossingCredential, askBeforeCrossing, modeCrossesBundle } from '../bundle_crossing.jsx';
+import { handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing, modeCrossesBundle } from '../bundle_crossing.jsx';
 import { setOutboxIdleProbe } from '../app_version.jsx';
 
 // A crossing between the viewer and the operator bundle is a full page load,
@@ -12,28 +12,43 @@ describe('crossing credential handoff', () => {
   });
 
   it('carries the password to the page of a new URL and clears it once taken', () => {
-    handCredentialAcross('/admin', 'secret');
+    handCredentialAcross('/admin', 'secret', 'cup');
     expect(window.location.pathname).toBe('/admin');
-    expect(takeCrossingCredential()).toBe('secret');
+    expect(takeCrossingCredential()).toEqual({ password: 'secret', tournamentId: 'cup' });
     // Taken once: a later back or forward onto this entry signs nobody in.
     expect(window.history.state).toBeNull();
-    expect(takeCrossingCredential()).toBe('');
+    expect(takeCrossingCredential()).toBeNull();
   });
 
   it('carries it on this entry when the address bar already shows the URL, keeping the query', () => {
     window.history.replaceState(null, '', '/admin?court=B');
     const before = window.history.length;
-    handCredentialAcross('/admin', 'secret');
+    handCredentialAcross('/admin', 'secret', 'cup');
     expect(window.history.length).toBe(before);
     expect(window.location.search).toBe('?court=B');
-    expect(takeCrossingCredential()).toBe('secret');
+    expect(takeCrossingCredential().password).toBe('secret');
     expect(window.location.search).toBe('?court=B');
   });
 
   it('carries nothing for a signed-out page', () => {
-    window.history.replaceState({ bcCrossingCredential: 'stale' }, '', '/');
-    handCredentialAcross('/', '');
-    expect(takeCrossingCredential()).toBe('');
+    window.history.replaceState({ bcCrossingCredential: { password: 'stale', tournamentId: 'cup' } }, '', '/');
+    handCredentialAcross('/', '', 'cup');
+    expect(takeCrossingCredential()).toBeNull();
+  });
+
+  it('signs in to the tournament it was carried for, and to no other', () => {
+    const carried = { password: 'secret', tournamentId: 'cup' };
+    expect(crossingSignsIn(carried, 'cup', true)).toBe(true);
+    expect(crossingSignsIn(carried, 'cup', false)).toBe(true);
+    expect(crossingSignsIn(carried, 'other', true)).toBe(false);
+    expect(crossingSignsIn(carried, 'other', false)).toBe(false);
+    expect(crossingSignsIn(null, 'cup', false)).toBe(false);
+  });
+
+  it('carried by a page that knew no tournament, gives way to a sign-in this device kept for the one open', () => {
+    const carried = { password: 'secret', tournamentId: null };
+    expect(crossingSignsIn(carried, 'cup', true)).toBe(false);
+    expect(crossingSignsIn(carried, 'cup', false)).toBe(true);
   });
 
   it('keeps the URL already in the address bar for a back or forward onto a page of the mode, whatever the builder would spell', () => {

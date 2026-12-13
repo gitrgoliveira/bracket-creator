@@ -17,7 +17,7 @@
 //   - the folder page's requests (launcherApi): GET /api/launcher/state and
 //     POST browse, open, forget and stop, each with X-Bracket-Launcher: 1 (the
 //     launcher refuses any request without it), and auth-config read STRICTLY
-//     (fetchLaunchAuthConfig): a failure throws, and is never read as file
+//     (askAuthConfig): a failure throws, and is never read as file
 //     mode, so a launch that did not answer shows "not open yet".
 //
 // Imports nothing of the outbox: api_client.jsx imports this module, so it
@@ -191,9 +191,12 @@ export const launcherApi = {
     },
     // Opens the folder at `path` (making it first when `create`), or switches
     // to it; `password` is the open tournament's admin password when one is
-    // open. Answers { folder, alreadyOpen }.
-    open(path, { create = false, password = '' } = {}) {
-        return launcherRequest('open', { method: 'POST', body: { path, create }, password });
+    // open. `running` is how many running matches the page warned about: when
+    // more run now the launcher opens nothing and refuses
+    // `open_matches_running` with the new count in the error's `data`.
+    // Answers { folder, alreadyOpen }.
+    open(path, { create = false, password = '', running } = {}) {
+        return launcherRequest('open', { method: 'POST', body: { path, create, running }, password });
     },
     // Takes a folder off the remembered list: { recent }.
     forget(path) {
@@ -209,10 +212,11 @@ export const launcherApi = {
     },
 };
 
-// fetchLaunchAuthConfig: GET /api/auth-config read strictly. A failure throws,
-// so the page shows "not open yet" rather than treating the launch as a
-// `mobile-app` server in file mode.
-export async function fetchLaunchAuthConfig() {
+// askAuthConfig: GET /api/auth-config read strictly: no answer in
+// LAUNCH_READ_TIMEOUT_MS, an error status or an unreadable body throws.
+// LaunchBoot alone asks it, before any tournament's code runs; every other read
+// is readAuthConfig's (api_client_requests.jsx).
+export async function askAuthConfig() {
     const { signal, done } = withTimeout(LAUNCH_READ_TIMEOUT_MS);
     try {
         const res = await fetch('/api/auth-config', { cache: 'no-store', signal });

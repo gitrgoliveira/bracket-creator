@@ -19,7 +19,7 @@ import { FORBIDDEN as NUMBER_RULES } from '../../check-competitor-search.mjs';
 import { FORBIDDEN as WRITE_RULES, PARSER_FILES } from '../../check-write-result.mjs';
 import {
   FORBIDDEN as HEADER_RULES, OWNER as HEADER_OWNER, ALLOWED as HEADER_ALLOWED,
-  findViolations as findHeaderViolations,
+  findViolations as findHeaderViolations, scanFile as scanHeaderFile,
 } from '../../check-request-headers.mjs';
 import { GO_RULES, JS_RULES, rulesFor, isSkipped, scanText } from '../../check-no-disable-comments.mjs';
 
@@ -126,9 +126,30 @@ describe('the request-header rule (bc-dclk FR15): one owner names the tournament
     expect(trips("headers['X-Reveal-Key'] = keys;")).toBe(false);
   });
 
-  it('the owner and the launcher page are the only files left out', () => {
+  it('the launcher page is the only file left out', () => {
     expect(HEADER_OWNER).toBe('api_client_requests.jsx');
     expect([...HEADER_ALLOWED]).toEqual(['launch_api.jsx']);
+  });
+
+  // The owner's file was left out whole, and two of its own requests (the
+  // printed address's) built their headers by hand with no tournament id.
+  it("the owner's file is scanned too: only its two functions may name the headers", () => {
+    const src = [
+      'export function requestHeaders({ password } = {}) {',
+      "    return { 'X-Tournament-Password': password };",
+      '}',
+      'function sentPassword(headers) {',
+      "    return headers['X-Tournament-Password'];",
+      '}',
+      'async function other(password) {',
+      "    return fetch('/api/x', { headers: { 'X-Tournament-Password': password } });",
+      '}',
+      '',
+    ].join('\n');
+    expect(scanHeaderFile(HEADER_OWNER, src).map((h) => h.line)).toEqual([8]);
+    // Any other file naming one inside a function of that name is no owner.
+    expect(scanHeaderFile('other.jsx', src).map((h) => h.line)).toEqual([2, 5, 8]);
+    expect(scanHeaderFile('launch_api.jsx', src)).toEqual([]);
   });
 
   it('the tree passes it as it stands', () => {

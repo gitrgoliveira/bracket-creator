@@ -43,12 +43,17 @@ const (
 	methodNotAllowedCode = "launcher_method_not_allowed"
 )
 
-// launcherError is a folder-page refusal: its status, code and sentence.
+// launcherError is a folder-page refusal: its status, code and sentence, the
+// folder it concerns when it names one, and, for a stop or a switch the
+// organiser was not warned enough about, the matches running now (with the
+// Stop button's new warning on a stop).
 type launcherError struct {
-	status   int
-	code     string
-	sentence string
-	folder   string
+	status      int
+	code        string
+	sentence    string
+	folder      string
+	running     int
+	stopWarning string
 }
 
 func (e *launcherError) Error() string { return e.sentence }
@@ -157,9 +162,18 @@ func writeRefusal(w http.ResponseWriter, err error) {
 		slog.Error("launch: a folder page request failed", "err", err)
 		le = &launcherError{status: http.StatusInternalServerError, code: "launcher_failed", sentence: "Something went wrong on the computer running Bracket Creator. Try again; the launch log says what."}
 	}
-	body := refusalBody(le.code, le.sentence)
+	body := map[string]any{}
+	for k, v := range refusalBody(le.code, le.sentence) {
+		body[k] = v
+	}
 	if le.folder != "" {
 		body["folder"] = le.folder
+	}
+	if le.running > 0 {
+		body["running"] = le.running
+	}
+	if le.stopWarning != "" {
+		body["stopWarning"] = le.stopWarning
 	}
 	writeJSON(w, le.status, body)
 }
@@ -270,7 +284,10 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 	defer context.AfterFunc(s.closing, cancel)()
 	near, err := s.folderFromRequest(req.Near)
 	if err != nil {
-		return err
+		// The path only says where the window starts. One this server does
+		// not follow must not keep the organiser from the window that picks
+		// a good one, so the window starts where the system puts it.
+		near = ""
 	}
 	res, err := s.cfg.Browse.Pick(ctx, near)
 	switch {
@@ -289,11 +306,13 @@ func (s *Server) handleBrowse(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// openRequest is POST /api/launcher/open's body: the folder, and whether to
-// make it first ("A new tournament").
+// openRequest is POST /api/launcher/open's body: the folder, whether to make
+// it first ("A new tournament"), and how many running matches the page warned
+// about before the organiser pressed Open.
 type openRequest struct {
-	Path   string `json:"path"`
-	Create bool   `json:"create"`
+	Path    string `json:"path"`
+	Create  bool   `json:"create"`
+	Running int    `json:"running"`
 }
 
 // handleOpen answers POST /api/launcher/open: it opens the folder, or
@@ -307,7 +326,7 @@ func (s *Server) handleOpen(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	res, err := s.openFolder(r.Context(), path, req.Create, r.Header.Get(passwordHeader))
+	res, err := s.openFolder(r.Context(), path, req.Create, r.Header.Get(passwordHeader), req.Running)
 	if err != nil {
 		return err
 	}

@@ -21,7 +21,7 @@ import {
     _refusalText, _refusalError, _reopenRefusal, _downstreamRefusalError, _courtBusyError,
     _leagueFinishedError, _lotsReplacedError, _replayRefusal, _serverKeepsRetrying, _doorValue,
     _reasonHumanError, _fetchJson, LINEUP_NOT_REMOVED,
-    requestHeaders, isOtherTournament, noteOtherTournament, otherTournamentOpen,
+    requestHeaders, isOtherTournament, noteOtherTournament, otherTournamentOpen, readAuthConfig,
 } from './api_client_requests.jsx';
 import {
      _learnServerClockOffset, _relearnClockThrottled, _serverNowMs, _stampAfterSeen, CLOCK_SKEW_FAIL_REASON,
@@ -38,6 +38,7 @@ import {
 } from './api_client_taps.jsx';
 import { _randomId } from './api_client_ids.jsx';
 import { createBaseLease, detectWebLocks } from './base_sender_lease.jsx';
+import { onTournamentConfirmed, tournamentAssumed } from './tournament_scope.jsx';
 import {
     _tellRefusal, _notifyScoreSupersededEditor, _notifyScoreSupersededAlert, _heldForClosedMatch,
     _refusedByServer, _recomputeSyncStatus, SERVER_REJECTION_NOTICE_THRESHOLD, _endDiscardWhileOut,
@@ -265,6 +266,19 @@ async function _runFlush(only) {
             pass.networkFailed = false;  // fetch rejected → connection down → "offline"
             pass.leaseSkipped = false;   // a base left to another tab: it says nothing of the connection
             const gen = store.queueGen; // clearQueue() bumps this to cancel an in-flight flush
+            // No server has named this queue's tournament yet (bc-dclk FR15,
+            // assumeLastTournament): ask, once a pass, since the stream that
+            // would name it may never open. The answer confirms it and this
+            // pass sends, or the page reloads; none leaves `launch` to hold
+            // the pass. The stream or a list read can name it while this read
+            // hangs: the pass then goes on at once. A sign-out or a park
+            // meanwhile moved `gen`, so `launch` starts nothing.
+            if (tournamentAssumed()) {
+                await new Promise((resolve) => {
+                    const off = onTournamentConfirmed(resolve);
+                    readAuthConfig().catch(() => {}).finally(() => { off(); resolve(); });
+                });
+            }
             // bc-evts F1 (reversing bc-mrgc C2): per match (base), in the ONE
             // replay order, _byEntryOrder, and strictly in order: the first entry
             // of a match that does not settle in this pass (offline, a 5xx,
@@ -294,6 +308,16 @@ async function _runFlush(only) {
                 // The server holds another tournament (bc-dclk FR15): nothing
                 // more is started (otherTournamentOpen, _settleEntry).
                 if (closed || gen !== store.queueGen || otherTournamentOpen()) return;
+                // Still only assumed: nothing is sent, as with no connection.
+                // The server's guard refuses a write naming another tournament
+                // but judges none while its own names no id, so the header alone
+                // does not keep a result out of the wrong one.
+                if (tournamentAssumed()) {
+                    pass.anyFailed = true;
+                    pass.networkFailed = true;
+                    _markLeft([..._writeQueue], true);
+                    return;
+                }
                 const byBase = new Map();
                 for (const entry of [..._writeQueue.entries()].sort(_byEntryOrder)) {
                     const base = _baseOf(entry[0]);
@@ -526,19 +550,26 @@ async function _flushBase(base, list, pass, gen) {
         }
         if (outcome !== 'settled') break;
     }
-    if (outcome === 'settled') return outcome;
+    if (outcome !== 'settled') _markLeft(list, outcome === 'kept');
+    return outcome;
+}
+
+// _markLeft: marks the entries of `list` a pass left unsent. `held`: they did
+// not get through, rather than wait for another entry, so the editors and the
+// held badge say they are not sent yet.
+function _markLeft(list, held) {
     let marked = false;
     for (const [key, d] of list) {
         if (_writeQueue.get(key) !== d) continue;
         // bc-cdrn R0: left unsent by this turn, so it may go in a court chain.
         d.waited = true;
-        if (!d.held && outcome === 'kept') { d.held = true; marked = true; }
+        if (!d.held && held) { d.held = true; marked = true; }
     }
+    if (!marked) return;
     // An entry of another base waiting on one just marked held is held with
     // it (F6): its own base may have had its turn earlier in this pass.
-    if (marked && _markWaitersHeld()) marked = true;
-    if (marked) _recomputeSyncStatus();
-    return outcome;
+    _markWaitersHeld();
+    _recomputeSyncStatus();
 }
 
 // _blockedByHeld: whether the entry `key` names in `after` is stuck: held after

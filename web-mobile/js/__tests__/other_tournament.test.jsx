@@ -202,6 +202,19 @@ describe('any other request the server refuses as another tournament\'s', () => 
         expect(requests.otherTournamentOpen()).toBe(false);
     });
 
+    it("the printed address's read and writes name the page's tournament", async () => {
+        global.fetch = vi.fn(() => Promise.resolve(json(200, { records: [] })));
+        await requests.fetchAddressStatus('pw');
+        await requests.confirmAddress('pw', 'http://192.168.1.20:8080');
+        await requests.clearPrintRecords('', []);
+        const sent = global.fetch.mock.calls.map(([, init]) => init.headers);
+        expect(sent).toEqual([
+            { 'X-Tournament-Password': 'pw', 'X-Tournament-Id': TOURNAMENT_ID },
+            { 'Content-Type': 'application/json', 'X-Tournament-Password': 'pw', 'X-Tournament-Id': TOURNAMENT_ID },
+            { 'Content-Type': 'application/json', 'X-Tournament-Password': '', 'X-Tournament-Id': TOURNAMENT_ID },
+        ]);
+    });
+
     it('a request names no tournament before the page knows one is open', async () => {
         vi.resetModules();
         vi.doUnmock('../tournament_scope.jsx');

@@ -156,9 +156,30 @@ func NewServer(cfg Config) (*Server, error) {
 // LauncherPathPrefix is where the folder page's routes live.
 const LauncherPathPrefix = "/api/launcher/"
 
+// organiserPagePrefix starts the path of every organiser page, as the app's own
+// test of one reads it (isOperatorPath in internal/mobileapp): the path as the
+// browser sends it, still percent-encoded. The folder page is one of them.
+const organiserPagePrefix = "/admin"
+
+// refuseFraming keeps an organiser page out of every frame. The pages are
+// signed in to on this computer and the folder page needs no sign-in, so a page
+// of another site open in the same browser could otherwise frame one unseen and
+// have its buttons pressed. Until a folder is open, this computer gets the
+// folder page at every address, so none of them is framed there. The public
+// pages carry neither header: a venue may embed them. X-Frame-Options is for a browser that does not read
+// frame-ancestors.
+func refuseFraming(h http.Header) {
+	h.Set("Content-Security-Policy", "frame-ancestors 'none'")
+	h.Set("X-Frame-Options", "DENY")
+}
+
 // ServeHTTP routes r: the folder page's routes first, whatever the state,
 // then the open folder, or the launcher's own answers while none is open.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	folderPageEverywhere := s.current.Load() == nil && mobileapp.FromThisComputer(r)
+	if folderPageEverywhere || strings.HasPrefix(r.URL.EscapedPath(), organiserPagePrefix) {
+		refuseFraming(w.Header())
+	}
 	if r.URL.Path == strings.TrimSuffix(LauncherPathPrefix, "/") || strings.HasPrefix(r.URL.Path, LauncherPathPrefix) {
 		s.serveLauncher(w, r)
 		return

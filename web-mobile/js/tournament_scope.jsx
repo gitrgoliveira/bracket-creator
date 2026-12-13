@@ -22,6 +22,14 @@
 // server now holds another tournament, which reloads the page, never a
 // switch of stores under a running page.
 //
+// While the server cannot say (auth-config did not answer), the page takes the
+// tournament this device had open last (assumeLastTournament), so an
+// operator's tablet that reloads during an outage finds that tournament's
+// sign-in, stored copy and outbox. That id is the device's word, not the
+// server's: the outbox sends nothing (tournamentAssumed) and no bare key moves
+// until the server names the same id, and the server naming another reloads
+// the page like any other change of tournament.
+//
 // The key rule: a key with no ":" carries the id after one (`bc_watchlist` ->
 // `bc_watchlist:<id>`); a key with one carries the id after its first ":"
 // (`bc_told_taps_v1:<comp>␟<match>` -> `bc_told_taps_v1:<id>:<comp>␟<match>`),
@@ -88,16 +96,30 @@ const HELD_NOT_MOVED = new Set(['bc_write_queue_v2']);
 
 const _names = new Set(TOURNAMENT_KEY_NAMES);
 
+// The tournament this device had open last: a device record (it names a
+// tournament, never something of it), read only by assumeLastTournament.
+const LAST_TOURNAMENT_KEY = 'bc_last_tournament_v1';
+
 let _id = null;
+let _assumed = false;     // _id is this device's word: no server has named it yet
 let _waiting = [];
+let _onConfirmed = [];
 
 export function isTournamentId(id) {
     return typeof id === 'string' && TOURNAMENT_ID_RE.test(id);
 }
 
-/** The open tournament's id, once this page learned it; null before. */
+/** The open tournament's id, once this page learned or assumed it; null before. */
 export function openTournamentId() {
     return _id;
+}
+
+/**
+ * tournamentAssumed: the page holds the tournament this device had open last
+ * and no server has named it yet (assumeLastTournament).
+ */
+export function tournamentAssumed() {
+    return _assumed;
 }
 
 function _nameOf(key) {
@@ -232,32 +254,88 @@ function _moveBareKeys(storage, id) {
     }
 }
 
+function _runAll(steps) {
+    for (const fn of steps) {
+        try { fn(_id); } catch (e) { console.error('[tournament] a step waiting for the tournament id failed', e); }
+    }
+}
+
+// _hold: the page's tournament is `id` from now on; what waited for one runs.
+function _hold(id) {
+    _id = id;
+    const waiting = _waiting;
+    _waiting = [];
+    _runAll(waiting);
+}
+
 /**
  * learnTournamentId: the server named the open tournament. The first id a
  * page learns is its tournament for good: the bare keys of a build before
  * the id move under it, and what waited for it runs (afterTournamentKnown).
+ * An id the page had only assumed is confirmed (onTournamentConfirmed).
  * True when `id` is the page's tournament; false for anything else (not an
  * id, or another tournament than the one this page holds).
  */
 export function learnTournamentId(id) {
     if (!isTournamentId(id)) return false;
-    if (_id !== null) return _id === id;
-    _id = id;
+    if (_id !== null && _id !== id) return false;
+    if (_id !== null && !_assumed) return true;
+    _assumed = false;
+    keepLastTournament(id);
     const local = _local();
     if (local) _moveBareKeys(local, id);
     const session = _session();
     if (session) _moveBareKeys(session, id);
-    const waiting = _waiting;
-    _waiting = [];
-    for (const fn of waiting) {
-        try { fn(id); } catch (e) { console.error('[tournament] a step waiting for the tournament id failed', e); }
-    }
+    if (_id === null) _hold(id);
+    else _runAll(_onConfirmed);
     return true;
 }
 
 /**
+ * assumeLastTournament: the server could not be asked which tournament is
+ * open, so the page takes the one this device had open last, if any, until
+ * the server says. Nothing happens once the page holds a tournament. With
+ * `signedIn` it is taken only when this device is signed in to it.
+ */
+export function assumeLastTournament({ signedIn = false } = {}) {
+    if (_id !== null) return;
+    let last = null;
+    try {
+        last = _local().getItem(LAST_TOURNAMENT_KEY);
+        if (signedIn && _local().getItem(scopeKey('bc_authed', last)) !== 'true') return;
+    } catch (_e) { /* storage unavailable: none is known */ }
+    if (!isTournamentId(last)) return;
+    _assumed = true;
+    _hold(last);
+}
+
+/**
+ * keepLastTournament: the tournament the server holds is `id`, the one
+ * assumeLastTournament takes on a later load; anything but an id forgets it.
+ */
+export function keepLastTournament(id) {
+    try {
+        if (isTournamentId(id)) _local().setItem(LAST_TOURNAMENT_KEY, id);
+        else _local().removeItem(LAST_TOURNAMENT_KEY);
+    } catch (_e) {
+        // Storage is full: the tournament before must not stand for this one,
+        // or a later load assumes it and reloads each time the server answers.
+        try { _local().removeItem(LAST_TOURNAMENT_KEY); } catch (_e2) { /* storage unavailable: a later load assumes none */ }
+    }
+}
+
+/**
+ * onTournamentConfirmed(fn): runs fn(id) when the server names the tournament
+ * this page had assumed. Returns the function that takes it off again.
+ */
+export function onTournamentConfirmed(fn) {
+    _onConfirmed.push(fn);
+    return () => { _onConfirmed = _onConfirmed.filter((f) => f !== fn); };
+}
+
+/**
  * afterTournamentKnown(fn): runs fn(id) now when the open tournament is
- * known, else once learnTournamentId learns it, in the order they were held.
+ * known, else once the page learns or assumes it, in the order they were held.
  * A callback that throws does not stop the others.
  */
 export function afterTournamentKnown(fn) {
@@ -303,5 +381,7 @@ export function forgetStoredCredential() {
 // Exported for tests only.
 export function _resetTournamentScopeForTests() {
     _id = null;
+    _assumed = false;
     _waiting = [];
+    _onConfirmed = [];
 }

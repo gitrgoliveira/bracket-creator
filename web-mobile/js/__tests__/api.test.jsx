@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { toBackendMatchResult, normalizeMatch, buildPlayerMap, normalizePlayer, isHikiwake, buildPlayerMetadata, normalizeCompetitionDetail } from '../api_serializers.jsx';
 import { API, normalizeViewerCompItem } from '../api_client.jsx';
+import { FETCH_TIMEOUT_MS } from '../write_result.jsx';
+import { requestDeadlineMs, noteRequestTimedOut } from '../request_deadline.jsx';
 
 describe('API Utils', () => {
   describe('toBackendMatchResult', () => {
@@ -1413,7 +1415,48 @@ describe('API Utils', () => {
           mode: 'locked',
           resetEnabled: false,
         });
-        expect(global.fetch).toHaveBeenCalledWith('/api/auth-config');
+        expect(global.fetch).toHaveBeenCalledWith('/api/auth-config', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+      });
+
+      it('gives up on a link that drops packets, unanswered, at the deadline every request has', async () => {
+        vi.useFakeTimers();
+        try {
+          global.fetch = vi.fn((_url, { signal } = {}) => new Promise((_resolve, reject) => {
+            if (signal) signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+          }));
+          const answered = vi.fn();
+          API.fetchAuthConfig().then(answered);
+          await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS);
+          expect(answered).toHaveBeenCalledWith({ mode: 'file', resetEnabled: true, unanswered: true });
+          // The link may only be slow: the next request waits longer.
+          expect(requestDeadlineMs()).toBe(2 * FETCH_TIMEOUT_MS);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('waits out a link whose round trip is longer than the first deadline', async () => {
+        vi.useFakeTimers();
+        try {
+          noteRequestTimedOut(FETCH_TIMEOUT_MS);
+          global.fetch = vi.fn((_url, { signal }) => new Promise((resolve, reject) => {
+            signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+            setTimeout(() => resolve({ ok: true, status: 200, json: async () => ({ mode: 'locked', resetEnabled: false }) }), 15000);
+          }));
+          const answered = vi.fn();
+          API.fetchAuthConfig().then(answered);
+          await vi.advanceTimersByTimeAsync(15000);
+          expect(answered).toHaveBeenCalledWith({ mode: 'locked', resetEnabled: false });
+          // Learned from: twice its round trip.
+          expect(requestDeadlineMs()).toBeGreaterThan(2 * FETCH_TIMEOUT_MS);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('takes an answer it cannot read as no answer', async () => {
+        global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new SyntaxError('not JSON'); } });
+        await expect(API.fetchAuthConfig()).resolves.toEqual({ mode: 'file', resetEnabled: true, unanswered: true });
       });
 
       it('fails open on non-2xx (defaults to file + reset-enabled)', async () => {
@@ -1425,6 +1468,7 @@ describe('API Utils', () => {
         await expect(API.fetchAuthConfig()).resolves.toEqual({
           mode: 'file',
           resetEnabled: true,
+          unanswered: true,
         });
       });
     });

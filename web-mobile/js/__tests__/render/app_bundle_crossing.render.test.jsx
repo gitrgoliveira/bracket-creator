@@ -201,7 +201,7 @@ describe('crossing between viewer and operator bundles in App', () => {
 
     expect(window.confirmDialog).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe('/admin');
-    expect(window.history.state).toEqual({ bcCrossingCredential: 'pw' });
+    expect(window.history.state).toEqual({ bcCrossingCredential: { password: 'pw', tournamentId: TOURNAMENT_ID } });
     expect(screen.queryByTestId('viewer-home')).toBeNull();
   });
 

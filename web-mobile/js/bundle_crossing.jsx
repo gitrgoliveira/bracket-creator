@@ -27,20 +27,31 @@ export function modeCrossesBundle(mode) {
 // writes it into the entry of `url`, a new one, or this one again when the
 // address bar already shows it; the caller then reloads. The page that loads
 // takes it at once and clears the entry (takeCrossingCredential), so a later
-// back or forward signs nobody in.
+// back or forward signs nobody in. The tournament it signs in to rides beside
+// it (null when the page knew none), since the server may open another one
+// while the page loads (crossingSignsIn, bc-dclk FR15).
 const CROSSING_CREDENTIAL = "bcCrossingCredential";
 
-export function handCredentialAcross(url, password) {
-  const state = password ? { [CROSSING_CREDENTIAL]: password } : null;
+export function handCredentialAcross(url, password, tournamentId) {
+  const state = password ? { [CROSSING_CREDENTIAL]: { password, tournamentId } } : null;
   if (url === window.location.pathname) window.history.replaceState(state, "");
   else window.history.pushState(state, "", url);
 }
 
 export function takeCrossingCredential() {
   const state = window.history.state;
-  const password = (state && state[CROSSING_CREDENTIAL]) || "";
-  if (password) window.history.replaceState(null, "");
-  return password;
+  const carried = (state && state[CROSSING_CREDENTIAL]) || null;
+  if (carried) window.history.replaceState(null, "");
+  return carried;
+}
+
+// crossingSignsIn: whether what rode across (takeCrossingCredential) is the
+// sign-in to tournament `id`. One carried by a page that knew no tournament
+// gives way to the sign-in this device keeps for `id`, when it keeps one
+// (`kept`): it may be another tournament's, and that one was made for `id`.
+export function crossingSignsIn(carried, id, kept) {
+  if (!carried) return false;
+  return carried.tournamentId ? carried.tournamentId === id : !kept;
 }
 
 // askBeforeCrossing answers whether a crossing may load the other bundle's

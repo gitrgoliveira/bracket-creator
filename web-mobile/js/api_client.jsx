@@ -73,7 +73,7 @@ import { _minted } from './api_client_store.jsx';
 import { afterLaunchBoot, launchBootOpen } from './launch_api.jsx';
 // bc-dclk FR15: the stored queue and every per-device record are the open
 // tournament's, so the load waits for the page to know which one it is.
-import { afterTournamentKnown, unscopeKey } from './tournament_scope.jsx';
+import { afterTournamentKnown, onTournamentConfirmed, unscopeKey } from './tournament_scope.jsx';
 export { subscribeLocalMatchPatch, subscribeLocalParticipantPatch } from './api_client_overlays.jsx';
 
 if (typeof setInterval === 'function') {
@@ -297,6 +297,14 @@ afterLaunchBoot(() => afterTournamentKnown(function _rehydrateQueue() {
         }
     } catch (_e) { /* private-browsing / malformed JSON: silently skip */ }
 }));
+
+// What a page held while it only assumed its tournament goes once the server
+// names it (tournamentAssumed, api_client_flush.jsx).
+onTournamentConfirmed(() => {
+    if (_writeQueue.size === 0) return;
+    _resetFlushBackoff();
+    _flushQueue();
+});
 
 // The members live in their domain pieces (bc-jsxs), each a plain object of
 // methods: the tournament (api_client_tournament.jsx), the competitions

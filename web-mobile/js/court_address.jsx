@@ -52,10 +52,11 @@ export function takeCourtAddressLink() {
 // A refusal throws (readFailure, which also tells the app of a refused
 // password).
 export async function fetchNetworkAddresses() {
-    const res = await fetchWithTimeout('/api/network/addresses', { headers: readHeaders(), cache: 'no-store' });
+    const headers = readHeaders();
+    const res = await fetchWithTimeout('/api/network/addresses', { headers, cache: 'no-store' });
     let body = null;
     try { body = await res.json(); } catch { body = null; }
-    if (!res.ok) throw readFailure(res.status, body && (body.message || body.error), 'the court address');
+    if (!res.ok) throw readFailure(res.status, headers, body && (body.message || body.error), 'the court address');
     return body || {};
 }
 

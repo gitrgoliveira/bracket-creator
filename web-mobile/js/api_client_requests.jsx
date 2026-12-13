@@ -21,8 +21,9 @@ import { noteServerBuild, reloadForOtherTournament } from './app_version.jsx';
 import { late } from './api_client_store.jsx';
 import { revealKeysHeader } from './reveal_key.jsx';
 // bc-dclk FR15: the tournament this page holds, named on every request.
-import { openTournamentId, isTournamentId } from './tournament_scope.jsx';
+import { openTournamentId, isTournamentId, learnTournamentId, tournamentAssumed, keepLastTournament } from './tournament_scope.jsx';
 import { noteReadSeq } from './read_seq.jsx';
+import { isLaunchMode } from './launch_api.jsx';
 
 // ---------------------------------------------------------------------------
 // Who this page reads as (bc-hnam)
@@ -109,6 +110,11 @@ export function readsAsOrganiser() {
 // saved password draws now that every read is judged by its audience).
 export const CREDENTIAL_REFUSED = 'credential_refused';
 
+// CREDENTIAL_REPLACED: the `code` when the password it refused is no longer the
+// one this page reads with (a sign-in, or the tournament that turned out to be
+// open has its own): nothing is wrong with the new one, so the page reads again.
+export const CREDENTIAL_REPLACED = 'credential_replaced';
+
 // onCredentialRefused: the app's one listener for a refused organiser password
 // (app.jsx registers dropStaleCredential). Returns the function that takes it
 // off again, which only removes this listener, never a later one.
@@ -120,22 +126,32 @@ export function onCredentialRefused(listener) {
     };
 }
 
-// noteRefusedCredential: a read answered `status`. When that is 401 on a page
-// that read with the organiser's password, the app is told (the page drops the
-// stale credential and asks for the password again, app.jsx
-// dropStaleCredential) and the answer is true; the caller then throws an error
-// carrying CREDENTIAL_REFUSED, so nothing reads it as "no tournament".
-export function noteRefusedCredential(status) {
-    if (status !== 401 || !readsAsOrganiser()) return false;
+// sentPassword: the organiser's password a request's `headers` carry, '' for
+// none.
+function sentPassword(headers) {
+    return (headers && headers['X-Tournament-Password']) || '';
+}
+
+// noteRefusedCredential: a read sent with `headers` answered `status`. When
+// that is 401 and the password it carried is the one this page reads with, the
+// app is told (the page drops the stale credential and asks for the password
+// again, app.jsx dropStaleCredential) and the answer is true; the caller then
+// throws an error carrying CREDENTIAL_REFUSED, so nothing reads it as "no
+// tournament". A refusal of any other password says nothing of the page's.
+export function noteRefusedCredential(status, headers) {
+    if (status !== 401 || !readsAsOrganiser() || sentPassword(headers) !== _audience.password) return false;
     if (_credentialRefusedListener) _credentialRefusedListener();
     return true;
 }
 
-// readFailure: the error a failed read throws. It carries CREDENTIAL_REFUSED
-// when the server refused the organiser's password (noteRefusedCredential).
-export function readFailure(status, serverMessage, what) {
+// readFailure: the error a failed read sent with `headers` throws. It carries
+// CREDENTIAL_REFUSED when the server refused the organiser's password
+// (noteRefusedCredential), CREDENTIAL_REPLACED when it refused one the page has
+// replaced since.
+export function readFailure(status, headers, serverMessage, what) {
     const e = new Error(serverMessage || `Failed to fetch ${what} (Status ${status})`);
-    if (noteRefusedCredential(status)) e.code = CREDENTIAL_REFUSED;
+    if (noteRefusedCredential(status, headers)) e.code = CREDENTIAL_REFUSED;
+    else if (status === 401 && readsAsOrganiser() && sentPassword(headers)) e.code = CREDENTIAL_REPLACED;
     return e;
 }
 
@@ -212,8 +228,11 @@ export function otherTournamentOpen() {
     return _otherTournament;
 }
 
-function _reloadForOtherTournament() {
+// `id` is the tournament the server holds, as it named it: the one the next
+// load assumes if it cannot ask, never the one this page held.
+function _reloadForOtherTournament(id) {
     _otherTournament = true;
+    keepLastTournament(id);
     reloadForOtherTournament();
 }
 
@@ -224,7 +243,7 @@ function _reloadForOtherTournament() {
 // api_client_taps.jsx _settleTapBatch).
 export function noteOtherTournament(status, body) {
     if (!isOtherTournament(status, body)) return false;
-    _reloadForOtherTournament();
+    _reloadForOtherTournament(body.tournamentId);
     return true;
 }
 
@@ -232,13 +251,39 @@ export function noteOtherTournament(status, body) {
 // stream's hello, a tournament_updated carrying `tournamentId`, a fresh read
 // of auth-config). Another than the one this page holds reloads the page, and
 // the answer is true. A page that holds none yet learns nothing here: that is
-// tournament_scope.jsx learnTournamentId's, from auth-config or the
-// tournament's own id.
+// app.jsx's, from auth-config or the tournament's own id. A page that only
+// assumed its tournament has it confirmed by any of them (learnTournamentId),
+// and a server naming none contradicts it: the page reloads to assume none.
 export function noteTournamentNamed(id) {
-    const open = openTournamentId();
-    if (!open || !isTournamentId(id) || id === open) return false;
-    _reloadForOtherTournament();
+    if (!openTournamentId() || learnTournamentId(id)) return false;
+    if (!isTournamentId(id) && !tournamentAssumed()) return false;
+    _reloadForOtherTournament(id);
     return true;
+}
+
+// readAuthConfig: GET /api/auth-config, the one read that says which
+// tournament the server holds and how it signs in. It carries no
+// X-Tournament-Id (requestHeaders), so it is answered whatever this page
+// holds, and its answer is told to noteTournamentNamed: it confirms an assumed
+// tournament, and one naming another reloads the page (bc-dclk FR15). It is
+// bounded like every other read (_fetchJson), so a link slower than the first
+// deadline is waited out on a later try. No answer, an error status and a body
+// that cannot be read say nothing of either. A `mobile-app` page then fails open to file
+// mode, `unanswered` set, so a transport error never breaks sign-in
+// (assumeLastTournament, app.jsx); a launch page throws, since a launch that
+// did not answer is "not open yet", never a server in file mode.
+export async function readAuthConfig() {
+    let cfg;
+    try {
+        const { res, body } = await _fetchJson('/api/auth-config', { cache: 'no-store' });
+        if (!res.ok || !body || !body.mode) throw new Error(`auth-config did not answer (Status ${res.status})`);
+        cfg = body;
+    } catch (e) {
+        if (isLaunchMode()) throw e;
+        return { mode: 'file', resetEnabled: true, unanswered: true };
+    }
+    noteTournamentNamed(cfg.tournamentId);
+    return cfg;
 }
 
 // _noteOtherTournamentOf: noteOtherTournament for an answer whose body the
@@ -493,8 +538,9 @@ export function normalizeViewerCompItem(item) {
 // answer's stream position rides on the array (read_seq.jsx). Its life (when
 // it is applied in place, fetched again or refreshed) is viewer_window.jsx's.
 export async function fetchViewerWindow({ overlay } = {}) {
-    const { res, body } = await _fetchJson('/api/viewer/window', { headers: readHeaders() });
-    if (!res.ok) throw readFailure(res.status, body.error, 'the live window');
+    const headers = readHeaders();
+    const { res, body } = await _fetchJson('/api/viewer/window', { headers });
+    if (!res.ok) throw readFailure(res.status, headers, body.error, 'the live window');
     // _fetchJson reads an unreadable body as {}: never hand that on as a
     // window with no competition, which would empty the home.
     if (!body || !Array.isArray(body.competitions)) throw new Error('Failed to fetch the live window (unreadable answer)');
@@ -835,8 +881,9 @@ export const LINEUP_NOT_REMOVED = 'The lineup was not removed';
 // fetchLineupInForce. It reads as the page does (readHeaders): an admin route's
 // editor gets the fighters' names.
 export async function _readLineup(url) {
-    const { res, body } = await _fetchJson(url, { headers: readHeaders() });
-    if (!res.ok) throw readFailure(res.status, body.error || "Failed to load lineup");
+    const headers = readHeaders();
+    const { res, body } = await _fetchJson(url, { headers });
+    if (!res.ok) throw readFailure(res.status, headers, body.error || "Failed to load lineup");
     // An answer whose body could not be read comes back from _fetchJson as an empty
     // object, which cannot be told from one the server sent. A body with no keys is
     // refused here rather than read as no lineup, since an editor would then show an
@@ -949,7 +996,7 @@ function _addressRefusal(body, e) {
 async function _addressWrite(url, method, password, payload, fallback, sentence) {
     const res = await _directFetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password || '' },
+        headers: requestHeaders({ password, always: true, json: true }),
         body: JSON.stringify(payload),
     }, sentence);
     const body = (await res.json().catch(() => null)) || {};
@@ -960,11 +1007,9 @@ async function _addressWrite(url, method, password, payload, fallback, sentence)
 // fetchAddressStatus: the facts the pages judge a printed QR code's address
 // by (the AddressStatus answer). Bounded like every read (_fetchJson).
 export async function fetchAddressStatus(password) {
-    const { res, body } = await _fetchJson('/api/tournament/address-status', {
-        headers: { 'X-Tournament-Password': password || '' },
-        cache: 'no-store',
-    });
-    if (!res.ok) throw _addressRefusal(body, readFailure(res.status, body.error, 'the address status'));
+    const headers = requestHeaders({ password, always: true });
+    const { res, body } = await _fetchJson('/api/tournament/address-status', { headers, cache: 'no-store' });
+    if (!res.ok) throw _addressRefusal(body, readFailure(res.status, headers, body.error, 'the address status'));
     return body;
 }
 

@@ -109,7 +109,7 @@ describe('returning', () => {
         expect(primary()).toHaveTextContent('Open Spring Taikai');
         fireEvent.click(primary());
         await settle();
-        expect(api.open).toHaveBeenCalledWith(RECENT[0].path, { create: false, password: '' });
+        expect(api.open).toHaveBeenCalledWith(RECENT[0].path, { create: false, password: '', running: 0 });
         expect(onOpened).toHaveBeenCalledTimes(1);
     });
 
@@ -134,8 +134,48 @@ describe('first launch', () => {
         expect(screen.getByRole('button', { name: 'Choose another place…' })).toBeEnabled();
         fireEvent.click(primary());
         await settle();
-        expect(api.open).toHaveBeenCalledWith(SUGGESTION.path, { create: true, password: '' });
+        expect(api.open).toHaveBeenCalledWith(SUGGESTION.path, { create: true, password: '', running: 0 });
         expect(onOpened).toHaveBeenCalled();
+    });
+});
+
+describe('the new folder\'s name', () => {
+    const STATE = { folderOpen: false, holdsTournament: false, recent: [], suggestion: SUGGESTION, browseAvailable: true, lockedModeIgnored: false };
+    const SLASH = 'A folder name cannot hold / or \\. Write a date with dashes, as in Spring 5-12-2026.';
+    const DOTS = 'Dots alone do not name a folder. Give it a name, as in Spring 2026.';
+
+    it.each([
+        ['Spring 5/12/2026', SLASH],
+        ['Spring\\2026', SLASH],
+        ['../Spring', SLASH],
+        ['.', DOTS],
+        [' .. ', DOTS],
+    ])('refuses %j at the name box and sends nothing', async (name, sentence) => {
+        const { api } = await mount(STATE);
+        const box = screen.getByLabelText('Folder name');
+        fireEvent.change(box, { target: { value: name } });
+        primary().focus();
+        fireEvent.click(primary());
+        await settle();
+        expect(api.open).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent(sentence);
+        expect(box).toHaveAttribute('aria-invalid', 'true');
+        expect(describedText(box)).toContain(sentence);
+        expect(document.activeElement).toBe(box);
+        fireEvent.change(box, { target: { value: 'Spring 2026' } });
+        expect(screen.queryByRole('alert')).toBeNull();
+        fireEvent.click(primary());
+        await settle();
+        expect(api.open).toHaveBeenCalledWith(`${SUGGESTION.parent}/Spring 2026`, { create: true, password: '', running: 0 });
+    });
+
+    it('blames the name, not the typed place, on a computer with no folder window', async () => {
+        await mount({ ...STATE, browseAvailable: false });
+        fireEvent.change(screen.getByLabelText('Folder name'), { target: { value: 'a/b' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(screen.getByLabelText('Folder name')).toHaveAttribute('aria-invalid', 'true');
+        expect(screen.getByLabelText('Made in')).not.toHaveAttribute('aria-invalid');
     });
 });
 
@@ -183,6 +223,15 @@ describe('another folder', () => {
         expect(primary()).toBeEnabled();
     });
 
+    // A browser's press of Open leaves focus on the button, which opening
+    // disables; fireEvent.click moves no focus, so the test puts it there.
+    const pressOpen = async () => {
+        primary().focus();
+        expect(document.activeElement).toBe(primary());
+        fireEvent.click(primary());
+        await settle();
+    };
+
     it('puts focus back in the path box when the check refuses the folder', async () => {
         const open = vi.fn(async () => {
             throw new LauncherError('No folder here.', { code: 'folder_missing', status: 422, folder: '/nowhere' });
@@ -190,29 +239,87 @@ describe('another folder', () => {
         await mount(STATE, { open });
         fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
         fireEvent.change(screen.getByLabelText('Folder path'), { target: { value: '/nowhere' } });
-        screen.getByLabelText('Folder path').focus();
-        fireEvent.click(primary());
-        await settle();
+        await pressOpen();
         expect(document.activeElement).toBe(screen.getByLabelText('Folder path'));
     });
 
-    it('moves the choice off a recent folder that went missing after the page loaded', async () => {
-        const gone = RECENT[0];
-        const after = { folderOpen: false, holdsTournament: false, recent: [{ ...gone, missing: true }, RECENT[1]], browseAvailable: true };
-        const state = vi.fn()
-            .mockResolvedValueOnce({ folderOpen: false, holdsTournament: false, recent: RECENT, browseAvailable: true })
-            .mockResolvedValue(after);
+    it('puts focus on the recent folder\'s radio when the check refuses that folder', async () => {
         const open = vi.fn(async () => {
-            throw new LauncherError('No folder here.', { code: 'folder_missing', status: 422, folder: gone.path });
+            throw new LauncherError('This folder is already open in another Bracket Creator on this computer', { code: 'folder_check_failed', status: 422, folder: RECENT[0].path });
         });
-        const { onOpened } = await mount(null, { state, open });
-        expect(primary()).toHaveTextContent('Open Spring Taikai');
-        fireEvent.click(primary());
-        await settle();
-        expect(screen.getByRole('radio', { name: /Spring Taikai, not found/ })).toBeDisabled();
-        expect(primary()).toHaveTextContent('Open Club shiai');
-        expect(screen.getByRole('radio', { name: /Club shiai/ })).toBeChecked();
-        expect(onOpened).not.toHaveBeenCalled();
+        await mount(STATE, { open });
+        await pressOpen();
+        expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Spring Taikai/ }));
+    });
+
+    it('puts focus in the folder name box when a new folder is refused', async () => {
+        const open = vi.fn(async () => {
+            throw new LauncherError('There is already a folder with things in it here.', { code: 'folder_exists', status: 409, folder: SUGGESTION.path });
+        });
+        await mount({ ...STATE, recent: [], suggestion: SUGGESTION }, { open });
+        await pressOpen();
+        expect(document.activeElement).toBe(screen.getByLabelText('Folder name'));
+    });
+
+    describe('a recent folder that went missing after the page loaded', () => {
+        const gone = RECENT[0];
+        const before = { folderOpen: false, holdsTournament: false, recent: RECENT, suggestion: SUGGESTION, browseAvailable: true };
+        const refusal = () => new LauncherError('There is no folder at this path.', { code: 'folder_missing', status: 404, folder: gone.path });
+        const refuse = () => vi.fn(async () => { throw refusal(); });
+        const saysWhy = () => expect(screen.getByRole('alert')).toHaveTextContent(`${gone.path}: There is no folder at this path.`);
+
+        it('moves the choice and the focus to the next folder, and still says why', async () => {
+            const state = vi.fn().mockResolvedValueOnce(before)
+                .mockResolvedValue({ ...before, recent: [{ ...gone, missing: true }, RECENT[1]] });
+            const { onOpened } = await mount(null, { state, open: refuse() });
+            expect(primary()).toHaveTextContent('Open Spring Taikai');
+            await pressOpen();
+            expect(screen.getByRole('radio', { name: /Spring Taikai, not found/ })).toBeDisabled();
+            expect(primary()).toHaveTextContent('Open Club shiai');
+            expect(screen.getByRole('radio', { name: /Club shiai/ })).toBeChecked();
+            saysWhy();
+            expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Club shiai/ }));
+            expect(onOpened).not.toHaveBeenCalled();
+            fireEvent.click(screen.getByRole('radio', { name: /Another folder/ }));
+            expect(screen.queryByRole('alert')).toBeNull();
+        });
+
+        it('puts focus in the folder name box when no other recent folder is there', async () => {
+            const state = vi.fn().mockResolvedValueOnce(before)
+                .mockResolvedValue({ ...before, recent: [{ ...gone, missing: true }] });
+            await mount(null, { state, open: refuse() });
+            await pressOpen();
+            expect(screen.getByRole('radio', { name: /A new tournament/ })).toBeChecked();
+            saysWhy();
+            expect(document.activeElement).toBe(screen.getByLabelText('Folder name'));
+        });
+
+        it('keeps the choice, the reason and the focus on it when the list cannot be read again', async () => {
+            const state = vi.fn().mockResolvedValueOnce(before).mockRejectedValue(new LauncherError('Not answering.', { code: 'launcher_unreachable' }));
+            await mount(null, { state, open: refuse() });
+            await pressOpen();
+            saysWhy();
+            expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Spring Taikai/ }));
+            expect(primary()).toHaveTextContent('Open Spring Taikai');
+        });
+
+        it('moves the focus when the answer comes late, unless the organiser has gone elsewhere', async () => {
+            for (const elsewhere of [false, true]) {
+                let answer;
+                const state = vi.fn().mockResolvedValueOnce(before)
+                    .mockImplementation(() => new Promise((r) => { answer = r; }));
+                await mount(null, { state, open: refuse() });
+                await pressOpen();
+                saysWhy();
+                const remove = screen.getByRole('button', { name: 'Remove from list, Autumn Cup' });
+                if (elsewhere) remove.focus();
+                await act(async () => { answer({ ...before, recent: [{ ...gone, missing: true }, RECENT[1], RECENT[2]] }); });
+                await settle();
+                saysWhy();
+                expect(document.activeElement).toBe(elsewhere ? remove : screen.getByRole('radio', { name: /Club shiai/ }));
+                cleanup();
+            }
+        });
     });
 
     it('says a folder that already holds something is refused, with its path', async () => {
@@ -258,7 +365,7 @@ describe('switching while a tournament is open', () => {
         expect(screen.getByRole('radio', { name: /Club shiai/ })).toBeChecked();
         fireEvent.click(primary());
         await settle();
-        expect(api.open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'stored-pw' });
+        expect(api.open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'stored-pw', running: 0 });
     });
 
     it('warns above the Open button how many matches run, and says courts connect once only before a folder is open', async () => {
@@ -278,6 +385,59 @@ describe('switching while a tournament is open', () => {
         expect(screen.getByTestId('launch-switch-warning')).toHaveTextContent('1 match is running now.');
     });
 
+    const WARNING = (n) => `${n === 1 ? '1 match is' : `${n} matches are`} running now. Opening another folder closes this tournament on every court and screen.`;
+    const moreRun = (running) => new LauncherError('Not opened.', { code: 'open_matches_running', status: 409, data: { running } });
+
+    it('sends the count it warned about, and warns again each time more matches run', async () => {
+        window.localStorage.setItem(`bc_password:${TOURNAMENT_ID}`, 'stored-pw');
+        const open = vi.fn().mockRejectedValueOnce(moreRun(1)).mockRejectedValueOnce(moreRun(3)).mockResolvedValue({});
+        const { onOpened } = await mount(OPEN, { open });
+        expect(screen.queryByTestId('launch-switch-warning')).toBeNull();
+        for (const [said, now] of [[0, 1], [1, 3]]) {
+            primary().focus();
+            fireEvent.click(primary());
+            await settle();
+            expect(open).toHaveBeenLastCalledWith(RECENT[1].path, { create: false, password: 'stored-pw', running: said });
+            expect(onOpened).not.toHaveBeenCalled();
+            expect(screen.getByRole('alert')).toHaveTextContent(WARNING(now));
+            expect(primary()).toBeEnabled();
+            expect(document.activeElement).toBe(primary());
+        }
+        fireEvent.click(primary());
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(RECENT[1].path, { create: false, password: 'stored-pw', running: 3 });
+        expect(onOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks and warns for a tournament made after the page was read', async () => {
+        const open = vi.fn()
+            .mockRejectedValueOnce(new LauncherError('Enter the admin password of the tournament that is open to switch to another folder.', { code: 'password_required', status: 401 }))
+            .mockRejectedValueOnce(moreRun(2)).mockResolvedValue({});
+        const { onOpened } = await mount({ ...OPEN, holdsTournament: false }, { open });
+        fireEvent.click(primary());
+        await settle();
+        const box = screen.getByLabelText('Admin password of the tournament open now');
+        expect(screen.getByRole('alert')).toHaveTextContent('Enter the admin password');
+        expect(document.activeElement).toBe(box);
+        fireEvent.change(box, { target: { value: 'pw' } });
+        fireEvent.click(primary());
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(RECENT[1].path, { create: false, password: 'pw', running: 0 });
+        expect(screen.getByTestId('launch-switch-warning')).toHaveTextContent(WARNING(2));
+        fireEvent.click(primary());
+        await settle();
+        expect(open).toHaveBeenLastCalledWith(RECENT[1].path, { create: false, password: 'pw', running: 2 });
+        expect(onOpened).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns of no running match when going back to the folder that is open', async () => {
+        await mount({ ...OPEN, runningMatches: 2 });
+        expect(screen.getByTestId('launch-switch-warning')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', { name: /Spring Taikai/ }));
+        expect(primary()).toHaveTextContent(/^Back to/);
+        expect(screen.queryByTestId('launch-switch-warning')).toBeNull();
+    });
+
     it('asks for the password when none is kept, and again when it is refused', async () => {
         const open = vi.fn(async () => {
             throw new LauncherError('That is not the admin password of the tournament that is open.', { code: 'wrong_password', status: 401 });
@@ -288,7 +448,7 @@ describe('switching while a tournament is open', () => {
         fireEvent.change(box, { target: { value: 'guess' } });
         fireEvent.click(primary());
         await settle();
-        expect(open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'guess' });
+        expect(open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: 'guess', running: 0 });
         expect(screen.getByRole('alert')).toHaveTextContent('That is not the admin password');
         expect(onOpened).not.toHaveBeenCalled();
     });
@@ -335,7 +495,7 @@ describe('switching while a tournament is open', () => {
         expect(primary()).toBeEnabled();
         fireEvent.click(primary());
         await settle();
-        expect(api.open).toHaveBeenCalledWith(RECENT[0].path, { create: false, password: '' });
+        expect(api.open).toHaveBeenCalledWith(RECENT[0].path, { create: false, password: '', running: 0 });
     });
 
     it('needs no password while the open folder holds no tournament', async () => {
@@ -343,7 +503,7 @@ describe('switching while a tournament is open', () => {
         expect(screen.queryByLabelText('Admin password of the tournament open now')).toBeNull();
         fireEvent.click(primary());
         await settle();
-        expect(api.open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: '' });
+        expect(api.open).toHaveBeenCalledWith(RECENT[1].path, { create: false, password: '', running: 0 });
     });
 });
 

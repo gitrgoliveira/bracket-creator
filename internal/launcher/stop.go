@@ -45,9 +45,9 @@ func (s *Server) stop() {
 }
 
 // runningMatches counts the open folder's running matches, for the stop's
-// warning: 0 while no folder is open, the launch gave no view of one, or the
-// count cannot be read (logged; the tray keeps its last count instead, but
-// the Stop button reads afresh each time it is used).
+// warning and the switch's: 0 while no folder is open, the launch gave no view
+// of one, or the count cannot be read (logged; the tray keeps its last count
+// instead, but the Stop button reads afresh each time it is used).
 func (s *Server) runningMatches() int {
 	cur := s.current.Load()
 	if cur == nil || s.cfg.Matches == nil {
@@ -59,10 +59,20 @@ func (s *Server) runningMatches() int {
 	}
 	n, err := src.RunningMatches()
 	if err != nil {
-		slog.Warn("launch: the running matches could not be counted for the stop warning", "err", err)
+		slog.Warn("launch: the running matches could not be counted for the warning", "err", err)
 		return 0
 	}
 	return n
+}
+
+// unwarnedMatches is how many matches run now when that is more than the page
+// warned the organiser about, and 0 otherwise. A stop and a switch to another
+// folder both close every running match, so each asks this first.
+func (s *Server) unwarnedMatches(warned int) int {
+	if running := s.runningMatches(); running > warned {
+		return running
+	}
+	return 0
 }
 
 // The Stop button's refusals.
@@ -91,17 +101,15 @@ func (s *Server) handleStop(w http.ResponseWriter, r *http.Request) error {
 	if err := decodeBody(w, r, &req); err != nil {
 		return err
 	}
-	if running := s.runningMatches(); running > req.Running {
+	if running := s.unwarnedMatches(req.Running); running > 0 {
 		warning := runningWarning(running)
-		body := refusalBody(stopWarningCode, "Not stopped: "+warning+". Stop anyway?")
-		writeJSON(w, http.StatusConflict, map[string]any{
-			"error":       body["error"],
-			"code":        body["code"],
-			"message":     body["message"],
-			"running":     running,
-			"stopWarning": warning,
-		})
-		return nil
+		return &launcherError{
+			status:      http.StatusConflict,
+			code:        stopWarningCode,
+			sentence:    "Not stopped: " + warning + ". Stop anyway?",
+			running:     running,
+			stopWarning: warning,
+		}
 	}
 	slog.Info("launch: stopping", "by", "the Stop button on this computer")
 	writeJSON(w, http.StatusOK, map[string]any{"stopping": true})

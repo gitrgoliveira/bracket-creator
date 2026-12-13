@@ -90,8 +90,9 @@ info:
     /api/viewer/competitions/{id}, /api/viewer/court/{court}/matches and
     /api/viewer/window) carry `X-Event-Seq`, the newest event the answer already holds, so a page
     skips a refetch for an event at or below it, and `X-Event-Run`, the run of
-    the event stream that seq belongs to (a seq is a place in one server
-    process's stream: they begin again at 1 when the server restarts).
+    the event stream that seq belongs to (a seq is a place in one run:
+    they begin again at 1 when the server restarts, and when launch mode
+    opens a folder).
 
     **Compressed answers.** A JSON answer under /api/ of 1,024 bytes or more is
     sent with `Content-Encoding: gzip` to a caller whose `Accept-Encoding`
@@ -1106,7 +1107,8 @@ paths:
                       The open folder holds a tournament, so switching to
                       another folder asks its admin password
                       (`POST /api/launcher/open`). A folder whose
-                      tournament cannot be read counts as holding one.
+                      tournament cannot be read counts as holding none,
+                      since no password could be checked.
                   recent:
                     type: array
                     description: |
@@ -1262,7 +1264,9 @@ paths:
       description: |
         Opens the operating system's folder window on this computer, near
         `near` (the path the page's box holds, or the nearest folder above
-        it that exists), and waits for the organiser. One window at a time.
+        it that exists), and waits for the organiser. A `near` that goes up
+        a folder with `..` is not followed, and the window opens where the
+        system puts it. One window at a time.
         The guards of `/api/launcher/state` apply.
       parameters:
         - $ref: '#/components/parameters/LauncherHeader'
@@ -1318,8 +1322,13 @@ paths:
         checks leaves the open one open. Choosing the folder already open,
         under any spelling, does nothing (`alreadyOpen` true). While the
         open folder holds a tournament, the switch must send that
-        tournament's admin password as `X-Tournament-Password`. One folder
-        change runs at a time. The opened folder goes first in the
+        tournament's admin password as `X-Tournament-Password`. The switch
+        also closes the matches running in the open folder, so `running`
+        says how many of them the page warned about; when more run now,
+        nothing is made or opened and the answer is `409` with the new
+        count, so the page warns again. Leaving no folder behind (none is
+        open, or the one open is chosen again) is never refused for this.
+        One folder change runs at a time. The opened folder goes first in the
         remembered list. The guards of `/api/launcher/state` apply.
       parameters:
         - $ref: '#/components/parameters/LauncherHeader'
@@ -1342,6 +1351,10 @@ paths:
                 create:
                   type: boolean
                   description: Make the folder first ("A new tournament").
+                running:
+                  type: integer
+                  minimum: 0
+                  description: The running matches the page warned about (0 when it named none).
       responses:
         '200':
           description: The folder is open; the page then loads `/admin`.
@@ -1382,10 +1395,19 @@ paths:
             `folder_exists`: `create` was set, but a folder with something in
             it is already at the path. Nothing was changed; the page tells
             the person to open it as an existing folder or name another.
+            `open_matches_running`: more matches run in the open folder than
+            the page warned about. Nothing was made or opened; `running`
+            says how many to warn about now.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LauncherRefusal'
+                allOf:
+                  - $ref: '#/components/schemas/LauncherRefusal'
+                  - type: object
+                    properties:
+                      running:
+                        type: integer
+                        description: Sent only with `open_matches_running`.
         '422':
           description: |
             `folder_check_failed`: the folder could not be made, is a file,
@@ -10345,7 +10367,8 @@ components:
     EventRun:
       description: >
         The run of the event stream `X-Event-Seq` belongs to: drawn at random
-        once per server process, and named by the stream's hello and its
+        at every server start, and each time launch mode opens a folder, and
+        named by the stream's hello and its
         `resync_required` as `run`. Seqs begin again in every run, so a seq
         is a place in the stream only together with its run; a client resuming
         from a stored seq sends it as `run` on GET /api/events.
@@ -11076,6 +11099,7 @@ components:
             - tournament_not_open
             - stop_not_offered
             - stop_matches_running
+            - open_matches_running
         message:
           type: string
         folder:

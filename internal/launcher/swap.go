@@ -18,6 +18,10 @@ import (
 // shared computer cannot list or read it.
 const newFolderPerm = 0o700
 
+// openWarningCode refuses a switch that would close more running matches than
+// the page warned about.
+const openWarningCode = "open_matches_running"
+
 // openResult is what a folder change did: the folder now open, and whether it
 // was open already (nothing was done).
 type openResult struct {
@@ -31,8 +35,11 @@ type openResult struct {
 // tournament that was open still open; only once the new one opens is the
 // old one drained and closed. Choosing the folder already open (under any
 // spelling) does nothing. While the open folder holds a tournament, the
-// switch must be given its admin password. One change runs at a time.
-func (s *Server) openFolder(ctx context.Context, path string, create bool, password string) (openResult, error) {
+// switch must be given its admin password. A switch closes the matches running
+// in the open folder, so it is refused, with nothing made or opened, while more
+// of them run than warned, the number the page told the organiser about. One
+// change runs at a time.
+func (s *Server) openFolder(ctx context.Context, path string, create bool, password string, warned int) (openResult, error) {
 	if !filepath.IsAbs(path) {
 		return openResult{}, errPathNotFull(path)
 	}
@@ -53,6 +60,14 @@ func (s *Server) openFolder(ctx context.Context, path string, create bool, passw
 	if cur != nil && holdsTournament(cur.inst) {
 		if err := checkSwitchPassword(cur.inst, password); err != nil {
 			return openResult{}, err
+		}
+	}
+	if running := s.unwarnedMatches(warned); running > 0 {
+		return openResult{}, &launcherError{
+			status:   http.StatusConflict,
+			code:     openWarningCode,
+			sentence: "Not opened: " + runningWarning(running) + ". Open the folder anyway?",
+			running:  running,
 		}
 	}
 	madeRoot, err := prepareFolder(path, create)

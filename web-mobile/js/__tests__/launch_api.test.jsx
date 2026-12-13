@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     isLaunchMode, afterLaunchBoot, openLaunchBoot, launchBootOpen, launchBootPhase,
-    launcherApi, fetchLaunchAuthConfig, LauncherError, LAUNCHER_HEADER, LAUNCH_FOLDER_PATH,
+    launcherApi, askAuthConfig, LauncherError, LAUNCHER_HEADER, LAUNCH_FOLDER_PATH,
     LAUNCHER_UNREACHABLE, _resetLaunchForTests,
 } from '../launch_api.jsx';
 import { tournamentApi } from '../api_client_tournament.jsx';
@@ -148,11 +148,11 @@ describe('launcherApi', () => {
 });
 
 describe('auth-config in launch mode', () => {
-    it('fetchLaunchAuthConfig throws on a failure rather than answering file mode', async () => {
+    it('askAuthConfig throws on a failure rather than answering file mode', async () => {
         global.fetch = vi.fn().mockResolvedValue(jsonResponse(500, { error: 'x' }));
-        await expect(fetchLaunchAuthConfig()).rejects.toThrow();
+        await expect(askAuthConfig()).rejects.toThrow();
         global.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
-        await expect(fetchLaunchAuthConfig()).rejects.toThrow();
+        await expect(askAuthConfig()).rejects.toThrow();
     });
 
     it('API.fetchAuthConfig never fails open to file mode on a launch page', async () => {
@@ -164,6 +164,6 @@ describe('auth-config in launch mode', () => {
     it('API.fetchAuthConfig still fails open on a mobile-app page', async () => {
         setLaunchMeta(null);
         global.fetch = vi.fn().mockResolvedValue(jsonResponse(503, { error: 'x' }));
-        await expect(tournamentApi.fetchAuthConfig()).resolves.toEqual({ mode: 'file', resetEnabled: true });
+        await expect(tournamentApi.fetchAuthConfig()).resolves.toEqual({ mode: 'file', resetEnabled: true, unanswered: true });
     });
 });

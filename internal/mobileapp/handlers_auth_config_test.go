@@ -33,7 +33,7 @@ func TestAuthConfigHandler_ScheduleEnabledFlag(t *testing.T) {
 			r := gin.New()
 			api := r.Group("/api")
 			verifier := NewFileVerifier(store)
-			RegisterAuthConfigHandlers(api, verifier, tc.scheduleEnabled)
+			RegisterAuthConfigHandlers(api, verifier, RouterOptions{ScheduleEnabled: tc.scheduleEnabled})
 
 			w := httptest.NewRecorder()
 			req, _ := http.NewRequest("GET", "/api/auth-config", nil)

@@ -278,3 +278,29 @@ func TestParseScheduleEnabled(t *testing.T) {
 		})
 	}
 }
+
+// A second server on a folder another server has open stops before it binds,
+// with the sentence the person sees, and touches nothing.
+func TestMobileAppOptions_AFolderAnotherServerHoldsStopsStartup(t *testing.T) {
+	dir := t.TempDir()
+	held, err := lockFolder(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, held.Release()) })
+
+	o := &mobileAppOptions{folder: dir, bindAddress: "127.0.0.1", port: 0}
+	err = o.run(nil, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "This folder is already open in another Bracket Creator on this computer")
+}
+
+// A run that fails to bind lets the folder go on its way out, so the next
+// server (or the next run) can open it.
+func TestMobileAppOptions_AFailedBindLetsTheFolderGo(t *testing.T) {
+	dir := t.TempDir()
+	o := &mobileAppOptions{folder: dir, bindAddress: "localhost", port: 99999}
+	require.Error(t, o.run(nil, nil))
+
+	l, err := lockFolder(dir)
+	require.NoError(t, err, "the folder must be free once run has returned")
+	require.NoError(t, l.Release())
+}

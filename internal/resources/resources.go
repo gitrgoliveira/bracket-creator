@@ -9,6 +9,22 @@ import "io/fs"
 type Resources struct {
 	WebFiles       fs.FS
 	MobileWebFiles fs.FS
+	// TrayIcons are launch mode's tray and menu-bar pictures, set by
+	// main.go after NewResources; empty in tests.
+	TrayIcons TrayIcons
+}
+
+// TrayIcons are the tray and menu-bar pictures from logo/icons (embedded in
+// main.go, since go:embed cannot reach above a package's folder): the navy
+// mark on transparency.
+type TrayIcons struct {
+	// ICO is tray.ico, for the Windows notification area.
+	ICO []byte
+	// PNG is tray.png, for a Linux panel and beside the macOS template.
+	PNG []byte
+	// Template is tray-template.png, the black mark the macOS menu bar
+	// tints for light and dark menu bars.
+	Template []byte
 }
 
 // NewResources creates a new resources handler

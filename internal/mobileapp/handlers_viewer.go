@@ -985,15 +985,25 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			// a hash that never reads the password.
 			publicT := *t
 			publicT.Password = ""
-			setEventSeq(c, seq)
-			c.JSON(http.StatusOK, withTournamentVersion(&publicT))
+			versioned := withTournamentVersion(&publicT)
+			// An unclaimed "New Tournament" placeholder names no id here, as
+			// auth-config and the X-Tournament-Id guard name none for it
+			// (tournament_id.go): the page that learned its derived id would
+			// read the id minted for the tournament created over it as another
+			// tournament and reload, dropping its sign-in. The version was
+			// taken first, from the stored settings.
+			if tournamentUnclaimed(names.verifier, t) {
+				publicT.ID = ""
+			}
+			setEventSeq(c, hub, seq)
+			c.JSON(http.StatusOK, versioned)
 		} else {
 			// No tournament configured yet is a normal bootstrap state, not an
 			// error: return 200 with a null body so the SPA opens the create-
 			// tournament gate without the browser logging a console 404.
 			// fetchTournament (api_client_tournament.jsx) treats a null payload as "no
 			// tournament" exactly like it did the old 404.
-			setEventSeq(c, seq)
+			setEventSeq(c, hub, seq)
 			c.JSON(http.StatusOK, nil)
 		}
 	})
@@ -1018,7 +1028,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			return json.Marshal(comps)
 		})
 
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 
 	// The public home's slim read (handlers_viewer_window.go): every
@@ -1037,7 +1047,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			}
 			return json.Marshal(gin.H{"competitions": comps})
 		})
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 
 	r.GET("/competitions/:id", func(c *gin.Context) {
@@ -1389,6 +1399,6 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 			return
 		}
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 }

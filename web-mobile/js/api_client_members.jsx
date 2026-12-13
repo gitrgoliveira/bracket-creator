@@ -12,7 +12,7 @@ import {
      mintedAddId, mintedIdsNamed, mintedMemberUrlId, mintedProofCovers, mintedStrip,
 } from './minted_members.jsx';
 import { _randomId } from './api_client_ids.jsx';
-import { _fetchJson } from './api_client_requests.jsx';
+import { _fetchJson, requestHeaders } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import {
     _notifyQueueAlert, _persistQueue, _writeQueue, _wasSettledHere, _dequeue, _dequeueBatch, _openDequeueBatch,
@@ -288,7 +288,7 @@ function _readMintedMembers({ id, c, t }, password) {
     if (!_mintedReadPw.has(id)) _mintedReadPw.set(id, password || '');
     const gen = store.queueGen;
     const url = password ? `/api/competitions/${c}/team-members` : `/api/viewer/competitions/${c}`;
-    _fetchJson(url, { headers: { 'X-Tournament-Password': password || '' } }).then(({ res, body }) => {
+    _fetchJson(url, { headers: requestHeaders({ password, always: true }) }).then(({ res, body }) => {
         // Refused for the password (a stale organiser sign-in): no failed try.
         // A 403 is not that: on this server it means the tournament record is
         // not usable yet and is retried (_sendEntry), so it is a failed try

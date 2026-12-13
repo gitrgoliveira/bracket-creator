@@ -45,7 +45,7 @@ func newBackupRouter(t *testing.T, store *state.Store) (*gin.Engine, *Hub) {
 	gin.SetMode(gin.TestMode)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html/>")}})
 	hub := NewHub()
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, NewFileVerifier(store), hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, NewFileVerifier(store), hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	t.Cleanup(hub.Close)
 	return r, hub

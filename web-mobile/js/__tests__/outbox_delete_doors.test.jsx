@@ -5,6 +5,17 @@
 // that ever shipped queued one), so a stored entry naming it is not sent.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let _lsStore;
 let _orig;
@@ -42,7 +53,7 @@ const stored = (key, url, kind, method = 'DELETE', payload = {}) => [key, {
 }];
 
 async function replay(entry) {
-    _lsStore.bc_write_queue_v2 = JSON.stringify([entry]);
+    _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([entry]);
     const sent = [];
     global.fetch = vi.fn((url, opts) => {
         const u = String(url);
@@ -135,7 +146,7 @@ describe('the doors outside a competition the outbox replays', () => {
     }
 
     it('a stored tournament save is sent with no password, whatever storage holds', async () => {
-        _lsStore.bc_write_queue_v2 = JSON.stringify([stored('tournament\u001fa', '/api/tournament', 'tournament', 'PUT', { name: 'T', tournamentVersion: 'v1', password: 'tampered' })]);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([stored('tournament\u001fa', '/api/tournament', 'tournament', 'PUT', { name: 'T', tournamentVersion: 'v1', password: 'tampered' })]);
         const bodies = [];
         global.fetch = vi.fn((url, opts) => {
             if (String(url).includes('/api/time')) return Promise.reject(new TypeError('clock'));

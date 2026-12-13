@@ -272,13 +272,13 @@ func TestFingerprint_LineupParseHasNoSideEffects(t *testing.T) {
 	}, captureWrite(&raw)))
 
 	beforeParses := lineupParses.Load()
-	beforeStamp := lineupArrival(comp).Load()
+	beforeStamp := s.lineupArrival(comp).Load()
 
 	fp := Fingerprint(map[string][]byte{"competitions/" + comp + "/" + teamLineupFilename: raw})
 	require.NotEmpty(t, fp)
 
 	assert.Equal(t, beforeParses, lineupParses.Load(), "fingerprinting must not increment lineupParses")
-	assert.Equal(t, beforeStamp, lineupArrival(comp).Load(), "fingerprinting must not advance the lineup arrival stamp")
+	assert.Equal(t, beforeStamp, s.lineupArrival(comp).Load(), "fingerprinting must not advance the lineup arrival stamp")
 }
 
 func TestFingerprint_NoOpLineupRemovalLeavesFingerprintUnchanged(t *testing.T) {

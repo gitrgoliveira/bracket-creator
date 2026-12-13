@@ -5,7 +5,21 @@
 // F4: the record is the device's, not the tab's: the tab that sends the batch
 // knows what another tab's board told, and N taps told at once are one alert.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { toldTapsKey } from '../told_taps.jsx';
+import { toldTapsKey, TOLD_TAPS_PREFIX } from '../told_taps.jsx';
+
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+// The key a match's told taps are stored under: the open tournament's
+// (tournament_scope.jsx scopeKey).
+const storedToldKey = (c, m) => toldTapsKey(c, m).replace(TOLD_TAPS_PREFIX, `${TOLD_TAPS_PREFIX}${TOURNAMENT_ID}:`);
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
 
 let mod;
 let API;
@@ -153,7 +167,7 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         await tick(0);
         API.tellPendingTapRefused('c1', 'm1', { id: t.id, outcome: 'noTarget', reason: 'bout_removed' }, strike);
         await tick(0);
-        const before = _lsStore[toldTapsKey('c1', 'm1')];
+        const before = _lsStore[storedToldKey('c1', 'm1')];
         // The tab whose board told it has gone (its page went away).
         window.dispatchEvent(new Event('pagehide'));
         await load();
@@ -162,7 +176,7 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         window.dispatchEvent(new Event('online'));
         await tick(5_000);
         expect(heard.applied(), 'the operator is told once, by a shown tab').toHaveLength(1);
-        const after = _lsStore[toldTapsKey('c1', 'm1')];
+        const after = _lsStore[storedToldKey('c1', 'm1')];
         expect(JSON.parse(after)[t.id].back, 'every tab hears it was taken back').toBe(true);
         expect(before).toBeTruthy();
     });
@@ -173,7 +187,7 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         await tick(0);
         API.tellPendingTapRefused('c1', 'm1', { id: t.id, outcome: 'noTarget', reason: 'bout_removed' }, strike);
         await tick(0);
-        const key = toldTapsKey('c1', 'm1');
+        const key = storedToldKey('c1', 'm1');
         const oldValue = _lsStore[key];
         const rec = JSON.parse(oldValue);
         rec[t.id] = { ...rec[t.id], back: true };
@@ -198,7 +212,7 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         await tick(0);
         API.tellPendingTapRefused('c1', 'm1', { id: t.id, outcome: 'noTarget', reason: 'bout_removed' }, strike);
         await tick(0);
-        const key = toldTapsKey('c1', 'm1');
+        const key = storedToldKey('c1', 'm1');
         const oldValue = _lsStore[key];
         delete _lsStore[key];
         window.__bcStoredQueueHandler({ key, oldValue, newValue: null });
@@ -210,9 +224,9 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         await tick(0);
         expect(heard.outcomes.filter((o) => o.id === t.id)).toHaveLength(1);
         // Once the tap leaves this tab's queue, nothing of it is held here.
-        const queued = _lsStore.bc_write_queue_v2;
-        _lsStore.bc_write_queue_v2 = '[]';
-        window.__bcStoredQueueHandler({ key: 'bc_write_queue_v2', oldValue: queued, newValue: '[]' });
+        const queued = _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`];
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = '[]';
+        window.__bcStoredQueueHandler({ key: `bc_write_queue_v2:${TOURNAMENT_ID}`, oldValue: queued, newValue: '[]' });
         await tick(0);
         expect(API.pendingTaps('c1', 'm1'), 'the tap left this tab\'s queue').toEqual([]);
         API.tellPendingTapRefused('c1', 'm1', { id: t.id, outcome: 'noTarget', reason: 'bout_removed' }, strike);
@@ -233,7 +247,7 @@ describe('the board\'s notices are the device\'s (F4)', () => {
         window.dispatchEvent(new Event('online'));
         await tick(5_000);
         expect(heard.applied(), 'the teller says it').toHaveLength(0);
-        const rec = JSON.parse(_lsStore[toldTapsKey('c1', 'm1')])[t.id];
+        const rec = JSON.parse(_lsStore[storedToldKey('c1', 'm1')])[t.id];
         expect(rec.back).toBe(true);
         expect(rec.alerted, 'still the teller\'s to raise').toBeFalsy();
     });

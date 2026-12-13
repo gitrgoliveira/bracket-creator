@@ -16,6 +16,9 @@ import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
 import { useLinkStatus, pillLabel, outageText } from './link_status.jsx';
 import { acceptTap } from './tap_guard.jsx';
+import { CourtAddressModal } from './court_address.jsx';
+import { goToFolderPage } from './launch_api.jsx';
+import { StopLaunchButton, useStopOffered } from './launch_folder.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 // Printed QR address safety: the one owner of every judgement and part the
 // dashboard and the Export PDFs dialog show about it (import-only).
@@ -444,7 +447,7 @@ function AllWinnersModal({ comps, onClose }) {
   );
 }
 
-function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompetition, onEditTournament, onAnnounce, onOpenSchedule, onOpenCalendar, onOpenScoreEditor, onOpenImport, onOpenBackup, onOpenPosters, onOpenShiaijo, onOpenRegistration, onStartAll, onStartCompetition, onSetDrawVisibility, onLogout, onViewerMode, onUpdate, showToast, authConfig }) {
+function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompetition, onEditTournament, onAnnounce, onOpenSchedule, onOpenCalendar, onOpenScoreEditor, onOpenImport, onOpenBackup, onOpenPosters, onOpenShiaijo, onOpenRegistration, onStartAll, onStartCompetition, onSetDrawVisibility, onLogout, onViewerMode, onUpdate, showToast, authConfig, onOpenAnotherTournament = goToFolderPage }) {
   const t = tournament;
   const comps = t.competitions || NO_COMPETITIONS;
   // Whether "Start all" has anything to offer, answered by the same helper the
@@ -457,6 +460,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   const hasStartableWork = startable.length + blocked.length > 0;
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
   const [allWinnersOpen, setAllWinnersOpen] = useState(false);
+  const [courtAddressOpen, setCourtAddressOpen] = useState(false);
   // The address status the moved-network banner judges by (qr_address.jsx),
   // read as the dashboard opens and again on its own events. The Export PDFs
   // dialog is handed the same status and reads it again as it opens. The
@@ -465,6 +469,16 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   const qr = useAddressStatus({ password, publicURL: t.publicURL });
   const [phoneTestOpen, setPhoneTestOpen] = useState(false);
   const scheduleEnabled = !!(authConfig?.scheduleEnabled);
+  // bc-dclk: "Open another tournament" goes back to the folder page, which a
+  // launch shows to the computer running it only (auth-config's
+  // canChooseFolder), so the tile is drawn there alone; it names the open
+  // folder, which auth-config tells that computer only.
+  const launch = authConfig && authConfig.launch;
+  const canOpenAnother = !!(launch && launch.canChooseFolder === true);
+  const openFolder = (canOpenAnother && typeof launch.folder === "string") ? launch.folder : "";
+  // bc-dclk T20: where no tray icon can show, the same computer gets the Stop
+  // button, which the launcher answers to it alone (launch_folder.jsx).
+  const stopOffered = useStopOffered(canOpenAnother);
 
   // The subscription below is made once, so it reads the tournament and the
   // parent's callback as they are when a refresh lands, not as they were when
@@ -564,6 +578,10 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             </div>
           </div>
           <div className="page-head__actions">
+            {/* bc-dclk: first, as the first thing needed on the day: the
+                address and QR code the hall's devices open. Never disabled:
+                devices join before any competition exists. */}
+            <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setCourtAddressOpen(true)}><Icon name="qr-code" />Court address</button>
             <button type="button" className="btn" onClick={onAnnounce} disabled={noComps} title={noComps ? "Add a competition first" : undefined}><Icon name="megaphone" />Announce</button>
             <button type="button" className="btn" onClick={() => setExportPdfOpen(true)} disabled={noComps} title={noComps ? "Add a competition first" : undefined}><Icon name="printer" />Export PDFs</button>
             {comps.some(c => c.status === "completed") && (
@@ -603,7 +621,11 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
               <button type="button" className="btn" onClick={onOpenImport}>Import from folder</button>
               <button type="button" className="btn" onClick={onOpenBackup}>Backup and restore</button>
               {onOpenPosters && <button type="button" className="btn" onClick={onOpenPosters}>Posters</button>}
+              {canOpenAnother && <button type="button" className="btn" onClick={onOpenAnotherTournament}>Open another tournament</button>}
             </div>
+            {canOpenAnother && openFolder && (
+              <div className="tcard__folder empty__cta-note">Now open: {openFolder}</div>
+            )}
           </div>
         ) : (<>
         <div className="stats-strip">
@@ -691,8 +713,16 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
               <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 2 }}>QR codes to print for the venue</div>
             </button>
           )}
+          {canOpenAnother && (
+            <button type="button" className="tcard tcard--add" onClick={onOpenAnotherTournament}>
+              <div style={{ color: "var(--ink-3)" }}><Icon name="folder-open" size={28} /></div>
+              <div style={{ fontWeight: 600, marginTop: 4 }}>Open another tournament</div>
+              {openFolder && <div className="tcard__folder">Now open: {openFolder}</div>}
+            </button>
+          )}
         </div>
         </>)}
+        {stopOffered && <StopLaunchButton />}
         {window.VersionFooter && <window.VersionFooter />}
       </div>
       {exportPdfOpen && (
@@ -706,6 +736,12 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           // The dialog's Edit details (the moved-network banner) closes the
           // dialog before the page moves to Edit details.
           onEditTournament={(opts) => { setExportPdfOpen(false); onEditTournament(opts); }}
+        />
+      )}
+      {courtAddressOpen && (
+        <CourtAddressModal
+          showToast={showToast}
+          onClose={() => setCourtAddressOpen(false)}
         />
       )}
       {phoneTestOpen && (
@@ -769,6 +805,18 @@ const PDF_EXPORT_TYPES = [
 // a name with kanji/accents cannot ride it -- see the server's
 // skippedCompetitionsHeaderValue), so the id is a fallback only for a
 // competition this admin's `comps` doesn't know about, never the norm.
+// LIBREOFFICE_DOWNLOAD_URL is the page the LibreOffice notice's "Get
+// LibreOffice" opens, the same page the server's 503 sentence names.
+const LIBREOFFICE_DOWNLOAD_URL = "https://www.libreoffice.org/download/download-libreoffice/";
+
+// pdfNeedsLibreOffice says a failed API.exportPDFs was the server answering
+// that LibreOffice is missing: a 503 whose body names no code. Another 503,
+// such as the launcher's tournament_not_open, carries a code and stays an
+// ordinary failure.
+function pdfNeedsLibreOffice(err) {
+  return !!err && err.status === 503 && !err.code;
+}
+
 function skippedCompetitionNames(skipped, comps) {
   const byID = new Map((comps || []).map((c) => [c.id, c.name || c.id]));
   return (skipped || []).map(({ id, reason }) => ({ id, reason, name: byID.get(id) || id }));
@@ -777,7 +825,12 @@ function skippedCompetitionNames(skipped, comps) {
 // ExportPdfModal lets an admin generate the print PDFs server-side (via
 // LibreOffice) and download them as a ZIP. Each row triggers one
 // POST /api/print/:type. Generation is slow (30–60s) so a per-row busy state
-// is shown; a 503 (LibreOffice absent) surfaces as a toast.
+// is shown. A 503 with no code (LibreOffice absent, pdfNeedsLibreOffice) shows
+// the amber LibreOffice notice inside the dialog instead of a toast: it says
+// what is missing, links to the download page and stays until the dialog
+// closes or a Download succeeds. The Download buttons stay enabled, so once
+// LibreOffice is installed the retry is one press (the server looks for it on
+// every request, so no restart is needed).
 //
 // The print endpoint SKIPS competitions it cannot export (Swiss, or a
 // bracket/settings mismatch) rather than aborting the whole booklet, and
@@ -801,6 +854,9 @@ const QR_TYPES = new Set(["tags", "all"]);
 
 function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTournament, showToast }) {
   const [busyType, setBusyType] = useState("");
+  // True once a Download answered that LibreOffice is missing; cleared only by
+  // a Download that succeeds, so the notice outlives a retry that fails again.
+  const [needsLibreOffice, setNeedsLibreOffice] = useState(false);
   // The most recent export attempt's skipped list, [] when nothing was
   // skipped (or before any attempt). Replaced wholesale on every new
   // download so the banner always reflects the LAST attempt, never a stale
@@ -847,17 +903,23 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
       const stem = (tournament && tournament.name ? tournament.name : "tournament")
         .replace(/[^\w]+/g, "_").replace(/^_+|_+$/g, "") || "tournament";
       downloadBlob(blob, `${stem}_${type}_pdfs.zip`);
+      setNeedsLibreOffice(false);
       if (showToast) showToast("PDFs generated. Download started.");
     } catch (err) {
       // The all-skipped 422 lands here (exportPDFs throws rather than
       // returning a blob when the server refuses outright), and its
       // `skipped` list is what the persistent banner below renders; every
-      // other failure (e.g. 503 LibreOffice-absent) carries an empty one, so
-      // the banner stays hidden and the toast is the only surface, unchanged.
+      // other failure carries an empty one, so that banner stays hidden.
+      // LibreOffice missing is said by its own notice in the dialog, never by
+      // a toast; every other failure is the toast, unchanged.
       // A request that got no answer says _directFetch's sentence as it is
       // (write_result.jsx), never inside "PDF export failed: "; any other
       // failure, a raw TypeError from reading the body included, keeps the prefix.
       setSkipped(err.skipped || []);
+      if (pdfNeedsLibreOffice(err)) {
+        setNeedsLibreOffice(true);
+        return;
+      }
       const shown = shownMessage(err, "PDF export failed: ");
       if (showToast) showToast(shown, "error");
       else alert(shown);
@@ -877,6 +939,14 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
           Generates print-ready PDFs from the current tournament using LibreOffice.
           Each download is a ZIP. Generation can take up to a minute.
         </p>
+        {needsLibreOffice && (
+          <div className="alert alert--warn pdf-needs-lo" role="alert" data-testid="export-pdf-needs-libreoffice">
+            <p><strong>PDF export needs LibreOffice, which is not on this computer.</strong></p>
+            <p>LibreOffice is free. Install it, then press Download again. You do not need to restart Bracket Creator.</p>
+            <a className="btn" href={LIBREOFFICE_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer">Get LibreOffice</a>
+            <p>The Excel workbooks and every other page of the app work without it.</p>
+          </div>
+        )}
         {moved ? (
           <MovedBanner qr={qr} className="" onEditDetails={onEditTournament} onTestPhone={testPhone} />
         ) : qr && qr.loaded && (showReprint ? (

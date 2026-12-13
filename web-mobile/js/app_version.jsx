@@ -181,6 +181,29 @@ export function reloadApp() {
     _reload();
 }
 
+// reloadForOtherTournament: the server now holds another tournament than the
+// one this page loaded (bc-dclk FR15: a 409 other_tournament, or the event
+// stream naming another tournament id; its one caller is
+// _reloadForOtherTournament in api_client_requests.jsx). Nothing this page
+// holds can be sent or shown there, so it reloads onto the tournament open now
+// at once, whatever unsaved input or queued writes it holds: the input was for
+// the tournament that is gone, and the outbox is stored first (_beforeReload),
+// its writes waiting in their own tournament's stored queue until that
+// tournament is open again. One reload per page, shared with the build reload
+// (`_reloaded`): the page it loads learns the open tournament afresh, so
+// nothing loops.
+export function reloadForOtherTournament() {
+    if (_reloaded) return;
+    _reloaded = true;
+    try {
+        _beforeReload();
+    } catch (e) {
+        console.error('app_version: saving before the reload failed:', e);
+    }
+    _setState('reloading');
+    _reload();
+}
+
 // noteOutboxDrained: the outbox has emptied; a stale page may reload now.
 export function noteOutboxDrained() {
     checkVersion();

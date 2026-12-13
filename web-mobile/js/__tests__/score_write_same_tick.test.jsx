@@ -11,6 +11,17 @@ import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { attemptScoreWrite } from '../write_result.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 describe('attemptScoreWrite reaches recordScore in the same tick', () => {
   it('calls recordScore before returning control to its caller', () => {
     const recordScore = vi.fn(() => new Promise(() => {}));
@@ -47,7 +58,7 @@ describe('API.recordTap stores the tap in the same tick', () => {
       expect(out).not.toBeInstanceOf(Promise);
       expect(out.seq).toBe(1);
       expect(typeof out.id).toBe('string');
-      const stored = JSON.parse(store.bc_write_queue_v2);
+      const stored = JSON.parse(store[`bc_write_queue_v2:${TOURNAMENT_ID}`]);
       expect(stored).toHaveLength(1);
       expect(stored[0][1].payload).toMatchObject({ id: out.id, seq: 1, stamp: out.stamp, kind: 'ippon.add' });
     } finally {

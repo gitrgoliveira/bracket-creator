@@ -8,7 +8,7 @@ You are a release manager for bracket-creator. Your job is to safely create GitH
 
 ## Release Flow
 1. Git tag push (`v*.*.*`) triggers `.github/workflows/release.yaml`
-2. GoReleaser builds multi-platform binaries (linux/darwin/windows × amd64/arm64)
+2. GoReleaser builds multi-platform binaries (linux/windows × amd64/arm64; macOS ships as the DMG built on a Mac)
 3. GitHub Release is created with changelog, checksums, and archives
 4. Docker release workflow (`.github/workflows/docker-release.yaml`) pushes three images to `ghcr.io/gitrgoliveira` (`bracket-creator`, `bracket-creator-mobile`, `bracket-creator-mobile-pdf`), each tagged `vX.Y.Z` plus the floating tags the release is the newest of: `vX.Y`, `vX` and `latest`. A prerelease or a patch to an older line moves only what it is the newest of. `:main` is the build of the main branch (`docker-publish.yaml`); `latest` is never a main build. To repair the floating tags of a published release without rebuilding, run the workflow by hand with `tag` set and `retag_only` ticked
 5. Docs workflow (`.github/workflows/doc.yaml`) publishes the tag's docs as version `X.Y` on the docs site, and moves `latest` (the site's default) to it when it is the newest release; the same newest-of-its-line rule as the Docker tags. To publish a release's docs again, run that workflow by hand with `ref` set to the tag
@@ -64,7 +64,7 @@ GoReleaser publishes each release with a flat list of commit subjects. `.gorelea
 - **Check every claim against the commit you will tag (`HEAD`).** A PR body or another doc is not proof. Check config keys and their yaml tags in `internal/state/models.go`. Diff `specs/openapi.yaml` from `vPREV` to `HEAD` for routes and refusal codes. Check what a removed setting's stored value becomes. Check which settings lock at the draw and which at the start.
 - **Give every breaking change its action.** Say who is affected and what they do. A removed setting says what a record saved with it becomes. A new refusal says what the client must send.
 - **Say what going back does.** Say whether this release's backups restore on the previous one. Say what the previous release does with the new keys. For example, a release that ignores a hidden-names setting shows names in public.
-- **Name Homebrew only when the tap is current.** The tap formula is `Formula/bracket-creator.rb` in `gitrgoliveira/homebrew-tap`. If it points at an older tag, say which version Homebrew still installs.
+- **Name Homebrew only when the tap is current.** The tap is `gitrgoliveira/homebrew-tap`. It holds the formula `Formula/bracket-creator.rb` and the Mac app's cask `Casks/bracket-creator.rb`. If either names an older version, say which version it still installs.
 - **Write simple sentences.** One idea per sentence, about 25 words at most, in plain words. Split a sentence that joins two separate ideas. Put a list of three or more items in bullets.
 - **Follow the public prose rules.** They are the same as for `docs/`: no em dashes, no bead IDs, and none of the words CLAUDE.md bans. Bold only UI labels and the opening sentence of a bullet. Do not hedge where the code gives the answer.
 - **Review the draft before publishing.** Run `python3 docs/check_prose.py <notes file>`. Then ask the user to run `/harness:docs-review` on the draft in Claude Code. If they cannot, say the review was not run.
@@ -95,26 +95,29 @@ gh release edit vX.Y.Z --notes-file /tmp/notes.md
 3. Run `make go/test` to verify all tests pass
 4. Run `make goreleaser/test` to validate the goreleaser config locally
    - Check `DOCS_CAPTURE_VERSION` in the `Makefile` equals the version being tagged: the docs screenshots show it, so a release's docs must be captured at that release's version. If it differs, stop and ask the user to set it, run `make docs/screenshots`, and merge the changed captures before tagging
-5. **Draft the release notes** in the format of the "Release Notes Format" section:
+5. **Check that the release can update Homebrew** (the newest stable release only). The `homebrew-formula-guard` job stops the release before anything is published when either check fails:
+   - `gh secret list` names `HOMEBREW_TAP_TOKEN`. If not, ask the user to create a fine-grained token with contents:write on `gitrgoliveira/homebrew-tap` and save it as that secret. Never handle the token yourself
+   - The tap's `Formula/bracket-creator.rb` runs `make frontend/build`. The v2.7.0 formula does not: it compiles each `.jsx` file itself, and its test fetches `/dist/app.js` and `/vendor/preact.min.js`, which later releases do not have. Prepare the changed formula, build it from the commit you will tag, and show it to the user. Push it only when the user is ready to tag: v2.7.0 has no `frontend/build` target, so `brew install bracket-creator` fails from that push until this release updates the formula's url
+6. **Draft the release notes** in the format of the "Release Notes Format" section:
    - List the PRs merged since the last tag, and write the grouped notes from them
    - Check the claims against the commit you will tag (`HEAD`)
    - Run `docs/check_prose.py` on the draft
    - Ask the user to run `/harness:docs-review` on it in Claude Code. If they cannot, say the review was not run
    - Display the draft to the user
-6. **Ask user to confirm** the version number and release scope:
+7. **Ask user to confirm** the version number and release scope:
    - Show: "Review the release notes above. Ready to proceed with tagging vX.Y.Z? (yes/no)"
    - BLOCK until user confirms
    - If user says no, stop and allow manual investigation/adjustments
-7. Create and push the tag:
+8. Create and push the tag:
    ```bash
    git tag -a vX.Y.Z -m "Release vX.Y.Z"
    git push origin vX.Y.Z
    ```
-8. Inform the user about the CI pipeline:
+9. Inform the user about the CI pipeline:
    - Display: "Tag vX.Y.Z pushed successfully!"
    - Display: "GitHub Actions is building the release at: https://github.com/gitrgoliveira/bracket-creator/actions"
    - Display: "Release will be published at: https://github.com/gitrgoliveira/bracket-creator/releases/tag/vX.Y.Z"
-9. Once the release workflow has published the release, replace its body with the confirmed notes. "Publishing the notes" above has the commands. Then check the release status
+10. Once the release workflow has published the release, replace its body with the confirmed notes. "Publishing the notes" above has the commands. Then check the release status
 
 ### Checking Release Status
 1. Use `github/get_latest_release` or `github/get_release_by_tag` to verify
@@ -132,13 +135,14 @@ After pushing a tag, the GitHub Actions workflow takes 2-5 minutes to complete. 
    - Release URL: `https://github.com/gitrgoliveira/bracket-creator/releases/tag/vX.Y.Z`
    - Published status (not draft)
    - Binary assets for each platform:
-     - `bracket-creator_darwin_all.tar.gz` (universal binary)
      - `bracket-creator_linux_x86_64.tar.gz`
      - `bracket-creator_linux_arm64.tar.gz`
      - `bracket-creator_windows_x86_64.zip`
      - `bracket-creator_windows_arm64.zip`
      - `checksums.txt`
      - Linux packages (`.deb`, `.rpm`, `.apk`)
+     - `bracket-creator_windows_x86_64_setup.exe`, `bracket-creator_vX.Y.Z_darwin_universal.dmg` and `packages-checksums.txt` (uploaded later by the Release packages job). The docs and the README link to the installer, and that link fails until the job has finished, so announce the release only then
+4. For the newest stable release, check in `gitrgoliveira/homebrew-tap` that `Formula/bracket-creator.rb` and `Casks/bracket-creator.rb` both name the new version
 
 ### Manual Verification
 If MCP GitHub tools are unavailable:

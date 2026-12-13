@@ -197,10 +197,23 @@ export async function openStage(page, base, fixture, layout) {
 // The phone must be a spectator's and the console the operator's: read the
 // sign-in keys from each frame's own storage, not from what the page draws.
 // A signed-out app writes bc_authed "false" itself, so only "true" counts as
-// signed in, and a spectator's frame must hold no password at all.
+// signed in, and a spectator's frame must hold no password at all. The app
+// keeps the sign-in per tournament (web-mobile/js/tournament_scope.jsx), so
+// the keys are read under the tournament's id ("bc_authed:<id>") as well as
+// bare: the bare pair authAdmin writes is moved under the id once the page
+// learns it, and either spelling counts.
 export async function assertStage(page, layout) {
-  const keys = (frameName) => page.frame({ name: frameName })
-    .evaluate(() => [localStorage.getItem('bc_authed'), localStorage.getItem('bc_password')]);
+  const keys = (frameName) => page.frame({ name: frameName }).evaluate(() => {
+    const read = (name) => {
+      const values = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k === name || (k && k.startsWith(`${name}:`))) values.push(localStorage.getItem(k));
+      }
+      return values;
+    };
+    return [read('bc_authed').includes('true') ? 'true' : null, read('bc_password').find((v) => v) || null];
+  });
   for (const f of ['display', 'phone']) {
     const [authed, password] = await keys(f);
     if (authed === 'true' || password) throw new Error(`hero stage: the ${f} frame is signed in`);

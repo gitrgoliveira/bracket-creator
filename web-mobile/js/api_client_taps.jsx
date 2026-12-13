@@ -14,8 +14,11 @@ import {
 import { CLOCK_SKEW as TAP_CLOCK_SKEW } from './score_events.jsx';
 import { createLandedTaps } from './landed_taps.jsx';
 import { createToldTaps } from './told_taps.jsx';
+import { tournamentStorage } from './tournament_scope.jsx';
 import { _randomId } from './api_client_ids.jsx';
-import { _replayRefusal, _serverKeepsRetrying, _fetchJson } from './api_client_requests.jsx';
+import {
+    _replayRefusal, _serverKeepsRetrying, _fetchJson, requestHeaders, isOtherTournament, noteOtherTournament,
+} from './api_client_requests.jsx';
 import {
     _learnServerClockOffset, _stampAfterSeen, CLOCK_SKEW_FAIL_REASON, _afterSettledStamp, _restampFor,
 } from './api_client_clock.jsx';
@@ -259,21 +262,12 @@ function _noteDerived(base, match) {
 // match (a batch's answer touches its own match's only), each entry naming the
 // tab that noted it, so one tab of the device tells it (stage 6 review 7).
 // Storage is reached lazily, so a page whose storage throws keeps it in memory.
-const _landedStorage = {
-    getItem: (k) => globalThis.localStorage.getItem(k),
-    setItem: (k, v) => globalThis.localStorage.setItem(k, v),
-    removeItem: (k) => globalThis.localStorage.removeItem(k),
-    // Every key storage holds, so the record's index can be healed (m10).
-    keys: () => {
-        const ls = globalThis.localStorage;
-        if (typeof ls.length === 'number' && typeof ls.key === 'function') {
-            const out = [];
-            for (let i = 0; i < ls.length; i++) out.push(ls.key(i));
-            return out;
-        }
-        return Object.keys(ls);
-    },
-};
+// The open tournament's records only (tournament_scope.jsx, bc-dclk FR15): a
+// record names a competition and a match, which another tournament can share;
+// before the tournament is known every call throws, read as no storage. Its
+// keys() lists the open tournament's keys alone, so the index heals (m10)
+// over them only.
+const _landedStorage = tournamentStorage(() => globalThis.localStorage);
 export const _landed = createLandedTaps({ storage: _landedStorage, tab: _randomId() });
 export const _told = createToldTaps({ storage: _landedStorage, tab: _landed.tab });
 // _landedBeat keeps this tab alive in the record, and tells the taps it may
@@ -546,7 +540,7 @@ export async function _sendTapBatch(base, batch, pass) {
     try {
         ({ res, body } = await _fetchJson(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true, json: true }),
             body: JSON.stringify(_tapBatchBody(batch)),
         }));
     } catch (_) {
@@ -583,6 +577,16 @@ export async function _settleTapBatch(base, batch, pass, res, body) {
     const { compID, matchID } = first;
     const session = first.payload && first.payload.session;
     body = body || {};
+    if (isOtherTournament(res.status, body)) {
+        // bc-dclk FR15: the server now holds another tournament than the one
+        // these taps were made for. Before the park and the refusal arms
+        // below: every tap stays queued with its id and seq in its own
+        // tournament's stored queue, never parked and never retried in a loop
+        // (the flush sends nothing more, otherTournamentOpen), while the page
+        // reloads onto the tournament open now (noteOtherTournament).
+        noteOtherTournament(res.status, body);
+        return 'kept';
+    }
     if (res.ok) {
         if (body.match) _noteDerived(base, body.match);
         const byId = new Map((Array.isArray(body.outcomes) ? body.outcomes : []).map((o) => [o && o.id, o]));

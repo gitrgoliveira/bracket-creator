@@ -14,6 +14,17 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let API;
 let _origFetch;
 let _origEventSource;
@@ -70,7 +81,7 @@ function installFetch() {
     });
 }
 
-const storedEntries = () => JSON.parse(_lsStore.bc_write_queue_v2 || '[]').map(([, d]) => d);
+const storedEntries = () => JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]').map(([, d]) => d);
 
 describe('`changed` survives the queue', () => {
     it('persisted, rehydrated after a reload, and replayed', async () => {

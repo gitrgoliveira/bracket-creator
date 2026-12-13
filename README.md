@@ -24,10 +24,21 @@
 
 ## Install
 
-**Docker is the recommended way to run bracket-creator on every platform.** Homebrew is the other main option. The [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/) gives one recommended route for each computer, Windows included. Linux packages (`.deb`, `.rpm`, `.apk`), pre-compiled binaries, other methods, and upgrade notes are covered in the [install guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/install/).
+**Install it and double-click it.** The Windows installer, the Homebrew cask on macOS and the Linux packages add Bracket Creator to the Start menu, Applications or the application menu. Opened that way, it shows a folder page in the browser where you pick or make the tournament's folder, and an icon in the tray or menu bar. The [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/) walks through each computer, including the questions Windows and macOS ask the first time.
+
+Docker runs it on every platform with no folder page, which suits a server. Pre-compiled binaries, other methods, and upgrade notes are covered in the [install guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/install/).
 
 <details>
-  <summary><b>Docker</b> (recommended)</summary>
+  <summary><b>Windows, macOS and Linux</b> (recommended)</summary>
+
+* **Windows:** download [`bracket-creator_windows_x86_64_setup.exe`](https://github.com/gitrgoliveira/bracket-creator/releases/latest/download/bracket-creator_windows_x86_64_setup.exe) and run it. It is not code-signed, so choose **More info**, then **Run anyway** if Windows asks. Then open **Bracket Creator** from the Start menu.
+* **macOS:** with [Homebrew](https://brew.sh) installed, run `brew tap gitrgoliveira/tap`, `brew trust gitrgoliveira/tap` and `brew install --cask bracket-creator`, then open **Bracket Creator** from Applications. It opens with no warning. The app is offered only through Homebrew, because Apple has not checked it, so a copy downloaded in a browser would show a warning; the [Download page](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/download/#why-only-homebrew) explains why.
+* **Linux:** install the `.deb`, `.rpm` or `.apk` from the [latest release](https://github.com/gitrgoliveira/bracket-creator/releases/latest), then open **Bracket Creator** from the application menu.
+
+</details>
+
+<details>
+  <summary><b>Docker</b></summary>
 
 Tournament state lives in the mounted `tournament-data` folder. On Linux, make that folder writable by the container's non-root user before the first run: `mkdir -p tournament-data && sudo chown 65534 tournament-data`. (Docker Desktop on macOS/Windows handles this automatically.)
 
@@ -56,19 +67,23 @@ brew install bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source, so it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
 
-The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app).
+On macOS, `brew install --cask bracket-creator` installs the Mac app instead, with its menu-bar icon, and it opens with no warning. Quit it from its menu-bar icon before `brew upgrade --cask bracket-creator`.
+
+The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). On macOS, the formula's build has no menu-bar icon: `bracket-creator` alone opens the folder page, and Ctrl+C stops it, as does **Stop Bracket Creator** at the bottom of the folder page. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
 
 </details>
 
 ## Run it
 
-The Docker image starts the tournament app by itself, already open to the hall network. With a binary install, start it on the laptop at the desk:
+Open Bracket Creator on the laptop at the desk. The browser shows **Open a tournament**: choose **A new tournament**, or a recent one. Then select **Court address** on the organiser page, and scan its QR code with the court tablets, the court displays and the phones in the hall. The operating system may ask whether to allow incoming connections: allow them.
+
+The Docker image starts the tournament app by itself, already open to the hall network. From a terminal, the same app runs on a folder you name:
 
 ```bash
 bracket-creator mobile-app --folder ./tournament-data --bind 0.0.0.0
 ```
 
-Open [http://localhost:8080](http://localhost:8080) on that laptop. On the courts, the court displays and the phones in the hall, open `http://<laptop address>:8080`, for example `http://192.168.1.10:8080`. `--bind 0.0.0.0` is what lets those devices reach the app; without it only the laptop can. The operating system may ask whether to allow incoming connections: allow them. Refer to [Operating modes](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/operating-modes/) for what opening the app to the hall network means for the admin password.
+Open [http://localhost:8080](http://localhost:8080) on that laptop, and `http://<laptop address>:8080` on the other devices, for example `http://192.168.1.10:8080`. `--bind 0.0.0.0` is what lets those devices reach the app; without it only the laptop can. Refer to [Operating modes](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/operating-modes/) for what opening the app to the hall network means for the admin password.
 
 What the tournament app does:
 
@@ -86,6 +101,7 @@ Start with these guides on the documentation site:
 * [Run a tournament on the day](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/run-tournament/)
 * [Backup and restore](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/backup-and-restore/)
 * [Host the tournament app](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/install/hosting/)
+* [launch command reference](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/commands/launch/)
 * [mobile-app command reference](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/commands/mobile-app/)
 
 The kendo tournament guidelines this application is based on are in [running_a_kendo_tournament.md](running_a_kendo_tournament.md). Naginata specifics are covered in the [Naginata competitions guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/naginata/), and kata competitions in the [Engi guide](https://gitrgoliveira.github.io/bracket-creator/latest/user-guide/organisers/engi/).

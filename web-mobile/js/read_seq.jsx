@@ -18,8 +18,9 @@
 //   - readSeqOf(value): that seq, or 0 when the answer carried none (a
 //     missing or unreadable header covers no event).
 //
-// bc-slim FR17: a seq is a place in ONE server process's stream, its run, which
-// the same reads name in `X-Event-Run`. noteReadSeq keeps it beside the seq,
+// bc-slim FR17: a seq is a place in ONE hub's stream (a server's, or an opened
+// folder's in launch mode), its run, which the same reads name in
+// `X-Event-Run`. noteReadSeq keeps it beside the seq,
 // holdReadSeq takes it as a third argument (a host joining two answers passes
 // their run when they agree, '' when not), and readRunOf answers it ('' when
 // none was named). The operator's stored copy (operator_snapshot.jsx) stores it

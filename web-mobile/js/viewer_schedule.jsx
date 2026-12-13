@@ -14,6 +14,7 @@ import { resultRecencyDesc } from './result_recency.jsx';
 import { barredNameMark } from './barred_chip.jsx';
 import { withCourtQueuePositions } from './court_queue.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
+import { tournamentStorage } from './tournament_scope.jsx';
 import { OfflineBanner } from './offline_banner.jsx';
 
 const { useState, useMemo, useRef } = React;
@@ -23,7 +24,10 @@ const EmptyState = window.EmptyState;
 // list so reordering/dedup of the list never disturbs the pin. Only meaningful
 // when the watchlist has ≥2 entries (with exactly one entry the primary is
 // implicit: see effectivePrimaryKey).
+// Kept per tournament (bc-dclk FR15, tournament_scope.jsx), like the list it
+// pins: an entry key names a competitor or a dojo of one tournament.
 export const LS_WATCH_PRIMARY = "bc_watch_primary";
+const _primaryStore = tournamentStorage(() => window.localStorage);
 export const WATCHED_UPCOMING_MAX = 6;
 // mp-xhaa: bound on the "watched upcoming" compact list shown below the hero
 // when ≥2 entities are watched. Kept deliberately small so the panel stays
@@ -38,7 +42,7 @@ export function usePrimaryWatch() {
     if (typeof window === "undefined") return "";
     try {
       // A dojo pin saved before dojo keys ignored case reads in today's form.
-      return normalizeEntryKey(window.localStorage.getItem(LS_WATCH_PRIMARY) || "");
+      return normalizeEntryKey(_primaryStore.getItem(LS_WATCH_PRIMARY) || "");
     } catch (_e) {
       return "";
     }
@@ -48,8 +52,8 @@ export function usePrimaryWatch() {
     setKey(val);
     if (typeof window === "undefined") return;
     try {
-      if (val) window.localStorage.setItem(LS_WATCH_PRIMARY, val);
-      else window.localStorage.removeItem(LS_WATCH_PRIMARY);
+      if (val) _primaryStore.setItem(LS_WATCH_PRIMARY, val);
+      else _primaryStore.removeItem(LS_WATCH_PRIMARY);
     } catch (_e) { /* ignore: in-memory primary selection remains valid for the session */ }
   };
   return [key, persist];

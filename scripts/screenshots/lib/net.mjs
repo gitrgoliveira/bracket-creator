@@ -17,3 +17,14 @@ export function freePort() {
     });
   });
 }
+
+// HALL_HOST is a name the capture browser resolves to this computer
+// (run.mjs maps it with Chromium's --host-resolver-rules). A page opened by it
+// reaches the server over loopback, as every capture does, but its Host is not
+// a loopback name, so the server answers it as it answers a device in the
+// hall: launch mode's auth-config says it may not choose the folder
+// (canChooseFolder false, the same judgement that refuses a rebound name).
+export const HALL_HOST = 'hall.test';
+
+// hallBase turns a capture's http://localhost:<port> into the hall name.
+export const hallBase = (base) => base.replace('//localhost:', `//${HALL_HOST}:`);

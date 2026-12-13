@@ -6,6 +6,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { parsePath, pathFromState } from '../app.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
+// Every request names the tournament the page holds (requestHeaders).
+const TID = { 'X-Tournament-Id': TOURNAMENT_ID };
+
 const KEY_A = 'a'.repeat(64);
 const KEY_B = 'b'.repeat(64);
 const KEY_C = 'c'.repeat(64);
@@ -76,7 +90,7 @@ describe('api_client_requests.jsx: which credential a read carries', () => {
     const { keys, requests } = await fresh();
     keys.rememberRevealKey('juniors', KEY_A);
     requests.setReadAudience('admin', 'pw');
-    expect(requests.readHeaders()).toEqual({ 'X-Tournament-Password': 'pw' });
+    expect(requests.readHeaders()).toEqual({ ...TID, 'X-Tournament-Password': 'pw' });
     expect(requests.readsAsOrganiser()).toBe(true);
     expect(requests.readAudienceKey('admin', 'pw')).toBe('organiser');
   });
@@ -84,10 +98,10 @@ describe('api_client_requests.jsx: which credential a read carries', () => {
   it('a public page sends the reveal keys held, never the password', async () => {
     const { keys, requests } = await fresh();
     requests.setReadAudience('viewer', 'pw');
-    expect(requests.readHeaders()).toEqual({});
+    expect(requests.readHeaders()).toEqual(TID);
     expect(requests.readAudienceKey('viewer', 'pw')).toBe('public');
     keys.rememberRevealKey('juniors', KEY_A);
-    expect(requests.readHeaders()).toEqual({ 'X-Reveal-Key': `juniors:${KEY_A}` });
+    expect(requests.readHeaders()).toEqual({ ...TID, 'X-Reveal-Key': `juniors:${KEY_A}` });
     expect(requests.readAudienceKey('viewer', '')).toBe(`reveal:juniors:${KEY_A}`);
     expect(requests.readsAsOrganiser()).toBe(false);
   });
@@ -96,7 +110,7 @@ describe('api_client_requests.jsx: which credential a read carries', () => {
     const { keys, requests } = await fresh();
     keys.rememberRevealKey('juniors', KEY_A);
     requests.setReadAudience('display', 'pw');
-    expect(requests.readHeaders()).toEqual({});
+    expect(requests.readHeaders()).toEqual(TID);
     expect(requests.readAudienceKey('display', 'pw')).toBe('display');
   });
 
@@ -124,7 +138,7 @@ describe('api_client_requests.jsx: which credential a read carries', () => {
     expect(requests.readsEveryName()).toBe(true);
     // The admin route still sends the password its own writes need.
     expect(requests.setReadAudience('admin', 'pw', true)).toBe(false);
-    expect(requests.readHeaders()).toEqual({ 'X-Tournament-Password': 'pw' });
+    expect(requests.readHeaders()).toEqual({ ...TID, 'X-Tournament-Password': 'pw' });
     // Leaving such a tournament (a restore) is a change.
     expect(requests.setReadAudience('admin', 'pw')).toBe(true);
     expect(requests.readsEveryName()).toBe(false);
@@ -333,7 +347,7 @@ describe('api_client_events.jsx: the stream ticket', () => {
     expect(tickets).toHaveLength(0);
     mods.events.setAudienceAndReconnect('admin', 'pw', false, true);
     await flush();
-    expect(tickets).toEqual([{ 'X-Tournament-Password': 'pw' }]);
+    expect(tickets).toEqual([{ ...TID, 'X-Tournament-Password': 'pw' }]);
     expect(FakeEventSource.instances.map((s) => s.url)).toEqual(['/api/events?ticket=t1']);
     unsub();
   });
@@ -351,7 +365,7 @@ describe('api_client_events.jsx: the stream ticket', () => {
     mods.events.setAudienceAndReconnect('admin', 'pw');
     const unsub = mods.API.subscribeToEvents(() => {});
     await flush();
-    expect(tickets).toEqual([{ 'X-Tournament-Password': 'pw' }]);
+    expect(tickets).toEqual([{ ...TID, 'X-Tournament-Password': 'pw' }]);
     expect(FakeEventSource.instances[0].url).toBe('/api/events?ticket=t1');
 
     FakeEventSource.instances[0].error();
@@ -408,12 +422,12 @@ describe('api_client_events.jsx: the stream ticket', () => {
     mods.events.setAudienceAndReconnect('viewer', '');
     const unsub = mods.API.subscribeToEvents(() => {});
     await flush();
-    expect(tickets).toEqual([{ 'X-Reveal-Key': `juniors:${KEY_A}` }]);
+    expect(tickets).toEqual([{ ...TID, 'X-Reveal-Key': `juniors:${KEY_A}` }]);
 
     mods.keys.rememberRevealKey('seniors', KEY_C);
     expect(mods.events.setAudienceAndReconnect('viewer', '')).toBe(true);
     await flush();
-    expect(tickets[1]).toEqual({ 'X-Reveal-Key': `juniors:${KEY_A},seniors:${KEY_C}` });
+    expect(tickets[1]).toEqual({ ...TID, 'X-Reveal-Key': `juniors:${KEY_A},seniors:${KEY_C}` });
     expect(FakeEventSource.instances[0].readyState).toBe(FakeEventSource.CLOSED);
     expect(FakeEventSource.instances[1].url).toBe('/api/events?ticket=t2');
 

@@ -12,6 +12,17 @@ import { screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const KEY = 'd'.repeat(64);
 
 function ProbeViewerCompetition(props) {
@@ -59,7 +70,7 @@ afterAll(() => {
 
 describe('opening a reveal link', () => {
   it('keeps the key on the phone and takes it off the address bar', () => {
-    expect(window.localStorage.getItem('bc_reveal_keys')).toContain(KEY);
+    expect(window.localStorage.getItem(`bc_reveal_keys:${TOURNAMENT_ID}`)).toContain(KEY);
     expect(window.location.hash).toBe('');
     expect(window.location.href).not.toContain(KEY);
   });
@@ -67,7 +78,7 @@ describe('opening a reveal link', () => {
   it('follows the competitor the per-person link reveals, and opens the competition in its place', () => {
     expect(screen.getByTestId('viewer-competition').textContent).toBe('juniors');
     expect(window.location.pathname).toBe('/competition/juniors');
-    const followed = JSON.parse(window.localStorage.getItem('bc_watchlist') || '[]');
+    const followed = JSON.parse(window.localStorage.getItem(`bc_watchlist:${TOURNAMENT_ID}`) || '[]');
     expect(followed.map((e) => e.id)).toEqual(['p2']);
   });
 });

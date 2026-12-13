@@ -7,6 +7,17 @@
 // host's write, or a write of another shiaijo's match, is never stamped.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 vi.mock('../api_client_events.jsx', async (orig) => ({ ...(await orig()), _subscribeToEvents: () => () => {} }));
 
 let API;
@@ -25,7 +36,7 @@ const DEVICE = '22222222-2222-4222-8222-222222222222';
 const sent = [];
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); };
-const stored = () => JSON.parse(localStorage.getItem('bc_write_queue_v2') || '[]');
+const stored = () => JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`) || '[]');
 const match = { id: 'm1', compId: 'c1', status: 'running', court: 'A', phase: 'pool', modifiedAt: 10, scoreVersion: 1 };
 const finish = { status: 'completed', ipponsA: ['M', 'M'], ipponsB: [], winner: 'a' };
 const writes = (path) => sent.filter((s) => s.url.endsWith(path) && s.method !== 'GET');
@@ -214,7 +225,7 @@ describe('a stored stamp is checked on rehydrate', () => {
         courtControlCourt: 'A', ...over,
     }];
     const reload = async (items) => {
-        localStorage.setItem('bc_write_queue_v2', JSON.stringify(items));
+        localStorage.setItem(`bc_write_queue_v2:${TOURNAMENT_ID}`, JSON.stringify(items));
         sent.length = 0;
         await load();
         await settle();

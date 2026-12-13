@@ -39,6 +39,18 @@ func (p Pause) StopsMatches() bool {
 }
 
 type Tournament struct {
+	// ID names this tournament for as long as it exists (a lowercase UUID
+	// v4, NewTournamentID). A device ties each change it saves offline to
+	// it, and a request carrying X-Tournament-Id that names another is
+	// refused (other_tournament), so a change saved for one tournament is
+	// never recorded in another that holds a competition of the same name.
+	// Minted when the tournament is created (POST, or the bootstrap PUT when
+	// none is stored); a POST or PUT over a stored tournament and the
+	// password reset keep it; a whole-tournament backup carries it and its
+	// restore takes it. A tournament.md saved before the field gets one when
+	// the store opens (ensureTournamentID) or when a restore stages it
+	// (stageTournamentMD): the load-time migration.
+	ID       string   `yaml:"id,omitempty" json:"id,omitempty"`
 	Name     string   `yaml:"name" json:"name"`
 	Date     string   `yaml:"date" json:"date"`
 	Venue    string   `yaml:"venue" json:"venue"`

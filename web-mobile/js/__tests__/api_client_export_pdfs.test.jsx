@@ -114,4 +114,26 @@ describe('API.exportPDFs', () => {
     expect(err.message).toBe('PDF generation requires LibreOffice.');
     expect(err.skipped).toEqual([]);
   });
+
+  it('carries the HTTP status on the thrown Error, and the body\'s code only when it names one', async () => {
+    global.fetch = mockFetchBlob(503, {
+      jsonBody: { error: 'PDF generation requires LibreOffice.' },
+    });
+    const noCode = await API.exportPDFs('all', 'pw').then(
+      () => { throw new Error('expected a rejection'); },
+      (e) => e
+    );
+    expect(noCode.status).toBe(503);
+    expect(noCode.code).toBeUndefined();
+
+    global.fetch = mockFetchBlob(503, {
+      jsonBody: { error: 'No tournament is open.', code: 'tournament_not_open' },
+    });
+    const withCode = await API.exportPDFs('all', 'pw').then(
+      () => { throw new Error('expected a rejection'); },
+      (e) => e
+    );
+    expect(withCode.status).toBe(503);
+    expect(withCode.code).toBe('tournament_not_open');
+  });
 });

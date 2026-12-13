@@ -1,26 +1,26 @@
 # Your first tournament
 
-This page walks you through the fastest path from a running server to real-time results on a screen. Each step links to the full reference for that topic.
+This page walks you through the fastest path from opening Bracket Creator to real-time results on a screen. Each step links to the full reference for that topic.
 
-## 1. Install and start the server
+## 1. Install and open Bracket Creator
 
-Install bracket-creator on your computer by following the section of [Download](../install/download.md) for your computer (macOS, Windows or Linux), then start the tournament app:
+Install Bracket Creator on the computer that will run the tournament, following the section of [Download](../install/download.md) for it (Windows, macOS or Linux). Then open it like any other program: from the Start menu, from Applications, or from the application menu.
 
-```bash
-bracket-creator mobile-app --folder ./tournament-data --bind 0.0.0.0
-```
+Your browser opens at **Open a tournament**. Choose **A new tournament**, keep the suggested folder or give it another name, and select **Make the folder and start**. Every result is saved in that folder as you go. Next time, the tournament is listed under **Recent tournaments**. Refer to [launch](../commands/launch.md) for the folder page and the icon's menu.
 
-`--bind 0.0.0.0` lets the other devices in the hall (a scoreboard screen, a phone) reach the app; without it only this computer can. The operating system may ask whether to allow incoming connections for bracket-creator: allow them, or the other devices cannot connect. Refer to [Start the server](../organisers/run-tournament.md#start-the-server) for the server's flags. [Security notes](../organisers/operating-modes.md#security-notes) explains what opening the app to the hall network means for the admin password.
+![The folder page: recent tournaments, another folder, and a new tournament.](../../screenshots/launch-folder-page.png)
 
-To run it in a container instead, use the [Docker option](../install/download.md#any-computer-with-docker). The image starts the tournament app by itself, already open to the other devices in the hall.
+The app then asks you to create the tournament. Fill in the name, date, venue, number of shiai-jo, and the admin password. Before you set the password, read [Operating modes](../organisers/operating-modes.md) to choose between officiated and self-run.
 
-Open `http://localhost:8080` in a browser on the same computer. When the data folder is empty, the app prompts you to create a tournament. Fill in the name, date, venue, number of shiai-jo, and the admin password. Before you set the password, read [Operating modes](../organisers/operating-modes.md) to choose between officiated and self-run.
+The operating system may ask whether to allow incoming connections for Bracket Creator: allow them, or the other devices in the hall cannot connect. [Security notes](../organisers/operating-modes.md#security-notes) explains what opening the app to the hall network means for the admin password.
+
+To start the app from a terminal instead, on a folder you name, run `bracket-creator mobile-app --folder ./tournament-data --bind 0.0.0.0`. `--bind 0.0.0.0` lets the other devices reach it. Refer to [Start the server](../organisers/run-tournament.md#start-the-server) for its flags. To run it in a container, use the [Docker option](../install/download.md#any-computer-with-docker), which is already open to the other devices in the hall.
 
 ## 2. Create a competition
 
 From the dashboard, click **+ Add competition**. Choose Individual or Team, then pick a format: **Knockout only**, **Pools + Knockout**, **League**, or **Swiss** (work in progress). Refer to [Formats](../organisers/formats.md) for a description of each format and when to use it.
 
-The number of shiai-jo you entered in [Install and start the server](#1-install-and-start-the-server) is your venue's total. It can be anything from 1 to 16. Each competition is then assigned some of them. A competition that ends in a knockout must be assigned 1, 2, 4, 8 or 16. Its bracket splits into one block per shiai-jo, and those blocks merge in pairs. So a hall with three shiai-jo runs each competition on 1 or 2, and can run two competitions at once to use all three. Refer to [Assigning shiai-jo](../organisers/run-tournament.md#assigning-shiai-jo).
+The number of shiai-jo you entered in [Install and open Bracket Creator](#1-install-and-open-bracket-creator) is your venue's total. It can be anything from 1 to 16. Each competition is then assigned some of them. A competition that ends in a knockout must be assigned 1, 2, 4, 8 or 16. Its bracket splits into one block per shiai-jo, and those blocks merge in pairs. So a hall with three shiai-jo runs each competition on 1 or 2, and can run two competitions at once to use all three. Refer to [Assigning shiai-jo](../organisers/run-tournament.md#assigning-shiai-jo).
 
 ![Creating a competition: the name, type, format, pool-size, and shiai-jo options on the setup form.](../../screenshots/mobile-create-competition.png)
 
@@ -42,14 +42,19 @@ Go to the **Scores** tab, open a match, and record the result. Refer to [Scoring
 
 ![The score editor: Shiro and Aka fighters with ippon buttons, foul counters, and decision controls.](../../screenshots/mobile-score-editor.png)
 
-!!! tip
-    Open `http://<laptop address>:8080` on a second screen (a scoreboard TV or a phone on the same network) with no password, for example `http://192.168.1.10:8080`. The laptop's address is the IP address shown in its Wi-Fi or network settings (or printed by `ipconfig` on Windows and `ip addr` on Linux). Standings and brackets update in real time as a scorer records each result. Refer to [Following a tournament](../spectators/following.md) for the full viewer experience.
+## 6. Bring in the courts and screens
+
+You can do this any time after step 1. Select **Court address** at the top of the organiser page. It shows the address the other devices open, such as `http://192.168.1.10:8080`, with a QR code. Scan the QR with a court tablet, a phone or the browser of a scoreboard TV on the same Wi-Fi. They need no password to follow the tournament. Standings and brackets update in real time as a scorer records each result.
+
+![The Court address window: the address for the courts and its QR code.](../../screenshots/court-address.png)
+
+If a device cannot open the address, check that it is on the same Wi-Fi and that the firewall allows Bracket Creator: refer to [Firewall and Wi-Fi](../install/download.md#firewall-and-wi-fi). Refer to [Following a tournament](../spectators/following.md) for the full viewer experience.
 
 ## If you print your brackets instead
 
-Steps 1 to 5 run the whole tournament in the app. To run the day from paper instead, with no app at the courts, follow steps 1 to 4 up to **Generate draw** for every competition. Then print from the app instead of starting the competitions:
+Steps 1 to 6 run the whole tournament in the app. To run the day from paper instead, with no app at the courts, follow steps 1 to 4 up to **Generate draw** for every competition. Then print from the app instead of starting the competitions:
 
-- **Export PDFs** on the dashboard renders print-ready PDFs from the draw you generated. They cover the registration sheets, name sheets, competitor tags, pool and match sheets, and bracket trees of every competition. The [sample printouts](../organisers/sample-printouts.md) show a page of each. A competition with no draw yet prints as empty places. It needs LibreOffice where the app runs: install it on the computer, or with Docker run the `ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf` image.
+- **Export PDFs** on the dashboard renders print-ready PDFs from the draw you generated. They cover the registration sheets, name sheets, competitor tags, pool and match sheets, and bracket trees of every competition. The [sample printouts](../organisers/sample-printouts.md) show a page of each. A competition with no draw yet prints as empty places. It needs LibreOffice, which is free, on the computer running Bracket Creator. Without it, the Export PDFs window says so with a **Get LibreOffice** button. Install LibreOffice, then press **Download** again: Bracket Creator finds it without a restart. With Docker, run the `ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf` image instead.
 - **Download blank template (.xlsx)** on a competition's **Export & print** tab gives the same draw as a workbook with linked formulas for scoring by hand. Before the draw it gives empty places only, sized from the expected number of participants. The tab warns if you have not shuffled the competitor list yet.
 
 Neither export covers a Swiss competition; follow its live standings instead. Refer to [Export and print](../organisers/run-tournament.md#export-and-print).

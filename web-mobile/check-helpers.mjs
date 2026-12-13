@@ -1,10 +1,11 @@
-// check-helpers.mjs: the scanning primitives behind the two RULE gates,
-// check-write-result.mjs and check-competitor-search.mjs.
+// check-helpers.mjs: the scanning primitives behind the RULE gates,
+// check-write-result.mjs, check-competitor-search.mjs and
+// check-request-headers.mjs.
 //
 // Each gate owns its rule: the regexes, the owner module, the ruled
 // exemptions and the prose saying why. This file owns the mechanics -- how the
 // tree is walked, how comments are blanked, how a line is judged and how a hit
-// is printed -- so the two gates agree on those without either carrying a copy.
+// is printed -- so the gates agree on those without any carrying a copy.
 //
 // They did carry copies, byte-identical ones, and both copies had the same
 // faults: every violation either gate reported after a block comment named the
@@ -132,6 +133,22 @@ async function loadParser() {
 }
 
 const blank = (s) => s.replace(/[^\n]/g, ' ');
+
+// blankFunction: the source with the body of its top-level function `name`
+// (exported or not) blanked as stripComments blanks a comment, so a rule can
+// scan the file that owns it for a use outside the owner function. A file with
+// no such function comes back whole, so a renamed owner trips the rule rather
+// than exempting the file.
+export function blankFunction(src, name) {
+  const { program } = parseSync('source.jsx', src, { lang: 'jsx', sourceType: 'module' });
+  for (const node of program.body) {
+    const fn = node.type === 'ExportNamedDeclaration' ? node.declaration : node;
+    if (fn && fn.type === 'FunctionDeclaration' && fn.id && fn.id.name === name) {
+      return src.slice(0, fn.body.start + 1) + blank(src.slice(fn.body.start + 1, fn.body.end - 1)) + src.slice(fn.body.end - 1);
+    }
+  }
+  return src;
+}
 const CSS_COMMENT = /\/\*[\s\S]*?\*\//g;
 
 function stripJsComments(src) {

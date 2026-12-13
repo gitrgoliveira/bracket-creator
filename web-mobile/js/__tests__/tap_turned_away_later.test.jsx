@@ -9,6 +9,15 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { tapNotAppliedAlertText, tapNotAppliedText } from '../write_result.jsx';
 import { tapWords } from '../match_history_view.jsx';
 
+// The landed-tap record is kept per tournament (tournament_scope.jsx): the
+// page has learned the open tournament's id.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _lsStore;
@@ -47,7 +56,7 @@ afterEach(() => {
 
 // What the landed-tap record holds, every match's (landed_taps.jsx).
 const landedText = () => {
-    const keys = Object.keys(_lsStore).filter((k) => k.startsWith('bc_landed_taps_v2:'));
+    const keys = Object.keys(_lsStore).filter((k) => k.startsWith(`bc_landed_taps_v2:${TOURNAMENT_ID}:`));
     return keys.length ? keys.map((k) => _lsStore[k]).join('\n') : undefined;
 };
 

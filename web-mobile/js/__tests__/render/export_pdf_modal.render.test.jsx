@@ -181,3 +181,57 @@ describe('ExportPdfModal: skipped-competitions warning', () => {
     }
   });
 });
+
+// A 503 that names no code is the server saying LibreOffice is missing: the
+// dialog shows its own notice (no toast) and keeps Download enabled so the
+// retry is one press. A 503 that carries a code, such as the launcher's
+// tournament_not_open, is an ordinary failure and stays a toast.
+describe('ExportPdfModal: LibreOffice notice', () => {
+  const NOTICE = '[data-testid="export-pdf-needs-libreoffice"]';
+  const missing = () => Object.assign(new Error('PDF generation requires LibreOffice.'), { status: 503, skipped: [] });
+  const downloadButton = (container) => Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Download');
+
+  it('shows the notice, not a toast, for a 503 with no code, and keeps Download enabled', async () => {
+    const exportPDFs = vi.fn().mockRejectedValue(missing());
+    const { container, showToast } = mount({ exportPDFs });
+
+    clickDownload(container);
+
+    await waitFor(() => expect(container.querySelector(NOTICE)).not.toBeNull());
+    expect(showToast).not.toHaveBeenCalled();
+    const link = container.querySelector(`${NOTICE} a`);
+    expect(link.textContent).toBe('Get LibreOffice');
+    expect(link.getAttribute('href')).toContain('libreoffice.org');
+    expect(downloadButton(container).disabled).toBe(false);
+  });
+
+  it('keeps the notice after a retry that fails again, and clears it once a Download succeeds', async () => {
+    const exportPDFs = vi.fn()
+      .mockRejectedValueOnce(missing())
+      .mockRejectedValueOnce(missing())
+      .mockResolvedValueOnce({ blob: new Blob([]), skipped: [] });
+    const { container, showToast } = mount({ exportPDFs });
+
+    clickDownload(container);
+    await waitFor(() => expect(container.querySelector(NOTICE)).not.toBeNull());
+    clickDownload(container);
+    await waitFor(() => expect(exportPDFs).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(downloadButton(container).disabled).toBe(false));
+    expect(container.querySelector(NOTICE)).not.toBeNull();
+
+    clickDownload(container);
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('PDFs generated. Download started.'));
+    expect(container.querySelector(NOTICE)).toBeNull();
+  });
+
+  it('keeps a 503 that names a code as a toast with no notice', async () => {
+    const err = Object.assign(new Error('No tournament is open.'), { status: 503, code: 'tournament_not_open', skipped: [] });
+    const exportPDFs = vi.fn().mockRejectedValue(err);
+    const { container, showToast } = mount({ exportPDFs });
+
+    clickDownload(container);
+
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining('No tournament is open.'), 'error'));
+    expect(container.querySelector(NOTICE)).toBeNull();
+  });
+});

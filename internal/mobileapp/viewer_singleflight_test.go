@@ -435,7 +435,7 @@ func TestServeSingleFlightJSON_EncodingVaryAndSeq(t *testing.T) {
 		w := httptest.NewRecorder()
 		c, _ := gin.CreateTestContext(w)
 		c.Writer.Header().Set("Vary", "X-Tournament-Password")
-		serveSingleFlightJSON(c, res, nil)
+		serveSingleFlightJSON(c, NewHub(), res, nil)
 		return w
 	}
 
@@ -461,7 +461,7 @@ func TestServeSingleFlightJSON_ErrorAnswerCarriesVary(t *testing.T) {
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest(http.MethodGet, "/api/viewer/competitions", nil)
 	c.Writer.Header().Set("Vary", "X-Tournament-Password")
-	serveSingleFlightJSON(c, sfResult{}, errors.New("build failed"))
+	serveSingleFlightJSON(c, NewHub(), sfResult{}, errors.New("build failed"))
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.Equal(t, []string{"X-Tournament-Password", "Accept-Encoding"}, varyTokens(w.Header()))
 }

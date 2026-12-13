@@ -53,7 +53,7 @@ func newCheckRig(t *testing.T, mode string) *checkRig {
 	rig.codes.now = func() time.Time { return rig.clock }
 	r := gin.New()
 	registerCheckRoute(r, rig.codes, store, rig.hub)
-	group := adminGroup(r, DefaultMaxBodyBytes, NewFileVerifier(store), store)
+	group := adminGroup(r, DefaultMaxBodyBytes, NewFileVerifier(store), store, false)
 	RegisterCheckCodeHandlers(group, a, rig.codes)
 	RegisterAddressStatusHandlers(group, a)
 	rig.r = r

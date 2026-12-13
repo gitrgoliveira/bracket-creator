@@ -74,14 +74,17 @@ flowchart TB
     tag["Push tag v*"] --> gr["GoReleaser"]
     subgraph rel["GitHub release"]
         arch["Archives<br/>tar.gz · zip on Windows"]
-        mac["Universal<br/>macOS binary"]
         pkg["Linux packages<br/>deb · rpm · apk"]
     end
     gr --> rel
     pkg --> smoke["Smoke test<br/>Linux packages"]
     gr --> brew["Bump Homebrew<br/>formula"]
+    gr --> inst["Release packages<br/>Windows installer<br/>macOS disk image"]
+    inst --> rel
+    inst --> cask["Bump Homebrew<br/>cask"]
     brew --> tap["gitrgoliveira/<br/>homebrew-tap"]
-    arch ~~~ mac ~~~ pkg
+    cask --> tap
+    arch ~~~ pkg
 ```
 
 CI publishes **three images** to GHCR, each built for amd64 and arm64:
@@ -99,13 +102,20 @@ CI publishes **three images** to GHCR, each built for amd64 and arm64:
   release in that line (a prerelease moves none of them).
 - **Releases.** The same tag runs GoReleaser, which builds the front end with
   `make frontend/build`, the same target a local build uses, and adds shell completions and
-  man pages. It publishes archives for
-  Linux, macOS, and Windows (zip on Windows), one universal macOS binary in place of the two
-  per-architecture ones, and deb, rpm, and apk packages.
-- Two jobs follow the release:
+  man pages. It publishes archives for Linux and Windows (zip on Windows) and deb, rpm, and apk
+  packages. macOS has no archive: its release is the app's disk image, built on a Mac, which
+  Homebrew's cask downloads and installs. The cask is the only Mac install route the user guide
+  offers, because the app is not notarised.
+- Three jobs follow the release:
     - **Smoke test Linux packages** installs the amd64 deb, rpm, and apk and runs the binary.
+    - **Release packages** builds the Windows installer and the macOS disk image, uploads both,
+      and then points the Homebrew cask in the `gitrgoliveira/homebrew-tap` repository at the
+      new disk image.
     - **Bump Homebrew formula** points the formula in the `gitrgoliveira/homebrew-tap`
       repository at the new tag's source archive (the formula builds from source).
+- **Homebrew follows the newest stable release only.** A prerelease, or a patch to an older line,
+  changes neither the formula nor the cask. Homebrew installs whatever version the tap names, so
+  an older one would replace a newer app.
 
 ## 2. Runtime composition (container + proxy + disk)
 
@@ -163,7 +173,8 @@ flowchart TB
 | **Oracle Always Free** (`deploy/oracle/`) | Terraform; Ampere A1 (arm64, 12 GB RAM), 10 TB/month egress | large events (1000+ viewers) |
 
 - **Getting the binary.** There are four ways to get it:
-    - install it from the Homebrew tap (`gitrgoliveira/tap`, built from source);
+    - install it from the Homebrew tap (`gitrgoliveira/tap`): the formula builds from source, and
+      the cask installs the macOS app;
     - install it from the deb, rpm, or apk package;
     - install it from a release archive;
     - build it with `make go/build`.

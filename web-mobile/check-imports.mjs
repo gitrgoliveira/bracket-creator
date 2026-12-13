@@ -191,6 +191,8 @@ const CHECK_MODULES = [
   'competition_shape.jsx',
   'competitor_identity.jsx',
   'competitor_search.jsx',
+  // bc-dclk: the Court address dialog (admin_shell.jsx imports it).
+  'court_address.jsx',
   'court_bridge.jsx',
   'court_control.jsx',
   'court_move.jsx',
@@ -216,6 +218,9 @@ const CHECK_MODULES = [
   'ineligible_match.jsx',
   'landed_taps.jsx',
   'latest_ref.jsx',
+  'launch_api.jsx',
+  'launch_folder.jsx',
+  'launch_not_open.jsx',
   'lineup_rename.jsx',
   'lineup_save.jsx',
   'link_status.jsx',
@@ -263,6 +268,8 @@ const CHECK_MODULES = [
   'timer_pool.jsx',
   'toast_queue.jsx',
   'told_taps.jsx',
+  // bc-dclk FR15: the one owner of the per-tournament storage keys.
+  'tournament_scope.jsx',
   'unsaved_entries.jsx',
   'viewer.jsx',
   'viewer_alerts.jsx',

@@ -248,15 +248,15 @@ func (c *sfCall) gzipped(key string) []byte {
 
 // serveSingleFlightJSON writes a Do result to the response: the JSON bytes
 // on success, gzipped when the result carries them (the middleware leaves
-// an answer already encoded alone), with the build's event seq; a generic
-// 500 on error. Vary names Accept-Encoding on both paths, merged with what
-// the audience judge set. The error is deliberately NOT logged here: this
+// an answer already encoded alone), with the build's event seq, which is
+// `hub`'s; a generic 500 on error. Vary names Accept-Encoding on both paths,
+// merged with what the audience judge set. The error is deliberately NOT logged here: this
 // tail runs once per WAITER, so a collapsed wave of N callers would emit N
 // identical lines; each failed build is already logged exactly once (store
 // faults by Do, panics with a stack at their recovery site). Handlers with
 // an extra error mapping (e.g. errNotFound → 404 on /competitions/:id)
 // branch on that first and fall through here for the rest.
-func serveSingleFlightJSON(c *gin.Context, res sfResult, err error) {
+func serveSingleFlightJSON(c *gin.Context, hub *Hub, res sfResult, err error) {
 	h := c.Writer.Header()
 	addVaryAcceptEncoding(h)
 	if err != nil {
@@ -267,7 +267,7 @@ func serveSingleFlightJSON(c *gin.Context, res sfResult, err error) {
 		internalError(c, err)
 		return
 	}
-	setEventSeq(c, res.seq)
+	setEventSeq(c, hub, res.seq)
 	if res.gz != nil {
 		h.Set("Content-Encoding", "gzip")
 		c.Data(http.StatusOK, "application/json; charset=utf-8", res.gz)

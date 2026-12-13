@@ -56,6 +56,11 @@ describe('reads made as the page reads', () => {
             competitorStatuses: (API) => API.fetchCompetitorStatuses('c1'),
             leagueTiebreakCandidates: (API) => API.leagueTiebreakCandidates('c1'),
             teamLineup: (API) => API.fetchTeamLineup('c1', 't1', 1),
+            calendar: (API) => API.fetchCalendar('stale'),
+            liveWindow: async () => (await import('../api_client_requests.jsx')).fetchViewerWindow(),
+            addressStatus: async () => (await import('../api_client_requests.jsx')).fetchAddressStatus('stale'),
+            courtAddress: async () => (await import('../court_address.jsx')).fetchNetworkAddresses(),
+            drawReview: (API) => API.fetchDojoSeparation('c1', 'stale'),
         };
         for (const [name, read] of Object.entries(reads)) {
             const credentialRefused = vi.fn();
@@ -64,6 +69,18 @@ describe('reads made as the page reads', () => {
             await expect(read(API), name).rejects.toMatchObject({ code: requests.CREDENTIAL_REFUSED });
             expect(credentialRefused, name).toHaveBeenCalledTimes(1);
         }
+    });
+
+    // A page can take another password while a read is out (the sign-in kept for
+    // the tournament that turned out to be open, bc-dclk FR15).
+    it('a refusal of a password the page no longer reads with leaves its new one alone', async () => {
+        const credentialRefused = vi.fn();
+        const { requests, API } = await load('admin', 'old', refused);
+        requests.onCredentialRefused(credentialRefused);
+        const read = API.fetchCourtMatches('A');
+        requests.setReadAudience('admin', 'new');
+        await expect(read).rejects.toMatchObject({ code: requests.CREDENTIAL_REPLACED });
+        expect(credentialRefused).not.toHaveBeenCalled();
     });
 
     it('keeps the status of a refused competition read, for the page\'s data-issue banner', async () => {

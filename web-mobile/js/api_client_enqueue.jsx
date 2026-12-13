@@ -1,5 +1,6 @@
 // Enqueue: building and tagging a write, coalescing, committing it to the queue,
-// and the other tabs' and older builds' queues taken up.
+// and the other tabs' queues taken up (a queue an older build stored is held,
+// never taken up: api_client_queue.jsx _holdPreIdQueue).
 //
 // A piece of the outbox that api_client.jsx boots (bc-jsxs). Declaration-only: at
 // load it runs nothing but literals, its own earlier declarations and calls into
@@ -16,8 +17,8 @@ import {
     _serverNowMs, _perfNow, _payloadSeen, _stampPayload, _carryPayloadSeen, _afterOwnStamp, _noteOwnStamp,
 } from './api_client_clock.jsx';
 import {
-    _revKey, LEGACY_QUEUE_STORAGE_KEY, _isAllowedTerminalRequest, _persistQueue, _writeQueue, _queueSet,
-    _settled, _markSettled, _wasSettledHere, _dequeue, _openDequeueBatch, _closeDequeueBatch, _parseStoredQueue,
+    _revKey, _isAllowedTerminalRequest, _persistQueue, _writeQueue, _queueSet,
+    _markSettled, _wasSettledHere, _dequeue, _openDequeueBatch, _closeDequeueBatch, _parseStoredQueue,
     _enqueuedAfter, QUEUE_ENTRY_SEP, _baseOf, _newEntryKey, _entryStamp, _entriesFor, _openSettlement,
     _pendingAnswer, _sharedAnswerFor, _claimRefusal, _afterKeys, _addAfter, _dropAfter, _lineupKey, _kachinukiComps,
 } from './api_client_queue.jsx';
@@ -31,13 +32,6 @@ import { _resetFlushBackoff, _flushQueue, _flushAdoptedSoon, _baseIsOut } from '
 import { _followMintedMembers } from './api_client_members.jsx';
 import { _inFlight, _minted, store, provide, late } from './api_client_store.jsx';
 import { consoleWriteRefusal, courtOfControlStamp } from './court_control.jsx';
-
-// _takenFromLegacy: every entry this tab took over from the key an older build
-// uses (_takeOverLegacyQueue), its key to the `enqueuedAt` it was taken with,
-// kept for the tab's life so none is taken over, and sent, twice (G5). A later
-// write an older build stores under the same key (before bc-mrgc phase 3 a key
-// named only its match) is newer, and is taken.
-const _takenFromLegacy = new Map();
 
 // Descriptors this tab took up from another tab's write to the stored queue
 // (_onStoredQueueChanged) rather than queued itself.
@@ -637,45 +631,6 @@ export function _onStoredQueueChanged(oldRaw, newRaw) {
     if (adopted) _flushAdoptedSoon();
 }
 
-// _takeOverLegacyQueue: takes over the entries an older build stored under the
-// old key (`raw`, its serialized list), F4. Each is taken as the rehydrate
-// takes a stored one (held, checked, an old match lineup moved onto its match),
-// unless this tab holds that key already, and stored under this build's key;
-// once that has landed the old key is handed back EMPTY. Empty, not removed: a
-// tab of an older build drops every entry of its own that the stored list no
-// longer holds (as sent by another tab), so it stops sending what was taken
-// over, where a removal only makes it drop what it took up from other tabs.
-// An entry it has out at that moment can be sent by both, which the server
-// answers as it answers any resend. The new owner sends them in the one replay
-// order of their match (_byEntryOrder). If this build's key cannot be written,
-// the old key is left as it is, so nothing is lost. True when any was taken.
-export function _takeOverLegacyQueue(raw) {
-    const stored = _parseStoredQueue(raw);
-    if (stored.size === 0) return false;
-    let taken = false;
-    for (const [key, d] of stored) {
-        if (!d || typeof d !== 'object' || _storedEntryProblem(d)) continue;
-        const at = _migratedLegacyLineup(key, d) || key;
-        if (_writeQueue.has(at)) continue;
-        // G5: an entry this tab already took over is never taken again: an
-        // older tab that has not yet read the "[]" handed back stores its list
-        // again, and the entry it still holds is one this tab has sent (or an
-        // operator discarded). Nor one this tab settled since its last persist.
-        if (_takenFromLegacy.has(at) && !_enqueuedAfter(d, _takenFromLegacy.get(at))) continue;
-        if (_settled.has(at) && !_enqueuedAfter(d, _settled.get(at))) continue;
-        d.held = true;
-        if (d.payload && d.payload.forceDownstreamReopen) d.payload = _withoutDownstreamConfirmation(d.payload);
-        _queueSet(at, d);
-        _takenFromLegacy.set(at, typeof d.enqueuedAt === 'number' ? d.enqueuedAt : Infinity);
-        _noteOwnStamp(at, d);
-        _noteOwnTapSeq(at, d);
-        taken = true;
-    }
-    if (!_persistQueue()) return taken;
-    try { localStorage.setItem(LEGACY_QUEUE_STORAGE_KEY, '[]'); } catch (_e) { /* the next load tries again */ }
-    return taken;
-}
-
 // The daihyosen add (POST) or remove (DELETE), stamped like recordDecision,
 // an entry of its match's outbox. A refusal shows the server's own sentence
 // when it sends one (_refusalText), e.g. a finished match's.
@@ -693,4 +648,4 @@ export function _daihyosenRequest(method, compID, matchID, password, seenModifie
 }
 
 // The calls lower modules make into this one (api_client_store.jsx).
-provide({ _outboxWrite, _withoutDownstreamConfirmation, _takeOverLegacyQueue });
+provide({ _outboxWrite, _withoutDownstreamConfirmation });

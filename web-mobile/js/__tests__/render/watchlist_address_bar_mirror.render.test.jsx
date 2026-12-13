@@ -12,7 +12,18 @@
 // the order.
 import React from 'react';
 import { render, act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
+
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
 
 let ViewerHome;
 
@@ -41,7 +52,7 @@ const PARTIAL = { name: 'T', competitions: [comp('A', 'K', [ALICE]), comp('B', '
 const HEALED = { name: 'T', competitions: [comp('A', 'K', [ALICE]), comp('B', 'M', [MEI])] };
 
 // The device's stored list before the page opens.
-const seedList = (...players) => window.localStorage.setItem('bc_watchlist', JSON.stringify(
+const seedList = (...players) => window.localStorage.setItem(`bc_watchlist:${TOURNAMENT_ID}`, JSON.stringify(
   players.map((p) => ({ type: 'player', id: p.id, name: p.name, dojo: p.dojo }))));
 
 // Who the card shows as watched, read off the chips' remove controls. Not

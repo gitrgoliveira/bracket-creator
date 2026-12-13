@@ -15,6 +15,7 @@
 import { createMintedMembers } from './minted_members.jsx';
 import { requestDeadlineMs } from './request_deadline.jsx';
 import { _randomId } from './api_client_ids.jsx';
+import { tournamentStorage } from './tournament_scope.jsx';
 
 // Scalars the owner writes and others read, so a read is never stale.
 export const store = {
@@ -51,14 +52,11 @@ export const _inFlight = new WeakSet();
 // What is known of every member id this device (or another tab) minted: the
 // ONE owner, minted_members.jsx (bc-evts stage 3, M1 a), shared through
 // browser storage. Its storage is reached through this module, as every other
-// read and write of browser storage is. Declared here, before the load-time
-// flush.
+// read and write of browser storage is: the open tournament's records only
+// (tournament_scope.jsx tournamentStorage, bc-dclk FR15), since a member id
+// belongs to one tournament. Declared here, before the load-time flush.
 export const _minted = createMintedMembers({
-    storage: {
-        get: (k) => localStorage.getItem(k),
-        set: (k, v) => localStorage.setItem(k, v),
-        remove: (k) => localStorage.removeItem(k),
-    },
+    storage: tournamentStorage(() => localStorage),
     // The learned request deadline (bc-slwl), read as each judgment is made.
     timeoutMs: requestDeadlineMs,
     tab: _randomId(),
@@ -166,12 +164,10 @@ export function createAppliedResults({ storage, now = () => Date.now() } = {}) {
         },
     };
 }
+// The open tournament's record only (bc-dclk FR15): a write id names a write
+// of that tournament's matches.
 export const _appliedResults = createAppliedResults({
-    storage: {
-        getItem: (k) => globalThis.localStorage.getItem(k),
-        setItem: (k, v) => globalThis.localStorage.setItem(k, v),
-        removeItem: (k) => globalThis.localStorage.removeItem(k),
-    },
+    storage: tournamentStorage(() => globalThis.localStorage),
 });
 
 const NOT_PROVIDED = (name) => () => {
@@ -181,7 +177,7 @@ const NOT_PROVIDED = (name) => () => {
 // The calls a lower outbox module makes into a higher one, by the name the
 // function has in its owner. Each is provided once, at load, by its owner:
 //   api_client_flush.jsx     _rerunFlushSoon
-//   api_client_enqueue.jsx   _outboxWrite, _withoutDownstreamConfirmation, _takeOverLegacyQueue
+//   api_client_enqueue.jsx   _outboxWrite, _withoutDownstreamConfirmation
 //   api_client_taps.jsx      _tellTurnedAwayIn, _dropToldHere, _publishPendingTaps
 //   api_client_overlays.jsx  _noteOwnStatusAnswer, _revertLocalFields
 //   api_client_members.jsx   _droppedOf, _mintedSweep, _learnDropped, _mintedPrune, _withListedMembersForgotten
@@ -195,7 +191,6 @@ export const late = Object.fromEntries([
     '_dropToldHere',
     '_publishPendingTaps',
     '_withoutDownstreamConfirmation',
-    '_takeOverLegacyQueue',
     '_droppedOf',
     '_mintedSweep',
     '_learnDropped',

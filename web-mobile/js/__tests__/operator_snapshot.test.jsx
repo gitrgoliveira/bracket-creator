@@ -33,6 +33,26 @@ async function storedBackend(now) {
 }
 
 describe('the stored copy (operator_snapshot.jsx)', () => {
+    // bc-dclk FR15: the page's copy is the open tournament's, keyed by its id,
+    // so a tablet that ran another tournament never shows that one's copy here.
+    it('keeps each tournament its own copy, and reads none before the tournament is known', async () => {
+        const now = clock();
+        const backend = memoryBackend();
+        const a = createOperatorSnapshot({ backend, now, key: () => `${SNAPSHOT_KEY}:A` });
+        await a.keepList(tournament(['a1']), { seq: 4, run: 'R1', audience: AUDIENCE });
+        await a.flushed();
+
+        const b = createOperatorSnapshot({ backend, now, key: () => `${SNAPSHOT_KEY}:B` });
+        expect(await b.openList(AUDIENCE)).toBeNull();
+
+        let known = null;
+        const late = createOperatorSnapshot({ backend, now, key: () => known });
+        expect(await late.load()).toBeNull();
+        known = `${SNAPSHOT_KEY}:A`;
+        const opened = await late.openList(AUDIENCE);
+        expect(opened.tournament.competitions.map((c) => c.id)).toEqual(['a1']);
+    });
+
     it('is written after each read the page applies and loaded by the next page load', async () => {
         const now = clock();
         const backend = await storedBackend(now);

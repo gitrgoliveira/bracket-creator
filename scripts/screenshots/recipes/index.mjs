@@ -21,6 +21,7 @@ import * as branding from './branding.mjs';
 import * as publicNames from './public_names.mjs';
 import * as drawVisibility from './draw_visibility.mjs';
 import * as posters from './posters.mjs';
+import * as launch from './launch.mjs';
 import * as qrAddress from './qr_address.mjs';
 
 // Each module paired with its file name, because a module cannot name its own
@@ -41,6 +42,7 @@ const groups = [
   [publicNames, 'public_names.mjs'],
   [drawVisibility, 'draw_visibility.mjs'],
   [posters, 'posters.mjs'],
+  [launch, 'launch.mjs'],
   [qrAddress, 'qr_address.mjs'],
 ];
 

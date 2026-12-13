@@ -155,6 +155,7 @@ nav:
           - Install: user-guide/install/install.md
           - Host the tournament app: user-guide/install/hosting.md
       - Command line:
+          - launch: user-guide/commands/launch.md
           - mobile-app: user-guide/commands/mobile-app.md
           - hash-password: user-guide/commands/hash-password.md
           - version: user-guide/commands/version.md

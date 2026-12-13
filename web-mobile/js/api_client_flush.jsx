@@ -21,6 +21,7 @@ import {
     _refusalText, _refusalError, _reopenRefusal, _downstreamRefusalError, _courtBusyError,
     _leagueFinishedError, _lotsReplacedError, _replayRefusal, _serverKeepsRetrying, _doorValue,
     _reasonHumanError, _fetchJson, LINEUP_NOT_REMOVED,
+    requestHeaders, isOtherTournament, noteOtherTournament, otherTournamentOpen, readAuthConfig,
 } from './api_client_requests.jsx';
 import {
      _learnServerClockOffset, _relearnClockThrottled, _serverNowMs, _stampAfterSeen, CLOCK_SKEW_FAIL_REASON,
@@ -37,6 +38,7 @@ import {
 } from './api_client_taps.jsx';
 import { _randomId } from './api_client_ids.jsx';
 import { createBaseLease, detectWebLocks } from './base_sender_lease.jsx';
+import { onTournamentConfirmed, tournamentAssumed } from './tournament_scope.jsx';
 import {
     _tellRefusal, _notifyScoreSupersededEditor, _notifyScoreSupersededAlert, _heldForClosedMatch,
     _refusedByServer, _recomputeSyncStatus, SERVER_REJECTION_NOTICE_THRESHOLD, _endDiscardWhileOut,
@@ -264,6 +266,19 @@ async function _runFlush(only) {
             pass.networkFailed = false;  // fetch rejected → connection down → "offline"
             pass.leaseSkipped = false;   // a base left to another tab: it says nothing of the connection
             const gen = store.queueGen; // clearQueue() bumps this to cancel an in-flight flush
+            // No server has named this queue's tournament yet (bc-dclk FR15,
+            // assumeLastTournament): ask, once a pass, since the stream that
+            // would name it may never open. The answer confirms it and this
+            // pass sends, or the page reloads; none leaves `launch` to hold
+            // the pass. The stream or a list read can name it while this read
+            // hangs: the pass then goes on at once. A sign-out or a park
+            // meanwhile moved `gen`, so `launch` starts nothing.
+            if (tournamentAssumed()) {
+                await new Promise((resolve) => {
+                    const off = onTournamentConfirmed(resolve);
+                    readAuthConfig().catch(() => {}).finally(() => { off(); resolve(); });
+                });
+            }
             // bc-evts F1 (reversing bc-mrgc C2): per match (base), in the ONE
             // replay order, _byEntryOrder, and strictly in order: the first entry
             // of a match that does not settle in this pass (offline, a 5xx,
@@ -290,7 +305,19 @@ async function _runFlush(only) {
             // no longer waits for (the rerun picks it up).
             let closed = false;
             const launch = () => {
-                if (closed || gen !== store.queueGen) return;
+                // The server holds another tournament (bc-dclk FR15): nothing
+                // more is started (otherTournamentOpen, _settleEntry).
+                if (closed || gen !== store.queueGen || otherTournamentOpen()) return;
+                // Still only assumed: nothing is sent, as with no connection.
+                // The server's guard refuses a write naming another tournament
+                // but judges none while its own names no id, so the header alone
+                // does not keep a result out of the wrong one.
+                if (tournamentAssumed()) {
+                    pass.anyFailed = true;
+                    pass.networkFailed = true;
+                    _markLeft([..._writeQueue], true);
+                    return;
+                }
                 const byBase = new Map();
                 for (const entry of [..._writeQueue.entries()].sort(_byEntryOrder)) {
                     const base = _baseOf(entry[0]);
@@ -457,6 +484,10 @@ async function _flushBase(base, list, pass, gen) {
     let outcome = 'settled';
     while (i < list.length) {
         if (gen !== store.queueGen) return;
+        // The server holds another tournament than this queue's (bc-dclk
+        // FR15): nothing more is sent; each entry waits in its own
+        // tournament's stored queue while the page reloads.
+        if (otherTournamentOpen()) { outcome = 'kept'; break; }
         // A turn can run past the lease's life (a long request, a hidden page's
         // slow timers): it renews before each send. A lease another tab took
         // over meanwhile is not renewed; the turn goes on beside the new holder,
@@ -519,19 +550,26 @@ async function _flushBase(base, list, pass, gen) {
         }
         if (outcome !== 'settled') break;
     }
-    if (outcome === 'settled') return outcome;
+    if (outcome !== 'settled') _markLeft(list, outcome === 'kept');
+    return outcome;
+}
+
+// _markLeft: marks the entries of `list` a pass left unsent. `held`: they did
+// not get through, rather than wait for another entry, so the editors and the
+// held badge say they are not sent yet.
+function _markLeft(list, held) {
     let marked = false;
     for (const [key, d] of list) {
         if (_writeQueue.get(key) !== d) continue;
         // bc-cdrn R0: left unsent by this turn, so it may go in a court chain.
         d.waited = true;
-        if (!d.held && outcome === 'kept') { d.held = true; marked = true; }
+        if (!d.held && held) { d.held = true; marked = true; }
     }
+    if (!marked) return;
     // An entry of another base waiting on one just marked held is held with
     // it (F6): its own base may have had its turn earlier in this pass.
-    if (marked && _markWaitersHeld()) marked = true;
-    if (marked) _recomputeSyncStatus();
-    return outcome;
+    _markWaitersHeld();
+    _recomputeSyncStatus();
 }
 
 // _blockedByHeld: whether the entry `key` names in `after` is stuck: held after
@@ -809,7 +847,9 @@ function _buildEntryRequest(descriptor) {
     return {
         method: effectiveMethod,
         url: effectiveUrl,
-        headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': password },
+        // The tournament it names is the open one: only its stored queue is
+        // loaded (bc-dclk FR15).
+        headers: requestHeaders({ password, always: true, json: true }),
         body: _replayBody(effectiveMethod, effectiveUrl, payload),
     };
 }
@@ -886,6 +926,19 @@ async function _sendEntry(key, descriptor, pass) {
 function _settleEntry(key, descriptor, pass, res, body) {
     const leaveQueue = (outcome) => _leaveQueue(key, descriptor, outcome);
     const { compID, matchID, payload, terminal, kind } = descriptor;
+    if (isOtherTournament(res.status, body)) {
+        // bc-dclk FR15: the server now holds another tournament than the one
+        // this write was made for. Before every refusal arm below, which would
+        // drop or park it: it is HELD, as a write with no answer is, in its
+        // own tournament's stored queue, never sent to another tournament and
+        // never retried in a loop (nothing more is sent, otherTournamentOpen),
+        // while the page reloads onto the tournament open now
+        // (noteOtherTournament). It is sent once its tournament is open again.
+        noteOtherTournament(res.status, body);
+        _mintedAddAnswered(key, descriptor, null, null, false);
+        _endDiscardWhileOut(descriptor, null, null);
+        return 'kept';
+    }
     _mintedAddAnswered(key, descriptor, res, body || {});
     // Discarded while it was out (L1): the answer settles only what the
     // discard left waiting.
@@ -1318,7 +1371,7 @@ async function _sendChain(planned, pass, gen, ended) {
     try {
         ({ res, body } = await _fetchJson(WRITE_SEQUENCE_URL, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Tournament-Password': chain.password },
+            headers: requestHeaders({ password: chain.password, always: true, json: true }),
             body: `{"parts":[${parts.map((p) => p.json).join(',')}]}`,
         }));
     } catch (err) {
@@ -1342,6 +1395,14 @@ async function _sendChain(planned, pass, gen, ended) {
     }
     for (const end of ends) end();
     _unansweredChain.delete(court);
+    if (isOtherTournament(res.status, body)) {
+        // bc-dclk FR15: the server holds another tournament. Nothing was run;
+        // every part waits in its tournament's stored queue (_settleEntry).
+        parts.forEach(_partNotRun);
+        noteOtherTournament(res.status, body);
+        for (const base of chain.bases) ended.set(base, 'kept');
+        return;
+    }
     if (!res.ok) {
         // R2a: the door itself refused. A 401, 403, 429 or 5xx is what the
         // first entry would have met alone; it settles so, nothing else does.

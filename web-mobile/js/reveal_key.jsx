@@ -17,9 +17,18 @@
 // store is a convenience: every access is guarded, and a key taken while
 // storage is unavailable is still held for the life of the page.
 //
-// A leaf: it imports nothing, so any module may import it.
+// The keys are kept per tournament (bc-dclk FR15, tournament_scope.jsx): a
+// competition id names a competition of one tournament, and another tournament
+// can reuse it. A key taken before the page knows its tournament is held for
+// the page and stored as soon as it does.
+//
+// A leaf: it imports only the leaf tournament_scope.jsx, so any module may
+// import it.
+
+import { tournamentStorage, afterTournamentKnown, unscopeKey } from "./tournament_scope.jsx";
 
 const LS_REVEAL_KEYS = "bc_reveal_keys";
+const _store = tournamentStorage(() => window.localStorage);
 
 // The server's own bounds (internal/mobileapp/public_names.go): a key is 64
 // lowercase hex characters (an HMAC-SHA256), a competition id is what
@@ -60,7 +69,7 @@ function _read() {
   if (_held) return _held;
   let stored = null;
   try {
-    const raw = window.localStorage.getItem(LS_REVEAL_KEYS);
+    const raw = _store.getItem(LS_REVEAL_KEYS);
     stored = raw ? JSON.parse(raw) : null;
   } catch (_e) { /* storage unavailable or unreadable: nothing held */ }
   _held = _wellFormed(stored);
@@ -82,12 +91,29 @@ export function rememberRevealKey(compId, key) {
   const held = _read();
   if (held.some((e) => e.compId === compId && e.key === key)) return true;
   _held = _wellFormed([...held, { compId, key }]);
-  try {
-    window.localStorage.setItem(LS_REVEAL_KEYS, JSON.stringify(_held));
-  } catch (_e) { /* storage unavailable: held for this page only */ }
+  _storeHeld();
   _tell();
   return true;
 }
+
+function _storeHeld() {
+  try {
+    _store.setItem(LS_REVEAL_KEYS, JSON.stringify(_held));
+  } catch (_e) { /* storage unavailable, or no tournament known yet: held for this page */ }
+}
+
+// The page learned its tournament: what it stores for it is read, and a key
+// taken before then (a reveal link opened as the page loaded) joins it and is
+// stored.
+afterTournamentKnown(() => {
+  const taken = _held || [];
+  _held = null;
+  if (taken.length > 0) {
+    _held = _wellFormed([..._read(), ...taken]);
+    _storeHeld();
+  }
+  _tell();
+});
 
 // The keys held for one competition.
 export function revealKeysFor(compId) {
@@ -110,7 +136,7 @@ export function onRevealKeysChange(fn) {
 // Another tab took a key: read the store again on the next ask.
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("storage", (e) => {
-    if (e && e.key !== LS_REVEAL_KEYS && e.key !== null) return;
+    if (e && e.key !== null && unscopeKey(e.key) !== LS_REVEAL_KEYS) return;
     _held = null;
     _tell();
   });

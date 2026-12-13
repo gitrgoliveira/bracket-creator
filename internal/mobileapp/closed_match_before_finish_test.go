@@ -43,7 +43,7 @@ func d5Router(t *testing.T) (*gin.Engine, *state.Store, *engine.Engine) {
 	hub := NewHub()
 	t.Cleanup(hub.Close)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html></html>")}})
-	r, _, limiter := NewRouterWithHub(store, eng, res, nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, eng, res, nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	return r, store, eng
 }

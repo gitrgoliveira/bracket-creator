@@ -12,6 +12,17 @@ import path from 'node:path';
 import { FETCH_TIMEOUT_MS } from '../write_result.jsx';
 import { MINTED_MEMBERS_KEY, MINTED_REREAD_TRIES, createMintedMembers } from '../minted_members.jsx';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const CLIENT = path.resolve(__dirname, '../api_client.jsx');
 const flushMicro = async () => { for (let i = 0; i < 40; i++) await Promise.resolve(); };
 const tick = async (ms) => { await vi.advanceTimersByTimeAsync(ms); await flushMicro(); };
@@ -212,7 +223,7 @@ describe('Y5: the guards round 10 left unpinned', () => {
 
     it('a member this tab did not add is asked about again by this tab once the write that named it has gone', async () => {
         // What another tab left known of its add: sent, then unanswered.
-        ls[MINTED_MEMBERS_KEY] = JSON.stringify({ [ID]: { c: 'c1', t: 't1', s: 'unknown', at: Date.now(), w: 1 } });
+        ls[`${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`] = JSON.stringify({ [ID]: { c: 'c1', t: 't1', s: 'unknown', at: Date.now(), w: 1 } });
         const reads = server((_pw, n) => (n === 1 ? resp(500, { error: 'x' }) : resp(200, { teamMembers: { t1: [] } })));
         const { API } = await loadTab();
         const d = listenDropped();
@@ -235,7 +246,7 @@ describe('Y5: the guards round 10 left unpinned', () => {
 
     it('two tabs that both find a dropped member kept raise one alert each', async () => {
         const dropped = JSON.stringify({ [ID]: { c: 'c1', t: 't1', s: 'dropped', at: Date.now() } });
-        ls[MINTED_MEMBERS_KEY] = dropped;
+        ls[`${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`] = dropped;
         server(() => resp(200, { teamMembers: { t1: [{ id: ID, name: 'Ren Abe', number: 1 }] } }));
         // One window here, so each tab's storage handler is called as the
         // browser calls it in the OTHER tab (the module keeps only the latest
@@ -247,15 +258,15 @@ describe('Y5: the guards round 10 left unpinned', () => {
         const alerts = { a: [], b: [] };
         const offA = tabA.subscribeQueueAlert((x) => { if (x.kind === 'member_kept') alerts.a.push(x); });
         const offB = tabB.subscribeQueueAlert((x) => { if (x.kind === 'member_kept') alerts.b.push(x); });
-        const event = (newValue) => ({ key: MINTED_MEMBERS_KEY, oldValue: dropped, newValue });
+        const event = (newValue) => ({ key: `${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`, oldValue: dropped, newValue });
         try {
             // Both tabs read the dropped record before either wrote, and each
             // finds the member in its list: each says so once.
             await tabA.API.fetchSquads('c1', 'pw');
-            const keptByA = ls[MINTED_MEMBERS_KEY];
-            ls[MINTED_MEMBERS_KEY] = dropped;
+            const keptByA = ls[`${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`];
+            ls[`${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`] = dropped;
             await tabB.API.fetchSquads('c1', 'pw');
-            const keptByB = ls[MINTED_MEMBERS_KEY];
+            const keptByB = ls[`${MINTED_MEMBERS_KEY}:${TOURNAMENT_ID}`];
             await tick(10);
             expect([alerts.a.length, alerts.b.length]).toEqual([1, 1]);
             // Each then hears the other's write, which took back the same drop.

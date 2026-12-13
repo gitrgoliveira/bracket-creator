@@ -3,6 +3,18 @@ import { applyFilters, matchHighlightedBy, competitionKindLabel, isSwissFinalSta
 import { formatDate } from '../ui.jsx';
 import { makeReactive } from './helpers/reactive_react.js';
 import { collectText, findInTree } from './helpers/vdom.js';
+
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 const findVnode = findInTree;
 
 describe('Viewer Utils', () => {
@@ -1896,7 +1908,7 @@ describe('ViewerHome Now section keeps watched matches (mp-42rg)', () => {
   const holdsMatch = (board, id) => board.props.courts.some(c => c.now && c.now.id === id);
 
   it('keeps a watched running match in the Now section beside an unwatched one', () => {
-    window.localStorage.setItem('bc_watchlist',
+    window.localStorage.setItem(`bc_watchlist:${TOURNAMENT_ID}`,
       JSON.stringify([{ type: 'player', id: 'p-alice', name: 'Alice' }]));
     const aliceMatch = mkRunning('m-alice', 'p-alice', 'p-bob');
     const carolMatch = { ...mkRunning('m-carol', 'p-carol', 'p-dave'), court: 'B' };
@@ -1912,7 +1924,7 @@ describe('ViewerHome Now section keeps watched matches (mp-42rg)', () => {
   });
 
   it('keeps the Now section when every running match is watched', () => {
-    window.localStorage.setItem('bc_watchlist',
+    window.localStorage.setItem(`bc_watchlist:${TOURNAMENT_ID}`,
       JSON.stringify([
         { type: 'player', id: 'p-alice', name: 'Alice' },
         { type: 'player', id: 'p-carol', name: 'Carol' },

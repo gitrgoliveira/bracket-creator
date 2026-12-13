@@ -22,6 +22,9 @@ import path from 'node:path';
 import { FETCH_TIMEOUT_MS } from '../../write_result.jsx';
 import { shardOf, shardFromUrl } from './shards.js';
 
+// The test tournament the outbox is kept for (bc-dclk FR15).
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+
 // Loaded by its file path under a query per tab, so each tab is its own
 // instance of the module.
 const CLIENT = path.resolve(__dirname, '../../api_client.jsx');
@@ -237,6 +240,11 @@ async function runOne(scName, w, timing, twoTab) {
     const onDrop = () => { dropped.a++; };
     window.addEventListener('team-member-dropped', onDrop);
     vi.resetModules();
+    // The page knows its tournament before the outbox loads (app.jsx, from
+    // auth-config; bc-dclk FR15): both tabs' instances share this copy of
+    // tournament_scope.jsx, imported fresh after the reset.
+    const scope = await import('../../tournament_scope.jsx');
+    scope.learnTournamentId(TOURNAMENT_ID);
     const A = await load('a');
     if (twoTab) await load('b');
     const sender = twoTab ? tabs.b : tabs.a;

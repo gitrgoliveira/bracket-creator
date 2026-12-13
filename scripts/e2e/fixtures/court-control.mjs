@@ -131,7 +131,14 @@ export async function releaseCourtControl(page) {
   const url = new URL(page.url());
   const court = decodeURIComponent((/^\/admin\/shiaijo\/([^/]+)/.exec(url.pathname) || [])[1] || '');
   if (!court) return false;
-  const password = await page.evaluate(() => { try { return localStorage.getItem('bc_password'); } catch { return null; } }).catch(() => null);
+  // The sign-in is kept per tournament (`bc_password:<tournament id>`,
+  // tournament_scope.jsx), and a page shows one tournament, so its key is the one.
+  const password = await page.evaluate(() => {
+    try {
+      const key = Object.keys(localStorage).find((k) => k.startsWith('bc_password:'));
+      return key ? localStorage.getItem(key) : null;
+    } catch { return null; }
+  }).catch(() => null);
   const before = await lookCourt(page, url.origin, court, password).catch(() => null);
   const key = before && before.holderKey;
   const left = await page.goto('about:blank').then(() => true, () => false);

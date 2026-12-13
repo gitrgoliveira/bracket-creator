@@ -14,6 +14,7 @@
 // gates which UI is shown: form or "operator-disabled" message.
 
 import { useUnsavedInput } from './app_version.jsx';
+import { storeCredential } from './tournament_scope.jsx';
 
 const { useState, useEffect, useRef } = React;
 
@@ -91,15 +92,10 @@ function ResetPasswordForm({ authConfig, onBack, onSuccess, originatorId }) {
       // Success path: persist the new password into localStorage so
       // the user is logged straight into admin without a second sign-in
       // step. Mirror what AuthModal does on success (app.jsx).
-      try {
-        localStorage.setItem("bc_password", pw);
-        localStorage.setItem("bc_authed", "true");
-      } catch {
-        // localStorage can throw in private-browsing modes; the
-        // password rotation still succeeded, so swallow the error
-        // and let onSuccess proceed: the user will just have to
-        // sign in again manually.
-      }
+      // Kept for the open tournament (storeCredential, tournament_scope.jsx);
+      // storage can be unavailable (private browsing): the password rotation
+      // still succeeded, so the user just has to sign in again manually.
+      storeCredential(true, pw);
       onSuccess(pw);
     } catch (e2) {
       if (!mountedRef.current) return;

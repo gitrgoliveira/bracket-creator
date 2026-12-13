@@ -16,6 +16,7 @@ import { NOT_SENT_NO_CONNECTION } from './write_result.jsx';
 import { TOURNAMENT_BASE, tournamentRefusal } from './document_versions.jsx';
 import {
     _directFetch, _backupRequest, _backupFilename, _restoreForm, readHeaders, readFailure,
+    requestHeaders, apiFetch, readAuthConfig,
 } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import { _dequeue, _entriesFor } from './api_client_queue.jsx';
@@ -37,10 +38,7 @@ async function updateTournamentPassword(config, password) {
     const sent = currentDocVersion(TOURNAMENT_BASE, settings.tournamentVersion);
     const res = await _directFetch('/api/tournament', {
         method: 'PUT',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Tournament-Password': password
-        },
+        headers: requestHeaders({ password, always: true, json: true }),
         body: JSON.stringify({ ...settings, tournamentVersion: sent })
     });
     if (!res.ok) {
@@ -56,7 +54,8 @@ export const tournamentApi = {
     // Read as the page reads (readHeaders, bc-hnam): the organiser's password
     // from an admin route, the reveal keys from a public page.
     async fetchTournament() {
-        const res = await fetch('/api/viewer/tournament', { headers: readHeaders() });
+        const headers = readHeaders();
+        const res = await apiFetch('/api/viewer/tournament', { headers });
         // "No tournament configured yet" is a normal bootstrap state, not an
         // error: return null so callers open the create-tournament gate quietly
         // instead of logging a console error. Newer servers signal it with a 200
@@ -68,7 +67,7 @@ export const tournamentApi = {
         }
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw readFailure(res.status, err.error, 'tournament');
+            throw readFailure(res.status, headers, err.error, 'tournament');
         }
         // A settings save this device still has queued shows (G4b). The
         // answer's stream position rides on the object returned (read_seq.jsx).
@@ -77,22 +76,8 @@ export const tournamentApi = {
     // Public endpoint: returns {mode: "file"|"locked", resetEnabled: bool}.
     // Mounted on App() boot to decide whether to render the "Forgot
     // password?" link in AuthModal and whether the /reset SPA route
-    // should show a form or an "operator-disabled" message. Always
-    // resolves (never rejects): non-2xx responses, network failures, and
-    // JSON parse errors all fall back to the file-mode default so a
-    // fresh-deploy SPA pointed at an older server without this endpoint
-    // still works, and any transport error doesn't break sign-in.
-    async fetchAuthConfig() {
-        try {
-            const res = await fetch('/api/auth-config');
-            if (!res.ok) {
-                return { mode: 'file', resetEnabled: true };
-            }
-            return await res.json();
-        } catch {
-            return { mode: 'file', resetEnabled: true };
-        }
-    },
+    // should show a form or an "operator-disabled" message.
+    fetchAuthConfig: readAuthConfig,
     async fetchVersion() {
         try {
             const res = await fetch('/api/version');
@@ -123,7 +108,7 @@ export const tournamentApi = {
         if (originatorId) body.originatorId = originatorId;
         const res = await _directFetch('/api/tournament/reset', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders({ json: true }),
             body: JSON.stringify(body)
         });
         if (!res.ok) {
@@ -152,10 +137,7 @@ export const tournamentApi = {
     // `password` field in locked mode but the header is what gets
     // verified.
     async createTournament(config, authPassword) {
-        const headers = { 'Content-Type': 'application/json' };
-        if (authPassword) {
-            headers['X-Tournament-Password'] = authPassword;
-        }
+        const headers = requestHeaders({ password: authPassword, json: true });
         const res = await _directFetch('/api/tournament', {
             method: 'POST',
             headers,
@@ -246,7 +228,7 @@ export const tournamentApi = {
         return { ...answer, id };
     },
     async fetchAnnouncements() {
-        const res = await fetch('/api/tournament/announcements');
+        const res = await apiFetch('/api/tournament/announcements', { headers: requestHeaders() });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err.error || `Failed to fetch announcements (Status ${res.status})`);
@@ -300,7 +282,7 @@ export const tournamentApi = {
         fd.append('file', file);
         const res = await _directFetch('/api/sponsors', {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
             body: fd,
         });
         if (!res.ok) {
@@ -312,7 +294,7 @@ export const tournamentApi = {
     async deleteSponsor(index, password) {
         const res = await _directFetch(`/api/sponsors/${index}`, {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
@@ -325,7 +307,7 @@ export const tournamentApi = {
         fd.append('file', file);
         const res = await _directFetch('/api/branding/logo', {
             method: 'POST',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
             body: fd,
         });
         if (!res.ok) {
@@ -337,7 +319,7 @@ export const tournamentApi = {
     async deleteBrandingLogo(password) {
         const res = await _directFetch('/api/branding/logo', {
             method: 'DELETE',
-            headers: { 'X-Tournament-Password': password },
+            headers: requestHeaders({ password, always: true }),
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));

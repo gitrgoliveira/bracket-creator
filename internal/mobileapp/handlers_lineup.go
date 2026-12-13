@@ -1175,10 +1175,10 @@ func (w lineupSave) landPartial(stx state.StoreTx, comp *state.Competition, chan
 		return engine.LandedLineup{}, &txResponse{status: lineupSetStatus(err), body: gin.H{"error": err.Error()}}
 	}
 	// The server's time as the save lands, after any other lineup change
-	// that landed before it (state.LineupArrivalStamp). A change sent with no
+	// that landed before it (Store.LineupArrivalStamp). A change sent with no
 	// stamp (an older build's) is ordered by its arrival: it is stamped with
 	// it.
-	now := state.LineupArrivalStamp(w.compID)
+	now := stx.LineupArrivalStamp(w.compID)
 	stamps := map[domain.Position]int64{}
 	for _, p := range changed {
 		if s := w.req.ChangedAt[p]; s > 0 {

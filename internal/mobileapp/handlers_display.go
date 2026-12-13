@@ -267,7 +267,7 @@ func registerDisplayHandlers(r *gin.RouterGroup, store *state.Store, names *publ
 			return json.Marshal(gin.H{"court": court, "competitions": comps})
 		})
 
-		serveSingleFlightJSON(c, res, err)
+		serveSingleFlightJSON(c, hub, res, err)
 	})
 }
 

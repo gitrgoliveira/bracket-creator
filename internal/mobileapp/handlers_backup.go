@@ -409,6 +409,9 @@ func RegisterRestoreHandlers(r *gin.RouterGroup, store BackupStore, eng RestoreE
 			clearAddressCheckAfterReplace(addressChecks, "restore")
 		}
 		hub.Broadcast(EventTournamentUpdated, nil)
+		// A whole-tournament restore takes the archive's tournament id: the
+		// open pages are told when it names another tournament.
+		announceTournamentID(hub)
 		c.JSON(http.StatusOK, resp)
 	})
 }

@@ -5,6 +5,17 @@
 // for it. A resend reuses the writeId.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _orig;
@@ -80,7 +91,7 @@ describe('the basis says what this device has sent', () => {
         // A tap of ANOTHER match is no part of this one's basis.
         API.recordTap('c1', 'm2', { kind: 'ippon.add', pos: 0, side: 'a', letter: 'D' }, 'pw', { id: 'm2' });
         const fin = await API.recordScore('c1', 'm1', { status: 'completed', winner: 'A' }, 'pw', { ...SHOWN, id: 'm1' });
-        const finBody = JSON.parse(localStorage.getItem('bc_write_queue_v2'))
+        const finBody = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`))
             .find(([k]) => k === fin.key)[1].payload;
         expect(finBody.basis).toEqual({ seen: 7, own: [a.id, b.id], seq: 2 });
         expect(a.id.startsWith(`${finBody.session}.`)).toBe(true);
@@ -114,7 +125,7 @@ describe('the basis says what this device has sent', () => {
 
     it('a score write names the copy its board showed (seenScoreVersion), never sent', async () => {
         const fin = await API.recordScore('c1', 'm1', { status: 'completed', winner: 'A', seenScoreVersion: 12 }, 'pw', { ...SHOWN, id: 'm1' });
-        const body = JSON.parse(localStorage.getItem('bc_write_queue_v2')).find(([k]) => k === fin.key)[1].payload;
+        const body = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`)).find(([k]) => k === fin.key)[1].payload;
         expect(body.basis.seen).toBe(12);
         expect(body).not.toHaveProperty('seenScoreVersion');
     });

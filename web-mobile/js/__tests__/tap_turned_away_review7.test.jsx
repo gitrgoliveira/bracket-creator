@@ -6,6 +6,15 @@
 // (review minor 13).
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// The landed-tap record and its tabs are kept per tournament
+// (tournament_scope.jsx): every tab has learned the open tournament's id.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let _lsStore;
 let _orig;
 const sources = [];
@@ -139,10 +148,10 @@ describe('the landed record and the other tabs', () => {
         const told = listen(mod);
         const t1 = API.recordTap('c1', 'm1', strike, 'pw', shown);
         await tick(0);
-        const landed = () => Object.keys(_lsStore).filter((k) => k.startsWith('bc_landed_taps_v2:')).map((k) => _lsStore[k]).join('');
+        const landed = () => Object.keys(_lsStore).filter((k) => k.startsWith(`bc_landed_taps_v2:${TOURNAMENT_ID}:`)).map((k) => _lsStore[k]).join('');
         expect(landed()).toContain(t1.id);
         // Another tab signs out: the record goes.
-        for (const k of Object.keys(_lsStore)) if (k.startsWith('bc_landed_taps_v2')) delete _lsStore[k];
+        for (const k of Object.keys(_lsStore)) if (k.startsWith(`bc_landed_taps_v2:${TOURNAMENT_ID}:`)) delete _lsStore[k];
         const t2 = API.recordTap('c1', 'm1', { ...strike, letter: 'K' }, 'pw', shown);
         await tick(0);
         expect(landed()).toContain(t2.id);

@@ -14,12 +14,13 @@
 // (it would run the outbox twice).
 
 import { isFinishedResultWrite } from './write_result.jsx';
-import { _serverNowMs, _stampAfterSeen, _afterOwnStamp } from './api_client_clock.jsx';
+import { _serverNowMs, _stampAfterSeen, _afterOwnStamp, _noteOwnStamp } from './api_client_clock.jsx';
 import {
-    _revKey, QUEUE_STORAGE_KEY, LEGACY_QUEUE_STORAGE_KEY, _notifyQueueAlert, _countTerminalQueued,
+    _revKey, queueStorageKey, _notifyQueueAlert, _countTerminalQueued,
     _persistQueue, _writeQueue, _wipeQueue, _baseOf, _byEntryOrder, _entriesFor, _entryHooks, _settleKey,
-    _parkStoredEntries,
+    _parkStoredEntries, QUEUE_STORAGE_NAME, UNKNOWN_QUEUE_STORAGE_KEY, _parseStoredQueue, _queueSet, _enqueuedAfter,
 } from './api_client_queue.jsx';
+import { openTournamentId, isTournamentId, scopeKey, UNKNOWN_TOURNAMENT } from './tournament_scope.jsx';
 import {
     _ownStatusMove, _statusMoveOf, _scoreSaysRunning, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
@@ -32,13 +33,15 @@ import {
 } from './api_client_taps.jsx';
 import {
     _keepsFailing, _refusedByServer, _heldWriteItem, _noteShownMatch, _discardIfFailing, _recomputeSyncStatus,
-    _unsentCounts,
+    _unsentCounts, _otherTournamentsHeld, _noteTournamentName, _tournamentNameOf, _forgetOtherHeldRead,
 } from './api_client_status.jsx';
 import {
     _afterDiscard, _resetFlushBackoff, _setOffline, _bumpQueueGen, _flushQueue, _blockerOf, _queueIndex,
     _newWalk,
 } from './api_client_flush.jsx';
-import { _commitEnqueue } from './api_client_enqueue.jsx';
+import {
+    _commitEnqueue, _storedEntryProblem, _withoutDownstreamConfirmation, _migratedLegacyLineup,
+} from './api_client_enqueue.jsx';
 import { _resumeMintedReads, _pauseMintedReads, _wipeMintedRecords } from './api_client_members.jsx';
 import { _latestDerived, store } from './api_client_store.jsx';
 
@@ -339,17 +342,109 @@ export const outboxApi = {
         if (ok) _afterDiscard();
         return ok;
     },
-    // mp-gpra (security): clearQueue: drop all queued writes (in-memory + the
-    // persisted queue, an older build's key included) and reset sync state. Called on logout /
-    // password_reset so a stale plaintext password and any pending writes don't
-    // linger in localStorage past credential revocation: bringing the stored queue
-    // to the same lifecycle as bc_password. Pending offline writes are discarded:
-    // on a password_reset they would 401 on retry anyway, and logout is explicit.
+    // bc-dclk FR15: the writes this device holds for tournaments that are not
+    // open, and the ones saved before the update, one group per tournament
+    // (_otherTournamentsHeld, api_client_status.jsx), for the held-writes
+    // panel and the public page's count. `fresh` (the panel) reads storage
+    // now; without it a read up to two seconds old may answer.
+    heldWritesElsewhere({ fresh = true } = {}) {
+        return _otherTournamentsHeld({ fresh });
+    },
+    // The open tournament is called `name` (app.jsx, as the tournament
+    // loads): kept so the panel can name it once another one is open.
+    noteTournamentName(id, name) {
+        _noteTournamentName(id, name);
+    },
+    // The open tournament's name as this device last saw it, or ''.
+    openTournamentName() {
+        return _tournamentNameOf(openTournamentId());
+    },
+    // Discards every write held for tournament `id` (another tournament, or
+    // UNKNOWN_TOURNAMENT for those saved before the update), never the open
+    // one's. Returns how many went.
+    discardHeldWritesOf(id) {
+        if (!(isTournamentId(id) || id === UNKNOWN_TOURNAMENT) || id === openTournamentId()) return 0;
+        const key = scopeKey(QUEUE_STORAGE_NAME, id);
+        let n = 0;
+        try {
+            n = _parseStoredQueue(localStorage.getItem(key)).size;
+            if (n === 0) return 0;
+            // A tournament's queue is emptied as "[]", never removed: a tab
+            // still showing that tournament reads a removed key as a sign-out
+            // wipe, which leaves each tab its own writes (P1). No tab reads
+            // the held `unknown` queue, which goes.
+            if (id === UNKNOWN_TOURNAMENT) localStorage.removeItem(key);
+            else localStorage.setItem(key, '[]');
+        } catch (_e) {
+            return 0;
+        }
+        _forgetOtherHeldRead();
+        _recomputeSyncStatus();
+        return n;
+    },
+    // "Send to <open tournament>": the writes saved before the update
+    // join the open tournament's queue, each under its own
+    // key, stamp and replay order, as a reload would load them
+    // (api_client.jsx _rehydrateQueue: held, a stored downstream
+    // confirmation dropped, an older build's match lineup moved onto its
+    // match), and the flush sends them. They leave the held queue only once
+    // the open tournament's stores them, so a refused store loses none. An
+    // entry this build cannot read is told as the load tells one
+    // ('unreadable'). Returns how many joined the queue.
+    sendBeforeUpdateWrites() {
+        if (queueStorageKey() === null) return 0;
+        let held;
+        try {
+            held = _parseStoredQueue(localStorage.getItem(UNKNOWN_QUEUE_STORAGE_KEY));
+        } catch (_e) {
+            return 0;
+        }
+        if (held.size === 0) return 0;
+        let moved = 0, unreadable = 0, unreadableTerminal = 0;
+        for (const [key, d] of [...held.entries()].sort(_byEntryOrder)) {
+            if (_storedEntryProblem(d)) {
+                unreadable++;
+                if (isFinishedResultWrite(d)) unreadableTerminal++;
+                continue;
+            }
+            d.held = true;
+            if (d.payload && d.payload.forceDownstreamReopen) d.payload = _withoutDownstreamConfirmation(d.payload);
+            const at = _migratedLegacyLineup(key, d) || key;
+            if (_writeQueue.has(at)) continue;
+            _queueSet(at, d);
+            _noteOwnStamp(at, d);
+            moved++;
+        }
+        if (_persistQueue()) {
+            try {
+                const now = _parseStoredQueue(localStorage.getItem(UNKNOWN_QUEUE_STORAGE_KEY));
+                // A copy an older build's tab stored since, newer, stays held.
+                for (const [k, d] of held) {
+                    if (!_enqueuedAfter(now.get(k), d && d.enqueuedAt)) now.delete(k);
+                }
+                if (now.size === 0) localStorage.removeItem(UNKNOWN_QUEUE_STORAGE_KEY);
+                else localStorage.setItem(UNKNOWN_QUEUE_STORAGE_KEY, JSON.stringify([...now.entries()]));
+            } catch (_e) { /* storage refused: offered again, and a resend is answered as recorded */ }
+        }
+        if (unreadable > 0) {
+            console.warn(`[sync] discarded ${unreadable} unreadable write(s) saved before the update`);
+            _notifyQueueAlert({ kind: 'unreadable', count: unreadable, terminalCount: unreadableTerminal });
+        }
+        _forgetOtherHeldRead();
+        _resetFlushBackoff();
+        _recomputeSyncStatus();
+        if (moved > 0) _flushQueue();
+        return moved;
+    },
     /**
      * bc-qttl: how much unconfirmed operator work the queue is still holding.
      * Read by the logout gate, which must not let a sign-out silently destroy
-     * results that never reached the server.
-     * @returns {{total: number, terminal: number, authBlocked: number}}
+     * results that never reached the server. The counts are the open
+     * tournament's, the only queue a sign-out discards (clearQueue); the
+     * writes held for other tournaments, and those saved before the update,
+     * which it keeps, are `others` ({total, terminal, tournaments}, present
+     * only while there are any; _otherHeldCounts, bc-dclk FR15).
+     * @returns {{total: number, terminal: number, authBlocked: number, failing: number, held: number, others?: object}}
      */
     unsentWrites() {
         return _unsentCounts();
@@ -409,6 +504,8 @@ export const outboxApi = {
      *
      * The rejection counter is reset too: those failures were against the old
      * credential and say nothing about whether the new one will be refused.
+     * The open tournament's writes only: `_writeQueue` never holds another
+     * tournament's, which keep the password they were made with (bc-dclk FR15).
      * @param {string} password the newly authenticated password
      * @returns {number} how many parked writes were resumed
      */
@@ -461,6 +558,11 @@ export const outboxApi = {
      *
      * The interactive logout path still uses clearQueue(), because there the
      * operator is asked first and explicitly chooses to discard.
+     *
+     * The open tournament's writes only (this tab's queue and its stored one,
+     * _parkStoredEntries): a refused credential says nothing of another
+     * tournament's password, and the writes saved before the update keep
+     * theirs until they are sent to a tournament (bc-dclk FR15).
      * @returns {number} how many writes were parked
      */
     parkQueueForReauth() {
@@ -491,6 +593,15 @@ export const outboxApi = {
         _recomputeSyncStatus();
         return parked;
     },
+    // mp-gpra (security): clearQueue drops every queued write (in memory, and
+    // the open tournament's stored queue) and resets sync state. Called on
+    // logout / password_reset so a stale plaintext password and pending writes
+    // don't linger in localStorage past credential revocation: the stored queue
+    // follows the same lifecycle as bc_password. Pending offline writes are
+    // discarded: on a password_reset they would 401 on retry anyway, and logout
+    // is explicit. Other tournaments' queues, the held `unknown` queue and
+    // those saved before the update stay, each waiting for its own choice
+    // (bc-dclk FR15).
     clearQueue() {
         // bc-qttl: announce what is being destroyed. This is a credential
         // revocation, so these writes genuinely cannot be delivered (the password
@@ -513,9 +624,13 @@ export const outboxApi = {
         _wipeQueue();
         for (const k of _entryHooks.keys()) _settleKey(k, { value: { discarded: true } });
         for (const b of _pendingTapListeners.keys()) _publishPendingTaps(b);
-        try { localStorage.removeItem(QUEUE_STORAGE_KEY); } catch (_e) { /* ignore */ }
-        // An older build's queue carries the same revoked password (F4).
-        try { localStorage.removeItem(LEGACY_QUEUE_STORAGE_KEY); } catch (_e) { /* ignore */ }
+        // The open tournament's stored queue only: another tournament's, and
+        // the writes held from before the update, wait for their own choice
+        // (bc-dclk FR15). Nothing is stored before the tournament is known.
+        const storageKey = queueStorageKey();
+        if (storageKey !== null) {
+            try { localStorage.removeItem(storageKey); } catch (_e) { /* ignore */ }
+        }
         _wipeMintedRecords();
         // The copies score-events answers handed back go with the session
         // they were answered to (X4).

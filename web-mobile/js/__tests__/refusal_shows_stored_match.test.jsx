@@ -10,6 +10,17 @@
 // answer and shows the stored match too.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let _origFetch;
 let _origEventSource;
 let _origLocalStorage;
@@ -194,11 +205,11 @@ describe('a refused write shows the stored match before the note (FR6)', () => {
         server.online = false;
         await finish(mod.API);
         await flushMicrotasks();
-        const queued = JSON.parse(_lsStore.bc_write_queue_v2 || '[]');
+        const queued = JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]');
         expect(queued.length, 'the Finish is stored').toBe(1);
         const [key, d] = queued[0];
         // Another tab sent it and left its answer (_shareAnswer).
-        _lsStore[`bc_entry_answer_v1:${key}`] = JSON.stringify({
+        _lsStore[`bc_entry_answer_v1:${TOURNAMENT_ID}:${key}`] = JSON.stringify({
             at: Date.now(), tab: 'another-tab', enqueuedAt: d.enqueuedAt, outcome: { value: heldAnswer(stored()) },
         });
         const stop = listen(mod, log);

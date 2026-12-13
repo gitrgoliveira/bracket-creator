@@ -59,7 +59,7 @@ func newPDRWorld(t *testing.T) pdrWorld {
 	hub := NewHub()
 	t.Cleanup(hub.Close)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html></html>")}})
-	r, _, limiter := NewRouterWithHub(store, eng, res, nil, hub, false)
+	r, _, limiter := NewRouterWithHub(store, eng, res, nil, hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	w := pdrWorld{r: r, store: store, eng: eng, teamA: teams[0].ID, teamB: teams[1].ID, player: teams[0].ID}
 	// What setup already holds: the team's starting lineup (round 0) and a

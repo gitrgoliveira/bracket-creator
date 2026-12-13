@@ -41,8 +41,24 @@ var webFiles embed.FS
 //go:embed web-mobile/vendor/fonts
 var mobileWebFiles embed.FS
 
+// Launch mode's tray and menu-bar pictures (scripts/icons/gen.go writes
+// them), handed down through internal/resources.
+var (
+	//go:embed logo/icons/tray.ico
+	trayICO []byte
+	//go:embed logo/icons/tray.png
+	trayPNG []byte
+	//go:embed logo/icons/tray-template.png
+	trayTemplate []byte
+)
+
 func main() {
+	// First, before any command is read: a double-click on Windows must not
+	// leave a command window open (cmd/console.go).
+	cmd.PrepareConsole()
+
 	res := resources.NewResources(webFiles, mobileWebFiles)
+	res.TrayIcons = resources.TrayIcons{ICO: trayICO, PNG: trayPNG, Template: trayTemplate}
 
 	helper.WebFs = webFiles
 	helper.MobileWebFs = mobileWebFiles

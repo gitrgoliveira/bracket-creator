@@ -2,12 +2,15 @@ package state
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/gitrgoliveira/bracket-creator/internal/helper"
+	"github.com/google/uuid"
 	"gopkg.in/yaml.v3"
 )
 
@@ -78,21 +81,25 @@ func (s *Store) LoadTournament() (*Tournament, error) {
 	// Fix 3332701952: previously only the successful-parse branch called
 	// this, leaving the fallback tournament with Mode=="" and zero schedule
 	// fields that would omit mode from JSON responses.
-	ApplyTournamentDefaults(&t)
-
-	// Normalize any unknown/invalid Mode value that may have been written to
-	// tournament.md outside the API (e.g. a manual edit). ApplyTournamentDefaults
-	// handles the empty-string case (→ "officiated"); this guard handles non-empty
-	// but unsupported values. Fix 3332772433: prevents unknown strings from leaking
-	// into JSON responses and violating the enum contract.
-	if t.Mode != TournamentModeOfficiated && t.Mode != TournamentModeSelfRun {
-		t.Mode = TournamentModeOfficiated
-	}
+	normalizeCachedTournament(&t)
 
 	s.cachedTourn = &t
 	s.tournMtime = mtime
 
 	return s.copyTournament(s.cachedTourn), nil
+}
+
+// normalizeCachedTournament is what every tournament put in the cache goes
+// through, so a cache hit answers what a disk parse would: the canonical
+// defaults, and an unknown Mode (a manual edit of tournament.md that
+// ApplyTournamentDefaults, which only fills an empty one, leaves alone)
+// read as officiated, so an unsupported string never leaks into a JSON
+// response and breaks the enum contract.
+func normalizeCachedTournament(t *Tournament) {
+	ApplyTournamentDefaults(t)
+	if t.Mode != TournamentModeOfficiated && t.Mode != TournamentModeSelfRun {
+		t.Mode = TournamentModeOfficiated
+	}
 }
 
 func (s *Store) copyTournament(t *Tournament) *Tournament {
@@ -138,7 +145,7 @@ func (s *Store) copyTournament(t *Tournament) *Tournament {
 // normalizes, so both readers agree without rewriting files.
 func (s *Store) seedTournamentCache(t *Tournament, path string) {
 	cp := s.copyTournament(t)
-	ApplyTournamentDefaults(cp)
+	normalizeCachedTournament(cp)
 	s.cachedTourn = cp
 	if info, err := s.root.stat(path); err == nil && info != nil {
 		s.tournMtime = info.ModTime().UnixNano()
@@ -177,6 +184,88 @@ func (s *Store) SaveTournamentChanged(t *Tournament) (bool, error) {
 func (s *Store) SaveTournament(t *Tournament) error {
 	_, err := s.SaveTournamentChanged(t)
 	return err
+}
+
+// NewTournamentID mints a tournament id: a lowercase UUID v4, the shape
+// IsClientUUID accepts.
+func NewTournamentID() string {
+	return helper.NewUUID4()
+}
+
+// derivedTournamentID is the id the load-time migration gives a tournament
+// saved before Tournament.ID, at a store's start (ensureTournamentID) and at a
+// restore of a backup made before it (stageTournamentMD): a lowercase UUID v4
+// made from the tournament's settings, its password and id left out, rather
+// than drawn at random. So every copy of one tournament is given the same id:
+// a folder copied before the update and opened on two computers, a folder and
+// a backup taken from it, one backup restored twice or a restore rolled
+// forward after a crash. Two tournaments saved before the id whose settings
+// are exactly the same are given the same id; any difference (name, date,
+// venue, shiaijo, pauses, ...) gives another.
+func derivedTournamentID(t *Tournament) string {
+	// A round trip through the front matter is a deep copy, and reads a
+	// tournament as it is stored, whichever way it was read.
+	data, err := writeFrontMatter(t)
+	if err != nil {
+		return NewTournamentID()
+	}
+	var cp Tournament
+	if err := parseFrontMatter(data, &cp); err != nil {
+		return NewTournamentID()
+	}
+	ApplyTournamentDefaults(&cp)
+	cp.ID = ""
+	cp.Password = ""
+	norm, err := writeFrontMatter(&cp)
+	if err != nil {
+		return NewTournamentID()
+	}
+	sum := sha256.Sum256(append([]byte("bracket-creator tournament id\n"), norm...))
+	var b uuid.UUID
+	copy(b[:], sum[:16])
+	b[6] = (b[6] & 0x0f) | 0x40 // version 4
+	b[8] = (b[8] & 0x3f) | 0x80 // RFC 4122 variant
+	return b.String()
+}
+
+// ensureTournamentID gives a stored tournament that has no id the one its
+// settings derive (derivedTournamentID), the load-time migration of
+// Tournament.ID: NewStore runs it, so the server, the CLI backup and the CLI
+// restore all open a tournament that carries one. No tournament.md, one that
+// already names an id, or one whose front matter does not parse
+// (LoadTournament answers its default record) is left as it is; a settings
+// save rewrites the last, and the next start gives it its id.
+func (s *Store) ensureTournamentID() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.tournamentMu.Lock()
+	defer s.tournamentMu.Unlock()
+
+	path := filepath.Clean(filepath.Join(s.folder, "tournament.md"))
+	data, err := s.root.readFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	var t Tournament
+	if perr := parseFrontMatter(data, &t); perr != nil || t.ID != "" {
+		return nil
+	}
+	// The file as it was read, with its id: the legacy keys and every other
+	// value are written back unchanged, for the upgrades that own them.
+	t.ID = derivedTournamentID(&t)
+	newData, err := writeFrontMatter(&t)
+	if err != nil {
+		return err
+	}
+	if err := s.atomicWrite(path, newData, 0600); err != nil {
+		return err
+	}
+	s.seedTournamentCache(&t, path)
+	return nil
 }
 
 // UpdateTournamentChanged atomically loads the current tournament under

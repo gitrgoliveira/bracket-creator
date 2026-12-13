@@ -43,20 +43,24 @@
 
 import { _randomId } from './api_client_ids.jsx';
 import { serverNowMs } from './server_clock.jsx';
-import { _directFetch } from './api_client_requests.jsx';
+import { _directFetch, requestHeaders } from './api_client_requests.jsx';
 import { _storedQueue, _writeQueue } from './api_client_queue.jsx';
 import { _subscribeToEvents } from './api_client_events.jsx';
 import { courtNotHeldAnswer } from './write_result.jsx';
 import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut } from './request_deadline.jsx';
 import { setCourtAnswerer, keepDeclinedBoards } from './court_bridge.jsx';
+import { tournamentStorage } from './tournament_scope.jsx';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const COURT_TAB_KEY = 'bc_court_tab_v1';
 export const COURT_DEVICE_KEY = 'bc_court_device_v1';
 // The tablet id of a tab whose localStorage cannot be used: its own.
 export const COURT_DEVICE_TAB_KEY = 'bc_court_device_tab_v1';
-// The last answer per shiaijo, so a reload offline still shows it.
+// The last answer per shiaijo, so a reload offline still shows it. Kept per
+// tournament (bc-dclk FR15): another tournament's shiaijo A is another
+// shiaijo. The tab and tablet ids name no tournament and stay shared.
 export const COURT_ANSWER_PREFIX = 'bc_court_control_answer_v1:';
+const _answers = tournamentStorage(() => sessionStorage);
 const TAB_CHANNEL = 'bc_court_tab_v1';
 // How long the first claim waits for an older copy of this tab to say the
 // tab id is its own (a duplicated tab).
@@ -245,7 +249,7 @@ function _mounted(court) {
 
 function _cachedAnswer(court) {
     try {
-        const raw = sessionStorage.getItem(COURT_ANSWER_PREFIX + court);
+        const raw = _answers.getItem(COURT_ANSWER_PREFIX + court);
         const a = raw ? JSON.parse(raw) : null;
         return a && typeof a === 'object' && a.court === court ? a : null;
     } catch (_e) {
@@ -281,8 +285,8 @@ function _noteAnswer(court, seq, answer, fromTake = false) {
     if (fromTake || (answer && answer.youHold === true)) r.pendingTake = null;
     r.answer = answer;
     try {
-        if (answer) sessionStorage.setItem(COURT_ANSWER_PREFIX + court, JSON.stringify(answer));
-        else sessionStorage.removeItem(COURT_ANSWER_PREFIX + court);
+        if (answer) _answers.setItem(COURT_ANSWER_PREFIX + court, JSON.stringify(answer));
+        else _answers.removeItem(COURT_ANSWER_PREFIX + court);
     } catch (_e) { /* the answer stays in memory */ }
     _notify(court);
 }
@@ -295,7 +299,7 @@ function _noteNotListed(court, seq) {
     r.refusedStatus = 0;
     r.notListed = true;
     r.answer = null;
-    try { sessionStorage.removeItem(COURT_ANSWER_PREFIX + court); } catch (_e) { /* nothing kept */ }
+    try { _answers.removeItem(COURT_ANSWER_PREFIX + court); } catch (_e) { /* nothing kept */ }
     _notify(court);
 }
 
@@ -335,7 +339,7 @@ function _url(court) {
 function _headers(court) {
     const r = _courts.get(court);
     const password = (r && r.getPassword && r.getPassword()) || '';
-    return { 'Content-Type': 'application/json', 'X-Tournament-Password': password };
+    return requestHeaders({ password, always: true, json: true });
 }
 
 function _withDeadline(fn, ms = CLAIM_DEADLINE_MS) {
@@ -535,7 +539,7 @@ function _release(court, { keepalive = false } = {}) {
     // This tab no longer runs it; a page that stays asks again when it mounts.
     r.pendingTake = null;
     r.answer = r.answer ? { ...r.answer, youHold: false, holderKey: '' } : null;
-    try { sessionStorage.removeItem(COURT_ANSWER_PREFIX + court); } catch (_e) { /* nothing kept */ }
+    try { _answers.removeItem(COURT_ANSWER_PREFIX + court); } catch (_e) { /* nothing kept */ }
     _notify(court);
 }
 

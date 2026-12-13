@@ -47,8 +47,9 @@ jobs:
           if-no-files-found: ignore
 
   # Release guard for the Homebrew tap (bc-slim): check that HOMEBREW_TAP_TOKEN
-  # can push and that the formula runs `make frontend/build` before GoReleaser
-  # publishes, stopping a stale release.
+  # can push to the tap and that its formula runs `make frontend/build`, before
+  # GoReleaser publishes. Only the newest stable release moves the tap
+  # (packaging/homebrew/newest-stable.sh), so no other tag is checked.
   homebrew-formula-guard:
     name: Check the Homebrew formula
     runs-on: ubuntu-latest
@@ -57,18 +58,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
       - name: Check tap token and formula
         env:
           TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          case "$TAG" in
-            *-*)
-              echo "Prerelease tag ${TAG}; skipping the Homebrew formula check."
-              exit 0
-              ;;
-          esac
+          newest="$(packaging/homebrew/newest-stable.sh "$TAG")"
+          if [ "$newest" != yes ]; then
+            echo "${TAG} is not the newest stable release; skipping the Homebrew checks."
+            exit 0
+          fi
           if [ -z "${TAP_TOKEN}" ]; then
             echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a secret of the release environment, or bump Formula/bracket-creator.rb manually (url + sha256)."
             exit 1
@@ -89,6 +91,8 @@ jobs:
   goreleaser:
     needs: [boot-every-surface, homebrew-formula-guard]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -124,8 +128,9 @@ jobs:
       - name: Download amd64 packages from the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
         run: |
-          gh release download "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" --dir dist \
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir dist \
             --pattern '*amd64*.deb' --pattern '*x86_64*.rpm' --pattern '*x86_64*.apk'
       - name: Install each package and run the binary
         run: |
@@ -148,14 +153,25 @@ jobs:
           # front end, or no Preact (web-mobile/vendor's gitignored files were
           # never fetched), still runs `version` fine but serves a blank UI,
           # which this catches.
+          # Every package must also install the application menu entry and the
+          # icon it names; the debian check validates the installed entry too,
+          # so what users get is what validate.yaml checked. Recommended
+          # packages (zenity, xdg-utils: a desktop's, not a container's) are
+          # left out so the check stays quick.
+          menu=/usr/share/applications/bracket-creator.desktop
+          icon=/usr/share/icons/hicolor/256x256/apps/bracket-creator.png
           docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" debian:stable-slim bash -c "
             set -e
             rm -f /etc/dpkg/dpkg.cfg.d/docker
             apt-get update -qq >/dev/null
-            apt-get install -qqy /dist/$DEB curl >/dev/null
+            apt-get install -qqy --no-install-recommends /dist/$DEB curl desktop-file-utils >/dev/null
             bracket-creator version
             test -f /usr/share/bash-completion/completions/bracket-creator
             test -f /usr/share/man/man1/bracket-creator.1.gz
+            test -s $menu
+            test -s $icon
+            desktop-file-validate $menu
+            grep -qx 'Exec=bracket-creator' $menu
             export TOURNAMENT_DATA_DIR=\$(mktemp -d)
             bracket-creator mobile-app --port 18080 &
             pid=\$!
@@ -173,16 +189,39 @@ jobs:
             kill \$pid 2>/dev/null || true
           "
           docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" fedora:latest bash -c \
-            "dnf install -qy /dist/$RPM >/dev/null && bracket-creator version"
+            "dnf install -qy --setopt=install_weak_deps=False /dist/$RPM >/dev/null && bracket-creator version && test -s $menu && test -s $icon"
           docker run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" alpine:latest sh -c \
-            "apk add --allow-untrusted -q /dist/$APK && bracket-creator version"
+            "apk add --allow-untrusted -q /dist/$APK && bracket-creator version && test -s $menu && test -s $icon"
+
+  # The packages goreleaser does not make: the Windows installer, wrapping the
+  # program in the zip goreleaser just published, and the macOS app's DMG.
+  # Each is checked on its own system, then both are uploaded to this release
+  # with packages-checksums.txt beside goreleaser's checksums.txt, and the
+  # Homebrew cask is pointed at the DMG (HOMEBREW_TAP_TOKEN, as the formula
+  # bump below). A separate workflow so pull requests that touch the
+  # packaging run the same jobs as a dry run. It needs contents: write for the
+  # upload; a called workflow can have no more than its caller grants.
+  packages:
+    name: Release packages
+    needs: goreleaser
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release-packages.yaml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
   homebrew:
     name: Bump Homebrew formula
     runs-on: ubuntu-latest
     environment: release
     needs: goreleaser
+    permissions:
+      contents: read
     steps:
+      - name: Checkout
+        uses: actions/checkout@v7
       # The tap formula (gitrgoliveira/homebrew-tap) builds from source, so this
       # job only repoints its `url` + top-level `sha256` at the new tag.
       # GoReleaser's `brews` section is NOT used on purpose: it would replace
@@ -201,36 +240,26 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          case "$TAG" in
-            *-*)
-              echo "Prerelease tag ${TAG}; skipping Homebrew bump."
-              exit 0
-              ;;
-          esac
+          newest="$(packaging/homebrew/newest-stable.sh "$TAG")"
+          if [ "$newest" != yes ]; then
+            echo "${TAG} is not the newest stable release; skipping the Homebrew formula."
+            exit 0
+          fi
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz" -o src.tar.gz
           SHA="$(sha256sum src.tar.gz | cut -d' ' -f1)"
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
-          cd tap
           FORMULA=Formula/bracket-creator.rb
           # Anchor both edits to their exact lines and verify each landed
           # before pushing, so a formula-format drift aborts the job instead
           # of shipping a half-edited formula.
-          sed -i -E "s|^(  url \".*/archive/refs/tags/)v[^\"]*(\.tar\.gz\")$|\1${TAG}\2|" "$FORMULA"
-          if ! grep -Fq "/archive/refs/tags/${TAG}.tar.gz\"" "$FORMULA"; then
+          sed -i -E "s|^(  url \".*/archive/refs/tags/)v[^\"]*(\.tar\.gz\")$|\1${TAG}\2|" "tap/$FORMULA"
+          if ! grep -Fq "/archive/refs/tags/${TAG}.tar.gz\"" "tap/$FORMULA"; then
             echo "::error::Formula url line did not match the expected format; aborting before touching sha256. Bump ${FORMULA} manually."
             exit 1
           fi
-          sed -i -E "0,/^  sha256 \"[0-9a-f]{64}\"/s//  sha256 \"${SHA}\"/" "$FORMULA"
-          if ! grep -Fq "sha256 \"${SHA}\"" "$FORMULA"; then
+          sed -i -E "0,/^  sha256 \"[0-9a-f]{64}\"/s//  sha256 \"${SHA}\"/" "tap/$FORMULA"
+          if ! grep -Fq "sha256 \"${SHA}\"" "tap/$FORMULA"; then
             echo "::error::Formula sha256 line did not match the expected format; aborting. Bump ${FORMULA} manually."
             exit 1
           fi
-          if git diff --quiet; then
-            echo "Formula already at ${TAG}; nothing to do."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$FORMULA"
-          git commit -m "Bump bracket-creator to ${TAG}"
-          git push origin HEAD:main
+          packaging/homebrew/push-tap.sh tap "$FORMULA" "Bump bracket-creator to ${TAG}"

@@ -1,6 +1,8 @@
 # Install
 
-bracket-creator runs in Docker on every platform. You can also install it with Homebrew, Linux packages (`.deb`, `.rpm`, `.apk`), a pre-compiled binary, Go, or a source build.
+bracket-creator installs with the Windows installer, Homebrew on macOS or the Linux packages (`.deb`, `.rpm`, `.apk`). Docker suits a server with no folder page, and a pre-compiled binary, Go and a source build are the other routes. [Download](download.md) walks through the recommended one for each computer, including the questions Windows and macOS ask the first time.
+
+Every route installs the same single program. Opened with no command (a double-click, the Start menu, the Mac app, the Linux application menu), it shows the folder page in the browser; refer to [launch](../commands/launch.md). Typed with a command, such as `bracket-creator mobile-app`, it runs that command.
 
 The following sections describe each method, with [Upgrading](#upgrading) notes at the end.
 
@@ -55,6 +57,17 @@ If you prefer to build the image yourself:
     make docker/run
     ```
 
+## Windows installer
+
+Each release attaches `bracket-creator_windows_x86_64_setup.exe` to the [release page](https://github.com/gitrgoliveira/bracket-creator/releases). It installs for everyone on the computer, in `C:\Program Files\Bracket Creator`, after one administrator approval. It adds:
+
+* a **Bracket Creator** entry in the Start menu, with the logo;
+* a Windows Firewall rule that lets the courts, screens and phones connect, on private and public networks. Installing again leaves one rule, and uninstalling removes it.
+
+The installer does not add the program to the command path. To type a command, give the full path, for example `& "C:\Program Files\Bracket Creator\bracket-creator.exe" --help` in PowerShell.
+
+The installer and the uninstaller never touch a tournament folder or the list of recent tournaments. While Bracket Creator is running, they ask you to quit it from its icon and try again. The installer is for x64 Windows; it also runs on Windows on Arm, where the arm64 [pre-compiled binary](#pre-compiled-binaries) is the native alternative.
+
 ## Homebrew
 
 ```bash
@@ -63,9 +76,13 @@ brew trust gitrgoliveira/tap
 brew install bracket-creator
 ```
 
-`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`. The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
+`brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Update later with `brew upgrade bracket-creator`.
 
-The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app).
+On macOS, `brew install --cask bracket-creator` installs **Bracket Creator.app** instead, one app for Apple chips and Intel, with an icon in the menu bar and none in the Dock. It needs macOS 13 (Ventura) or later, and it opens with no warning. Before `brew upgrade --cask bracket-creator`, quit it from its menu-bar icon. If macOS asks again after an upgrade for access to the Documents folder or for incoming connections, allow it again. Homebrew is the only way the Mac app is offered; [Download](download.md#why-only-homebrew) explains why.
+
+The formula (in the [gitrgoliveira/homebrew-tap](https://github.com/gitrgoliveira/homebrew-tap) repository) builds from source. Building it needs a C toolchain (the Xcode Command Line Tools on macOS or `build-essential` on Linux) and network access for Go module downloads.
+
+The single binary bundles every subcommand, including `bracket-creator serve` (Legacy Web UI) and `bracket-creator mobile-app` (tournament app). Typed with no command, `bracket-creator` opens the folder page in the browser. On macOS, the formula's build has no menu-bar icon, so stop it with Ctrl+C in its terminal, or with **Stop Bracket Creator** at the bottom of the folder page, in a browser on this Mac. On Linux the icon shows when the desktop has a tray, and its **Quit Bracket Creator** stops the app.
 
 ## Linux packages (deb, rpm, apk)
 
@@ -91,13 +108,13 @@ Each release attaches `.deb`, `.rpm`, and `.apk` packages for amd64/x86_64 and a
 
     The package is not signed with an Alpine key, so it needs `--allow-untrusted`.
 
-The packages install the binary to `/usr/bin`, plus the man page and bash/zsh/fish shell completions.
+The packages install the binary to `/usr/bin`, plus the man page and bash/zsh/fish shell completions. They also add **Bracket Creator** to the desktop's application menu, with the logo, which opens the folder page with no terminal. The Debian and Fedora packages recommend `zenity`, which the folder page's **Browse** button uses to show the folder window.
 
 There is no hosted `apt`/`dnf`/`apk` repository, so these installs do not receive automatic upgrades; refer to [Upgrading](#upgrading).
 
 ## Pre-compiled binaries
 
-Download the pre-compiled binaries from the [release page](https://github.com/gitrgoliveira/bracket-creator/releases) and extract them to your desired location.
+Download the pre-compiled binaries for Linux and Windows from the [release page](https://github.com/gitrgoliveira/bracket-creator/releases) and extract them to your desired location.
 
 ```bash
 OS=linux
@@ -143,10 +160,15 @@ The binary is at `./bin/bracket-creator`.
 
 Take a backup of the whole tournament before you upgrade (refer to [Backup and restore](../organisers/backup-and-restore.md)). Version 2.3.0 and earlier have no backups: stop the server and copy the whole data folder instead. Then:
 
+* **Windows installer**: quit Bracket Creator from its icon, then run the new release's installer. It replaces the program and keeps every tournament folder and the list of recent tournaments.
 * **Docker**: `docker pull ghcr.io/gitrgoliveira/bracket-creator-mobile:latest` to fetch the newer image, then stop the running container and start it again with the same `docker run` command.
-* **Homebrew**: `brew upgrade bracket-creator`.
+* **Homebrew**: `brew upgrade bracket-creator`. For the cask, quit Bracket Creator from its menu-bar icon, then run `brew upgrade --cask bracket-creator`.
 * **Linux packages**: there is no hosted package repository, so upgrades are not automatic. Download the new release's package and install it the same way.
 * **Pre-compiled binaries**: download and extract the new release's archive over the old binary.
 * **Go / source builds**: re-run `go install github.com/gitrgoliveira/bracket-creator@latest`, or `git pull` and `make go/build`.
 
-After upgrading, reload every open app tab and device. A page left open on the previous version cannot save check-ins, court calls, tournament settings or fighting-spirit awards. To go back to an earlier version, restore the backup you took before upgrading. An earlier version cannot read the check-in marks recorded since. Those competitors show as not checked in and lose their registration source. The mark can show as their dan grade, and the next save keeps that. Restoring discards everything recorded since the upgrade. Versions 2.3.0 and earlier cannot restore a backup. To go back to one of them, stop the server and put the data folder copy in place of the data folder instead.
+After upgrading, reload every open app tab and device. A page left open on the previous version cannot save check-ins, court calls, tournament settings or fighting-spirit awards.
+
+A `tournament.md` with no `id` key gets one when its folder is opened, with nothing else changed. Results a device saved while offline, before it knew the tournament's id, belong to no known tournament. The device lists them among its results not sent yet, marked "Saved before the update", with a button to send them to the tournament that is open and one to discard them. [Open another tournament](../commands/launch.md#the-folder-page) explains how a device otherwise holds its results for their own tournament.
+
+To go back to an earlier version, restore the backup you took before upgrading. An earlier version cannot read the check-in marks recorded since. Those competitors show as not checked in and lose their registration source. The mark can show as their dan grade, and the next save keeps that. Restoring discards everything recorded since the upgrade. Versions 2.3.0 and earlier cannot restore a backup. To go back to one of them, stop the server and put the data folder copy in place of the data folder instead.

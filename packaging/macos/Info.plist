@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The macOS app's Info.plist. packaging/macos/build-dmg.sh copies it into
+  Bracket Creator.app/Contents/ and writes the two version keys from the
+  version the binary was stamped with; the 0.0.0 below is only a placeholder.
+  LSMinimumSystemVersion is also the deployment target the script compiles
+  the cgo part for (Go 1.27 itself needs macOS 13), so change it here only.
+-->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Bracket Creator</string>
+	<key>CFBundleName</key>
+	<string>Bracket Creator</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.gitrgoliveira.bracket-creator</string>
+	<key>CFBundleExecutable</key>
+	<string>bracket-creator</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.0.0</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.sports</string>
+	<!-- A menu-bar app: no Dock icon, no Terminal window, no menu of its own. -->
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<!-- Shown in the question macOS asks before the app reads one of these folders. -->
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Bracket Creator keeps your tournament folders in Documents.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Bracket Creator opens a tournament folder you keep on the Desktop.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Bracket Creator opens a tournament folder you keep in Downloads.</string>
+</dict>
+</plist>

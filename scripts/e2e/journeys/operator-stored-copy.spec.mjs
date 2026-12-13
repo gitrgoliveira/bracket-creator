@@ -2,7 +2,7 @@
 //
 // The operator's tablet stores the whole tournament it read in its IndexedDB
 // (web-mobile/js/operator_snapshot.jsx), with the place in the event stream
-// the copy holds: the seq of its reads and the run of the server process that
+// the copy holds: the seq of its reads and the run of the event stream that
 // issued it. A page whose reads fail opens from that copy, shown with its
 // time; when the link comes back the stream resumes from the copy's place, the
 // hub replays what happened meanwhile, and the copy is current again without
@@ -47,14 +47,17 @@ const RESUME_TIMEOUT_MS = 45_000;
 const NO_REREAD_MS = 2_500;
 
 // The stored record, as the page's own IndexedDB holds it (the store and key
-// operator_snapshot.jsx writes), reduced to what the journey reads.
+// operator_snapshot.jsx writes), reduced to what the journey reads. The key
+// ends with the open tournament's id (tournament_scope.jsx), and a page shows
+// one tournament, so its key is the one that begins with "operator:".
 const storedRecord = (page) => page.evaluate(() => new Promise((resolve, reject) => {
   const req = indexedDB.open('bracket-creator', 1);
   req.onupgradeneeded = () => req.result.createObjectStore('operator-snapshot');
   req.onerror = () => reject(req.error);
   req.onsuccess = () => {
     const db = req.result;
-    const get = db.transaction('operator-snapshot', 'readonly').objectStore('operator-snapshot').get('operator');
+    const get = db.transaction('operator-snapshot', 'readonly').objectStore('operator-snapshot')
+      .get(IDBKeyRange.bound('operator:', 'operator:\uffff'));
     get.onerror = () => { db.close(); reject(get.error); };
     get.onsuccess = () => {
       const r = get.result;

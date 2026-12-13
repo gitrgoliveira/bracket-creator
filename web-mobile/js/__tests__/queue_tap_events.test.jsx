@@ -4,6 +4,17 @@
 // each event settles on its own outcome.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 let mod;
 let API;
 let _lsStore;
@@ -42,7 +53,7 @@ afterEach(() => {
 async function flushMicrotasks() { for (let i = 0; i < 30; i++) await Promise.resolve(); }
 async function tick(ms = 0) { await vi.advanceTimersByTimeAsync(ms); await flushMicrotasks(); }
 const isClock = (url) => String(url).includes('/api/time');
-const stored = () => JSON.parse(_lsStore.bc_write_queue_v2 || '[]');
+const stored = () => JSON.parse(_lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] || '[]');
 const tap = (letter = 'M', side = 'a') => ({ kind: 'ippon.add', pos: 0, side, letter });
 
 // A fake score-events door: answers each event with `outcome(ev)` (applied by
@@ -131,7 +142,7 @@ describe('batching', () => {
             url: '/api/competitions/c1/matches/m1/score-events', enqueuedAt: Date.now() - 1000,
             payload: { kind: 'ippon.add', pos: 0, side: 'a', letter: 'M', id: `oldsess.${seq}`, session: 'oldsess', seq, stamp: Date.now() - 1000 + seq },
         }]);
-        _lsStore.bc_write_queue_v2 = JSON.stringify(old);
+        _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify(old);
         const batches = eventServer();
         await load();
         API.recordTap('c1', 'm1', tap(), 'pw', { id: 'm1' });
@@ -274,7 +285,7 @@ describe('pending taps', () => {
             payload: { kind: 'ippon.add', pos: 0, side: 'b', letter: 'D', id: 'other.1', session: 'other', seq: 1, stamp: Date.now() },
         }];
         window.dispatchEvent(new StorageEvent('storage', {
-            key: 'bc_write_queue_v2', oldValue: null, newValue: JSON.stringify([entry]),
+            key: `bc_write_queue_v2:${TOURNAMENT_ID}`, oldValue: null, newValue: JSON.stringify([entry]),
         }));
         // A tab takes up another tab's entry, then waits for that tab's lease to show
         // (ADOPTED_FLUSH_DELAY_MS, api_client_flush.jsx) before it sends.

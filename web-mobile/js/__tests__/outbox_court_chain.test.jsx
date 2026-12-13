@@ -7,6 +7,17 @@
 // (R13), and after a time-out it carries one match.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+// bc-dclk FR15: the outbox and every per-device record are kept per
+// tournament, and the page learns which one is open before they load
+// (app.jsx, from auth-config). Every fresh copy of tournament_scope.jsx
+// knows this test tournament at once.
+const TOURNAMENT_ID = '7e570000-0000-4000-8000-000000000001';
+vi.mock('../tournament_scope.jsx', async (importOriginal) => {
+    const scope = await importOriginal();
+    scope.learnTournamentId('7e570000-0000-4000-8000-000000000001');
+    return scope;
+});
+
 vi.mock('../api_client_events.jsx', async (orig) => ({ ...(await orig()), _subscribeToEvents: () => () => {} }));
 
 const HOLDS = { court: 'A', holderKey: 'aaaa', device: 'ipad', youHold: true, youWereDisplaced: false, sameDevice: true, since: 1, lastActiveAt: 2 };
@@ -282,7 +293,7 @@ describe('R2: kachinuki encounters stay out', () => {
         quiet(await API.recordScore('c1', 'm1', startPatch, 'pw', kachinuki('m1', 'scheduled')));
         API.recordTap('c1', 'm1', strike, 'pw', kachinuki('m1', 'running'));
         await tick(0);
-        const stored = JSON.parse(localStorage.getItem('bc_write_queue_v2'));
+        const stored = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`));
         expect(stored.map(([, d]) => d.kachinuki)).toEqual([true, true]);
         expect(JSON.stringify(stored), 'never in a payload sent to the server').not.toMatch(/"payload":\{[^}]*kachinuki/);
         // A reload: the entries come back from storage (held), the link is up.
@@ -319,7 +330,7 @@ describe('R2: a reloaded page still knows its kachinuki competitions', () => {
         // The page knows of the competition only through the entry it loaded.
         tap('m1');
         await tick(0);
-        const stored = JSON.parse(localStorage.getItem('bc_write_queue_v2'));
+        const stored = JSON.parse(localStorage.getItem(`bc_write_queue_v2:${TOURNAMENT_ID}`));
         expect(stored.map(([, d]) => d.kachinuki)).toEqual([true, true]);
     });
 });

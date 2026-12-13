@@ -45,7 +45,7 @@ func newPartialFailureFixture(t *testing.T, mode string) partialFailureFixture {
 	}
 	hub := NewHub()
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html>test</html>")}})
-	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, NewFileVerifier(store), hub, false)
+	r, _, limiter := NewRouterWithHub(store, engine.New(store), res, NewFileVerifier(store), hub, RouterOptions{})
 	t.Cleanup(limiter.Close)
 	return partialFailureFixture{publicNamesFixture: publicNamesFixture{r: r, store: store}, hub: hub, dir: dir}
 }

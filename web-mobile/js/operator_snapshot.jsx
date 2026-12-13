@@ -26,8 +26,9 @@
 //     (resume, given to api_client_events.jsx seedEventResume): the hub replays
 //     the events since (a few minutes of them: its ring holds 200), or answers
 //     resync_required, after which the page reads everything again. The run
-//     guards a restarted server: its seqs begin again, so a seq from another
-//     process is answered resync_required, never replayed.
+//     guards another hub (a restarted server's, or a folder opened again in
+//     launch mode): its seqs begin again, so a seq from another run is
+//     answered resync_required, never replayed.
 //   - Never shown as current without its time: asOf answers the time what is
 //     shown was last known current, and showsStoredCopy whether it came from
 //     the store with no stream confirming it since (P5.2 draws both).
@@ -56,6 +57,8 @@
 // Operator only: bundle_operator.jsx loads it, and it sets
 // window.operatorSnapshot, which app.jsx (in both bundles) reads, so the
 // viewer bundle carries none of it.
+
+import { scopeKey } from './tournament_scope.jsx';
 
 export const SNAPSHOT_KEY = 'operator';
 export const SNAPSHOT_VERSION = 1;
@@ -148,8 +151,11 @@ function validCopy(rec) {
 }
 
 // createOperatorSnapshot: the owner. `backend` stores the record, `now` is the
-// clock (ms).
-export function createOperatorSnapshot({ backend = memoryBackend(), now = () => Date.now() } = {}) {
+// clock (ms), and `key` names the record: a string, or a function answering
+// it now, or null while there is none to read or write (the page's own copy
+// is the open tournament's, keyed by its id: bc-dclk FR15).
+export function createOperatorSnapshot({ backend = memoryBackend(), now = () => Date.now(), key = SNAPSHOT_KEY } = {}) {
+    const keyNow = () => (typeof key === 'function' ? key() : key);
     let copy = null;          // the record as held (validCopy shape), or null
     let fromStore = false;    // the copy is the stored one: no list read has replaced it yet
     let loading = null;       // load()'s one promise
@@ -175,7 +181,9 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         if (writing) { rewrite = true; return writing; }
         const write = () => {
             rewrite = false;
-            const p = copy ? backend.put(SNAPSHOT_KEY, copy) : backend.del(SNAPSHOT_KEY);
+            const k = keyNow();
+            if (!k) return Promise.resolve();
+            const p = copy ? backend.put(k, copy) : backend.del(k);
             return Promise.resolve(p).catch((err) => console.error('Could not store the tournament on this tablet:', err));
         };
         writing = write().then(function again() {
@@ -221,10 +229,14 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
         // load: the stored record, read once per page load (later calls answer
         // the same promise). Answers the record, or null when none can be shown.
         load() {
+            // No record to read yet (the tournament is not known): a later
+            // call reads it.
+            const k = keyNow();
+            if (!loading && !k) return Promise.resolve(copy);
             if (!loading) {
                 const readAt = epoch;
                 loading = Promise.resolve()
-                    .then(() => backend.get(SNAPSHOT_KEY))
+                    .then(() => backend.get(k))
                     .then((rec) => {
                         // A copy already written by this page is newer, and a
                         // sign-out since the read began means the record read
@@ -508,5 +520,7 @@ export function createOperatorSnapshot({ backend = memoryBackend(), now = () => 
 // The page's one owner, on the tablet's IndexedDB. app.jsx is in both bundles
 // and reads it through window, so a public page, which does not load this
 // module, holds none.
-export const operatorSnapshot = createOperatorSnapshot({ backend: defaultBackend() });
+// The page's copy is the open tournament's (bc-dclk FR15): keyed by its id,
+// and none read or written before the page knows it.
+export const operatorSnapshot = createOperatorSnapshot({ backend: defaultBackend(), key: () => scopeKey(SNAPSHOT_KEY) });
 if (typeof window !== 'undefined') window.operatorSnapshot = operatorSnapshot;

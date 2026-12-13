@@ -1475,6 +1475,8 @@
       
         
       
+        
+      
     
     
     
@@ -1516,6 +1518,33 @@
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
               
                 
                   
@@ -2277,6 +2306,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-serverlock-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The .server.lock file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-qr-addressjson-and-address-checkjson-files" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2596,6 +2636,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#the-serverlock-file" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The .server.lock file
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#the-qr-addressjson-and-address-checkjson-files" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2742,6 +2793,7 @@ different competitions cannot both claim the same court.</p>
     direction TB
 
     class Tournament {
+        +string ID
         +string Name
         +string Date
         +string Venue
@@ -2898,8 +2950,28 @@ competition. A class drawn with no fields is shown in full in an earlier diagram
     TeamLineup "1" ..&gt; "0..*" TeamMember : positions reference</code></pre>
 <p>The competition class lists the settings that shape the model, not every field it holds. Scheduling, display and format-specific settings are left out because nothing else on this
 page depends on them.</p>
-<p>Three fields in these diagrams need a word:</p>
+<p>Four fields in these diagrams need a word:</p>
 <ul>
+<li><code>Tournament.ID</code> names the tournament for as long as it exists: a lowercase UUID v4, the
+  <code>id</code> key in <code>tournament.md</code>. The server makes it when the tournament is created, and
+  nothing changes it afterwards: saving the settings, creating the tournament again over the
+  stored one (which keeps its competitions) and resetting the password all keep it. A
+  whole-tournament backup carries it and its restore takes it, so a copied or restored folder
+  is the same tournament. That also holds for a folder copied to start a new event: it keeps
+  the id, so the other-tournament check below cannot tell the two events apart, and a new event
+  starts from a new, empty folder. A device ties each change it saves offline to this id and
+  sends it as <code>X-Tournament-Id</code>. A request naming another tournament is refused with
+  <code>other_tournament</code>, so a change saved for one tournament is never recorded in another that
+  holds a competition of the same name. A <code>tournament.md</code> with no <code>id</code> key is given one when
+  a server opens its folder (the CLI <code>backup</code> and <code>restore</code> too), and a restore of a backup with no
+  id gives the restored tournament one. That id is made from the tournament's settings,
+  leaving out the password, so copies of one tournament get the same id while their settings
+  match: a folder copied while it had no id, the folder and its backup, one backup restored
+  twice. A settings change after the backup was taken gives a restore of that backup
+  another id, and devices then see it as another tournament. Two such
+  tournaments with exactly the same settings get the same id. A <code>tournament.md</code> whose front
+  matter cannot be read is left as it is, with no id: a settings save rewrites it, and the
+  next start gives it its id.</li>
 <li><code>Tournament.Password</code> is the admin password. In file mode it is stored in <code>tournament.md</code>
   in plain text. Every backup archive leaves it out: a tournament snapshot clears the field
   and drops the <code>password</code> key before the file goes into the archive.</li>
@@ -3434,8 +3506,9 @@ in: the write ahead log, the backup archives and the restore staging area.</p>
         backups_dir["backups/&lt;br/&gt;zip archives: scheduled&lt;br/&gt;backups, safety copies"]
         restore_dir[".restore/&lt;br/&gt;#lt;token#gt;/journal.json&lt;br/&gt;#lt;token#gt;/new/ staged&lt;br/&gt;#lt;token#gt;/old/ moved out&lt;br/&gt;prefixes-pending.json&lt;br/&gt;requeue-pending.json"]
         court_control["court-control.json&lt;br/&gt;which tablet runs&lt;br/&gt;each shiai-jo"]
+        server_lock[".server.lock&lt;br/&gt;held by the server&lt;br/&gt;that has the folder open"]
         address_check["address-check.json&lt;br/&gt;this computer's phone&lt;br/&gt;test and confirmation"]
-        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control ~~~ address_check
+        wal ~~~ backups_dir ~~~ restore_dir ~~~ court_control ~~~ address_check ~~~ server_lock
     end
 
     root --&gt; top
@@ -3503,7 +3576,7 @@ by their team member ids.</p>
 </tr>
 </tbody>
 </table>
-<p>In <code>tournament.md</code>, YAML front matter stores the tournament settings, among them <code>name</code>, <code>date</code>, <code>venue</code>, <code>courts</code>, <code>mode</code>, <code>default_public_names</code>, <code>duration_days</code>, <code>pauses</code>, <code>clock_to_elapsed_multiplier</code>, <code>slowest_court_buffer_pct</code>, <code>sponsors</code>, and <code>theme</code>. A file that still carries <code>lunch_block</code>, <code>opening_block</code> or <code>closing_block</code> is converted to <code>pauses</code> at startup. The optional <code>theme</code> block holds the accent colours, the window title, <code>logo_path</code>, and <code>logo_on_lobby</code> (a bool; absent reads false). When <code>logo_on_lobby</code> is true and a logo is uploaded in <code>branding/</code>, the lobby display shows the logo. The <code>default_public_names</code> field is the tournament-wide choice of what the public pages show for a competitor, taking the same values as a competition's <code>public_names</code> (below). New competitions start with it. Saving it in the settings sets every competition except a Swiss one, after the organiser confirms the list of competitions it will change. Each competition can still be changed on its own afterwards. An absent key means names are shown, and the field is part of <code>tournamentVersion</code>.</p>
+<p>In <code>tournament.md</code>, YAML front matter stores the tournament settings, among them <code>id</code> (the tournament's id, see section 2; not part of <code>tournamentVersion</code>), <code>name</code>, <code>date</code>, <code>venue</code>, <code>courts</code>, <code>mode</code>, <code>default_public_names</code>, <code>duration_days</code>, <code>pauses</code>, <code>clock_to_elapsed_multiplier</code>, <code>slowest_court_buffer_pct</code>, <code>sponsors</code>, and <code>theme</code>. A file that still carries <code>lunch_block</code>, <code>opening_block</code> or <code>closing_block</code> is converted to <code>pauses</code> at startup. The optional <code>theme</code> block holds the accent colours, the window title, <code>logo_path</code>, and <code>logo_on_lobby</code> (a bool; absent reads false). When <code>logo_on_lobby</code> is true and a logo is uploaded in <code>branding/</code>, the lobby display shows the logo. The <code>default_public_names</code> field is the tournament-wide choice of what the public pages show for a competitor, taking the same values as a competition's <code>public_names</code> (below). New competitions start with it. Saving it in the settings sets every competition except a Swiss one, after the organiser confirms the list of competitions it will change. Each competition can still be changed on its own afterwards. An absent key means names are shown, and the field is part of <code>tournamentVersion</code>.</p>
 <p>The optional <code>posters</code> block holds what the organiser chose on the Posters page for the printed QR-code posters. <code>viewer</code> is the viewer home poster, and <code>courts</code> maps a court label (<code>A</code>, <code>B</code>, and so on) to that court's poster. Each entry holds five keys:</p>
 <ul>
 <li><code>heading</code>, at most 80 characters after trimming. Empty prints the default heading, "Follow the tournament live" or "Follow this court live".</li>
@@ -3642,6 +3715,8 @@ a file without the dojo or the id column is completed from the roster on first l
 <li>Take control takes it at once, as from a running holder.</li>
 </ul>
 <p>When the grace ends with no claim from that tablet, the shiai-jo is announced free. Replacing the whole tournament ends every grace at once. The grace is not in the file, so a server restart during one ends it: the shiai-jo is free after the restart, and the first court console to claim it takes it. The file is not part of any backup archive, so a restore never brings an old holder back. Every whole-tournament replacement clears it, because shiai-jo letters repeat from one tournament to the next: a full restore, live or from the command line, and the creation of a first tournament. An import only adds competitions and leaves the file as it is.</p>
+<h3 id="the-serverlock-file">The .server.lock file</h3>
+<p><code>.server.lock</code> sits at the root of the data folder. A server that has the folder open holds a lock on it for as long as the folder stays open, whether it was started by opening the app or by the <code>mobile-app</code> command. A second server on the same folder, in the same program or another one on this computer, stops with "This folder is already open in another Bracket Creator on this computer" instead of writing beside the first. The file is empty and records nothing: the lock is held by the operating system (a <code>flock</code> on Linux and macOS, a file opened with no sharing on Windows, where the file is hidden). The system lets it go when the program ends, so a crash leaves no stale lock behind. The file itself stays in the folder, unlocked, and the next server takes it. The <code>mobile-app backup</code> and <code>mobile-app restore</code> commands run with the server stopped, and they take the lock for as long as they run, so one pointed at a folder a server has open stops with the same sentence. The file is not part of any backup archive, and a restore never brings one in.</p>
 <h3 id="the-qr-addressjson-and-address-checkjson-files">The qr-address.json and address-check.json files</h3>
 <p>Two small JSON files at the root of the data folder keep track of the QR codes on printouts, so the organiser can be told when a printed code points at an address the tournament no longer has. One travels with the tournament and the other belongs to the computer.</p>
 <p><code>qr-address.json</code> holds the print records: one entry for each printout that carries QR codes. It is a tournament record, and every whole-tournament backup carries it. The file holds one list, <code>records</code>, and each record carries:</p>
@@ -3668,7 +3743,7 @@ a file without the dojo or the id column is completed from the roster on first l
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>                                     lineups.yaml, team-members.yaml, overrides.json,
 <a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
 </code></pre></div>
-<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code>, <code>address-check.json</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
+<p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code>, <code>address-check.json</code>, <code>.server.lock</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
 <p>The <code>manifest.json</code> file contains:</p>
 <ul>
 <li><code>format</code>: integer format version (currently <code>1</code>).</li>

@@ -1473,6 +1473,8 @@
       
         
       
+        
+      
     
     
     
@@ -1514,6 +1516,33 @@
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
               
                 
                   
@@ -2633,14 +2662,17 @@
     tag["Push tag v*"] --&gt; gr["GoReleaser"]
     subgraph rel["GitHub release"]
         arch["Archives&lt;br/&gt;tar.gz · zip on Windows"]
-        mac["Universal&lt;br/&gt;macOS binary"]
         pkg["Linux packages&lt;br/&gt;deb · rpm · apk"]
     end
     gr --&gt; rel
     pkg --&gt; smoke["Smoke test&lt;br/&gt;Linux packages"]
     gr --&gt; brew["Bump Homebrew&lt;br/&gt;formula"]
+    gr --&gt; inst["Release packages&lt;br/&gt;Windows installer&lt;br/&gt;macOS disk image"]
+    inst --&gt; rel
+    inst --&gt; cask["Bump Homebrew&lt;br/&gt;cask"]
     brew --&gt; tap["gitrgoliveira/&lt;br/&gt;homebrew-tap"]
-    arch ~~~ mac ~~~ pkg</code></pre>
+    cask --&gt; tap
+    arch ~~~ pkg</code></pre>
 <p>CI publishes <strong>three images</strong> to GHCR, each built for amd64 and arm64:</p>
 <table>
 <thead>
@@ -2680,15 +2712,22 @@
   release in that line (a prerelease moves none of them).</li>
 <li><strong>Releases.</strong> The same tag runs GoReleaser, which builds the front end with
   <code>make frontend/build</code>, the same target a local build uses, and adds shell completions and
-  man pages. It publishes archives for
-  Linux, macOS, and Windows (zip on Windows), one universal macOS binary in place of the two
-  per-architecture ones, and deb, rpm, and apk packages.</li>
-<li>Two jobs follow the release:<ul>
+  man pages. It publishes archives for Linux and Windows (zip on Windows) and deb, rpm, and apk
+  packages. macOS has no archive: its release is the app's disk image, built on a Mac, which
+  Homebrew's cask downloads and installs. The cask is the only Mac install route the user guide
+  offers, because the app is not notarised.</li>
+<li>Three jobs follow the release:<ul>
 <li><strong>Smoke test Linux packages</strong> installs the amd64 deb, rpm, and apk and runs the binary.</li>
+<li><strong>Release packages</strong> builds the Windows installer and the macOS disk image, uploads both,
+  and then points the Homebrew cask in the <code>gitrgoliveira/homebrew-tap</code> repository at the
+  new disk image.</li>
 <li><strong>Bump Homebrew formula</strong> points the formula in the <code>gitrgoliveira/homebrew-tap</code>
   repository at the new tag's source archive (the formula builds from source).</li>
 </ul>
 </li>
+<li><strong>Homebrew follows the newest stable release only.</strong> A prerelease, or a patch to an older line,
+  changes neither the formula nor the cask. Homebrew installs whatever version the tap names, so
+  an older one would replace a newer app.</li>
 </ul>
 <h2 id="2-runtime-composition-container-proxy-disk">2. Runtime composition (container + proxy + disk)</h2>
 <pre class="mermaid"><code>flowchart TB
@@ -2764,7 +2803,8 @@
 </table>
 <ul>
 <li><strong>Getting the binary.</strong> There are four ways to get it:<ul>
-<li>install it from the Homebrew tap (<code>gitrgoliveira/tap</code>, built from source);</li>
+<li>install it from the Homebrew tap (<code>gitrgoliveira/tap</code>): the formula builds from source, and
+  the cask installs the macOS app;</li>
 <li>install it from the deb, rpm, or apk package;</li>
 <li>install it from a release archive;</li>
 <li>build it with <code>make go/build</code>.</li>

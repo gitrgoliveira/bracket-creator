@@ -2155,6 +2155,8 @@
       
         
       
+        
+      
     
     
     
@@ -2196,6 +2198,33 @@
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../commands/launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
               
                 
                   
@@ -4087,7 +4116,7 @@ Switching back to the original format keeps them.</p>
 <p>PDF exports (registration sheets, name sheets, competitor tags, pool and match sheets, and bracket trees) are available to admins only. To see what each one looks like before you print, open the <a href="../sample-printouts/">sample printouts</a>. Rendering requires LibreOffice:</p>
 <ul>
 <li>Use the <code>ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf:latest</code> container image, which includes LibreOffice.</li>
-<li>Or install LibreOffice on the host and ensure <code>soffice</code> is on the system path.</li>
+<li>Or install LibreOffice on the host. On Windows and macOS the standard install is found by itself; on Linux, make sure <code>soffice</code> is on the system path.</li>
 </ul>
 <p>The lean container image omits LibreOffice and returns a clear message when a PDF is requested.</p>
 <p><strong>Export PDFs</strong> prints a competition with no draw yet the same way as the blank template. It prints empty places, sized from the larger of the expected number of participants and everyone registered. Some competitions are left out of the booklet:</p>

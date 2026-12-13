@@ -15,7 +15,7 @@
       
       
       
-        <link rel="prev" href="../../install/hosting/">
+        <link rel="prev" href="../launch/">
       
       
         <link rel="next" href="../hash-password/">
@@ -1484,6 +1484,8 @@
       
         
       
+        
+      
     
     
     
@@ -1525,6 +1527,33 @@
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
               
                 
                   
@@ -2623,6 +2652,7 @@
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>bracket-creator mobile-app backup [flags]
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>bracket-creator mobile-app restore FILE [flags]
 </code></pre></div>
+<p>Typed with no command, <code>bracket-creator</code> starts <a href="../launch/">launch mode</a> instead, with its folder page, which is what a double-click opens.</p>
 <p>Refer to the <a href="../../organisers/run-tournament/">Tournament app guide</a> for a full walkthrough of the UI, and <a href="../../organisers/backup-and-restore/">Backup and restore</a> for operational routines and recovery procedures.</p>
 <h2 id="flags">Flags</h2>
 <table>
@@ -2762,7 +2792,7 @@
 <p>The <code>mobile-app</code> command provides subcommands for offline maintenance and disaster recovery when the web server is stopped.</p>
 <div class="admonition warning">
 <p class="admonition-title">Stop the server first</p>
-<p>Always stop the running <code>mobile-app</code> server before invoking <code>backup</code> or <code>restore</code>. The command-line tool operates directly on tournament files on disk and cannot detect or coordinate with a live server process. If a competition has a pending write in the transaction log (<code>.wal/</code>) that cannot be finished, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. Restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the log named in the lines the command prints above the refusal. Set it aside by renaming it so it no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains.</p>
+<p>Always stop the running <code>mobile-app</code> server before invoking <code>backup</code> or <code>restore</code>. The command-line tool operates directly on tournament files on disk. If a server has the folder open, the command stops with "This folder is already open in another Bracket Creator on this computer" and changes nothing. If a competition has a pending write in the transaction log (<code>.wal/</code>) that cannot be finished, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. Restarting the app does not help. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the log named in the lines the command prints above the refusal. Set it aside by renaming it so it no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains.</p>
 </div>
 <h3 id="mobile-app-backup">mobile-app backup</h3>
 <p>Creates a zip archive backup of tournament data or a single competition.</p>

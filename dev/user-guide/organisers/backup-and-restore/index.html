@@ -1710,6 +1710,8 @@
       
         
       
+        
+      
     
     
     
@@ -1751,6 +1753,33 @@
 
             </label>
             <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../commands/launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
               
                 
                   
@@ -2798,7 +2827,7 @@
 <li>The app will not start.</li>
 <li>You need to restore data onto a new computer before starting the app there.</li>
 </ul>
-<p>Always stop the <code>mobile-app</code> server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk and cannot coordinate with a running server. If a competition has a change that could not be written to disk, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the change's log file by renaming it so its name no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains. The lines the command prints above the refusal name that file.</p>
+<p>Always stop the <code>mobile-app</code> server before running command-line backup or restore commands. The command-line tool reads and writes the tournament files directly on disk. If a server has the folder open, the command stops with "This folder is already open in another Bracket Creator on this computer" and changes nothing. If a competition has a change that could not be written to disk, the command refuses. Free disk space or fix the data folder's permissions, then run the command again. If that does not clear it, a folder the change names may have been removed outside the app. Restore that folder, or set aside the change's log file by renaming it so its name no longer ends in <code>.json</code>, as <a href="../../../architecture/data-model/#5-write-guarantees">Write guarantees</a> explains. The lines the command prints above the refusal name that file.</p>
 <h3 id="command-line-backup">Command-line backup</h3>
 <p>To back up an entire tournament folder:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bracket-creator<span class="w"> </span>mobile-app<span class="w"> </span>backup<span class="w"> </span>--folder<span class="w"> </span>./tournament-data<span class="w"> </span>--out<span class="w"> </span>./backup-2026.zip

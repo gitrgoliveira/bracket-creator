@@ -46,8 +46,9 @@ jobs:
           path: scripts/e2e/output/
           if-no-files-found: ignore
 
-  # Release guard for the Homebrew tap (bc-slim): check HOMEBREW_TAP_TOKEN and
-  # `make frontend/build` before GoReleaser publishes, stopping a stale release.
+  # Release guard for the Homebrew tap (bc-slim): check that HOMEBREW_TAP_TOKEN
+  # can push and that the formula runs `make frontend/build` before GoReleaser
+  # publishes, stopping a stale release.
   homebrew-formula-guard:
     name: Check the Homebrew formula
     runs-on: ubuntu-latest
@@ -71,6 +72,12 @@ jobs:
             exit 1
           fi
           git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/gitrgoliveira/homebrew-tap.git" tap
+          # The tap is public, so the clone succeeds whatever the token is. Only
+          # a push makes GitHub check it; --dry-run changes nothing.
+          if ! git -C tap push --dry-run origin HEAD:main; then
+            echo "::error::HOMEBREW_TAP_TOKEN cannot push to gitrgoliveira/homebrew-tap (see the git error above). If GitHub refused the token, create a new fine-grained PAT with contents:write on that repo, update the secret, then rerun this job."
+            exit 1
+          fi
           FORMULA=Formula/bracket-creator.rb
           if ! grep -Fq "frontend/build" "tap/${FORMULA}"; then
             echo "::error::${FORMULA} does not build the front end with 'make frontend/build' (it still compiles each .jsx file itself), so a build of ${TAG} would have no bundles and show a blank page. Change its install step to run 'make frontend/build ESBUILD=<esbuild formula binary>', then rerun this job."
@@ -180,10 +187,10 @@ jobs:
       # staging, the frontend/build target, embedded-asset test block) with a
       # generated binary formula. The resource sha256 pins further down the file
       # only change when the vendor URLs in the Makefile change; this job never
-      # touches them. The checks that HOMEBREW_TAP_TOKEN is set and that the
+      # touches them. The checks that HOMEBREW_TAP_TOKEN can push and that the
       # formula builds the front end with `make frontend/build` run in the
       # `homebrew-formula-guard` job BEFORE GoReleaser publishes, so a stale
-      # formula or a missing token stops the release before anything is
+      # formula or a bad token stops the release before anything is
       # published.
       - name: Push url/sha256 bump to gitrgoliveira/homebrew-tap
         env:

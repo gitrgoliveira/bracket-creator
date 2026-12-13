@@ -1,0 +1,3165 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://gitrgoliveira.github.io/bracket-creator/2.8/dev-guide/contributing/">
+      
+      
+      
+      
+        <link rel="prev" href="../code_of_conduct/">
+      
+      
+        <link rel="next" href="../../user-guide/commands/create-pools/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.ico">
+      <meta name="generator" content="zensical-0.1.6">
+    
+    
+      
+        <title>Contributing - bracket-creator</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../../assets/stylesheets/classic/main.616b03a6.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/classic/palette.813d4b3f.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Atkinson+Hyperlegible:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Atkinson Hyperlegible";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/extra.css">
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/pool-draw-animation.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+          <aside class="md-banner md-banner--warning">
+            <div class="md-banner__inner md-grid md-typeset">
+              
+  You are reading docs for a version other than the newest release.
+  <a href="../../.."><strong>Go to the newest release's docs.</strong></a>
+
+            </div>
+            <script>var el=document.querySelector("[data-md-component=outdated]"),base=new URL("../..",location),outdated=__md_get("__outdated",sessionStorage,base);!0===outdated&&el&&(el.hidden=!1)</script>
+          </aside>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="bracket-creator" class="md-header__button md-logo" aria-label="bracket-creator" data-md-component="logo">
+      
+  <img src="../../assets/images/logo-crest-light.png" alt="bracket-creator">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            bracket-creator
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Contributing
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9 2c-1.05 0-2.05.16-3 .46 4.06 1.27 7 5.04 7 9.54s-2.94 8.27-7 9.54c.95.3 1.95.46 3 .46a10 10 0 0 0 10-10A10 10 0 0 0 9 2"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/gitrgoliveira/bracket-creator" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gitrgoliveira/bracket-creator
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      
+  
+  
+  
+  
+    
+      
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/start-here/first-tournament/" class="md-tabs__link">
+          
+  
+  User guide
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+      
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../code_of_conduct/" class="md-tabs__link">
+          
+  
+  Developer guide
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="bracket-creator" class="md-nav__button md-logo" aria-label="bracket-creator" data-md-component="logo">
+      
+  <img src="../../assets/images/logo-crest-light.png" alt="bracket-creator">
+
+    </a>
+    bracket-creator
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gitrgoliveira/bracket-creator" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gitrgoliveira/bracket-creator
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Home
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  User guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  User guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Start here
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_1">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Start here
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/start-here/first-tournament/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Your first tournament
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/start-here/choosing-your-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Choosing your setup
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For organisers
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_2">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For organisers
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/input-format/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Input format
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/run-tournament/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Run a tournament on the day
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/sample-printouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sample printouts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/backup-and-restore/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Backup and restore
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/operating-modes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Operating modes and access control
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/formats/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tournament formats
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/hide-competitor-names/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Hide competitor names
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/posters/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  QR-code posters
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/pool-draw/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The pool draw
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/knockout-draw/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  The knockout draw
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/team-tournaments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Team tournaments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/naginata/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Naginata competitions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/engi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Engi (kata) competitions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For court operators
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For court operators
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/court-operators/scoring-a-match/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Score a match
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/court-operators/recording-decisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Record match decisions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For competitors
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For competitors
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/competitors/self-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Self-run tournaments
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  For spectators
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_5">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  For spectators
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/spectators/following/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Follow the tournament
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install and deployment
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Install and deployment
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/download/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Download
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Install
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/hosting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Command line
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Command line
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/launch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  launch
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/mobile-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  mobile-app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/hash-password/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  hash-password
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/version/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  version
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Legacy Web UI
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_2_8">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Legacy Web UI
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/organisers/web-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/serve/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  serve
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Developer guide
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="true">
+            <label class="md-nav__title" for="__nav_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Developer guide
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../code_of_conduct/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Code of conduct
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+        <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Contributing
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-your-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Set up your machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-your-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test your change
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Test your change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#test-the-bracket-generator-web-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the bracket generator web UI
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-the-mobile-tournament-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the mobile / tournament app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-the-release-on-real-systems" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the release on real systems
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Check the release on real systems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-the-machines-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the machines live
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#install-the-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install the tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#download-the-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Download the images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build-each-machine-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build each machine once
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-the-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the machines
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-the-release-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Put the release in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What to check
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos-on-the-mac-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        macOS, on the Mac itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-the-end-to-end-journeys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the end-to-end journeys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regenerate-the-documentation-screenshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Regenerate the documentation screenshots
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#write-the-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Write the documentation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-documentation-is-published" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the documentation is published
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Create a commit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submit-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Submit a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#credit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Credit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Automate with the command line
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_3">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Automate with the command line
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/create-pools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  create-pools
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/create-knockout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  create-knockout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/commands/print/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  print
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Architecture
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_3_4">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Architecture
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/software-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Software
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/data-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data model
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/network-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Network
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/infrastructure-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Infrastructure
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#set-up-your-machine" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Set up your machine
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#test-your-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test your change
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Test your change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#test-the-bracket-generator-web-ui" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the bracket generator web UI
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-the-mobile-tournament-app" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Test the mobile / tournament app
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#check-the-release-on-real-systems" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Check the release on real systems
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Check the release on real systems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#where-the-machines-live" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Where the machines live
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#install-the-tools" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Install the tools
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#download-the-images" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Download the images
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#build-each-machine-once" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Build each machine once
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-the-machines" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the machines
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#put-the-release-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Put the release in
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What to check
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#macos-on-the-mac-itself" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        macOS, on the Mac itself
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#run-the-end-to-end-journeys" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Run the end-to-end journeys
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#regenerate-the-documentation-screenshots" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Regenerate the documentation screenshots
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#write-the-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Write the documentation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-documentation-is-published" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the documentation is published
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#create-a-commit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Create a commit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#submit-a-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Submit a pull request
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#credit" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Credit
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="contributing">Contributing</h1>
+<p>By participating in this project, you agree to abide by our
+<a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/.github/CODE_OF_CONDUCT.md">code of conduct</a>.</p>
+<h2 id="set-up-your-machine">Set up your machine</h2>
+<p><code>bracket-creator</code> is written in <a href="https://golang.org/">Go</a>.</p>
+<p>Prerequisites:</p>
+<ul>
+<li><a href="https://golang.org/doc/install">Go 1.27.4+</a></li>
+</ul>
+<p>Other things you might need to run the tests:</p>
+<ul>
+<li><a href="https://www.docker.com/">Docker</a></li>
+</ul>
+<p>Clone <code>bracket-creator</code> anywhere:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git<span class="w"> </span>clone<span class="w"> </span>git@github.com:gitrgoliveira/bracket-creator.git
+</code></pre></div>
+<p><code>cd</code> into the directory and install the dependencies:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>make<span class="w"> </span>local/deps
+</code></pre></div>
+<h2 id="test-your-change">Test your change</h2>
+<p>You can create a branch for your changes and try to build from the source as you go:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>make<span class="w"> </span>go/build
+</code></pre></div>
+<p>When you are satisfied with the changes, run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>go/test
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>make<span class="w"> </span>go/test-race
+</code></pre></div>
+<p>Before you commit the changes, run:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>pre-commit
+</code></pre></div>
+<h3 id="test-the-bracket-generator-web-ui">Test the bracket generator web UI</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>run<span class="w">          </span><span class="c1"># starts on localhost:8080</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8081</span><span class="w"> </span>make<span class="w"> </span>run
+</code></pre></div>
+<p>Open the browser and walk through bracket generation manually. Type checking and unit tests do not exercise the UI rendering path.</p>
+<h3 id="test-the-mobile-tournament-app">Test the mobile / tournament app</h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>run-mobile<span class="w">                                     </span><span class="c1"># localhost:8080, data dir ./tournament-data</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">                           </span><span class="c1"># custom port</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path/to/data<span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">  </span><span class="c1"># custom data dir</span>
+</code></pre></div>
+<p>The binary reads <code>PORT</code>, <code>BIND_ADDRESS</code>, and <code>TOURNAMENT_DATA_DIR</code> directly, so they also work without <code>make</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>./bin/bracket-creator<span class="w"> </span>mobile-app
+</code></pre></div>
+<p>An explicit <code>--folder</code>, <code>--port</code>, or <code>--bind</code> flag still overrides the env var.</p>
+<p><strong>Important:</strong> <code>web-mobile/</code> is a Preact/JSX frontend compiled by esbuild into <code>web-mobile/dist/</code> and then embedded into the Go binary at build time. Any change to the <code>web-mobile/js/</code> sources (<code>.js</code> or <code>.jsx</code>) or <code>web-mobile/css/*.css</code> requires the following:</p>
+<ol>
+<li>Rebuild the front end and the binary: <code>make go/build</code> (it runs <code>make frontend/build</code> first)</li>
+<li>Restart the server: <code>make run-mobile</code></li>
+</ol>
+<p>Editing these frontend sources and refreshing the browser does <strong>not</strong> pick up changes. The browser still gets the embedded bundle from the last binary build.</p>
+<h3 id="check-the-release-on-real-systems">Check the release on real systems</h3>
+<p>Before a release is tagged, its packages are tried on the systems people install them on: Windows 11, Windows 10, Ubuntu, Fedora and macOS. A Mac with an Apple chip does all of it. The first four run as virtual machines on plain QEMU, and macOS is the Mac itself. The scripts in <code>scripts/vm/</code> build the machines and drive them with no one at the keyboard, and they run the same way when you want a check outside a release.</p>
+<p>This is a step of the release, run on a developer's Mac before the tag. It is not part of <code>make go/test</code>, of a pull request's test plan, or of any GitHub workflow.</p>
+<table>
+<thead>
+<tr>
+<th>Machine</th>
+<th>Script</th>
+<th>What it runs</th>
+<th>First build, measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows 11</td>
+<td><code>windows.sh win11</code></td>
+<td>Windows 11 for Arm under Apple's hypervisor. Windows runs the x64 program through its own emulation.</td>
+<td>about 11 minutes</td>
+</tr>
+<tr>
+<td>Windows 10</td>
+<td><code>windows.sh win10</code></td>
+<td>Windows 10 x64, emulated by QEMU, so everything is slow.</td>
+<td>about an hour</td>
+</tr>
+<tr>
+<td>Ubuntu</td>
+<td><code>linux.sh ubuntu</code></td>
+<td>Ubuntu desktop for Arm. GNOME with the AppIndicator extension, so the tray icon shows.</td>
+<td>about 7 minutes</td>
+</tr>
+<tr>
+<td>Fedora</td>
+<td><code>linux.sh fedora</code></td>
+<td>Fedora Workstation for Arm. Plain GNOME, which shows no tray icon.</td>
+<td>about 6 minutes</td>
+</tr>
+</tbody>
+</table>
+<p>Going back to a clean machine takes under a minute: each run starts from a kept golden copy, and its changes are thrown away by the next reset. The <a href="#macos-on-the-mac-itself">macOS checks</a> need no machine: they run on the Mac itself.</p>
+<h4 id="where-the-machines-live">Where the machines live</h4>
+<p>Everything a machine writes goes into one folder outside the checkout: disks, firmware variables, the Windows 11 TPM state, sockets and screenshots. It is <code>~/Library/VMs/bracket-creator</code> unless <code>BC_VM_ROOT</code> names another, and the macOS checks keep their files there too. The scripts refuse a folder inside a git checkout, so none of it can be committed.</p>
+<table>
+<thead>
+<tr>
+<th>Inside that folder</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>dl/</code></td>
+<td>The downloads below.</td>
+</tr>
+<tr>
+<td><code>&lt;machine&gt;/golden/</code></td>
+<td>The clean machine each run starts from.</td>
+</tr>
+<tr>
+<td><code>&lt;machine&gt;/run/</code></td>
+<td>The current run: its disk changes, sockets and screenshots.</td>
+</tr>
+<tr>
+<td><code>&lt;machine&gt;/share/</code></td>
+<td>Windows only: the folder the machine reads as <code>\\10.0.2.4\qemu</code>.</td>
+</tr>
+<tr>
+<td><code>ssh/</code></td>
+<td>The key the Linux machines accept, made by their first build.</td>
+</tr>
+<tr>
+<td><code>macos/</code></td>
+<td>The macOS checks: the test app, your own files while they are set aside, and each run's leftovers.</td>
+</tr>
+</tbody>
+</table>
+<p>The four QEMU machines took about 120 GB, downloads included.</p>
+<h4 id="install-the-tools">Install the tools</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>brew<span class="w"> </span>install<span class="w"> </span>qemu<span class="w"> </span>swtpm<span class="w"> </span>wimlib<span class="w"> </span>samba<span class="w"> </span>jq<span class="w"> </span>ffmpeg
+</code></pre></div>
+<p>QEMU's file share for the Windows machines runs on Samba, and <code>burst.sh</code> needs ffmpeg. The macOS checks need nothing beyond the Xcode command line tools that <code>make package/macos</code> already needs.</p>
+<h4 id="download-the-images">Download the images</h4>
+<p>Put these in <code>~/Library/VMs/bracket-creator/dl/</code> (or <code>$BC_VM_ROOT/dl/</code>):</p>
+<ol>
+<li>The Windows 11 for Arm disk image (ISO) from <a href="https://www.microsoft.com/en-us/software-download/windows11arm64">Microsoft's download page</a>. Use Chrome or Firefox, because Safari sometimes fails on that page.</li>
+<li>The Windows 10 ISO, 64-bit, from <a href="https://www.microsoft.com/en-us/software-download/windows10ISO">Microsoft's Windows 10 page</a>.</li>
+<li>UTM's guest tools ISO, which carries the drivers both Windows machines need, into <code>dl/utm/</code>: <code>curl -L -o dl/utm/utm-guest-tools-latest.iso https://getutm.app/downloads/utm-guest-tools-latest.iso</code>.</li>
+<li>Ubuntu's Arm cloud image, a file ending in <code>-server-cloudimg-arm64.img</code>, from <a href="https://cloud-images.ubuntu.com/">Ubuntu's cloud images</a>, into <code>dl/ubuntu/</code>.</li>
+<li>Fedora's Cloud Base Generic image for aarch64, a <code>.qcow2</code> file, from <a href="https://fedoraproject.org/cloud/download">Fedora Cloud</a>, into <code>dl/fedora/</code>.</li>
+</ol>
+<p>No product key is needed: Windows installs for testing without activating.</p>
+<h4 id="build-each-machine-once">Build each machine once</h4>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-11-arm&gt;.iso
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>scripts/vm/windows.sh<span class="w"> </span>win10<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-10&gt;.iso
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>install
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>scripts/vm/linux.sh<span class="w"> </span>fedora<span class="w"> </span>install
+</code></pre></div>
+<p>Each build ends by shutting the machine down and keeping it as the golden copy.</p>
+<ul>
+<li><strong>Windows</strong> gets an install disk made from the ISO, with an answer file, the drivers and a small job runner. Windows installs with no questions and signs in by itself as <code>bctest</code>, a local administrator with no password. The administrator prompt stays as Windows sets it, so an installer still shows it.</li>
+<li><strong>Linux</strong> starts from the cloud image, and cloud-init installs the desktop. The user <code>bctest</code> signs in by itself, takes the SSH key and runs <code>sudo</code> without a password.</li>
+</ul>
+<h4 id="run-the-machines">Run the machines</h4>
+<p>Every run starts from the golden copy:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>reset
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>up
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>wait-ready
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>shot<span class="w"> </span>~/Library/VMs/bracket-creator/win11/run/desktop.png
+<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>down
+</code></pre></div>
+<p><code>linux.sh ubuntu</code> and <code>linux.sh fedora</code> take the same commands. Run a script with no arguments to list all of them. The ones that drive a machine:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>job user</code> / <code>job admin</code></td>
+<td>Windows: runs the PowerShell script given on standard input, as the signed-in user or elevated, and prints what it printed.</td>
+</tr>
+<tr>
+<td><code>ssh &lt;command&gt;</code></td>
+<td>Linux: runs a command as the signed-in user.</td>
+</tr>
+<tr>
+<td><code>put &lt;file&gt;...</code></td>
+<td>Copies files in. Windows reads them at <code>\\10.0.2.4\qemu\in</code>, and Linux finds them in Downloads.</td>
+</tr>
+<tr>
+<td><code>shot &lt;file.png&gt;</code></td>
+<td>Saves a screenshot of the machine's screen.</td>
+</tr>
+<tr>
+<td><code>keys</code>, <code>click</code>, <code>type</code></td>
+<td>Presses keys, clicks a point on the screen, or types text (<code>type</code> on Windows). A point is a pixel of a <code>shot</code> screenshot, whatever resolution the system chose.</td>
+</tr>
+<tr>
+<td><code>bake</code></td>
+<td>After <code>down</code>: keeps this run's changes as the new golden copy, for example after Windows updates.</td>
+</tr>
+</tbody>
+</table>
+<p><code>scripts/vm/burst.sh windows.sh win10 &lt;folder&gt;</code> takes a screenshot about every third of a second and joins them into one sheet. It catches what shows only for a moment, such as a command window that opens and closes.</p>
+<p>For example, the Windows version, read as the signed-in user:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'[Environment]::OSVersion.VersionString'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>user
+</code></pre></div>
+<h4 id="put-the-release-in">Put the release in</h4>
+<p>Build the packages on the Mac, then copy them in:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>make<span class="w"> </span>goreleaser/test<span class="w">   </span><span class="c1"># the zip, .deb and .rpm packages, in dist/</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>put<span class="w"> </span>dist/bracket-creator_*_arm64.deb
+</code></pre></div>
+<p>The Windows installer is built inside the Windows 11 machine with Inno Setup, as the release builds it on GitHub's Windows runner:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>stage-installer
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>admin<span class="w"> </span><span class="m">900</span><span class="w"> </span>&lt;<span class="w"> </span>scripts/vm/windows/jobs/build-installer.ps1
+</code></pre></div>
+<p>The installer lands in <code>~/Library/VMs/bracket-creator/win11/share/out/</code>.</p>
+<p>Each QEMU machine's port 8080 is forwarded to the Mac, so a request from the Mac stands in for a phone on the hall network. The ports are 18081 for Windows 11, 18082 for Ubuntu, 18083 for Fedora and 18084 for Windows 10.</p>
+<h4 id="what-to-check">What to check</h4>
+<p>Check what the <a href="../../user-guide/install/download/">download page</a> promises a person on each system, and keep a screenshot or the command's output for every check.</p>
+<p>On Windows 11 and Windows 10:</p>
+<ul>
+<li>The installer: "Windows protected your PC" with <strong>More info</strong> and <strong>Run anyway</strong>, one administrator prompt, the Start menu entry with its icon, and <strong>Launch</strong> opening the folder page.</li>
+<li>The zip: "Windows protected your PC" may show, as for the installer, with <strong>More info</strong> and <strong>Run anyway</strong>. Then Windows asks whether the program may use the network. Windows 11 shows one <strong>Allow</strong> button, and Windows 10 shows Private and Public boxes.</li>
+<li>Whether a command window shows on a double-click in File Explorer and from the Start menu: none, or a brief one that closes by itself. Try it again with the default terminal set to Windows Console Host and to Windows Terminal. That is the <code>HKCU\Console\%%Startup</code> setting, which the Settings page also writes.</li>
+<li>A command typed in Command Prompt and in PowerShell keeps its window, and the prompt waits until the program ends. <code>mobile-app</code> stops on Ctrl+C.</li>
+<li>The tray icon and its menu. Reinstalling and uninstalling both ask to quit the running program first, and both keep the tournaments.</li>
+</ul>
+<p>The program decides by the console it finds, never by the command it was given. On a Windows before 24H2 it restarts with no console, and on 24H2 and later its manifest has the same effect. Both apply to any start that gets a console window of its own.</p>
+<p>On Ubuntu and Fedora: the <code>.deb</code> and <code>.rpm</code> install, the menu entry with its icon, and the folder page opening with no terminal. On Ubuntu, check the tray icon and its menu, and that the folder page shows no <strong>Stop Bracket Creator</strong> button. On Fedora, which shows no tray icon, check that the button is there and stops the program. Check that the firewall lets a phone in.</p>
+<p>A fresh machine can show things that are not faults in the program. Edge's first-run screens can come in front of the folder page, and an installer can open behind File Explorer after the administrator prompt. Note them and carry on.</p>
+<h4 id="macos-on-the-mac-itself">macOS, on the Mac itself</h4>
+<p>The macOS checks run on the developer's own Mac, with no virtual machine. <code>scripts/vm/macos.sh</code> keeps the test run apart from your own Bracket Creator:</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>save</code></td>
+<td>Moves your own Bracket Creator files aside: the list of recent tournaments, the launch log and <code>~/Documents/Bracket Creator</code>. It refuses while any Bracket Creator runs, so quit yours first.</td>
+</tr>
+<tr>
+<td><code>install &lt;dmg&gt;</code></td>
+<td>Copies the app out of the disk image into a scratch Applications folder, <code>macos/Applications</code> in the machines' folder. The copy carries the mark a browser puts on a download, so Gatekeeper checks it as one.</td>
+</tr>
+<tr>
+<td><code>open</code></td>
+<td>Opens the test app, as a double-click in Finder does.</td>
+</tr>
+<tr>
+<td><code>stop</code></td>
+<td>Stops the test app, as Ctrl+C does.</td>
+</tr>
+<tr>
+<td><code>restore</code></td>
+<td>Stops the test app and moves everything the run made into <code>macos/runs/&lt;time&gt;</code>. Then it puts your own files back and resets the privacy answers given to the app.</td>
+</tr>
+</tbody>
+</table>
+<p>Nothing is deleted: each run's files stay under <code>macos/runs/</code> until you remove them. The privacy answers belong to the app's bundle identifier, so a Bracket Creator you have installed yourself asks for the Documents folder once more after a restore.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>make<span class="w"> </span>package/macos<span class="w">     </span><span class="c1"># the app and its disk image, in bin/macos/</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>scripts/vm/macos.sh<span class="w"> </span>save
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>scripts/vm/macos.sh<span class="w"> </span>install<span class="w"> </span>bin/macos/bracket-creator_&lt;version&gt;_darwin_universal.dmg
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>scripts/vm/macos.sh<span class="w"> </span>open
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>scripts/vm/macos.sh<span class="w"> </span>restore<span class="w">   </span><span class="c1"># when the checks are done</span>
+</code></pre></div>
+<p>The user guide offers the Mac app only through the Homebrew cask, which clears that mark as it installs, so the app opens with no Gatekeeper warning. Clear it the same way by command:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>xattr<span class="w"> </span>-dr<span class="w"> </span>com.apple.quarantine<span class="w"> </span>~/Library/VMs/bracket-creator/macos/Applications/<span class="s2">"Bracket Creator.app"</span>
+</code></pre></div>
+<p>Then check that the app opens with no warning. Check the Documents access question, the browser opening at the folder page with no Terminal window and no Dock icon, <strong>Browse</strong>, the menu-bar icon and its entries, the court address QR code, and <strong>Quit Bracket Creator</strong>. Take each screenshot of the window or dialog alone, never of the whole screen, which shows your own work.</p>
+<h3 id="run-the-end-to-end-journeys">Run the end-to-end journeys</h3>
+<p>The end-to-end journeys drive the tournament app in a real browser, the way a court operator and a spectator use it. The operator gets an iPad-sized touch screen and the public pages get a phone. Run them before you open a pull request that changes <code>web-mobile/</code>. The pull request template asks for it.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>make<span class="w"> </span>e2e<span class="w">                                              </span><span class="c1"># every journey</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs'</span><span class="w">           </span><span class="c1"># one journey file</span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'--grep "score on a shiaijo"'</span><span class="w">       </span><span class="c1"># one test by title</span>
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs --headed'</span><span class="w">  </span><span class="c1"># watch it run</span>
+</code></pre></div>
+<p><code>make e2e</code> builds the binary, then runs each journey file against its own server on a free port with an empty data folder. You need Go, <code>node</code> with <code>npm</code>, and a network connection. The first run installs the harness's packages and its Chromium, and every build downloads the frontend libraries. The journeys are not part of <code>make go/test</code> and do not run in CI.</p>
+<p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/e2e/README.md"><code>scripts/e2e/README.md</code></a>, covers the rest:</p>
+<ul>
+<li>the devices;</li>
+<li>the console policy that fails a journey on a browser error;</li>
+<li>where screenshots and traces are written;</li>
+<li>how to add a journey;</li>
+<li>what to do when a journey finds a bug.</li>
+</ul>
+<h2 id="regenerate-the-documentation-screenshots">Regenerate the documentation screenshots</h2>
+<p>Every screenshot and video under <code>docs/screenshots/</code> and <code>docs/videos/</code> is captured from the running application by a script. A picture therefore cannot quietly drift from the product it shows. If your change alters anything a user sees, recapture what it reaches with <code>make docs/media SINCE=main</code> before you open the pull request.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>make<span class="w"> </span>docs/screenshots<span class="w">                        </span><span class="c1"># the application screenshots</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>make<span class="w"> </span>docs/videos<span class="w">                             </span><span class="c1"># the application videos</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>make<span class="w"> </span>docs/media<span class="w">                              </span><span class="c1"># both</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">NAME</span><span class="o">=</span>mobile-dashboard<span class="w">  </span><span class="c1"># one capture</span>
+<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">FAMILY</span><span class="o">=</span>editors<span class="w">         </span><span class="c1"># one group</span>
+<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">SINCE</span><span class="o">=</span>main<span class="w">             </span><span class="c1"># only the groups your changes reach</span>
+</code></pre></div>
+<p>You need <code>node</code> and <code>python3</code>, and the first run installs the rest. A run writes to <code>scripts/screenshots/out/</code>, never into <code>docs/</code> directly. It ends by listing only the screenshots that differ from the committed ones. Look at those and copy across the ones whose change you meant to make. Anything reported as unchanged needs no review. Videos are never compared, so copy a video only when your change alters what it shows.</p>
+<p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/screenshots/README.md"><code>scripts/screenshots/README.md</code></a>, covers the rest:</p>
+<ul>
+<li>how <code>SINCE=</code> decides what to capture;</li>
+<li>what a changed line tells you;</li>
+<li>what to do when a capture you did not touch appears in the list;</li>
+<li>how a capture must be seeded;</li>
+<li>how to add one.</li>
+</ul>
+<h2 id="write-the-documentation">Write the documentation</h2>
+<p>Run <code>make docs/build</code> before you open a pull request that changes the documentation. That target runs the prose check, builds the site in strict mode, and checks every internal link. Run <code>make docs/prose</code> to run the prose check on its own.</p>
+<p>The prose check enforces the site's house style:</p>
+<ul>
+<li>Write short sentences with one idea each. Keep every sentence at 40 words or fewer, and aim for about 25.</li>
+<li>Avoid em dashes. Split the thought into two sentences instead.</li>
+<li>Name the decision that ended a match (kiken, fusenpai, fusensho or hantei). Never describe a finished match as decided without a recorded result.</li>
+<li>Introduce links with "Refer to", not "See".</li>
+</ul>
+<p>When a sentence genuinely must stay over 40 words, place <code>&lt;!-- long-sentence: the reason --&gt;</code> right after that sentence. Always give a reason after the colon. The check refuses an exception with a blank reason, and it refuses an exception whose sentence is no longer over the limit.</p>
+<h2 id="how-the-documentation-is-published">How the documentation is published</h2>
+<p>The site keeps one version of the docs for each minor release, starting with 2.5. A version picker in the header switches between them. A patch release replaces its minor release's version, so 2.5.1 updates <code>2.5</code>. Readers land on <code>latest</code>, the newest release, so what they read matches what they downloaded. Every merge to <code>main</code> updates the <code>dev</code> version, which describes the next release while it is being built. A docs fix you merge therefore shows in <code>dev</code> at once and in <code>latest</code> with the next release. A link from before the docs had versions still works: it opens the same page under <code>latest</code>.</p>
+<p>Publishing is automatic. A merge to <code>main</code> and a release tag each run <code>.github/workflows/doc.yaml</code>, which checks the docs with <code>make docs/build</code> and then publishes them with <code>docs/publish_docs.py</code>. That script's header lists which version each tag publishes.</p>
+<h2 id="create-a-commit">Create a commit</h2>
+<p>We use Conventional Commits, so write commit messages in that format.</p>
+<p>Refer to <a href="https://www.conventionalcommits.org">Conventional Commits</a> for the specification.</p>
+<h2 id="submit-a-pull-request">Submit a pull request</h2>
+<p>Push your branch to your <code>bracket-creator</code> fork and open a pull request against the main branch.</p>
+<h2 id="credit">Credit</h2>
+<p>This CONTRIBUTING guide is adapted from <a href="https://github.com/goreleaser/goreleaser/blob/main/CONTRIBUTING.md">goreleaser's</a>. Thanks, goreleaser.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+          
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.indexes","navigation.tabs","navigation.tabs.sticky","content.code.copy"],"redirect":"../../redirect.json","search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":{"alias":true,"default":"latest","provider":"mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.6e080b7b.min.js"></script>
+      
+      
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.min.js"></script>
+      
+        <script src="../../assets/javascripts/pool-draw-animation.js"></script>
+      
+    
+  </body>
+</html>

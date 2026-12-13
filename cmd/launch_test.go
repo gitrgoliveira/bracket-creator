@@ -245,16 +245,18 @@ func newTestLaunch(t *testing.T) *testLaunch {
 			tl.first = first
 			return tl.choice()
 		},
-		starter:     tl.starter,
-		tray:        tl.tray,
-		dialogs:     tl.dialogs,
-		suggest:     launcher.SuggestEnv{HomeDir: func() (string, error) { return tl.dir, nil }, Now: time.Now},
-		homeDir:     func() (string, error) { return tl.dir, nil },
-		hallURLs:    func(port int) []string { return []string{"http://192.0.2.10:" + strconv.Itoa(port)} },
-		notify:      func(c chan<- os.Signal) { tl.signals <- c },
-		stopNotify:  func(chan<- os.Signal) { tl.stops.Add(1) },
-		readEnv:     func() (serverEnv, error) { return serverEnv{maxSSEClients: 10}, nil },
-		shutdownFor: 5 * time.Second,
+		starter:    tl.starter,
+		tray:       tl.tray,
+		dialogs:    tl.dialogs,
+		suggest:    launcher.SuggestEnv{HomeDir: func() (string, error) { return tl.dir, nil }, Now: time.Now},
+		homeDir:    func() (string, error) { return tl.dir, nil },
+		hallURLs:   func(port int) []string { return []string{"http://192.0.2.10:" + strconv.Itoa(port)} },
+		notify:     func(c chan<- os.Signal) { tl.signals <- c },
+		stopNotify: func(chan<- os.Signal) { tl.stops.Add(1) },
+		readEnv:    func() (serverEnv, error) { return serverEnv{maxSSEClients: 10}, nil },
+		// The app's own limit: a connection a client opened and never used
+		// holds the server's stop for just over 5 s (net/http's closeIdleConns).
+		shutdownFor: httpShutdownTimeout,
 	}
 	tl.l.openFolder = func(folder string, opts appOptions) (*appInstance, error) {
 		tl.openMu.Lock()

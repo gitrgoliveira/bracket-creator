@@ -468,6 +468,9 @@ jobs:
     if: inputs.tag
     needs: publish
     runs-on: ubuntu-latest
+    # HOMEBREW_TAP_TOKEN is a secret of this environment, which only v* tags can
+    # use; the caller passes the name, and this line gives the job its value.
+    environment: release
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -488,7 +491,7 @@ jobs:
             exit 0
           fi
           if [ -z "${TAP_TOKEN}" ]; then
-            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or write Casks/bracket-creator.rb manually from packaging/homebrew/bracket-creator.rb (version + sha256)."
+            echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a secret of the release environment, or write Casks/bracket-creator.rb manually from packaging/homebrew/bracket-creator.rb (version + sha256)."
             exit 1
           fi
           VERSION="${TAG#v}"

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"slices"
@@ -810,7 +811,31 @@ func respondTournamentChanged(c *gin.Context, store *state.Store, verifier Passw
 	c.JSON(http.StatusConflict, body)
 }
 
-func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier) {
+// clearFolderStateForNewTournament forgets the court control, print records
+// and address checks left behind by a previous tournament in this data
+// folder when a new tournament is bootstrapped on it (first POST or first
+// PUT). A write over an existing tournament keeps all three.
+func clearFolderStateForNewTournament(store *state.Store, hub *Hub, checksOnReplace addressCheckClearer) {
+	// Whoever ran a shiaijo of the tournament this one replaced runs nothing
+	// now, since shiaijo letters repeat (bc-sseq FR9).
+	clearCourtControlAfterReplace(hub.courtControl(), "new tournament")
+	// Printouts recorded for a tournament this folder held before are not
+	// this one's: the new tournament lists none. A failure is logged and
+	// never fails the new tournament, which landed.
+	if err := store.ClearQRAddress(); err != nil {
+		slog.Warn("mobile-app: the print records were not cleared for the new tournament", "err", err)
+	}
+	// The phone-test pass and the confirmation describe this computer's
+	// network for the tournament it replaced, and a phone-test code made for
+	// it must not store a pass for this one.
+	clearAddressCheckAfterReplace(checksOnReplace, "new tournament")
+}
+
+// RegisterTournamentHandlers mounts the tournament routes. addressChecks is
+// what a new tournament forgets of this computer's address checks (the server
+// passes the phone-test codes with the stored pass and confirmation,
+// addressChecksReset).
+func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub, verifier PasswordVerifier, addressChecks addressCheckClearer) {
 	r.GET("/tournament", func(c *gin.Context) {
 		t, err := store.LoadTournament()
 		if err != nil {
@@ -1033,7 +1058,9 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// EventTournamentUpdated) and other admin sessions log out
 		// immediately instead of waiting for their next write to 401.
 		passwordChanged := false
+		created := false
 		changed, err := store.UpdateTournamentChanged(&t, func(current, desired *state.Tournament) error {
+			created = current == nil
 			// Judged under the store's write lock, against the settings this
 			// save would replace, so two saves made from the same copy cannot
 			// both land: the second is refused and its device shows the
@@ -1170,6 +1197,9 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		if err != nil {
 			internalError(c, err)
 			return
+		}
+		if created {
+			clearFolderStateForNewTournament(store, hub, addressChecks)
 		}
 		// The default landed; now the competitions it was confirmed for. The
 		// broadcast below tells open pages and streams either way.
@@ -1411,13 +1441,12 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			internalError(c, err)
 			return
 		}
-		// A new tournament: whoever ran a shiaijo of the one it replaced runs
-		// nothing now, since shiaijo letters repeat (bc-sseq FR9). A re-POST over
-		// a stored tournament keeps its mode, password, pauses and every
-		// competition, so the matches are still on their courts and nobody loses
-		// one.
+		// A re-POST over a stored tournament keeps its mode, password, pauses
+		// and every competition, so the matches are still on their courts and
+		// nobody loses one; only a first bootstrap clears the previous folder
+		// state.
 		if existingForPost == nil {
-			clearCourtControlAfterReplace(hub.courtControl(), "new tournament")
+			clearFolderStateForNewTournament(store, hub, addressChecks)
 		}
 
 		// The default landed; now the competitions it was confirmed for.

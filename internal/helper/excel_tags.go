@@ -19,7 +19,8 @@ import (
 // representative player's Number is wrong whenever the prefix itself carries
 // a digit.
 func CreateTagsSheet(f *excelize.File, pools []Pool, publicURL string, numberPrefix string) error {
-	return CreateTagsSheetWithReveal(f, pools, publicURL, numberPrefix, nil)
+	_, err := CreateTagsSheetWithReveal(f, pools, publicURL, numberPrefix, nil)
+	return err
 }
 
 // TagReveal gives a competitor's tag the competition's per-person reveal
@@ -42,11 +43,17 @@ type TagReveal struct {
 // or a competitor with no key keeps the watchlist link, which carries a
 // number only. The key travels in the fragment, so it never reaches a server
 // log.
-func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string, numberPrefix string, reveal *TagReveal) error {
+//
+// codes is how many competitors' tags carry a QR code: one is drawn only for
+// a numbered competitor when publicURL is set, so an empty publicURL (the
+// tournament has none, or the caller asked for tags without codes) answers
+// 0. A caller records a printout that points at publicURL only when codes is
+// above 0, since paper with no code points at no address.
+func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string, numberPrefix string, reveal *TagReveal) (codes int, err error) {
 	sheetName := SheetTags
 	index, err := f.NewSheet(sheetName)
 	if err != nil {
-		return fmt.Errorf("failed to create sheet %s: %w", sheetName, err)
+		return 0, fmt.Errorf("failed to create sheet %s: %w", sheetName, err)
 	}
 
 	// A4 portrait, 2 tags per page (each tag = one half-page row)
@@ -86,7 +93,7 @@ func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string,
 	stacked := stackedNumberPrefix(numberPrefix)
 	style, err := tagNumberStyle(f, stacked)
 	if err != nil {
-		return fmt.Errorf("failed to create style: %w", err)
+		return 0, fmt.Errorf("failed to create style: %w", err)
 	}
 
 	printObj := true
@@ -130,17 +137,20 @@ func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string,
 				qrPNG, err = playerTagQRPNG(publicURL, player.Number)
 			}
 			if err != nil {
-				return fmt.Errorf("QR for %s: %w", player.Number, err)
+				return 0, fmt.Errorf("QR for %s: %w", player.Number, err)
+			}
+			if len(qrPNG) > 0 {
+				codes++
 			}
 
 			// Write the same tag twice (top half and bottom half of A4 = 2 per page).
 			for range 2 {
 				cell := fmt.Sprintf("A%d", row)
 				if err := f.SetCellValue(sheetName, cell, cellValue); err != nil {
-					return fmt.Errorf("failed to set cell value: %w", err)
+					return 0, fmt.Errorf("failed to set cell value: %w", err)
 				}
 				if err := f.SetCellStyle(sheetName, cell, cell, style); err != nil {
-					return fmt.Errorf("failed to set cell style: %w", err)
+					return 0, fmt.Errorf("failed to set cell style: %w", err)
 				}
 				// excelize max row height is 409pt (~144mm, ~half A4 portrait)
 				handleExcelError("SetRowHeight", f.SetRowHeight(sheetName, row, 409))
@@ -169,7 +179,7 @@ func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string,
 							Positioning: "oneCell",
 						},
 					}); err != nil {
-						return fmt.Errorf("failed to add QR picture at %s: %w", cell, err)
+						return 0, fmt.Errorf("failed to add QR picture at %s: %w", cell, err)
 					}
 				}
 
@@ -198,7 +208,7 @@ func CreateTagsSheetWithReveal(f *excelize.File, pools []Pool, publicURL string,
 	}
 
 	f.SetActiveSheet(index)
-	return nil
+	return codes, nil
 }
 
 // keyFor is the competitor's reveal key; a nil reveal, an unset KeyFor or a

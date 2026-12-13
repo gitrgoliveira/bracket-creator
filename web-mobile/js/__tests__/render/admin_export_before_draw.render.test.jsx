@@ -19,6 +19,19 @@ import { canShuffleUnseeded } from '../../competition_shape.jsx';
 import { normalizeCompetitionDetail } from '../../api_serializers.jsx';
 import { applyPatch } from '../../patch.jsx';
 
+// The page reads the printed QR address status as it opens and listens for the
+// events that change it. That read, its stream and what the page draws from it
+// are admin_schedule_export_qr_address.render.test.jsx's: here no status is in
+// hand, so no banner and no reprint list, and the status read adds no request
+// to the ones this file counts.
+const addressStatus = vi.hoisted(() => ({
+  status: null, refresh: () => Promise.resolve(null), apply: () => {},
+}));
+vi.mock('../../qr_address.jsx', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAddressStatus: ({ password }) => ({ ...addressStatus, password }),
+}));
+
 const players = (seeds) => seeds.map((seed, i) => ({ id: `p${i}`, name: `P${i}`, dojo: `D${i}`, seed }));
 
 const competition = ({ status = 'setup', format = 'pools', rosterShuffled, seeds = [null, null, null] } = {}) => ({

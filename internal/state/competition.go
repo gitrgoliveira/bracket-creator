@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
@@ -629,5 +630,15 @@ func (s *Store) DeleteCompetition(id string) error {
 	// counters climbing.
 	s.discardCompCacheBodies(id)
 	s.compMu.Delete(id)
+
+	// Competition ids are name slugs, so a recreated competition with the same
+	// name would otherwise inherit the deleted one's print records. Lock order
+	// is s.mu then s.tournamentMu.
+	s.tournamentMu.Lock()
+	dropErr := s.dropPrintRecordsOfLocked(id)
+	s.tournamentMu.Unlock()
+	if dropErr != nil {
+		slog.Warn("state: the print records of a deleted competition were not dropped", "id", id, "error", dropErr)
+	}
 	return nil
 }

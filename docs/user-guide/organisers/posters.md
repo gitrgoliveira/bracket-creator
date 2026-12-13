@@ -9,7 +9,7 @@ Each poster carries a large QR code, the tournament name on a coloured band, a h
 Click **Posters** on the dashboard, beside **Backup and restore**. The page works before any competition exists, because the viewer-home poster does not need one. The list at the top of the page holds **Viewer home** and then one poster per shiai-jo, in the order of the tournament's courts.
 
 <figure class="bc-fig" markdown="span">
-  ![The Posters page: the list of posters, the choices for the viewer-home poster, and a live preview of it with a logo in the centre of the code and two sponsors along the foot.](../../screenshots/posters-viewer-home.png)
+  ![The Posters page: the list of posters, the address the codes open with the phone test under the print buttons, the choices for the viewer-home poster, and a live preview of it with a logo in the centre of the code and two sponsors along the foot.](../../screenshots/posters-viewer-home.png)
   <figcaption>The Posters page: the choices on the left and the poster as it prints on the right.</figcaption>
 </figure>
 
@@ -58,9 +58,26 @@ The codes open the tournament's **Public URL**. Set it on **Edit details** (refe
 
 If no public address is set, the codes open the address the page is open at. When that address is one phones may not reach, such as `localhost`, a venue-network address like `192.168.1.20`, or any address with a port number, the page shows a warning above the poster list. The warning shows on screen only and never prints, and its **Set it in Edit details** button takes you to the tournament details. You can still print: the poster prints the address it would use.
 
+When the Public URL is set but only works on the network this computer is on now, the page shows the same warning as **Edit details** above the poster list. It names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." That covers `localhost`, a venue-network address like `192.168.1.20`, and any address with a port number. The warning has an **Edit details** button that takes you to the field. You can still print.
+
+--8<-- "qr-address-warning.md"
+
+## Test the address before you print
+
+Under the print buttons, a line names the address the codes open: "QR codes on these posters open `https://taikai.example.org`. That address must still reach this server during the tournament." Beside it, **Test with your phone** shows a test code and a badge, **Not tested on this network** or **Tested on this network**.
+
+Scan the test code with a phone on the network attendees will use. A phone that reaches the address opens the public viewer page, and the badge on this page turns to **Tested on this network** without a reload. Only the first scan of a code counts, within 10 minutes; **New code** makes another. Refer to [Test with your phone](run-tournament.md#test-with-your-phone) for the details.
+
+## When the address changes
+
+Two more warnings tell you when the address has changed. While the moved-network banner shows, it takes the place of the local-address warning and of the **Printed with another address** reprint list, so you never see them together.
+
+- **This computer has moved to another network.** The Public URL is an IP address this computer no longer has, so codes printed with it open nothing. The banner's buttons are **Edit details**, **Test with your phone** and **This address is right**. Refer to [When this computer moves to another network](run-tournament.md#when-this-computer-moves-to-another-network).
+- **Printed with another address.** Each print is remembered with the address its codes open. Once the Public URL changes, the page lists the posters and tags printed with the old one, for example "Posters were printed on 3 Dec with `http://192.168.1.20:8080`. Reprint them." Reprint them, then click **I have reprinted them**. Refer to [Printouts made with another address](run-tournament.md#printouts-made-with-another-address).
+
 ## Print the posters
 
-Click **Print this poster** for the poster in the preview, or **Print all posters** for the viewer-home poster followed by every shiai-jo poster, one per sheet. **Print all posters** asks first: it says how many sheets will print, whether they include changes you have not saved, and which address the codes open. When no public address is set and phones may not reach the address, the question opens with a warning and a **Set the address** button that takes you to **Edit details**. The browser's own print dialog then opens.
+Click **Print this poster** for the poster in the preview, or **Print all posters** for the viewer-home poster followed by every shiai-jo poster, one per sheet. **Print all posters** asks first: it says how many sheets will print, whether they include changes you have not saved, and which address the codes open. When no public address is set and phones may not reach the address, the question opens with a warning and a **Set the address** button that takes you to **Edit details**. The browser's own print dialog then opens. Each print first records the address the posters carry, so the page can name them if that address changes. A record that cannot be saved never stops the print, but those posters are then never listed for reprinting.
 
 The browser's own print command (Cmd+P on a Mac, Ctrl+P elsewhere) prints the same as **Print this poster**: the poster in the preview, on one sheet. While a heading or call to action is over its limit, that sheet says which poster to shorten instead of printing it.
 
@@ -71,7 +88,7 @@ The page keeps this advice under **Printing tips**, closed until you open it:
 - **Colours**: the coloured band prints in colour. You do not need to turn on **Background graphics** in the print dialog.
 - To keep a copy as a file, choose **Save as PDF** as the printer.
 
-Print one poster on paper first and scan it with a phone before you print the whole set, to check the logo and the address.
+Print one poster on paper first and scan it with a phone on the network attendees will use before you print the whole set, to check the logo and the address.
 
 ## When the address does not fit a code
 

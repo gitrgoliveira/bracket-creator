@@ -57,7 +57,7 @@ func setupTestRouterWithHub(t testing.TB, hub *Hub) (*gin.Engine, *state.Store, 
 
 	// Admin API
 	admin := r.Group("/api")
-	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store))
+	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store), store)
 	RegisterImportHandlers(admin, store, eng, hub)
 	RegisterCompetitionHandlers(admin, store, eng, hub)
 	RegisterParticipantHandlers(admin, store, eng, hub)
@@ -574,7 +574,7 @@ func TestTournamentHandlers_LockedMode_PUTRejectsPasswordChange(t *testing.T) {
 	r := gin.New()
 	api := r.Group("/api")
 	api.Use(AuthMiddleware(bcryptV, store))
-	RegisterTournamentHandlers(api, store, hub, bcryptV)
+	RegisterTournamentHandlers(api, store, hub, bcryptV, store)
 
 	t.Run("non-empty password rejected with 400", func(t *testing.T) {
 		body, _ := json.Marshal(state.Tournament{
@@ -646,7 +646,7 @@ func TestTournamentHandlers_FileMode_PUTPasswordChange_BroadcastsResetEvent(t *t
 	r := gin.New()
 	api := r.Group("/api")
 	api.Use(AuthMiddleware(fileV, store))
-	RegisterTournamentHandlers(api, store, hub, fileV)
+	RegisterTournamentHandlers(api, store, hub, fileV, store)
 
 	body, _ := json.Marshal(state.Tournament{
 		Name:     "File Tournament",
@@ -702,7 +702,7 @@ func TestTournamentHandlers_FileMode_PUTNoPasswordChange_NoResetEvent(t *testing
 	r := gin.New()
 	api := r.Group("/api")
 	api.Use(AuthMiddleware(fileV, store))
-	RegisterTournamentHandlers(api, store, hub, fileV)
+	RegisterTournamentHandlers(api, store, hub, fileV, store)
 
 	body, _ := json.Marshal(state.Tournament{
 		Name:   "Renamed",
@@ -755,7 +755,7 @@ func TestTournamentHandlers_FileMode_POSTBootstrap_NoResetEvent(t *testing.T) {
 	r := gin.New()
 	api := r.Group("/api")
 	api.Use(AuthMiddleware(fileV, store))
-	RegisterTournamentHandlers(api, store, hub, fileV)
+	RegisterTournamentHandlers(api, store, hub, fileV, store)
 
 	// Fresh deploy: no tournament on disk yet. AuthMiddleware's
 	// uninitialized-bootstrap branch lets the unauthenticated POST through.
@@ -817,7 +817,7 @@ func TestTournamentHandlers_FileMode_POSTOverwriteWithNewPassword_BroadcastsRese
 	r := gin.New()
 	api := r.Group("/api")
 	api.Use(AuthMiddleware(fileV, store))
-	RegisterTournamentHandlers(api, store, hub, fileV)
+	RegisterTournamentHandlers(api, store, hub, fileV, store)
 
 	// Re-bootstrap with a different password. AuthMiddleware no longer
 	// takes the uninitialized path (a real tournament exists), so we
@@ -888,7 +888,7 @@ func TestTournamentHandlers_ModeSwitchPreservesStoredPassword(t *testing.T) {
 	fileR := gin.New()
 	fileAPI := fileR.Group("/api")
 	fileAPI.Use(AuthMiddleware(fileV, store))
-	RegisterTournamentHandlers(fileAPI, store, hub, fileV)
+	RegisterTournamentHandlers(fileAPI, store, hub, fileV, store)
 
 	bootstrapBody, _ := json.Marshal(state.Tournament{
 		Name: "Migration Test", Password: "alpha", Courts: []string{"A"},
@@ -916,7 +916,7 @@ func TestTournamentHandlers_ModeSwitchPreservesStoredPassword(t *testing.T) {
 	lockedR := gin.New()
 	lockedAPI := lockedR.Group("/api")
 	lockedAPI.Use(AuthMiddleware(bcryptV, store))
-	RegisterTournamentHandlers(lockedAPI, store, hub, bcryptV)
+	RegisterTournamentHandlers(lockedAPI, store, hub, bcryptV, store)
 
 	// "alpha" no longer authenticates (auth uses env-var hash).
 	alphaReq := httptest.NewRequest(http.MethodGet, "/api/tournament", nil)
@@ -964,7 +964,7 @@ func TestTournamentHandlers_ModeSwitchPreservesStoredPassword(t *testing.T) {
 	fileR2 := gin.New()
 	fileAPI2 := fileR2.Group("/api")
 	fileAPI2.Use(AuthMiddleware(fileV2, store))
-	RegisterTournamentHandlers(fileAPI2, store, hub, fileV2)
+	RegisterTournamentHandlers(fileAPI2, store, hub, fileV2, store)
 
 	recoveryReq := httptest.NewRequest(http.MethodGet, "/api/tournament", nil)
 	recoveryReq.Header.Set("X-Tournament-Password", "alpha")
@@ -1019,7 +1019,7 @@ func TestTournamentHandlers_LockedMode_StripPasswordOnResponses(t *testing.T) {
 	// AuthMiddleware delegates verification to bcryptV; tests below
 	// send the matching env password.
 	api.Use(AuthMiddleware(bcryptV, store))
-	RegisterTournamentHandlers(api, store, hub, bcryptV)
+	RegisterTournamentHandlers(api, store, hub, bcryptV, store)
 
 	// GET /tournament, password must be stripped.
 	getReq := httptest.NewRequest(http.MethodGet, "/api/tournament", nil)
@@ -2930,7 +2930,7 @@ closing_block: 30m
 	hub := NewHub()
 	defer hub.Close()
 	admin := r.Group("/api")
-	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store))
+	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store), store)
 
 	// GET tournament JSON
 	w := httptest.NewRecorder()
@@ -3007,7 +3007,7 @@ lunch_block: 1h
 	hub := NewHub()
 	defer hub.Close()
 	admin := r.Group("/api")
-	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store))
+	RegisterTournamentHandlers(admin, store, hub, NewFileVerifier(store), store)
 
 	// GET the tournament (it shows the Lunch 12:00 pause)
 	w := httptest.NewRecorder()
@@ -3065,7 +3065,7 @@ lunch_block: 1h
 	r := gin.New()
 	hub := NewHub()
 	defer hub.Close()
-	RegisterTournamentHandlers(r.Group("/api"), store, hub, NewFileVerifier(store))
+	RegisterTournamentHandlers(r.Group("/api"), store, hub, NewFileVerifier(store), store)
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("GET", "/api/tournament", nil)

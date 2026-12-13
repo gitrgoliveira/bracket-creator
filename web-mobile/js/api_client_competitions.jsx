@@ -67,6 +67,14 @@ async function _downloadWorkbook(path, password, fallback) {
     return res.blob();
 }
 
+// _withQrOption appends the export's `qr` query value (qr_address.jsx's
+// qrOption: 'off' when the "Print QR codes on the tags" box is unticked, null
+// otherwise) to a path that carries no query yet. With none, nothing is sent
+// and the server prints the codes whenever the Public URL is set.
+function _withQrOption(path, qr) {
+    return qr ? `${path}?qr=${encodeURIComponent(qr)}` : path;
+}
+
 export const competitionsApi = {
     // `bounded` gives up at the request deadline, the body read included
     // (_fetchJson), instead of waiting on a connection that never answers.
@@ -216,9 +224,10 @@ export const competitionsApi = {
     // pages were produced); the thrown Error also carries a `skipped` array
     // (from the JSON body's `skipped` field, e.g. the all-skipped 422 case),
     // empty when the body carries none. Generation runs LibreOffice and can
-    // take 30–60s, so callers should show a busy state.
-    async exportPDFs(type, password) {
-        const res = await _directFetch(`/api/print/${type}`, {
+    // take 30–60s, so callers should show a busy state. `qr` is the optional
+    // qrOption value: 'off' prints the tags without QR codes.
+    async exportPDFs(type, password, qr) {
+        const res = await _directFetch(_withQrOption(`/api/print/${type}`, qr), {
             method: 'POST',
             headers: password ? { 'X-Tournament-Password': password } : {}
         }, NOT_SENT_NO_CONNECTION); // generating PDFs changes nothing
@@ -247,9 +256,11 @@ export const competitionsApi = {
     // PDFs carry and the app runs, or, before the draw, the blank layout the
     // draw would print with its places empty. AdminExport's "Download blank
     // template" uses it in every status.
+    // `qr` is the optional qrOption value: 'off' leaves the QR codes off its
+    // tags sheet.
     // Returns an .xlsx Blob; throws the server's error message on non-2xx.
-    async exportDrawTemplate(compID, password) {
-        return _downloadWorkbook(`/api/competitions/${compID}/export`, password, "Failed to export the blank template");
+    async exportDrawTemplate(compID, password, qr) {
+        return _downloadWorkbook(_withQrOption(`/api/competitions/${compID}/export`, qr), password, "Failed to export the blank template");
     },
     async startCompetition(id, password) {
         const res = await _directFetch(`/api/competitions/${id}/start`, {

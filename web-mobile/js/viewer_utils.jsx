@@ -269,28 +269,47 @@ export const linkBase = (t) => {
   return (!origin || origin === "null") ? "" : origin;
 };
 
+// isLoopbackOrigin returns true when the given origin resolves only to this
+// computer (localhost, 0.0.0.0, 127.0.0.0/8, or IPv6 ::1).
+export const isLoopbackOrigin = (origin) => {
+  if (!origin || origin === "null") return false;
+  let host;
+  try {
+    host = new URL(origin).hostname;
+  } catch { return false; }
+  if (host === "localhost" || host === "0.0.0.0") return true;
+  if (host === "::1" || host === "[::1]") return true;  // IPv6 loopback
+  if (/^127\.\d+\.\d+\.\d+$/.test(host)) return true;
+  return false;
+};
+
 // isNonPublicOrigin returns true when the given origin looks like a device-local
-// or LAN address that won't be reachable by remote attendees. Used to warn the
-// operator when publicURL is unset and the fallback origin would produce
-// unworkable QR codes / share links (mp-s1gl).
+// or LAN address that won't be reachable by remote attendees: loopback, .local
+// mDNS, RFC 1918 private IPv4 (10/8, 172.16/12, 192.168/16), link-local IPv4
+// (169.254.0.0/16), carrier-grade NAT (100.64.0.0/10), IPv6 unique-local
+// (fc00::/7), IPv6 link-local (fe80::/10), or any origin with an explicit port.
+// Used to warn the operator when publicURL is unset and the fallback origin
+// would produce unworkable QR codes / share links (mp-s1gl).
 //
 // Treats falsy / "null" (opaque-origin sandboxed iframe) as non-public so the
 // warning degrades gracefully and never renders "null/register/..." links.
 export const isNonPublicOrigin = (origin) => {
   if (!origin || origin === "null") return true;
+  if (isLoopbackOrigin(origin)) return true;
   let host, hasPort = false;
   try {
     const u = new URL(origin);
     host = u.hostname;
     hasPort = u.port !== "";
   } catch { return true; }
-  if (host === "localhost" || host === "0.0.0.0") return true;
-  if (host === "::1" || host === "[::1]") return true;  // IPv6 loopback
   if (host.endsWith(".local")) return true;
-  if (host.startsWith("127.")) return true;
-  if (host.startsWith("10.")) return true;
-  if (host.startsWith("192.168.")) return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return true;
+  if (/^10\.\d+\.\d+\.\d+$/.test(host)) return true;
+  if (/^192\.168\.\d+\.\d+$/.test(host)) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host)) return true;
+  if (/^169\.254\.\d+\.\d+$/.test(host)) return true;
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+$/.test(host)) return true;
+  if (/^\[f[cd][0-9a-f]{2}:/i.test(host)) return true;
+  if (/^\[fe[89ab][0-9a-f]:/i.test(host)) return true;
   if (hasPort) return true;
   return false;
 };

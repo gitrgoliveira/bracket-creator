@@ -80,6 +80,34 @@ func TestOnlyTagsSkipsTeamWorkbooks(t *testing.T) {
 	}
 }
 
+// Only the Tags group leaves a team workbook out; every group takes an
+// individual one.
+func TestGroupTakes(t *testing.T) {
+	for _, g := range Groups {
+		assert.Truef(t, g.takes(SourceWorkbook{}), "group %q takes an individual workbook", g.Type)
+		assert.Equalf(t, g.Type != "tags", g.takes(SourceWorkbook{IsTeam: true}), "group %q and a team workbook", g.Type)
+	}
+}
+
+// The Tags PDF's printouts with codes are the individual workbooks that drew
+// at least one code, in source order, with their competition ids: a team
+// workbook (left out of the PDF) and tags printed without codes are not.
+func TestTagCodesPrinted(t *testing.T) {
+	sources := []SourceWorkbook{
+		{Path: "a.xlsx", CompetitionID: "a", TagCodes: 3},
+		{Path: "team.xlsx", CompetitionID: "team", IsTeam: true, TagCodes: 4},
+		{Path: "none.xlsx", CompetitionID: "none"},
+		{Path: "b.xlsx", CompetitionID: "b", TagCodes: 1},
+	}
+	got := TagCodesPrinted(sources)
+	ids := make([]string, len(got))
+	for i, s := range got {
+		ids[i] = s.CompetitionID
+	}
+	assert.Equal(t, []string{"a", "b"}, ids)
+	assert.Empty(t, TagCodesPrinted(nil))
+}
+
 func TestProfileInstallURI(t *testing.T) {
 	tests := []struct {
 		name string

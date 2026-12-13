@@ -13,7 +13,9 @@ You choose each one separately, with one constraint described under [Operating m
 How far you digitise determines which surfaces you use on the day. The same toolkit scales from a fully printed event to a fully online one. Pick the level that matches your venue and equipment.
 
 - **Offline** - Runs with no internet - Prepare the draw in the tournament app on one laptop, print the brackets and score sheets from it, and run the whole day on paper. *Needs:* a laptop with LibreOffice for the PDF export (or, with Docker, the `bracket-creator-mobile-pdf` image), an A4 printer, and an A3 printer for the name sheets. Refer to [If you print your brackets instead](first-tournament.md#if-you-print-your-brackets-instead), and to the [sample printouts](../organisers/sample-printouts.md) for what is printed.
+
 - **Partially connected** - Internet is available but no TV screens - Use one device per shiai-jo to keep every court in sync, through the tournament app or a shared Google Sheet (from the Excel export). Some printed material is still needed for scoreboards and competitors. When using the tournament web app, viewers can follow the competition and be notified. *Needs:* one device per shiai-jo to update the app or spreadsheet. Refer to [Run a tournament](../organisers/run-tournament.md).
+
 - **Fully digital.** TV scoreboards and real-time mobile pages show scores and standings to everyone in the hall. Organisers still print competitor tags and numbers. *Needs:* a device and monitor per shiai-jo, plus network access for competitors. Refer to [Host the tournament app](../install/hosting.md).
 
 ## Operating model
@@ -35,7 +37,7 @@ The following table maps common event configurations to the right starting point
 | Officiated event | Partial or full | Staff | [Run a tournament](../organisers/run-tournament.md) |
 | Self-run event | Partial or full | Competitors | [Run a tournament](../organisers/run-tournament.md) and [Operating modes](../organisers/operating-modes.md) |
 
-## Choose by your role
+## Choose according to your role
 
 If you know your role at the event, the following table takes you directly to the guide written for you.
 
@@ -59,10 +61,13 @@ The app runs on several screens at the same time, and each surface is designed f
 
 A few consequences worth planning around:
 
-- **The operator console is the one surface with a real minimum.** Scoring screens put a full team encounter, its bout rows, and the controls on one screen. A small phone is not a practical operator device. A laptop works equally well if you have one per shiai-jo.
+- **The operator console is the one surface with a real minimum.** Scoring screens put a full team encounter, its bout rows, and the controls on one screen. A phone is not recommended for the operator device. Please use a laptop per shiai-jo, which helps if you are able to connect the display screen directly. If you do not have display screens, then a tablet also works well.
+
 - **Display screens are optional.** Without them you are at the partially connected level of [Digitisation level](#digitisation-level). Results still reach phones, but you also print scoreboards for the courts. Competitor tags are printed at every level, so they are not a cost of skipping the screens.
+
 - **The court display is usually driven from the operator's own machine** over an HDMI cable rather than from a separate device. The console and the board are then two tabs in one browser on one computer. Scores reach the board without a network hop, and it keeps updating through a Wi-Fi drop. This is a client-side arrangement at the court and holds whichever way you host the server. Refer to [Keep the court scoreboard alive on the same machine](../../architecture/infrastructure-architecture.md#keep-the-court-scoreboard-alive-on-the-same-machine-hdmi).
-- **Spectator phones may be on cellular** rather than venue Wi-Fi when the app is cloud-hosted, so they do not add to your local network load.
+
+- **Spectator phones may use their own network** rather than venue Wi-Fi when the app is cloud-hosted, so they do not add to your local network load and interfere with the app operations.
 
 Refer to [Following a tournament](../spectators/following.md) for the full list of display and viewer URLs, including the streaming overlay variant.
 

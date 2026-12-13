@@ -19,6 +19,7 @@
 //   posters-viewer-home   the page with the viewer-home poster in the preview
 //   posters-court         the page with the Shiaijo A poster in the preview
 import { VIEWER_SOURCES } from '../lib/scope.mjs';
+import { openPinned, testCodeDrawn } from './qr_address.mjs';
 
 const TOURNAMENT_NAME = 'Northgate Taikai 2026';
 const TOURNAMENT_DATE = '20-06-2026';
@@ -61,6 +62,9 @@ export const families = {
       'web-mobile/js/admin_posters', 'web-mobile/js/poster_layout', 'web-mobile/js/posters_model',
       'web-mobile/js/qr', 'web-mobile/css/posters.css',
     ],
+    // qr_address.mjs pins the page's address answers and the phone test's
+    // code, so a change to it re-runs these captures.
+    assets: ['qr_address.mjs'],
     seed: async ({ api, browser }) => {
       await api.tournament({
         name: TOURNAMENT_NAME,
@@ -100,27 +104,36 @@ export const families = {
 // thing on the choices card.
 const READY = 'button:has-text("Print this poster")';
 
+// The page carries a phone test, whose QR is drawn from a code the server
+// makes at random on every open, so the page is opened with its address
+// answers pinned (qr_address.mjs) and photographed once that code is drawn.
+// The recipes name no `route` for that reason: the drive opens the page.
+async function openPosters(page, base) {
+  await openPinned(page, base, '/admin/posters', { waitFor: READY });
+  await testCodeDrawn(page);
+}
+
 export const recipes = [
   {
     // The viewer-home poster, with the logo in the centre of its code.
     name: 'posters-viewer-home',
     family: 'posters',
-    route: '/admin/posters',
     auth: 'admin',
     viewport: { width: 1100, height: 900 },
     capture: 'fullPage',
-    waitFor: READY,
+    drive: async ({ page, base }) => {
+      await openPosters(page, base);
+    },
   },
   {
     // The Shiaijo A poster: the court letter, with the logo in the top corner.
     name: 'posters-court',
     family: 'posters',
-    route: '/admin/posters',
     auth: 'admin',
     viewport: { width: 1100, height: 900 },
     capture: 'fullPage',
-    waitFor: READY,
-    drive: async ({ page }) => {
+    drive: async ({ page, base }) => {
+      await openPosters(page, base);
       await page.getByRole('button', { name: 'Shiaijo A', exact: true }).click();
       await page.getByRole('button', { name: 'Shiaijo A', exact: true, pressed: true }).waitFor({ state: 'visible', timeout: 20000 });
       await page.waitForTimeout(350);

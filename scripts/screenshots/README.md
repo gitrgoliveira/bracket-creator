@@ -3,7 +3,7 @@
 Regenerates every screenshot and video the documentation embeds, by driving the
 real application in a browser.
 
-    make docs/screenshots                        # the 59 application screenshots
+    make docs/screenshots                        # the 74 application screenshots
     make docs/videos                             # the 4 application videos
     make docs/media                              # both
 
@@ -302,3 +302,28 @@ tree. If a capture you did not expect appears there, note its line (the box
 says where it moved) and keep its image from `out/` before re-running, since
 the re-run overwrites it. Then re-run: two runs disagreeing is itself the
 finding.
+
+## What a capture reads from the machine
+
+The printed QR address captures (`recipes/qr_address.mjs`) show three things
+that come from the computer the run happens on, not from the seeded
+tournament, so the recipe pins them. Without that, a run on another machine or
+network would change every one of those pictures.
+
+- **The computer's network addresses.** The server reads its own interfaces,
+  so the address status answer is rewritten as the page receives it:
+  `addresses` becomes a fixed list, `held` is judged against that list, and a
+  stored phone-test pass or confirmation carries the same list. The page still
+  makes every judgement (moved, tested, confirmed, the reprint list) from those
+  pinned facts.
+- **The record times.** When a printout was made and when the phone test
+  passed are the real clock's, so the answer pins them to 3 December, 18:42, in
+  the current year. The reprint list then always reads "3 Dec" and no year.
+- **The phone test's code.** The server makes 128 random bits on every open,
+  so the check-codes answer is rewritten to one fixed code and the test QR is
+  drawn from the same text each run. The real code is kept, and a capture that
+  shows a passed test opens it as the phone would.
+
+A new capture that shows an address, a time or a code from the machine should
+pin it the same way, with `openPinned` from that recipe, rather than seeding
+around it.

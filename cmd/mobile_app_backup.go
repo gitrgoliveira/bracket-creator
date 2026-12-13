@@ -388,6 +388,15 @@ func (o *mobileAppRestoreOptions) run(cmd *cobra.Command, archivePath string) (e
 	}
 
 	if restoredPlan.TournamentReplaced {
+		// The phone test's pass and the "This address is right" confirmation
+		// describe this computer's network, so they go with the tournament
+		// they were made for. The restore itself has succeeded: a clear that
+		// fails is a warning, never the command's error.
+		if err := store.ClearAddressCheck(); err != nil {
+			if _, werr := fmt.Fprintf(out, "Warning: could not forget the last phone test and address confirmation (%s): %v. Test the Public URL again before printing QR codes.\n", state.AddressCheckFilename, err); werr != nil {
+				return werr
+			}
+		}
 		if err := store.ClearCourtControl(); err != nil {
 			return fmt.Errorf("clear court control: %w", err)
 		}

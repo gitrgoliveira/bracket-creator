@@ -4,6 +4,11 @@ import { shownMessage } from './write_result.jsx';
 import { competitionHasRecordedResult } from './recorded_result.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { canShuffleUnseeded } from './competition_shape.jsx';
+import {
+  MovedBanner, PaperWarning, ReprintList, TagsQrGroup, PhoneTestDialog, REVEAL_LINK_NOTE_HERE,
+  tagsCarryCodes, revealNoteCompetitions, computerMoved, qrOption,
+  useAddressStatus, useQrCodesOn, scrollToPhoneTest,
+} from './qr_address.jsx';
 
 const { useState } = React;
 
@@ -32,7 +37,7 @@ export function notShuffledWarning({ status, format, rosterShuffled, players }) 
   return null;
 }
 
-export function AdminExport({ c, t, password, showToast, poolMatches, bracket }) {
+export function AdminExport({ c, t, password, showToast, poolMatches, bracket, onEditTournament }) {
   // The competition detail nests its real fields (roster, format, courts,
   // pool settings) under `c.config`; some other call sites pass an already
   // flattened object. Read from `c.config` when present, else from `c`, so
@@ -55,12 +60,28 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket })
     players: cfg.players || c.players,
   });
 
+  // Printed QR address safety (qr_address.jsx owns every judgement). The
+  // tournament's Public URL is the address the tags' QR codes open. The group
+  // shows only where the tags can carry codes; `qr=off` goes with the
+  // template download only when its box is unticked.
+  const publicURL = (t && t.publicURL) || "";
+  const qr = useAddressStatus({ password, publicURL });
+  const [codesOn, setCodesOn] = useQrCodesOn(publicURL);
+  const thisCompetition = { ...cfg, id: cid, name: c.name ?? cfg.name, status, publicNames: c.publicNames ?? cfg.publicNames };
+  const showQrGroup = tagsCarryCodes(thisCompetition, t);
+  const revealNote = revealNoteCompetitions([thisCompetition], t).length > 0 ? REVEAL_LINK_NOTE_HERE : "";
+
   const [resultsBusy, setResultsBusy] = useState(false);
   const [templateBusy, setTemplateBusy] = useState(false);
   // The last template download's failure, said on the tab beside the button
   // (a pre-draw layout that cannot be sized names its fix there), cleared by
   // the next try.
   const [templateError, setTemplateError] = useState("");
+  // The banner's "Test with your phone": the group's own test when it shows,
+  // else the same test in the dashboard's dialog (the box unticked, or no tags
+  // that carry codes), so the button never does nothing.
+  const [phoneTestOpen, setPhoneTestOpen] = useState(false);
+  const testPhone = () => { if (!scrollToPhoneTest()) setPhoneTestOpen(true); };
 
   const notify = (msg, kind) => {
     if (showToast) showToast(msg, kind);
@@ -98,8 +119,10 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket })
 
       // The server answers with the stored draw, or, before the draw, with the
       // blank layout the draw would print, its places empty.
-      const blob = await window.API.exportDrawTemplate(cid, password);
+      const blob = await window.API.exportDrawTemplate(cid, password, showQrGroup ? qrOption(codesOn) : null);
       downloadBlob(blob, `bracket-${cid}.xlsx`);
+      // The server records the printout it drew codes on; read the list again.
+      if (showQrGroup && codesOn) qr.refresh();
     } catch (err) {
       // Said on the tab, not in a passing alert, so the fix it names stays in
       // view while the operator goes to make it. A request that got no answer
@@ -119,8 +142,24 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket })
     }
   };
 
+  const moved = computerMoved(qr.status);
+  // The address the printed rows carry, or none.
+  const paperUrl = showQrGroup && codesOn ? publicURL : '';
+
   return (
-    <div className="row">
+    <>
+    {moved ? (
+      <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={testPhone} />
+    ) : qr.loaded && (
+      <>
+        {paperUrl && (
+          <PaperWarning url={paperUrl} className="qr-page-banner" onEditDetails={onEditTournament} qr={qr} />
+        )}
+        <ReprintList qr={qr} publicURL={publicURL} competitions={t && t.competitions} />
+      </>
+    )}
+    {phoneTestOpen && <PhoneTestDialog qr={qr} address={publicURL} moved={moved} onClose={() => setPhoneTestOpen(false)} />}
+    <div className="row row--start">
       <div className="card">
         <div className="card__title" style={{ marginBottom: 8 }}>Export {c.name}</div>
         <div className="card__sub" style={{ marginBottom: 14 }}>Download this competition as an Excel workbook.</div>
@@ -153,6 +192,11 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket })
             {templateError}
           </div>
         )}
+        {showQrGroup && (
+          <div className="export-qr">
+            <TagsQrGroup qr={qr} publicURL={publicURL} codesOn={codesOn} onCodesOn={setCodesOn} revealNote={revealNote} onEditDetails={onEditTournament} />
+          </div>
+        )}
       </div>
       <div className="card">
         <div className="card__title" style={{ marginBottom: 8 }}>Public viewer link</div>
@@ -163,5 +207,6 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket })
         </div>
       </div>
     </div>
+    </>
   );
 }

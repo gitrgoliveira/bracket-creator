@@ -158,6 +158,7 @@ function validateSwissSettings(format, swissRounds) {
 import { normalizeTheme } from './admin_branding.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
+import { prefersReducedMotion } from './ui.jsx';
 // bc-qual LP-5a: the qualifier-preview arithmetic AND the pool-size/winners
 // form-coupling rules are shared with admin_competition_settings.jsx (the
 // competition Settings page renders the same "Knockout qualifiers" radio),
@@ -207,8 +208,21 @@ import {
   anyCompetitionHidesNames, publicNamesApplyTargets, confirmPublicNamesApply, PUBLIC_NAMES_APPLY_FAILED,
   HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
+import {
+  useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, publicURLIsLoopback, reprintRecords, addressKeyOf,
+  computerMoved, currentAddressURLs, typedCurrentAddressURLs,
+} from './qr_address.jsx';
 
-function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
+function focusAndScrollField(el) {
+  if (!el) return;
+  try { el.focus({ preventScroll: true }); } catch (_e) { el.focus(); }
+  // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
+  if (typeof el.scrollIntoView === "function") {
+    el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }
+}
+
+function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
   // In locked mode the on-disk Password is irrelevant: auth comes
   // from TOURNAMENT_PASSWORD_HASH and the backend rejects PUTs that
   // try to set a non-empty password. Surfacing the field anyway would
@@ -317,6 +331,9 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const dateRef = useRef(null);
   const daysRef = useRef(null);
   const courtsRef = useRef(null);
+  const publicUrlRef = useRef(null);
+  const movedFocusHandledRef = useRef(false);
+  const [pendingMovedFocus, setPendingMovedFocus] = useState(false);
   const fieldRefs = { name: nameRef, date: dateRef, durationDays: daysRef, courts: courtsRef };
 
   // mp-sspn: progressive disclosure for the long optional public-info block.
@@ -325,6 +342,41 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
   const hasPublicInfo = !!(publicURL || venueAddress || venueMapURL || openingTime ||
     closingTime || websiteURL || awardsNote || infoNotes || (contacts && contacts.length));
   const [publicOpen, setPublicOpen] = useState(hasPublicInfo);
+  // bc-qrpr, bc-qrfw: the Public URL as typed is judged for paper: a local
+  // address only works on this network (the paper warning), and printouts
+  // made with another address are listed (the reprint list). The status is
+  // read for the SAVED Public URL; the judgement is made on the typed one.
+  const addressQr = useAddressStatus({ password, publicURL: tournament.publicURL });
+  const moved = computerMoved(addressQr.status);
+  const typedUnheldAddresses = typedCurrentAddressURLs(addressQr.status, publicURL);
+  const currentAddresses = moved ? currentAddressURLs(addressQr.status) : typedUnheldAddresses;
+  // While moved, or while the typed address is a local IP this computer does
+  // not hold, and the typed address is not a current one, hide the LAN
+  // paper warning: "only works on the network this computer is on now" would
+  // contradict the current-address line above it. A loopback address always
+  // warns: its sentence contradicts nothing, and no phone can open that code.
+  const typedIsCurrent = currentAddresses.some((u) => addressKeyOf(u) === addressKeyOf(publicURL));
+  const paperWarns = addressQr.loaded && publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent || publicURLIsLoopback(publicURL));
+  const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
+  const addressWarns = paperWarns || reprintShows;
+  // A warning must never sit behind a collapsed card: open it when one shows.
+  useEffect(() => { if (addressWarns) setPublicOpen(true); }, [addressWarns]);
+  // When Edit details opens after a network move, or from an address warning
+  // (`focusPublicURL`), open Public information once and focus Public URL
+  // unless the organiser already started typing in a field.
+  useEffect(() => {
+    if (!(moved || focusPublicURL) || movedFocusHandledRef.current) return;
+    movedFocusHandledRef.current = true;
+    const active = typeof document !== "undefined" ? document.activeElement : null;
+    if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "") || active.isContentEditable)) return;
+    setPublicOpen(true);
+    setPendingMovedFocus(true);
+  }, [moved, focusPublicURL]);
+  useEffect(() => {
+    if (!pendingMovedFocus || !publicOpen) return;
+    setPendingMovedFocus(false);
+    focusAndScrollField(publicUrlRef.current);
+  }, [pendingMovedFocus, publicOpen]);
 
   // mp-sspn: dirty tracking for the unsaved-changes cue + cancel guard.
   // Branding colours/title ride along on "Save changes" (via onThemeChange ->
@@ -361,13 +413,7 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
     setError(message);
     setErrorField(field);
     const ref = fieldRefs[field];
-    if (ref && ref.current) {
-      try { ref.current.focus({ preventScroll: true }); } catch (_e) { ref.current.focus(); }
-      // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
-      const reduce = typeof window.matchMedia === "function" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      ref.current.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
-    }
+    if (ref && ref.current) focusAndScrollField(ref.current);
     return false;
   };
 
@@ -660,9 +706,15 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
               <label className="field__label" htmlFor="edit-public-url">Public URL</label>
               <input
                 id="edit-public-url"
+                ref={publicUrlRef}
                 className="input"
                 value={publicURL}
-                onChange={(e) => setPublicURL(e.target.value)}
+                aria-describedby={[
+                  "edit-public-url-hint",
+                  ...currentAddresses.map((_, i) => `edit-public-url-current-address-${i}`),
+                  paperWarns && "edit-public-url-paper-warning",
+                ].filter(Boolean).join(" ")}
+                onChange={(e) => { movedFocusHandledRef.current = true; setPublicURL(e.target.value); }}
                 placeholder="https://my-tournament.example.com"
               />
               {/* Both outcomes named, because they are NOT the same outcome
@@ -678,7 +730,43 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                   this in four places, including the scanner's side of it in
                   the spectator guide; the field the operator actually reads
                   while deciding did not. */}
-              <div className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
+              <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
+              {currentAddresses.length > 0 && (
+                <div className="alert alert--warn qr-banner qr-current-address" data-testid="qr-current-address">
+                  <span className="qr-banner__icon"><Icon name="triangle-alert" size={16} /></span>
+                  <div className="qr-banner__body">
+                    {currentAddresses.map((u, i) => (
+                      <div key={u} className="qr-current-address__line">
+                        <span id={`edit-public-url-current-address-${i}`}>
+                          {moved ? (
+                            <>This computer is now at <code>{u}</code>.</>
+                          ) : (
+                            <>
+                              This computer is not at <code>{publicURL.trim()}</code>; it is at <code>{u}</code>.
+                              {i === 0 && " QR codes printed with the typed address only open if that address reaches this server."}
+                            </>
+                          )}
+                        </span>
+                        {addressKeyOf(publicURL) === addressKeyOf(u) ? (
+                          <span className="field__hint">Filled in. Save changes to use it.</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn"
+                            onClick={() => {
+                              setPublicURL(u);
+                              movedFocusHandledRef.current = true;
+                              if (publicUrlRef.current) publicUrlRef.current.focus();
+                            }}
+                          >
+                            {currentAddresses.length === 1 ? "Use this computer's address" : `Use ${u}`}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               {publicURL.trim() === "" && isNonPublicOrigin(window.location.origin) && (
                 <window.FieldError>
                   {(() => {
@@ -687,6 +775,20 @@ function AdminEditTournament({ tournament, onCancel, onSave, onReload, refusal, 
                     return `Links will use this device's address (${label}), which may not be reachable by remote attendees. Set a Public URL to fix this.`;
                   })()}
                 </window.FieldError>
+              )}
+              {addressWarns && (
+                <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
+                  {paperWarns && <PaperWarning id="edit-public-url-paper-warning" url={publicURL} qr={addressQr} />}
+                  <ReprintList
+                    qr={addressQr}
+                    publicURL={publicURL}
+                    competitions={tournament.competitions}
+                    className=""
+                    clearable={!moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    movedFirst={moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+                    useAddressFirst={typedUnheldAddresses.length > 0 && addressKeyOf(publicURL) !== addressKeyOf(tournament.publicURL)}
+                  />
+                </div>
               )}
             </div>
             <div className="field">

@@ -32,6 +32,13 @@ const (
 	WALDirName      = ".wal"
 )
 
+// QRAddressFilename is the file at the data folder's root that records the
+// printouts carrying QR codes and the address each points at. It travels in
+// a tournament archive beside tournament.md. Its companion address-check.json
+// (the phone test and the "This address is right" confirmation) describes the
+// computer's network and travels in no archive.
+const QRAddressFilename = "qr-address.json"
+
 const (
 	CodeNotAZip                  = "not_a_zip"
 	CodeManifestMissing          = "manifest_missing"
@@ -297,7 +304,7 @@ func validatePathForScope(p string, scope Scope) (string, error) {
 	segments := strings.Split(p, "/")
 	switch scope {
 	case ScopeTournament:
-		if p == "tournament.md" {
+		if p == "tournament.md" || p == QRAddressFilename {
 			return "", nil
 		}
 		if (segments[0] == BrandingDirName || segments[0] == SponsorsDirName) && len(segments) >= 2 {

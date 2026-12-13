@@ -31,6 +31,8 @@ const STUBBED_GLOBALS = {
     estimateDraft: vi.fn().mockResolvedValue(null),
     fetchCalendar: vi.fn().mockResolvedValue({ days: [], courts: [], competitions: [] }),
     getNumberPrefixDefault: vi.fn().mockResolvedValue({ numberPrefix: '' }),
+    // The Public URL field's address status refreshes on server events.
+    subscribeToEvents: vi.fn(() => () => {}),
   },
 };
 

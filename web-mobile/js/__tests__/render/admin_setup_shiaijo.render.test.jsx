@@ -34,6 +34,8 @@ const STUBBED_GLOBALS = {
   API: {
     importCompetitions: vi.fn().mockResolvedValue({ results: [] }),
     updateTournament: vi.fn().mockResolvedValue(null),
+    // The Public URL field's address status refreshes on server events.
+    subscribeToEvents: vi.fn(() => () => {}),
   },
 };
 

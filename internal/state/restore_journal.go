@@ -51,7 +51,7 @@ const (
 
 // restoreStep is one rename. Path is the live path relative to the data
 // folder, with forward slashes ("competitions/<id>", "tournament.md",
-// "branding", "sponsors").
+// "qr-address.json", "branding", "sponsors").
 type restoreStep struct {
 	Kind restoreStepKind `json:"kind"`
 	Path string          `json:"path"`
@@ -79,7 +79,7 @@ func (s *Store) restoreTokenDir(token string) string {
 // hand-edited or damaged journal cannot rename anything else in the folder.
 func validRestoreStepPath(p string) bool {
 	switch p {
-	case "tournament.md", BrandingDirName, SponsorsDirName:
+	case "tournament.md", QRAddressFilename, BrandingDirName, SponsorsDirName:
 		return true
 	}
 	dir, id := path.Split(p)
@@ -99,6 +99,29 @@ func (j restoreJournal) validate() error {
 		}
 	}
 	return nil
+}
+
+// removedCompetitions returns the ids of competitions the journal moves out
+// without moving anything back into the same path, sorted. A replaced
+// competition has both a move out and a move in, so it is not listed.
+func (j restoreJournal) removedCompetitions() []string {
+	movedIn := map[string]bool{}
+	for _, st := range j.Steps {
+		if st.Kind == restoreMoveIn {
+			movedIn[st.Path] = true
+		}
+	}
+	var removed []string
+	for _, st := range j.Steps {
+		if st.Kind != restoreMoveOut || movedIn[st.Path] {
+			continue
+		}
+		if dir, id := path.Split(st.Path); dir == "competitions/" && id != "" {
+			removed = append(removed, id)
+		}
+	}
+	slices.Sort(removed)
+	return slices.Compact(removed)
 }
 
 // writeRestoreJournal writes the journal atomically and fsyncs the token
@@ -232,6 +255,16 @@ func (s *Store) recoverRestoresLocked() error {
 		slog.Info("state: rolling forward an interrupted restore", "dir", tokenDir, "steps", len(j.Steps))
 		if err := s.runRestoreJournal(tokenDir, j); err != nil {
 			return err
+		}
+		if removed := j.removedCompetitions(); len(removed) > 0 {
+			// Drop after the journal runs because a tournament restore may
+			// move qr-address.json in as one of its steps.
+			s.tournamentMu.Lock()
+			derr := s.dropPrintRecordsOfLocked(removed...)
+			s.tournamentMu.Unlock()
+			if derr != nil {
+				slog.Warn("state: the print records of removed competitions were not dropped during restore recovery", "ids", removed, "error", derr)
+			}
 		}
 		if err := s.finishRestoreToken(tokenDir); err != nil {
 			return err

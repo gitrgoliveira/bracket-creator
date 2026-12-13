@@ -11,6 +11,19 @@ import { API } from '../../api_client.jsx';
 import { AdminExport } from '../../admin_schedule_export.jsx';
 import { NOT_SENT_NO_CONNECTION } from '../../write_result.jsx';
 
+// The page reads the printed QR address status as it opens and listens for the
+// events that change it. That read, its stream and what the page draws from it
+// are admin_schedule_export_qr_address.render.test.jsx's: here no status is in
+// hand, so no banner and no reprint list, and the status read adds no request
+// to the ones this file counts.
+const addressStatus = vi.hoisted(() => ({
+  status: null, refresh: () => Promise.resolve(null), apply: () => {},
+}));
+vi.mock('../../qr_address.jsx', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAddressStatus: ({ password }) => ({ ...addressStatus, password }),
+}));
+
 const competition = {
   id: 'c1',
   name: 'Open Men',

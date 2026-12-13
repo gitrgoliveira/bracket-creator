@@ -20,6 +20,18 @@ type SourceWorkbook struct {
 	Title string
 	// IsTeam marks a team-registration workbook; excluded from the Tags group.
 	IsTeam bool
+	// CompetitionID is the tournament-app competition the workbook was
+	// exported from, empty for a CLI workbook read from a file. The pipeline
+	// does not read it; a caller names the competition when it records the
+	// printout (TagCodesPrinted).
+	CompetitionID string
+	// TagCodes is how many competitors' tags on the workbook's Tags sheet
+	// carry a QR code (helper.CreateTagsSheetWithReveal's count), 0 when the
+	// tags were printed without codes or the workbook has no Tags sheet.
+	TagCodes int
+	// TagAddress is the Public URL those QR codes point at, empty when
+	// TagCodes is 0.
+	TagAddress string
 }
 
 func (s SourceWorkbook) titleOrStem() string {
@@ -146,7 +158,7 @@ func (g *Generator) buildGroup(ctx context.Context, grp Group, conv []converted,
 	extractSeq := 0
 
 	for _, c := range conv {
-		if grp.SkipTeamWorkbooks && c.src.IsTeam {
+		if !grp.takes(c.src) {
 			continue
 		}
 		wanted := grp.resolveSheets(c.sheetNamesPresent())

@@ -4,7 +4,7 @@
 #
 # Run it on a Mac (`make package/macos`, or this script from anywhere): the
 # menu-bar icon needs cgo, which goreleaser cannot cross-compile, so the app is
-# built here rather than by goreleaser (its own darwin binaries carry no icon).
+# built here and goreleaser builds nothing for macOS.
 #
 # What it does, in order:
 #   1. the front end, built by the same target goreleaser's before hook runs

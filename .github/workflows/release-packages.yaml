@@ -13,8 +13,8 @@ name: Release packages
 #     the installer wraps the exe from the zip goreleaser published (checked
 #     against goreleaser's checksums.txt), and both packages are uploaded to
 #     that release with packages-checksums.txt beside goreleaser's
-#     checksums.txt, which cannot list files uploaded after it; then, for a
-#     stable tag, the Homebrew cask (packaging/homebrew/bracket-creator.rb)
+#     checksums.txt, which cannot list files uploaded after it; then, for the
+#     newest stable tag, the Homebrew cask (packaging/homebrew/bracket-creator.rb)
 #     is filled with the DMG's version and SHA-256 and written to
 #     gitrgoliveira/homebrew-tap;
 #   - on a pull request that touches the packaging, and by hand (Actions,
@@ -458,8 +458,8 @@ jobs:
           gh release upload "$TAG" "${files[@]}" packages-checksums.txt \
             --repo "$GITHUB_REPOSITORY" --clobber
 
-  # On a stable release only: the Homebrew cask, which installs the DMG's app,
-  # filled from packaging/homebrew/bracket-creator.rb with the version and the
+  # On the newest stable release only: the Homebrew cask, which installs the
+  # DMG's app, filled from packaging/homebrew/bracket-creator.rb with the version and the
   # SHA-256 of the DMG just uploaded, and written to Casks/bracket-creator.rb
   # in gitrgoliveira/homebrew-tap. The formula (Formula/bracket-creator.rb) is
   # the release workflow's homebrew job; this job never touches it.
@@ -482,21 +482,16 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          case "$TAG" in
-            *-*)
-              echo "Prerelease tag ${TAG}; skipping the Homebrew cask."
-              exit 0
-              ;;
-          esac
+          newest="$(packaging/homebrew/newest-stable.sh "$TAG")"
+          if [ "$newest" != yes ]; then
+            echo "${TAG} is not the newest stable release; skipping the Homebrew cask."
+            exit 0
+          fi
           if [ -z "${TAP_TOKEN}" ]; then
             echo "::error::HOMEBREW_TAP_TOKEN secret is not set. Create a fine-grained PAT with contents:write on gitrgoliveira/homebrew-tap and add it as a repo secret, or write Casks/bracket-creator.rb manually from packaging/homebrew/bracket-creator.rb (version + sha256)."
             exit 1
           fi
           VERSION="${TAG#v}"
-          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Tag ${TAG} is not vMAJOR.MINOR.PATCH; the cask's url cannot be built from it. Write Casks/bracket-creator.rb manually."
-            exit 1
-          fi
           dmg="dmg/bracket-creator_${TAG}_darwin_universal.dmg"
           if [ ! -f "$dmg" ]; then
             echo "::error::The macos-dmg artifact holds no ${dmg#dmg/}, the file the cask's url names: $(ls dmg)"
@@ -519,23 +514,4 @@ jobs:
             echo "::error::The cask template's version or sha256 line did not match the expected format; aborting. Write ${CASK} manually."
             exit 1
           fi
-          cd tap
-          git add "$CASK"
-          if git diff --cached --quiet; then
-            echo "Cask already at ${TAG}; nothing to do."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Bump bracket-creator cask to ${TAG}"
-          # The formula bump pushes to the same branch at about the same time,
-          # so a refused push rebases onto it and tries again.
-          for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            echo "Push refused (attempt ${attempt}); rebasing onto the tap's main."
-            git pull --rebase origin main
-          done
-          echo "::error::Could not push ${CASK} to gitrgoliveira/homebrew-tap after 3 attempts."
-          exit 1
+          packaging/homebrew/push-tap.sh tap "$CASK" "Bump bracket-creator cask to ${TAG}"

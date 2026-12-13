@@ -126,5 +126,10 @@ archives:
       - manpages/*
 
 release:
+  # A prerelease tag is never GitHub's latest release, and a patch to an older
+  # line is not either (legacy: GitHub picks the higher version). The docs'
+  # releases/latest/download links and the Homebrew cask's livecheck follow it.
+  prerelease: auto
+  make_latest: legacy
   footer: |
     **Full Changelog**: https://github.com/gitrgoliveira/bracket-creator/compare/{{ .PreviousTag }}...{{ .Tag }}

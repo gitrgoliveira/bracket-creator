@@ -79,7 +79,11 @@ flowchart TB
     gr --> rel
     pkg --> smoke["Smoke test<br/>Linux packages"]
     gr --> brew["Bump Homebrew<br/>formula"]
+    gr --> inst["Release packages<br/>Windows installer<br/>macOS disk image"]
+    inst --> rel
+    inst --> cask["Bump Homebrew<br/>cask"]
     brew --> tap["gitrgoliveira/<br/>homebrew-tap"]
+    cask --> tap
     arch ~~~ pkg
 ```
 
@@ -109,6 +113,9 @@ CI publishes **three images** to GHCR, each built for amd64 and arm64:
       new disk image.
     - **Bump Homebrew formula** points the formula in the `gitrgoliveira/homebrew-tap`
       repository at the new tag's source archive (the formula builds from source).
+- **Homebrew follows the newest stable release only.** A prerelease, or a patch to an older line,
+  changes neither the formula nor the cask. Homebrew installs whatever version the tap names, so
+  an older one would replace a newer app.
 
 ## 2. Runtime composition (container + proxy + disk)
 
@@ -166,7 +173,8 @@ flowchart TB
 | **Oracle Always Free** (`deploy/oracle/`) | Terraform; Ampere A1 (arm64, 12 GB RAM), 10 TB/month egress | large events (1000+ viewers) |
 
 - **Getting the binary.** There are four ways to get it:
-    - install it from the Homebrew tap (`gitrgoliveira/tap`, built from source);
+    - install it from the Homebrew tap (`gitrgoliveira/tap`): the formula builds from source, and
+      the cask installs the macOS app;
     - install it from the deb, rpm, or apk package;
     - install it from a release archive;
     - build it with `make go/build`.

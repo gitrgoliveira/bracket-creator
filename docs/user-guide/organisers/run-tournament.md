@@ -476,6 +476,8 @@ Scoring a match of a draw-ready competition starts it, so that also makes its dr
 
 A self-run tournament has no **Publish draw** button: its draw is public as soon as it is made, because the competitors run their matches from the public pages.
 
+A published draw also puts its competition on the calendar spectators see. To share the plan of the day before you make any draw, use **Publish calendar**. Refer to [Show the calendar to spectators](#show-the-calendar-to-spectators).
+
 <!-- The build rewrites a raw-HTML src as relative to THIS Markdown file
      (docs/user-guide/organisers/run-tournament.md), the same as a Markdown
      image path: two levels up to docs/, not three. -->
@@ -821,11 +823,11 @@ Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs
 
 To add a competition, click an empty time on a day and choose **Add competition here**. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that covers it. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a [pause](#pauses).
 
-If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, or change a pause, until the connection is back.
+If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, change a pause, or publish the calendar, until the connection is back.
 
 Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
 
-![The competition calendar of a two-day tournament with shiai-jo A and B: the opening ceremony and lunch drawn as bands across each day, a drawn competition with its times from the draw, and two dashed estimate blocks that say how many entries they expect.](../../screenshots/mobile-calendar.png)
+![The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony and lunch are drawn as bands across each day. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect.](../../screenshots/mobile-calendar.png)
 
 When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.
 
@@ -837,6 +839,27 @@ The calendar can also show the following:
 - **A competition of unknown length.** A competition with no participants yet and no expected number is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
 - **Settings that could not be read.** A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's `config.md` file rather than think it was never created.
 - **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. **Change it** opens that pause so you can correct it.
+
+### Show the calendar to spectators
+
+Spectators have a calendar of their own, on the public **Schedule** page. They can read it but not change it. It shows each competition's name, shiai-jo, start and finish, and the pauses. A line at the top of your calendar says what they can see now.
+
+**Before you publish the calendar**, a competition joins the spectators' calendar when you [publish its draw](#keep-the-draw-from-the-public-until-it-is-ready) or when it starts. The pauses show with it. Until a first competition joins, spectators have no calendar, and the Schedule page shows only the list of matches. Your calendar reads "Not published. Spectators see only competitions whose draw is published."
+
+**Click Publish calendar** to show the whole plan at once: every competition, drawn or not, and every pause. You can do this weeks ahead, before any draw is made. It asks nothing first. Your calendar then reads "Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once." **Open the Schedule page** beside it opens the public page in a new tab, so you can check what spectators see.
+
+**Click Unpublish** to take the plan back. Spectators then see only the competitions whose draw is published or that have started. The app says "Calendar unpublished. Anyone who looked still has what they saw.", so tell people if the plan changes.
+
+Good to know:
+
+- Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
+- A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
+- A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.
+- In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it.
+
+![The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, the pauses as bands across each day, and each competition with its start and finish.](../../screenshots/public-calendar.png)
+
+Refer to [The Schedule page](../spectators/following.md#the-schedule-page) for how spectators use it.
 
 ### Moving a competition on the calendar
 

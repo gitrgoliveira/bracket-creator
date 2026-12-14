@@ -24,7 +24,7 @@ import { armTwoTap, tapOnSide } from './pace.mjs';
 import { createCompetition } from './wizard.mjs';
 import { generateDraw, pasteRoster } from './competition.mjs';
 import {
-  competitionTab, homeNowRow, matchCard, openViewer, poolRow, recentResult, scheduleRow, upNextRow,
+  competitionTab, homeNowRow, matchCard, openMatchList, openViewer, poolRow, recentResult, scheduleRow, upNextRow,
 } from './public.mjs';
 import * as Engi from './engi.mjs';
 import * as Team from './team.mjs';
@@ -92,8 +92,7 @@ export async function doorRow(page, door, { id, shiro, aka, tab = 'Pools', recen
       await openViewer(page, id);
       return (recent ? recentResult(page, { shiro, aka }) : upNextRow(page, { shiro, aka })).first();
     case 'schedule':
-      await page.goto('/schedule');
-      await expect(page.locator('.viewer__body')).toBeVisible();
+      await openMatchList(page);
       return scheduleRow(page, { shiro, aka }).first();
     default:
       throw new Error(`doorRow: no door "${door}" (one of ${DOORS.join(', ')})`);

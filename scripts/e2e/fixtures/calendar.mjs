@@ -1,4 +1,5 @@
-// The competition calendar (/admin/calendar, admin_calendar.jsx): its pauses,
+// The competition calendar (/admin/calendar, admin_calendar.jsx): its Publish
+// calendar button and the public calendar it shows (viewer_calendar.jsx), its pauses,
 // its blocks, its clock rows, the Move dialog, the "Moved ... just now" line and its Undo. Every selector
 // for those lives here.
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ export async function pressInLayer(page, loc, shown) {
 }
 
 // Fills in the pause form that is open and saves it, then waits for its band.
-// p: { name, day (0 for every day), start, length }.
+// p: { name, day (0 for every day), start, length, matchesGoOn }.
 export async function fillPause(page, p) {
   const form = page.getByTestId('cal-pause-dialog');
   await expect(form).toBeVisible();
@@ -28,6 +29,7 @@ export async function fillPause(page, p) {
   if (p.day !== undefined) await form.getByLabel('On', { exact: true }).selectOption(String(p.day));
   await form.getByLabel('Starts at').fill(p.start);
   await form.getByLabel('Length').fill(p.length);
+  if (p.matchesGoOn) await pressInLayer(page, form.getByLabel('Matches stop for this pause'), shown);
   await pressInLayer(page, form.getByRole('button', { name: 'Save pause' }), shown);
   await expect(form).toHaveCount(0);
 }
@@ -39,6 +41,24 @@ export async function openCalendar(page) {
   await page.goto('/admin/calendar');
   await expect(page.locator('.cal-grid-frame')).toBeVisible();
 }
+
+// Who sees the calendar (admin_calendar.jsx): the button's two labels, the line
+// under the heading in each state, and the toasts a tap leaves.
+export const CALENDAR_VISIBILITY = {
+  publish: 'Publish calendar',
+  unpublish: 'Unpublish',
+  unpublishedHint: 'Not published. Spectators see only competitions whose draw is published.',
+  publishedHint: 'Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once. Open the Schedule page',
+  publishedToast: 'Calendar published. Spectators can see it now.',
+  unpublishedToast: 'Calendar unpublished. Anyone who looked still has what they saw.',
+};
+export const calendarPublishToggle = (page) => page.getByTestId('cal-publish-toggle');
+export const calendarPublishedHint = (page) => page.getByTestId('cal-published-hint');
+
+// The public Schedule page's Calendar tab: a row of a day's list on a phone, a
+// block of the read-only grid on anything wider.
+export const publicRow = (page, text) => page.locator('.pubcal-row').filter({ hasText: text });
+export const publicBlock = (page, name) => page.locator('.pubcal [data-testid="cal-block"]').filter({ hasText: name });
 
 // A block's open control, named by its accessible label, which starts
 // "<name>, HH:MM to [about ]HH:MM." (`within` narrows it to one day's body).

@@ -52,7 +52,7 @@ import {
 import { dwell, rendered, settled as paceSettled, untilStable } from '../fixtures/pace.mjs';
 import { EXPECT_TIMEOUT_MS } from '../fixtures/devices.mjs';
 import { tapSize } from '../fixtures/pointer.mjs';
-import { openTvBoard, tvBoard } from '../fixtures/public.mjs';
+import { openMatchList, openTvBoard, tvBoard } from '../fixtures/public.mjs';
 import {
   ROSTER_12, winnerOf, editorSides, slotMarks, inlineRunning, ensureRunning,
   playRunningBout, recordDecision, correctCompleted, queuedPoolBouts,
@@ -406,7 +406,7 @@ test.describe('shared-shiaijo', () => {
 
     // S7 / P8 / D2: the public surfaces for A before play.
     await openTvBoard(TV, 'A');
-    await P.goto('/schedule');
+    await openMatchList(P);
     // Both screens fill from the server after they load: the text they settle on.
     await untilStable(async () => [await tvBoard(TV).innerText(), await P.locator('body').innerText()]);
     r({ step: 'S7 public', action: 'TV board A and the public schedule before play', variant: 'P8 record (D2)',
@@ -463,7 +463,7 @@ test.describe('shared-shiaijo', () => {
       await expect(nextLine).toContainText(second.shiro);
       await expect(nextLine).toContainText(second.aka);
     }
-    await P.goto('/schedule');
+    await openMatchList(P);
     const nextUp = scheduleColumn(P, 'A').locator('.tw-match')
       .filter({ has: P.locator('.tw-match__queue', { hasText: /^Next up$/ }) });
     await expect(nextUp).toHaveCount(1);
@@ -1015,7 +1015,7 @@ test.describe('shared-shiaijo', () => {
     expect(same(await sides(upNextCard(C)), bouts.sf2)).toBe(true);
     const onConsole = await showsPace(upNextCard(C), 'the console Next card', atConsole);
     const atSchedule = await expectSf(P);
-    await P.goto('/schedule');
+    await openMatchList(P);
     const sfRow = scheduleColumn(P, 'A').locator('.tw-match').filter({ hasText: bouts.sf2.shiro }).filter({ hasText: bouts.sf2.aka }).first();
     await expect(sfRow).toBeVisible();
     const onSchedule = await showsPace(sfRow, 'the public schedule row', atSchedule);

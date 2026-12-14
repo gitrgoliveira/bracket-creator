@@ -99,6 +99,8 @@ export function client(base, headers = {}) {
     generateDraw: (id) => call('POST', `/api/competitions/${id}/generate-draw`),
     publishDraw: (id) => call('POST', `/api/competitions/${id}/publish-draw`),
     unpublishDraw: (id) => call('POST', `/api/competitions/${id}/unpublish-draw`),
+    // The organiser's calendar page's Publish calendar button.
+    publishCalendar: () => call('POST', '/api/tournament/publish-calendar'),
     start: (id) => call('POST', `/api/competitions/${id}/start`),
     viewer: (id) => call('GET', `/api/viewer/competitions/${id}`),
 

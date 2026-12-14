@@ -169,7 +169,7 @@ function PublicBlock({ block, day }) {
           <div className="cal-block__content">
             <div className="cal-block__name">
               {comp.name}
-              {block.short && !block.isPlaceholder && <span className="cal-block__short-start"> · {start}</span>}
+              {block.short && !block.isPlaceholder && <span className="cal-block__short-start"> · {time}</span>}
             </div>
             <div className="cal-block__time">{time}</div>
           </div>

@@ -61,6 +61,14 @@ afterEach(() => {
 });
 
 describe('the Schedule page tabs', () => {
+  it('gives a competition too short for two lines its start and finish on the one it has', async () => {
+    setWidth(1280);
+    window.API.fetchViewerCalendar = vi.fn(async () => ({ ...CALENDAR, competitions: [comp('s', 'Short Cup', 1, ['A'], 600, 620)] }));
+    render(page());
+    await settle();
+    expect(screen.getByTestId('cal-block').querySelector('.cal-block__name').textContent).toBe('Short Cup · 10:00 to 10:20');
+  });
+
   it('opens on Calendar, with Every match one tab away', async () => {
     render(page());
     await settle();

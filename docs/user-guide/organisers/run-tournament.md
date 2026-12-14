@@ -844,7 +844,7 @@ The calendar can also show the following:
 
 Spectators have a calendar of their own, on the public **Schedule** page. They can read it but not change it. It shows each competition's name, shiai-jo, start and finish, and the pauses. A line at the top of your calendar says what they can see now.
 
-**Before you publish the calendar**, a competition joins the spectators' calendar when you [publish its draw](#keep-the-draw-from-the-public-until-it-is-ready) or when it starts. The pauses show with it. Until a first competition joins, spectators have no calendar, and the Schedule page shows only the list of matches. Your calendar reads "Not published. Spectators see only competitions whose draw is published."
+**Before you publish the calendar**, a competition joins the spectators' calendar when you [publish its draw](#keep-the-draw-from-the-public-until-it-is-ready) or when it starts. The pauses show with it. Until a first competition joins, spectators have no calendar, and the Schedule page shows only the list of matches. Your calendar reads "Not published. Spectators see only competitions whose draw is published or that have started."
 
 **Click Publish calendar** to show the whole plan at once: every competition, drawn or not, and every pause. You can do this weeks ahead, before any draw is made. It asks nothing first. Your calendar then reads "Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once." **Open the Schedule page** beside it opens the public page in a new tab, so you can check what spectators see.
 

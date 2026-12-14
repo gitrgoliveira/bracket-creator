@@ -121,7 +121,7 @@ export const CALENDAR_UNPUBLISHED_TOAST = 'Calendar unpublished. Anyone who look
 export function calendarUnpublishedHint(tournament) {
   return tournament.mode === 'self-run'
     ? 'Not published. Spectators see only competitions whose draw is made.'
-    : 'Not published. Spectators see only competitions whose draw is published.';
+    : 'Not published. Spectators see only competitions whose draw is published or that have started.';
 }
 
 // Stands in for a shell component (AdminTopbar, Breadcrumbs) not yet on window.

@@ -34,7 +34,7 @@ describe('Publish calendar', () => {
     let done;
     window.API.publishCalendar.mockReturnValue(new Promise((r) => { done = r; }));
     await open();
-    expect(screen.getByTestId('cal-published-hint').textContent).toBe('Not published. Spectators see only competitions whose draw is published.');
+    expect(screen.getByTestId('cal-published-hint').textContent).toBe('Not published. Spectators see only competitions whose draw is published or that have started.');
     const button = screen.getByRole('button', { name: 'Publish calendar' });
     expect(button.nextElementSibling.textContent).toBe('+ Add a pause');
     fireEvent.click(button);

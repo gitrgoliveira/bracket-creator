@@ -47,7 +47,7 @@ export async function openCalendar(page) {
 export const CALENDAR_VISIBILITY = {
   publish: 'Publish calendar',
   unpublish: 'Unpublish',
-  unpublishedHint: 'Not published. Spectators see only competitions whose draw is published.',
+  unpublishedHint: 'Not published. Spectators see only competitions whose draw is published or that have started.',
   publishedHint: 'Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once. Open the Schedule page',
   publishedToast: 'Calendar published. Spectators can see it now.',
   unpublishedToast: 'Calendar unpublished. Anyone who looked still has what they saw.',

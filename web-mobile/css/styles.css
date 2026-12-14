@@ -12702,6 +12702,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 /* The public calendar's block: nothing to press on it. */
 .cal-block--read {
+  min-height: 22px; /* a competition of a few minutes keeps room for its one line */
   cursor: default;
 }
 

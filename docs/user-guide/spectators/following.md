@@ -50,7 +50,7 @@ Tap **Full schedule** on the home page to open the **Schedule** page. It has two
 - **Calendar** is the plan of each day: the competitions, their shiai-jo, when each one starts and finishes, and the pauses.
 - **Every match** lists all the matches across every shiai-jo and competition. You can filter it by competitor, team, dojo or number.
 
-On a phone, the calendar is a list in time order, one day after another. On a computer, it is a timetable with a column for each shiai-jo, where a short competition may show only its name and start. If the tournament has more days than fit, use the arrows above the timetable to see the others. A pause that matches carry on through is marked *matches go on*.
+On a phone, the calendar is a list in time order, one day after another. On a computer, it is a timetable with a column for each shiai-jo. If the tournament has more days than fit, use the arrows above the timetable to see the others. A pause that matches carry on through is marked *matches go on*.
 
 <figure class="bc-fig" markdown="span">
   ![The Calendar tab on a phone: the first day's competitions and pauses in time order, each competition with its shiai-jo and finish time, and a grading marked matches go on.](../../screenshots/public-calendar-phone.png){ .bc-phone }

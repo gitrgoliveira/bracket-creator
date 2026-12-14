@@ -615,6 +615,7 @@ export function withContentKeys(items, keyOf) {
 export function AdminCalendarPage({
   tournament,
   password,
+  initialDate,
   onBack,
   onLogout,
   onViewerMode,
@@ -640,6 +641,8 @@ export function AdminCalendarPage({
   const [phoneDay, setPhoneDay] = useState(1);
   const [containerWidth, setContainerWidth] = useState(1024);
   const [frameWidth, setFrameWidth] = useState(undefined);
+  const [widthMeasured, setWidthMeasured] = useState(false);
+  const pendingInitialDateRef = useRef(initialDate || null);
 
   const [isCoarse, setIsCoarse] = useState(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -666,6 +669,7 @@ export function AdminCalendarPage({
   const slotDownRef = useRef(null); // where a press on an empty place of a day began
   const suppressClickRef = useRef(false);
   const refreshHeldRef = useRef(false);
+  const serverReadSeqRef = useRef(0);
 
   // Monitor coarse pointer media query
   useEffect(() => {
@@ -681,7 +685,7 @@ export function AdminCalendarPage({
     }
   }, []);
 
-  // Fetch calendar from API
+  // Fetch calendar from API. Returns true when a server calendar read landed.
   const fetchCal = useCallback(async () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -699,11 +703,15 @@ export function AdminCalendarPage({
       }
       const audience = currentReadAudienceKey();
       const data = await apiFn(password, controller.signal);
+      if (controller.signal.aborted) return false;
+      serverReadSeqRef.current += 1;
       setCalendar(data);
       setStoredAt(null);
+      setPendingMove((p) => (p && p.saved ? null : p));
       operatorSnapshot.keepCalendar(data, { audience });
+      return true;
     } catch (err) {
-      if (err.name === 'AbortError') return;
+      if (err.name === 'AbortError') return false;
       // A first read the server never answered (an error with no `status`)
       // opens the calendar this tablet stored, when it holds one; an answer (a
       // refused password, a server fault) is shown as it is, and a read that
@@ -712,7 +720,7 @@ export function AdminCalendarPage({
       const stored = unanswered && !calendarRef.current
         ? await operatorSnapshot.openCalendar(currentReadAudienceKey(), controller.signal)
         : null;
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) return false;
       if (stored) {
         setCalendar(stored.data);
         setStoredAt(stored.takenAt);
@@ -721,6 +729,7 @@ export function AdminCalendarPage({
       } else {
         setError(err.message || 'Could not load the calendar.');
       }
+      return false;
     } finally {
       // A newer fetch aborted this one and owns the loading flag now.
       if (abortControllerRef.current === controller) setLoading(false);
@@ -778,6 +787,7 @@ export function AdminCalendarPage({
       setFrameWidth(el.clientWidth ? el.clientWidth - padding - 2 : undefined);
     };
     updateWidth();
+    setWidthMeasured(true);
 
     if (typeof ResizeObserver !== 'undefined') {
       const ro = new ResizeObserver(() => updateWidth());
@@ -878,6 +888,7 @@ export function AdminCalendarPage({
   const commitMove = async (args) => {
     const move = await saveMove({ password, ...args });
     setLastMove(move);
+    setPendingMove((p) => (p && p.saved ? null : p));
     // The shiaijo are named when they changed: a move across lanes keeps its time.
     const onCourts = (courts) => ((move.before.courts || []).join() === (move.after.courts || []).join() ? '' : ` on Shiaijo ${joinCourts(courts || [])}`);
     pushToast(`Moved ${move.name} from ${dayLabelFor(move.before.date)} at ${move.before.startTime}${onCourts(move.before.courts)} to ${dayLabelFor(move.after.date)} at ${move.after.startTime}${onCourts(move.after.courts)}.`, 'success');
@@ -887,13 +898,17 @@ export function AdminCalendarPage({
   };
 
   const commitMoveFromDrop = async (args) => {
+    let read;
     try {
-      const { read } = await commitMove(args);
-      await read;
+      ({ read } = await commitMove(args));
     } catch (err) {
       pushToast(moveErrorMessage(err), 'error');
       if (err.code === 'config_changed') fetchCal();
+      return 'refused';
     }
+    const seqBefore = serverReadSeqRef.current;
+    const landed = await read;
+    return landed || serverReadSeqRef.current > seqBefore ? 'shown' : 'unread';
   };
 
   const handleUndo = async () => {
@@ -903,6 +918,7 @@ export function AdminCalendarPage({
       await undoMove({ password, move: lastMove });
       pushToast(`Undone. ${lastMove.name} is back where it was.`, 'success');
       setLastMove(null);
+      setPendingMove((p) => (p && p.saved ? null : p));
       fetchCal();
     } catch (err) {
       pushToast(moveErrorMessage(err), 'error');
@@ -923,10 +939,15 @@ export function AdminCalendarPage({
     const courts = isDrawn(comp) ? (comp.placement.courts || []) : target.courts;
     if (!isDrawn(comp)) {
       // The block stays where it was dropped while the save is on its way; a
-      // refused save puts it back.
+      // refused save puts it back, and an unread save holds it until a server
+      // calendar read lands.
       setPendingMove({ competitionId: comp.id, day: target.day, startMins: target.startMins, courts });
-      await commitMoveFromDrop({ competitionId: comp.id, date: dayInfo.date, deltaMins, courts });
-      setPendingMove(null);
+      const state = await commitMoveFromDrop({ competitionId: comp.id, date: dayInfo.date, deltaMins, courts });
+      if (state === 'unread') {
+        setPendingMove((p) => (p && { ...p, saved: true }));
+      } else {
+        setPendingMove(null);
+      }
       return;
     }
     try {
@@ -1118,14 +1139,26 @@ export function AdminCalendarPage({
     if (slot) onCreateCompetition({ date: day.date, ...slot });
   };
 
-  const handleShowDay = (dayNum) => {
+  const handleShowDay = useCallback((dayNum) => {
+    pendingInitialDateRef.current = null;
     if (isPhoneScreen) {
       setPhoneDay(dayNum);
     } else {
       const pageIndex = Math.floor((dayNum - 1) / layout.daysShown);
       setDesktopPage(pageIndex);
     }
-  };
+  }, [isPhoneScreen, layout.daysShown]);
+
+  // Jump to initialDate once after the calendar loads and container width has
+  // been measured, so phone/desktop layout (layout.daysShown) is settled.
+  const calendarDays = calendar?.days;
+  useEffect(() => {
+    const targetDate = pendingInitialDateRef.current;
+    if (!targetDate || !widthMeasured || !calendarDays || calendarDays.length === 0) return;
+    pendingInitialDateRef.current = null;
+    const match = calendarDays.find((d) => d.date === targetDate);
+    if (match) handleShowDay(match.day);
+  }, [calendarDays, widthMeasured, handleShowDay]);
 
   const handleScrollToTray = () => {
     trayRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -1295,7 +1328,7 @@ export function AdminCalendarPage({
                   role="tab"
                   className={`day-tab ${isActive ? 'is-active' : ''}`}
                   aria-selected={isActive}
-                  onClick={() => setPhoneDay(d.day)}
+                  onClick={() => { pendingInitialDateRef.current = null; setPhoneDay(d.day); }}
                 >
                   Day {d.day}
                   {hasWarnDot && (
@@ -1318,7 +1351,7 @@ export function AdminCalendarPage({
               type="button"
               className="btn btn--icon-sm"
               disabled={!layout.paging.hasPrev}
-              onClick={() => setDesktopPage(p => Math.max(0, p - 1))}
+              onClick={() => { pendingInitialDateRef.current = null; setDesktopPage(p => Math.max(0, p - 1)); }}
               aria-label="Previous days"
             >
               <Icon name="chevron-left" size={16} />
@@ -1327,7 +1360,7 @@ export function AdminCalendarPage({
               type="button"
               className="btn btn--icon-sm"
               disabled={!layout.paging.hasNext}
-              onClick={() => setDesktopPage(p => p + 1)}
+              onClick={() => { pendingInitialDateRef.current = null; setDesktopPage(p => p + 1); }}
               aria-label="Next days"
             >
               <Icon name="chevron-right" size={16} />

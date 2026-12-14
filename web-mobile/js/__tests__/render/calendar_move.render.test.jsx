@@ -297,6 +297,54 @@ describe('moving a competition on the calendar', () => {
       expect(await screen.findByRole('button', { name: /^Open, 09:00 to / })).toBeInTheDocument();
     });
 
+    it('keeps the block where it was dropped when the follow-up calendar read fails, until a later server read lands', async () => {
+      let sse = null;
+      window.API.subscribeToEvents = vi.fn((cb) => { sse = cb; return () => {}; });
+      let failRead;
+      const movedCal = {
+        ...CALENDAR,
+        competitions: [
+          {
+            ...CALENDAR.competitions[0],
+            placement: { placed: true, day: 1, courts: ['A'], windows: { A: { start: 845, end: 905 } }, lengthSource: 'draw' },
+          },
+          CALENDAR.competitions[1],
+        ],
+      };
+      window.API.fetchCalendar
+        .mockResolvedValueOnce(CALENDAR)
+        .mockImplementationOnce(() => new Promise((_resolve, reject) => { failRead = reject; }))
+        .mockResolvedValueOnce(movedCal);
+      window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c1', configVersion: 'v2', startTime: '14:00' });
+
+      await open();
+      drag({ x: 105, y: 225 }, { x: 105, y: 525 });
+      await waitFor(() => expect(failRead).toBeTypeOf('function'));
+
+      await act(async () => {
+        failRead(new Error('Failed to fetch'));
+        await new Promise((r) => setTimeout(r, 0));
+      });
+
+      expect(screen.getByRole('button', { name: /^Open, 14:00 to / })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Open, 09:00 to / })).toBeNull();
+
+      // Still held as a saved pending move until a server read lands, so a second drag does not start from stale data.
+      drag({ x: 105, y: 525 }, { x: 105, y: 225 });
+      expect(window.API.updateCompetition).toHaveBeenCalledTimes(1);
+
+      vi.useFakeTimers();
+      try {
+        act(() => { sse({ type: 'schedule_updated' }); });
+        await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(window.API.fetchCalendar).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole('button', { name: /^Open, 14:05 to / })).toBeInTheDocument();
+    });
+
     it('writes nothing for a drop where the block already is, nor for a click', async () => {
       await open();
       drag({ x: 105, y: 225 }, { x: 108, y: 226 });

@@ -125,7 +125,12 @@ export function edgeScroll(pos, start, end) {
  */
 export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
   const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
-  const startMins = snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
+  const clicked = startHour * 60 + y / PX_PER_MINUTE;
+  const rounded = Math.max(0, Math.min(Math.round(clicked / SNAP_MINUTES) * SNAP_MINUTES, 24 * 60 - SNAP_MINUTES));
+  const fromClick = snapStart(clicked, breaks);
+  const startMins = fromClick === null || fromClick > rounded
+    ? fromClick
+    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
   if (startMins === null || !courts[lane]) return null;
   return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
 }

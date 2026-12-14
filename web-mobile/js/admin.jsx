@@ -1358,10 +1358,13 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     // Opened from the calendar, it goes back there, so the next competition can
     // be placed beside the one just added.
     const fromCalendar = !!view.fromCalendar;
+    const backToCalendar = () => setView({ kind: "calendar", date: view.initial?.date });
     return <AdminCreateCompetition
       tournament={t}
       initial={view.initial}
-      onCancel={() => setView({ kind: fromCalendar ? "calendar" : "dashboard" })}
+      onDashboard={() => setView({ kind: "dashboard" })}
+      onCalendar={fromCalendar ? backToCalendar : undefined}
+      onCancel={fromCalendar ? backToCalendar : () => setView({ kind: "dashboard" })}
       onCreate={async (c) => {
         // Deliberately NOT wrapped in try/catch: addCompetition already
         // toasts the failure, and the rejection must reach
@@ -1379,7 +1382,9 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
             showToast(`Heads up: court clash with ${names}. Adjust start time or courts in Settings`, "error");
           }
         } catch { /* clash check is best-effort; never block creation */ }
-        setView(fromCalendar ? { kind: "calendar" } : { kind: "competition", id: created.id, section: "participants" });
+        setView(fromCalendar
+          ? { kind: "calendar", date: created?.date || view.initial?.date }
+          : { kind: "competition", id: created.id, section: "participants" });
       }}
       onLogout={onLogout}
       onViewerMode={onViewerMode}
@@ -1430,6 +1435,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     return <AdminCalendarPage
       tournament={t}
       password={password}
+      initialDate={view.date}
       onBack={() => setView({ kind: "dashboard" })}
       onLogout={onLogout}
       onViewerMode={onViewerMode}

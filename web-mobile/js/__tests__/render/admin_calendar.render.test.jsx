@@ -736,4 +736,80 @@ describe('AdminCalendarPage render tests', () => {
       await waitFor(() => expect(screen.getByText('Could not load the calendar.')).toBeInTheDocument());
     });
   });
+
+  describe('initialDate', () => {
+    const TWO_DAYS = {
+      days: [
+        { day: 1, date: '16-05-2026', breaks: [] },
+        { day: 2, date: '17-05-2026', breaks: [] },
+      ],
+      courts: ['A', 'B'],
+      competitions: [],
+    };
+
+    it('opens on day 2 when initialDate is day 2 on a phone viewport, opens on day 1 without it, and does not yank back on SSE refresh', async () => {
+      const widthDesc = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+      const savedScrollIntoView = Element.prototype.scrollIntoView;
+      Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true, writable: true });
+      Element.prototype.scrollIntoView = vi.fn();
+      try {
+        window.API.fetchCalendar.mockResolvedValue(TWO_DAYS);
+        const { unmount } = render(
+          <AdminCalendarPage tournament={TOURNAMENT} password="pass" initialDate="17-05-2026" onBack={() => {}} />
+        );
+
+        await waitFor(() => expect(screen.getByRole('tab', { name: 'Day 2' })).toHaveAttribute('aria-selected', 'true'));
+        expect(screen.getByText('Sun 17 May')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'false');
+        expect(screen.queryByText('Sat 16 May')).toBeNull();
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Day 1' }));
+        await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+
+        vi.useFakeTimers();
+        try {
+          act(() => { sseHandler({ type: 'schedule_updated' }); });
+          await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(window.API.fetchCalendar).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByText('Sat 16 May')).toBeInTheDocument();
+        expect(screen.queryByText('Sun 17 May')).toBeNull();
+
+        unmount();
+        render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
+        await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.queryByText('Sun 17 May')).toBeNull();
+      } finally {
+        if (widthDesc) Object.defineProperty(window, 'innerWidth', widthDesc);
+        if (savedScrollIntoView === undefined) delete Element.prototype.scrollIntoView;
+        else Element.prototype.scrollIntoView = savedScrollIntoView;
+      }
+    });
+
+    it('opens on day 2 page on desktop when initialDate is day 2 and one day fits per page', async () => {
+      const SIX_COURTS = {
+        ...TWO_DAYS,
+        courts: ['A', 'B', 'C', 'D', 'E', 'F'],
+      };
+      window.API.fetchCalendar.mockResolvedValue(SIX_COURTS);
+      const { unmount } = render(
+        <AdminCalendarPage tournament={{ ...TOURNAMENT, courts: SIX_COURTS.courts }} password="pass" initialDate="17-05-2026" onBack={() => {}} />
+      );
+
+      await waitFor(() => expect(screen.getByText('Sun 17 May')).toBeInTheDocument());
+      expect(screen.getByText('Day 2 of 2')).toBeInTheDocument();
+      expect(screen.queryByText('Sat 16 May')).toBeNull();
+
+      unmount();
+      render(<AdminCalendarPage tournament={{ ...TOURNAMENT, courts: SIX_COURTS.courts }} password="pass" onBack={() => {}} />);
+      await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
+      expect(screen.getByText('Day 1 of 2')).toBeInTheDocument();
+      expect(screen.queryByText('Sun 17 May')).toBeNull();
+    });
+  });
 });

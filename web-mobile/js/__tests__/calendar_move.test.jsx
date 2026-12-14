@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   snapStart, dropTarget, shiftClock, shiftLanes, saveMove, undoMove, moveErrorMessage,
   isMovable, isDrawn, moveFieldsReady, overlapSentence, drawnDragHint,
-  edgeScroll, slotAt, withPendingMove,
+  edgeScroll, slotAt, withPendingMove, PX_PER_MINUTE,
 } from '../calendar_move.jsx';
 
 describe('edgeScroll', () => {
@@ -23,6 +23,11 @@ describe('slotAt', () => {
   });
   it('is the end of a pause that stops matches', () => {
     expect(slotAt({ ...day, x: 0, y: 70, breaks: [{ startMins: 480, endMins: 540 }] })).toEqual({ startTime: '09:00', courts: ['A'] });
+  });
+  it('uses the end of an off-half-hour pause when clicked inside it, and keeps the half hour before it', () => {
+    const breaks = [{ startMins: 765, endMins: 810 }];
+    expect(slotAt({ ...day, x: 0, y: (770 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '13:30', courts: ['A'] });
+    expect(slotAt({ ...day, x: 0, y: (755 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '12:30', courts: ['A'] });
   });
   it('is nothing on a tournament with no shiaijo', () => {
     expect(slotAt({ ...day, courts: [], x: 0, y: 0 })).toBeNull();

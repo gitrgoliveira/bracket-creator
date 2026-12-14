@@ -951,7 +951,7 @@ function mintCompetitionId(finalName, competitions) {
 
 // initial ({ date, startTime, courts }) is the empty place of the calendar the
 // form was opened from; each field left out keeps the form's own default.
-function AdminCreateCompetition({ tournament, initial, onCancel, onCreate, onLogout, onViewerMode, password }) {
+function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, onCalendar, onCreate, onLogout, onViewerMode, password }) {
   const [name, setName] = useState("");
   // A competition being named is unsaved input: it holds a new build's
   // automatic reload (app_version.jsx).
@@ -1438,9 +1438,10 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onCreate, onLog
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page" style={{ maxWidth: 760 }}>
         <Breadcrumbs items={[
-          { label: tournament.name, onClick: onCancel },
-          { label: "Add competition" }
-        ]} />
+          { label: tournament.name, onClick: onDashboard || onCancel },
+          onCalendar && { label: "Competition calendar", onClick: onCalendar },
+          { label: "Add competition" },
+        ].filter(Boolean)} />
         <div className="page-head">
           <div>
             <h1 className="page-head__title">Add competition</h1>

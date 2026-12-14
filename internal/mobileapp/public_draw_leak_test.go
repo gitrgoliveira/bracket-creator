@@ -191,6 +191,16 @@ func pdlView(route, compID string, body []byte) any {
 	case "GET /api/viewer/court/:court/matches", "GET /api/viewer/window":
 		obj, _ := v.(map[string]any)
 		return pdlNormalise(pdlEntryOf(obj["competitions"], compID), compID)
+	case "GET /api/viewer/calendar":
+		// Compared whole: nothing here may differ, so nothing is volatile.
+		obj, _ := v.(map[string]any)
+		entries, _ := obj["competitions"].([]any)
+		for _, e := range entries {
+			if entry, _ := e.(map[string]any); entry["id"] == compID {
+				return entry
+			}
+		}
+		return "not on the calendar"
 	}
 	return pdlNormalise(v, compID)
 }
@@ -380,6 +390,9 @@ func buildPDLWorld(t *testing.T) *pdlWorld {
 	require.NoError(t, store.SaveTournament(&state.Tournament{
 		Name: "Draw Taikai", Date: "01-06-2026", Venue: "Budokan", Courts: courts,
 		Password: leakPassword, Mode: state.TournamentModeOfficiated,
+		// Published, so every hidden draft is on the public calendar, where
+		// it must read as it did before its draw.
+		CalendarPublished: true,
 	}))
 	eng := engine.New(store)
 	res := resources.NewResources(nil, fstest.MapFS{"web-mobile/index.html": {Data: []byte("<html><head></head><body>draw</body></html>")}})
@@ -418,6 +431,7 @@ func (w *pdlWorld) addComp(t *testing.T, c *pdlComp) {
 	body := map[string]any{
 		"id": c.id, "name": "Draw " + c.id, "courts": []string{c.court}, "kind": c.kind,
 		"format": c.format, "numberPrefix": c.prefix,
+		"date": "01-06-2026", "startTime": "09:00",
 	}
 	var players []map[string]any
 	for i := 1; i <= c.players; i++ {

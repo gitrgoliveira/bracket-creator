@@ -1686,6 +1686,42 @@ func TestSelfRun_BackupAndRestoreRoutes_RequireMainPassword(t *testing.T) {
 	}
 }
 
+// Publish calendar and Unpublish are the organiser's in self-run too
+// (bc-pcal): an anonymous caller gets the gate's 401 and changes nothing.
+func TestSelfRun_CalendarVisibilityRoutes_AreOrganiserOnly(t *testing.T) {
+	store := newTempStore(t)
+	seedSelfRunTournament(t, store)
+	r := setupSelfRunRouter(t, store, NewFileVerifier(store))
+
+	post := func(route string, password *string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/tournament/"+route, nil)
+		if password != nil {
+			req.Header.Set("X-Tournament-Password", *password)
+		}
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w.Code
+	}
+	empty, right := "", "main-pw"
+	for _, tc := range []struct {
+		route string
+		after bool
+	}{{"publish-calendar", true}, {"unpublish-calendar", false}} {
+		assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodPost, "/api/tournament/"+tc.route), tc.route)
+		for _, pw := range []*string{nil, &empty} {
+			assert.Equal(t, http.StatusUnauthorized, post(tc.route, pw), "anonymous %s", tc.route)
+		}
+		tourn, err := store.LoadTournament()
+		require.NoError(t, err)
+		assert.Equal(t, !tc.after, tourn.CalendarPublished, "an anonymous %s changes nothing", tc.route)
+
+		require.Equal(t, http.StatusOK, post(tc.route, &right), "organiser %s", tc.route)
+		tourn, err = store.LoadTournament()
+		require.NoError(t, err)
+		assert.Equal(t, tc.after, tourn.CalendarPublished, tc.route)
+	}
+}
+
 // Publish draw and Unpublish are organiser routes (bc-drpb), so in self-run
 // they sit in isSelfRunMainGatedConfigRoute: an anonymous caller (the EMPTY
 // password the public page sends, or none) gets the gate's 401, and the

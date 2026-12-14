@@ -913,6 +913,13 @@ var viewerDetailAfterConcurrentLoads func(compID string)
 // a second build is rare and a fourth means writes landing back to back.
 const detailReadAttempts = 4
 
+// viewerTournament is the tournament as the public pages read it: hasCalendar
+// says whether GET /api/viewer/calendar has a calendar to show.
+type viewerTournament struct {
+	versionedTournament
+	HasCalendar bool `json:"hasCalendar"`
+}
+
 // readCompetitionConsistently answers build's result read from one state of
 // compID: it reads the competition's write token before and after build and
 // builds again when a write landed in between. After detailReadAttempts
@@ -985,7 +992,14 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			// a hash that never reads the password.
 			publicT := *t
 			publicT.Password = ""
+			// The public is told hasCalendar, the one answer its pages need.
+			publicT.CalendarPublished = false
 			versioned := withTournamentVersion(&publicT)
+			hasCalendar, err := eng.HasPublicCalendar(t, names.hidesDrawFromPublic)
+			if err != nil {
+				internalError(c, err)
+				return
+			}
 			// An unclaimed "New Tournament" placeholder names no id here, as
 			// auth-config and the X-Tournament-Id guard name none for it
 			// (tournament_id.go): the page that learned its derived id would
@@ -996,7 +1010,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 				publicT.ID = ""
 			}
 			setEventSeq(c, hub, seq)
-			c.JSON(http.StatusOK, versioned)
+			c.JSON(http.StatusOK, viewerTournament{versionedTournament: versioned, HasCalendar: hasCalendar})
 		} else {
 			// No tournament configured yet is a normal bootstrap state, not an
 			// error: return 200 with a null body so the SPA opens the create-
@@ -1046,6 +1060,27 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 				return nil, err
 			}
 			return json.Marshal(gin.H{"competitions": comps})
+		})
+		serveSingleFlightJSON(c, hub, res, err)
+	})
+
+	// The public calendar (bc-pcal). Every audience reads the same answer, the
+	// organiser included: it is what spectators see, and it names no
+	// competitor. The key carries the head seq beside the config write token,
+	// so a request made after the calendar is published or hidden, or a pause
+	// is moved (tournament.md, which the token does not count), never joins a
+	// build begun before it.
+	r.GET("/calendar", func(c *gin.Context) {
+		if _, ok := names.judge(c); !ok {
+			return
+		}
+		key := viewerFlightKeyAt(fmt.Sprintf("calendar:%d", headSeq(hub)), store.ConfigWritesToken(), audience{})
+		res, err := sf.Do(key, acceptsGzip(c.Request), func() ([]byte, error) {
+			cal, err := eng.PublicCalendar(names.hidesDrawFromPublic)
+			if err != nil {
+				return nil, err
+			}
+			return json.Marshal(cal)
 		})
 		serveSingleFlightJSON(c, hub, res, err)
 	})

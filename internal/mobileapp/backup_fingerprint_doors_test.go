@@ -462,6 +462,16 @@ func TestFingerprintDoors(t *testing.T) {
 		h.real(http.MethodPost, base+"/unpublish-draw", nil)
 	})
 
+	// Publish calendar and Unpublish (bc-pcal): a repeat writes nothing, a
+	// real flip moves the fingerprint.
+	t.Run("calendar visibility", func(t *testing.T) {
+		h.t = t
+		h.noOp(http.MethodPost, "/api/tournament/unpublish-calendar", nil)
+		h.real(http.MethodPost, "/api/tournament/publish-calendar", nil)
+		h.noOp(http.MethodPost, "/api/tournament/publish-calendar", nil)
+		h.real(http.MethodPost, "/api/tournament/unpublish-calendar", nil)
+	})
+
 	// The print records travel in every backup: a posters print and a clear
 	// that removes a record move the fingerprint, a clear that matches
 	// nothing writes nothing.

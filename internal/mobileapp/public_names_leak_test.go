@@ -109,6 +109,7 @@ var leakRoutes = map[string]leakRouteClass{
 
 	// Public reads that carry competitor data.
 	"GET /api/viewer/tournament":                                    leakPublicVaries,
+	"GET /api/viewer/calendar":                                      leakPublicVaries,
 	"GET /api/viewer/competitions":                                  leakPublicVaries,
 	"GET /api/viewer/competitions/:id":                              leakPublicVaries,
 	"GET /api/viewer/court/:court/current":                          leakPublicVaries,
@@ -206,8 +207,10 @@ var leakRoutes = map[string]leakRouteClass{
 	"POST /api/tournament/check-codes":                                   leakOrganiser,
 	"POST /api/tournament/import":                                        leakOrganiser,
 	"POST /api/tournament/print-records":                                 leakOrganiser,
+	"POST /api/tournament/publish-calendar":                              leakOrganiser,
 	"POST /api/tournament/restore":                                       leakOrganiser,
 	"POST /api/tournament/restore/plan":                                  leakOrganiser,
+	"POST /api/tournament/unpublish-calendar":                            leakOrganiser,
 	"PUT /api/competitions/:id":                                          leakOrganiser,
 	"PUT /api/competitions/:id/awards":                                   leakOrganiser,
 	"PUT /api/competitions/:id/matches/:mid/court":                       leakOrganiser,

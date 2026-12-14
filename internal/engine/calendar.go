@@ -159,43 +159,44 @@ func minimumPlacement(dayIdx int, courts []string, startMins int, reason string,
 	}
 }
 
-// PlaceCompetition computes the schedule placement for comp within tournament.
-func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tournament) CompetitionPlacement {
+// placementDay is the one rule for where a competition's own settings put it:
+// its start in minutes, its 1-based day in Tournament.Days() and the reason it
+// cannot be placed there ("no_start_time", "no_date" or
+// "date_outside_tournament"; "" when it can). The day is 0 for a date outside
+// the tournament, and for every date of a tournament with no date of its own,
+// where a competition is still placed so the clash check works.
+func placementDay(comp *state.Competition, tournament *state.Tournament) (startMins, day int, notPlacedReason string) {
 	if comp == nil {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_start_time"}
+		return 0, 0, "no_start_time"
 	}
-
 	startMins, ok := state.ParseClockMinutes(comp.StartTime)
 	if !ok {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_start_time"}
+		return 0, 0, "no_start_time"
 	}
-
-	trimmedDate := strings.TrimSpace(comp.Date)
-	if trimmedDate == "" {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_date"}
+	date := strings.TrimSpace(comp.Date)
+	if date == "" {
+		return startMins, 0, "no_date"
 	}
-
 	var days []string
 	if tournament != nil {
 		days = tournament.Days()
 	}
-	dayIdx := 0
-	notPlacedReason := ""
-	if len(days) > 0 {
-		for i, d := range days {
-			if d == trimmedDate {
-				dayIdx = i + 1
-				break
-			}
+	if len(days) == 0 {
+		return startMins, 0, ""
+	}
+	for i, d := range days {
+		if d == date {
+			return startMins, i + 1, ""
 		}
-		if dayIdx == 0 {
-			notPlacedReason = "date_outside_tournament"
-		}
-	} else {
-		// When tournament.Days() is empty (the tournament has no date yet),
-		// the competition is still placed with Day 0 so the clash check keeps
-		// today's results for a tournament with no date.
-		dayIdx = 0
+	}
+	return startMins, 0, "date_outside_tournament"
+}
+
+// PlaceCompetition computes the schedule placement for comp within tournament.
+func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tournament) CompetitionPlacement {
+	startMins, dayIdx, notPlacedReason := placementDay(comp, tournament)
+	if notPlacedReason == "no_start_time" || notPlacedReason == "no_date" {
+		return CompetitionPlacement{Placed: false, NotPlacedReason: notPlacedReason}
 	}
 
 	outsideDays := func(p CompetitionPlacement) CompetitionPlacement {
@@ -449,25 +450,9 @@ func unusedPauseReason(p state.Pause, t *state.Tournament) string {
 	return "no_tournament_date"
 }
 
-// TournamentCalendar produces the complete schedule calendar for the active tournament.
-func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
-	tourn, err := e.store.LoadTournament()
-	if err != nil {
-		return nil, err
-	}
-
-	days, unused := calendarDays(tourn)
-
-	comps, unreadable, err := e.loadCalendarCompetitions()
-	if err != nil {
-		return nil, err
-	}
-
-	placements := make([]CompetitionPlacement, len(comps))
-	for i, comp := range comps {
-		placements[i] = e.PlaceCompetition(comp, tourn)
-	}
-
+// calendarLanes is the calendar's shiaijo, sorted: the tournament's, and any
+// other a placed competition holds.
+func calendarLanes(tourn *state.Tournament, placements []CompetitionPlacement) []string {
 	courtSeen := make(map[string]bool)
 	if tourn != nil {
 		for _, c := range tourn.Courts {
@@ -499,9 +484,29 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 		lanes = append(lanes, c)
 	}
 	sortCourtLabels(lanes)
-	if lanes == nil {
-		lanes = []string{}
+	return lanes
+}
+
+// TournamentCalendar produces the complete schedule calendar for the active tournament.
+func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
+	tourn, err := e.store.LoadTournament()
+	if err != nil {
+		return nil, err
 	}
+
+	days, unused := calendarDays(tourn)
+
+	comps, unreadable, err := e.loadCalendarCompetitions()
+	if err != nil {
+		return nil, err
+	}
+
+	placements := make([]CompetitionPlacement, len(comps))
+	for i, comp := range comps {
+		placements[i] = e.PlaceCompetition(comp, tourn)
+	}
+
+	lanes := calendarLanes(tourn, placements)
 
 	clashMap := make(map[string][]string, len(comps))
 	for i := 0; i < len(comps); i++ {

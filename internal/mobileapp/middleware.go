@@ -339,6 +339,8 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 	case http.MethodGet + " /api/tournament", // Fix 3329406556: password field in full Tournament struct; viewer uses /api/viewer/tournament
 		http.MethodPost + " /api/tournament",                                               // Fix 3329416167: re-bootstrap overwrite when tournament already exists
 		http.MethodPut + " /api/tournament",                                                // tournament name/password/courts
+		http.MethodPost + " /api/tournament/publish-calendar",                              // bc-pcal: showing every competition on the public calendar, organiser
+		http.MethodPost + " /api/tournament/unpublish-calendar",                            // bc-pcal: taking that back, organiser
 		http.MethodPost + " /api/competitions",                                             // create a competition (category), setup
 		http.MethodPut + " /api/competitions/:id",                                          // edit competition config, setup
 		http.MethodPost + " /api/tournament/announce",                                      // Fix 3329416176: organiser config, not operational play

@@ -816,6 +816,8 @@ Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs
 
 To add a competition, click an empty time on a day. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of the pause when you click inside one. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created.
 
+If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition until the connection is back.
+
 Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
 
 ![The competition calendar of a two-day tournament with shiai-jo A and B: the opening ceremony and lunch drawn as bands across each day, a drawn competition with its times from the draw, and two dashed estimate blocks that say how many entries they expect.](../../screenshots/mobile-calendar.png)
@@ -843,7 +845,7 @@ Every block is drawn at its real start and end, so a short one may show only its
 
 Pause times are drawn as bands across each day. A pause that the matches go on through is drawn lighter, and its band ends with *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 
-![The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual and Women's Individual blocks, with no Move buttons.](../../screenshots/mobile-calendar-phone.png)
+![The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual block, with no Move button.](../../screenshots/mobile-calendar-phone.png)
 
 The Move dialog lets you pick the day, the start time and the shiai-jo. Starts snap to 5 minutes, and a start that falls inside a pause moves to the end of that pause.
 
@@ -881,7 +883,7 @@ Several competitions may be assigned the same shiai-jo. By default they run one 
 
 Scheduled times are clock times within one day. Another competition on a shared shiai-jo may be planned to run until midnight or later. The draw is then refused with a message naming the shiai-jo and that competition. Move this competition to another shiai-jo or day, or re-time the other one with **Auto-schedule competition**.
 
-The Create competition form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.
+The Create competition form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. A start time filled in from a click on the competition calendar stays too. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.
 
 A few limits apply:
 

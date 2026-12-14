@@ -171,8 +171,12 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   real length opened by a tap, press and hold
                                   to drag, a same-start pair at its real time
                                   with the second on top, a raised block's
-                                  Move clear of its lines, and the tablet's
-                                  Move clear of the names
+                                  Move clear of its lines, the tablet's
+                                  Move clear of the names, an empty
+                                  calendar where a tap on an empty time
+                                  opens the add form filled in, and a
+                                  mouse drag scrolling at the window's
+                                  edge to an empty afternoon then Undo
       knockout-mixed-individual   the court operator's review of individual
                                   competitions (pools and knockout), and the
                                   bead guards (bc-ltap and others)

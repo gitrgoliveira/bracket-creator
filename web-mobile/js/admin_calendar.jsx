@@ -1002,17 +1002,25 @@ export function AdminCalendarPage({
     const scrollAtEdges = () => {
       if (dragRef.current !== st || !st.active) return;
       if (Math.hypot(st.x - e.clientX, st.y - e.clientY) > TOUCH_SLOP_PX) {
+        let scrolled = false;
         const topbar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-stack-h')) || 0;
         const dy = edgeScroll(st.y, topbar, window.innerHeight);
-        if (dy) window.scrollBy(0, dy);
+        if (dy) {
+          const beforeY = window.scrollY;
+          window.scrollBy(0, dy);
+          if (window.scrollY !== beforeY) scrolled = true;
+        }
         const frame = containerRef.current?.querySelector('.cal-grid-frame');
-        let dx = 0;
         if (frame && frame.scrollWidth > frame.clientWidth) {
           const r = frame.getBoundingClientRect();
-          dx = edgeScroll(st.x, r.left + CLOCK_COL_PX, r.right);
-          if (dx) frame.scrollLeft += dx;
+          const dx = edgeScroll(st.x, r.left + CLOCK_COL_PX, r.right);
+          if (dx) {
+            const beforeX = frame.scrollLeft;
+            frame.scrollLeft += dx;
+            if (frame.scrollLeft !== beforeX) scrolled = true;
+          }
         }
-        if (dx || dy) compute(st.x, st.y);
+        if (scrolled) compute(st.x, st.y);
       }
       requestAnimationFrame(scrollAtEdges);
     };
@@ -1028,9 +1036,7 @@ export function AdminCalendarPage({
     };
 
     const stop = () => {
-      if (st.timer) clearTimeout(st.timer);
       st.cleanup?.();
-      if (dragRef.current === st) dragRef.current = null;
       setDrag(null);
       if (refreshHeldRef.current) {
         refreshHeldRef.current = false;
@@ -1079,6 +1085,9 @@ export function AdminCalendarPage({
     window.addEventListener('keydown', onKey);
     if (isTouch) window.addEventListener('touchmove', onTouchMove, { passive: false });
     st.cleanup = () => {
+      if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+      st.active = false;
+      if (dragRef.current === st) dragRef.current = null;
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', stop);
@@ -1437,15 +1446,18 @@ export function AdminCalendarPage({
                       const lanes = drag.slot.courts.map((ct) => (calendar.courts || []).indexOf(ct)).filter((n) => n !== -1);
                       if (lanes.length === 0) return null;
                       const first = Math.min(...lanes);
+                      const dayStart = layout.hourRange.startHour * 60;
                       const dayEnd = layout.hourRange.endHour * 60;
+                      const visibleStart = Math.max(drag.slot.startMins, dayStart);
+                      const visibleEnd = Math.min(drag.slot.startMins + drag.slot.dur, dayEnd);
                       return (
                         <div
                           className="cal-drop-slot"
                           data-testid="cal-drop-slot"
                           aria-hidden="true"
                           style={{
-                            top: `${(drag.slot.startMins - layout.hourRange.startHour * 60) * PX_PER_MINUTE}px`,
-                            height: `${Math.max(0, Math.min(drag.slot.dur, dayEnd - drag.slot.startMins)) * PX_PER_MINUTE}px`,
+                            top: `${(visibleStart - dayStart) * PX_PER_MINUTE}px`,
+                            height: `${Math.max(0, visibleEnd - visibleStart) * PX_PER_MINUTE}px`,
                             left: `${first * layout.laneWidth}px`,
                             width: `${(Math.max(...lanes) - first + 1) * layout.laneWidth}px`,
                           }}

@@ -44,6 +44,9 @@ func (p CompetitionPlacement) TakesPartInClashes() bool {
 
 // CalendarBreak describes a scheduled pause window during a tournament day.
 type CalendarBreak struct {
+	// Index is the pause's place in the tournament's list, so the calendar can
+	// open it.
+	Index     int    `json:"index"`
 	Name      string `json:"name"`
 	Start     string `json:"start"`
 	End       string `json:"end"`
@@ -63,6 +66,7 @@ type CalendarDay struct {
 
 // UnusedPause describes a configured pause that is dropped from the schedule.
 type UnusedPause struct {
+	Index  int    `json:"index"`
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
 }
@@ -372,7 +376,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 	// dates is t.Days(), so the day of dates[di] is di+1 (pauseDayIndex).
 	dayCount := pauseDayCount(t)
 
-	for _, p := range t.Pauses {
+	for pi, p := range t.Pauses {
 		one := []state.Pause{p}
 		// An undated tournament has no day to draw a pause on, but its
 		// schedule still runs as Day 1 (dayBreaks reads no date that way),
@@ -386,6 +390,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 				startMins := int(w.start.Sub(refMidnight).Minutes())
 				endMins := int(w.end.Sub(refMidnight).Minutes())
 				days[di].Breaks = append(days[di].Breaks, CalendarBreak{
+					Index:       pi,
 					Name:        p.Name,
 					Start:       state.FormatClockHHMM(startMins),
 					End:         state.FormatClockHHMM(endMins),
@@ -398,7 +403,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 
 		if !pUsed {
 			reason := unusedPauseReason(p, t)
-			unused = append(unused, UnusedPause{Name: p.Name, Reason: reason})
+			unused = append(unused, UnusedPause{Index: pi, Name: p.Name, Reason: reason})
 		}
 	}
 

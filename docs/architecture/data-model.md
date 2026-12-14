@@ -470,7 +470,7 @@ A tournament holds a list of scheduled stops in `pauses` (at most 20 pauses). Ea
 * `start`: The scheduled clock time in "HH:MM" format (for example 12:00).
 * `length`: The duration text string (such as "1h", "45m", or "1h30m").
 * `day`: The 1-based tournament day index (1 for Day 1, 2 for Day 2). A day index of 0 means the pause applies on every day of the tournament.
-* `matches_go_on`: A bool, written only when true (absent reads false). True when the setup page's **Matches stop for this pause** box is unticked. A pause saved before this field existed carries no key and stops matches, and a save writes no key for it, so an older `tournament.md` needs no rewrite.
+* `matches_go_on`: A bool, written only when true (absent reads false). True when the calendar's **Matches stop for this pause** box is unticked. A pause saved before this field existed carries no key and stops matches, and a save writes no key for it, so an older `tournament.md` needs no rewrite.
 
 The schedule estimator evaluates pauses under five rules:
 

@@ -136,9 +136,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             (pickerEntries); schedule rows; the watchlist hero;
                             the doors to a match card (homeNowRow, poolRow,
                             upNextRow); the card's marks (cardMarks)
-    fixtures/calendar.mjs   the tournament's days and pauses (Edit details);
-                            the competition calendar: its blocks, clock rows,
-                            the Move dialog and Undo, line boxes and overlaps
+    fixtures/calendar.mjs   the competition calendar: its pauses, blocks,
+                            clock rows, the Move dialog and Undo, line boxes
+                            and overlaps
     fixtures/organiser.mjs  the Excel downloads (results and blank template,
                             and the Pool Draw sheet's pools), folder import,
                             /reset, logo and sponsor uploads, the Backup and
@@ -173,7 +173,8 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   with the second on top, a raised block's
                                   Move clear of its lines, the tablet's
                                   Move clear of the names, an empty
-                                  calendar where a tap on an empty time
+                                  calendar where pauses are added, changed
+                                  and removed and a tap on an empty time
                                   opens the add form filled in, and a
                                   mouse drag scrolling at the window's
                                   edge to an empty afternoon then Undo

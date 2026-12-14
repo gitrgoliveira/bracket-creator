@@ -260,18 +260,18 @@ export const families = {
   calendar: {
     server: 'mobile',
     // SINCE scoping inputs (lib/scope.mjs): the calendar page, its move dialog
-    // and rules, and the pause editor whose bands it draws.
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    // and rules, and the pauses it draws and edits.
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendar,
   },
   calendar_moved: {
     server: 'mobile',
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendar,
   },
   calendar_overlap: {
     server: 'mobile',
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendarOverlap,
   },
 

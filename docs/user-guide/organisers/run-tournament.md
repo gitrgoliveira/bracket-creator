@@ -113,7 +113,7 @@ Open **Edit details** from the dashboard to fill in the public information your 
 - A website link and an awards note
 - Free-text info notes (rules, transportation, access details)
 - Contact entries
-- In an officiated tournament, **Competitor names on public pages**: what the public sees for a competitor's name, and the starting choice for new competitions. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- In an officiated tournament, **Competitor names on public pages**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 
 Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has three effects:
 
@@ -759,7 +759,12 @@ Use the worst figure for planning the day and the average for a realistic finish
 
 ### Pauses
 
-The **Schedule blocks** card on the tournament setup page lists the times when no matches are fought. Examples are lunch or an opening or closing ceremony. Click **+ Add a pause** to add one, up to 20 pauses. Each pause has:
+A pause is a time when no matches are fought, such as lunch or an opening or closing ceremony. You add and change pauses on the [competition calendar](#competition-calendar), which draws each one as a band across its day. A tournament can have up to 20 pauses.
+
+- **To add one**, click **+ Add a pause** above the calendar. You can also click an empty time on a day and choose **Add a pause at** that time, which fills it in.
+- **To change or remove one**, click its band. Change the fields and click **Save pause**, or click **Remove**.
+
+A pause applies to every shiai-jo. Each pause has:
 
 - **Pause name**, for example `Lunch` or `Closing ceremony`.
 - **Starts at**, a clock time such as `12:00`. An opening or closing ceremony is a pause too, with a start time of its own. Give a closing ceremony the time you expect the last match to end. A pause with no start time is saved, but matches will not stop for it until you give it one.
@@ -767,29 +772,29 @@ The **Schedule blocks** card on the tournament setup page lists the times when n
 - **On**, which day it applies to, or **Every day**. This choice appears only for a tournament that lasts more than one day, or for a pause on a day the tournament no longer has. A new or changed pause must be on a day the tournament has. Saving one past the last day is refused with a message naming the pause. A pause can be left on a day the tournament no longer has, because you shortened it. It stays as it was, and matches do not stop for it.
 - **Matches stop for this pause**, ticked for a new pause. Untick it for a pause that the matches go on through, for example a grading held in another hall while the matches carry on. The calendar still draws that pause on its day, lighter and marked *matches go on*. Match times, estimates and calendar moves do not work around it.
 
-![The Schedule blocks card of a one-day tournament with two pauses, Opening ceremony at 09:00 for 30m and Lunch at 12:30 for 1h, each with its Matches stop for this pause box ticked and the times its matches stop, and the + Add a pause button.](../../screenshots/mobile-pause-editor.png)
+![The form of the Lunch pause, at 12:30 for 1h: its Matches stop for this pause box ticked, the line Matches stop 12:30 to 13:30, and the Remove, Cancel and Save pause buttons.](../../screenshots/mobile-pause-editor.png)
 
 Every estimate and every new schedule works around the pauses whose **Matches stop for this pause** box is ticked:
 
 - A match whose start time falls inside a pause moves to the end of that pause.
 - A match that starts just before a pause is not shortened or moved, so it may run into the pause.
-- Pauses that overlap count as one longer pause, and the row says so.
+- Pauses that overlap count as one longer pause, and the form says so.
 
-A pause that ends after midnight is marked as such. The row of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The card names the competitions affected. To re-time one of them, use **Auto-schedule competition**. You can also [move the competition](#moving-a-competition-on-the-calendar), which re-times its matches too.
+A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The form names the competitions affected. To re-time one of them, use **Auto-schedule competition**. You can also [move the competition](#moving-a-competition-on-the-calendar), which re-times its matches too.
 
 A tournament saved by an earlier version is converted when the server starts. A restored backup that still carries the old settings is converted as the restore finishes. The old settings become pauses:
 
 - The lunch break becomes a **Lunch** pause at 12:00 on every day.
 - The opening ceremony becomes an **Opening ceremony** pause on each day that has a competition. That pause starts at the earliest start time of that day's competitions (09:00 for a competition with no start time).
-- The closing ceremony becomes a **Closing ceremony** pause with no start time. The schedule ignores it until you give it one under **Schedule blocks**.
-- A length the app cannot read, such as `45 min`, gives a pause with no length. The pause is named with what you typed, for example *Opening ceremony (45 min)*. Matches do not stop for it until you give it a length such as `45m` under **Schedule blocks**, and you can rename it then.
+- The closing ceremony becomes a **Closing ceremony** pause with no start time. The schedule ignores it until you give it one on the calendar.
+- A length the app cannot read, such as `45 min`, gives a pause with no length. The pause is named with what you typed, for example *Opening ceremony (45 min)*. Matches do not stop for it until you give it a length such as `45m` on the calendar, and you can rename it then.
 
 Competitions that are already drawn keep their match times. An estimate counts a closing ceremony only once that pause has a time. Every competition that starts during the opening ceremony waits for it to end.
 
 If the settings of one of the competitions cannot be read, the conversion waits:
 
 - The lunch pause still applies.
-- The opening and closing ceremonies are not listed under **Schedule blocks**, and no match waits for them.
+- The opening and closing ceremonies are not on the calendar, and no match waits for them.
 - The [competition calendar](#competition-calendar) names that competition.
 
 Repair its `config.md` file, then restart the server, and the conversion runs again.
@@ -814,9 +819,9 @@ Open **Competition calendar** from the dashboard to see every competition on its
 
 Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the **Open the calendar** button is on the dashboard of a new tournament.
 
-To add a competition, click an empty time on a day. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of the pause when you click inside one. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created.
+To add a competition, click an empty time on a day and choose **Add competition here**. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that covers it. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a [pause](#pauses).
 
-If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition until the connection is back.
+If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, or change a pause, until the connection is back.
 
 Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
 
@@ -831,7 +836,7 @@ The calendar can also show the following:
 - **Not on the calendar**, a tray of competitions that cannot be placed yet. For example, one needs a start time or a date, or its date is outside the tournament. Each one names the reason, so open the competition's **Settings** to fix it. A line above the calendar tells you how many there are. It has a **Show them** button that scrolls to the tray.
 - **A competition of unknown length.** A competition with no participants yet and no expected number is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
 - **Settings that could not be read.** A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's `config.md` file rather than think it was never created.
-- **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. **Edit tournament** opens the tournament setup page, where the pause is listed under **Schedule blocks**. You can correct it there.
+- **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. **Change it** opens that pause so you can correct it.
 
 ### Moving a competition on the calendar
 

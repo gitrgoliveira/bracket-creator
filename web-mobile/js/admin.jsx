@@ -1442,6 +1442,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       onOpenCompetition={(id, section) => setView({ kind: "competition", id, section: section || "overview" })}
       onCreateCompetition={(initial) => setView({ kind: "createComp", initial, fromCalendar: true })}
       onEditTournament={openEditTournament}
+      onSaveSettings={(patch, opts) => updateTournament(patch, { ...opts, quiet: true })}
     />;
   }
 

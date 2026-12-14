@@ -7,6 +7,8 @@ import {
   saveMove, shiftClock, shiftLanes, slotAt, undoMove, withPendingMove,
 } from './calendar_move.jsx';
 import { readRetimePreview } from './retime_warning.jsx';
+import { MAX_PAUSES } from './pause_list.jsx';
+import { PauseDialog, SlotMenu } from './pause_dialog.jsx';
 import { Icon } from './icon.jsx';
 import { pushToast } from './toast_queue.jsx';
 import { operatorSnapshot } from './operator_snapshot.jsx';
@@ -622,6 +624,7 @@ export function AdminCalendarPage({
   onOpenCompetition,
   onCreateCompetition,
   onEditTournament,
+  onSaveSettings,
   renderBlockExtras,
 }) {
   const [calendar, setCalendar] = useState(null);
@@ -665,6 +668,10 @@ export function AdminCalendarPage({
   const [undoing, setUndoing] = useState(false);
   const [drag, setDrag] = useState(null); // the picked-up block, for its ghost
   const [pendingMove, setPendingMove] = useState(null); // a drop being saved, drawn where it was dropped
+  const [pauseDialog, setPauseDialog] = useState(null); // { original, draft, error }
+  const [slotMenu, setSlotMenu] = useState(null); // the empty time that was clicked
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const dragRef = useRef(null);
   const slotDownRef = useRef(null); // where a press on an empty place of a day began
   const suppressClickRef = useRef(false);
@@ -1120,24 +1127,70 @@ export function AdminCalendarPage({
 
   useEffect(() => () => { dragRef.current?.cleanup?.(); }, []);
 
-  // A click on an empty place of a day adds a competition there. The press has
+  // Pauses are added, changed and removed here, as one settings save of the
+  // whole list, made against the settings the app holds (onSaveSettings is
+  // AdminApp's updateTournament). A refusal opens the form again with what was
+  // typed; once the page is left the outbox's alert tells it.
+  const pauses = tournament.pauses || [];
+  // A copy stored on this tablet is for looking at: nothing is added or changed.
+  const canEdit = storedAt === null;
+  const pausesFull = pauses.length >= MAX_PAUSES;
+  const openNewPause = (draft = {}) => setPauseDialog({ original: null, draft });
+  // The calendar names a pause by its place in the tournament's list. One that
+  // does not match means the list changed since the calendar was read.
+  const openPause = ({ index, name }) => {
+    const pause = pauses[index];
+    if (!pause || pause.name !== name) {
+      pushToast('The pauses have just changed. Open it again.', 'error');
+      fetchCal();
+      return;
+    }
+    setPauseDialog({ original: pause, draft: pause });
+  };
+  const savePauses = async (list, draft) => {
+    const opened = pauseDialog;
+    const refused = (e) => {
+      if (!mountedRef.current) return false;
+      setPauseDialog({
+        original: opened.original,
+        draft: draft || opened.original,
+        error: e && e.code === 'tournament_changed'
+          ? 'Not saved: the tournament details changed on another screen or device. Save again to keep your change.'
+          : `Not saved: ${(e && e.message) || 'the server refused the pause.'}`,
+      });
+      return true;
+    };
+    setPauseDialog(null);
+    try {
+      await onSaveSettings({ tournamentVersion: tournament.tournamentVersion, pauses: list }, {
+        onRefusal: refused,
+        onSettled: () => { if (mountedRef.current) fetchCal(); },
+      });
+    } catch (e) {
+      refused(e);
+    }
+  };
+
+  // A click on an empty place of a day adds a competition or a pause there. The press has
   // to begin on the empty place too: a click that ends a block's drag, or one
   // Esc put back, lands on the day as well.
-  const canAdd = storedAt === null && !!onCreateCompetition;
   const handleDayPointerDown = (e) => {
     slotDownRef.current = e.target.closest?.('.cal-block') ? null : { x: e.clientX, y: e.clientY };
   };
   const handleDayClick = (e, day) => {
     const down = slotDownRef.current;
     slotDownRef.current = null;
-    if (!canAdd || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > TOUCH_SLOP_PX) return;
+    if (!canEdit || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > TOUCH_SLOP_PX) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const slot = slotAt({
       x: e.clientX - rect.left, y: e.clientY - rect.top, laneWidth: layout.laneWidth,
       startHour: layout.hourRange.startHour, courts: calendar?.courts || [], breaks: day.breaks || [],
     });
-    if (slot) onCreateCompetition({ date: day.date, ...slot });
+    if (!slot) return;
+    setSlotMenu({ x: e.clientX, y: e.clientY, day, slot });
   };
+
+  const closeSlotMenu = useCallback(() => setSlotMenu(null), []);
 
   const handleShowDay = useCallback((dayNum) => {
     pendingInitialDateRef.current = null;
@@ -1236,7 +1289,7 @@ export function AdminCalendarPage({
   }
 
   const noComps = (calendar.competitions || []).length === 0;
-  const addCopy = canAdd ? ` ${isCoarse ? 'Tap' : 'Click'} an empty time to add a competition there.` : '';
+  const addCopy = canEdit ? ` ${isCoarse ? 'Tap' : 'Click'} an empty time to add a competition or a pause there. ${isCoarse ? 'Tap' : 'Click'} a pause to change it.` : '';
   const instructionCopy = noComps ? 'No competitions yet.' : isCoarse && isPhoneScreen
     ? 'Tap a competition to open it, or press and hold it to drag it to another time.'
     : isCoarse
@@ -1273,16 +1326,22 @@ export function AdminCalendarPage({
                 {withContentKeys(unusedPauses, (u) => `${u.name}|${u.reason}`).map(({ key, item: p }) => (
                   <div key={key} className="cal-unused-pause">
                     Matches will not stop for {p.name}: {formatUnusedPauseReason(p.reason)}{' '}
-                    <button type="button" className="btn btn--link" onClick={onEditTournament}>
-                      Edit tournament
-                    </button>
+                    {canEdit && (
+                      <button type="button" className="btn btn--link" onClick={() => openPause(p)}>
+                        Change it
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
             )}
           </div>
-          {canAdd && (
-            <button type="button" className="btn btn--primary" onClick={() => onCreateCompetition()}>+ Add competition</button>
+          {canEdit && (
+            <div className="cal-page-actions">
+              <button type="button" className="btn" onClick={() => openNewPause()} disabled={pausesFull}
+                title={pausesFull ? `A tournament can have at most ${MAX_PAUSES} pauses.` : undefined}>+ Add a pause</button>
+              <button type="button" className="btn btn--primary" onClick={() => onCreateCompetition()}>+ Add competition</button>
+            </div>
           )}
         </div>
 
@@ -1427,7 +1486,7 @@ export function AdminCalendarPage({
 
                   {/* Day body with pause bands and blocks */}
                   <div
-                    className={`cal-day-body${canAdd ? ' cal-day-body--add' : ''}`}
+                    className={`cal-day-body${canEdit ? ' cal-day-body--add' : ''}`}
                     data-cal-day={day.day}
                     onPointerDown={handleDayPointerDown}
                     onClick={(e) => handleDayClick(e, day)}
@@ -1458,10 +1517,13 @@ export function AdminCalendarPage({
                       // The band's name sits in the first lane no block covers
                       // during the pause, so a block never hides it.
                       const labelLane = pauseLabelLane(dayBlocks, (calendar.courts || []).length, bStart, bEnd);
+                      const Band = canEdit ? 'button' : 'div';
                       return (
-                        <div
+                        <Band
                           key={bandKey}
-                          className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}`}
+                          type={canEdit ? 'button' : undefined}
+                          onClick={canEdit ? (e) => { e.stopPropagation(); openPause(b); } : undefined}
+                          className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${canEdit ? ' cal-pause-band--edit' : ''}`}
                           style={{
                             top: `${bTop}px`,
                             height: `${bHeight}px`,
@@ -1470,7 +1532,7 @@ export function AdminCalendarPage({
                           <span className="cal-pause-band__label" style={{ marginLeft: `${labelLane * layout.laneWidth}px` }}>
                             {b.name} {b.start} to {b.end}{b.matchesGoOn ? ' · matches go on' : ''}
                           </span>
-                        </div>
+                        </Band>
                       );
                     })}
 
@@ -1739,6 +1801,35 @@ export function AdminCalendarPage({
           password={password}
           onSave={(fields) => commitMove({ competitionId: moveDialog.comp.id, ...fields })}
           onClose={() => setMoveDialog(null)}
+        />
+      )}
+
+      {slotMenu && (
+        <SlotMenu
+          x={slotMenu.x}
+          y={slotMenu.y}
+          startTime={slotMenu.slot.startTime}
+          court={slotMenu.slot.courts[0]}
+          canAddPause={!pausesFull}
+          onCompetition={() => onCreateCompetition({ date: slotMenu.day.date, ...slotMenu.slot })}
+          onPause={() => {
+            openNewPause({ start: slotMenu.slot.startTime, day: calendar.days.length > 1 ? slotMenu.day.day : 0 });
+            closeSlotMenu();
+          }}
+          onClose={closeSlotMenu}
+        />
+      )}
+
+      {pauseDialog && (
+        <PauseDialog
+          original={pauseDialog.original}
+          draft={pauseDialog.draft}
+          error={pauseDialog.error}
+          pauses={pauses}
+          dayOptions={calendar.days.map((d) => ({ day: d.day, label: `${formatDayDate(d.date)} (Day ${d.day})` }))}
+          drawnCompetitions={(tournament.competitions || []).filter((c) => c.status && c.status !== 'setup').map((c) => c.name)}
+          onSave={savePauses}
+          onClose={() => setPauseDialog(null)}
         />
       )}
     </div>

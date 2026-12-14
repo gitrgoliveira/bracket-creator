@@ -200,7 +200,6 @@ import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShape
 import { DurationInput } from './duration.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { useLatestRef } from './latest_ref.jsx';
-import { PauseList, pauseStopsMatches } from './pause_list.jsx';
 import { MAX_EXPECTED_PARTICIPANTS } from './competition_put_body.jsx';
 import { useDraftEstimate, DraftEstimatePanel } from './draft_estimate.jsx';
 import {
@@ -244,17 +243,6 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   // Tournament mode (mp-7h7): read-only after creation: shown for
   // information only and NEVER included in the PUT payload.
   const tournamentMode = tournament.mode || "officiated";
-  // Schedule pauses: list of pause objects {name, start, length, day}, plus
-  // matchesGoOn: true only for a pause whose "Matches stop for this pause" box
-  // is unticked (absent stops matches, so re-ticking compares unchanged).
-  const normalizePauses = (list) => (Array.isArray(list) ? list : []).map(p => ({
-    name: (p.name || "").trim(),
-    start: (p.start || "").trim(),
-    length: (p.length || "").trim(),
-    day: Number.isInteger(p.day) ? p.day : 0,
-    ...(pauseStopsMatches(p) ? {} : { matchesGoOn: true }),
-  }));
-  const [pauses, setPauses] = useState(normalizePauses(tournament.pauses));
   // mp-ef3: public tournament info fields.
   // mp-s1gl: externally-shareable base URL for QR codes / share links.
   const [publicURL, setPublicURL] = useState(tournament.publicURL || "");
@@ -392,7 +380,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   useUnsavedInput(dirty);
   useEffect(() => {
     const snap = JSON.stringify({
-      name, venue, date, durationDays, courts, pauses: normalizePauses(pauses),
+      name, venue, date, durationDays, courts,
       publicURL, venueAddress, venueMapURL, openingTime, closingTime, websiteURL,
       awardsNote, infoNotes, pass, defaultPublicNames,
       contacts: contacts.map(c => ({ label: c.label || "", value: c.value || "" })),
@@ -401,7 +389,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     });
     if (initialSnapRef.current === null) { initialSnapRef.current = snap; return; }
     setDirty(snap !== initialSnapRef.current);
-  }, [name, venue, date, durationDays, courts, pauses,
+  }, [name, venue, date, durationDays, courts,
     publicURL, venueAddress, venueMapURL, openingTime, closingTime, websiteURL,
     awardsNote, infoNotes, pass, defaultPublicNames, contacts, theme, logoOnLobby]);
 
@@ -457,7 +445,6 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
         durationDays,
         password: pass || undefined,
         courts: Array.from({ length: courts }, (_, i) => String.fromCharCode(65 + i)),
-        pauses: normalizePauses(pauses),
         // An emptied optional field goes as "", not undefined: JSON drops an
         // undefined key, so a queued save read back after a reload (or from
         // another tab) would not say the field was cleared and the overlay
@@ -648,40 +635,6 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             </div>
           </div>
         </div>
-        {/* Schedule pauses editor: feed the schedule estimator */}
-        <div className="card card--pad-lg">
-          <div className="card__head">
-            <div>
-              <div className="card__title">Schedule blocks</div>
-              <div className="card__sub">Times when no matches are fought. All are optional.</div>
-            </div>
-          </div>
-          <PauseList
-            pauses={pauses}
-            onChange={setPauses}
-            durationDays={durationDays}
-            tournamentDays={deriveTournamentDays ? deriveTournamentDays(date, durationDays) : []}
-            drawnCompetitions={(tournament.competitions || []).filter(c => c.status && c.status !== "setup").map(c => c.name)}
-            changed={JSON.stringify(normalizePauses(pauses)) !== JSON.stringify(normalizePauses(tournament.pauses))}
-          />
-        </div>
-        {/* bc-hnam: the tournament default for competitor names on public pages */}
-        {publicNamesApplies(tournament) && (
-          <div className="card card--pad-lg">
-            <div className="card__head">
-              <div>
-                <div className="card__title">Competitor names</div>
-                <div className="card__sub">What the public pages show for each competition. New competitions start with this choice.</div>
-              </div>
-            </div>
-            <PublicNamesFields
-              tournament={tournament}
-              value={defaultPublicNames}
-              onChange={setDefaultPublicNames}
-              applyNote={HINT_PUBLIC_NAMES_APPLY}
-            />
-          </div>
-        )}
         {/* mp-ef3: Tournament Information (Public) */}
         {/* mp-sspn: collapsible: all fields here are optional, so the section */}
         {/* is a disclosure that opens by default only when data already exists. */}
@@ -846,23 +799,23 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
           </div>
           )}
         </div>
-        <div className="card card--pad-lg">
-          <div className="card__head"><div className="card__title">Access &amp; security</div></div>
-          {locked ? (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label className="field__label">Admin password</label>
-              <div className="field__hint" style={{ marginTop: 4 }}>
-                This server is in locked mode. The admin password comes from <code>TOURNAMENT_PASSWORD_HASH</code> and can only be rotated by restarting the server with a new hash.
+        {/* bc-hnam: the tournament default for competitor names on public pages */}
+        {publicNamesApplies(tournament) && (
+          <div className="card card--pad-lg">
+            <div className="card__head">
+              <div>
+                <div className="card__title">Competitor names (default)</div>
+                <div className="card__sub">Optional. Each competition has its own setting for what the public pages show. This is the choice a new competition starts with.</div>
               </div>
             </div>
-          ) : (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label className="field__label" htmlFor="edit-password">Admin password</label>
-              <input id="edit-password" className="input" type="password" value={pass} onChange={(e) => { setPass(e.target.value); setError(""); }} placeholder="••••••••" autoComplete="new-password" />
-              <div className="field__hint">Enter a new password to change it. Leave blank to keep the current one.</div>
-            </div>
-          )}
-        </div>
+            <PublicNamesFields
+              tournament={tournament}
+              value={defaultPublicNames}
+              onChange={setDefaultPublicNames}
+              applyNote={HINT_PUBLIC_NAMES_APPLY}
+            />
+          </div>
+        )}
         {/* mp-scf: branding (colors + logo). Appears before sponsors so the
             brand-identity section leads the page. onThemeChange propagates
             color changes back to this component's theme state so they are
@@ -897,6 +850,23 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             showToast={showToast}
           />
         )}
+        <div className="card card--pad-lg">
+          <div className="card__head"><div className="card__title">Access &amp; security</div></div>
+          {locked ? (
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field__label">Admin password</label>
+              <div className="field__hint" style={{ marginTop: 4 }}>
+                This server is in locked mode. The admin password comes from <code>TOURNAMENT_PASSWORD_HASH</code> and can only be rotated by restarting the server with a new hash.
+              </div>
+            </div>
+          ) : (
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label className="field__label" htmlFor="edit-password">Admin password</label>
+              <input id="edit-password" className="input" type="password" value={pass} onChange={(e) => { setPass(e.target.value); setError(""); }} placeholder="••••••••" autoComplete="new-password" />
+              <div className="field__hint">Enter a new password to change it. Leave blank to keep the current one.</div>
+            </div>
+          )}
+        </div>
         {/* Action bar is the page's final commit, sitting below every card it
             (partly) persists. Branding colors + main password ride along on
             this Save; logo and sponsors self-save via their own buttons. */}
@@ -904,7 +874,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
           {/* mp-sspn: make the split persistence model explicit so the single */}
           {/* Save button's scope isn't a guess. */}
           <div className="edit-actions__note">
-            Saves the tournament details, schedule blocks, public information, branding colors, and admin password.
+            Saves the tournament details, public information, competitor names, branding colors, and admin password.
             The logo and sponsors save on their own buttons.
           </div>
           <div className="edit-actions__buttons">

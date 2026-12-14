@@ -234,6 +234,7 @@ const CHECK_MODULES = [
   'operator_snapshot.jsx',
   'own_status.jsx',
   'patch.jsx',
+  'pause_dialog.jsx',
   'pause_list.jsx',
   'pool_ids.jsx',
   'poster_layout.jsx',

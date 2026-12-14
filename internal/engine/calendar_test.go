@@ -813,7 +813,7 @@ func TestCalendar_UndatedTournamentPausesTheScheduleAppliesAreNotUnused(t *testi
 	require.NoError(t, err)
 
 	require.Len(t, cal.UnusedPauses, 1)
-	assert.Equal(t, UnusedPause{Name: "Day two", Reason: "no_tournament_date"}, cal.UnusedPauses[0])
+	assert.Equal(t, UnusedPause{Index: 2, Name: "Day two", Reason: "no_tournament_date"}, cal.UnusedPauses[0])
 }
 
 // A competition whose settings cannot be read is named in the calendar's

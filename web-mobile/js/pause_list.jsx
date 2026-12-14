@@ -1,4 +1,5 @@
-// pause_list.jsx: Schedule pauses editor and duration parser for tournament setup.
+// pause_list.jsx: the rules of the tournament's pauses: their lengths, their
+// status sentences and when two are the same. The form is pause_dialog.jsx.
 // Pinned to internal/engine/testdata/block_duration_cases.json and scheduler_slots.go.
 
 export const MAX_PAUSES = 20;
@@ -72,6 +73,25 @@ export function formatClock(minutes) {
  */
 export function pauseStopsMatches(pause) {
   return pause?.matchesGoOn !== true;
+}
+
+/**
+ * A pause as it is stored: trimmed text, its day (0 for every day), and
+ * matchesGoOn only when the box is unticked (absent stops matches).
+ */
+export function normalizePause(p) {
+  return {
+    name: (p?.name || '').trim(),
+    start: (p?.start || '').trim(),
+    length: (p?.length || '').trim(),
+    day: Number.isInteger(p?.day) ? p.day : 0,
+    ...(pauseStopsMatches(p) ? {} : { matchesGoOn: true }),
+  };
+}
+
+/** Whether two pauses are equal in every field. A pause has no id. */
+export function samePause(a, b) {
+  return JSON.stringify(normalizePause(a)) === JSON.stringify(normalizePause(b));
 }
 
 const WILL_NOT_STOP = 'Matches will not stop for this pause';
@@ -199,216 +219,4 @@ export function computePauseRowStatus(pause, index, allPauses, durationDays = 1)
     text: `Matches stop ${startClock} to ${endClock}${pastMidnight}.`,
     warn: false,
   };
-}
-
-const NO_PAUSES = Object.freeze([]);
-const NO_DAYS = Object.freeze([]);
-const NO_DRAWN = Object.freeze([]);
-
-let pauseKeySeq = 0;
-const allocPauseKey = () => `pause-k-${++pauseKeySeq}`;
-
-/**
- * PauseList component: The Schedule blocks pause editor.
- */
-export function PauseList({
-  pauses = NO_PAUSES,
-  onChange,
-  durationDays = 1,
-  tournamentDays = NO_DAYS,
-  drawnCompetitions = NO_DRAWN,
-  changed = false,
-}) {
-  // One stable key per row, so editing a row never remounts its inputs. Add and
-  // Remove keep the keys in step; a list replaced from outside (a reload) is
-  // brought to the same length here, during render, as React allows for state
-  // derived from props. The rows of this render read the brought-up keys, so
-  // a Remove whose parent has not yet passed the shorter list never leaves a
-  // row without one.
-  const [heldKeys, setRowKeys] = React.useState(() => pauses.map(allocPauseKey));
-  let rowKeys = heldKeys;
-  if (rowKeys.length !== pauses.length) {
-    rowKeys = rowKeys.slice(0, pauses.length);
-    while (rowKeys.length < pauses.length) rowKeys.push(allocPauseKey());
-    setRowKeys(rowKeys);
-  }
-
-  const daysCount = Number.isInteger(durationDays) && durationDays > 0 ? durationDays : 1;
-  const isMultiDay = daysCount > 1;
-  const isMaxReached = pauses.length >= MAX_PAUSES;
-
-  const handleUpdate = (index, field, value) => {
-    const next = pauses.map((p, i) => {
-      if (i !== index) return p;
-      return { ...p, [field]: value };
-    });
-    onChange?.(next);
-  };
-
-  const handleRemove = (index) => {
-    setRowKeys(keys => keys.filter((_, i) => i !== index));
-    const next = pauses.filter((_, i) => i !== index);
-    onChange?.(next);
-  };
-
-  const handleAdd = () => {
-    if (isMaxReached) return;
-    setRowKeys(keys => [...keys, allocPauseKey()]);
-    const newPause = {
-      name: '',
-      start: '',
-      length: '',
-      day: 0,
-    };
-    onChange?.([...pauses, newPause]);
-  };
-
-  return (
-    <div className="pause-list">
-      <div className="pause-intro">
-        Add a pause for lunch, an opening or closing ceremony, or anything else. A pause has a start time, so for a closing ceremony give the time you expect the last match to end.
-      </div>
-
-      {changed && drawnCompetitions && drawnCompetitions.length > 0 && (
-        <div className="pause-warning alert alert--warn">
-          Already drawn, keeps its times: {drawnCompetitions.join(', ')}.
-        </div>
-      )}
-
-      {pauses.length > 0 && (
-        <div className="pause-rows">
-          {pauses.map((pause, idx) => {
-            const status = computePauseRowStatus(pause, idx, pauses, daysCount);
-            const pauseDay = pause.day ?? 0;
-            const rowKey = rowKeys[idx];
-
-            return (
-              <div key={rowKey} className="pause-row-card">
-                <div className={`pause-fields-grid ${(isMultiDay || pauseDay > daysCount) ? 'pause-fields-grid--multiday' : ''}`}>
-                  <div className="field pause-field">
-                    <label className="field__label" htmlFor={`pause-${idx}-name`}>Pause name</label>
-                    <input
-                      id={`pause-${idx}-name`}
-                      className="input"
-                      type="text"
-                      value={pause.name || ''}
-                      placeholder="e.g. Lunch"
-                      onChange={(e) => handleUpdate(idx, 'name', e.target.value)}
-                    />
-                  </div>
-
-                  {/* A one-day tournament still shows the day of a pause left on
-                      a day it no longer has, so the organiser can move it: a
-                      changed pause past the end is refused on save. */}
-                  {(isMultiDay || pauseDay > daysCount) && (
-                    <div className="field pause-field">
-                      <label className="field__label" htmlFor={`pause-${idx}-day`}>On</label>
-                      <select
-                        id={`pause-${idx}-day`}
-                        className="select"
-                        value={pauseDay}
-                        onChange={(e) => handleUpdate(idx, 'day', parseInt(e.target.value, 10) || 0)}
-                      >
-                        <option value={0}>Every day</option>
-                        {Array.from({ length: daysCount }, (_, i) => {
-                          const dayNum = i + 1;
-                          const dateStr = tournamentDays[i] ? ` · ${tournamentDays[i]}` : '';
-                          return (
-                            <option key={dayNum} value={dayNum}>
-                              Day {dayNum}{dateStr}
-                            </option>
-                          );
-                        })}
-                        {pauseDay > daysCount && (
-                          <option value={pauseDay}>
-                            Day {pauseDay} (outside tournament)
-                          </option>
-                        )}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="field pause-field">
-                    <label className="field__label" htmlFor={`pause-${idx}-start`}>Starts at</label>
-                    <input
-                      id={`pause-${idx}-start`}
-                      className="input"
-                      type="time"
-                      value={pause.start || ''}
-                      placeholder="e.g. 12:30"
-                      onChange={(e) => handleUpdate(idx, 'start', e.target.value)}
-                    />
-                  </div>
-
-                  <div className="field pause-field">
-                    <label className="field__label" htmlFor={`pause-${idx}-length`}>Length</label>
-                    <input
-                      id={`pause-${idx}-length`}
-                      className="input"
-                      type="text"
-                      value={pause.length || ''}
-                      placeholder="e.g. 1h or 45m"
-                      onChange={(e) => handleUpdate(idx, 'length', e.target.value)}
-                    />
-                    <div className="field__hint">e.g. 1h or 45m</div>
-                  </div>
-                </div>
-
-                <label className="checkbox pause-stops-matches">
-                  <input
-                    type="checkbox"
-                    checked={pauseStopsMatches(pause)}
-                    onChange={(e) => handleUpdate(idx, 'matchesGoOn', !e.target.checked)}
-                  />
-                  Matches stop for this pause
-                </label>
-
-                <div className="pause-row-footer">
-                  <div className={`pause-row-status ${status.warn ? 'pause-row-status--warn' : ''}`}>
-                    {status.text}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn btn--sm pause-remove-btn"
-                    aria-label={`Remove pause ${idx + 1}`}
-                    onClick={() => handleRemove(idx)}
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="pause-actions">
-        <button
-          type="button"
-          className="btn"
-          onClick={handleAdd}
-          disabled={isMaxReached}
-        >
-          + Add a pause
-        </button>
-        {isMaxReached && (
-          <span className="pause-max-hint">
-            {`Maximum of ${MAX_PAUSES} pauses reached.`}
-          </span>
-        )}
-      </div>
-
-      <div className="pause-impact-notice">
-        <div className="pause-impact-title">
-          What a pause changes
-        </div>
-        <ul className="pause-impact-list">
-          <li>Planned match times skip it on every shiaijo.</li>
-          <li>Untick its box and matches go on through it. The calendar still shows it.</li>
-          <li>Every estimate follows it: Add competition, each Overview and the competition calendar.</li>
-          <li>A draw made after you save also follows it. A competition already drawn keeps the times its draw set.</li>
-        </ul>
-      </div>
-    </div>
-  );
 }

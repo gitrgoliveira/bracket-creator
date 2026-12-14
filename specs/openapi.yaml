@@ -14639,8 +14639,11 @@ components:
 
     CalendarBreak:
       type: object
-      required: [name, start, end, startMins, endMins]
+      required: [index, name, start, end, startMins, endMins]
       properties:
+        index:
+          type: integer
+          description: The pause's 0-based place in the tournament's pauses.
         name:
           type: string
         start:
@@ -14665,8 +14668,11 @@ components:
 
     UnusedPause:
       type: object
-      required: [name, reason]
+      required: [index, name, reason]
       properties:
+        index:
+          type: integer
+          description: The pause's 0-based place in the tournament's pauses.
         name:
           type: string
         reason:

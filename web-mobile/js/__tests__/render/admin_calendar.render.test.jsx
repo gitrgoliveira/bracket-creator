@@ -101,7 +101,7 @@ describe('AdminCalendarPage render tests', () => {
 
   describe('with no competitions yet', () => {
     const EMPTY = {
-      days: [{ day: 1, date: '16-05-2026', breaks: [{ name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810 }] }],
+      days: [{ day: 1, date: '16-05-2026', breaks: [{ index: 0, name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810 }] }],
       courts: ['A', 'B'],
       competitions: [],
     };
@@ -121,7 +121,7 @@ describe('AdminCalendarPage render tests', () => {
     it('shows the empty day, from 07:00 to 21:00, and an Add competition button', async () => {
       const onCreateCompetition = vi.fn();
       const { container } = await openEmpty({ onCreateCompetition });
-      expect(screen.getByText('No competitions yet. Click an empty time to add a competition there.')).toBeInTheDocument();
+      expect(screen.getByText('No competitions yet. Click an empty time to add a competition or a pause there. Click a pause to change it.')).toBeInTheDocument();
       const hours = Array.from(container.querySelectorAll('.cal-clock-cell')).map((c) => c.textContent);
       expect([hours[0], hours[hours.length - 1]]).toEqual(['07:00', '21:00']);
       fireEvent.click(screen.getByRole('button', { name: '+ Add competition' }));
@@ -131,24 +131,100 @@ describe('AdminCalendarPage render tests', () => {
     it('adds a competition on the day, half hour and shiaijo of the empty place clicked', async () => {
       const onCreateCompetition = vi.fn();
       const { lane, laneWidth } = await openEmpty({ onCreateCompetition });
-      press(lane, 100 + laneWidth + 5, 50 + 190); // lane B, 10:10
+      const pressAndAdd = (x, y) => {
+        press(lane, x, y);
+        fireEvent.click(screen.getByRole('button', { name: 'Add competition here' }));
+      };
+      pressAndAdd(100 + laneWidth + 5, 50 + 190); // lane B, 10:10
       expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '10:00', courts: ['B'] });
-      press(lane, 105, 50 + 350); // 12:50, inside lunch
+      pressAndAdd(105, 50 + 350); // 12:50, inside lunch
       expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '13:30', courts: ['A'] });
     });
 
     it('adds nothing for a click whose press began somewhere else', async () => {
-      const onCreateCompetition = vi.fn();
-      const { lane } = await openEmpty({ onCreateCompetition });
+      const { lane } = await openEmpty();
       fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
       fireEvent.pointerDown(lane, { pointerType: 'mouse', button: 0, clientX: 200, clientY: 100 });
       fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
-      expect(onCreateCompetition).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('cal-slot-menu')).toBeNull();
+    });
+
+    describe('pauses', () => {
+      const lunch = { name: 'Lunch', start: '12:30', length: '1h', day: 0 };
+      const withLunch = { ...TOURNAMENT, durationDays: 1, tournamentVersion: 'v1', pauses: [lunch] };
+      const openWithPauses = async (props) => {
+        const onSaveSettings = vi.fn().mockResolvedValue(true);
+        const onCreateCompetition = vi.fn();
+        const r = await openEmpty({ tournament: withLunch, onCreateCompetition, onSaveSettings, ...props });
+        return { ...r, onCreateCompetition, onSaveSettings };
+      };
+      const band = () => screen.getByRole('button', { name: 'Lunch 12:30 to 13:30' });
+      const changeLength = (value) => {
+        fireEvent.click(band());
+        fireEvent.change(screen.getByLabelText('Length'), { target: { value } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save pause' }));
+      };
+
+      it('a click on an empty time offers a competition or a pause there', async () => {
+        const { lane, laneWidth, onCreateCompetition, onSaveSettings } = await openWithPauses();
+        expect(screen.getByText(/Click an empty time to add a competition or a pause there\. Click a pause to change it\./)).toBeInTheDocument();
+        press(lane, 100 + laneWidth + 5, 50 + 190);
+        expect(onCreateCompetition).not.toHaveBeenCalled();
+        expect(screen.getByTestId('cal-slot-menu')).toHaveTextContent('10:00 · Shiaijo B');
+        fireEvent.click(screen.getByRole('button', { name: 'Add competition here' }));
+        expect(onCreateCompetition).toHaveBeenCalledWith({ date: '16-05-2026', startTime: '10:00', courts: ['B'] });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add a pause at 10:00' }));
+        expect(screen.queryByTestId('cal-slot-menu')).toBeNull();
+        expect(screen.getByLabelText('Starts at')).toHaveValue('10:00');
+        fireEvent.change(screen.getByLabelText('Length'), { target: { value: '15m' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save pause' }));
+        expect(onSaveSettings.mock.calls[0][0]).toEqual({
+          tournamentVersion: 'v1',
+          pauses: [lunch, { name: '', start: '10:00', length: '15m', day: 0 }],
+        });
+      });
+
+      it('the button above the calendar opens an empty form', async () => {
+        await openWithPauses();
+        fireEvent.click(screen.getByRole('button', { name: '+ Add a pause' }));
+        expect(screen.getByRole('dialog', { name: 'Add a pause' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Starts at')).toHaveValue('');
+      });
+
+      it('a click on a pause opens it, and the calendar is read again once the change is saved', async () => {
+        const { onCreateCompetition, onSaveSettings } = await openWithPauses();
+        changeLength('45m');
+        expect(onCreateCompetition).not.toHaveBeenCalled();
+        expect(onSaveSettings.mock.calls[0][0].pauses).toEqual([{ ...lunch, length: '45m' }]);
+        expect(screen.queryByTestId('cal-pause-dialog')).toBeNull();
+        const reads = window.API.fetchCalendar.mock.calls.length;
+        await act(async () => { onSaveSettings.mock.calls[0][1].onSettled({ tournamentVersion: 'v2' }); });
+        expect(window.API.fetchCalendar.mock.calls.length).toBe(reads + 1);
+      });
+
+      it('a refused save opens the form again with what was typed', async () => {
+        const { onSaveSettings } = await openWithPauses();
+        changeLength('45m');
+        act(() => { expect(onSaveSettings.mock.calls[0][1].onRefusal({ message: 'Lunch: too long.' })).toBe(true); });
+        expect(screen.getByLabelText('Length')).toHaveValue('45m');
+        expect(screen.getByRole('alert')).toHaveTextContent('Not saved: Lunch: too long.');
+      });
+
+      it('opens nothing when the list no longer holds that pause', async () => {
+        await openWithPauses({ tournament: { ...withLunch, pauses: [{ ...lunch, name: 'Grading' }] } });
+        await act(async () => { fireEvent.click(band()); });
+        expect(screen.queryByTestId('cal-pause-dialog')).toBeNull();
+      });
+
+      it('offers no more pauses once the tournament holds 20', async () => {
+        await openWithPauses({ tournament: { ...withLunch, pauses: Array.from({ length: 20 }, () => lunch) } });
+        expect(screen.getByRole('button', { name: '+ Add a pause' })).toBeDisabled();
+      });
     });
   });
 
   it('renders a normal two-day calendar with blocks, pause bands, key line, tray, and verbatim copy', async () => {
-    const onEditTournament = vi.fn();
     const onOpenCompetition = vi.fn();
 
     const CALENDAR_DATA = {
@@ -170,7 +246,7 @@ describe('AdminCalendarPage render tests', () => {
       courts: ['A', 'B'],
       unreadableCompetitions: ['kids'],
       unusedPauses: [
-        { name: 'Closing ceremony', reason: 'no_start_time' },
+        { index: 2, name: 'Closing ceremony', reason: 'no_start_time' },
       ],
       competitions: [
         {
@@ -246,10 +322,14 @@ describe('AdminCalendarPage render tests', () => {
 
     render(
       <AdminCalendarPage
-        tournament={TOURNAMENT}
+        tournament={{ ...TOURNAMENT, pauses: [
+          { name: 'Lunch', start: '12:30', length: '1h', day: 1 },
+          { name: 'Opening ceremony', start: '09:00', length: '45m', day: 1, matchesGoOn: true },
+          { name: 'Closing ceremony', start: '', length: '30m', day: 2 },
+        ] }}
         password="pass"
         onBack={() => {}}
-        onEditTournament={onEditTournament}
+        onSaveSettings={vi.fn()}
         onOpenCompetition={onOpenCompetition}
       />
     );
@@ -279,10 +359,10 @@ describe('AdminCalendarPage render tests', () => {
 
     // Key line skipped pause verbatim: "Matches will not stop for Closing ceremony: it has no start time."
     expect(screen.getByText(/Matches will not stop for Closing ceremony: it has no start time\./)).toBeInTheDocument();
-    const editTournBtns = screen.getAllByRole('button', { name: 'Edit tournament' });
-    expect(editTournBtns.length).toBeGreaterThan(0);
-    fireEvent.click(editTournBtns[0]);
-    expect(onEditTournament).toHaveBeenCalled();
+    // It opens that pause, ready to be given one.
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    expect(screen.getByLabelText('Pause name')).toHaveValue('Closing ceremony');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     // Block time copy verbatim:
     // Estimate has "to about"

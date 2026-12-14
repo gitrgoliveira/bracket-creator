@@ -1571,87 +1571,27 @@ a:hover {
   box-shadow: var(--shadow-sm);
 }
 
-/* ---------- Schedule Pauses Editor (pause_list.jsx) ---------- */
-.pause-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.pause-intro {
-  font-size: 13.5px;
-  color: var(--ink-2);
-  line-height: 1.45;
-  margin-bottom: 16px;
-}
-
-.pause-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.pause-row-card {
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 14px;
-  background: var(--surface);
-  box-sizing: border-box;
-}
-
+/* ---------- A pause's form on the calendar (pause_dialog.jsx) ---------- */
 .pause-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.pause-fields-grid:not(.pause-fields-grid--multiday) .pause-field:first-child {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 720px) {
   .pause-fields-grid {
-    grid-template-columns: 1fr;
     gap: 12px;
   }
-
-  .pause-fields-grid:not(.pause-fields-grid--multiday) .pause-field:first-child {
-    grid-column: auto;
-  }
 }
 
-.pause-field {
-  margin-bottom: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.pause-field .input,
-.pause-field .select {
+.pause-fields-grid .input {
   width: 100%;
-}
-
-/* The "Matches stop for this pause" box, under the row's fields. */
-.pause-stops-matches {
-  margin-top: 10px;
-}
-
-.pause-row-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  flex-wrap: wrap;
 }
 
 .pause-row-status {
   font-size: 12px;
   color: var(--ink-2);
   line-height: 1.35;
-  flex: 1;
 }
 
 .pause-row-status--warn {
@@ -1684,58 +1624,13 @@ a:hover {
   margin-top: 16px;
 }
 
-.pause-remove-btn {
-  flex-shrink: 0;
+/* Remove stands apart from Cancel and Save. */
+.pause-dialog__remove {
+  margin-right: auto;
 }
 
-@media (pointer: coarse) {
-  .pause-remove-btn {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
-.pause-impact-notice {
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  margin-top: 4px;
-}
-
-.pause-warning {
-  margin-bottom: 16px;
-}
-
-.pause-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 16px;
-}
-
-.pause-rows + .pause-actions {
-  margin-top: 14px;
-}
-
-.pause-max-hint {
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.pause-impact-title {
-  font-weight: 600;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.pause-impact-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  color: var(--ink-2);
-  line-height: 1.5;
+.pause-dialog__error {
+  margin-bottom: 12px;
 }
 
 /* RetimeWarning (retime_warning.jsx): what a save or a move does to a drawn
@@ -12488,6 +12383,41 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-3);
 }
 
+/* Add a pause and Add competition, above the calendar. */
+.cal-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The menu at the empty time that was clicked. */
+.cal-slot-menu__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.cal-slot-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+}
+.cal-slot-menu__when {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+@media (pointer: coarse) {
+  .cal-slot-menu .btn {
+    min-height: 44px;
+  }
+}
+
 .cal-tray-banner {
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -12661,7 +12591,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex;
 }
 
-/* A click on an empty place adds a competition there. */
+/* A click on an empty place adds a competition or a pause there. */
 .cal-day-body--add {
   cursor: cell;
 }
@@ -12697,6 +12627,24 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-2);
   pointer-events: none;
   box-sizing: border-box;
+}
+
+/* A click on a pause opens it. */
+.cal-pause-band--edit {
+  width: 100%;
+  border-left: none;
+  border-right: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.cal-pause-band--edit:hover {
+  background: var(--line);
+}
+.cal-pause-band--edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* A pause matches go on through: drawn lighter, with a dashed edge, so it

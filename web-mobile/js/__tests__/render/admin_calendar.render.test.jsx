@@ -781,8 +781,9 @@ describe('AdminCalendarPage render tests', () => {
 
         unmount();
         render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
-        await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
-        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+        // The day tabs come once the page has measured its width; its first frame is the desktop grid.
+        await waitFor(() => expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true'));
+        expect(screen.getByText('Sat 16 May')).toBeInTheDocument();
         expect(screen.queryByText('Sun 17 May')).toBeNull();
       } finally {
         if (widthDesc) Object.defineProperty(window, 'innerWidth', widthDesc);

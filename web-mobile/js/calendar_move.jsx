@@ -105,6 +105,58 @@ export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, 
   return { day: over.day, startMins, courts };
 }
 
+// Held this close to an edge, a dragged block scrolls the page (or the lanes),
+// up to EDGE_MAX_PX a frame at the edge itself.
+const EDGE_PX = 60;
+const EDGE_MAX_PX = 14;
+
+/** How far to scroll this frame for a pointer at pos between start and end. */
+export function edgeScroll(pos, start, end) {
+  const step = (into) => Math.ceil((Math.min(into, EDGE_PX) / EDGE_PX) * EDGE_MAX_PX);
+  if (pos < start + EDGE_PX) return -step(start + EDGE_PX - pos);
+  if (pos > end - EDGE_PX) return step(pos - (end - EDGE_PX));
+  return 0;
+}
+
+/**
+ * The start and shiaijo of an empty place clicked on a day: the half hour under
+ * the pointer (after a pause it falls in) and the lane's shiaijo. x and y are
+ * measured from the day body's top left corner. Null when no start fits there.
+ */
+export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
+  const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
+  const startMins = snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
+  if (startMins === null || !courts[lane]) return null;
+  return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
+}
+
+/**
+ * The calendar with a dropped block already in its new place, shown while the
+ * save is on its way. move: { competitionId, day, startMins, courts }. The
+ * windows keep their lengths, and the overlaps are left for the server's answer.
+ */
+export function withPendingMove(calendar, move) {
+  if (!calendar || !move) return calendar;
+  return {
+    ...calendar,
+    competitions: (calendar.competitions || []).map((c) => {
+      if (c.id !== move.competitionId || !c.placement?.placed) return c;
+      const old = (c.placement.courts || []).map((ct) => {
+        const w = c.placement.windows?.[ct];
+        return w ? { start: w.start ?? w.Start, end: w.end ?? w.End } : null;
+      });
+      const starts = old.filter(Boolean).map((w) => w.start);
+      if (starts.length === 0) return c;
+      const delta = move.startMins - Math.min(...starts);
+      const windows = {};
+      move.courts.forEach((ct, i) => {
+        if (old[i]) windows[ct] = { start: old[i].start + delta, end: old[i].end + delta };
+      });
+      return { ...c, clashPartners: [], placement: { ...c.placement, day: move.day, courts: move.courts, windows } };
+    }),
+  };
+}
+
 /** Adds minutes to an "HH:MM" start, or null when it leaves the day. */
 export function shiftClock(startTime, deltaMins) {
   const m = parseClockTime(startTime);

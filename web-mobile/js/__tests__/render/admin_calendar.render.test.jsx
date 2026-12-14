@@ -99,30 +99,52 @@ describe('AdminCalendarPage render tests', () => {
     expect(callCount).toBe(2);
   });
 
-  it('renders no competitions state verbatim: "No competitions yet." / "Add one from the dashboard and it appears here on its day." and [Back to the dashboard]', async () => {
-    window.API.fetchCalendar.mockResolvedValue({
-      days: [{ day: 1, date: '16-05-2026', breaks: [] }],
-      courts: ['A'],
+  describe('with no competitions yet', () => {
+    const EMPTY = {
+      days: [{ day: 1, date: '16-05-2026', breaks: [{ name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810 }] }],
+      courts: ['A', 'B'],
       competitions: [],
+    };
+    const openEmpty = async (props) => {
+      window.API.fetchCalendar.mockResolvedValue(EMPTY);
+      const { container } = render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} {...props} />);
+      await screen.findByText('Sat 16 May');
+      const body = container.querySelector('[data-cal-day="1"]');
+      body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 1100, bottom: 890, width: 1000, height: 840 });
+      return { container, lane: body.querySelector('.cal-lane-col'), laneWidth: parseFloat(body.style.width) / 2 };
+    };
+    const press = (el, x, y) => {
+      fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0, clientX: x, clientY: y });
+      fireEvent.click(el, { clientX: x, clientY: y, detail: 1 });
+    };
+
+    it('shows the empty day, from 07:00 to 21:00, and an Add competition button', async () => {
+      const onCreateCompetition = vi.fn();
+      const { container } = await openEmpty({ onCreateCompetition });
+      expect(screen.getByText('No competitions yet. Click an empty time to add a competition there.')).toBeInTheDocument();
+      const hours = Array.from(container.querySelectorAll('.cal-clock-cell')).map((c) => c.textContent);
+      expect([hours[0], hours[hours.length - 1]]).toEqual(['07:00', '21:00']);
+      fireEvent.click(screen.getByRole('button', { name: '+ Add competition' }));
+      expect(onCreateCompetition).toHaveBeenCalledWith();
     });
 
-    const onBack = vi.fn();
-    render(
-      <AdminCalendarPage
-        tournament={TOURNAMENT}
-        password="pass"
-        onBack={onBack}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('No competitions yet.')).toBeInTheDocument();
+    it('adds a competition on the day, half hour and shiaijo of the empty place clicked', async () => {
+      const onCreateCompetition = vi.fn();
+      const { lane, laneWidth } = await openEmpty({ onCreateCompetition });
+      press(lane, 100 + laneWidth + 5, 50 + 190); // lane B, 10:10
+      expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '10:00', courts: ['B'] });
+      press(lane, 105, 50 + 350); // 12:50, inside lunch
+      expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '13:30', courts: ['A'] });
     });
-    expect(screen.getByText('Add one from the dashboard and it appears here on its day.')).toBeInTheDocument();
 
-    const backBtn = screen.getByRole('button', { name: 'Back to the dashboard' });
-    fireEvent.click(backBtn);
-    expect(onBack).toHaveBeenCalled();
+    it('adds nothing for a click whose press began somewhere else', async () => {
+      const onCreateCompetition = vi.fn();
+      const { lane } = await openEmpty({ onCreateCompetition });
+      fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
+      fireEvent.pointerDown(lane, { pointerType: 'mouse', button: 0, clientX: 200, clientY: 100 });
+      fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
+      expect(onCreateCompetition).not.toHaveBeenCalled();
+    });
   });
 
   it('renders a normal two-day calendar with blocks, pause bands, key line, tray, and verbatim copy', async () => {

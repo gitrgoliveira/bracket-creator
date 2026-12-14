@@ -812,6 +812,10 @@ A kachinuki team competition shows the range it could end in. The past-midnight 
 
 Open **Competition calendar** from the dashboard to see every competition on its day and shiai-jo, from its start time to its expected finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.
 
+Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the **Open the calendar** button is on the dashboard of a new tournament.
+
+To add a competition, click an empty time on a day. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of the pause when you click inside one. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created.
+
 Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
 
 ![The competition calendar of a two-day tournament with shiai-jo A and B: the opening ceremony and lunch drawn as bands across each day, a drawn competition with its times from the draw, and two dashed estimate blocks that say how many entries they expect.](../../screenshots/mobile-calendar.png)
@@ -829,7 +833,7 @@ The calendar can also show the following:
 
 ### Moving a competition on the calendar
 
-Drag a competition's block to another day or start time. Each kind of device adds its own way:
+Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press **Esc** to put it back. Each kind of device adds its own way:
 
 - On a touch screen, press and hold the block first, then drag. Let go without dragging and the Move dialog opens.
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.

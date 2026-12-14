@@ -74,12 +74,13 @@ function makeTournament(overrides = {}) {
   };
 }
 
-async function mountForm({ tournament = makeTournament(), onCreate = vi.fn() } = {}) {
+async function mountForm({ tournament = makeTournament(), onCreate = vi.fn(), initial } = {}) {
   let result;
   await act(async () => {
     result = render(
       <AdminCreateCompetition
         tournament={tournament}
+        initial={initial}
         onCancel={noop}
         onCreate={onCreate}
         onLogout={noop}
@@ -100,6 +101,19 @@ const clickPill = async (container, label) => {
   expect(pill, `pill "${label}" not found`).not.toBeUndefined();
   await act(async () => { fireEvent.click(pill); });
 };
+
+describe('AdminCreateCompetition opened from an empty place on the calendar', () => {
+  it('takes its day, start time and shiaijo, and creates the competition there', async () => {
+    const tournament = makeTournament({ durationDays: 2 });
+    const { container, onCreate } = await mountForm({
+      tournament, initial: { date: '11-08-2026', startTime: '14:30', courts: ['C'] },
+    });
+    expect(container.querySelector('#create-start-time').value).toBe('14:30');
+    await act(async () => { fireEvent.click(submitButton(container)); });
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0][0]).toMatchObject({ date: '11-08-2026', startTime: '14:30', courts: ['C'] });
+  });
+});
 
 describe('AdminCreateCompetition shiaijo-count guard (bc-draw R9 gap 2)', () => {
   it('starts on a pairable 2-shiaijo default with the button live', async () => {

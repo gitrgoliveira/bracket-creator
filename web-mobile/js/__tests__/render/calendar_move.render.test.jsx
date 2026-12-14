@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { AdminCalendarPage } from '../../admin_calendar.jsx';
@@ -57,8 +57,9 @@ describe('moving a competition on the calendar', () => {
   afterEach(() => { vi.restoreAllMocks(); });
 
   const open = async () => {
-    render(<AdminCalendarPage tournament={{ name: 'T', courts: ['A', 'B'] }} password="pw" onBack={() => {}} />);
+    const result = render(<AdminCalendarPage tournament={{ name: 'T', courts: ['A', 'B'] }} password="pw" onBack={() => {}} />);
     await waitFor(() => expect(screen.getByText('Open')).toBeInTheDocument());
+    return result;
   };
 
   it('moves a competition that is not drawn with the Move button, and Undo puts it back', async () => {
@@ -232,7 +233,7 @@ describe('moving a competition on the calendar', () => {
         const box = (left, top, width, height) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top });
         const day = this.getAttribute && this.getAttribute('data-cal-day');
         if (day) return box(day === '1' ? 100 : 500, 100, 380, 900);
-        if (this.classList && this.classList.contains('cal-block')) return box(100, 160, 100, 60); // 540 minutes: an hour after the day's 08:00 top
+        if (this.classList && this.classList.contains('cal-block')) return box(100, 220, 100, 60); // 540 minutes: two hours after the day's 07:00 top
         return real.call(this);
       };
       restoreRect = () => { Element.prototype.getBoundingClientRect = real; };
@@ -249,7 +250,7 @@ describe('moving a competition on the calendar', () => {
     it('drops a competition that is not drawn on another day and saves it, keeping the start', async () => {
       window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c1', configVersion: 'v2' });
       await open();
-      drag({ x: 105, y: 165 }, { x: 505, y: 165 });
+      drag({ x: 105, y: 225 }, { x: 505, y: 225 });
       await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
       const body = window.API.updateCompetition.mock.calls[0][1];
       expect(body.date).toBe('15-03-2026');
@@ -258,10 +259,40 @@ describe('moving a competition on the calendar', () => {
       expect(await screen.findByTestId('cal-moved-line')).toHaveTextContent('just now. Undo puts it back where it was.');
     });
 
+    it('reaches the afternoon on a day with morning competitions only, and shows the block there at once', async () => {
+      let answer;
+      window.API.updateCompetition.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+      const { container } = await open();
+      const block = screen.getByRole('button', { name: /^Open, / });
+      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 225 });
+      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 525 });
+      // 300 px down is five hours later, outlined where it would land.
+      expect(screen.getByTestId('cal-drop-slot').style.top).toBe('420px');
+      expect(container.querySelector('.cal-block--dragging')).toHaveTextContent('Open');
+      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 525 });
+      // The save has not been answered yet.
+      expect(await screen.findByRole('button', { name: /^Open, 14:00 to / })).toBeInTheDocument();
+      expect(screen.queryByTestId('cal-drop-slot')).toBeNull();
+      await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
+      expect(window.API.updateCompetition.mock.calls[0][1].startTime).toBe('14:00');
+      await act(async () => { answer({ ...CONFIG, id: 'c1', configVersion: 'v2' }); });
+    });
+
+    it('puts the block back when the move is refused', async () => {
+      let refuse;
+      window.API.updateCompetition.mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+      await open();
+      drag({ x: 105, y: 225 }, { x: 105, y: 525 });
+      expect(await screen.findByRole('button', { name: /^Open, 14:00 to / })).toBeInTheDocument();
+      await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
+      await act(async () => { refuse(new Error('No.')); });
+      expect(await screen.findByRole('button', { name: /^Open, 09:00 to / })).toBeInTheDocument();
+    });
+
     it('writes nothing for a drop where the block already is, nor for a click', async () => {
       await open();
-      drag({ x: 105, y: 165 }, { x: 108, y: 166 });
-      drag({ x: 105, y: 165 }, { x: 105, y: 165 });
+      drag({ x: 105, y: 225 }, { x: 108, y: 226 });
+      drag({ x: 105, y: 225 }, { x: 105, y: 225 });
       expect(window.API.updateCompetition).not.toHaveBeenCalled();
       expect(screen.queryByTestId('cal-moved-line')).toBeNull();
     });
@@ -274,9 +305,9 @@ describe('moving a competition on the calendar', () => {
       window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c2', status: 'draw-ready', configVersion: 'v2', previousTimes: [] });
       await open();
       const block = screen.getByRole('button', { name: /^Drawn, / });
-      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 165 });
-      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 165 });
-      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 165 });
+      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 225 });
+      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 225 });
+      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 225 });
       const dialog = await screen.findByTestId('cal-move-dialog');
       expect(window.API.updateCompetition).not.toHaveBeenCalled();
       await within(dialog).findByTestId('retime-warning');
@@ -293,9 +324,9 @@ describe('moving a competition on the calendar', () => {
       window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c2', status: 'draw-ready', configVersion: 'v2', previousTimes: [] });
       await open();
       const block = screen.getByRole('button', { name: /^Drawn, / });
-      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 165 });
-      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 165 });
-      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 165 });
+      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 225 });
+      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 225 });
+      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: 505, clientY: 225 });
       await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
       expect(screen.queryByTestId('cal-move-dialog')).toBeNull();
     });

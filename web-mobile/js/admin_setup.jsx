@@ -949,7 +949,9 @@ function mintCompetitionId(finalName, competitions) {
   return id;
 }
 
-function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onViewerMode, password }) {
+// initial ({ date, startTime, courts }) is the empty place of the calendar the
+// form was opened from; each field left out keeps the form's own default.
+function AdminCreateCompetition({ tournament, initial, onCancel, onCreate, onLogout, onViewerMode, password }) {
   const [name, setName] = useState("");
   // A competition being named is unsaved input: it holds a new build's
   // automatic reload (app_version.jsx).
@@ -983,11 +985,12 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
   // yet to estimate from.
   const [poolMatchDurationSeconds, setPoolMatchDurationSeconds] = useState(COMPETITION_DEFAULTS.poolMatchDurationSeconds);
   const [knockoutMatchDurationSeconds, setKnockoutMatchDurationSeconds] = useState(COMPETITION_DEFAULTS.knockoutMatchDurationSeconds);
-  const [startTime, setStartTime] = useState(COMPETITION_DEFAULTS.startTime);
-  // Once the operator types a start time, stop auto-stacking it (see the
-  // effect below) so we never clobber a deliberate choice.
-  const startTimeEditedRef = useRef(false);
-  const [date, setDate] = useState(tournament.date);
+  const [startTime, setStartTime] = useState(initial?.startTime || COMPETITION_DEFAULTS.startTime);
+  // Once the operator types a start time, or picks one on the calendar, stop
+  // auto-stacking it (see the effect below) so we never clobber a deliberate
+  // choice.
+  const startTimeEditedRef = useRef(!!initial?.startTime);
+  const [date, setDate] = useState(initial?.date || tournament.date);
   const [teamSize, setTeamSize] = useState(COMPETITION_DEFAULTS.teamSize);
   // What teamSize this form would actually SEND, which is not the state var.
   // `teamSize` keeps its 5 while kind is individual (so switching back to
@@ -1020,7 +1023,7 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
   const [publicNames, setPublicNames] = useState(publicNamesApplies(tournament) ? (tournament.defaultPublicNames || "") : "");
   const [revealUntil, setRevealUntil] = useState("");
   const safeCourts = window.normalizeCourts(tournament.courts);
-  const [selectedCourts, setSelectedCourts] = useState(safeCourts.slice(0, Math.min(2, safeCourts.length)));
+  const [selectedCourts, setSelectedCourts] = useState(initial?.courts || safeCourts.slice(0, Math.min(2, safeCourts.length)));
   const prevCourtsRef = useRef(tournament.courts);
   useEffect(() => {
     const prev = Array.isArray(prevCourtsRef.current) ? prevCourtsRef.current : [];

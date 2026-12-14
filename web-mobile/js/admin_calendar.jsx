@@ -3,8 +3,8 @@
 
 import { formatClockHHMM, overlaps } from './calendar_rules.jsx';
 import {
-  LONG_PRESS_MS, PX_PER_MINUTE, MoveDialog, dropTarget, drawnDragHint, isDrawn, isMovable, moveErrorMessage,
-  saveMove, shiftClock, shiftLanes, undoMove,
+  LONG_PRESS_MS, PX_PER_MINUTE, MoveDialog, dropTarget, drawnDragHint, edgeScroll, isDrawn, isMovable, moveErrorMessage,
+  saveMove, shiftClock, shiftLanes, slotAt, undoMove, withPendingMove,
 } from './calendar_move.jsx';
 import { readRetimePreview } from './retime_warning.jsx';
 import { Icon } from './icon.jsx';
@@ -19,6 +19,11 @@ export const MOUSE_SLOP_PX = 6;
 export const TOUCH_SLOP_PX = 10;
 export const MIN_LANE_PX = 110;
 export const CLOCK_COL_PX = 52;
+// The hours every day shows at least, whatever is placed on it: a day with one
+// morning competition still has its afternoon to drop it on, and a day with
+// none has room to add one.
+export const DAY_START_HOUR = 7;
+export const DAY_END_HOUR = 21;
 export const PHONE_MAX_PX = 720;
 export const PHONE_LANE_PX = 76;
 export const PLACEHOLDER_MIN_PX = 52;
@@ -152,7 +157,8 @@ export function unreadableCompetitionsText(ids) {
 }
 
 /**
- * Computes whole-hour range: earliest block start less 1 h to latest end plus 1 h.
+ * Computes whole-hour range: DAY_START_HOUR to DAY_END_HOUR, widened to the
+ * earliest block start less 1 h and the latest end plus 1 h.
  */
 export function computeHourRange(calendar) {
   let earliestStart = null;
@@ -187,12 +193,12 @@ export function computeHourRange(calendar) {
     }
   }
 
-  if (earliestStart === null) earliestStart = 9 * 60; // 09:00 default
-  if (latestEnd === null) latestEnd = 17 * 60; // 17:00 default
-
-  const startHour = Math.max(0, Math.floor((earliestStart - 60) / 60));
-  let endHour = Math.min(24, Math.ceil((latestEnd + 60) / 60));
-  if (endHour <= startHour) endHour = Math.min(24, startHour + 1);
+  const startHour = earliestStart === null
+    ? DAY_START_HOUR
+    : Math.min(DAY_START_HOUR, Math.max(0, Math.floor((earliestStart - 60) / 60)));
+  const endHour = latestEnd === null
+    ? DAY_END_HOUR
+    : Math.max(DAY_END_HOUR, Math.min(24, Math.ceil((latestEnd + 60) / 60)));
 
   const hours = [];
   for (let h = startHour; h <= endHour; h++) {
@@ -613,6 +619,7 @@ export function AdminCalendarPage({
   onLogout,
   onViewerMode,
   onOpenCompetition,
+  onCreateCompetition,
   onEditTournament,
   renderBlockExtras,
 }) {
@@ -654,7 +661,9 @@ export function AdminCalendarPage({
   const [lastMove, setLastMove] = useState(null); // the move Undo would take back
   const [undoing, setUndoing] = useState(false);
   const [drag, setDrag] = useState(null); // the picked-up block, for its ghost
+  const [pendingMove, setPendingMove] = useState(null); // a drop being saved, drawn where it was dropped
   const dragRef = useRef(null);
+  const slotDownRef = useRef(null); // where a press on an empty place of a day began
   const suppressClickRef = useRef(false);
   const refreshHeldRef = useRef(false);
 
@@ -792,15 +801,17 @@ export function AdminCalendarPage({
     ? Math.max(0, (calendar?.days || []).findIndex(d => d.day === phoneDay))
     : desktopPage;
 
+  const shown = useMemo(() => withPendingMove(calendar, pendingMove), [calendar, pendingMove]);
+
   const layout = useMemo(() => {
     return calendarLayout({
-      calendar,
+      calendar: shown,
       width: containerWidth,
       frameWidth,
       page: activePage,
       phone: isPhoneScreen,
     });
-  }, [calendar, containerWidth, frameWidth, activePage, isPhoneScreen]);
+  }, [shown, containerWidth, frameWidth, activePage, isPhoneScreen]);
 
   const refitBlock = useCallback((e) => {
     const el = e.currentTarget;
@@ -867,14 +878,18 @@ export function AdminCalendarPage({
   const commitMove = async (args) => {
     const move = await saveMove({ password, ...args });
     setLastMove(move);
-    pushToast(`Moved ${move.name} from ${dayLabelFor(move.before.date)} at ${move.before.startTime} to ${dayLabelFor(move.after.date)} at ${move.after.startTime}.`, 'success');
+    // The shiaijo are named when they changed: a move across lanes keeps its time.
+    const onCourts = (courts) => ((move.before.courts || []).join() === (move.after.courts || []).join() ? '' : ` on Shiaijo ${joinCourts(courts || [])}`);
+    pushToast(`Moved ${move.name} from ${dayLabelFor(move.before.date)} at ${move.before.startTime}${onCourts(move.before.courts)} to ${dayLabelFor(move.after.date)} at ${move.after.startTime}${onCourts(move.after.courts)}.`, 'success');
     setMoveDialog(null);
-    fetchCal();
+    // Wrapped, so a caller waits for the read only when it wants to.
+    return { read: fetchCal() };
   };
 
   const commitMoveFromDrop = async (args) => {
     try {
-      await commitMove(args);
+      const { read } = await commitMove(args);
+      await read;
     } catch (err) {
       pushToast(moveErrorMessage(err), 'error');
       if (err.code === 'config_changed') fetchCal();
@@ -907,7 +922,11 @@ export function AdminCalendarPage({
     const deltaMins = target.startMins - block.startMins;
     const courts = isDrawn(comp) ? (comp.placement.courts || []) : target.courts;
     if (!isDrawn(comp)) {
+      // The block stays where it was dropped while the save is on its way; a
+      // refused save puts it back.
+      setPendingMove({ competitionId: comp.id, day: target.day, startMins: target.startMins, courts });
       await commitMoveFromDrop({ competitionId: comp.id, date: dayInfo.date, deltaMins, courts });
+      setPendingMove(null);
       return;
     }
     try {
@@ -946,7 +965,7 @@ export function AdminCalendarPage({
   // up). Esc puts it back.
   const handleBlockPointerDown = (e, comp, block) => {
     handlePointerDown(e);
-    if (!canMove(comp) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!canMove(comp) || pendingMove || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.target.closest && e.target.closest('.cal-block__move-btn')) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const isTouch = e.pointerType === 'touch';
@@ -972,7 +991,30 @@ export function AdminCalendarPage({
         : target && info
         ? `${formatDayDate(info.date)}, ${formatClockHHMM(target.startMins)} to ${formatClockHHMM((target.startMins + dur) % 1440)}${isDrawn(comp) ? '' : `, Shiaijo ${target.courts.join(' and ')}`}`
         : 'Drop it on a day';
-      setDrag({ comp, x: x - st.grabX, y: y - st.grabY, width: st.width, height: st.height, label, hint });
+      setDrag({ comp, x: x - st.grabX, y: y - st.grabY, width: st.width, height: st.height, label, hint,
+        slot: target && target.startMins !== null ? { day: target.day, startMins: target.startMins, courts: target.courts, dur } : null,
+      });
+    };
+
+    // Held near an edge, the block scrolls the page (or lanes wider than their
+    // frame), so a time that is not on screen can be reached. Only once it has
+    // been dragged: a press and hold let go in place opens the Move dialog.
+    const scrollAtEdges = () => {
+      if (dragRef.current !== st || !st.active) return;
+      if (Math.hypot(st.x - e.clientX, st.y - e.clientY) > TOUCH_SLOP_PX) {
+        const topbar = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--topbar-stack-h')) || 0;
+        const dy = edgeScroll(st.y, topbar, window.innerHeight);
+        if (dy) window.scrollBy(0, dy);
+        const frame = containerRef.current?.querySelector('.cal-grid-frame');
+        let dx = 0;
+        if (frame && frame.scrollWidth > frame.clientWidth) {
+          const r = frame.getBoundingClientRect();
+          dx = edgeScroll(st.x, r.left + CLOCK_COL_PX, r.right);
+          if (dx) frame.scrollLeft += dx;
+        }
+        if (dx || dy) compute(st.x, st.y);
+      }
+      requestAnimationFrame(scrollAtEdges);
     };
 
     const pickUp = () => {
@@ -982,6 +1024,7 @@ export function AdminCalendarPage({
       try { if (navigator.vibrate) navigator.vibrate(10); } catch (_e) { /* no vibration here */ }
       try { e.target.setPointerCapture?.(e.pointerId); } catch (_e) { /* capture is best effort */ }
       compute(st.x, st.y);
+      requestAnimationFrame(scrollAtEdges);
     };
 
     const stop = () => {
@@ -1046,6 +1089,25 @@ export function AdminCalendarPage({
   };
 
   useEffect(() => () => { dragRef.current?.cleanup?.(); }, []);
+
+  // A click on an empty place of a day adds a competition there. The press has
+  // to begin on the empty place too: a click that ends a block's drag, or one
+  // Esc put back, lands on the day as well.
+  const canAdd = storedAt === null && !!onCreateCompetition;
+  const handleDayPointerDown = (e) => {
+    slotDownRef.current = e.target.closest?.('.cal-block') ? null : { x: e.clientX, y: e.clientY };
+  };
+  const handleDayClick = (e, day) => {
+    const down = slotDownRef.current;
+    slotDownRef.current = null;
+    if (!canAdd || !down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > TOUCH_SLOP_PX) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const slot = slotAt({
+      x: e.clientX - rect.left, y: e.clientY - rect.top, laneWidth: layout.laneWidth,
+      startHour: layout.hourRange.startHour, courts: calendar?.courts || [], breaks: day.breaks || [],
+    });
+    if (slot) onCreateCompetition({ date: day.date, ...slot });
+  };
 
   const handleShowDay = (dayNum) => {
     if (isPhoneScreen) {
@@ -1118,25 +1180,6 @@ export function AdminCalendarPage({
     );
   }
 
-  // No competitions at all state
-  if (!calendar?.competitions || calendar.competitions.length === 0) {
-    return (
-      <div className="app">
-        <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
-        <div className="page page--wide cal-page">
-          <Breadcrumbs items={[{ label: tournament.name, onClick: onBack }, { label: 'Competition calendar' }]} />
-          <div className="cal-state-card">
-            <div className="cal-state-title">No competitions yet.</div>
-            <div className="cal-state-sub">Add one from the dashboard and it appears here on its day.</div>
-            <button type="button" className="btn btn--primary" onClick={onBack}>
-              Back to the dashboard
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   const notPlacedComps = (calendar.competitions || []).filter(c => !c.placement?.placed);
   const unreadableComps = calendar.unreadableCompetitions || [];
   const placeholderCount = (calendar.competitions || []).filter(c => c.placement?.placed && c.placement.lengthSource === 'minimum').length;
@@ -1144,13 +1187,15 @@ export function AdminCalendarPage({
 
   // Set of day numbers that hold overlaps for phone tabs
   const daysWithOverlaps = new Set();
-  for (const c of calendar.competitions) {
+  for (const c of calendar.competitions || []) {
     if (c.placement?.placed && Array.isArray(c.clashPartners) && c.clashPartners.length > 0) {
       daysWithOverlaps.add(c.placement.day);
     }
   }
 
-  const instructionCopy = isCoarse && isPhoneScreen
+  const noComps = (calendar.competitions || []).length === 0;
+  const addCopy = canAdd ? ` ${isCoarse ? 'Tap' : 'Click'} an empty time to add a competition there.` : '';
+  const instructionCopy = noComps ? 'No competitions yet.' : isCoarse && isPhoneScreen
     ? 'Tap a competition to open it, or press and hold it to drag it to another time.'
     : isCoarse
     ? 'Tap Move on a competition to move it, or press and hold it to drag. Tap the competition to open it.'
@@ -1166,7 +1211,7 @@ export function AdminCalendarPage({
           <div>
             <h1 className="page-head__title">Competition calendar</h1>
             {storedAt === null ? (
-              <div className="cal-key-line">{instructionCopy}</div>
+              <div className="cal-key-line">{instructionCopy}{addCopy}</div>
             ) : (
               <div className="cal-key-line" role="status" data-testid="cal-stored-line">
                 This is the calendar this tablet saved at {asOfClock(storedAt)}. It cannot be changed until the connection is back.{' '}
@@ -1194,6 +1239,9 @@ export function AdminCalendarPage({
               </div>
             )}
           </div>
+          {canAdd && (
+            <button type="button" className="btn btn--primary" onClick={() => onCreateCompetition()}>+ Add competition</button>
+          )}
         </div>
 
         {/* Tray line above the grid */}
@@ -1303,7 +1351,7 @@ export function AdminCalendarPage({
           {/* Days container */}
           <div className="cal-days-container">
             {layout.paging.visibleDays.map(day => {
-              const dayComps = (calendar.competitions || []).filter(c => c.placement?.placed && c.placement.day === day.day);
+              const dayComps = (shown.competitions || []).filter(c => c.placement?.placed && c.placement.day === day.day);
               const dayBlocks = layout.placedBlocks.filter(b => b.day === day.day);
 
               return (
@@ -1337,8 +1385,10 @@ export function AdminCalendarPage({
 
                   {/* Day body with pause bands and blocks */}
                   <div
-                    className="cal-day-body"
+                    className={`cal-day-body${canAdd ? ' cal-day-body--add' : ''}`}
                     data-cal-day={day.day}
+                    onPointerDown={handleDayPointerDown}
+                    onClick={(e) => handleDayClick(e, day)}
                     style={{
                       height: `${layout.hourRange.totalMinutes * PX_PER_MINUTE}px`,
                       width: `${layout.dayGridWidth}px`,
@@ -1382,6 +1432,27 @@ export function AdminCalendarPage({
                       );
                     })}
 
+                    {/* Where the dragged block would land */}
+                    {drag?.slot?.day === day.day && (() => {
+                      const lanes = drag.slot.courts.map((ct) => (calendar.courts || []).indexOf(ct)).filter((n) => n !== -1);
+                      if (lanes.length === 0) return null;
+                      const first = Math.min(...lanes);
+                      const dayEnd = layout.hourRange.endHour * 60;
+                      return (
+                        <div
+                          className="cal-drop-slot"
+                          data-testid="cal-drop-slot"
+                          aria-hidden="true"
+                          style={{
+                            top: `${(drag.slot.startMins - layout.hourRange.startHour * 60) * PX_PER_MINUTE}px`,
+                            height: `${Math.max(0, Math.min(drag.slot.dur, dayEnd - drag.slot.startMins)) * PX_PER_MINUTE}px`,
+                            left: `${first * layout.laneWidth}px`,
+                            width: `${(Math.max(...lanes) - first + 1) * layout.laneWidth}px`,
+                          }}
+                        />
+                      );
+                    })()}
+
                     {/* Placed competition blocks */}
                     <div className="cal-blocks-layer">
                       {dayBlocks.map(block => {
@@ -1397,6 +1468,7 @@ export function AdminCalendarPage({
                         else if (isDraw) blockClass += ' cal-block--draw';
                         else blockClass += ' cal-block--estimate';
 
+                        if (drag?.comp.id === comp.id) blockClass += ' cal-block--dragging';
                         if (block.short && !isPlaceholder) blockClass += ' cal-block--short';
                         // Too little of it in view for the name and a touch
                         // screen's Move button side by side: Move takes a row

@@ -203,7 +203,14 @@ describe('admin_calendar pure layout helper', () => {
   });
 
   describe('hour range', () => {
-    it('derives whole hours: earliest start less 1 h to latest end plus 1 h', () => {
+    it('shows 07:00 to 21:00 with nothing placed, or a short day placed', () => {
+      const short = { competitions: [{ id: 'c1', placement: { placed: true, windows: { A: { start: 570, end: 630 } } } }] };
+      for (const cal of [null, { competitions: [] }, short]) {
+        expect(computeHourRange(cal)).toMatchObject({ startHour: 7, endHour: 21, totalMinutes: 840 });
+      }
+    });
+
+    it('widens to whole hours: earliest start less 1 h and latest end plus 1 h', () => {
       const calendar = {
         competitions: [
           {
@@ -211,19 +218,19 @@ describe('admin_calendar pure layout helper', () => {
             placement: {
               placed: true,
               windows: {
-                A: { start: 570, end: 990 }, // 09:30 to 16:30
+                A: { start: 390, end: 1290 }, // 06:30 to 21:30
               },
             },
           },
         ],
       };
-      // 570 - 60 = 510 -> floor(510 / 60) = 8
-      // 990 + 60 = 1050 -> ceil(1050 / 60) = 18
+      // 390 - 60 = 330 -> floor(330 / 60) = 5
+      // 1290 + 60 = 1350 -> ceil(1350 / 60) = 23
       const hr = computeHourRange(calendar);
-      expect(hr.startHour).toBe(8);
-      expect(hr.endHour).toBe(18);
-      expect(hr.hours).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
-      expect(hr.totalMinutes).toBe(600);
+      expect(hr.startHour).toBe(5);
+      expect(hr.endHour).toBe(23);
+      expect(hr.hours).toHaveLength(19);
+      expect(hr.totalMinutes).toBe(1080);
     });
   });
 

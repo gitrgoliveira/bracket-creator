@@ -24,6 +24,10 @@
 //      back.
 //   g. A 768 px touch tablet keeps its Move buttons, each clear of its
 //      block's name.
+//   h. A mouse drags a morning competition to an afternoon that held nothing,
+//      through a scroll at the window's edge; Undo puts it back.
+//   The seed also checks the calendar before any competition exists: it draws
+//   the empty days, and a tap on an empty time opens the form filled in.
 // A console error or a failed request fails the test (the console policy,
 // fixtures/test.mjs).
 import { test, expect } from '../fixtures/test.mjs';
@@ -94,6 +98,18 @@ test.describe('calendar', () => {
         { name: 'Lunch', day: 0, start: '12:30', length: '1h' },
       ],
     });
+    // Before the first competition: the empty days, and a tap on Day 2's
+    // shiaijo C at 10:00 fills in the form.
+    await openCalendar(page);
+    await expect(page.locator('[data-testid="cal-block"]')).toHaveCount(0);
+    await shot(page, 'empty');
+    if (await page.getByRole('tab', { name: /^Day 2/ }).count()) await press(page, page.getByRole('tab', { name: /^Day 2/ }));
+    const empty = dayBody(page, 2);
+    await empty.scrollIntoViewIfNeeded();
+    const box = await empty.boundingBox();
+    await page.touchscreen.tap(box.x + box.width - 20, (await clockY(page, PAIR_START)) + 5);
+    await expect(page.locator('#create-start-time')).toHaveValue('10:00');
+    await shot(page, 'add-from-the-calendar');
     const comps = [
       { name: "Men's Individual", day: 1, courts: ['A', 'B'], startTime: '09:30', expected: 32 },
       { name: MOVED, day: 1, courts: ['C'], startTime: '10:30', expected: 16 },
@@ -123,6 +139,35 @@ test.describe('calendar', () => {
       await expect(blockOpen(dayBody(page, 1), MOVED)).toHaveAttribute('aria-label', before.label);
       await expect(blockOpen(dayBody(page, 2), MOVED)).toHaveCount(0);
       await shot(page, 'desk-undone');
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('h. desk: a mouse drags a competition to the afternoon, scrolling at the edge', async ({ browser, baseURL }) => {
+    const { ctx, page } = await calendarOn(browser, baseURL, { ...DESK, viewport: { width: 1280, height: 600 } });
+    try {
+      const scope = dayBody(page, 1);
+      const before = await blockTimes(scope, MOVED);
+      const open = blockOpen(scope, MOVED);
+      await open.scrollIntoViewIfNeeded();
+      const b = await open.boundingBox();
+      const x = b.x + 20;
+      await page.mouse.move(x, b.y + 10);
+      await page.mouse.down();
+      // Held at the window's foot, the page scrolls until 18:00 is in reach.
+      await page.mouse.move(x, 590, { steps: 10 });
+      await expect.poll(async () => (await clockY(page, 18 * 60)) < 500, { timeout: 10_000 }).toBe(true);
+      const y = (await clockY(page, 16 * 60)) + 10;
+      await page.mouse.move(x, Math.max(y, 150), { steps: 10 });
+      await expect(page.getByTestId('cal-drop-slot')).toBeVisible();
+      await shot(page, 'desk-dragging');
+      await page.mouse.up();
+      await expect(movedLine(page)).toContainText(`Moved ${MOVED} just now`);
+      const after = await blockTimes(dayBody(page, 1), MOVED);
+      expect(after.start, after.label).toBeGreaterThanOrEqual(15 * 60);
+      await undoMove(page);
+      await expect(blockOpen(dayBody(page, 1), MOVED)).toHaveAttribute('aria-label', before.label);
     } finally {
       await ctx.close();
     }

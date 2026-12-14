@@ -616,5 +616,5 @@ export const recipes = [
 // shows (lib/card.mjs).
 recipes.push(...cardRecipes(recipes, [
   // A schedule that adds up: the first day's columns.
-  ['mobile-calendar', 'card-calendar', { x: 26, y: 181, width: 640, height: 448 }],
+  ['mobile-calendar', 'card-calendar', { x: 26, y: 326, width: 640, height: 448 }],
 ]));

@@ -12661,6 +12661,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex;
 }
 
+/* A click on an empty place adds a competition there. */
+.cal-day-body--add {
+  cursor: cell;
+}
+
 .cal-lane-col {
   position: relative;
   border-right: 1px solid var(--line-2);
@@ -12725,8 +12730,25 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   flex-direction: column;
   justify-content: flex-start;
   transition: box-shadow 120ms var(--ease-out);
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* The block being dragged stays behind, faded, until it is let go. */
+.cal-block--dragging {
+  opacity: 0.4;
+}
+
+/* Where the dragged block would land. */
+.cal-drop-slot {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+  border-radius: var(--r-sm);
 }
 
 /* The part of a block that opens the competition fills the block; the Move
@@ -12956,11 +12978,6 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* Move button: shown on hover or focus with a mouse, always under a touch screen. */
-.cal-block {
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-
 .cal-block__move-btn {
   display: none;
   margin: 4px;

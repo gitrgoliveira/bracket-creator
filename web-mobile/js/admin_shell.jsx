@@ -618,6 +618,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             </div>
             <div className="empty__cta" style={{ display: "flex", gap: 8, justifyContent: "center", flexWrap: "wrap" }}>
               <button type="button" className="btn btn--primary" onClick={onCreateCompetition}>+ Add competition</button>
+              {onOpenCalendar && <button type="button" className="btn" onClick={onOpenCalendar}>Open the calendar</button>}
               <button type="button" className="btn" onClick={onOpenImport}>Import from folder</button>
               <button type="button" className="btn" onClick={onOpenBackup}>Backup and restore</button>
               {onOpenPosters && <button type="button" className="btn" onClick={onOpenPosters}>Posters</button>}

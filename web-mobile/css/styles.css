@@ -3296,6 +3296,12 @@ a:hover {
   border-radius: 1px 1px 0 0;
 }
 
+@media (pointer: coarse) {
+  .schedule-tabs .viewer__tab {
+    min-height: 44px;
+  }
+}
+
 .viewer__filter-bar {
   display: flex;
   align-items: center;
@@ -12357,9 +12363,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   .team-summary__fact { white-space: normal; }
 }
 
-/* ---------- Competition Calendar (AdminCalendarPage) ---------- */
+/* ---------- Competition Calendar (AdminCalendarPage, and the public one) ---------- */
 .cal-page {
   max-width: 1400px;
+}
+
+.cal-page,
+.pubcal {
   /* The shiaijo header row's height, shared with the clock column's spacer
      so the 08:00 label sits level with its hour line. */
   --cal-lanes-header-h: 26px;
@@ -12369,6 +12379,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-size: 13px;
   color: var(--ink-3);
   margin-top: 4px;
+}
+
+/* Who sees the calendar, on one line where the page has room. */
+.cal-published-hint {
+  max-width: none;
+  margin-top: 6px;
 }
 
 .cal-unused-pauses {
@@ -12550,6 +12566,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .cal-day-header__title {
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-1);
@@ -12681,6 +12698,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* The public calendar's block: nothing to press on it. */
+.cal-block--read {
+  cursor: default;
 }
 
 /* The block being dragged stays behind, faded, until it is let go. */
@@ -12923,6 +12945,70 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
     top: auto;
     bottom: 0;
   }
+}
+
+/* The public calendar on a phone: each day's plan as a list in time order,
+   its pauses tinted. */
+.pubcal-day + .pubcal-day {
+  margin-top: 22px;
+}
+.pubcal-day__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.pubcal-day__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.pubcal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.pubcal-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pubcal-row + .pubcal-row {
+  border-top: 1px solid var(--line);
+}
+.pubcal-row--pause {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+.pubcal-row__time {
+  flex: none;
+  width: 54px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pubcal-row--pause .pubcal-row__time {
+  font-weight: 400;
+}
+.pubcal-row__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pubcal-row__name {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.pubcal-row__sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-3);
 }
 
 /* Move button: shown on hover or focus with a mouse, always under a touch screen. */

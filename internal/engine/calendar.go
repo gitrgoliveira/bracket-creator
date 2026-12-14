@@ -97,6 +97,9 @@ type TournamentCalendarResult struct {
 	// Unreadable lists the ids of competitions whose settings could not be
 	// read, so the page can say they are missing rather than drop them.
 	Unreadable []string `json:"unreadableCompetitions"`
+	// CalendarPublished is state.Tournament.CalendarPublished, for the page's
+	// Publish calendar button.
+	CalendarPublished bool `json:"calendarPublished"`
 }
 
 // pastMidnight reports whether endMins is after midnight (greater than 24*60).
@@ -540,11 +543,12 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 	}
 
 	return &TournamentCalendarResult{
-		Days:         days,
-		Courts:       lanes,
-		UnusedPauses: unused,
-		Competitions: calComps,
-		Unreadable:   unreadable,
+		Days:              days,
+		Courts:            lanes,
+		UnusedPauses:      unused,
+		Competitions:      calComps,
+		Unreadable:        unreadable,
+		CalendarPublished: tourn != nil && tourn.CalendarPublished,
 	}, nil
 }
 

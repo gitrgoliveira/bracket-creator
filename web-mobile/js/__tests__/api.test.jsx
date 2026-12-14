@@ -1726,6 +1726,40 @@ describe('API Utils', () => {
       });
     });
 
+    describe('the public calendar', () => {
+      it('reads /api/viewer/calendar', async () => {
+        const payload = { available: true, days: [], courts: [], competitions: [] };
+        global.fetch = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), json: async () => payload });
+        expect(await API.fetchViewerCalendar()).toEqual(payload);
+        expect(global.fetch.mock.calls[0][0]).toBe('/api/viewer/calendar');
+      });
+
+      it('rejects when the read is refused', async () => {
+        global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 500, headers: new Headers(), json: async () => ({ error: 'internal error' }) });
+        await expect(API.fetchViewerCalendar()).rejects.toThrow();
+      });
+
+      it.each([
+        ['publishCalendar', 'publish-calendar', true],
+        ['unpublishCalendar', 'unpublish-calendar', false],
+      ])('%s posts with the password and answers the stored state', async (fn, route, calendarPublished) => {
+        global.fetch = vi.fn().mockResolvedValue({ ok: true, headers: new Headers(), json: async () => ({ calendarPublished }) });
+        expect(await API[fn]('secret-pw')).toEqual({ calendarPublished });
+        const [url, init] = global.fetch.mock.calls[0];
+        expect(url).toBe(`/api/tournament/${route}`);
+        expect(init.method).toBe('POST');
+        expect(init.body).toBeUndefined();
+        expect(init.headers['X-Tournament-Password']).toBe('secret-pw');
+      });
+
+      it('a refused publish throws the server sentence, or its own', async () => {
+        global.fetch = vi.fn().mockResolvedValue({ ok: false, headers: new Headers(), json: async () => ({ error: 'Not now' }) });
+        await expect(API.publishCalendar('pw')).rejects.toThrow('Not now');
+        global.fetch = vi.fn().mockResolvedValue({ ok: false, headers: new Headers(), json: async () => { throw new Error('x'); } });
+        await expect(API.unpublishCalendar('pw')).rejects.toThrow('The calendar was not unpublished');
+      });
+    });
+
     describe('previewMove', () => {
       it('calls /api/schedule/calendar/preview with query params and password header', async () => {
         const payload = { ok: true };

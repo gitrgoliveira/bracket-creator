@@ -57,6 +57,7 @@ describe('reads made as the page reads', () => {
             leagueTiebreakCandidates: (API) => API.leagueTiebreakCandidates('c1'),
             teamLineup: (API) => API.fetchTeamLineup('c1', 't1', 1),
             calendar: (API) => API.fetchCalendar('stale'),
+            viewerCalendar: (API) => API.fetchViewerCalendar(),
             liveWindow: async () => (await import('../api_client_requests.jsx')).fetchViewerWindow(),
             addressStatus: async () => (await import('../api_client_requests.jsx')).fetchAddressStatus('stale'),
             courtAddress: async () => (await import('../court_address.jsx')).fetchNetworkAddresses(),

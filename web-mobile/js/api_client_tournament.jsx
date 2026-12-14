@@ -16,7 +16,7 @@ import { NOT_SENT_NO_CONNECTION } from './write_result.jsx';
 import { TOURNAMENT_BASE, tournamentRefusal } from './document_versions.jsx';
 import {
     _directFetch, _backupRequest, _backupFilename, _restoreForm, readHeaders, readFailure,
-    requestHeaders, apiFetch, readAuthConfig,
+    requestHeaders, apiFetch, readAuthConfig, publishCalendar, unpublishCalendar,
 } from './api_client_requests.jsx';
 import { _serverNowMs } from './api_client_clock.jsx';
 import { _dequeue, _entriesFor } from './api_client_queue.jsx';
@@ -171,6 +171,8 @@ export const tournamentApi = {
         });
     },
     updateTournamentPassword,
+    publishCalendar,
+    unpublishCalendar,
     async backupTournament(password) {
         const res = await _backupRequest('/api/tournament/backup', 'Failed to download tournament backup', { password });
         const filename = _backupFilename(res);

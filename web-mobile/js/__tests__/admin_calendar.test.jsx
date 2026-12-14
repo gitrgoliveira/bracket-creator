@@ -3,19 +3,18 @@ import { readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
-  MOUSE_SLOP_PX,
-  TOUCH_SLOP_PX,
+  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, unreadableCompetitionsText,
+  touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+} from '../admin_calendar.jsx';
+import {
   MIN_LANE_PX,
   CLOCK_COL_PX,
   PHONE_MAX_PX,
   PHONE_LANE_PX,
   PLACEHOLDER_MIN_PX,
-  REFRESH_DEBOUNCE_MS,
   PX_PER_MINUTE,
   formatDayDate,
   getNextDayFormatted,
-  unreadableCompetitionsText,
-  shiftLanes,
   computeHourRange,
   computeDaysShown,
   computePaging,
@@ -24,12 +23,10 @@ import {
   CASCADE_PX,
   pauseLabelLane,
   fitBlockLines,
-  touchMoveFits,
-  MOVE_ROW_PX,
-  NAME_ROW_PX,
   calendarLayout,
   withContentKeys,
-} from '../admin_calendar.jsx';
+} from '../calendar_layout.jsx';
+import { shiftLanes } from '../calendar_move.jsx';
 
 describe('withContentKeys', () => {
   it('gives identical pauses distinct keys, and a unique one its own key', () => {

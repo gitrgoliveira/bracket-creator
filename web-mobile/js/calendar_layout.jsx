@@ -1,0 +1,523 @@
+// calendar_layout.jsx: the pure layout of the competition calendar, shared by
+// the organiser's page (admin_calendar.jsx) and the public one
+// (viewer_calendar.jsx): the hours shown, the days on a page, where each block
+// sits, and how a day is written. No React, and nothing that moves a
+// competition (calendar_move.jsx), since the public pages load this.
+
+import { overlaps } from './calendar_rules.jsx';
+import { andList } from './list_phrase.jsx';
+
+export const MIN_LANE_PX = 110;
+export const CLOCK_COL_PX = 52;
+// The hours every day shows at least, whatever is placed on it: a day with one
+// morning competition still has its afternoon to drop it on, and a day with
+// none has room to add one.
+export const DAY_START_HOUR = 7;
+export const DAY_END_HOUR = 21;
+export const PHONE_MAX_PX = 720;
+export const PHONE_LANE_PX = 76;
+export const PLACEHOLDER_MIN_PX = 52;
+// How far a block that overlaps an earlier one on its lane is inset from the
+// left (a quarter of the lane at most, so a phone's narrow lane keeps room).
+export const CASCADE_PX = 24;
+// A block that starts this close below an earlier one it overlaps would hide
+// the earlier one's name and time, so it is inset to half the earlier block.
+export const NEAR_START_PX = 60;
+// One minute of the day is one pixel of the grid.
+export const PX_PER_MINUTE = 1;
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// shortDayDate formats the tournament day dateStr (DD-MM-YYYY, the shape the
+// calendar's days carry), moved on by addDays, as "Sat 16 May"; null when the
+// string is not a DD-MM-YYYY date.
+function shortDayDate(dateStr, addDays) {
+  const m = typeof dateStr === 'string' ? /^(\d{2})-(\d{2})-(\d{4})$/.exec(dateStr) : null;
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]) + addDays, 12, 0, 0));
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+}
+
+/**
+ * Formats a tournament day's DD-MM-YYYY date as "Sat 16 May"; '' when it is not one.
+ */
+export function formatDayDate(dateStr) {
+  return shortDayDate(dateStr, 0) || '';
+}
+
+/**
+ * Formats the day after a tournament day's DD-MM-YYYY date as "Sun 17 May".
+ */
+export function getNextDayFormatted(dateStr) {
+  return shortDayDate(dateStr, 1) || 'the next day';
+}
+
+/**
+ * Formats an overlap duration into "2h 19m" or "28 min".
+ */
+export function formatOverlapDuration(durationMins) {
+  if (durationMins >= 60) {
+    const h = Math.floor(durationMins / 60);
+    const m = durationMins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+  return `${durationMins} min`;
+}
+
+/**
+ * Computes whole-hour range: DAY_START_HOUR to DAY_END_HOUR, widened to the
+ * earliest block start less 1 h and the latest end plus 1 h.
+ */
+export function computeHourRange(calendar) {
+  let earliestStart = null;
+  let latestEnd = null;
+
+  const comps = calendar?.competitions || [];
+  for (const c of comps) {
+    if (!c?.placement?.placed || !c.placement.windows) continue;
+    for (const w of Object.values(c.placement.windows)) {
+      const s = w.start ?? w.Start;
+      const e = w.end ?? w.End;
+      if (typeof s === 'number') {
+        if (earliestStart === null || s < earliestStart) earliestStart = s;
+      }
+      if (typeof e === 'number') {
+        if (latestEnd === null || e > latestEnd) latestEnd = e;
+      }
+    }
+  }
+
+  const days = calendar?.days || [];
+  for (const d of days) {
+    for (const b of (d?.breaks || [])) {
+      const s = b.startMins ?? b.StartMins;
+      const e = b.endMins ?? b.EndMins;
+      if (typeof s === 'number') {
+        if (earliestStart === null || s < earliestStart) earliestStart = s;
+      }
+      if (typeof e === 'number') {
+        if (latestEnd === null || e > latestEnd) latestEnd = e;
+      }
+    }
+  }
+
+  const startHour = earliestStart === null
+    ? DAY_START_HOUR
+    : Math.min(DAY_START_HOUR, Math.max(0, Math.floor((earliestStart - 60) / 60)));
+  const endHour = latestEnd === null
+    ? DAY_END_HOUR
+    : Math.max(DAY_END_HOUR, Math.min(24, Math.ceil((latestEnd + 60) / 60)));
+
+  const hours = [];
+  for (let h = startHour; h <= endHour; h++) {
+    hours.push(h);
+  }
+
+  return {
+    startHour,
+    endHour,
+    hours,
+    totalMinutes: (endHour - startHour) * 60,
+  };
+}
+
+/**
+ * Computes how many days can be shown side-by-side (4-day rule).
+ */
+export function computeDaysShown({ width, frameWidth, shiaijoCount, tournamentDays, phone = false }) {
+  const isPhone = phone || (typeof width === 'number' && width <= PHONE_MAX_PX);
+  if (isPhone) return 1;
+  const numDays = Math.max(1, tournamentDays || 1);
+  const numCourts = Math.max(1, shiaijoCount || 1);
+  const gridWidth = Math.max(0, (frameWidth ?? width ?? 1024) - CLOCK_COL_PX);
+  const denom = numCourts * MIN_LANE_PX;
+  const fits = Math.floor(gridWidth / denom);
+  const maxAllowed = Math.min(4, numDays);
+  return Math.max(1, Math.min(fits, maxAllowed));
+}
+
+/**
+ * Computes paging state for tournament days.
+ */
+export function computePaging({ days, daysShown, page = 0 }) {
+  const dayList = Array.isArray(days) ? days : [];
+  const tournamentDays = dayList.length;
+  const numShown = Math.max(1, daysShown || 1);
+  const totalPages = Math.max(1, Math.ceil(tournamentDays / numShown));
+  const currentPage = Math.max(0, Math.min(page, totalPages - 1));
+  const startIndex = currentPage * numShown;
+  const endIndex = Math.min(tournamentDays, startIndex + numShown);
+  const visibleDays = dayList.slice(startIndex, endIndex);
+  const hasPrev = currentPage > 0;
+  const hasNext = currentPage < totalPages - 1;
+
+  let label = '';
+  if (tournamentDays > 1) {
+    if (endIndex - startIndex <= 1) {
+      label = `Day ${startIndex + 1} of ${tournamentDays}`;
+    } else {
+      label = `Days ${startIndex + 1} to ${endIndex} of ${tournamentDays}`;
+    }
+  }
+
+  return {
+    totalPages,
+    currentPage,
+    startIndex,
+    endIndex,
+    visibleDays,
+    hasPrev,
+    hasNext,
+    label,
+  };
+}
+
+/**
+ * Detects overlaps on days that are not on the currently displayed page.
+ */
+export function detectOffScreenOverlaps({ calendar, currentPageDays }) {
+  const visibleDayNums = new Set((currentPageDays || []).map(d => d.day));
+  const comps = calendar?.competitions || [];
+  const compMap = new Map(comps.map(c => [c.id, c]));
+
+  const overlapsByDay = new Map();
+
+  for (const c of comps) {
+    if (!c?.placement?.placed || !Array.isArray(c.clashPartners) || c.clashPartners.length === 0) {
+      continue;
+    }
+    const day = c.placement.day;
+    if (day === undefined || day === null) continue;
+
+    for (const partnerId of c.clashPartners) {
+      const partner = compMap.get(partnerId);
+      if (!partner?.placement?.placed) continue;
+      const cWindows = c.placement.windows || {};
+      const pWindows = partner.placement.windows || {};
+      for (const court of Object.keys(cWindows)) {
+        if (pWindows[court]) {
+          const w1 = { start: cWindows[court].start ?? cWindows[court].Start, end: cWindows[court].end ?? cWindows[court].End };
+          const w2 = { start: pWindows[court].start ?? pWindows[court].Start, end: pWindows[court].end ?? pWindows[court].End };
+          if (overlaps(w1, w2)) {
+            if (!overlapsByDay.has(day)) overlapsByDay.set(day, new Set());
+            overlapsByDay.get(day).add(court);
+          }
+        }
+      }
+    }
+  }
+
+  const offScreen = [];
+  for (const [day, courtsSet] of overlapsByDay.entries()) {
+    if (!visibleDayNums.has(day)) {
+      const courtList = Array.from(courtsSet).sort();
+      const date = (calendar?.days || []).find((d) => d.day === day)?.date;
+      const dated = formatDayDate(date);
+      offScreen.push({
+        day,
+        courts: courtList,
+        label: `Overlap on ${dated ? `${dated} (Day ${day})` : `Day ${day}`}, Shiaijo ${andList(courtList)}`,
+      });
+    }
+  }
+
+  offScreen.sort((a, b) => a.day - b.day);
+  return offScreen;
+}
+
+/**
+ * The first start and the last end of a placement over its shiaijo, in minutes
+ * of its day; undefined when it holds no windows.
+ */
+export function placementSpan(placement) {
+  const windows = Object.values(placement?.windows || {});
+  const starts = windows.map(w => w.start ?? w.Start).filter(v => typeof v === 'number');
+  const ends = windows.map(w => w.end ?? w.End).filter(v => typeof v === 'number');
+  return {
+    start: starts.length > 0 ? Math.min(...starts) : undefined,
+    end: ends.length > 0 ? Math.max(...ends) : undefined,
+  };
+}
+
+/**
+ * Computes block coordinates and clipping for placed competitions.
+ */
+export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, startHour, endHour }) {
+  const visibleDayNums = new Set((visibleDays || []).map(d => d.day));
+  const comps = calendar?.competitions || [];
+  const compMap = new Map(comps.map(c => [c.id, c]));
+  const placedBlocks = [];
+
+  for (const c of comps) {
+    if (!c?.placement?.placed) continue;
+    const day = c.placement.day;
+    if (!visibleDayNums.has(day)) continue;
+
+    const compCourts = c.placement.courts || [];
+    const courtIndices = compCourts.map(ct => courts.indexOf(ct)).filter(idx => idx !== -1);
+    const minCourtIdx = courtIndices.length > 0 ? Math.min(...courtIndices) : 0;
+    const maxCourtIdx = courtIndices.length > 0 ? Math.max(...courtIndices) : 0;
+    const laneSpan = Math.max(1, maxCourtIdx - minCourtIdx + 1);
+
+    const left = minCourtIdx * laneWidth;
+    const width = laneSpan * laneWidth;
+
+    const windows = c.placement.windows || {};
+    const span = placementSpan(c.placement);
+    const startMins = span.start ?? startHour * 60;
+    const endMins = span.end ?? startMins + 60;
+
+    const isPlaceholder = c.placement.lengthSource === 'minimum';
+    const effectiveStart = Math.max(startMins, startHour * 60);
+    const maxRangeEnd = Math.min(1440, endHour * 60);
+    const effectiveEnd = Math.min(endMins, maxRangeEnd);
+
+    const top = (effectiveStart - startHour * 60) * PX_PER_MINUTE;
+    const rawHeight = Math.max(0, (effectiveEnd - effectiveStart) * PX_PER_MINUTE);
+    const height = isPlaceholder ? Math.max(PLACEHOLDER_MIN_PX, rawHeight) : rawHeight;
+
+    const pastMidnight = !!c.placement.pastMidnight || endMins > 1440;
+    const hasOverlap = Array.isArray(c.clashPartners) && c.clashPartners.length > 0;
+
+    // Resolve overlap detail (partner name, overlapping courts, duration)
+    let overlapDetail = null;
+    if (hasOverlap) {
+      let maxOverlapMins = 0;
+      let worstPartner = null;
+      const clashingCourts = new Set();
+      for (const pId of c.clashPartners) {
+        const partner = compMap.get(pId);
+        if (!partner?.placement?.windows) continue;
+        for (const [court, winA] of Object.entries(windows)) {
+          const winB = partner.placement.windows[court];
+          if (!winB) continue;
+          const wA = { start: winA.start ?? winA.Start, end: winA.end ?? winA.End };
+          const wB = { start: winB.start ?? winB.Start, end: winB.end ?? winB.End };
+          if (overlaps(wA, wB)) {
+            clashingCourts.add(court);
+            const oDuration = Math.min(wA.end, wB.end) - Math.max(wA.start, wB.start);
+            if (oDuration > maxOverlapMins) {
+              maxOverlapMins = oDuration;
+              worstPartner = partner;
+            }
+          }
+        }
+      }
+      if (worstPartner) {
+        overlapDetail = {
+          partnerName: worstPartner.name,
+          courtsStr: andList(Array.from(clashingCourts).sort()),
+          durationStr: formatOverlapDuration(maxOverlapMins),
+        };
+      }
+    }
+
+    placedBlocks.push({
+      comp: c,
+      day,
+      minCourtIdx,
+      maxCourtIdx,
+      laneSpan,
+      left,
+      width,
+      startMins,
+      endMins,
+      effectiveStart,
+      effectiveEnd,
+      top,
+      height,
+      isPlaceholder,
+      short: rawHeight < PLACEHOLDER_MIN_PX,
+      pastMidnight,
+      hasOverlap,
+      overlapDetail,
+      cascadeDepth: 0,
+    });
+  }
+
+  return cascadeBlocks(placedBlocks, laneWidth);
+}
+
+/**
+ * Keeps every block under root to whole lines. A block is as tall as its
+ * minutes, so its text can run past its foot; the line the foot would cut is
+ * clamped to the lines that fit and the lines after it are left out. The
+ * name always stays, and a short block is left alone (it shows one line at
+ * rest and lifts on hover or focus). A block that shows its name only (too
+ * short for a touch screen's Move button) keeps the whole name lines that fit,
+ * one at least. Their aria-label still says it all.
+ */
+export function fitBlockLines(root) {
+  if (!root) return;
+  root.querySelectorAll('.cal-block:not(.cal-block--short) .cal-block__open, .cal-block--name-only .cal-block__open').forEach((open) => {
+    const content = open.querySelector('.cal-block__content');
+    if (!content) return;
+    const [name, ...lines] = Array.from(content.children);
+    if (open.closest?.('.cal-block')?.classList.contains('cal-block--name-only')) {
+      lines.forEach((el) => { el.style.display = 'none'; });
+      if (!name || open.clientHeight === 0) return;
+      const pad = getComputedStyle(open);
+      const avail = open.clientHeight - (parseFloat(pad.paddingTop) || 0) - (parseFloat(pad.paddingBottom) || 0);
+      const lineH = parseFloat(getComputedStyle(name).lineHeight) || 15;
+      name.style.webkitLineClamp = String(Math.max(1, Math.floor(avail / lineH)));
+      return;
+    }
+    if (name?.style.webkitLineClamp) name.style.webkitLineClamp = '';
+    lines.forEach((el) => {
+      el.style.display = '';
+      el.style.webkitLineClamp = '';
+      el.style.webkitBoxOrient = '';
+      el.style.overflow = '';
+    });
+    if (open.clientHeight === 0) return;
+    const avail = open.clientHeight - (parseFloat(getComputedStyle(open).paddingBottom) || 0);
+    let cut = false;
+    lines.forEach((el) => {
+      if (cut) { el.style.display = 'none'; return; }
+      const bottom = el.offsetTop + el.offsetHeight;
+      if (bottom <= avail) return;
+      cut = true;
+      const lineH = parseFloat(getComputedStyle(el).lineHeight) || 14;
+      const fit = Math.floor((avail - el.offsetTop) / lineH);
+      if (fit < 1) { el.style.display = 'none'; return; }
+      el.style.display = '-webkit-box';
+      el.style.webkitLineClamp = String(fit);
+      el.style.webkitBoxOrient = 'vertical';
+      el.style.overflow = 'hidden';
+    });
+  });
+}
+
+/**
+ * The lane a pause band's name goes in: the first one no block covers during
+ * the pause, or the first lane when every lane is covered (each block then
+ * names the pause in its own strip).
+ */
+export function pauseLabelLane(blocks, laneCount, start, end) {
+  const covered = new Set();
+  for (const b of blocks || []) {
+    if (b.startMins < end && start < b.endMins) {
+      for (let i = b.minCourtIdx; i <= b.maxCourtIdx; i++) covered.add(i);
+    }
+  }
+  for (let i = 0; i < laneCount; i++) if (!covered.has(i)) return i;
+  return 0;
+}
+
+/**
+ * Cascades blocks that overlap on a lane, as the approved calendar draws a
+ * clash: the later block sits over the earlier one, inset from the left, so
+ * the earlier one's name and time stay readable beside it. Blocks come back in
+ * start order within each day, so a later start is drawn on top.
+ */
+export function cascadeBlocks(blocks, laneWidth) {
+  const ordered = [...blocks].sort((a, b) => (a.day - b.day)
+    || (a.startMins - b.startMins)
+    || String(a.comp?.name || '').localeCompare(String(b.comp?.name || '')));
+  const step = Math.max(8, Math.min(CASCADE_PX, Math.floor((laneWidth || 0) / 4)));
+  const placed = [];
+  const clashes = (p, b) => p.day === b.day
+    && p.minCourtIdx <= b.maxCourtIdx && b.minCourtIdx <= p.maxCourtIdx
+    && p.top < b.top + b.height && b.top < p.top + p.height;
+  for (const b of ordered) {
+    let depth = 0;
+    let minLeft = b.left;
+    for (const p of placed) {
+      if (!clashes(p, b)) continue;
+      depth = Math.max(depth, p.cascadeDepth + 1);
+      // Starting at about the same time (or at the same time) it would cover
+      // the earlier block's name and time, so it takes the right half of the
+      // earlier block, at its real start.
+      if (b.top - p.top < NEAR_START_PX) minLeft = Math.max(minLeft, p.left + Math.floor(p.width / 2));
+    }
+    // Half of the block keeps its width, and each deeper clash one step more,
+    // so a third block that starts with two others still stands out from the
+    // second; a quarter of the block always stays.
+    const maxInset = Math.min(Math.floor(b.width / 2) + Math.max(0, depth - 1) * step, Math.floor((b.width * 3) / 4));
+    const inset = Math.min(Math.max(depth * step, minLeft - b.left), maxInset);
+    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredRight: 0 });
+  }
+  // The part of each block a later one covers on the right: its text and its
+  // Move button keep to the part that stays in view.
+  for (let i = 0; i < placed.length; i++) {
+    const b = placed[i];
+    for (let j = i + 1; j < placed.length; j++) {
+      const p = placed[j];
+      if (!clashes(b, p) || p.left <= b.left) continue;
+      const covered = Math.max(0, Math.min(b.left + b.width, p.left + p.width) - p.left);
+      if (p.left + p.width >= b.left + b.width) b.coveredRight = Math.max(b.coveredRight, covered);
+    }
+    b.coveredRight = Math.min(b.coveredRight, b.width - Math.floor(b.width / 2));
+  }
+  return placed;
+}
+
+/**
+ * Pure layout helper for the tournament calendar. width is the page's width,
+ * which decides the phone layout; frameWidth, when known, is the inside of the
+ * grid's frame, which the lanes share (the page's padding and the frame's
+ * border are not theirs, or lanes that fit would still scroll sideways).
+ */
+export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, phone = false }) {
+  const courts = calendar?.courts || [];
+  const days = calendar?.days || [];
+  const shiaijoCount = courts.length;
+  const tournamentDays = days.length;
+
+  const isPhone = phone || (typeof width === 'number' && width <= PHONE_MAX_PX);
+  const daysShown = computeDaysShown({ width, frameWidth, shiaijoCount, tournamentDays, phone: isPhone });
+
+  const gridWidth = Math.max(0, (frameWidth ?? width) - CLOCK_COL_PX);
+  let laneWidth;
+  if (isPhone) {
+    laneWidth = Math.max(PHONE_LANE_PX, shiaijoCount > 0 ? Math.floor(gridWidth / shiaijoCount) : PHONE_LANE_PX);
+  } else {
+    const totalLanesShown = daysShown * shiaijoCount;
+    laneWidth = Math.max(MIN_LANE_PX, totalLanesShown > 0 ? Math.floor(gridWidth / totalLanesShown) : MIN_LANE_PX);
+  }
+
+  const dayGridWidth = shiaijoCount * laneWidth;
+  const lanesScrollSideways = isPhone
+    ? (shiaijoCount * PHONE_LANE_PX > gridWidth)
+    : (dayGridWidth > gridWidth / daysShown);
+
+  const hourRange = computeHourRange(calendar);
+  const paging = computePaging({ days, daysShown, page });
+  const offScreenOverlaps = detectOffScreenOverlaps({ calendar, currentPageDays: paging.visibleDays });
+
+  const placedBlocks = computeBlocksLayout({
+    calendar,
+    visibleDays: paging.visibleDays,
+    courts,
+    laneWidth,
+    startHour: hourRange.startHour,
+    endHour: hourRange.endHour,
+  });
+
+  return {
+    isPhone,
+    daysShown,
+    laneWidth,
+    dayGridWidth,
+    lanesScrollSideways,
+    hourRange,
+    paging,
+    offScreenOverlaps,
+    placedBlocks,
+  };
+}
+
+// Pairs each item with a render key made from its own content. Two pauses can
+// be identical (two unnamed rows with no start, or the same pause entered
+// twice), so a repeat takes its occurrence count after the key and never
+// shares one.
+export function withContentKeys(items, keyOf) {
+  const seen = new Map();
+  return items.map((item) => {
+    const base = keyOf(item);
+    const n = seen.get(base) || 0;
+    seen.set(base, n + 1);
+    return { key: n ? `${base}#${n}` : base, item };
+  });
+}

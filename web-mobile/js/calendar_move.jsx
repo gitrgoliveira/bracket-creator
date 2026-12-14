@@ -5,6 +5,7 @@
 // save). Undo puts back the settings and, for a drawn one, every match time
 // exactly, or says that something changed since.
 
+import { PX_PER_MINUTE } from './calendar_layout.jsx';
 import { formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
 import { pauseStopsMatches } from './pause_list.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
@@ -22,7 +23,6 @@ const { useState, useEffect, useRef } = React;
 
 export const SNAP_MINUTES = 5;
 export const LONG_PRESS_MS = 450;
-export const PX_PER_MINUTE = 1;
 
 // A competition can be moved until it starts. A config with no status is one
 // not yet drawn.

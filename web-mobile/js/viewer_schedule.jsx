@@ -16,6 +16,7 @@ import { withCourtQueuePositions } from './court_queue.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { tournamentStorage } from './tournament_scope.jsx';
 import { OfflineBanner } from './offline_banner.jsx';
+import { ViewerCalendar, useViewerCalendar } from './viewer_calendar.jsx';
 
 const { useState, useMemo, useRef } = React;
 const EmptyState = window.EmptyState;
@@ -545,6 +546,45 @@ export function ScheduleViewer({ tournament, tweaks, paceLookup }) {
   );
 }
 
+// The page's two tabs while there is a public calendar (bc-pcal), each with
+// the line it puts under the page's title.
+const SCHEDULE_TABS = [
+  { id: "calendar", label: "Calendar", sub: "competitions and pauses, day by day" },
+  { id: "matches", label: "Every match", sub: "all matches across courts and competitions" },
+];
+const tabId = (id) => `schedule-tab-${id}`;
+
+function ScheduleTabs({ shown, onPick }) {
+  const onKeyDown = (e) => {
+    const at = SCHEDULE_TABS.findIndex((tb) => tb.id === shown);
+    const last = SCHEDULE_TABS.length - 1;
+    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    onPick(SCHEDULE_TABS[to].id);
+    document.getElementById(tabId(SCHEDULE_TABS[to].id)).focus();
+  };
+  return (
+    <div className="viewer__tabs schedule-tabs" role="tablist" aria-label="Schedule" onKeyDown={onKeyDown}>
+      {SCHEDULE_TABS.map((tb) => (
+        <button
+          type="button"
+          key={tb.id}
+          id={tabId(tb.id)}
+          role="tab"
+          aria-selected={tb.id === shown}
+          aria-controls="schedule-panel"
+          tabIndex={tb.id === shown ? 0 : -1}
+          className={`viewer__tab ${tb.id === shown ? "is-active" : ""}`}
+          onClick={() => onPick(tb.id)}
+        >
+          {tb.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // Tournament-wide schedule wrapper for the viewer (its own screen)
 export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting = false, readFailed = false, sseConnected = true }) {
   const comps = useMemo(() => withCourtQueuePositions(tournament?.competitions || []), [tournament?.competitions]);
@@ -564,6 +604,18 @@ export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting
   }, [tourneyWithQueue]);
   const [selectedMatch, openMatch, closeMatch] = useLiveMatch(rowOf);
   const extendedTweaks = { ...tweaks, onMatchClick: openMatch };
+
+  // The page opens on the calendar when there is one. A calendar that goes away
+  // leaves Every match, and one that comes while the page is open adds the
+  // tabs without taking the reader off the list.
+  const hasCalendar = !!tournament.hasCalendar;
+  const [tab, setTab] = useState(hasCalendar ? "calendar" : "matches");
+  React.useEffect(() => { if (!hasCalendar) setTab("matches"); }, [hasCalendar]);
+  const shownTab = hasCalendar ? tab : "matches";
+  const { calendar, failed: calendarFailed } = useViewerCalendar(shownTab === "calendar");
+  const sub = SCHEDULE_TABS.find((tb) => tb.id === shownTab).sub;
+  const panelProps = hasCalendar ? { role: "tabpanel", id: "schedule-panel", "aria-labelledby": tabId(shownTab) } : {};
+
   return (
     <main className="viewer">
       <div className="viewer__shell">
@@ -571,11 +623,14 @@ export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting
           <button type="button" className="viewer__back" onClick={onBack} aria-label="Back"><Icon name="arrow-left" size={16} /></button>
           <div className="viewer__title-block">
             <h1 className="viewer__title">Schedule</h1>
-            <div className="viewer__sub">{[tournament.name, tournament.name ? "all matches across courts and competitions" : "All matches across courts and competitions"].filter(Boolean).join(", ")}</div>
+            <div className="viewer__sub">{tournament.name ? `${tournament.name}, ${sub}` : sub.charAt(0).toUpperCase() + sub.slice(1)}</div>
           </div>
         </div>
-        <div className="viewer__body">
-          {waiting ? (
+        {hasCalendar && <ScheduleTabs shown={shownTab} onPick={setTab} />}
+        <div className="viewer__body" {...panelProps}>
+          {shownTab === "calendar" ? (
+            <ViewerCalendar calendar={calendar} failed={calendarFailed} sseConnected={sseConnected} />
+          ) : waiting ? (
             <>
               {!sseConnected && <OfflineBanner />}
               {readFailed ? (

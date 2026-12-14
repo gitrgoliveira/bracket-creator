@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   snapStart, dropTarget, shiftClock, shiftLanes, saveMove, undoMove, moveErrorMessage,
   isMovable, isDrawn, moveFieldsReady, overlapSentence, drawnDragHint,
-  edgeScroll, slotAt, withPendingMove, PX_PER_MINUTE,
+  edgeScroll, slotAt, withPendingMove,
 } from '../calendar_move.jsx';
+import { PX_PER_MINUTE } from '../calendar_layout.jsx';
 
 describe('edgeScroll', () => {
   it('scrolls only near an edge, faster the closer it is', () => {

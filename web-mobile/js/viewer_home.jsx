@@ -487,7 +487,7 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
                 <div className="viewer-nav-card__title">Full schedule</div>
                 {/* The home holds the window, not every match, so the card
                     names what the page behind it lists rather than a count. */}
-                <div className="viewer-nav-card__sub">Every match</div>
+                <div className="viewer-nav-card__sub">{tournament.hasCalendar ? "Calendar and every match" : "Every match"}</div>
               </div>
               <span className="viewer-nav-card__chev"><Icon name="arrow-right" size={14} /></span>
             </button>

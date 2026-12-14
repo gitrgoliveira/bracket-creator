@@ -910,3 +910,22 @@ func BenchmarkTournamentCalendar(b *testing.B) {
 		}
 	}
 }
+
+func TestCalendar_SaysWhetherItIsPublished(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	published := func() bool {
+		t.Helper()
+		cal, err := eng.TournamentCalendar()
+		require.NoError(t, err)
+		return cal.CalendarPublished
+	}
+	assert.False(t, published(), "no tournament yet")
+
+	tourn := &state.Tournament{Name: "Tourn", Date: "01-07-2026", DurationDays: 1, Courts: []string{"A"}}
+	require.NoError(t, store.SaveTournament(tourn))
+	assert.False(t, published())
+
+	tourn.CalendarPublished = true
+	require.NoError(t, store.SaveTournament(tourn))
+	assert.True(t, published())
+}

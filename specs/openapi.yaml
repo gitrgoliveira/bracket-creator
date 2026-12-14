@@ -14713,7 +14713,7 @@ components:
 
     TournamentCalendarResult:
       type: object
-      required: [days, courts, unusedPauses, competitions, unreadableCompetitions]
+      required: [days, courts, unusedPauses, competitions, unreadableCompetitions, calendarPublished]
       properties:
         days:
           type: array
@@ -14732,6 +14732,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarCompetition'
+        calendarPublished:
+          type: boolean
+          description: True while the organiser has published the calendar to spectators.
         unreadableCompetitions:
           type: array
           items:

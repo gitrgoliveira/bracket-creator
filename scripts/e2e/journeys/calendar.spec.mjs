@@ -90,7 +90,10 @@ test.describe('calendar', () => {
   });
 
   test('seed a two-day tournament with pauses and a same-start pair', async ({ page }) => {
-    await createTournament(page, { name: 'Calendar Cup', courts: 3, date: '2026-05-16' });
+    await createTournament(page, { name: 'Calendar Cup', courts: 3, date: '2026-05-16', days: 2 });
+    // The days given when the tournament is created are the ones Edit details holds.
+    await press(page, page.getByRole('button', { name: 'Edit details' }));
+    await expect(page.locator('#edit-days')).toHaveValue('2');
     await setSchedule(page, {
       days: 2,
       pauses: [

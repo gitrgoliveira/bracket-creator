@@ -428,9 +428,8 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     if (!trimmedName) return failField("name", "Tournament name is required.");
     const { norm, error: dateError } = validateAndNormalizeDate(date);
     if (dateError) return failField("date", dateError);
-    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_TOURNAMENT_DURATION_DAYS) {
-      return failField("durationDays", `Number of days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`);
-    }
+    const daysError = window.tournamentDaysError(durationDays);
+    if (daysError) return failField("durationDays", daysError);
     if (!Number.isInteger(courts) || courts < 1 || courts > MAX_COURTS) {
       return failField("courts", `Number of courts must be a whole number between 1 and ${MAX_COURTS}.`);
     }
@@ -577,7 +576,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
               {/* keeps the picker from offering years the validator */}
               {/* will then reject on submit. */}
               <input id="edit-date" ref={dateRef} className="input" type="date" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(date)} onChange={(e) => { setDate(isoToDmy(e.target.value)); setError(""); }} />
-              <div className="field__hint">Pick the first day of the tournament.</div>
+              <div className="field__hint">{window.TOURNAMENT_START_HINT}</div>
               {errorField === "date" && error && <div className="field__error" role="alert">{error}</div>}
             </div>
             <div className="field">
@@ -596,7 +595,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
                 onChange={(e) => { setDurationDays(decideNumericUpdate(e.target.value, 1).value); setError(""); }}
                 style={{ maxWidth: 100 }}
               />
-              <div className="field__hint">{`Duration in days (1 to ${MAX_TOURNAMENT_DURATION_DAYS}). Multi-day tournaments constrain competitions to their day.`}</div>
+              <div className="field__hint">{window.TOURNAMENT_DAYS_HINT}</div>
               {errorField === "durationDays" && error && <div className="field__error" role="alert">{error}</div>}
             </div>
           </div>

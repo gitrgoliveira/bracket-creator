@@ -2892,13 +2892,15 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
 // validateCreateTournament: pure validation for the CreateTournament form.
 // Returns "" when all fields are valid, or the first error message string.
 // Extracted so it can be unit-tested without mounting the full component.
-export function validateCreateTournament({ name, pass, date, courts, maxCourts }) {
+export function validateCreateTournament({ name, pass, date, durationDays, courts, maxCourts }) {
   const trimmedName = typeof name === "string" ? name.trim() : "";
   if (!trimmedName) return "Tournament Name is required.";
   if (!pass) return "Admin Password is required.";
   if (!date || (typeof window.dmyToIso === "function" && !window.dmyToIso(date))) {
     return "Date is required.";
   }
+  const daysError = window.tournamentDaysError(durationDays);
+  if (daysError) return daysError;
   if (!Number.isInteger(courts) || courts < 1 || courts > (maxCourts || window.MAX_COURTS)) {
     return `Number of courts must be a whole number between 1 and ${maxCourts || window.MAX_COURTS}.`;
   }
@@ -2968,6 +2970,7 @@ function CreateTournament({ onCreated, authConfig }) {
     const today = new Date();
     return `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
   });
+  const [durationDays, setDurationDays] = useState(1);
   const [venue, setVenue] = useState("");
   const [courts, setCourts] = useState(2);
   const [pass, setPass] = useState("");
@@ -3009,8 +3012,8 @@ function CreateTournament({ onCreated, authConfig }) {
     const trimmedVenue = venue.trim();
     // Explicit validation now that noValidate disables native HTML5
     // browser blocking. validateCreateTournament covers name, password,
-    // date and courts range in one pass.
-    const validationErr = validateCreateTournament({ name, pass, date, courts, maxCourts: window.MAX_COURTS });
+    // date, number of days and courts range in one pass.
+    const validationErr = validateCreateTournament({ name, pass, date, durationDays, courts, maxCourts: window.MAX_COURTS });
     if (validationErr) {
       setError(validationErr);
       return;
@@ -3018,7 +3021,7 @@ function CreateTournament({ onCreated, authConfig }) {
     setSaving(true);
     try {
       const config = {
-        name: trimmedName, date, venue: trimmedVenue,
+        name: trimmedName, date, durationDays, venue: trimmedVenue,
         password: pass,
         courts: Array.from({ length: courts }, (_, i) => String.fromCharCode(65 + i)),
         mode,
@@ -3062,14 +3065,31 @@ function CreateTournament({ onCreated, authConfig }) {
             <input id="first-run-name" className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. London Cup 2026" required />
           </div>
           <div className="row">
-            <div className="field"><label className="field__label" htmlFor="first-run-date">Date</label>
+            <div className="field"><label className="field__label" htmlFor="first-run-date">Start date (Day 1)</label>
               {/* Picker bounds mirror admin_setup.jsx + admin_competition.jsx. */}
               {/* validateAndNormalizeDate enforces MIN_YEAR–MAX_YEAR; without */}
               {/* these bounds the user could pick 1850 and only learn on submit. */}
               <input id="first-run-date" className="input" type="date" min={`${window.MIN_YEAR}-01-01`} max={`${window.MAX_YEAR}-12-31`} value={window.dmyToIso(date)} onChange={(e) => setDate(window.isoToDmy(e.target.value))} required />
+              <div className="field__hint">{window.TOURNAMENT_START_HINT}</div>
             </div>
-            <div className="field"><label className="field__label" htmlFor="first-run-venue">Venue</label><input id="first-run-venue" className="input" value={venue} onChange={(e) => setVenue(e.target.value)} /></div>
+            <div className="field">
+              <label className="field__label" htmlFor="first-run-days">Number of days</label>
+              <input
+                id="first-run-days"
+                className="input"
+                type="number"
+                min="1"
+                max={window.MAX_TOURNAMENT_DURATION_DAYS}
+                step="1"
+                value={Number.isFinite(durationDays) ? durationDays : ""}
+                onChange={(e) => setDurationDays(decideNumericUpdate(e.target.value, 1).value)}
+                style={{ maxWidth: 100 }}
+                required
+              />
+              <div className="field__hint">{window.TOURNAMENT_DAYS_HINT}</div>
+            </div>
           </div>
+          <div className="field"><label className="field__label" htmlFor="first-run-venue">Venue</label><input id="first-run-venue" className="input" value={venue} onChange={(e) => setVenue(e.target.value)} /></div>
           <div className="field">
             <label className="field__label" htmlFor="first-run-courts">Number of Shiaijo (courts)</label>
             <input

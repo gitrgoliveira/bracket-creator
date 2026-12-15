@@ -2799,21 +2799,24 @@
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>make<span class="w"> </span>go/test
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>make<span class="w"> </span>go/test-race
 </code></pre></div>
+<p>The local <code>make go/test</code> runs about one in four of the own-status permutation tests, the large set that checks a score editor's own status writes and its kept draft against changes from other devices. Every value of every field is still covered, and the run prints how many combinations it will run. CI always runs all of them, and so does a shell that has the <code>CI</code> environment variable set (to anything other than empty, 0 or false). Setting <code>CI</code> together with an <code>OWN_STATUS_SAMPLE</code> above 1 fails the gate on purpose, so leave <code>OWN_STATUS_SAMPLE</code> unset or 1 in that shell. Run them all on your machine after changing a score editor or how a result is written:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>go/test<span class="w"> </span><span class="nv">OWN_STATUS_SAMPLE</span><span class="o">=</span><span class="m">1</span>
+</code></pre></div>
 <p>Before you commit the changes, run:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>make<span class="w"> </span>pre-commit
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>pre-commit
 </code></pre></div>
 <h3 id="test-the-bracket-generator-web-ui">Test the bracket generator web UI</h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>make<span class="w"> </span>run<span class="w">          </span><span class="c1"># starts on localhost:8080</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8081</span><span class="w"> </span>make<span class="w"> </span>run
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>run<span class="w">          </span><span class="c1"># starts on localhost:8080</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8081</span><span class="w"> </span>make<span class="w"> </span>run
 </code></pre></div>
 <p>Open the browser and walk through bracket generation manually. Type checking and unit tests do not exercise the UI rendering path.</p>
 <h3 id="test-the-mobile-tournament-app">Test the mobile / tournament app</h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>make<span class="w"> </span>run-mobile<span class="w">                                     </span><span class="c1"># localhost:8080, data dir ./tournament-data</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">                           </span><span class="c1"># custom port</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path/to/data<span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">  </span><span class="c1"># custom data dir</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>make<span class="w"> </span>run-mobile<span class="w">                                     </span><span class="c1"># localhost:8080, data dir ./tournament-data</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">                           </span><span class="c1"># custom port</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path/to/data<span class="w"> </span>make<span class="w"> </span>run-mobile<span class="w">  </span><span class="c1"># custom data dir</span>
 </code></pre></div>
 <p>The binary reads <code>PORT</code>, <code>BIND_ADDRESS</code>, and <code>TOURNAMENT_DATA_DIR</code> directly, so they also work without <code>make</code>:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>./bin/bracket-creator<span class="w"> </span>mobile-app
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nv">TOURNAMENT_DATA_DIR</span><span class="o">=</span>/path<span class="w"> </span><span class="nv">PORT</span><span class="o">=</span><span class="m">8082</span><span class="w"> </span>./bin/bracket-creator<span class="w"> </span>mobile-app
 </code></pre></div>
 <p>An explicit <code>--folder</code>, <code>--port</code>, or <code>--bind</code> flag still overrides the env var.</p>
 <p><strong>Important:</strong> <code>web-mobile/</code> is a Preact/JSX frontend compiled by esbuild into <code>web-mobile/dist/</code> and then embedded into the Go binary at build time. Any change to the <code>web-mobile/js/</code> sources (<code>.js</code> or <code>.jsx</code>) or <code>web-mobile/css/*.css</code> requires the following:</p>
@@ -2900,7 +2903,7 @@
 </table>
 <p>The four QEMU machines took about 120 GB, downloads included.</p>
 <h4 id="install-the-tools">Install the tools</h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>brew<span class="w"> </span>install<span class="w"> </span>qemu<span class="w"> </span>swtpm<span class="w"> </span>wimlib<span class="w"> </span>samba<span class="w"> </span>jq<span class="w"> </span>ffmpeg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>brew<span class="w"> </span>install<span class="w"> </span>qemu<span class="w"> </span>swtpm<span class="w"> </span>wimlib<span class="w"> </span>samba<span class="w"> </span>jq<span class="w"> </span>ffmpeg
 </code></pre></div>
 <p>QEMU's file share for the Windows machines runs on Samba, and <code>burst.sh</code> needs ffmpeg. The macOS checks need nothing beyond the Xcode command line tools that <code>make package/macos</code> already needs.</p>
 <h4 id="download-the-images">Download the images</h4>
@@ -2914,10 +2917,10 @@
 </ol>
 <p>No product key is needed: Windows installs for testing without activating.</p>
 <h4 id="build-each-machine-once">Build each machine once</h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-11-arm&gt;.iso
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>scripts/vm/windows.sh<span class="w"> </span>win10<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-10&gt;.iso
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>install
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>scripts/vm/linux.sh<span class="w"> </span>fedora<span class="w"> </span>install
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-11-arm&gt;.iso
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>scripts/vm/windows.sh<span class="w"> </span>win10<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-10&gt;.iso
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>install
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>scripts/vm/linux.sh<span class="w"> </span>fedora<span class="w"> </span>install
 </code></pre></div>
 <p>Each build ends by shutting the machine down and keeping it as the golden copy.</p>
 <ul>
@@ -2926,11 +2929,11 @@
 </ul>
 <h4 id="run-the-machines">Run the machines</h4>
 <p>Every run starts from the golden copy:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>reset
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>up
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>wait-ready
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>shot<span class="w"> </span>~/Library/VMs/bracket-creator/win11/run/desktop.png
-<a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>down
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>reset
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>up
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>wait-ready
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>shot<span class="w"> </span>~/Library/VMs/bracket-creator/win11/run/desktop.png
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>down
 </code></pre></div>
 <p><code>linux.sh ubuntu</code> and <code>linux.sh fedora</code> take the same commands. Run a script with no arguments to list all of them. The ones that drive a machine:</p>
 <table>
@@ -2969,16 +2972,16 @@
 </table>
 <p><code>scripts/vm/burst.sh windows.sh win10 &lt;folder&gt;</code> takes a screenshot about every third of a second and joins them into one sheet. It catches what shows only for a moment, such as a command window that opens and closes.</p>
 <p>For example, the Windows version, read as the signed-in user:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'[Environment]::OSVersion.VersionString'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>user
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'[Environment]::OSVersion.VersionString'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>user
 </code></pre></div>
 <h4 id="put-the-release-in">Put the release in</h4>
 <p>Build the packages on the Mac, then copy them in:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>make<span class="w"> </span>goreleaser/test<span class="w">   </span><span class="c1"># the zip, .deb and .rpm packages, in dist/</span>
-<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>put<span class="w"> </span>dist/bracket-creator_*_arm64.deb
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>make<span class="w"> </span>goreleaser/test<span class="w">   </span><span class="c1"># the zip, .deb and .rpm packages, in dist/</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>put<span class="w"> </span>dist/bracket-creator_*_arm64.deb
 </code></pre></div>
 <p>The Windows installer is built inside the Windows 11 machine with Inno Setup, as the release builds it on GitHub's Windows runner:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>stage-installer
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>admin<span class="w"> </span><span class="m">900</span><span class="w"> </span>&lt;<span class="w"> </span>scripts/vm/windows/jobs/build-installer.ps1
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>stage-installer
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>admin<span class="w"> </span><span class="m">900</span><span class="w"> </span>&lt;<span class="w"> </span>scripts/vm/windows/jobs/build-installer.ps1
 </code></pre></div>
 <p>The installer lands in <code>~/Library/VMs/bracket-creator/win11/share/out/</code>.</p>
 <p>Each QEMU machine's port 8080 is forwarded to the Mac, so a request from the Mac stands in for a phone on the hall network. The ports are 18081 for Windows 11, 18082 for Ubuntu, 18083 for Fedora and 18084 for Windows 10.</p>
@@ -3028,22 +3031,22 @@
 </tbody>
 </table>
 <p>Nothing is deleted: each run's files stay under <code>macos/runs/</code> until you remove them. The privacy answers belong to the app's bundle identifier, so a Bracket Creator you have installed yourself asks for the Documents folder once more after a restore.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>make<span class="w"> </span>package/macos<span class="w">     </span><span class="c1"># the app and its disk image, in bin/macos/</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>scripts/vm/macos.sh<span class="w"> </span>save
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a>scripts/vm/macos.sh<span class="w"> </span>install<span class="w"> </span>bin/macos/bracket-creator_&lt;version&gt;_darwin_universal.dmg
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>scripts/vm/macos.sh<span class="w"> </span>open
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>scripts/vm/macos.sh<span class="w"> </span>restore<span class="w">   </span><span class="c1"># when the checks are done</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>make<span class="w"> </span>package/macos<span class="w">     </span><span class="c1"># the app and its disk image, in bin/macos/</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>scripts/vm/macos.sh<span class="w"> </span>save
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>scripts/vm/macos.sh<span class="w"> </span>install<span class="w"> </span>bin/macos/bracket-creator_&lt;version&gt;_darwin_universal.dmg
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>scripts/vm/macos.sh<span class="w"> </span>open
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>scripts/vm/macos.sh<span class="w"> </span>restore<span class="w">   </span><span class="c1"># when the checks are done</span>
 </code></pre></div>
 <p>The user guide offers the Mac app only through the Homebrew cask, which clears that mark as it installs, so the app opens with no Gatekeeper warning. Clear it the same way by command:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>xattr<span class="w"> </span>-dr<span class="w"> </span>com.apple.quarantine<span class="w"> </span>~/Library/VMs/bracket-creator/macos/Applications/<span class="s2">"Bracket Creator.app"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>xattr<span class="w"> </span>-dr<span class="w"> </span>com.apple.quarantine<span class="w"> </span>~/Library/VMs/bracket-creator/macos/Applications/<span class="s2">"Bracket Creator.app"</span>
 </code></pre></div>
 <p>Then check that the app opens with no warning. Check the Documents access question, the browser opening at the folder page with no Terminal window and no Dock icon, <strong>Browse</strong>, the menu-bar icon and its entries, the court address QR code, and <strong>Quit Bracket Creator</strong>. Take each screenshot of the window or dialog alone, never of the whole screen, which shows your own work.</p>
 <h3 id="run-the-end-to-end-journeys">Run the end-to-end journeys</h3>
 <p>The end-to-end journeys drive the tournament app in a real browser, the way a court operator and a spectator use it. The operator gets an iPad-sized touch screen and the public pages get a phone. Run them before you open a pull request that changes <code>web-mobile/</code>. The pull request template asks for it.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>make<span class="w"> </span>e2e<span class="w">                                              </span><span class="c1"># every journey</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs'</span><span class="w">           </span><span class="c1"># one journey file</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'--grep "score on a shiaijo"'</span><span class="w">       </span><span class="c1"># one test by title</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs --headed'</span><span class="w">  </span><span class="c1"># watch it run</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>make<span class="w"> </span>e2e<span class="w">                                              </span><span class="c1"># every journey</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs'</span><span class="w">           </span><span class="c1"># one journey file</span>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'--grep "score on a shiaijo"'</span><span class="w">       </span><span class="c1"># one test by title</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs --headed'</span><span class="w">  </span><span class="c1"># watch it run</span>
 </code></pre></div>
 <p><code>make e2e</code> builds the binary, then runs each journey file against its own server on a free port with an empty data folder. You need Go, <code>node</code> with <code>npm</code>, and a network connection. The first run installs the harness's packages and its Chromium, and every build downloads the frontend libraries. The journeys are not part of <code>make go/test</code> and do not run in CI.</p>
 <p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/e2e/README.md"><code>scripts/e2e/README.md</code></a>, covers the rest:</p>
@@ -3056,13 +3059,13 @@
 </ul>
 <h2 id="regenerate-the-documentation-screenshots">Regenerate the documentation screenshots</h2>
 <p>Every screenshot and video under <code>docs/screenshots/</code> and <code>docs/videos/</code> is captured from the running application by a script. A picture therefore cannot quietly drift from the product it shows. If your change alters anything a user sees, recapture what it reaches with <code>make docs/media SINCE=main</code> before you open the pull request.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>make<span class="w"> </span>docs/screenshots<span class="w">                        </span><span class="c1"># the application screenshots</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>make<span class="w"> </span>docs/videos<span class="w">                             </span><span class="c1"># the application videos</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>make<span class="w"> </span>docs/media<span class="w">                              </span><span class="c1"># both</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">NAME</span><span class="o">=</span>mobile-dashboard<span class="w">  </span><span class="c1"># one capture</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">FAMILY</span><span class="o">=</span>editors<span class="w">         </span><span class="c1"># one group</span>
-<a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">SINCE</span><span class="o">=</span>main<span class="w">             </span><span class="c1"># only the groups your changes reach</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>make<span class="w"> </span>docs/screenshots<span class="w">                        </span><span class="c1"># the application screenshots</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>make<span class="w"> </span>docs/videos<span class="w">                             </span><span class="c1"># the application videos</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>make<span class="w"> </span>docs/media<span class="w">                              </span><span class="c1"># both</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">NAME</span><span class="o">=</span>mobile-dashboard<span class="w">  </span><span class="c1"># one capture</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">FAMILY</span><span class="o">=</span>editors<span class="w">         </span><span class="c1"># one group</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">SINCE</span><span class="o">=</span>main<span class="w">             </span><span class="c1"># only the groups your changes reach</span>
 </code></pre></div>
 <p>You need <code>node</code> and <code>python3</code>, and the first run installs the rest. A run writes to <code>scripts/screenshots/out/</code>, never into <code>docs/</code> directly. It ends by listing only the screenshots that differ from the committed ones. Look at those and copy across the ones whose change you meant to make. Anything reported as unchanged needs no review. Videos are never compared, so copy a video only when your change alters what it shows.</p>
 <p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/screenshots/README.md"><code>scripts/screenshots/README.md</code></a>, covers the rest:</p>

@@ -52,10 +52,15 @@ function renderTooltipBody(tooltipText, seeAlso) {
     });
     tokens = next;
   });
-  return tokens.map((tok, i) => {
+  // Key each nested term by its id and how many times that id came before,
+  // so the key follows the text rather than the token's place in the list.
+  const seen = new Map();
+  return tokens.map((tok) => {
     if (typeof tok === 'string') return tok;
+    const n = seen.get(tok.id) || 0;
+    seen.set(tok.id, n + 1);
     // Nested <Term>: recursive render so the inner popover works.
-    return React.createElement(Term, { key: i, name: tok.id, nested: true }, tok.label);
+    return React.createElement(Term, { key: `${tok.id}:${n}`, name: tok.id, nested: true }, tok.label);
   });
 }
 

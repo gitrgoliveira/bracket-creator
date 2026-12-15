@@ -80,6 +80,11 @@ const makePlugins = () => [tabInstances(), react({ include: /\.(js|jsx)$/, jsxRu
 // 2 to 4 jobs gave 84 to 50 s for the slowest job's test step; CI runs it as
 // four jobs (--shard=N/4 in validate.yaml, 65 s and 50 s). Re-measure before
 // changing any of it.
+// Local gate (make js/test, 754 files, 10 cores, busy machine, `nice -n 10`,
+// two interleaved runs each): the own-status permutation shards run one
+// combination in four there (OWN_STATUS_SAMPLE=4, the Makefile's default), 41 s
+// wall and 254 s CPU against 62 s and 393 s with all of them. CI figures above
+// are unchanged: CI runs every combination.
 const POOL = 'vmThreads';
 export default defineConfig({
   test: {

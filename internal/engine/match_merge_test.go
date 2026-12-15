@@ -37,6 +37,11 @@ type mmHome struct {
 	compID  string
 	matchID string
 	dir     string
+	// notes is what one run of a permutation case keeps between its steps
+	// (pmHome makes it): a mark id a device read from one answer and names
+	// in a later write. It lives with the run, not in the case, so the cases
+	// can be shared by subtests running in parallel.
+	notes map[string]string
 }
 
 func (h mmHome) load(t *testing.T) state.MatchResult {

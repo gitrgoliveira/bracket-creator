@@ -31,14 +31,20 @@
 // status: no note at all, whatever another device does while it is out.
 //
 // This module is the gate's harness; it registers no test of its own. The
-// combinations are split over the shard files
+// combinations themselves, and the sample a run takes of them, are
+// ./own_status_combinations.js's (plain JavaScript, so `make` can print the
+// sampled number); this module pairs each loop with its runner. The sample is
+// 1 in OWN_STATUS_SAMPLE: unset (CI, a plain `npm test`) runs every
+// combination, and `make js/test` sets 4 for the local gate. The sample is
+// split over the shard files
 // `render/own_status_permutations.shard-<k>-of-<n>.render.test.jsx`, each of
 // which calls `defineOwnStatusShard(import.meta.url)` and runs its round-robin
-// slice of every loop, in the order the loops are listed in LOOPS below, so
-// vitest runs the slices in parallel workers. The guard
+// slice of it, in the order the loops are listed in LOOPS below, so vitest
+// runs the slices in parallel workers. The guard
 // `render/own_status_permutations.shards.render.test.jsx` pins the shard files
-// on disk and each loop's number of combinations, so a dropped shard or a
-// dropped combination fails.
+// on disk, each loop's number of combinations, that the sample keeps every
+// scenario value and that CI runs every combination, so a dropped shard, a
+// dropped combination or a thinned CI run fails.
 import React from 'react';
 import { render, act, fireEvent, screen, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
@@ -48,11 +54,13 @@ import {
 import { teamBout, kachinukiBout, ipponBtn, marks as boutMarks } from './team_editor.js';
 import { engiBout } from './engi_editor.js';
 import { shardOf, shardFromUrl } from './shards.js';
+import { combinations, ownStatusSample, sampleOf } from './own_status_combinations.js';
+
+export { combinations };
 
 let ScoreEditorModal;
 let restore;
 
-const OUTCOMES = ['landed', 'refused', 'held', 'discarded'];
 const UNSAVED_WARNING = /^Your unsaved entries will be discarded\. /;
 const SUP = { applied: false, reason: 'superseded', heldGroups: ['result'] };
 
@@ -676,98 +684,6 @@ async function runChain(sc) {
   return bad;
 }
 
-// The chain loop's combinations (runChain), in the order the gate runs them.
-function* chainScenarios() {
-  for (const family of ['startRep', 'presave', 'addRemove']) {
-    for (const draft of [false, true]) {
-      for (const o1 of OUTCOMES) {
-        for (const o2 of OUTCOMES) {
-          // The second write lands only on what the first made: an add after
-          // a Start that did not land, or a remove after an add that did
-          // not, is refused by the server.
-          if (o1 !== 'landed' && o2 === 'landed') continue;
-          for (const feed of ['before', 'after']) {
-            for (const order of ['firstFirst', 'secondFirst']) yield { family, draft, o1, o2, feed, order };
-          }
-        }
-      }
-    }
-  }
-}
-
-const chainName = (sc) => `${sc.family}${sc.draft ? '+draft' : ''} ${sc.o1}/${sc.o2} feed ${sc.feed} ${sc.order}`;
-
-function* scenarios(fam) {
-  for (const draft of [false, true]) {
-    for (const final of draft ? (fam === ENGI ? ['save', 'discard', 'host'] : ['save', 'discard', 'decide', 'host']) : ['save']) {
-      // No own write: only the feed moves.
-      for (const after of [['start'], ['start', 'finish'], ['start', 'sendback'], ['restamp'], ['none']]) {
-        yield { start: 'scheduled', draft, final, writes: [], after };
-      }
-      if (fam === ENGI) {
-        for (const after of [['reopen'], ['reopen', 'finish'], ['reopen', 'sendback'], ['restamp']]) yield { start: 'completed', draft, final, writes: [], after };
-        continue;
-      }
-      // One own Start, or two when the first does not land.
-      for (const outcome of OUTCOMES) {
-        const timings = outcome === 'landed' ? ['before', 'after'] : ['before', 'after', 'afterLeft'];
-        for (const timing of timings) {
-          const foreigns = outcome === 'landed' ? ['shown', 'skipped'] : (timing === 'afterLeft' ? ['none', 'finish'] : ['start', 'restamp', 'none']);
-          for (const foreignName of foreigns) {
-            for (const after of [['finish'], ['sendback'], ['none']]) {
-              const w = { kind: 'start', outcome, timing, foreign: foreignName, skip: foreignName === 'skipped' };
-              yield { start: 'scheduled', draft, final, writes: [w], after };
-              if (outcome === 'landed' || timing === 'afterLeft' || foreignName !== 'restamp') continue;
-              for (const outcome2 of OUTCOMES) {
-                yield { start: 'scheduled', draft, final, writes: [w, { kind: 'start', outcome: outcome2, timing: 'after', foreign: 'start' }], after };
-              }
-            }
-          }
-        }
-      }
-      // A status write over a finished match.
-      const kinds = fam === INDIVIDUAL ? ['reopen', 'requeue', 'confirm'] : fam === KACHINUKI ? [] : ['rep'];
-      for (const kind of kinds) {
-        for (const outcome of OUTCOMES) {
-          for (const timing of outcome === 'landed' ? ['before', 'after'] : ['before', 'after', 'afterLeft']) {
-            const foreigns = outcome === 'landed' ? ['shown', 'skipped'] : (timing === 'afterLeft' ? ['none', 'finish'] : ['reopen', 'restamp', 'none']);
-            for (const foreignName of foreigns) {
-              for (const after of [['finish'], ['sendback'], ['none']]) {
-                yield { start: 'completed', draft, final, writes: [{ kind, outcome, timing, foreign: foreignName, skip: foreignName === 'skipped' }], after };
-              }
-            }
-          }
-        }
-        // R1: over a draft the operator first answers Keep entries, then
-        // taps again and discards them.
-        if (!draft) continue;
-        for (const outcome of OUTCOMES) {
-          const w = { kind, outcome, timing: 'before', foreign: outcome === 'landed' ? 'shown' : 'none', skip: false, cancelFirst: true };
-          for (const after of [['finish'], ['none']]) yield { start: 'completed', draft, final, writes: [w], after };
-        }
-      }
-    }
-  }
-}
-
-const describeName = (sc) => `${sc.start}${sc.draft ? `+draft(${sc.final})` : ''} ${sc.writes.map((w) => `${w.kind}:${w.outcome}/${w.timing}/${w.foreign}${w.cancelFirst ? '/keep-first' : ''}`).join(' ') || 'no own write'} then ${[].concat(sc.after).join('+')}`;
-
-// The running-rep loop's combinations (runRunningRep), in the order the gate
-// runs them.
-function* runningRepScenarios() {
-  for (const draft of [false, true]) {
-    for (const kind of ['add', 'remove']) {
-      for (const foreign of ['restamp', 'finish']) {
-        for (const outcome of OUTCOMES) {
-          for (const timing of ['before', 'after']) yield { draft, kind, foreign, outcome, timing };
-        }
-      }
-    }
-  }
-}
-
-const runningRepName = (sc) => `${sc.draft ? 'draft+Start' : 'running'} ${sc.kind}:${sc.outcome}/${sc.timing} ${sc.foreign}`;
-
 // How a loop's `it` reports: how many combinations ran, how many failed, and
 // the first ten (or every one).
 const expectSummary = (count, failures) => {
@@ -780,62 +696,56 @@ const expectEveryFailureListed = (count, failures) => {
 
 const familyLoop = (fam) => ({
   id: fam.name,
-  describe: `own status writes and the kept draft: every combination (${fam.name})`,
+  describe: `own status writes and the kept draft (${fam.name})`,
   it: `holds every invariant (${fam.name})`,
   timeout: 900_000,
-  scenarios: () => scenarios(fam),
-  name: describeName,
   run: (sc) => run(fam, sc),
   report: expectSummary,
 });
 
-// The gate's six loops, in the order the single file ran them before the
-// split. Each one: its combinations, the name a failure is reported under, its
-// runner and how its `it` reports.
+// The runners of the gate's six loops, in the order the single file ran them
+// before the split; the loops' combinations are own_status_combinations.js's,
+// matched by id. Each one: its runner and how its `it` reports.
 const LOOPS = [
   {
     id: 'chain',
-    describe: 'two own status writes over one move: every combination (team)',
+    describe: 'two own status writes over one move (team)',
     it: 'never reads the editor\'s own move as another device\'s',
     timeout: 600_000,
-    scenarios: chainScenarios,
-    name: chainName,
     run: (sc) => runChain(sc),
     report: expectSummary,
   },
   {
     id: 'runningRep',
-    describe: 'the running sheet\'s representative-bout change: every combination (team)',
+    describe: 'the running sheet\'s representative-bout change (team)',
     it: 'raises no note, never offers Start and shows the server\'s board',
     timeout: 300_000,
-    scenarios: runningRepScenarios,
-    name: runningRepName,
     run: (sc) => runRunningRep(sc),
     report: expectEveryFailureListed,
   },
   ...[INDIVIDUAL, TEAM, KACHINUKI, ENGI].map(familyLoop),
 ];
 
-// Every combination of all six loops, in the order the gate runs them, each
-// tagged with its loop's id and the name a failure is reported under.
-export function combinations() {
-  const out = [];
-  for (const loop of LOOPS) {
-    for (const sc of loop.scenarios()) out.push({ loop: loop.id, sc, name: loop.name(sc) });
-  }
-  return out;
+// `rows` (combinations) split by loop, in LOOPS order, each with its loop. A
+// combination whose loop has no runner throws: the loop ids and the runners
+// live in two files, and such a combination would otherwise never run, unseen.
+export function rowsByLoop(rows) {
+  const ids = new Set(LOOPS.map((loop) => loop.id));
+  const lost = rows.find((c) => !ids.has(c.loop));
+  if (lost) throw new Error(`own-status gate: no runner for loop "${lost.loop}" (combination ${lost.name})`);
+  return LOOPS.map((loop) => ({ loop, rows: rows.filter((c) => c.loop === loop.id) }));
 }
 
 // Registers one shard of the gate: the shard file's k and n come from its own
-// name, and it runs its round-robin slice of combinations(), one `it` per loop
-// in LOOPS order, each over that loop's share of the slice.
+// name, and it runs its round-robin slice of the sample this run takes
+// (OWN_STATUS_SAMPLE; unset is every combination), one `it` per loop in LOOPS
+// order, each over that loop's share of the slice.
 export function defineOwnStatusShard(url) {
   const { k, n } = shardFromUrl(url);
-  const mine = shardOf(combinations(), k, n);
+  const mine = shardOf(sampleOf(combinations(), ownStatusSample()), k, n);
   beforeAll(async () => { ({ ScoreEditorModal, restore } = await installIndividualEditor()); });
   afterAll(() => restore?.());
-  for (const loop of LOOPS) {
-    const rows = mine.filter((c) => c.loop === loop.id);
+  for (const { loop, rows } of rowsByLoop(mine)) {
     if (!rows.length) continue;
     describe(loop.describe, () => {
       it(loop.it, async () => {

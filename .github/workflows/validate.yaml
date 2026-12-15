@@ -186,6 +186,19 @@ jobs:
         # package is never split, so no layout goes below engine alone (158 to
         # 175 s). A fourth job (helper apart) timed the same as three, and two
         # jobs (engine apart) were unsteady: 201 s and 291 s.
+        #
+        # Measured again on 2026-12-15 on this runner, two CI runs of commit
+        # d9508c2 (PR #547, the second a rerun of the whole run), after the
+        # slow engine tests were made parallel (slowest "Run tests" step of
+        # each job, run 1 and run 2): engine 146 s and 173 s (158 to 175 s
+        # in the 2026-11-21 runs, and 226 to 321 s in the last four runs
+        # before this work), mobileapp 208 s and 149 s, rest 90 s and 143 s,
+        # cmd 25 s and 26 s, integration 8 s and 6 s. Engine alone is no
+        # longer the floor: the slowest test job is mobileapp in run 1 and
+        # engine in run 2, and the two are close. The noise between runs of
+        # one job (up to about 65 s) is larger than the gap between them, so
+        # the layout above stays: moving a package would not shorten the
+        # longest job by a figure these runs can tell apart.
         packages:
           - name: cmd
             flag: cmd
@@ -275,6 +288,15 @@ jobs:
   # time 236 and 210 s against 203 and 192 s for one job); forks at one job
   # 227 s and 352 s; main's last run took 360 s. The shards split by file
   # count, so they are uneven.
+  # Measured again on 2026-12-15 (same runner, two CI runs of commit d9508c2,
+  # PR #547, the second a rerun of the whole run), each shard's "Run JS tests"
+  # step, run 1 and run 2: shard 1 41 s and 37 s, shard 2 88 s and 65 s,
+  # shard 3 51 s and 77 s, shard 4 23 s and 34 s. CI still runs every
+  # own-status combination (the sample applies to the local gate only). The
+  # slowest shard took 88 s (shard 2) and 77 s (shard 3), above the
+  # 2026-11-21 figures of 65 s and 50 s for 4 jobs, and it is not the same
+  # shard in the two runs: the file split is uneven and the runs differ by
+  # up to 26 s on one shard.
   test-js:
     name: test-js (${{ matrix.shard }}/4)
     permissions:

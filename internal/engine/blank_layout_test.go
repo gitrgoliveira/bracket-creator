@@ -99,8 +99,10 @@ func drawnRoster(n int) []domain.Player {
 // each place empty where the draw prints a competitor. The Data sheet holds one
 // row per place in both; the drawn export alone prints Names to Print and Tags.
 func TestBlankLayout_HasTheDrawsShape(t *testing.T) {
+	t.Parallel()
 	for _, tc := range blankLayoutCases() {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			eng, store, _ := setupTestEngine(t)
 			saveBlankLayoutComp(t, store, "blank", tc)
 			blank, err := eng.ExportCompetitionXlsx("blank")
@@ -154,8 +156,10 @@ func TestBlankLayout_HasTheDrawsShape(t *testing.T) {
 // and dojo cell on the Data sheet is the empty-text formula, so a name typed
 // there later shows on every sheet.
 func TestBlankLayout_PrintsNoNameDojoNumberOrSeed(t *testing.T) {
+	t.Parallel()
 	for _, tc := range blankLayoutCases() {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			eng, store, _ := setupTestEngine(t)
 			saveBlankLayoutComp(t, store, "blank", tc)
 			roster := drawnRoster(2)

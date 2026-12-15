@@ -850,6 +850,7 @@ func TestExcelExportBandsClampedShiaijo(t *testing.T) {
 // draw: same entrants in the same order page by page, the same shiaijo per page,
 // the same bouts under the same match numbers, and the same byes.
 func TestExcelWorkbookMatchesEngineBracket_Mixed(t *testing.T) {
+	t.Parallel()
 	// Unbalanced pool counts are in deliberately: 3, 6 and 7 pools are where a
 	// court holds fewer pools than its partner, which is where region sizes go
 	// odd and byes appear, and they were exactly what the modelled test covered
@@ -863,6 +864,7 @@ func TestExcelWorkbookMatchesEngineBracket_Mixed(t *testing.T) {
 			for _, numCourts := range courtCounts {
 				name := fmt.Sprintf("%dpools_%dqual_%dshiaijo", numPools, winners, numCourts)
 				t.Run(name, func(t *testing.T) {
+					t.Parallel()
 					eng, store, _ := setupTestEngine(t)
 					compID := fmt.Sprintf("parity-%d-%d-%d", numPools, winners, numCourts)
 

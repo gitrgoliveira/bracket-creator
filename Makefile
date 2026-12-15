@@ -21,10 +21,10 @@ GO_TEST_TIMEOUT ?= 30m
 # The own-status permutation gate (web-mobile) runs about 1 in this many of its
 # combinations under js/test, which go/test runs: every value of every field
 # still appears, and the run is that much shorter. The default is 4, or 1 when
-# CI is set in the environment; a plain `npm test` runs all of them. Run all of
-# them here with:
+# CI is set to anything other than empty, 0 or false; a plain `npm test` runs
+# all of them. Run all of them here with:
 # make js/test OWN_STATUS_SAMPLE=1   (empty works too)
-OWN_STATUS_SAMPLE ?= $(if $(CI),1,4)
+OWN_STATUS_SAMPLE ?= $(if $(filter-out 0 false FALSE False,$(strip $(CI))),1,4)
 # goreleaser is pinned so a release is built with the version it was tested
 # with; keep it in lockstep with .github/workflows/release.yaml.
 # Security and linting tools are the opposite: they always run their newest

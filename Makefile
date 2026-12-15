@@ -18,6 +18,12 @@ GOGC_TEST ?= 400
 # which the engine package passed (897 s) when the machine was busy with other
 # sessions and the run was niced. A hung test still ends the run, later.
 GO_TEST_TIMEOUT ?= 30m
+# The own-status permutation gate (web-mobile) runs 1 in this many of its
+# combinations under js/test, which go/test runs: every value of every field
+# still appears, and the run is that much shorter. CI and a plain `npm test`
+# run all of them. Run all of them here with:
+# make js/test OWN_STATUS_SAMPLE=1   (empty works too)
+OWN_STATUS_SAMPLE ?= 4
 # goreleaser is pinned so a release is built with the version it was tested
 # with; keep it in lockstep with .github/workflows/release.yaml.
 # Security and linting tools are the opposite: they always run their newest
@@ -232,7 +238,8 @@ js/security: js/sec ## Run all Javascript security checks
 
 js/test: js/deps ## Run JavaScript unit tests
 	@echo "Running JavaScript tests..."
-	@cd web-mobile && NODE_NO_WARNINGS=1 $(NICE) npm test
+	@cd web-mobile && OWN_STATUS_SAMPLE='$(OWN_STATUS_SAMPLE)' node own-status-sample.mjs
+	@cd web-mobile && OWN_STATUS_SAMPLE='$(OWN_STATUS_SAMPLE)' NODE_NO_WARNINGS=1 $(NICE) npm test
 	@cd web && NODE_NO_WARNINGS=1 $(NICE) npm test
 
 js/check-imports: web-mobile/node_modules/.package-lock.json ## Check named imports of every web-mobile module resolve, CHECK_MODULES matches the folder, the two bundles and index.html's one app script agree, no module reads a cycle sibling while it loads

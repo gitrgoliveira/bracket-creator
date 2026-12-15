@@ -3,7 +3,7 @@
 // PauseDialog is the form for one pause; SlotMenu is the choice a click on an
 // empty time offers, a competition or a pause.
 
-import { computePauseRowStatus, normalizePause, pauseStopsMatches, samePause } from './pause_list.jsx';
+import { computePauseRowStatus, normalizePause, pauseStopsMatches, samePause } from './pause_rules.jsx';
 import { useDialogFocus } from './dialog_focus.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
 import { useUnsavedInput } from './app_version.jsx';

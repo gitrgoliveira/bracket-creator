@@ -14,7 +14,7 @@ import {
   saveMove, shiftClock, slotAt, undoMove, withPendingMove,
 } from './calendar_move.jsx';
 import { readRetimePreview } from './retime_warning.jsx';
-import { MAX_PAUSES } from './pause_list.jsx';
+import { MAX_PAUSES } from './pause_rules.jsx';
 import { PauseDialog, SlotMenu } from './pause_dialog.jsx';
 import { Icon } from './icon.jsx';
 import { pushToast } from './toast_queue.jsx';
@@ -431,14 +431,15 @@ export function AdminCalendarPage({
   const handleDrop = async (comp, block, target) => {
     const dayInfo = (calendar?.days || []).find((d) => d.day === target.day);
     if (!dayInfo) return;
-    const deltaMins = target.startMins - block.startMins;
     const courts = isDrawn(comp) ? (comp.placement.courts || []) : target.courts;
     if (!isDrawn(comp)) {
       // The block stays where it was dropped while the save is on its way; a
       // refused save puts it back, and an unread save holds it until a server
       // calendar read lands.
       setPendingMove({ competitionId: comp.id, day: target.day, startMins: target.startMins, courts });
-      const state = await commitMoveFromDrop({ competitionId: comp.id, date: dayInfo.date, deltaMins, courts });
+      const state = await commitMoveFromDrop({
+        competitionId: comp.id, date: dayInfo.date, startTime: formatClockHHMM(target.startMins), courts,
+      });
       if (state === 'unread') {
         setPendingMove((p) => (p && { ...p, saved: true }));
       } else {
@@ -446,6 +447,7 @@ export function AdminCalendarPage({
       }
       return;
     }
+    const deltaMins = target.startMins - block.startMins;
     try {
       const comps = await window.API.fetchCompetitions();
       const fresh = (Array.isArray(comps) ? comps : []).find((c) => c.id === comp.id);

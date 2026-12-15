@@ -997,8 +997,9 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			versioned := withTournamentVersion(&publicT)
 			hasCalendar, err := eng.HasPublicCalendar(t, names.hidesDrawFromPublic)
 			if err != nil {
-				internalError(c, err)
-				return
+				// The calendar is an extra the public home does without; the read must still answer.
+				logRequestError(c, err)
+				hasCalendar = false
 			}
 			// An unclaimed "New Tournament" placeholder names no id here, as
 			// auth-config and the X-Tournament-Id guard name none for it

@@ -1,4 +1,4 @@
-// pause_list.jsx: the rules of the tournament's pauses: their lengths, their
+// pause_rules.jsx: the rules of the tournament's pauses: their lengths, their
 // status sentences and when two are the same. The form is pause_dialog.jsx.
 // Pinned to internal/engine/testdata/block_duration_cases.json and scheduler_slots.go.
 

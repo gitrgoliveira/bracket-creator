@@ -267,6 +267,30 @@ describe('moving a competition on the calendar', () => {
       expect(await screen.findByTestId('cal-moved-line')).toHaveTextContent('just now. Undo puts it back where it was.');
     });
 
+    it('saves the dropped start time when an undrawn block started later than its stored start', async () => {
+      window.API.fetchCalendar.mockResolvedValue({
+        ...CALENDAR,
+        days: [
+          { day: 1, date: '14-03-2026', breaks: [{ name: 'Opening', start: '09:00', end: '09:30', startMins: 540, endMins: 570 }] },
+          { day: 2, date: '15-03-2026', breaks: [] },
+        ],
+        competitions: [
+          {
+            ...placed('c1', 'Open', 'setup'),
+            placement: { placed: true, day: 1, courts: ['A'], windows: { A: { start: 570, end: 630 } }, lengthSource: 'estimate' },
+          },
+          placed('c2', 'Drawn', 'draw-ready'),
+        ],
+      });
+      window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c1', configVersion: 'v2', startTime: '14:00' });
+      await open();
+      drag({ x: 105, y: 225 }, { x: 105, y: 525 });
+      await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
+      const body = window.API.updateCompetition.mock.calls[0][1];
+      expect(body.date).toBe('14-03-2026');
+      expect(body.startTime).toBe('14:00');
+    });
+
     it('reaches the afternoon on a day with morning competitions only, and shows the block there at once', async () => {
       let answer;
       window.API.updateCompetition.mockReturnValue(new Promise((resolve) => { answer = resolve; }));

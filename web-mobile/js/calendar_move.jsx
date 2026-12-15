@@ -7,7 +7,7 @@
 
 import { PX_PER_MINUTE } from './calendar_layout.jsx';
 import { formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
-import { pauseStopsMatches } from './pause_list.jsx';
+import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
 import { PillButton } from './competition_fields.jsx';

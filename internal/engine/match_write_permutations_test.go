@@ -174,8 +174,25 @@ func pmAnswer(err error) string {
 // pmWrite sends a score write and names its answer: applied, partial (applied
 // with groups held) or superseded, each with the heldReason it carries.
 func pmWrite(h mmHome, w *state.MatchResult) string {
+	pmDetach(w)
 	_, err := h.eng.RecordMatchResultWithIneligibility(h.compID, h.matchID, w)
 	return pmWriteAnswer(w, err)
+}
+
+// pmDetach gives a write its own copy of every slice it took from its case,
+// since the engine may fill in the write it is handed and one case's steps
+// run in subtests in parallel.
+func pmDetach(w *state.MatchResult) {
+	w.IpponsA, w.IpponsB, w.Changed = slices.Clone(w.IpponsA), slices.Clone(w.IpponsB), slices.Clone(w.Changed)
+	w.SubResults = slices.Clone(w.SubResults)
+	for i := range w.SubResults {
+		w.SubResults[i].IpponsA, w.SubResults[i].IpponsB = slices.Clone(w.SubResults[i].IpponsA), slices.Clone(w.SubResults[i].IpponsB)
+	}
+	if w.Basis != nil {
+		b := *w.Basis
+		b.Own = slices.Clone(b.Own)
+		w.Basis = &b
+	}
 }
 
 func pmWriteAnswer(w *state.MatchResult, err error) string {
@@ -257,7 +274,7 @@ func pmDecB(at int64, d, by string, own ...string) pmStep {
 			e   error
 		)
 		if err := h.store.WithTransaction(h.compID, func(tx state.StoreTx) error {
-			res, _, e = h.eng.RecordDecisionTxWithOptions(tx, h.compID, h.matchID, d, by, "", nil, ForceOptions{Basis: &state.ScoreBasis{Own: own}}, at)
+			res, _, e = h.eng.RecordDecisionTxWithOptions(tx, h.compID, h.matchID, d, by, "", nil, ForceOptions{Basis: &state.ScoreBasis{Own: slices.Clone(own)}}, at)
 			return nil
 		}); err != nil {
 			return "tx:" + err.Error()
@@ -416,6 +433,7 @@ func pmHome(t *testing.T, c pmCase, ko bool) mmHome {
 	default:
 		h = mmIndividual(t, ko)
 	}
+	h.notes = map[string]string{}
 	if c.team && ko {
 		b, err := h.store.LoadBracket(h.compID)
 		require.NoError(t, err)
@@ -747,17 +765,15 @@ func pmAssertAdvanced(t *testing.T, h mmHome, order []int) {
 
 func TestMatchWritePermutationsConverge(t *testing.T) {
 	t.Parallel()
-	// Each subtest builds its own cases, because the subtests run in parallel
-	// and a case is not safe to share: some steps keep state between runs in
-	// their closures (pmKindCases' seen and hID), and several cases share one
-	// bout slice. Cloning only the slices still raced about one run in five.
-	build := func() []pmCase { return slices.Concat(pmCases(), pmKindCases(), pmRepairCases()) }
+	// The subtests run in parallel and share the cases: a step keeps what it
+	// learns in its run's home (mmHome.notes), and pmWrite hands the engine
+	// its own copy of the slices a case holds (pmDetach).
 	cases := 0
 	var perms atomic.Int64
 	// The subtests finish after this function returns, so the total is
 	// reported once they all have.
 	t.Cleanup(func() { t.Logf("matrix: %d cases, %d permutations", cases, perms.Load()) })
-	for idx, c := range build() {
+	for _, c := range slices.Concat(pmCases(), pmKindCases(), pmRepairCases()) {
 		require.NotEmpty(t, c.want, "%s: a case asserts its outcome", c.name)
 		for _, ko := range []bool{false, true} {
 			if (c.where == "pool" && ko) || (c.where == "ko" && !ko) {
@@ -770,7 +786,6 @@ func TestMatchWritePermutationsConverge(t *testing.T) {
 			cases++
 			t.Run(fmt.Sprintf("%s/%s", kind, c.name), func(t *testing.T) {
 				t.Parallel()
-				c := build()[idx]
 				// The oracle: the match a device that never sent the refused
 				// writes would hold.
 				oracle := ""
@@ -1044,36 +1059,30 @@ func pmKindCases() []pmCase {
 		return pmEventOf(domain.ScoreEvent{ID: id, Session: "d1", Seq: seq, Stamp: at, Kind: kind, Pos: pos, Side: side, Letter: letter, Target: target, Value: value})
 	}
 	ryu := `w="Ryu"`
-	seen := new(string)
+	// A device reads a mark's id from one answer and names it in a later
+	// removal: the id is kept in the run's notes, never in the case.
 	markA := pmStep{at: t2, role: pmTap, run: func(h mmHome) string {
 		a := pmPt(t2, M, nil).run(h)
-		*seen = pmMarkID(h)
+		h.notes["seen"] = pmMarkID(h)
 		return a
 	}}
-	removeSeen := func(at int64) pmStep {
-		ev := domain.ScoreEvent{ID: "r1", Session: "d2", Seq: 1, Stamp: at, Kind: domain.ScoreIpponRemove, Target: "unset"}
-		s := pmEventOf(ev)
-		s.run = func(h mmHome) string {
-			ev := ev
-			ev.Target = *seen
-			return pmEventOf(ev).run(h)
-		}
-		return s
-	}
-	hID := new(string)
 	secondFoul := e("e2", 2, t2, domain.ScoreFoulAdd, 0, "a", "", "", "")
 	foulRun := secondFoul.run
 	secondFoul.run = func(h mmHome) string {
 		a := foulRun(h)
 		if m, err := h.eng.lookupExistingResult(h.store, h.compID, h.matchID); err == nil && m.MarkIDs != nil && len(m.MarkIDs.B) > 0 {
-			*hID = m.MarkIDs.B[0]
+			h.notes["h"] = m.MarkIDs.B[0]
 		}
 		return a
 	}
-	removeH := func(at int64) pmStep {
-		s := pmEventOf(domain.ScoreEvent{ID: "r1", Session: "d2", Seq: 1, Stamp: at, Kind: domain.ScoreIpponRemove, Target: "unset"})
+	// removeNoted removes the mark whose id the run noted under key.
+	removeNoted := func(at int64, key string) pmStep {
+		ev := domain.ScoreEvent{ID: "r1", Session: "d2", Seq: 1, Stamp: at, Kind: domain.ScoreIpponRemove, Target: "unset"}
+		s := pmEventOf(ev)
 		s.run = func(h mmHome) string {
-			return pmEventOf(domain.ScoreEvent{ID: "r1", Session: "d2", Seq: 1, Stamp: at, Kind: domain.ScoreIpponRemove, Target: *hID}).run(h)
+			ev := ev
+			ev.Target = h.notes[key]
+			return pmEventOf(ev).run(h)
 		}
 		return s
 	}
@@ -1091,7 +1100,7 @@ func pmKindCases() []pmCase {
 		{name: "kind ind e1 a:K T1 / kiken shiro T2 (no basis)", steps: []pmStep{e("e1", 1, t1, domain.ScoreIpponAdd, 0, "a", "K", "", ""), pmDec(t2, "kiken-voluntary", "shiro")},
 			want: []string{`st=completed`, ryu + ` d="kiken-voluntary" by="shiro"`}, outs: map[string]string{"e1": "recorded"}},
 		// The H a second foul awards is a mark like any other: removed by its id.
-		{name: "kind ind foul a T1 / foul a T2 (H to b) / remove the H T3 by its id", steps: []pmStep{e("e1", 1, t1, domain.ScoreFoulAdd, 0, "a", "", "", ""), secondFoul, removeH(t3)},
+		{name: "kind ind foul a T1 / foul a T2 (H to b) / remove the H T3 by its id", steps: []pmStep{e("e1", 1, t1, domain.ScoreFoulAdd, 0, "a", "", "", ""), secondFoul, removeNoted(t3, "h")},
 			causal: [][2]int{{0, 1}, {1, 2}}, want: []string{`st=running`, `B=[]`}, outs: map[string]string{"r1": "applied"}},
 		// A team kiken, then a bout decision of a device that never saw it.
 		{name: "kind team kiken aka T1 / hikiwake b1 T2 (the bout lands)", team: true, rows: true, landsAfter: true, steps: []pmStep{pmDec(t1, "kiken-voluntary", "aka"), e("e1", 1, t2, domain.ScoreBoutDecision, 1, "", "", "", domain.BoutDecisionHikiwake)},
@@ -1108,7 +1117,7 @@ func pmKindCases() []pmCase {
 		// A mark's id is the same in every arrival order, so a removal made
 		// from the screen that showed it finds it even when an OLDER save of
 		// the same mark arrives later.
-		{name: "kind ind pt M T1 / pt M T2 / remove the mark T3 by its id", steps: []pmStep{pmPt(t1, M, nil), markA, removeSeen(t3)},
+		{name: "kind ind pt M T1 / pt M T2 / remove the mark T3 by its id", steps: []pmStep{pmPt(t1, M, nil), markA, removeNoted(t3, "seen")},
 			causal: [][2]int{{1, 2}}, want: []string{`st=running`, `A=[] B=[]`}, outs: map[string]string{"r1": "applied"}},
 		// Fouls.
 		{name: "kind ind e1 foul a T1, e2 foul a T2 (a second foul), fin Ryu M-0 T3 own e1 e2", steps: []pmStep{e("e1", 1, t1, domain.ScoreFoulAdd, 0, "a", "", "", ""), e("e2", 2, t2, domain.ScoreFoulAdd, 0, "a", "", "", ""), pmFin(t3, wrTeamA, M, nil, "e1", "e2")},
@@ -1404,84 +1413,81 @@ func TestMatchWriteCourtStandingPermutations(t *testing.T) {
 		// (state.HeldReasonCourtResult).
 		lastAnswer map[int]string
 	}
-	// Each subtest builds its own cases, as TestMatchWritePermutationsConverge
-	// does: the subtests run in parallel, and the cases share slices.
-	build := func() []courtCase {
-		M, K := []string{"M"}, []string{"K"}
-		bt := func(pos int, a, bb []string, w string) state.SubMatchResult {
-			return state.SubMatchResult{Position: pos, SideA: wrTeamA, SideB: wrTeamB, IpponsA: a, IpponsB: bb, Winner: w}
-		}
-		return []courtCase{
-			{name: "a court finish stamped after an ordinary finish it never saw counts",
-				steps:    []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmCourtFin(mmT3, wrTeamB, nil, K)},
-				want:     []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
-				replaced: true, lastAnswer: map[int]string{0: "superseded:court_result", 1: "applied"}},
-			{name: "a court finish stamped before an ordinary finish counts (I1)",
-				steps:      []pmStep{pmCourtFin(mmT1, wrTeamB, nil, K), pmOrdFin(mmT3, wrTeamA, M, nil)},
-				want:       []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
-				lastAnswer: map[int]string{1: "superseded:match_closed"}},
-			{name: "court after court keeps the first recorded result (I1)",
-				steps:      []pmStep{pmCourtFin(mmT1, wrTeamA, M, nil), pmCourtFin(mmT3, wrTeamB, nil, K)},
-				want:       []string{`st=completed w="` + wrTeamA + `"`, "A=[M] B=[]"},
-				lastAnswer: map[int]string{1: "superseded:match_closed"}},
-			{name: "two ordinary finishes keep the first recorded result, as today",
-				steps:      []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmOrdFin(mmT3, wrTeamB, nil, K)},
-				want:       []string{`st=completed w="` + wrTeamA + `"`, "A=[M] B=[]"},
-				lastAnswer: map[int]string{1: "superseded:match_closed"}},
-			{name: "S2: the court's taps after the other device's finish count, the other device's later tap the court never saw does not",
-				steps: []pmStep{
-					pmOrdFin(mmT1, wrTeamA, M, nil),
-					pmEvent("ct1", "s-court", 1, mmT2, 0, "b", "K"),
-					pmEvent("ot1", "s-other", 1, mmT2+30_000, 0, "a", "D"),
-					pmCourtFinOwn(mmT3, wrTeamB, "ct1"),
-				},
-				want:     []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
-				replaced: true},
-			{name: "a court kiken stamped after an ordinary finish it never saw counts, and its winner is seated in the next round",
-				steps:    []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmDecWith(mmT3, "kiken-voluntary", "aka", true)},
-				want:     []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary"`, "cs=[" + wrTeamAID + ":out("},
-				next:     wrTeamB,
-				replaced: true},
-			{name: "a court finish stamped after an ordinary kiken it never saw counts, and the kiken's bar is undone",
-				steps:    []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", false), pmCourtFin(mmT3, wrTeamA, M, nil)},
-				want:     []string{`st=completed w="` + wrTeamA + `" d=""`, "A=[M] B=[]", "cs=[]"},
-				next:     wrTeamA,
-				replaced: true},
-			{name: "a court team finish replaces an ordinary team finish it never saw, bout rows and all", team: true,
-				steps:    []pmStep{pmTeamFinWith(mmT1, wrTeamA, false, bt(1, M, nil, wrTeamA)), pmTeamFinWith(mmT3, wrTeamB, true, bt(2, nil, K, wrTeamB))},
-				want:     []string{`st=completed w="` + wrTeamB + `"`, `[2 []-[K] w="` + wrTeamB + `" d=""]`},
-				wantNot:  []string{`[1 [M]-[]`},
-				next:     wrTeamB,
-				replaced: true},
-			{name: "T1: an ordinary team finish stamped after the court's match-level kiken loses its result, and its bout lands", team: true,
-				steps: []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", true), pmTeamFinWith(mmT3, wrTeamA, false, bt(1, M, nil, wrTeamA))},
-				want:  []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary" by="aka"`, `[1 [M]-[] w="` + wrTeamA + `" d=""]`},
-				next:  wrTeamB},
-			{name: "a court match-level kiken replaces an ordinary team finish it never saw, bout rows and all (stamped before it, D5)", team: true,
-				steps:    []pmStep{pmTeamFinWith(mmT1, wrTeamA, false, bt(1, M, nil, wrTeamA)), pmDecWith(mmT3, "kiken-voluntary", "aka", true)},
-				want:     []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary" by="aka"`, "cs=[" + wrTeamAID + ":out("},
-				wantNot:  []string{`[1 [M]-[]`},
-				next:     wrTeamB,
-				replaced: true},
-			{name: "a court team finish replaces an ordinary match-level kiken it never saw, and the bar is undone", team: true,
-				steps:    []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", false), pmTeamFinWith(mmT3, wrTeamA, true, bt(1, M, nil, wrTeamA))},
-				want:     []string{`st=completed w="` + wrTeamA + `" d=""`, `[1 [M]-[] w="` + wrTeamA + `" d=""]`, "cs=[]"},
-				next:     wrTeamA,
-				replaced: true},
-			{name: "an ordinary kiken stamped after the court's finish is turned away (I1)",
-				steps: []pmStep{pmCourtFin(mmT1, wrTeamA, M, nil), pmDecWith(mmT3, "kiken-voluntary", "aka", false)},
-				want:  []string{`st=completed w="` + wrTeamA + `" d=""`, "A=[M] B=[]"}},
-			{name: "a court engi finish stamped after an ordinary engi finish it never saw counts", engi: true,
-				steps:    []pmStep{pmEngiFinWith(mmT1, 2, 1, false), pmEngiFinWith(mmT3, 1, 2, true)},
-				want:     []string{`st=completed w="` + wrTeamB + `"`},
-				replaced: true},
-		}
+	// The subtests share the cases, as TestMatchWritePermutationsConverge's
+	// do: pmWrite hands the engine its own copy of the slices they share.
+	M, K := []string{"M"}, []string{"K"}
+	bt := func(pos int, a, bb []string, w string) state.SubMatchResult {
+		return state.SubMatchResult{Position: pos, SideA: wrTeamA, SideB: wrTeamB, IpponsA: a, IpponsB: bb, Winner: w}
 	}
-	for idx, c := range build() {
+	cases := []courtCase{
+		{name: "a court finish stamped after an ordinary finish it never saw counts",
+			steps:    []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmCourtFin(mmT3, wrTeamB, nil, K)},
+			want:     []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
+			replaced: true, lastAnswer: map[int]string{0: "superseded:court_result", 1: "applied"}},
+		{name: "a court finish stamped before an ordinary finish counts (I1)",
+			steps:      []pmStep{pmCourtFin(mmT1, wrTeamB, nil, K), pmOrdFin(mmT3, wrTeamA, M, nil)},
+			want:       []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
+			lastAnswer: map[int]string{1: "superseded:match_closed"}},
+		{name: "court after court keeps the first recorded result (I1)",
+			steps:      []pmStep{pmCourtFin(mmT1, wrTeamA, M, nil), pmCourtFin(mmT3, wrTeamB, nil, K)},
+			want:       []string{`st=completed w="` + wrTeamA + `"`, "A=[M] B=[]"},
+			lastAnswer: map[int]string{1: "superseded:match_closed"}},
+		{name: "two ordinary finishes keep the first recorded result, as today",
+			steps:      []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmOrdFin(mmT3, wrTeamB, nil, K)},
+			want:       []string{`st=completed w="` + wrTeamA + `"`, "A=[M] B=[]"},
+			lastAnswer: map[int]string{1: "superseded:match_closed"}},
+		{name: "S2: the court's taps after the other device's finish count, the other device's later tap the court never saw does not",
+			steps: []pmStep{
+				pmOrdFin(mmT1, wrTeamA, M, nil),
+				pmEvent("ct1", "s-court", 1, mmT2, 0, "b", "K"),
+				pmEvent("ot1", "s-other", 1, mmT2+30_000, 0, "a", "D"),
+				pmCourtFinOwn(mmT3, wrTeamB, "ct1"),
+			},
+			want:     []string{`st=completed w="` + wrTeamB + `"`, "A=[] B=[K]"},
+			replaced: true},
+		{name: "a court kiken stamped after an ordinary finish it never saw counts, and its winner is seated in the next round",
+			steps:    []pmStep{pmOrdFin(mmT1, wrTeamA, M, nil), pmDecWith(mmT3, "kiken-voluntary", "aka", true)},
+			want:     []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary"`, "cs=[" + wrTeamAID + ":out("},
+			next:     wrTeamB,
+			replaced: true},
+		{name: "a court finish stamped after an ordinary kiken it never saw counts, and the kiken's bar is undone",
+			steps:    []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", false), pmCourtFin(mmT3, wrTeamA, M, nil)},
+			want:     []string{`st=completed w="` + wrTeamA + `" d=""`, "A=[M] B=[]", "cs=[]"},
+			next:     wrTeamA,
+			replaced: true},
+		{name: "a court team finish replaces an ordinary team finish it never saw, bout rows and all", team: true,
+			steps:    []pmStep{pmTeamFinWith(mmT1, wrTeamA, false, bt(1, M, nil, wrTeamA)), pmTeamFinWith(mmT3, wrTeamB, true, bt(2, nil, K, wrTeamB))},
+			want:     []string{`st=completed w="` + wrTeamB + `"`, `[2 []-[K] w="` + wrTeamB + `" d=""]`},
+			wantNot:  []string{`[1 [M]-[]`},
+			next:     wrTeamB,
+			replaced: true},
+		{name: "T1: an ordinary team finish stamped after the court's match-level kiken loses its result, and its bout lands", team: true,
+			steps: []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", true), pmTeamFinWith(mmT3, wrTeamA, false, bt(1, M, nil, wrTeamA))},
+			want:  []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary" by="aka"`, `[1 [M]-[] w="` + wrTeamA + `" d=""]`},
+			next:  wrTeamB},
+		{name: "a court match-level kiken replaces an ordinary team finish it never saw, bout rows and all (stamped before it, D5)", team: true,
+			steps:    []pmStep{pmTeamFinWith(mmT1, wrTeamA, false, bt(1, M, nil, wrTeamA)), pmDecWith(mmT3, "kiken-voluntary", "aka", true)},
+			want:     []string{`st=completed w="` + wrTeamB + `" d="kiken-voluntary" by="aka"`, "cs=[" + wrTeamAID + ":out("},
+			wantNot:  []string{`[1 [M]-[]`},
+			next:     wrTeamB,
+			replaced: true},
+		{name: "a court team finish replaces an ordinary match-level kiken it never saw, and the bar is undone", team: true,
+			steps:    []pmStep{pmDecWith(mmT1, "kiken-voluntary", "aka", false), pmTeamFinWith(mmT3, wrTeamA, true, bt(1, M, nil, wrTeamA))},
+			want:     []string{`st=completed w="` + wrTeamA + `" d=""`, `[1 [M]-[] w="` + wrTeamA + `" d=""]`, "cs=[]"},
+			next:     wrTeamA,
+			replaced: true},
+		{name: "an ordinary kiken stamped after the court's finish is turned away (I1)",
+			steps: []pmStep{pmCourtFin(mmT1, wrTeamA, M, nil), pmDecWith(mmT3, "kiken-voluntary", "aka", false)},
+			want:  []string{`st=completed w="` + wrTeamA + `" d=""`, "A=[M] B=[]"}},
+		{name: "a court engi finish stamped after an ordinary engi finish it never saw counts", engi: true,
+			steps:    []pmStep{pmEngiFinWith(mmT1, 2, 1, false), pmEngiFinWith(mmT3, 1, 2, true)},
+			want:     []string{`st=completed w="` + wrTeamB + `"`},
+			replaced: true},
+	}
+	for _, c := range cases {
 		for _, ko := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/ko=%v", c.name, ko), func(t *testing.T) {
 				t.Parallel()
-				c := build()[idx]
 				seen := map[string][]int{}
 				for _, order := range pmPerms(len(c.steps)) {
 					h := pmHome(t, pmCase{engi: c.engi, team: c.team}, ko)

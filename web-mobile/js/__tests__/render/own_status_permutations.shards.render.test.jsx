@@ -117,7 +117,7 @@ describe('the own-status gate\'s local sample', () => {
 
   // CI runs at 1, so checking only the current setting would prove nothing
   // there: the settings a developer is likely to try are checked as well.
-  for (const every of [...new Set([2, 3, 4, 5, 7, 100, current])]) {
+  for (const every of new Set([2, 3, 4, 5, 7, 100, current])) {
     it(`keeps every value of every scenario field at 1 in ${every}`, () => {
       const picked = sampleOf(all, every);
       expect(valuesShort(all, picked, every)).toEqual([]);

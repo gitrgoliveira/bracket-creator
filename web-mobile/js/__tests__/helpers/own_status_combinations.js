@@ -190,7 +190,7 @@ export function sampleOf(all, every) {
   const keysOf = all.map((c) => valueKeys(c.sc).map((k) => `${c.loop}\t${k}`));
   const total = new Map();
   for (const keys of keysOf) for (const k of keys) total.set(k, (total.get(k) || 0) + 1);
-  const taken = new Array(all.length).fill(false);
+  const taken = Array.from({ length: all.length }).fill(false);
   const have = new Map();
   const take = (i) => {
     taken[i] = true;

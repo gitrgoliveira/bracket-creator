@@ -191,10 +191,16 @@ func candidatesSnapshot(t *testing.T, eng *Engine, compID string) swapSnapshot {
 // --- the verdicts against the real dry run ----------------------------------
 
 func TestSwapCandidates_AgreeWithTheSwapDryRun(t *testing.T) {
+	t.Parallel()
+	// The subtests run in parallel and share dojos. drawCandidatesComp only
+	// reads it, and each subtest takes a slice capped at its own length, so an
+	// append added to a helper later copies instead of writing into the array
+	// another subtest is reading.
 	dojos := []string{"Omega", "Omega", "Omega", "Kappa", "Kappa", "Pi", "Pi", "Pi", "Rho", "Rho"}
 	dojos = append(dojos, uniqueDojos(6)...)
 
 	t.Run("pools and knockout, seeded", func(t *testing.T) {
+		t.Parallel()
 		eng, store, _ := setupTestEngine(t)
 		// Omega's first and Kappa's first are seeded, so they are refused as
 		// picks and offered as no candidate.
@@ -206,8 +212,9 @@ func TestSwapCandidates_AgreeWithTheSwapDryRun(t *testing.T) {
 	})
 
 	t.Run("knockout only with byes, seeded", func(t *testing.T) {
+		t.Parallel()
 		eng, store, _ := setupTestEngine(t)
-		comp := drawCandidatesComp(t, eng, store, "cand-ko", state.CompFormatKnockout, 3, dojos[:13], 2, func(c *state.Competition) { c.NumberPrefix = "K" })
+		comp := drawCandidatesComp(t, eng, store, "cand-ko", state.CompFormatKnockout, 3, dojos[:13:13], 2, func(c *state.Competition) { c.NumberPrefix = "K" })
 		require.NotEmpty(t, byeHolders(loadBracket(t, store, comp.ID)), "fixture must hold a bye")
 		verdicts := checkCandidatesAgainstTheDryRun(t, eng, comp, 13)
 		assert.Positive(t, verdicts[SwapVerdictWorse], "%v", verdicts)
@@ -215,8 +222,9 @@ func TestSwapCandidates_AgreeWithTheSwapDryRun(t *testing.T) {
 	})
 
 	t.Run("a team competition", func(t *testing.T) {
+		t.Parallel()
 		eng, store, _ := setupTestEngine(t)
-		comp := drawCandidatesComp(t, eng, store, "cand-team", state.CompFormatMixed, 3, dojos[:12], 1, swapTeamComp)
+		comp := drawCandidatesComp(t, eng, store, "cand-team", state.CompFormatMixed, 3, dojos[:12:12], 1, swapTeamComp)
 		require.True(t, comp.IsTeam())
 		verdicts := checkCandidatesAgainstTheDryRun(t, eng, comp, 12)
 		assert.Positive(t, verdicts[SwapVerdictWorse]+verdicts[SwapVerdictBetter], "%v", verdicts)

@@ -107,6 +107,7 @@ func (s r10Scene) settled(t *testing.T) string {
 // refusal, because no result is in force to lock; the stored match is what its
 // log replays to. The kachinuki row is TestMatchWriteReopenSequencesConverge_Kachinuki.
 func TestMatchWriteReopenSequencesConverge(t *testing.T) {
+	t.Parallel()
 	M, K := []string{"M"}, []string{"K"}
 	// Two sets of devices: the earliest finish sent no basis (the later one
 	// saw the reopen), and the earliest finish sent a basis that saw the

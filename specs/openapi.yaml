@@ -1676,6 +1676,9 @@ paths:
         `date: the row has no date and the tournament has no date to give it; ...`
         while the rest of the import proceeds.
 
+        `start_time` is defaulted as well: a row without one starts at
+        `09:00`, as `POST /api/competitions` gives.
+
         In self-run mode this is an organiser action: it needs
         `X-Tournament-Password`.
       security:
@@ -3439,6 +3442,9 @@ paths:
         String fields are trimmed server-side: `name`, `numberPrefix`, `kind`,
         `format`, `poolSizeMode`, `startTime`, `date`.
 
+        A competition sent with no `startTime` gets `09:00`, as the folder
+        import also gives one.
+
         `numberPrefix` is never left empty: when omitted or blank, the server
         derives one from `name` (initials, disambiguated against every other
         competition's prefix, e.g. `"K"`, then `"KO"`, then `"KO2"`), the same
@@ -3845,6 +3851,11 @@ paths:
             * A match id in the list that the competition does not have.
             * A match listed more than once.
             * A `was` that is neither empty nor an `HH:MM` clock.
+
+            A settings save that empties a `startTime` the competition already
+            has is refused with `code` `start_time_required` and `error`
+            `A start time is needed.`; nothing is written. A competition saved
+            with no start time may be saved with none, or given one.
           content:
             application/json:
               schema:
@@ -12860,7 +12871,11 @@ components:
         startTime:
           type: string
           maxLength: 8
-          description: First-match start time (HH:MM). Trimmed server-side.
+          description: |
+            First-match start time (HH:MM). Trimmed server-side. A create or
+            import with none gets `09:00`; a settings save cannot empty one
+            that is set (400 `start_time_required`). A competition saved
+            without one before that default keeps none until it is given one.
         date:
           type: string
           maxLength: 10

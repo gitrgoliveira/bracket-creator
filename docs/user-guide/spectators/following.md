@@ -57,7 +57,7 @@ On a phone, the calendar is a list in time order, one day after another. On a co
   <figcaption>The Calendar tab on a phone: the plan of the day, in time order.</figcaption>
 </figure>
 
-The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read.
+The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read. If the Calendar tab cannot load at all, it says "Calendar not loaded" and loads again by itself once the connection is back.
 
 A competition appears on the calendar once its draw is published or it starts. In a self-run tournament, it appears once its draw is made. The organiser can also publish the whole plan earlier, before any draw. You can then see a competition on the calendar while its matches are not listed yet. Its times are then an estimate, and a competition with no participants yet says its finish time is not known yet.
 

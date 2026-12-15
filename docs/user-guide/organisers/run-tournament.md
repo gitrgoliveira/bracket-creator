@@ -313,7 +313,7 @@ Switching back to the original format keeps them.
 
 In an officiated tournament, the **Settings** tab also holds **Competitor names on public pages**, with **Links stop working at**. For the choices that have one, it also holds the **Competition link** to copy or print as a QR code. A Swiss competition does not offer it. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 
-A new competition starts at 09:00 unless you change it, and a start time cannot be left empty. A competition saved without one in an earlier version keeps none until you give it one.
+A new competition always has a start time: the Create competition form fills one in (refer to [Sharing a shiai-jo between competitions](#sharing-a-shiai-jo-between-competitions)), and a start time cannot be left empty. A competition saved without one in an earlier version keeps none until you give it one.
 
 On a drawn competition, a **Date** or **Start time** change moves its matches. Refer to [Moving a competition on the calendar](#moving-a-competition-on-the-calendar) for how it waits for time changes still held on this device.
 
@@ -857,7 +857,7 @@ Good to know:
 - Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
 - A competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. Spectators see it as an estimate, so they cannot tell the draw was made.
 - A competition with no participants yet shows its start, and says its finish time is not known yet.
-- Every new competition has a start time, 09:00 unless you change it. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
+- Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
 - A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.
 - In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it. Before you publish, the calendar there reads "Not published. Spectators see only competitions whose draw is made."

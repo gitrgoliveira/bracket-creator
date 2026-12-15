@@ -9894,7 +9894,7 @@ paths:
                         properties:
                           hasCalendar:
                             type: boolean
-                            description: The `available` of GET /api/viewer/calendar.
+                            description: The `available` of GET /api/viewer/calendar. False when the calendar could not be read; the tournament read still answers 200 then, while GET /api/viewer/calendar answers 500.
                   - type: 'null'
         '500':
           $ref: '#/components/responses/InternalError'

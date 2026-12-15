@@ -848,7 +848,7 @@ Spectators have a calendar of their own, on the public **Schedule** page. They c
 
 **Before you publish the calendar**, a competition joins the spectators' calendar when you [publish its draw](#keep-the-draw-from-the-public-until-it-is-ready) or when it starts. The pauses show with it. Until a first competition joins, spectators have no calendar, and the Schedule page shows only the list of matches. Your calendar reads "Not published. Spectators see only competitions whose draw is published or that have started."
 
-**Click Publish calendar** to show the whole plan at once: every competition, drawn or not, and every pause. You can do this weeks ahead, before any draw is made. It asks nothing first. Your calendar then reads "Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once." **Open the Schedule page** beside it opens the public page in a new tab, so you can check what spectators see.
+**Click Publish calendar** to show the whole plan at once: every competition that has a start time and a date on one of the tournament's days, drawn or not, and every pause. You can do this weeks ahead, before any draw is made. It asks nothing first. Your calendar then reads "Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once." **Open the Schedule page** beside it opens the public page in a new tab, so you can check what spectators see.
 
 **Click Unpublish** to take the plan back. Spectators then see only the competitions whose draw is published or that have started. The app says "Calendar unpublished. Anyone who looked still has what they saw.", so tell people if the plan changes.
 
@@ -860,7 +860,7 @@ Good to know:
 - Every new competition has a start time, 09:00 unless you change it. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
 - A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.
-- In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it.
+- In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it. Before you publish, the calendar there reads "Not published. Spectators see only competitions whose draw is made."
 
 ![The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, the pauses as bands across each day, and each competition with its start and finish.](../../screenshots/public-calendar.png)
 

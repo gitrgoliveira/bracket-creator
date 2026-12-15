@@ -138,9 +138,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             the doors to a match card (homeNowRow, poolRow,
                             upNextRow); the card's marks (cardMarks)
     fixtures/calendar.mjs   the competition calendar: Publish calendar and the
-                            public calendar's rows and blocks, pauses, blocks,
-                            clock rows, the Move dialog and Undo, line boxes
-                            and overlaps
+                            public calendar's rows and blocks, pauses, the
+                            organiser calendar's blocks and clock rows, the
+                            Move dialog and Undo, line boxes and overlaps
     fixtures/organiser.mjs  the Excel downloads (results and blank template,
                             and the Pool Draw sheet's pools), folder import,
                             /reset, logo and sponsor uploads, the Backup and

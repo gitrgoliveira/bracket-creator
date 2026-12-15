@@ -192,11 +192,19 @@ func pdlView(route, compID string, body []byte) any {
 		obj, _ := v.(map[string]any)
 		return pdlNormalise(pdlEntryOf(obj["competitions"], compID), compID)
 	case "GET /api/viewer/calendar":
-		// Compared whole: nothing here may differ, so nothing is volatile.
+		// A hidden draft shows at its draw's planned times and shiaijo, so its
+		// windows, courts and whether they run past midnight may move with the
+		// organiser's plan; everything else, its lengthSource "estimate" above
+		// all, reads as before its draw.
 		obj, _ := v.(map[string]any)
 		entries, _ := obj["competitions"].([]any)
 		for _, e := range entries {
 			if entry, _ := e.(map[string]any); entry["id"] == compID {
+				if p, ok := entry["placement"].(map[string]any); ok {
+					delete(p, "windows")
+					delete(p, "courts")
+					delete(p, "pastMidnight")
+				}
 				return entry
 			}
 		}
@@ -391,7 +399,7 @@ func buildPDLWorld(t *testing.T) *pdlWorld {
 		Name: "Draw Taikai", Date: "01-06-2026", Venue: "Budokan", Courts: courts,
 		Password: leakPassword, Mode: state.TournamentModeOfficiated,
 		// Published, so every hidden draft is on the public calendar, where
-		// it must read as it did before its draw.
+		// it must read as it did before its draw but for its planned times.
 		CalendarPublished: true,
 	}))
 	eng := engine.New(store)

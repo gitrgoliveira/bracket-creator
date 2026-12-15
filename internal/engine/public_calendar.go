@@ -50,17 +50,26 @@ type PublicPlacement struct {
 	Windows map[string]state.CourtWindow `json:"windows"`
 	// LengthSource is "draw", "estimate" or "minimum". An estimate made for the
 	// organiser's expected count reads "estimate": whose count it was is theirs.
+	// So does a hidden draw's planned length: that a draw exists is not public.
 	LengthSource string `json:"lengthSource"`
 	PastMidnight bool   `json:"pastMidnight,omitempty"`
+}
+
+// publicCalendarEntry is a competition the public calendar holds, and whether
+// its draw is hidden from the public.
+type publicCalendarEntry struct {
+	comp       *state.Competition
+	drawHidden bool
 }
 
 // publicCalendarCompetitions are the competitions the public calendar holds, in
 // listing order, and whether there is a calendar at all. A published calendar
 // holds every competition placed on one of the tournament's days; otherwise only
 // those whose draw the public may see. readsAsSetup says which those are not:
-// each is kept as a copy in setup, so whatever reads it next cannot reach the
-// draw it hides.
-func (e *Engine) publicCalendarCompetitions(tourn *state.Tournament, readsAsSetup func(*state.Competition) bool) ([]*state.Competition, bool, error) {
+// on a published calendar each is placed from its draw like any drawn
+// competition, the planned times the organiser's calendar shows, and is marked
+// so its length reads as an estimate (PublicCalendar).
+func (e *Engine) publicCalendarCompetitions(tourn *state.Tournament, readsAsSetup func(*state.Competition) bool) ([]publicCalendarEntry, bool, error) {
 	if tourn == nil || len(tourn.Days()) == 0 {
 		return nil, false, nil
 	}
@@ -68,20 +77,16 @@ func (e *Engine) publicCalendarCompetitions(tourn *state.Tournament, readsAsSetu
 	if err != nil {
 		return nil, false, err
 	}
-	var shown []*state.Competition
+	var shown []publicCalendarEntry
 	for _, comp := range comps {
 		if _, day, reason := placementDay(comp, tourn); reason != "" || day == 0 {
 			continue
 		}
-		if readsAsSetup(comp) {
-			if !tourn.CalendarPublished {
-				continue
-			}
-			undrawn := *comp
-			undrawn.Status = state.CompStatusSetup
-			comp = &undrawn
+		hidden := readsAsSetup(comp)
+		if hidden && !tourn.CalendarPublished {
+			continue
 		}
-		shown = append(shown, comp)
+		shown = append(shown, publicCalendarEntry{comp: comp, drawHidden: hidden})
 	}
 	return shown, tourn.CalendarPublished || len(shown) > 0, nil
 }
@@ -94,7 +99,11 @@ func (e *Engine) HasPublicCalendar(tourn *state.Tournament, readsAsSetup func(*s
 }
 
 // PublicCalendar is the calendar the public pages show. readsAsSetup reports
-// whether the public must read a competition as one in setup, with no draw.
+// whether the draw of a competition is hidden from the public. Such a
+// competition shows only on a published calendar, placed at its draw's planned
+// times; nothing of the draw's contents is sent, and its length reads
+// "estimate" rather than "draw", so a spectator cannot tell a draw was made
+// before it is published.
 func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*PublicCalendarResult, error) {
 	out := &PublicCalendarResult{
 		Days:         []PublicCalendarDay{},
@@ -127,7 +136,8 @@ func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*Pu
 	}
 
 	placements := make([]CompetitionPlacement, 0, len(comps))
-	for _, comp := range comps {
+	for _, entry := range comps {
+		comp := entry.comp
 		p := e.PlaceCompetition(comp, tourn)
 		if !p.Placed {
 			// Its draw could not be read (logged there): nothing to show.
@@ -135,7 +145,7 @@ func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*Pu
 		}
 		placements = append(placements, p)
 		source := p.LengthSource
-		if source == "expected" {
+		if source == "expected" || (entry.drawHidden && source == "draw") {
 			source = "estimate"
 		}
 		out.Competitions = append(out.Competitions, PublicCalendarCompetition{

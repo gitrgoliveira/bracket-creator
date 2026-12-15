@@ -90,8 +90,10 @@ export function useViewerCalendar(active) {
 // A finish past midnight reads as the clock does then (24:30 is 00:30).
 const finishClock = (mins) => formatClockHHMM(mins % 1440);
 const shiaijoPhrase = (placement) => `Shiaijo ${andList(placement.courts)}`;
-// Nothing is known of how long it takes, so no finish is given.
+// Nothing is known of how long it takes (no participants yet), so the finish
+// is said to be unknown rather than given.
 const lengthUnknown = (comp) => comp.placement.lengthSource === 'minimum';
+export const FINISH_UNKNOWN = 'finish time not known yet';
 
 // The rows of one day, in time order, a pause before a competition that starts
 // with it.
@@ -127,7 +129,7 @@ function CalendarDayList({ calendar }) {
                 <div className="pubcal-row__text">
                   <h3 className="pubcal-row__name">{comp.name}</h3>
                   <div className="pubcal-row__sub">
-                    {shiaijoPhrase(comp.placement)}{lengthUnknown(comp) ? '' : `, until ${finishClock(placementSpan(comp.placement).end)}`}
+                    {shiaijoPhrase(comp.placement)}, {lengthUnknown(comp) ? FINISH_UNKNOWN : `until ${finishClock(placementSpan(comp.placement).end)}`}
                   </div>
                 </div>
               </li>
@@ -146,9 +148,9 @@ function PublicBlock({ block, day }) {
   const { comp } = block;
   const drawn = comp.placement.lengthSource === 'draw';
   const start = formatClockHHMM(block.startMins);
-  const time = lengthUnknown(comp) ? start : `${start} to ${finishClock(block.endMins)}`;
+  const time = lengthUnknown(comp) ? `${start}, ${FINISH_UNKNOWN}` : `${start} to ${finishClock(block.endMins)}`;
   const pauses = pausesInBlock(day.breaks, block);
-  const label = `${comp.name}, ${formatDayDate(day.date)}, ${shiaijoPhrase(comp.placement)}, ${lengthUnknown(comp) ? `from ${start}` : time}${drawn ? '' : ' (estimate)'}`;
+  const label = `${comp.name}, ${formatDayDate(day.date)}, ${shiaijoPhrase(comp.placement)}, ${lengthUnknown(comp) ? `from ${start}, ${FINISH_UNKNOWN}` : time}${drawn ? '' : ' (estimate)'}`;
   return (
     <div
       className={`cal-block cal-block--read ${drawn ? 'cal-block--draw' : 'cal-block--estimate'}${block.short && !block.isPlaceholder ? ' cal-block--short' : ''}`}

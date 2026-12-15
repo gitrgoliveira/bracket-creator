@@ -921,8 +921,9 @@ paths:
       description: |
         Shows every competition that has a start time and a date on one of the
         tournament's days on the public calendar (`GET /api/viewer/calendar`),
-        drawn or not. A competition whose draw is hidden shows as one with no
-        draw. Sets the stored `calendarPublished` and broadcasts
+        drawn or not. A competition whose draw is hidden shows at its draw's
+        planned times, its length reported as `estimate`, and nothing of the
+        draw itself. Sets the stored `calendarPublished` and broadcasts
         `tournament_updated`.
 
         No body. A calendar already published answers 200 with nothing written
@@ -9898,8 +9899,10 @@ paths:
         competition that has a start time and a date on one of the tournament's
         days. Otherwise it holds only those whose draw the public may see: the
         draw is published, the competition has started, or the tournament is
-        self-run and the draw is made. A competition whose draw is hidden is
-        answered as one with no draw.
+        self-run and the draw is made. A competition whose draw is hidden shows
+        only while the calendar is published, at its draw's planned times, with
+        `lengthSource` `estimate` so the answer does not tell that a draw was
+        made. Nothing of a draw reaches the answer: no competitor, pool or match.
 
         Every caller reads the same answer, the organiser included.
 
@@ -14810,7 +14813,8 @@ components:
                     enum: [draw, estimate, minimum]
                     description: >
                       `draw`: the times of the drawn matches. `estimate`: worked
-                      out from the settings and the entries. `minimum`: the length
+                      out from the settings and the entries, or the planned times
+                      of a draw still hidden from the public. `minimum`: the length
                       is not known, so only the start means anything.
                   pastMidnight:
                     type: boolean

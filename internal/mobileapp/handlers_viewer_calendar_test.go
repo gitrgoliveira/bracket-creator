@@ -141,10 +141,12 @@ func TestPublicCalendar_SelfRunDrawShowsOnceMade(t *testing.T) {
 	assert.Equal(t, []string{"solo"}, calendarIDs(cal))
 }
 
-// A hidden draw must not show through the published calendar: for every shape
-// whose draw writes settings or whose estimate reads the roster, the answer is
-// the same bytes before the draw and while it is hidden.
-func TestPublicCalendar_HiddenDrawAnswersTheSameBytes(t *testing.T) {
+// A hidden draw shows on the published calendar at its planned times, the
+// window the organiser's calendar gives it, but nothing of its contents reaches
+// the answer and its length reads as an estimate, so the public cannot tell a
+// draw was made. Every shape whose draw writes settings or whose estimate reads
+// the roster is covered.
+func TestPublicCalendar_HiddenDrawShowsItsPlannedTimes(t *testing.T) {
 	shapes := map[string]func(*state.Competition){
 		"mixed":            nil,
 		"inherited courts": func(c *state.Competition) { c.Courts = nil },
@@ -157,6 +159,15 @@ func TestPublicCalendar_HiddenDrawAnswersTheSameBytes(t *testing.T) {
 			c.Kind = "team"
 			c.Format = state.CompFormatLeague
 		},
+	}
+	shapeOf := func(cal engine.PublicCalendarResult) engine.PublicCalendarCompetition {
+		for _, c := range cal.Competitions {
+			if c.ID == "shape" {
+				return c
+			}
+		}
+		t.Fatalf("shape is not on the calendar: %v", calendarIDs(cal))
+		return engine.PublicCalendarCompetition{}
 	}
 	for name, change := range shapes {
 		t.Run(name, func(t *testing.T) {
@@ -172,22 +183,37 @@ func TestPublicCalendar_HiddenDrawAnswersTheSameBytes(t *testing.T) {
 				require.NoError(t, rig.store.SaveSeeds("shape", seeds))
 			}
 			rig.calendarPost(t, "/api/tournament/publish-calendar")
-			before, cal := rig.publicCalendar(t)
-			require.Contains(t, calendarIDs(cal), "shape")
+			_, cal := rig.publicCalendar(t)
+			assert.Equal(t, "estimate", shapeOf(cal).Placement.LengthSource, "premise: estimated before the draw")
 
 			rig.calendarPost(t, "/api/competitions/shape/generate-draw")
-			hidden, _ := rig.publicCalendar(t)
-			assert.Equal(t, before, hidden)
+			hiddenBody, hiddenCal := rig.publicCalendar(t)
+			hidden := shapeOf(hiddenCal)
+			assert.Equal(t, "estimate", hidden.Placement.LengthSource, "a hidden draw is not announced")
+			for _, p := range players {
+				assert.NotContains(t, hiddenBody, p.Name, "no competitor of a hidden draw")
+				assert.NotContains(t, hiddenBody, p.ID)
+			}
+			assert.NotContains(t, hiddenBody, "Pool ", "no pool or match of a hidden draw")
 
 			rig.calendarPost(t, "/api/competitions/shape/publish-draw")
 			_, cal = rig.publicCalendar(t)
-			for _, c := range cal.Competitions {
-				if c.ID == "shape" {
-					assert.Equal(t, "draw", c.Placement.LengthSource, "premise: the draw is read once it is public")
-				}
-			}
+			public := shapeOf(cal)
+			assert.Equal(t, "draw", public.Placement.LengthSource, "the draw is read once it is public")
+			hidden.Placement.LengthSource = "draw"
+			assert.Equal(t, public, hidden, "while hidden it shows the draw's planned times")
 		})
 	}
+}
+
+// A hidden draw stays off a calendar the organiser has not published.
+func TestPublicCalendar_HiddenDrawOffAnUnpublishedCalendar(t *testing.T) {
+	rig := newPublicCalendarRig(t, state.TournamentModeOfficiated)
+	rig.calendarPost(t, "/api/competitions/solo/generate-draw")
+	rig.calendarPost(t, "/api/competitions/other/generate-draw")
+	rig.calendarPost(t, "/api/competitions/other/publish-draw")
+	_, cal := rig.publicCalendar(t)
+	assert.Equal(t, []string{"other"}, calendarIDs(cal))
 }
 
 // The public answer is exactly the contract: no count, status, version, clash

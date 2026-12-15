@@ -127,7 +127,7 @@ describe('the Schedule page tabs', () => {
 describe('the calendar on a phone', () => {
   beforeEach(() => setWidth(390));
 
-  it('lists each day in time order, a pause before a competition starting with it', async () => {
+  it('lists each day in time order, a pause before a competition starting with it, and says a finish not known yet', async () => {
     const { container } = render(page());
     await settle();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['19 Dec 2026', '20 Dec 2026']);
@@ -137,7 +137,7 @@ describe('the calendar on a phone', () => {
       ['09:30', "Men's Individual", 'Shiaijo A and B, until 14:00'],
       ['09:30', "Women's Individual", 'Shiaijo C, until 12:00'],
       ['12:30', 'Lunch, until 13:30'],
-      ['14:00', 'Kids', 'Shiaijo C'],
+      ['14:00', 'Kids', 'Shiaijo C, finish time not known yet'],
       ['15:30', 'Referee briefing, until 16:00 (matches go on)'],
       ['23:00', 'Night Cup', 'Shiaijo A, until 00:30'],
     ]);
@@ -160,7 +160,7 @@ describe('the calendar on a wider screen', () => {
     expect(container.innerHTML).not.toMatch(/\babout\b/i);
   });
 
-  it('draws a drawn competition solid and an estimate dashed, each said whole once', async () => {
+  it('draws a drawn competition solid and an estimate dashed, each said whole once, a finish not known yet said so', async () => {
     render(page());
     await settle();
     const [mens, womens, kids, night] = screen.getAllByTestId('cal-block');
@@ -169,9 +169,9 @@ describe('the calendar on a wider screen', () => {
     const said = (b) => b.querySelector('.sr-only').textContent;
     expect(said(mens)).toBe("Men's Individual, Sat 19 Dec, Shiaijo A and B, 09:30 to 14:00");
     expect(said(womens)).toBe("Women's Individual, Sat 19 Dec, Shiaijo C, 09:30 to 12:00 (estimate)");
-    expect(said(kids)).toBe('Kids, Sat 19 Dec, Shiaijo C, from 14:00 (estimate)');
+    expect(said(kids)).toBe('Kids, Sat 19 Dec, Shiaijo C, from 14:00, finish time not known yet (estimate)');
     expect(said(night)).toBe('Night Cup, Sat 19 Dec, Shiaijo A, 23:00 to 00:30');
-    expect(kids.querySelector('.cal-block__time').textContent).toBe('14:00');
+    expect(kids.querySelector('.cal-block__time').textContent).toBe('14:00, finish time not known yet');
     for (const b of [mens, womens, kids, night]) {
       expect([...b.children].filter((c) => !c.matches('.sr-only')).every((c) => c.getAttribute('aria-hidden') === 'true')).toBe(true);
     }

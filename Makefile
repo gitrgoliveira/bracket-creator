@@ -20,7 +20,8 @@ GOGC_TEST ?= 400
 GO_TEST_TIMEOUT ?= 30m
 # The own-status permutation gate (web-mobile) runs about 1 in this many of its
 # combinations under js/test, which go/test runs: every value of every field
-# still appears, and the run is that much shorter. The default is 4, or 1 when
+# still appears, and the run is that much shorter (above about 50 it stops getting
+# shorter, and the banner prints the real ratio). The default is 4, or 1 when
 # CI is set to anything other than empty, 0 or false; a plain `npm test` runs
 # all of them. Run all of them here with:
 # make js/test OWN_STATUS_SAMPLE=1   (empty works too)

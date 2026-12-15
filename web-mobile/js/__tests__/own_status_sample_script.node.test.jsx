@@ -32,9 +32,19 @@ describe('own-status-sample.mjs', () => {
     expect(res.status).toBe(0);
     expect(res.stdout).toContain(
       `Own-status permutations: running ${fmt(taken)} of ${fmt(all.length)} `
-      + '(about 1 in 4, OWN_STATUS_SAMPLE=4). CI runs all of them; '
+      + `(about 1 in ${Math.round(all.length / taken)}, OWN_STATUS_SAMPLE=4). CI runs all of them; `
       + 'to run all of them here: make go/test OWN_STATUS_SAMPLE=1.',
     );
+  });
+
+  it('prints the real ratio when the per-value floor keeps OWN_STATUS_SAMPLE=100 larger than 1 in 100', () => {
+    const taken = sampleOf(all, 100).length;
+    const res = runScript('100');
+    expect(res.status).toBe(0);
+    expect(res.stdout).toContain(
+      `running ${fmt(taken)} of ${fmt(all.length)} (about 1 in ${Math.round(all.length / taken)}, OWN_STATUS_SAMPLE=100)`,
+    );
+    expect(res.stdout).not.toContain('about 1 in 100');
   });
 
   it('prints the full count with no override hint when OWN_STATUS_SAMPLE is 1', () => {

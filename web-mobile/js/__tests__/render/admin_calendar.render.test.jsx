@@ -513,6 +513,49 @@ describe('AdminCalendarPage render tests', () => {
     }
   });
 
+  describe('a drawn competition whose shiaijo finish apart, after a placeholder on one of them', () => {
+    // A drawn 4-competitor knockout on A and B whose shiaijo finish at
+    // different times, and a competition with no participants yet on B
+    // before it: its least drawn height runs into the knockout's start.
+    const SHIFTED = {
+      days: [{ day: 1, date: '19-12-2026', breaks: [] }],
+      courts: ['A', 'B'],
+      competitions: [
+        { id: 'men', name: 'men', status: 'draw-ready', placement: { placed: true, day: 1, courts: ['A', 'B'], lengthSource: 'draw', windows: { A: { start: 570, end: 580 }, B: { start: 570, end: 575 } } } },
+        { id: 'teams', name: 'teams', status: 'setup', placement: { placed: true, day: 1, courts: ['B'], lengthSource: 'minimum', lengthReason: 'no_participants', windows: { B: { start: 540, end: 570 } } } },
+      ],
+    };
+    const open = async () => {
+      window.API.fetchCalendar.mockResolvedValue(SHIFTED);
+      const { container } = render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
+      await screen.findByText('Sat 19 Dec');
+      const dayWidth = parseFloat(container.querySelector('[data-cal-day="1"]').style.width);
+      const block = (name) => screen.getByRole('button', { name: new RegExp(`^${name}, `) }).closest('[data-testid="cal-block"]');
+      return { dayWidth, block };
+    };
+
+    it('draws the knockout on both its shiaijo, to the later finish', async () => {
+      const { dayWidth, block } = await open();
+      const men = block('men');
+      expect(men.style.left).toBe('0px');
+      expect(parseFloat(men.style.width)).toBe(dayWidth);
+      expect(men.style.height).toBe('10px');
+      const teams = block('teams');
+      expect(parseFloat(teams.style.left)).toBe(dayWidth / 2);
+      expect(parseFloat(teams.style.width)).toBe(dayWidth / 2);
+    });
+
+    it('gives a block too short for two lines its name and start on one line', async () => {
+      const { block } = await open();
+      // The placeholder keeps its "?" chip before its name.
+      for (const [name, line] of [['men', 'men · 09:30'], ['teams', '?teams · 09:00']]) {
+        const el = block(name);
+        expect(el.className).toContain('cal-block--short');
+        expect(el.querySelector('.cal-block__name').textContent).toBe(line);
+      }
+    });
+  });
+
   it('calls onOpenCompetition on click under MOUSE_SLOP_PX and on Enter key', async () => {
     const onOpenCompetition = vi.fn();
     window.API.fetchCalendar.mockResolvedValue({

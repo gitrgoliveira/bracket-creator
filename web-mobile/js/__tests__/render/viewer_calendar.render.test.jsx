@@ -69,6 +69,30 @@ describe('the Schedule page tabs', () => {
     expect(screen.getByTestId('cal-block').querySelector('.cal-block__name').textContent).toBe('Short Cup · 10:00 to 10:20');
   });
 
+  it('draws a drawn competition on every shiaijo it holds, and a short one on one line, after a placeholder on one of them', async () => {
+    setWidth(1280);
+    window.API.fetchViewerCalendar = vi.fn(async () => ({
+      ...CALENDAR,
+      days: [{ day: 1, date: '19-12-2026', breaks: [] }],
+      courts: ['A', 'B'],
+      competitions: [
+        { id: 'men', name: 'men', placement: { placed: true, day: 1, courts: ['A', 'B'], lengthSource: 'estimate', windows: { A: { start: 570, end: 580 }, B: { start: 570, end: 575 } } } },
+        { id: 'teams', name: 'teams', placement: { placed: true, day: 1, courts: ['B'], lengthSource: 'minimum', windows: { B: { start: 540, end: 570 } } } },
+      ],
+    }));
+    const { container } = render(page());
+    await settle();
+    const dayWidth = parseFloat(container.querySelector('[data-cal-day="1"]').style.width);
+    const [teams, men] = screen.getAllByTestId('cal-block');
+    expect(men.style.left).toBe('0px');
+    expect(parseFloat(men.style.width)).toBe(dayWidth);
+    expect(men.style.height).toBe('10px');
+    expect(parseFloat(teams.style.left)).toBe(dayWidth / 2);
+    for (const el of [men, teams]) expect(el.className).toContain('cal-block--short');
+    expect(men.querySelector('.cal-block__name').textContent).toBe('men · 09:30 to 09:40');
+    expect(teams.querySelector('.cal-block__name').textContent).toBe('teams · 09:00, finish time not known yet');
+  });
+
   it('opens on Calendar, with Every match one tab away', async () => {
     render(page());
     await settle();

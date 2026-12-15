@@ -845,7 +845,7 @@ export function AdminCalendarPage({
     else blockClass += ' cal-block--estimate';
 
     if (drag?.comp.id === comp.id) blockClass += ' cal-block--dragging';
-    if (block.short && !isPlaceholder) blockClass += ' cal-block--short';
+    if (block.short) blockClass += ' cal-block--short';
     // Too little of it in view for the name and a touch
     // screen's Move button side by side: Move takes a row
     // of its own at the foot.
@@ -861,7 +861,7 @@ export function AdminCalendarPage({
     const moveShown = canMove(comp) && !phoneTouch && (!isCoarse || touchMoveFits(block.height, narrow));
     const extras = renderBlockExtras?.(comp);
     if (moveShown) blockClass += ' cal-block--movable';
-    else if (phoneTouch ? block.short && !isPlaceholder : canMove(comp)) blockClass += ' cal-block--name-only';
+    else if (phoneTouch ? block.short : canMove(comp)) blockClass += ' cal-block--name-only';
     if (block.hasOverlap || block.pastMidnight) {
       blockClass += ' cal-block--warn';
     }
@@ -946,7 +946,7 @@ export function AdminCalendarPage({
               {isPlaceholder && <span className="cal-block__chip">?</span>}
               {comp.name}
               {/* A short block has room for one line: its start goes there. */}
-              {block.short && !isPlaceholder && (
+              {block.short && (
                 <span className="cal-block__short-start"> · {formatClockHHMM(block.startMins)}</span>
               )}
             </div>

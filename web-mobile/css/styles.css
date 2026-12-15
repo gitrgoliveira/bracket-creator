@@ -12698,11 +12698,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  /* A competition of a few minutes keeps room for its one line, and stays
+     there to read and to press. */
+  min-height: 22px;
 }
 
 /* The public calendar's block: nothing to press on it. */
 .cal-block--read {
-  min-height: 22px; /* a competition of a few minutes keeps room for its one line */
   cursor: default;
 }
 

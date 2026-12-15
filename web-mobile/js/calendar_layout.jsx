@@ -17,6 +17,12 @@ export const DAY_END_HOUR = 21;
 export const PHONE_MAX_PX = 720;
 export const PHONE_LANE_PX = 76;
 export const PLACEHOLDER_MIN_PX = 52;
+// The least drawn height that holds a block's two lines, its name and its
+// time (styles.css): 6 px padding above and below, a 12 px name at 1.25
+// (a placeholder's 16 px chip makes it 16 px), an 11 px time at 1.3 with its
+// 2 px margin, and the 1.5 px border top and bottom. A block drawn shorter
+// than this is short: it shows one line, its name and start.
+export const TWO_LINES_PX = 48;
 // How far a block that overlaps an earlier one on its lane is inset from the
 // left (a quarter of the lane at most, so a phone's narrow lane keeps room).
 export const CASCADE_PX = 24;
@@ -328,7 +334,10 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
       top,
       height,
       isPlaceholder,
-      short: rawHeight < PLACEHOLDER_MIN_PX,
+      // Judged on its minutes as drawn, not on a placeholder's least height:
+      // that height runs past its end, where the next block on its lane is
+      // drawn over it.
+      short: rawHeight < TWO_LINES_PX,
       pastMidnight,
       hasOverlap,
       overlapDetail,
@@ -417,9 +426,13 @@ export function cascadeBlocks(blocks, laneWidth) {
     || String(a.comp?.name || '').localeCompare(String(b.comp?.name || '')));
   const step = Math.max(8, Math.min(CASCADE_PX, Math.floor((laneWidth || 0) / 4)));
   const placed = [];
+  // Two blocks clash when they share a lane at the same minutes. Their drawn
+  // heights do not count: a placeholder's least height, or a short block's,
+  // runs past its end, and the next competition on its lane is simply drawn
+  // over that part.
   const clashes = (p, b) => p.day === b.day
     && p.minCourtIdx <= b.maxCourtIdx && b.minCourtIdx <= p.maxCourtIdx
-    && p.top < b.top + b.height && b.top < p.top + p.height;
+    && p.startMins < b.endMins && b.startMins < p.endMins;
   for (const b of ordered) {
     let depth = 0;
     let minLeft = b.left;

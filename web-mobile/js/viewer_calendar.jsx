@@ -153,7 +153,7 @@ function PublicBlock({ block, day }) {
   const label = `${comp.name}, ${formatDayDate(day.date)}, ${shiaijoPhrase(comp.placement)}, ${lengthUnknown(comp) ? `from ${start}, ${FINISH_UNKNOWN}` : time}${drawn ? '' : ' (estimate)'}`;
   return (
     <div
-      className={`cal-block cal-block--read ${drawn ? 'cal-block--draw' : 'cal-block--estimate'}${block.short && !block.isPlaceholder ? ' cal-block--short' : ''}`}
+      className={`cal-block cal-block--read ${drawn ? 'cal-block--draw' : 'cal-block--estimate'}${block.short ? ' cal-block--short' : ''}`}
       data-testid="cal-block"
       title={label}
       style={{
@@ -171,7 +171,7 @@ function PublicBlock({ block, day }) {
           <div className="cal-block__content">
             <div className="cal-block__name">
               {comp.name}
-              {block.short && !block.isPlaceholder && <span className="cal-block__short-start"> · {time}</span>}
+              {block.short && <span className="cal-block__short-start"> · {time}</span>}
             </div>
             <div className="cal-block__time">{time}</div>
           </div>

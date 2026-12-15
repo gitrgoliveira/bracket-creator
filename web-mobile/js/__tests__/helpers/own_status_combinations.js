@@ -175,10 +175,13 @@ function valueKeys(sc) {
 
 // The combinations a 1-in-`every` run takes, in list order. Nothing random,
 // so a run takes the same ones every time. Two steps:
-//   1. the item at index i when i % every === floor(i / every) % every: the
-//      offset moves on by one in each block of `every`, so the pick does not
-//      line up with the inner loops, which repeat every 2, 4 or 8 items (a
-//      plain every-4th pick never takes feed=after in the chain loop);
+//   1. the item at index i when
+//      i % every === (floor(i / every) + floor(i / (every * every))) % every:
+//      the offset moves on by one in each block of `every` and by one more in
+//      each block of every*every, so the pick does not line up with the inner
+//      loops, which repeat every 2, 4 or 8 items (a plain every-4th pick never
+//      takes feed=after in the chain loop, and without the second move the pick
+//      at 2 never takes two of the chain loop's four feed x order pairings);
 //   2. then, walking the list in order, every combination that holds a value
 //      still below its floor, half that value's fair share:
 //      max(1, floor(count / every / 2)) for a value `count` combinations of
@@ -197,8 +200,9 @@ export function sampleOf(all, every) {
     taken[i] = true;
     for (const k of keysOf[i]) have.set(k, (have.get(k) || 0) + 1);
   };
+  const offset = (i) => (Math.floor(i / every) + Math.floor(i / (every * every))) % every;
   all.forEach((_, i) => {
-    if (i % every === Math.floor(i / every) % every) take(i);
+    if (i % every === offset(i)) take(i);
   });
   const floor = (k) => Math.max(1, Math.floor(total.get(k) / every / 2));
   all.forEach((_, i) => {

@@ -20,7 +20,8 @@ try {
 const all = combinations();
 const taken = sampleOf(all, every).length;
 const how = every === 1 ? 'all of them' : `about 1 in ${every}`;
+const hint = every > 1 ? '; to run all of them here: make go/test OWN_STATUS_SAMPLE=1' : '';
 console.log(
   `Own-status permutations: running ${fmt(taken)} of ${fmt(all.length)} (${how}, OWN_STATUS_SAMPLE=${every}). `
-  + 'CI runs all of them; to run all of them here: make js/test OWN_STATUS_SAMPLE=1',
+  + `CI runs all of them${hint}.`,
 );

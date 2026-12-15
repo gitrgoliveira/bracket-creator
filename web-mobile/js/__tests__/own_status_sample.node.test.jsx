@@ -67,6 +67,13 @@ describe('sampleOf', () => {
     expect(tiny.length).toBeLessThan(all.length / 10);
   });
 
+  it('takes every feed and order pairing of the chain loop at 2, 3 and 4', () => {
+    for (const every of [2, 3, 4]) {
+      const pairs = new Set(sampleOf(all, every).filter((c) => c.loop === 'chain').map((c) => `${c.sc.feed}/${c.sc.order}`));
+      expect([...pairs].sort(), `1 in ${every}`).toEqual(['after/firstFirst', 'after/secondFirst', 'before/firstFirst', 'before/secondFirst']);
+    }
+  });
+
   it('refuses a setting that is not a whole number of 1 or more', () => {
     for (const bad of [0, -1, 1.5, NaN, '4']) {
       expect(() => sampleOf(all, bad)).toThrow(/whole number of 1 or more/);

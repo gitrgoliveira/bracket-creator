@@ -696,7 +696,7 @@ const expectEveryFailureListed = (count, failures) => {
 
 const familyLoop = (fam) => ({
   id: fam.name,
-  describe: `own status writes and the kept draft: every combination (${fam.name})`,
+  describe: `own status writes and the kept draft (${fam.name})`,
   it: `holds every invariant (${fam.name})`,
   timeout: 900_000,
   run: (sc) => run(fam, sc),
@@ -709,7 +709,7 @@ const familyLoop = (fam) => ({
 const LOOPS = [
   {
     id: 'chain',
-    describe: 'two own status writes over one move: every combination (team)',
+    describe: 'two own status writes over one move (team)',
     it: 'never reads the editor\'s own move as another device\'s',
     timeout: 600_000,
     run: (sc) => runChain(sc),
@@ -717,7 +717,7 @@ const LOOPS = [
   },
   {
     id: 'runningRep',
-    describe: 'the running sheet\'s representative-bout change: every combination (team)',
+    describe: 'the running sheet\'s representative-bout change (team)',
     it: 'raises no note, never offers Start and shows the server\'s board',
     timeout: 300_000,
     run: (sc) => runRunningRep(sc),

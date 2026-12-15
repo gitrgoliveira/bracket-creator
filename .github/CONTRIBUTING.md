@@ -42,7 +42,7 @@ make go/test
 make go/test-race
 ```
 
-The local `make go/test` runs one in four of the own-status permutation tests, the large set that checks how a score editor shows a competitor's own result. Every value of every field is still covered, and the run prints how many combinations it ran. CI always runs all of them. Run them all on your machine after changing a score editor or how a result is written:
+The local `make go/test` runs about one in four of the own-status permutation tests, the large set that checks how a score editor shows a competitor's own result. Every value of every field is still covered, and the run prints how many combinations it will run. CI always runs all of them. Run them all on your machine after changing a score editor or how a result is written:
 
 ```sh
 make go/test OWN_STATUS_SAMPLE=1

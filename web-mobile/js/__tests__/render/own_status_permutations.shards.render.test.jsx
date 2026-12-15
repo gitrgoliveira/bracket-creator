@@ -111,6 +111,9 @@ function valuesShort(all, picked, every) {
   return short;
 }
 
+// CI=false, CI=0 or empty is not CI.
+const isCI = (value) => !['', '0', 'false'].includes(String(value ?? '').trim().toLowerCase());
+
 describe('the own-status gate\'s local sample', () => {
   const all = combinations();
   const current = ownStatusSample();
@@ -144,10 +147,20 @@ describe('the own-status gate\'s local sample', () => {
   });
 
   it('runs every combination on CI', () => {
-    const onCI = Boolean(process.env.CI);
+    const onCI = isCI(process.env.CI);
     expect(
       onCI && current !== 1,
       `CI is set and OWN_STATUS_SAMPLE is "${process.env.OWN_STATUS_SAMPLE}", which runs 1 in ${current} of the own-status combinations: CI must run all of them, so leave OWN_STATUS_SAMPLE unset or 1 there`,
     ).toBe(false);
+  });
+
+  it('reads CI=false, CI=0 and an empty CI as not CI', () => {
+    expect(isCI(undefined)).toBe(false);
+    expect(isCI('')).toBe(false);
+    expect(isCI('0')).toBe(false);
+    expect(isCI('false')).toBe(false);
+    expect(isCI('FALSE')).toBe(false);
+    expect(isCI('1')).toBe(true);
+    expect(isCI('true')).toBe(true);
   });
 });

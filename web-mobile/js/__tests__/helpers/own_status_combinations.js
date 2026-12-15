@@ -12,9 +12,10 @@
 //   ownStatusSample()       the one place that reads the environment;
 //   sampleOf(all, every)    the combinations a 1-in-`every` run takes.
 //
-// The sample is for the local gate only (`make js/test` sets 4): CI and a
-// plain `npm test` leave the setting unset, which runs every combination, and
-// the guard file fails when CI is set and the sample is not the full set.
+// The sample is for the local gate only (`make js/test` defaults to 4, or 1
+// when CI is set): CI and a plain `npm test` leave the setting unset, which
+// runs every combination, and the guard file fails when CI is set and the
+// sample is not the full set.
 
 const OUTCOMES = ['landed', 'refused', 'held', 'discarded'];
 

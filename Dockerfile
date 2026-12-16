@@ -1,9 +1,9 @@
 # Build stage
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 
 # Build stage
 # The digest pins the golang:${GO_VERSION} image as tested; bump both together.
-FROM golang:${GO_VERSION}@sha256:87f49b77a7b6a99ad7dc656be010ae453322459dd2ed902ac177649a302bc101 AS builder
+FROM golang:${GO_VERSION}@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS builder
 
 
 ARG GIT_COMMIT

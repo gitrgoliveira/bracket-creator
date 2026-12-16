@@ -24,7 +24,8 @@
 //     the number of oversized pools is exactly `n - minSize*pools`.
 //   - internal/helper.FillBracketPoolCount(n, minSize, seedRanks): WKC's
 //     own formation rule (see that function's doc comment for the sheet
-//     derivation) -- pools of size minSize/minSize+1 that use every entrant,
+//     derivation) -- pools of size minSize/minSize+1 that use every entrant
+//     (or, where no count does, Standard's own count with larger pools),
 //     the SMALLEST reachable power-of-two bracket, and within it the largest
 //     SUPPLIED even-draft pool count, then the largest supplied odd-draft
 //     one. Supply is seeded pools first (drafted 2nds come from the seeded
@@ -66,11 +67,12 @@ export function nextPow2(n) {
 //     "seed more pools" error, kept distinguishable from plain null so the
 //     settings preview can surface the remedy BEFORE the operator hits the
 //     same message as a 400 at generate-draw time;
-//   - null for invalid inputs or an empty cut range, mirroring the Go
-//     function's other errors without their message text.
+//   - null for invalid inputs, mirroring the Go function's other errors
+//     without their message text.
 //
 // The rule, kept in lockstep with the Go original (which carries the sheet
-// evidence): P in [ceil(n/(minSize+1)), floor(n/minSize)]; the bracket is the
+// evidence): P in [ceil(n/(minSize+1)), floor(n/minSize)], or floor(n/minSize)
+// alone where that range is empty; the bracket is the
 // smallest power of two that range reaches (nextPow2 of the range's bottom);
 // within it, the largest SUPPLIED even-draft P, then the largest supplied
 // odd-draft P. A P is supplied when its draft count fits
@@ -79,6 +81,10 @@ export function nextPow2(n) {
 // one), the max never the sum because a seeded pool can also be the
 // oversized one, and the seed term is zero when minSize < 2 (a minimum-size
 // pool of one has no 2nd place to draft).
+//
+// Go's draw can settle for a lower count than this one where the seeds it
+// relies on all stand in one half of the draw (seeds 1 and 3 alone, say); that
+// depends on the shiaijo count, which the preview does not read.
 export function fillBracketPoolCount(n, minSize, seedRanks) {
   if (!Number.isInteger(minSize) || minSize <= 0) return null;
   if (!Number.isInteger(n) || n < minSize) return null;
@@ -88,8 +94,7 @@ export function fillBracketPoolCount(n, minSize, seedRanks) {
   const ranks = [...new Set((Array.isArray(seedRanks) ? seedRanks : [])
     .filter((r) => Number.isInteger(r) && r > 0))];
   const maxP = Math.floor(n / minSize);
-  const minP = Math.ceil(n / (minSize + 1));
-  if (minP > maxP) return null;
+  const minP = Math.min(Math.ceil(n / (minSize + 1)), maxP);
   const bracket = nextPow2(minP);
   const top = Math.min(maxP, bracket);
   const supplied = (p) => {
@@ -138,8 +143,7 @@ function bracketShape(qualifiers) {
 //
 // Returns { standard, largerPools, fillBracket }, each either:
 //   - null, when that mode has no defined shape for these inputs (n < minSize,
-//     minSize invalid, or -- fillBracket only -- no pool count fits within the
-//     search range), or
+//     or minSize invalid), or
 //   - { pools, qualifiers, bracketSize, byes, rounds, ... } with mode-specific
 //     extras: largerPools additionally carries `oversized` (how many pools
 //     send the extra qualifier); fillBracket additionally carries `drafts`

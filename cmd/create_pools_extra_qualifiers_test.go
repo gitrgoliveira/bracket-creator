@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +16,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	excelize "github.com/xuri/excelize/v2"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/helper"
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
 // bc-qual LP-3c: --extra-qualifiers CLI wiring.
@@ -362,60 +367,74 @@ func TestCreatePools_ExtraQualifiers_FillBracket_DraftSuccess(t *testing.T) {
 }
 
 // TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope proves fill-bracket
-// fails loudly rather than guessing when the pool/court shape does not
-// resolve into a zero-bye draw (bc-qual LP-4 scope discipline).
-//
-// This is NOT the "homes split 7/7" shape a first cut of this feature used
-// here: that cut required each court's home-pool count to ALREADY be a
-// power of two, which a review caught as disagreeing with
-// FillBracketPoolCount's own formation promise (n=45 at 2 shiaijo -- 14
-// pools split 7/7 -- is one of the review's three named counterexamples,
-// and now legitimately SUCCEEDS: see
-// TestCreatePools_ExtraQualifiers_FillBracket_DraftSuccess's neighbour for
-// the reworked algorithm). The genuinely out-of-scope case after the rework
-// is DATA-DEPENDENT rather than shape-dependent: the drafted pools' own
-// halves must supply exactly what the opposite half's short courts need,
-// which is not guaranteed even when the formation and per-court target
-// arithmetic both check out. A THIRD review made SelectFillBracketDrafts
-// itself capacity-aware (skip a candidate whose destination half is full,
-// keep scanning, rather than committing to strict order), and the
-// WKC-derived seeded-first rework then shrank the swept residue further:
-// see TestFillBracketFormationAndBuilderAgree (internal/helper), which
-// sweeps both supply regimes and pins the exact residual lists. 18 entrants
-// at minimum pool size 3, 4 shiaijo, UNSEEDED (this CLI has no --seeds here)
-// is in the unseeded residue (P=5, D=3), reproduced through the real CLI
-// pipeline rather than asserted from the helper layer alone -- and the
-// error's own remedy is real at this layer too: the same roster with seeds
-// routes fine. The failure point also MOVED with the capacity rework: it is
-// now SelectFillBracketDrafts itself (before any placement is attempted),
-// not BuildKnockoutDrawFillBracket.
+// fails loudly, and never falls back to the uniform draw, for a field whose
+// pools cannot supply the drafted 2nds at any pool count: 33 unseeded entrants
+// at a minimum of 3 need seven from at most six oversized pools. 18 entrants on
+// 4 shiaijo, refused here until the spare competitors went where the drafts need
+// them, are drawn.
 func TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope(t *testing.T) {
 	t.Parallel()
 
-	var b bytes.Buffer
-	writer := bufio.NewWriter(&b)
-
-	entries := make([]string, 0, 18)
-	for i := 0; i < 18; i++ {
-		entries = append(entries, fmt.Sprintf("Player%03d,Dojo%03d", i, i))
+	create := func(entrants int) (int, error) {
+		var b bytes.Buffer
+		writer := bufio.NewWriter(&b)
+		entries := make([]string, entrants)
+		for i := range entries {
+			entries[i] = fmt.Sprintf("Player%03d,Dojo%03d", i, i)
+		}
+		o := &poolOptions{
+			outputWriter:    writer,
+			outputPath:      "dummy.xlsx",
+			numPlayers:      3,
+			poolWinners:     1,
+			courts:          4,
+			extraQualifiers: "fill-bracket",
+			determined:      true,
+		}
+		err := o.createPools(entries)
+		require.NoError(t, writer.Flush())
+		return b.Len(), err
 	}
 
-	o := &poolOptions{
-		outputWriter:    writer,
-		outputPath:      "dummy.xlsx",
-		numPlayers:      3,
-		poolWinners:     1,
-		courts:          4, // 18 entrants at minimum 3 -> 5 pools, 3 drafts: a half-capacity mismatch at 4 shiaijo
-		extraQualifiers: "fill-bracket",
-		determined:      true,
-	}
-
-	err := o.createPools(entries)
-	require.Error(t, err, "an out-of-scope fill-bracket shape must fail cleanly, not silently fall back to the uniform draw")
-	assert.Contains(t, err.Error(), "could not select fill-bracket drafts")
-	assert.Contains(t, err.Error(), "opposite half of the bracket")
+	written, err := create(33)
+	require.Error(t, err)
 	assert.Contains(t, err.Error(), "seed more pools",
 		"the message must name the remedy that actually clears this shape")
+	assert.Zero(t, written)
+
+	written, err = create(18)
+	require.NoError(t, err)
+	assert.NotZero(t, written)
+}
+
+// TestCreatePools_FillBracket_SheetsShareThePoolsAsTheDrawDoes: 36 entrants with
+// four seeds on eight shiaijo share their 12 pools evenly between the halves, so
+// every sheet must file a pool under the shiaijo its winner's tree page is for.
+func TestCreatePools_FillBracket_SheetsShareThePoolsAsTheDrawDoes(t *testing.T) {
+	dir := t.TempDir()
+	seeds := filepath.Join(dir, "seeds.csv")
+	require.NoError(t, os.WriteFile(seeds, []byte("Name,Rank\nPlayer 01,1\nPlayer 02,2\nPlayer 03,3\nPlayer 04,4\n"), 0o600))
+	o := &poolOptions{
+		filePath:        poolRoster(t, dir, 36),
+		seedsPath:       seeds,
+		outputPath:      filepath.Join(dir, "out.xlsx"),
+		numPlayers:      3,
+		poolWinners:     1,
+		courts:          8,
+		extraQualifiers: state.ExtraQualifiersFillBracket,
+		determined:      true,
+	}
+	require.NoError(t, o.run(nil, nil))
+
+	f, err := excelize.OpenFile(o.outputPath)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, f.Close()) }()
+	for i, pools := range []int{2, 1, 2, 1, 1, 2, 1, 2} {
+		court := helper.CourtLabel(i)
+		rows, err := f.GetRows(helper.SheetNamesToPrint + " " + court)
+		require.NoError(t, err)
+		assert.Equal(t, 3*pools, len(rows), "names printed for shiaijo %s", court)
+	}
 }
 
 // --- web /create form field wiring (createTournamentHandler) ---

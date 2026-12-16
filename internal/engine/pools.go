@@ -132,7 +132,7 @@ func formPools(comp *state.Competition, players []domain.Player) (pools []helper
 	// court list means one unnamed court.
 	numCourts := max(len(comp.Courts), 1)
 
-	if poolFedKnockout && comp.ExtraQualifiers == state.ExtraQualifiersFillBracket {
+	if fitsKnockout(comp) {
 		// bc-qual LP-4: pool COUNT comes from a different formation objective
 		// (helper.FillBracketPoolCount) than the standard min-mode
 		// floor(n/PoolSize). isMax is irrelevant here: fill-bracket is gated to
@@ -193,6 +193,12 @@ func formPools(comp *state.Competition, players []domain.Player) (pools []helper
 	return pools, drawCourts, nil
 }
 
+// fitsKnockout reports whether comp's pools are cut to fill its knockout ("Fit
+// the knockout"). The setting means nothing to a format with no pool-fed one.
+func fitsKnockout(comp *state.Competition) bool {
+	return comp.Format == state.CompFormatMixed && comp.ExtraQualifiers == state.ExtraQualifiersFillBracket
+}
+
 // createPoolMatches fills each pool's matches, everyone against everyone when
 // the competition is round robin and the ring (each fights two) otherwise, and
 // reports whether they carry a round.
@@ -216,6 +222,9 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 // prints the order and the shiaijo the draw would.
 func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool) (results []state.MatchResult, leagueSlots []int) {
 	courtAssign := helper.AssignPoolsToCourts(len(pools), drawCourts)
+	if fitsKnockout(comp) {
+		courtAssign = helper.FillBracketPoolCourts(pools, comp.PoolSize, drawCourts)
+	}
 	for pi, p := range pools {
 		poolCourts := []string{""}
 		if len(comp.Courts) > 0 {

@@ -468,7 +468,7 @@ func buildDrawShapeCaseFromPools(pools []Pool, rosterSize, poolWinners, courts i
 	c.PageCourtMismatch = []drawPageMismatch{}
 	for i, subtree := range subtrees {
 		label := CourtLabel(SubtreeCourtIndex(len(subtrees), c.DrawCourts, i))
-		start, end := PoolBoundsForSubtree(numPools, c.DrawCourts, len(subtrees), i)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(numPools, c.DrawCourts), c.DrawCourts, len(subtrees), i)
 		// Exactly what RenderTreePages overlays: the page's shiaijo block,
 		// narrowed to the pools it actually prints a qualifier of.
 		claimed := []string{}

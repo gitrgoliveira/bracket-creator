@@ -203,6 +203,9 @@ type qualifierMode struct {
 	// mode reads it (SelectFillBracketDrafts drafts seeded pools in seed
 	// order); the other two modes ignore it.
 	SeedPoolIndex map[int]int
+	// Deal is which shiaijo the leftover pools go to (fillBracketDeal). Only
+	// fill-bracket mode has any but the usual.
+	Deal poolDeal
 }
 
 // qualifierMode.ExtraQualifiers values, mirroring
@@ -304,10 +307,11 @@ func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts
 	for i, p := range seeded {
 		seedRanks[i] = p.Seed
 	}
-	numPools, _, err := FillBracketPoolCount(len(players), minSize, seedRanks)
+	counts, err := fillBracketPoolCounts(len(players), minSize, seedRanks)
 	if err != nil {
 		return nil, 0, err
 	}
+	numPools := seatableFillBracketCount(counts, players, minSize, numCourts)
 	base := make([]int, numPools)
 	for i := range base {
 		base[i] = minSize
@@ -543,6 +547,10 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// Its dojoKeyCache half is not needed here: both this step and the
 	// exchange pass below are entirely dense-id based (bc-pnum review(d)).
 	ids, _ := newDojoIDCacheFor(players)
+	if mode.ExtraQualifiers == QualifierModeFillBracket {
+		mode.Deal, _ = fillBracketDeal(players, numPools, mode.MinPoolSize, drawCourts)
+		targetSizes = placeSpareCompetitors(targetSizes, pools, mode.MinPoolSize, dealtCourts(numPools, drawCourts, mode.Deal), drawCourts)
+	}
 	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, mode)
 	if err := assignUnseededByDojoTree(pools, targetSizes, unseeded, qualifierSlots, ids); err != nil {
 		return nil, 0, err
@@ -568,7 +576,7 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// were.
 	improveDojoMeetings(pools, qualifierSlots, ids)
 
-	return ReorderPoolsForCourts(pools, drawCourts), drawCourts, nil
+	return reorderPoolsForCourts(pools, drawCourts, mode.Deal), drawCourts, nil
 }
 
 // dojoCounter reports how many members of the dojo identified by DENSE ID id
@@ -1326,7 +1334,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // were formed.
 func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode qualifierMode) [][]int {
 	numPools := len(targetSizes)
-	post := reorderPositions(numPools, numCourts)
+	post := reorderPositions(numPools, numCourts, mode.Deal)
 
 	postSizes := make([]int, numPools)
 	for preIdx, postIdx := range post {
@@ -1345,7 +1353,7 @@ func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode
 				postSeedPoolIdx[rank] = post[preIdx]
 			}
 		}
-		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, numCourts)
+		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, drawnCourts(numPools, numCourts, mode.Deal), numCourts)
 	default:
 		postSlots = poolQualifierPaths(postSizes, poolWinners, numCourts)
 	}
@@ -1429,12 +1437,12 @@ func extraQualifierOverridesFromSizes(sizes []int, minPoolSize, poolWinners int)
 // reordering), runs the REAL ReorderPoolsForCourts over them, and reads the
 // permutation back off where each marker ended up. This can never drift
 // from ReorderPoolsForCourts because it IS ReorderPoolsForCourts.
-func reorderPositions(numPools, numCourts int) []int {
+func reorderPositions(numPools, numCourts int, deal poolDeal) []int {
 	markers := make([]Pool, numPools)
 	for i := range markers {
 		markers[i] = Pool{Players: []Player{{Seed: i}}}
 	}
-	reordered := ReorderPoolsForCourts(markers, numCourts)
+	reordered := reorderPoolsForCourts(markers, numCourts, deal)
 	post := make([]int, numPools)
 	for postIdx, p := range reordered {
 		post[p.Players[0].Seed] = postIdx

@@ -31,7 +31,13 @@
     {"name": "9 entrants with ONE seed: the same cut becomes legal", "n": 9, "minSize": 3, "seedRanks": [1], "pools": 3, "drafts": 1},
     {"name": "9 entrants with only a WRAPPED rank: rank 4 exceeds every P in range", "n": 9, "minSize": 3, "seedRanks": [4], "result": "unsupplied"},
     {"name": "n below minSize is invalid", "n": 2, "minSize": 3, "seedRanks": [], "result": "invalid"},
-    {"name": "5 entrants at min 3: no pool count uses every entrant", "n": 5, "minSize": 3, "seedRanks": [], "result": "invalid"},
+    {"name": "5 entrants at min 3: one pool, two over the minimum", "n": 5, "minSize": 3, "seedRanks": [], "pools": 1, "drafts": 0},
+    {"name": "11 entrants at min 4: pools of 6 and 5, as Standard cuts them", "n": 11, "minSize": 4, "seedRanks": [], "pools": 2, "drafts": 0},
+    {"name": "13 entrants at min 5: pools of 7 and 6", "n": 13, "minSize": 5, "seedRanks": [], "pools": 2, "drafts": 0},
+    {"name": "14 entrants at min 5: two pools of 7", "n": 14, "minSize": 5, "seedRanks": [1, 2, 3, 4], "pools": 2, "drafts": 0},
+    {"name": "19 entrants at min 5: pools of 7, 6 and 6 supply the one draft", "n": 19, "minSize": 5, "seedRanks": [], "pools": 3, "drafts": 1},
+    {"name": "17 entrants at min 6: pools of 9 and 8, three over the minimum", "n": 17, "minSize": 6, "seedRanks": [], "pools": 2, "drafts": 0},
+    {"name": "33 entrants unseeded: no cut has a 2nd for every place", "n": 33, "minSize": 3, "seedRanks": [], "result": "unsupplied"},
     {"name": "invalid minSize", "n": 60, "minSize": 0, "seedRanks": [], "result": "invalid"}
   ]
 }

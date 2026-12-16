@@ -89,7 +89,12 @@ func renderedPageViews(t *testing.T, nPools, poolWinners, numCourts int) []pageC
 	require.NoError(t, err)
 	require.Len(t, pools, nPools)
 
-	draw := BuildKnockoutDraw(pools, poolWinners, numCourts)
+	return renderedDrawPageViews(t, pools, BuildKnockoutDraw(pools, poolWinners, numCourts))
+}
+
+// renderedDrawPageViews is renderedPageViews for a draw already built.
+func renderedDrawPageViews(t *testing.T, pools []Pool, draw *KnockoutDraw) []pageCourtView {
+	t.Helper()
 	require.NotNil(t, draw)
 	courts := draw.NumCourts()
 
@@ -100,7 +105,7 @@ func renderedPageViews(t *testing.T, nPools, poolWinners, numCourts int) []pageC
 	for name, coord := range poolCoords {
 		poolByHeaderRef[sheetRef(coord.sheetName, coord.cell)] = name
 	}
-	require.Len(t, poolByHeaderRef, nPools, "every pool must have a distinct data-sheet header to overlay")
+	require.Len(t, poolByHeaderRef, len(pools), "every pool must have a distinct data-sheet header to overlay")
 
 	_, numPages, err := RenderKnockoutPages(f, CourtPlan{Draw: draw, Courts: CourtLabels(draw.NumCourts())}, false, pools, poolCoords, playerCoords, nil)
 	require.NoError(t, err)
@@ -331,7 +336,7 @@ func TestTreePageLayoutSingleTree(t *testing.T) {
 	// a competition allocated C-F reads "Shiaijo C-F".
 	assert.Equal(t, "Shiaijo C-F", TreePageTitle(1, []string{"C", "D", "E", "F"}, 0),
 		"the page must name the shiaijo this competition actually runs on")
-	start, end := PoolBoundsForSubtree(8, 4, 1, 0)
+	start, end := PoolBoundsForSubtree(AssignPoolsToCourts(8, 4), 4, 1, 0)
 	assert.Equal(t, 0, start)
 	assert.Equal(t, 8, end)
 }

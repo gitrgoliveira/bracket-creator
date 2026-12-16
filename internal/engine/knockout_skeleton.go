@@ -152,7 +152,7 @@ func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts in
 		for _, pi := range draftIdx {
 			sends[pi]++
 		}
-		return helper.BuildKnockoutDrawFillBracket(pools, draftIdx, numCourts), sends, nil
+		return helper.BuildKnockoutDrawFillBracket(pools, comp.PoolSize, draftIdx, numCourts), sends, nil
 	default:
 		return helper.BuildKnockoutDraw(pools, poolWinners, numCourts), sends, nil
 	}

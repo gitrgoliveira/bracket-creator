@@ -1097,6 +1097,25 @@ Before that, 32 pools on two shiaijo under *Fit the knockout* drew seed 1 agains
 in round 1. *Fit the knockout* on one shiaijo deals its pools to the two halves seeds first
 (`singleShiaijoHalves`), as *Oversized send +1* deals its winners.
 
+### D6a. *Fit the knockout*: which shiaijo runs which pool
+
+Operator ruling, 2026-12-16: nobody who qualified is ever left out of the knockout, and
+every size should draw. A drafted 2nd crosses to the other half, so each half needs as many
+pools with a 2nd to give (seeded, or over the minimum) as the other half has empty places.
+The draw takes the first of these steps that is enough (`fill_bracket_shares.go`):
+
+1. The usual shares and pool sizes. A field that this serves is drawn as it always was.
+2. The same shares, with a spare competitor's pool moved into the half that is short.
+3. The leftover pools dealt evenly between the halves, as the 2026 Ladies sheet does
+   (9/8/8/9): 12 pools on eight shiaijo are 2 1 2 1 / 1 2 1 2. Where one pool is left
+   over, the half whose seeds need it takes it.
+4. The next pool count the rule allows, where the seeds all stand in one half.
+
+`FillBracketPoolCourts` is the one owner of the result. Where no pool count fits at the
+minimum or one over, the pools are the ones *Standard* makes (11 at minimum 4 are 6 and 5).
+What is still refused is a field whose pools cannot supply the 2nds at any count, such as
+33 unseeded at minimum 3.
+
 `TestTopFourSeedsMeetNoEarlierThanTheyShould` sweeps all three modes over the real pool
 phase: seeds 1 and 2 meet only in the final and no two of the four before a semifinal.
 The exceptions are the two in **D7**. Ranks 5 and beyond have no half or quarter, so

@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 )
@@ -59,7 +60,9 @@ import (
 // team and two individual, reproduce under this rule):
 //
 //  1. P must use every entrant in pools of size minSize or minSize+1
-//     ("oversized"): ceil(n/(minSize+1)) <= P <= floor(n/minSize).
+//     ("oversized"): ceil(n/(minSize+1)) <= P <= floor(n/minSize). Where no P
+//     does (11 entrants at minSize 4), P is floor(n/minSize), Standard's own
+//     count, and some pools are two or more over: 6 and 5.
 //  2. The bracket is the SMALLEST power of two any such P can reach,
 //     B = NextPow2(ceil(n/(minSize+1))) -- never a bracket a round bigger
 //     than the field forces.
@@ -137,22 +140,32 @@ import (
 // oversized-only draft rule itself.)
 //
 // Returns a clean, actionable error naming n and minSize when no P exists at
-// all (minSize invalid, n too small for even one pool, no P uses every
-// entrant, or no supplied P) -- scope discipline: fail loudly rather than
+// all (minSize invalid, n too small for even one pool, or no supplied P) -- scope discipline: fail loudly rather than
 // guess a shape no sheet evidences.
 func FillBracketPoolCount(n, minSize int, seedRanks []int) (pools, drafts int, err error) {
+	counts, err := fillBracketPoolCounts(n, minSize, seedRanks)
+	if err != nil {
+		return 0, 0, err
+	}
+	return counts[0], NextPow2(counts[0]) - counts[0], nil
+}
+
+// fillBracketPoolCounts is every pool count FillBracketPoolCount's rule allows,
+// the preferred one first. It is never empty without an error.
+func fillBracketPoolCounts(n, minSize int, seedRanks []int) ([]int, error) {
 	if minSize <= 0 {
-		return 0, 0, fmt.Errorf("fill-bracket: minimum pool size must be at least 1, got %d", minSize)
+		return nil, fmt.Errorf("fill-bracket: minimum pool size must be at least 1, got %d", minSize)
 	}
 	if n < minSize {
-		return 0, 0, fmt.Errorf("fill-bracket: %d entrant(s) is fewer than the minimum pool size %d, cannot form even one pool", n, minSize)
+		return nil, fmt.Errorf("fill-bracket: %d entrant(s) is fewer than the minimum pool size %d, cannot form even one pool", n, minSize)
 	}
 
 	maxP := n / minSize
 	minP := (n + minSize) / (minSize + 1) // ceil(n / (minSize+1))
-	if minP > maxP {
-		return 0, 0, fmt.Errorf("fill-bracket: no pool count fits %d entrants at minimum pool size %d into pools of %d or %d that use every entrant; adjust the entrant count or minimum pool size", n, minSize, minSize, minSize+1)
-	}
+	// Too many left over for one extra each: the count Standard cuts, with the
+	// leftover shared evenly. Every pool is then over the minimum, so every pool
+	// has a 2nd to draft.
+	minP = min(minP, maxP)
 
 	// NextPow2 is nondecreasing in P, so the smallest reachable bracket is
 	// minP's, and every P at or below that bracket's size reaches it.
@@ -183,14 +196,18 @@ func FillBracketPoolCount(n, minSize int, seedRanks []int) (pools, drafts int, e
 	}
 
 	// Largest supplied even-D count first, then largest supplied odd-D.
+	var counts []int
 	for _, wantOdd := range []int{0, 1} {
 		for p := top; p >= minP; p-- {
 			if (bracket-p)%2 == wantOdd && supplied(p) {
-				return p, bracket - p, nil
+				counts = append(counts, p)
 			}
 		}
 	}
-	return 0, 0, fmt.Errorf("fill-bracket: no pool count fits %d entrants at minimum pool size %d: every cut needs more drafted 2nd places than the roster's seeded pools (%d seed rank(s) low enough to land their own pool at the largest cut) and its oversized pools can supply; seed more pools, or adjust the entrant count or minimum pool size", n, minSize, ranksAtMost(ranks, top))
+	if len(counts) > 0 {
+		return counts, nil
+	}
+	return nil, fmt.Errorf("fill-bracket: no pool count fits %d entrants at minimum pool size %d: every cut needs more drafted 2nd places than the roster's seeded pools (%d seed rank(s) low enough to land their own pool at the largest cut) and its oversized pools can supply; seed more pools, or adjust the entrant count or minimum pool size", n, minSize, ranksAtMost(ranks, top))
 }
 
 // ranksAtMost returns |{r in ranks : r <= p}| for sorted ranks; split out so
@@ -217,26 +234,22 @@ type fillBracketCourtLayout struct {
 
 // computeFillBracketCourtLayout derives the layout for len(pools) pools plus
 // `drafts` drafted 2nds (FillBracketPoolCount's own D) spread over numCourts
-// shiaijo. numCourts==1 (after EffectiveDrawCourts clamping) is internally
-// treated as two synthetic halves (singleShiaijoHalves), as
-// buildFillBracketSingleCourtDraw does.
+// shiaijo (EffectiveDrawCourts' count), poolCourt being each pool's.
+// numCourts==1 is internally treated as two synthetic halves
+// (singleShiaijoHalves), as buildFillBracketSingleCourtDraw does.
 //
 // Returns ok=false when the per-court target T is not achievable -- see
 // BuildKnockoutDrawFillBracket's doc comment for the derivation of why this
 // should never happen for a power-of-two numCourts once
 // FillBracketPoolCount has accepted the entrant count.
-func computeFillBracketCourtLayout(pools []Pool, drafts, numCourts int) (*fillBracketCourtLayout, bool) {
+func computeFillBracketCourtLayout(pools []Pool, drafts int, poolCourt []int, numCourts int) (*fillBracketCourtLayout, bool) {
 	if len(pools) == 0 {
 		return nil, false
 	}
-	courts := EffectiveDrawCourts(len(pools), numCourts)
-	var poolCourt []int
-	effCourts := courts
-	if courts == 1 {
+	effCourts := numCourts
+	if numCourts == 1 {
 		poolCourt = singleShiaijoHalves(pools)
 		effCourts = 2
-	} else {
-		poolCourt = AssignPoolsToCourts(len(pools), courts)
 	}
 
 	// plan supplies the block/half bookkeeping only (LP-3a precedent): at
@@ -326,8 +339,14 @@ func computeFillBracketCourtLayout(pools []Pool, drafts, numCourts int) (*fillBr
 // treat that as fill-bracket being out of scope for this (pools, drafts,
 // courts) triple, the same conclusion BuildKnockoutDrawFillBracket itself
 // would reach.
-func FillBracketDraftCapacity(pools []Pool, drafts, numCourts int) (poolHalf []int, capacityByHalf [2]int, ok bool) {
-	layout, ok := computeFillBracketCourtLayout(pools, drafts, numCourts)
+func FillBracketDraftCapacity(pools []Pool, minSize, drafts, numCourts int) (poolHalf []int, capacityByHalf [2]int, ok bool) {
+	return fillBracketDraftCapacity(pools, drafts, FillBracketPoolCourts(pools, minSize, numCourts), EffectiveDrawCourts(len(pools), numCourts))
+}
+
+// fillBracketDraftCapacity is FillBracketDraftCapacity with each pool's shiaijo
+// supplied.
+func fillBracketDraftCapacity(pools []Pool, drafts int, poolCourt []int, courts int) (poolHalf []int, capacityByHalf [2]int, ok bool) {
+	layout, ok := computeFillBracketCourtLayout(pools, drafts, poolCourt, courts)
 	if !ok {
 		return nil, [2]int{}, false
 	}
@@ -338,9 +357,8 @@ func FillBracketDraftCapacity(pools []Pool, drafts, numCourts int) (poolHalf []i
 // set: a pool with a 2nd place to give (at least two members) that is either
 // seeded or oversized. One owner, used by SelectFillBracketDrafts' scan AND
 // by the sweep's fillBracketSupplyHolds re-check (fill_bracket_test.go), so
-// the "is this refusal a supply bug or routing residue" classifier can never
-// drift from the rule it classifies against -- the previous hand-copied test
-// predicate had already dropped the minSize guard.
+// the two can never drift -- the previous hand-copied test predicate had
+// already dropped the minSize guard.
 func fillBracketDraftCandidate(p Pool, minSize int) bool {
 	if len(p.Players) < 2 {
 		return false // no 2nd place to draft
@@ -483,8 +501,17 @@ func SelectFillBracketDrafts(pools []Pool, minSize int, poolHalf []int, capacity
 // data-dependent "seed more pools" shortfall, returned unmodified so callers
 // can thread its remedy to the operator.
 func SelectFillBracketDraftIndices(pools []Pool, minSize, numCourts int) ([]int, error) {
+	return selectFillBracketDraftIndices(pools, minSize, FillBracketPoolCourts(pools, minSize, numCourts), EffectiveDrawCourts(len(pools), numCourts))
+}
+
+// selectFillBracketDraftIndices is SelectFillBracketDraftIndices with each
+// pool's shiaijo supplied.
+func selectFillBracketDraftIndices(pools []Pool, minSize int, poolCourt []int, numCourts int) ([]int, error) {
 	drafts := NextPow2(len(pools)) - len(pools)
-	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, drafts, numCourts)
+	poolHalf, capacityByHalf, ok := fillBracketDraftCapacity(pools, drafts, poolCourt, numCourts)
+	if len(pools) == 1 {
+		return nil, errors.New("cannot fill the bracket: these entrants make one pool, and a knockout needs at least 2; lower the minimum pool size or add entrants")
+	}
 	if !ok {
 		return nil, fmt.Errorf("cannot fill the bracket: %d pools cannot be shared evenly across %d shiaijo; change the number of shiaijo or the Knockout qualifiers setting", len(pools), numCourts)
 	}
@@ -528,12 +555,12 @@ func SelectFillBracketDraftIndices(pools []Pool, minSize, numCourts int) ([]int,
 // deliberately do, to exercise this function in isolation); it should never
 // actually fire on a draftPoolIdx that came from SelectFillBracketDrafts's
 // capacity-aware selection (second review rework), which guarantees its
-// output already satisfies this exactly, or returns its own error instead
-// -- see TestFillBracketFormationAndBuilderAgree, which sweeps the common
-// range through the full selection+placement pipeline and reports how
-// often SelectFillBracketDrafts itself refuses (the residue: strict
-// seed-then-pool order plus capacity-aware skipping still is not enough
-// oversized pools placed usefully, a genuinely data-dependent shape).
+// output already satisfies this exactly, or returns its own error instead.
+// Formation puts the pools with a 2nd to give where the drafts can cross
+// (fill_bracket_shares.go), so that error is left for the few seed sets that
+// stand too many in one half with no other pool to draft from and no other pool
+// count (seeds 1 and 3 alone in six pools on two shiaijo). See
+// TestFillBracketFormationAndBuilderAgree.
 //
 // A single-shiaijo competition (numCourts clamps to 1) has no second COURT
 // to be the "opposite half", so it is handled by
@@ -541,15 +568,19 @@ func SelectFillBracketDraftIndices(pools []Pool, minSize, numCourts int) ([]int,
 // uniform/larger-pools builders already emulate two partner courts with two
 // internal half-blocks at one shiaijo) applied to fill-bracket's own
 // target/need arithmetic.
-func BuildKnockoutDrawFillBracket(pools []Pool, draftPoolIdx []int, numCourts int) *KnockoutDraw {
+func BuildKnockoutDrawFillBracket(pools []Pool, minSize int, draftPoolIdx []int, numCourts int) *KnockoutDraw {
+	return buildFillBracketOn(pools, draftPoolIdx, FillBracketPoolCourts(pools, minSize, numCourts), EffectiveDrawCourts(len(pools), numCourts))
+}
+
+// buildFillBracketOn is BuildKnockoutDrawFillBracket with each pool's shiaijo
+// supplied.
+func buildFillBracketOn(pools []Pool, draftPoolIdx, poolCourt []int, courts int) *KnockoutDraw {
 	if len(pools) == 0 {
 		return nil
 	}
-	courts := EffectiveDrawCourts(len(pools), numCourts)
 	if courts == 1 {
 		return buildFillBracketSingleCourtDraw(pools, draftPoolIdx)
 	}
-	poolCourt := AssignPoolsToCourts(len(pools), courts)
 	return buildFillBracketDraw(pools, draftPoolIdx, poolCourt, courts)
 }
 

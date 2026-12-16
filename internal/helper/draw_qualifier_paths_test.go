@@ -153,11 +153,11 @@ func TestPoolQualifierPathsFillBracket_SharedSeedPoolUsesMinRank(t *testing.T) {
 	const numCourts = 2
 	seedPoolIdx := map[int]int{5: 0, 2: 0, 3: 1}
 
-	first := poolQualifierPathsFillBracket(targetSizes, minSize, seedPoolIdx, numCourts)
+	first := poolQualifierPathsFillBracket(targetSizes, minSize, seedPoolIdx, AssignPoolsToCourts(len(targetSizes), numCourts), numCourts)
 	require.NotNil(t, first, "sweep setup: this shape must be in fill-bracket's scope")
 	require.Len(t, first[0], 2, "sweep setup: pool 0 (the ambiguous one, min rank 2) must be the one drafted, i.e. pool 0 sends 2 qualifiers")
 	for i := 0; i < 100; i++ {
-		got := poolQualifierPathsFillBracket(targetSizes, minSize, seedPoolIdx, numCourts)
+		got := poolQualifierPathsFillBracket(targetSizes, minSize, seedPoolIdx, AssignPoolsToCourts(len(targetSizes), numCourts), numCourts)
 		require.Equalf(t, first, got, "iteration %d: identical input must produce identical qualifier paths (pool 0 must keep winning the draft on rank 2, never lose it to a stray rank 5)", i)
 	}
 }

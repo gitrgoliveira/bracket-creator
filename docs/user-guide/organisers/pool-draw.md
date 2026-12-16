@@ -92,7 +92,7 @@ Swaps are possible only until the first result is recorded. Refer to [Review the
 
 ## Pools onto shiai-jo
 
-Pools are assigned to shiai-jo in contiguous blocks. With six pools on two shiai-jo, pools A, B and C fight on the first and pools D, E and F on the second. When the counts do not divide evenly, the earlier shiai-jo take one pool more. A shiai-jo with no pool to run would stand idle. The draw therefore steps the competition's shiai-jo count down when there are fewer pools than shiai-jo. Refer to [How many shiai-jo a competition can use](knockout-draw.md#how-many-shiai-jo-a-competition-can-use).
+Pools are assigned to shiai-jo in contiguous blocks. With six pools on two shiai-jo, pools A, B and C fight on the first and pools D, E and F on the second. When the counts do not divide evenly, the earlier shiai-jo take one pool more. Under [Fit the knockout](knockout-draw.md#fit-the-knockout), a later shiai-jo can take it instead, so that the bracket can be filled. A shiai-jo with no pool to run would stand idle. The draw therefore steps the competition's shiai-jo count down when there are fewer pools than shiai-jo. Refer to [How many shiai-jo a competition can use](knockout-draw.md#how-many-shiai-jo-a-competition-can-use).
 
 Because the seeds are spread before the pools fill, the top seeds' pools sit on different shiai-jo wherever the counts allow. Their pool matches then run in parallel rather than one after another on the same shiai-jo.
 

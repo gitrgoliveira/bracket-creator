@@ -59,7 +59,7 @@ func TestReorderPositionsIsAValidPermutation(t *testing.T) {
 	for numPools := 1; numPools <= 10; numPools++ {
 		for numCourts := 1; numCourts <= 8; numCourts++ {
 			t.Run(fmt.Sprintf("pools=%d courts=%d", numPools, numCourts), func(t *testing.T) {
-				post := reorderPositions(numPools, numCourts)
+				post := reorderPositions(numPools, numCourts, dealUsual)
 				require.Len(t, post, numPools)
 				seen := make([]bool, numPools)
 				for preIdx, postIdx := range post {

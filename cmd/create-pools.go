@@ -352,7 +352,12 @@ func (o *poolOptions) createPools(entries []string) error {
 	// export asks it, so a league's blank template prints no final.
 	comp := &state.Competition{Format: cmp.Or(o.format, state.CompFormatMixed), TeamSize: o.teamMatches, TeamMatchType: o.teamMatchType}
 	knockout := comp.IsKnockoutEnabled()
-	matchWinners, _ := helper.PrintPoolMatches(f, pools, comp.TeamBoutRows(), printPoolMatchesWinners, courtNames, nil, poolCoords, playerCoords, o.engi)
+	// nil: every sheet bands the pools as the draw shares them by default.
+	var courtOfPool map[string]string
+	if knockout && o.extraQualifiers == state.ExtraQualifiersFillBracket {
+		courtOfPool = helper.FillBracketCourtNames(pools, activePoolSize, courtNames)
+	}
+	matchWinners, _ := helper.PrintPoolMatches(f, pools, comp.TeamBoutRows(), printPoolMatchesWinners, courtNames, courtOfPool, poolCoords, playerCoords, o.engi)
 
 	// Court-first pool-to-knockout draw (specs/007-ekc-draw): one bracket
 	// region per shiaijo, 2nd places crossing to the partner court, byes
@@ -401,7 +406,7 @@ func (o *poolOptions) createPools(entries []string) error {
 		for _, pi := range draftIdx {
 			sends[pi]++
 		}
-		draw = helper.BuildKnockoutDrawFillBracket(pools, draftIdx, o.courts)
+		draw = helper.BuildKnockoutDrawFillBracket(pools, activePoolSize, draftIdx, o.courts)
 	default:
 		draw = helper.BuildKnockoutDraw(pools, o.poolWinners, o.courts)
 	}
@@ -447,7 +452,7 @@ func (o *poolOptions) createPools(entries []string) error {
 		return fmt.Errorf("delete tree template sheet: %w", err)
 	}
 
-	helper.CreateNamesWithPoolToPrint(f, pools, o.withZekkenName, courtNames, nil, playerCoords, o.numberPrefix, o.titlePrefix)
+	helper.CreateNamesWithPoolToPrint(f, pools, o.withZekkenName, courtNames, courtOfPool, playerCoords, o.numberPrefix, o.titlePrefix)
 
 	if err := helper.CreateTagsSheet(f, pools, "", o.numberPrefix); err != nil {
 		fmt.Fprintf(os.Stderr, "Error creating tags sheet: %v\n", err)

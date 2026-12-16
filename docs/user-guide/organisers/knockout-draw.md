@@ -49,16 +49,17 @@ Pool sizes are chosen so that pool winners, plus a handful of drafted second pla
 
 The drafted second places come from your **seeded pools, in seed order**. A pool larger than the minimum can also supply one when there are not enough seeds. Seeding therefore does more under this option than place your favourites. It decides which pools send a second qualifier, and it can change how the pools are cut. A drafted second place is always placed in the opposite half of the bracket from its own pool's winner. The two can only meet again in the final.
 
-Requires **Winners per pool** set to 1. Some entrant counts cannot be built this way:
+To make that possible, the draw can move the larger pools to other places on the sheet. It can also give a later shiai-jo one pool more than an earlier one, so that both halves of the bracket have enough second places to send.
 
-- Most often this is an unseeded competition whose pools cannot supply the drafted second places the bracket needs.
-- It also happens for some counts at four or more shiai-jo, where the drafts cannot be split across the two halves of the bracket.
+A few small competitions do not divide into pools of the minimum size or one more. Their pools then go further over the minimum, at the same sizes as Standard. For example, 11 entrants at a minimum of 4 make a pool of 6 and a pool of 5.
 
-If your entrant count hits this, the app explains what's wrong. Any one of these resolves it:
+Requires **Winners per pool** set to 1. Some entrant counts still cannot be built this way. At those counts, the pools cannot supply all the second places the bracket needs. With a minimum of 3 and no seeds, 9, 17 and 33 entrants are examples. The app then refuses the draw and explains why, rather than leave anyone out.
 
-- Seed one or two more pools.
-- Add or remove one entrant.
-- Change the shiai-jo count.
+Any one of these can resolve it:
+
+- Seed more pools.
+- Add or remove entrants.
+- Change the minimum pool size.
 
 ### Worked examples: how many qualify
 
@@ -86,7 +87,7 @@ At this size, two of the 34 pools are oversized. Oversized send +1 keeps all 34 
 
 ## Shiai-jo blocks
 
-Each shiai-jo gets its own block of the bracket, and it gets exactly one. Pools are allocated to shiai-jo in order: the first pools to shiai-jo A, the next to B, and so on. The qualifiers from those pools fill that shiai-jo's block. On fewer than four shiai-jo, and with two or more qualifiers per pool, that block is subdivided further so the draw keeps the shape a larger competition would have. Refer to [One or two shiai-jo](#one-or-two-shiai-jo).
+Each shiai-jo gets its own block of the bracket, and it gets exactly one. Pools are allocated to shiai-jo in order: the first pools to shiai-jo A, the next to B, and so on. Refer to [Pools onto shiai-jo](pool-draw.md#pools-onto-shiai-jo) for how many each one runs. The qualifiers from those pools fill that shiai-jo's block. On fewer than four shiai-jo, and with two or more qualifiers per pool, that block is subdivided further so the draw keeps the shape a larger competition would have. Refer to [One or two shiai-jo](#one-or-two-shiai-jo).
 
 A block is a real branch of the bracket, not just a run of names printed next to each other. Everything inside a block plays itself out and produces one survivor, and that survivor then meets the survivor of another block. This is what makes a shiai-jo's pages self-contained. An official running shiai-jo C can pick up the pages for shiai-jo C, and every match printed on them belongs to shiai-jo C.
 

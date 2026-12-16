@@ -190,7 +190,7 @@ func minSeedRankPerPool(seedPoolIdx map[int]int) map[int]int {
 
 // poolQualifierPathsFillBracket is poolQualifierPaths' fill-bracket
 // counterpart (bc-dojo Phase 4): builds the skeleton via
-// SelectFillBracketDraftIndices + BuildKnockoutDrawFillBracket, reusing
+// selectFillBracketDraftIndices + buildFillBracketOn, reusing
 // production's OWN draft-selection pipeline rather than guessing which
 // pools draft a 2nd.
 //
@@ -210,7 +210,9 @@ func minSeedRankPerPool(seedPoolIdx map[int]int) map[int]int {
 // (buildPoolFedDraw), so the distributor degrading to "score every candidate
 // as equally safe" here costs nothing a caller was not already going to be
 // told about at draw time.
-func poolQualifierPathsFillBracket(targetSizes []int, minSize int, seedPoolIdx map[int]int, numCourts int) [][]int {
+//
+// poolCourt is each pool's shiaijo, of numCourts (drawnCourts).
+func poolQualifierPathsFillBracket(targetSizes []int, minSize int, seedPoolIdx map[int]int, poolCourt []int, numCourts int) [][]int {
 	if len(targetSizes) == 0 {
 		return nil
 	}
@@ -228,11 +230,11 @@ func poolQualifierPathsFillBracket(targetSizes []int, minSize int, seedPoolIdx m
 		skeleton[idx].Players[0].Seed = rank
 	}
 
-	draftIdx, err := SelectFillBracketDraftIndices(skeleton, minSize, numCourts)
+	draftIdx, err := selectFillBracketDraftIndices(skeleton, minSize, poolCourt, numCourts)
 	if err != nil {
 		return nil
 	}
-	draw := BuildKnockoutDrawFillBracket(skeleton, draftIdx, numCourts)
+	draw := buildFillBracketOn(skeleton, draftIdx, poolCourt, numCourts)
 	if draw == nil {
 		return nil
 	}

@@ -2,7 +2,6 @@ package engine
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"testing"
 
@@ -62,6 +61,7 @@ func TestStoredBracketHoldsEveryQualifierOnce(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%d winners/minimum %d", cmp.Or(mode.extras, "standard"), mode.winners, minimum), func(t *testing.T) {
 				t.Parallel()
 				eng, store, _ := setupTestEngine(t)
+				allSeeds := []int{1, 2, 3, 4, 5, 6, 7, 8}
 				const id = "comp" // drawn again at every size, as a discarded draw is
 				fit := mode.extras == state.ExtraQualifiersFillBracket
 				drawn, sizes := 0, 0
@@ -87,9 +87,14 @@ func TestStoredBracketHoldsEveryQualifierOnce(t *testing.T) {
 							what := fmt.Sprintf("%d shiaijo, %d seeds, %d entrants", courts, seeds, entrants)
 
 							err := eng.GenerateDraw(id)
-							var refused *ValidationError
-							if fit && errors.As(err, &refused) {
-								continue // the one mode that has no draw for some sizes
+							if fit {
+								// The one mode with no draw for some sizes: those whose
+								// pools cannot supply the drafts at any pool count.
+								if _, _, unsupplied := helper.FillBracketPoolCount(entrants, minimum, allSeeds[:seeds]); unsupplied != nil {
+									var refused *ValidationError
+									require.ErrorAs(t, err, &refused, what)
+									continue
+								}
 							}
 							require.NoError(t, err, what)
 							requireEveryQualifierOnce(t, store, id, what)

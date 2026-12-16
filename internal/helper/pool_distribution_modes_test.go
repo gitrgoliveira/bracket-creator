@@ -189,9 +189,9 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 
 			draftIdx, derr := SelectFillBracketDraftIndices(awarePools, minSize, drawCourts)
 			require.NoError(t, derr, tag)
-			awareDraw := BuildKnockoutDrawFillBracket(awarePools, draftIdx, drawCourts)
+			awareDraw := BuildKnockoutDrawFillBracket(awarePools, minSize, draftIdx, drawCourts)
 			require.NotNil(t, awareDraw, "%s: BuildKnockoutDrawFillBracket refused the mode-aware pools", tag)
-			blindDraw := BuildKnockoutDrawFillBracket(blindPools, draftIdx, drawCourts)
+			blindDraw := BuildKnockoutDrawFillBracket(blindPools, minSize, draftIdx, drawCourts)
 			require.NotNil(t, blindDraw, "%s: BuildKnockoutDrawFillBracket refused the mode-blind pools", tag)
 
 			awareRound := earliestMeetingRoundInDraw(awareDraw, awarePools, "Dojo0")

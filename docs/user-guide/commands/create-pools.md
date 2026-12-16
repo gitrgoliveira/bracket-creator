@@ -105,7 +105,7 @@ Refer to [The knockout draw](../organisers/knockout-draw.md) for the full rules 
 | `larger-pools` | A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo, on top of the usual number. It fights in the first round; when there are more extra qualifiers than first-round places, the rest start in the second. |
 | `fill-bracket` | Pools are cut so that pool winners, plus a handful of drafted second places, exactly fill the bracket with no byes. The drafts come from seeded pools in seed order (`--seeds`), with pools larger than the minimum as the fallback when there are not enough seeds. |
 
-Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1`; the command refuses any other combination. Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also covers when each mode can and cannot build a draw for a given entrant count and shiai-jo count.
+Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1`; the command refuses any other combination. Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also covers the entrant counts that cannot be drawn.
 
 Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviour:
 

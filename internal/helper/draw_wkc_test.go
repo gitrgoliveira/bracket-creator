@@ -201,7 +201,7 @@ func TestWKC19WomenTeamDraftSelectionMatchesTheSheet(t *testing.T) {
 		map[int]int{block1: 1, block16: 2, block8: 3, block9: 4})
 	require.Equal(t, 45, countWKCPlayers(pools), "sanity: this fixture is the sheet's 45-team field")
 
-	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, 2, 1)
+	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, 3, 2, 1)
 	require.True(t, ok)
 
 	drafted, err := SelectFillBracketDrafts(pools, 3, poolHalf, capacityByHalf)
@@ -245,7 +245,7 @@ func TestWKC17WomenTeamDraftSelectionMatchesTheSheet(t *testing.T) {
 		map[int]int{block1: 1, block16: 2, block8: 3, block9: 4})
 	require.Equal(t, 38, countWKCPlayers(pools), "sanity: this fixture is the sheet's 38-team field")
 
-	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, 4, 1)
+	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, 3, 4, 1)
 	require.True(t, ok)
 
 	drafted, err := SelectFillBracketDrafts(pools, 3, poolHalf, capacityByHalf)
@@ -257,7 +257,7 @@ func TestWKC17WomenTeamDraftSelectionMatchesTheSheet(t *testing.T) {
 	// And the full draw those drafts feed: zero byes, opposite-half crossing
 	// (TestWKCDraftedSecondsCrossToTheOppositeHalf asserts the crossing on
 	// this same fixture).
-	draw := BuildKnockoutDrawFillBracket(pools, drafted, 1)
+	draw := BuildKnockoutDrawFillBracket(pools, 3, drafted, 1)
 	require.NotNil(t, draw)
 	leaves := TreeToLeafArray(draw.Root)
 	require.Len(t, leaves, 16)
@@ -315,7 +315,7 @@ func TestWKCDraftedSecondsCrossToTheOppositeHalf(t *testing.T) {
 			t.Parallel()
 			require.Equal(t, tc.entrants, countWKCPlayers(tc.pools), "sanity: the sheet's field size")
 
-			draw := BuildKnockoutDrawFillBracket(tc.pools, tc.drafts, 1)
+			draw := BuildKnockoutDrawFillBracket(tc.pools, 3, tc.drafts, 1)
 			require.NotNil(t, draw)
 
 			leaves := TreeToLeafArray(draw.Root)

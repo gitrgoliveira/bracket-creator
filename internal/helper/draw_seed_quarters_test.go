@@ -120,7 +120,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 							continue
 						}
 						drawn++
-						draw := BuildKnockoutDrawFillBracket(pools, drafts, drawCourts)
+						draw := BuildKnockoutDrawFillBracket(pools, minSize, drafts, drawCourts)
 						require.NotNil(t, draw)
 						assertTopSeeds(t, draw, pools, seeds, "", false, fmt.Sprintf("%d entrants", entrants))
 					}

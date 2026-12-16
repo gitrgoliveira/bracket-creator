@@ -1069,7 +1069,8 @@ sponsors/<files>                    (tournament scope only)
 competitions/<id>/<files>           (config.md, participants.csv, seeds.csv, pools.csv,
                                      pool-matches.csv, bracket.json, competitor-status.yaml,
                                      lineups.yaml, team-members.yaml, overrides.json,
-                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
+                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* and
+                                     bracket.json.replaced-* files)
 ```
 
 Working directories (`.wal/`, `backups/`, `.restore/`), `court-control.json`, `address-check.json`, `.server.lock` and temporary and write-check files (`*.tmp`, `*.tmp-*`, `.write-check-*`) are never written into an archive.
@@ -1609,6 +1610,11 @@ trade is real, and the console states it. The knockout results are not recorded 
 and have to be re-entered from the score sheets. The rebuilt pairings should be checked
 against the printed bracket, because the tree is laid out by the current draw algorithm, and the
 one that produced the original died with the file.
+
+The knockout can also be rebuilt while its file reads fine, in one case: an earlier version saved
+it with no place for someone who qualified, and none of its matches has started. The old file is
+kept as `bracket.json.replaced-` and a timestamp. The history and event files of its matches are
+removed, because the new matches use the same ids.
 
 **League and Swiss.** Nothing is rebuilt, because neither format draws a knockout bracket at
 all. A bracket file in one of these competitions is left over and unused, so moving it aside is

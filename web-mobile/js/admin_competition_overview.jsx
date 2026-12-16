@@ -31,6 +31,9 @@ import {
   bracketResetPrompt,
   bracketResetToast,
   rosterUnreadableIssues,
+  rebuildKnockoutPrompt,
+  rebuildKnockoutToast,
+  UnseatedNotice,
 } from './data_integrity.jsx';
 
 const { useState, useEffect, useRef } = React;
@@ -469,6 +472,40 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
     } finally {
       setQuarantining(false);
     }
+  };
+  // Who the saved knockout leaves out (data_integrity.jsx UnseatedNotice). Read
+  // again when the pools or the knockout change only while someone is missing:
+  // their names and the button follow both, and a knockout that holds everyone
+  // loses nobody without a new draw. Held with the id it describes, as the draw
+  // warnings are.
+  const [unseated, setUnseated] = useState({ id: null, missing: [], canRebuild: false });
+  const leftOut = unseated.id === c.id ? unseated.missing : [];
+  const watchedPools = leftOut.length > 0 && poolMatches;
+  const watchedBracket = leftOut.length > 0 && bracket;
+  const [rebuilding, setRebuilding] = useState(false);
+  useEffect(() => {
+    if (c.format !== "mixed" || !c.status || c.status === "setup") {
+      setUnseated({ id: c.id, missing: [], canRebuild: false });
+      return undefined;
+    }
+    let live = true;
+    window.API.fetchUnseated(c.id, password).then((r) => { if (live) setUnseated({ id: c.id, ...r }); });
+    return () => { live = false; };
+  }, [c.id, c.format, c.status, password, watchedPools, watchedBracket]);
+  const rebuildKnockout = async () => {
+    const ok = await window.confirmDialog(rebuildKnockoutPrompt(c.name));
+    if (!ok) return;
+    setRebuilding(true);
+    try {
+      const res = await window.API.rebuildKnockout(c.id, password);
+      showToast?.(rebuildKnockoutToast(res.keptAs));
+    } catch (e) {
+      showToast?.(e.message, "error");
+    } finally {
+      setRebuilding(false);
+    }
+    // After a refusal too: another device rebuilt it, or fought a match.
+    onRefreshCompetition?.();
   };
   // Prefer the props passed from the detail fetch, but fall back to whatever
   // is already on `c` when the detail hasn't loaded yet (or errored). Using ??
@@ -1008,6 +1045,14 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
         onReset={quarantineBracket}
         resetting={quarantining}
         onReload={onRefreshCompetition}
+      />
+      <UnseatedNotice
+        missing={leftOut}
+        canRebuild={unseated.canRebuild}
+        isTeam={c.kind === "team" || Number(c.teamSize) > 0}
+        poolOrder={(statsSource.pools || []).map((p) => p.poolName)}
+        onRebuild={rebuildKnockout}
+        rebuilding={rebuilding}
       />
       {renderStatsStrip()}
       {renderPrimaryContent()}

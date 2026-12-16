@@ -3024,6 +3024,9 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 	// (isSelfRunMainGatedConfigRoute), where they answer 409.
 	registerDrawVisibilityHandlers(r, store, eng, hub)
 
+	// Who a saved knockout leaves out, and laying it out again.
+	registerUnseatedHandlers(r, eng, hub)
+
 	// Organiser-only in self-run (isSelfRunMainGatedConfigRoute), like DELETE
 	// /draw above: it discards recorded results. It does NOT delete the
 	// operator's file, but the knockout results inside it become unreachable

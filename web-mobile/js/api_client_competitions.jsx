@@ -408,6 +408,35 @@ export const competitionsApi = {
         }
         return body;
     },
+    // fetchUnseated: GET /competitions/:id/knockout/unseated. Who qualified and
+    // has no place in the saved knockout: { missing: [{ pool, rank, place, name,
+    // dojo, id }], canRebuild }. Advisory like the draw warnings, so a failure
+    // is swallowed the same way.
+    async fetchUnseated(id, password) {
+        try {
+            const res = await apiFetch(`/api/competitions/${id}/knockout/unseated`, {
+                headers: requestHeaders({ password })
+            });
+            if (res.ok) return await res.json();
+        } catch { /* answered below */ }
+        return { missing: [], canRebuild: false };
+    },
+    // rebuildKnockout: POST /competitions/:id/knockout/rebuild. Lays a knockout
+    // that leaves people out again, from the pools, and keeps the old file
+    // (`keptAs`). 409 when nobody is missing, or once a knockout match has been
+    // fought. The new matches use the old ones' ids, hence the forgetting.
+    async rebuildKnockout(id, password) {
+        const res = await _directFetch(`/api/competitions/${id}/knockout/rebuild`, {
+            method: 'POST',
+            headers: requestHeaders({ password, always: true })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(body.error || "The knockout could not be rebuilt");
+        }
+        _forgetShownMatches(id);
+        return body;
+    },
     // completeCompetition: POST /competitions/:id/complete. The only trigger
     // for a bracket-based competition (knockout, or mixed once its knockout is
     // running) to reach status "completed": MaybeAutoCompletePools only

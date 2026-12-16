@@ -4174,6 +4174,132 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/competitions/{id}/knockout/unseated:
+    get:
+      tags: [competitions]
+      summary: Who a saved knockout leaves out
+      description: |
+        Versions 2.0.0 to 2.8.0 could draw a pools + knockout competition that uses
+        **Oversized send +1** with some pool winners missing from the knockout, and
+        updating the app does not change a saved draw. This lists every pool place
+        that qualifies and has no place in the saved knockout, worked out from the
+        stored pools and bracket on every request.
+
+        `name`, `dojo` and `id` say who was left out, once every match of their pool
+        is finished and no tie-break is owed for the place; until then the pool and
+        the place are all there is. `canRebuild` is true while someone is missing and
+        no knockout match is running or holds a result. Byes do not count.
+
+        Everyone is in the knockout, or the competition has no knockout fed from
+        pools: 200 with an empty list. Organiser only, in self-run too. The names are
+        never hidden here, and no public answer carries this list.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+      responses:
+        '200':
+          description: The places left out, in pool order, possibly empty.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [missing, canRebuild]
+                properties:
+                  missing:
+                    type: array
+                    items:
+                      type: object
+                      required: [pool, rank, place]
+                      properties:
+                        pool:
+                          type: string
+                          example: Pool J
+                        rank:
+                          type: integer
+                          example: 1
+                        place:
+                          type: string
+                          example: 1st
+                        name:
+                          type: string
+                        dojo:
+                          type: string
+                        id:
+                          type: string
+                          description: The participant's id.
+                  canRebuild:
+                    type: boolean
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/competitions/{id}/knockout/rebuild:
+    post:
+      tags: [competitions]
+      summary: Lay out a knockout again that leaves people out
+      description: |
+        Replaces a saved knockout that leaves people out (see
+        `GET .../knockout/unseated`) with one laid out again from the pools. Pools,
+        pool results and the competition's status stay as they are, and a draw that
+        is hidden from the public stays hidden. The finishers of finished pools are
+        put back in, and each team's lineup for a knockout match moves to the match
+        the team now plays. Shiaijo and times are worked out again, no earlier than
+        the old knockout started on each shiaijo.
+
+        The old file is kept in the competition's folder under the name in `keptAs`.
+        The change history and the score log of the old knockout matches
+        are removed, because the new matches use the same ids.
+
+        No body. Broadcasts `draw_generated`, and `lineup_updated` naming the
+        competition when a team's lineup moved or was removed. Organiser only, in
+        self-run too.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+      responses:
+        '200':
+          description: The knockout is laid out again.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [keptAs]
+                properties:
+                  keptAs:
+                    type: string
+                    example: bracket.json.replaced-20261216-213045
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            Nothing is written and nothing is broadcast. `error` is the sentence the
+            page shows as it is.
+
+            * `nobody_unseated`: everyone who qualified already has a place.
+            * `knockout_fought`: a knockout match is running or holds a result.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, error]
+                properties:
+                  code:
+                    type: string
+                    enum: [nobody_unseated, knockout_fought]
+                  error:
+                    type: string
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/competitions/{id}/dojo-separation:
     get:
       tags: [competitions]

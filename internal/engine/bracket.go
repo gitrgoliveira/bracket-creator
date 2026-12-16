@@ -136,10 +136,11 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 // path's poolDraw, so both agree on which builder a given competition uses.
 //
 // poolMatches is the saved pool phase (the draw passes what generatePools
-// saved, the quarantine rebuild what is on disk): each court's knockout is
-// timed after that court's last pool bout (bc-kosc).
-func (e *Engine) generatePoolPreviewBracket(comp *state.Competition, poolMatches []state.MatchResult, courtFloor map[string]time.Time) error {
-	pools, err := e.store.LoadPools(comp.ID)
+// saved, a rebuild what is on disk): each court's knockout is timed after that
+// court's last pool bout (bc-kosc). h is where the pools are read and the
+// bracket saved: the store, or the transaction of RebuildKnockout.
+func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competition, poolMatches []state.MatchResult, courtFloor map[string]time.Time) error {
+	pools, err := h.LoadPools(comp.ID)
 	if err != nil {
 		return fmt.Errorf("loading pools for preview bracket: %w", err)
 	}
@@ -175,24 +176,38 @@ func (e *Engine) generatePoolPreviewBracket(comp *state.Competition, poolMatches
 	if err := checkEveryoneSeated(comp.ID, bracket, due, func(s seat) string { return s.name }); err != nil {
 		return err
 	}
-	return e.store.SaveBracket(comp.ID, bracket)
+	return h.SaveBracket(comp.ID, bracket)
 }
 
 // seat is one competitor's place in a bracket: their name, or the pool place
 // that stands for them until the pool is decided, and their participant id.
 type seat struct{ name, id string }
 
-// firstBouts lists who a freshly built bracket holds, each at the first bout
-// they fight: a side with nobody opposite moves on to the next round and is
-// counted there, so a competitor whose free round led nowhere is not listed.
-func firstBouts(b *state.Bracket) []seat {
+// sidesOf reads the two sides of a bracket match: as it stands now
+// (currentSides) or as it was drawn (drawnSides).
+type sidesOf func(m *state.BracketMatch) [2]seat
+
+func currentSides(m *state.BracketMatch) [2]seat {
+	return [2]seat{{m.SideA, m.SideAID}, {m.SideB, m.SideBID}}
+}
+
+func drawnSides(m *state.BracketMatch) [2]seat {
+	return [2]seat{{name: m.PlaceholderA}, {name: m.PlaceholderB}}
+}
+
+// firstBouts lists who a bracket holds, each from the first bout they fight: a
+// side with nobody opposite moves on to the next round and is counted there, so
+// a competitor whose free round led nowhere is not listed. Once results are in,
+// currentSides lists a winner again in each round they reached.
+func firstBouts(b *state.Bracket, sides sidesOf) []seat {
 	var seats []seat
-	for _, round := range b.Rounds {
-		for _, m := range round {
-			if m.SideA == "" || m.SideB == "" {
+	for ri := range b.Rounds {
+		for mi := range b.Rounds[ri] {
+			both := sides(&b.Rounds[ri][mi])
+			if both[0].name == "" || both[1].name == "" {
 				continue
 			}
-			for _, s := range []seat{{m.SideA, m.SideAID}, {m.SideB, m.SideBID}} {
+			for _, s := range both {
 				if !helper.IsWinnerOfPlaceholder(s.name) {
 					seats = append(seats, s)
 				}
@@ -210,7 +225,7 @@ func checkEveryoneSeated(compID string, b *state.Bracket, due []string, nameOf f
 		return nil // nobody to fight, so a bracket with no bout is right
 	}
 	var seated []string
-	for _, s := range firstBouts(b) {
+	for _, s := range firstBouts(b, currentSides) {
 		seated = append(seated, nameOf(s))
 	}
 	if err := helper.CheckEveryoneSeated(due, seated); err != nil {

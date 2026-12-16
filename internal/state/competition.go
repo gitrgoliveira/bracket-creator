@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"sync/atomic"
-	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 )
@@ -560,18 +559,7 @@ func (s *Store) QuarantineCompetitionFile(id, filename string) (string, error) {
 	if _, err := s.root.stat(path); err != nil {
 		return "", err
 	}
-	// Second granularity is enough to name a file an operator will read, but
-	// two quarantines inside one second must not collide and silently destroy
-	// the first -- the one thing this function exists to prevent. Probe for a
-	// free name rather than overwriting.
-	stamp := time.Now().UTC().Format("20060102-150405")
-	target := filename + ".corrupt-" + stamp
-	for i := 2; ; i++ {
-		if _, err := s.root.stat(s.compPath(id, target)); os.IsNotExist(err) {
-			break
-		}
-		target = fmt.Sprintf("%s.corrupt-%s-%d", filename, stamp, i)
-	}
+	target := s.setAsideName(id, filename, "corrupt")
 	if err := s.root.rename(path, s.compPath(id, target)); err != nil {
 		return "", err
 	}

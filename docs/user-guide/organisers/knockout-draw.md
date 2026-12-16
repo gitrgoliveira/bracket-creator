@@ -39,6 +39,8 @@ On one or two shiai-jo, the two qualifiers from the same pool can only meet in t
 
 The extra qualifiers take all the first-round places there are. When there are more of them than places, those left over start in the second round, alongside the pool winners. None of them needs fewer wins than a pool winner in the same block.
 
+Versions 2.0.0 to 2.8.0 could leave pool winners out of a knockout drawn with this option. Refer to [When a knockout leaves people out](run-tournament.md#when-a-knockout-leaves-people-out).
+
 ### Fit the knockout
 
 Fewer, fatter pools; the bracket fills exactly, no byes.

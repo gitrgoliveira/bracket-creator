@@ -1642,7 +1642,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// source competition at draw time, mirroring the Excel Tree sheet.
 		// League has no knockout stage, so skip it there.
 		if comp.Format == state.CompFormatMixed {
-			if err := e.generatePoolPreviewBracket(comp, poolMatches, courtFloor); err != nil {
+			if err := e.generatePoolPreviewBracket(e.store, comp, poolMatches, courtFloor); err != nil {
 				return err
 			}
 		}

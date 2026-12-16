@@ -53,6 +53,7 @@ const STUBBED_GLOBALS = {
   API: {
     estimateCompetitionSchedule: vi.fn().mockResolvedValue(null),
     fetchDrawWarnings: vi.fn().mockResolvedValue([]),
+    fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
     generateDraw: vi.fn().mockResolvedValue({}),
     startCompetition: vi.fn().mockResolvedValue({}),
     discardHeldWrite: vi.fn(() => true),

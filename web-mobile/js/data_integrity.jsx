@@ -29,7 +29,13 @@
 //          refused" claims, neither of which is true here. Up to THREE such
 //          entries can appear at once, one per affected file.
 //
-// One module because the three share an audience and a voice, and because the
+//   LEFT OUT  every file loads and nothing is blocked, but the saved knockout
+//          has no place for someone who qualified (UnseatedNotice). Versions
+//          2.0.0 to 2.8.0 could save one like that, and an update does not
+//          change a saved draw. Read from its own organiser route
+//          (GET .../knockout/unseated), never on the public wire.
+//
+// One module because the four share an audience and a voice, and because the
 // three surfaces that show them (the pool match list, the pool standings, the
 // competition overview) must not each invent their own wording for the same
 // state -- the way to keep a display rule consistent here is to give it one
@@ -41,7 +47,7 @@
 // every consumer takes an explicit opt-in, and only the admin surfaces pass it.
 // A spectator has nothing to do with a parse error, so they are never shown one.
 //
-// NOTE ON ARIA. The three notices carry no live-region role. They describe a
+// NOTE ON ARIA. These notices carry no live-region role. They describe a
 // condition that PERSISTS until someone repairs a file, and they sit in reading
 // order beside the rows they are about. Every other `role="status"` in this app
 // is on TRANSIENT state -- the pending-write banner, the reconnect pill, the
@@ -500,5 +506,102 @@ export function DataIssueBanner({ issues, competition, onReset, resetting, onRel
       ) : null}
       <MissingParticipantIDsNotice issues={missingIDs} />
     </>
+  );
+}
+
+// placeWords: a pool place in words, "winner of Pool J" or "2nd place of Pool A".
+function placeWords({ pool, rank, place }) {
+  return rank === 1 ? `winner of ${pool}` : `${place} place of ${pool}`;
+}
+
+// poolRuns: the letters of the named pools with neighbours joined, "H to P" or
+// "B, D and H to K". poolOrder is every pool's name in draw order.
+function poolRuns(names, poolOrder) {
+  const runs = [];
+  for (const name of names) {
+    const at = poolOrder.indexOf(name);
+    const last = runs[runs.length - 1];
+    if (last && at === last.at + 1) { last.at = at; last.letters.push(name); }
+    else runs.push({ at, letters: [name] });
+  }
+  const letter = (name) => name.replace(/^Pool /, "");
+  const parts = runs.flatMap(({ letters }) => (letters.length > 2
+    ? [`${letter(letters[0])} to ${letter(letters[letters.length - 1])}`]
+    : letters.map(letter)));
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}
+
+// unseatedWords: what the notice says about the places a saved knockout leaves
+// out. `people` lists them one by one, and is empty when a single sentence
+// covers them: every one a winner of a pool still being fought.
+export function unseatedWords({ missing, isTeam, poolOrder }) {
+  const n = missing.length;
+  const winners = missing.every((m) => m.rank === 1);
+  const who = winners
+    ? (n === 1 ? "pool winner has" : "pool winners have")
+    : isTeam
+      ? (n === 1 ? "team that qualified has" : "teams that qualified have")
+      : (n === 1 ? "person who qualified has" : "people who qualified have");
+  const title = `${n} ${who} no place in this knockout`;
+  if (winners && !missing.some((m) => m.name)) {
+    const pools = missing.map((m) => m.pool);
+    return {
+      title,
+      lead: `An older version of the app left out the ${n === 1 ? `winner of ${pools[0]}` : `winners of pools ${poolRuns(pools, poolOrder)}`}.`,
+      people: [],
+    };
+  }
+  return {
+    title,
+    lead: "An older version of the app left out:",
+    people: missing.map((m) => {
+      const words = placeWords(m);
+      if (!m.name) return words[0].toUpperCase() + words.slice(1);
+      return `${m.name}${!isTeam && m.dojo ? ` (${m.dojo})` : ""}, ${words}`;
+    }),
+  };
+}
+
+export function rebuildKnockoutPrompt(name) {
+  return {
+    message: `Rebuild the knockout of "${name}"? It will look different from one you have already `
+      + `printed or posted: who meets whom, the shiaijo and the times are worked out again. `
+      + `Every pool and every pool result stays as it is. The old knockout is kept in a file.`,
+    confirmLabel: "Rebuild the knockout",
+  };
+}
+
+export function rebuildKnockoutToast(keptAs) {
+  return `Knockout rebuilt. Everyone who qualified has a place. The old one is kept as ${keptAs}`;
+}
+
+// UnseatedNotice: the LEFT OUT class, on the competition's overview. The button
+// is offered only while no knockout match has been fought (canRebuild).
+export function UnseatedNotice({ missing, canRebuild, isTeam, poolOrder, onRebuild, rebuilding }) {
+  if (missing.length === 0) return null;
+  const { title, lead, people } = unseatedWords({ missing, isTeam, poolOrder });
+  return (
+    <div className="alert alert--warn data-issue data-issue--banner" data-testid="knockout-unseated">
+      <Icon name="alert-circle" className="data-issue__icon" />
+      <div>
+        <strong>{title}</strong>
+        <p>{lead}</p>
+        {people.length > 0 ? (
+          <ul className="data-issue__list">{people.map((p) => <li key={p}>{p}</li>)}</ul>
+        ) : null}
+        {canRebuild ? (
+          <>
+            <p>Rebuilding lays the knockout out again from the pools. Every pool and every pool result stays as it is.</p>
+            <div className="data-issue__actions">
+              <button type="button" className="btn btn--primary" onClick={onRebuild} disabled={rebuilding} aria-busy={rebuilding || undefined}>
+                {rebuilding ? "Rebuilding…" : "Rebuild the knockout"}
+              </button>
+            </div>
+          </>
+        ) : (
+          <p>The knockout cannot be rebuilt, because one of its matches has already started.</p>
+        )}
+      </div>
+    </div>
   );
 }

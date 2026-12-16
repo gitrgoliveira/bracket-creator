@@ -10,6 +10,7 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 
 const STUBBED_GLOBALS = {
   API: {
+    fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
     fetchDojoSeparation: vi.fn().mockResolvedValue([]),
     fetchSwapSuggestions: vi.fn().mockResolvedValue({ suggestions: [] }),
     subscribeToEvents: vi.fn(() => () => {}),

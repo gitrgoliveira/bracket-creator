@@ -48,6 +48,7 @@ const STUBBED_GLOBALS = {
     fetchCompetitions: vi.fn().mockResolvedValue([]),
     fetchCompetitionDetails: vi.fn().mockResolvedValue(null),
     fetchDrawWarnings: vi.fn().mockResolvedValue([]),
+    fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
     fetchCourtMatches: vi.fn().mockResolvedValue([]),
     subscribeToEvents: () => () => {},
     subscribeLocalMatchPatch: () => () => {},

@@ -587,6 +587,19 @@ Pool finishers move into the knockout bracket on their own. As soon as a pool's 
 
 ![The Bracket tab of a knockout of ten competitors, part-way through. The first column holds only the two first-round bouts, M1 and M2; everyone else first appears in a quarterfinal. M1 to M4 are scored, each winner ticked and joined to the row they fill. Quarterfinal M5 is marked NOW, the winners of M3 and M4 already face each other in semifinal M7, and the Final waits for the winners of M7 and M8.](../../screenshots/knockout-bracket-in-play.png)
 
+### When a knockout leaves people out
+
+Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses **Oversized send +1** with some pool winners missing from the knockout. Updating the app does not change a draw that is already saved. The competition's **Overview** then shows a notice such as "9 pool winners have no place in this knockout" and says who they are: by name once their pool is finished, or by pool until then. Only organisers see it.
+
+**Rebuild the knockout** lays the knockout out again from the pools, with a place for everyone who qualified:
+
+- Every pool and every pool result stays as it is, and the qualifiers of finished pools take their places.
+- The knockout looks different from one you have already printed or posted. Who meets whom, the shiai-jo and the times are worked out again, so print it again.
+- A team's lineup for a knockout match moves with the team.
+- The old knockout is kept in the competition's folder, as `bracket.json.replaced-` and the date and time.
+
+Once a knockout match has started, the notice still names the people who are missing, but the knockout can no longer be rebuilt.
+
 Other pages cover the rest of match play:
 
 - For the four competition formats and the Swiss round-by-round flow, refer to [Formats](formats.md).

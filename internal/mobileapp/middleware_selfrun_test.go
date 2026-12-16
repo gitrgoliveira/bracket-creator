@@ -297,6 +297,10 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		// start, as their OpenAPI entries say, in self-run too.
 		{http.MethodGet, "/api/competitions/some-id/draw/swap-suggestions"},
 		{http.MethodGet, "/api/competitions/some-id/dojo-separation"},
+		// Who a saved knockout leaves out, with their names, and laying it
+		// out again.
+		{http.MethodGet, "/api/competitions/some-id/knockout/unseated"},
+		{http.MethodPost, "/api/competitions/some-id/knockout/rebuild"},
 	}
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodPost, "/api/competitions/:id/draw/swap"),
 		"POST /api/competitions/:id/draw/swap must be organiser-only in self-run")

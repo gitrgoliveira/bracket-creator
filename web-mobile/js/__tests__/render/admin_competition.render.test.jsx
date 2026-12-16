@@ -73,6 +73,7 @@ const STUBBED_GLOBALS = {
     // Advisory fetch made on every competition mount; per-test overrides in the
     // draw-warning suite below.
     fetchDrawWarnings: vi.fn().mockResolvedValue([]),
+    fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
   },
 };
 

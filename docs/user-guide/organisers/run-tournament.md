@@ -746,7 +746,7 @@ If the finish falls after midnight, the tile says so.
 The tile also says which count the estimate uses:
 
 - While the competition is in setup, the estimate uses the [expected number](#expected-participants-and-the-estimate-on-a-new-competition) until more people have registered than that. The tile says so, for example *For 40 expected participants (12 registered)*. When the competition uses check-in, that line counts people who have checked in. It then says *checked in* instead of *registered*.
-- A competition in setup with no expected number, or with at least as many registrations as expected, shows no count.
+- A competition in setup with no expected number, or with at least as many registrations as expected, shows no count. If nobody has registered either, the estimate assumes 10 entries until someone does.
 - Once the draw is made, the finish comes from the match times the draw gave. The tile then reads *For the 18 participants in the draw*.
 
 ![The Overview of a competition in setup: the Est. duration tile reads about 1h 50m, finishes about 11:20, for 24 expected participants (0 registered), and the strip below lists the time for each shiai-jo and the opening ceremony and lunch pauses.](../../screenshots/mobile-overview-estimate.png)
@@ -805,7 +805,7 @@ Repair its `config.md` file, then restart the server, and the conversion runs ag
 
 ### Expected participants and the estimate on a new competition
 
-The **Add competition** form has an **Expected participants** field (**Expected teams** for a team competition). Enter how many you expect to register, so you can plan the day before the entries are in. It accepts a whole number from 0 to 1024. Every estimate uses your number until more people than that have registered. If fewer register, it still uses your number, so lower it to use the registrations. When the competition uses check-in, the estimate compares your number with the people who have checked in. The number is kept with the competition, and you can change it in the competition's **Settings**. A line under the field there says which count the estimates use now. Once the draw is made, the estimate uses the participants in the draw and your number no longer matters.
+The **Add competition** form has an **Expected participants** field (**Expected teams** for a team competition). Enter how many you expect to register, so you can plan the day before the entries are in. It accepts a whole number from 0 to 1024. Every estimate uses your number until more people than that have registered. If fewer register, it still uses your number, so lower it to use the registrations. When the competition uses check-in, the estimate compares your number with the people who have checked in. The number is kept with the competition, and you can change it in the competition's **Settings**. A line under the field there says which count the estimates use now. If you leave the field empty, every estimate assumes 10 entries until someone registers. Once the draw is made, the estimate uses the participants in the draw and your number no longer matters.
 
 While you fill in the form, a live estimate below the fields shows about how long the competition will take and when it finishes. It uses the format, the number of shiai-jo, the match durations and the tournament's pauses. It appears once the form has an expected number above 0 and a start time, and updates as you change the fields. If the finish falls after midnight, the estimate says so and suggests an earlier start or more shiai-jo. Once the draw is made, the finish comes from the draw itself and no longer from the estimate.
 
@@ -838,7 +838,7 @@ When two competitions on the same shiai-jo overlap, both are marked. An overlap 
 The calendar can also show the following:
 
 - **Not on the calendar**, a tray of competitions that cannot be placed yet. For example, one needs a start time or a date, or its date is outside the tournament. Each one names the reason, so open the competition's **Settings** to fix it. A line above the calendar tells you how many there are. It has a **Show them** button that scrolls to the tray.
-- **A competition of unknown length.** A competition with no participants yet and no expected number is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
+- **A competition of unknown length.** With nobody registered and no expected number, the calendar plans a competition for 10 entries. If its settings cannot make a draw of 10, for example because its pools hold 12, it is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
 - **Settings that could not be read.** A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's `config.md` file rather than think it was never created.
 - **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. **Change it** opens that pause so you can correct it.
 
@@ -856,7 +856,7 @@ Good to know:
 
 - Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
 - A competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. Spectators see it as an estimate, so they cannot tell the draw was made.
-- A competition with no participants yet shows its start, and says its finish time is not known yet.
+- A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.
 - Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
 - A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.

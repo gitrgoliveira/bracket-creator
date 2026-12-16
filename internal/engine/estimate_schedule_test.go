@@ -700,12 +700,27 @@ func TestEstimateScheduleForCompetition_ExpectedParticipants(t *testing.T) {
 // competition with no roster and no expected count answers the zero estimate
 // with neither participants key on the wire, and that EstimateForCounts never
 // carries them, so the golden record (schedule_golden.json) is unchanged.
+// Nobody registered and no expected count: the estimate is for 10 and says the
+// count is the default's, so no screen reads it as the organiser's or the roster's.
+func TestEstimateScheduleForCompetition_NobodyRegisteredUsesDefault(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	require.NoError(t, store.SaveCompetition(&state.Competition{
+		ID: "est-default", Format: state.CompFormatKnockout, Courts: []string{"A"}, Status: state.CompStatusSetup,
+	}))
+	est, err := eng.EstimateScheduleForCompetition("est-default")
+	require.NoError(t, err)
+	assert.Equal(t, 10, est.Participants)
+	assert.Equal(t, ParticipantsSourceDefault, est.ParticipantsSource)
+	assert.Positive(t, est.TotalDurationMinutes)
+}
+
 func TestEstimateScheduleForCompetition_NoCountNoParticipantsKeys(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	const compID = "est-no-count"
 	require.NoError(t, store.SaveCompetition(&state.Competition{
 		ID:                           compID,
-		Format:                       state.CompFormatKnockout,
+		Format:                       state.CompFormatMixed,
+		PoolSize:                     12, // more than the default count can draw
 		Kind:                         "individual",
 		Courts:                       []string{"A"},
 		StartTime:                    "09:00",

@@ -107,8 +107,8 @@ type ScheduleEstimate struct {
 	// last slot there; only set on the per-competition estimate of a drawn competition.
 	CourtEnds map[string]string `json:"courtEnds,omitempty"`
 	// Participants is the entry count the per-competition estimate used and
-	// ParticipantsSource where it came from (ParticipantsSourceRoster or
-	// ParticipantsSourceExpected); both are left empty by EstimateForCounts and
+	// ParticipantsSource where it came from (ParticipantsSourceRoster,
+	// ParticipantsSourceExpected or ParticipantsSourceDefault); both are left empty by EstimateForCounts and
 	// when the count is 0.
 	Participants       int    `json:"participants,omitempty"`
 	ParticipantsSource string `json:"participantsSource,omitempty"`

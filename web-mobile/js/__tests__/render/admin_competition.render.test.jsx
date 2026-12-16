@@ -1613,6 +1613,15 @@ describe('Overview Est. duration tile (p2-overview)', () => {
     expect(t.textContent).toContain('For 8 expected teams');
   });
 
+  it('never names the count assumed while nobody has registered', async () => {
+    const c = await mountWithEstimate(
+      { totalDurationMinutes: 30, bestCaseMinutes: 30, worstCaseMinutes: 30, perCourtMinutes: [30], participants: 10, participantsSource: 'default' },
+      { startTime: '09:30', players: [] },
+    );
+    expect(tile(c).textContent).toContain('Finishes about 10:00');
+    expect(tile(c).querySelector('.stat-box__count')).toBeNull();
+  });
+
   it('after the draw counts the draw and finishes at the latest court end', async () => {
     const c = await mountWithEstimate(
       { totalDurationMinutes: 60, bestCaseMinutes: 60, worstCaseMinutes: 60, perCourtMinutes: [60, 50], courtEnds: { A: '11:00', B: '16:45' }, participants: 18, participantsSource: 'roster' },

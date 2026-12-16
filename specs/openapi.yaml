@@ -14653,11 +14653,13 @@ components:
             by stateless estimates and when the count is 0.
         participantsSource:
           type: string
-          enum: [roster, expected]
+          enum: [roster, expected, default]
           description: >
             Where the entry count on `participants` came from: `roster` (the
-            counted roster, filtered to checked in when check-in applies) or
-            `expected` (the organiser's expected entry count). Set only by the
+            counted roster, filtered to checked in when check-in applies),
+            `expected` (the organiser's expected entry count) or `default` (10,
+            assumed while the competition is in setup with nobody registered and
+            no expected count; no screen names it). Set only by the
             stored per-competition estimate: left empty / omitted on the draft
             estimate, whose count is the one it was asked for, and when
             `participants` is not set.

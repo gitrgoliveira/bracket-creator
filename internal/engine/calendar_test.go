@@ -141,6 +141,7 @@ func TestCalendar_SetupCompWithLeftoverSlotsPlacedByStartTime(t *testing.T) {
 		Courts:    []string{"A"},
 		Status:    state.CompStatusSetup,
 	}))
+	saveTestParticipants(t, store, "leftover", []string{"P1", "P2"})
 	require.NoError(t, store.SavePoolMatches("leftover", []state.MatchResult{
 		{ID: "old-slot", Court: "A", ScheduledAt: "15:00", Status: state.MatchStatusScheduled},
 	}))
@@ -150,7 +151,7 @@ func TestCalendar_SetupCompWithLeftoverSlotsPlacedByStartTime(t *testing.T) {
 	place := eng.PlaceCompetition(comp, tourn)
 
 	require.True(t, place.Placed)
-	assert.Equal(t, "minimum", place.LengthSource)
+	assert.Equal(t, "estimate", place.LengthSource)
 	// Must be placed starting at 09:00 (540m), NOT at 15:00
 	assert.Equal(t, 9*60, place.Windows["A"].Start)
 }
@@ -250,6 +251,7 @@ func TestCalendar_PastMidnight(t *testing.T) {
 		Status:    state.CompStatusSetup,
 	}
 	require.NoError(t, store.SaveCompetition(comp))
+	saveTestParticipants(t, store, "late", []string{"P1", "P2"})
 
 	place := eng.PlaceCompetition(comp, tourn)
 	require.True(t, place.Placed)
@@ -288,7 +290,51 @@ func TestCalendar_EstimateFailurePlacedAtMinimum(t *testing.T) {
 	assert.Equal(t, 9*60+MinClashFootprintMinutes, place.Windows["A"].End)
 }
 
-func TestCalendar_NoParticipantsAndNoExpectedCountAtMinimum(t *testing.T) {
+// With nobody registered and no expected count, a competition is as long as one
+// that expects 10, and reads as an ordinary estimate. A set number or the first
+// registration replaces the 10.
+func TestCalendar_NobodyRegisteredIsEstimatedForTen(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Name:         "Tourn",
+		Date:         "01-07-2026",
+		DurationDays: 1,
+		Courts:       []string{"A"},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+
+	place := func(id string, expected int, names ...string) CompetitionPlacement {
+		t.Helper()
+		comp := &state.Competition{
+			ID:                   id,
+			Date:                 "01-07-2026",
+			StartTime:            "09:00",
+			Format:               state.CompFormatLeague,
+			Courts:               []string{"A"},
+			ExpectedParticipants: expected,
+			Status:               state.CompStatusSetup,
+		}
+		require.NoError(t, store.SaveCompetition(comp))
+		if len(names) > 0 {
+			saveTestParticipants(t, store, id, names)
+		}
+		p := eng.PlaceCompetition(comp, tourn)
+		require.True(t, p.Placed)
+		return p
+	}
+
+	empty := place("empty", 0)
+	assert.Equal(t, "estimate", empty.LengthSource)
+	assert.Empty(t, empty.LengthReason)
+	assert.Equal(t, place("ten", 10).Windows, empty.Windows)
+
+	assert.Less(t, place("expects-4", 4).Windows["A"].End, empty.Windows["A"].End)
+	assert.Less(t, place("three-in", 0, "P1", "P2", "P3").Windows["A"].End, empty.Windows["A"].End)
+}
+
+// Pools of 12 cannot be drawn for 10, so the length stays unknown rather than
+// reading as a fault in the settings.
+func TestCalendar_NobodyRegisteredAndPoolsOfMoreThanTenAtMinimum(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	tourn := &state.Tournament{
 		Name:         "Tourn",
@@ -299,12 +345,14 @@ func TestCalendar_NoParticipantsAndNoExpectedCountAtMinimum(t *testing.T) {
 	require.NoError(t, store.SaveTournament(tourn))
 
 	comp := &state.Competition{
-		ID:                   "empty",
-		Date:                 "01-07-2026",
-		StartTime:            "09:00",
-		Courts:               []string{"A"},
-		ExpectedParticipants: 0,
-		Status:               state.CompStatusSetup,
+		ID:          "empty",
+		Date:        "01-07-2026",
+		StartTime:   "09:00",
+		Format:      state.CompFormatMixed,
+		PoolSize:    12,
+		PoolWinners: 2,
+		Courts:      []string{"A"},
+		Status:      state.CompStatusSetup,
 	}
 	require.NoError(t, store.SaveCompetition(comp))
 
@@ -313,6 +361,10 @@ func TestCalendar_NoParticipantsAndNoExpectedCountAtMinimum(t *testing.T) {
 	assert.Equal(t, "minimum", place.LengthSource)
 	assert.Equal(t, "no_participants", place.LengthReason)
 	assert.Equal(t, 9*60+MinClashFootprintMinutes, place.Windows["A"].End)
+
+	est, err := eng.EstimateScheduleForCompetition("empty")
+	require.NoError(t, err)
+	assert.Zero(t, est.TotalDurationMinutes)
 }
 
 func TestPlaceCompetition_PastSetupEmptyRosterWithExpectedIsNoParticipantsMinimum(t *testing.T) {

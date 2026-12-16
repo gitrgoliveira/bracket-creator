@@ -350,7 +350,7 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
 
 /**
  * Keeps every block under root to whole lines. A block is as tall as its
- * minutes, so its text can run past its foot; the line the foot would cut is
+ * minutes (22 px at least), so its text can run past its foot; the line the foot would cut is
  * clamped to the lines that fit and the lines after it are left out. The
  * name always stays, and a short block is left alone (it shows one line at
  * rest and lifts on hover or focus). A block that shows its name only (too

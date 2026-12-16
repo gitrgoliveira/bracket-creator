@@ -12748,9 +12748,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   box-shadow: var(--shadow);
 }
 
-/* A block is as tall as its minutes, so a short competition clips its own
-   text and Move button at rest rather than paint over the next one on its
-   lane. Hovering or focusing it lifts it to the placeholder's height for as
+/* A block is as tall as its minutes, with a least height for one line, so a
+   short competition shows only what fits at rest rather than paint over the
+   next one on its lane. Hovering or focusing it lifts it to the placeholder's height for as
    long as the pointer or focus stays, so the name, time and Move are there to
    read and reach. */
 .cal-block:hover,
@@ -12905,8 +12905,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 @media (pointer: coarse) {
   /* The name and time lines beside the 44 px Move button keep clear of it;
      the lines below it use the block's full width, which a phone's narrow
-     lane needs. A block with no Move button keeps all of its width. Every
-     block is drawn at its real length: one too short for Move shows its name
+     lane needs. A block with no Move button keeps all of its width. No
+     block is made taller to fit Move: one too short for it shows its name
      only (cal-block--name-only, touchMoveFits in admin_calendar.jsx). */
   .cal-block--movable .cal-block__content::before {
     content: '';
@@ -12929,7 +12929,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   .cal-block--narrow.cal-block--movable .cal-block__name {
     -webkit-line-clamp: 3;
   }
-  /* Name only, at its real length: a touch screen keeps a hover after a tap,
+  /* Name only, at its own height: a touch screen keeps a hover after a tap,
      so the block neither lifts nor shows its other lines then either. */
   .cal-block--name-only:hover,
   .cal-block--name-only:focus-within {

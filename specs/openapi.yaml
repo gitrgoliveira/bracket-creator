@@ -4818,6 +4818,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleEstimate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/competitions/{id}/schedule/clashes:
+    get:
+      tags: [competitions]
+      summary: List the competitions this one clashes with
+      description: |
+        The other competitions on the same date whose time overlaps this one's
+        on a shiaijo both use, sorted by name. Empty when there are none, or
+        when this competition has no date, no readable start time, or a draw
+        that cannot be read. One dated outside the tournament's days is still
+        checked. A clash is a warning only: no save is refused for one.
+
+        In self-run mode this is an organiser action: it requires
+        `X-Tournament-Password`.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+      responses:
+        '200':
+          description: The clashes, one per other competition.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [otherCompId, otherCompName, date, sharedCourts, overlapStart, overlapEnd]
+                  properties:
+                    otherCompId:
+                      type: string
+                    otherCompName:
+                      type: string
+                    date:
+                      type: string
+                      description: The date both competitions are on.
+                    sharedCourts:
+                      type: array
+                      items:
+                        type: string
+                      description: The shiaijo on which their times overlap.
+                    overlapStart:
+                      type: string
+                      description: Start of the earliest overlap, HH:MM.
+                    overlapEnd:
+                      type: string
+                      description: End of the earliest overlap, HH:MM. Past midnight it counts on, so 00:15 reads 24:15.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -9914,7 +9971,8 @@ paths:
         self-run and the draw is made. A competition whose draw is hidden shows
         only while the calendar is published, at its draw's planned times, with
         `lengthSource` `estimate`. No competitor, pool or match of the draw
-        reaches the answer, but its times can change when the draw is made.
+        reaches the answer, but its times can show that the draw is made: they
+        can change then, and each shiaijo can get its own finish.
 
         Every caller reads the same answer, the organiser included.
 
@@ -13055,7 +13113,8 @@ components:
             check-in applies), ignored from draw ready on. Not output-affecting
             so editable in every status. A team competition reads it as teams
             (the field is labelled Expected teams in the app). 0 or absent means
-            not set. Rejected with 400 outside 0 to 1024: "Expected participants
+            not set. While it is not set and nobody has registered, the estimate
+            assumes 10, unless the settings give no estimate for 10. Rejected with 400 outside 0 to 1024: "Expected participants
             must be a whole number from 0 to 1024."
         checkInEnabled:
           type: boolean

@@ -313,7 +313,7 @@ Switching back to the original format keeps them.
 
 In an officiated tournament, the **Settings** tab also holds **Competitor names on public pages**, with **Links stop working at**. For the choices that have one, it also holds the **Competition link** to copy or print as a QR code. A Swiss competition does not offer it. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 
-A new competition always has a start time: the Create competition form fills one in (refer to [Sharing a shiai-jo between competitions](#sharing-a-shiai-jo-between-competitions)), and a start time cannot be left empty. A competition saved without one in an earlier version keeps none until you give it one.
+A new competition always has a start time: the **Add competition** form fills one in (refer to [Sharing a shiai-jo between competitions](#sharing-a-shiai-jo-between-competitions)), and a start time cannot be left empty. A competition saved without one in an earlier version keeps none until you give it one.
 
 On a drawn competition, a **Date** or **Start time** change moves its matches. Refer to [Moving a competition on the calendar](#moving-a-competition-on-the-calendar) for how it waits for time changes still held on this device.
 
@@ -855,7 +855,7 @@ Spectators have a calendar of their own, on the public **Schedule** page. They c
 Good to know:
 
 - Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
-- A competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. Spectators see it as an estimate, and who fights whom stays hidden. The times can change when you make the draw, so someone watching closely could tell that there is one.
+- Once the calendar is published, a competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. The timetable on a computer draws it with a dashed edge, as an estimate. The list on a phone does not mark it. Who fights whom stays hidden. When you make the draw, the times can change and each shiai-jo can get its own finish time. Someone looking closely could therefore tell that there is a draw.
 - A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.
 - Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
@@ -874,7 +874,7 @@ Drag a competition's block to another day, start time or shiai-jo. An outline on
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.
 - A phone shows no Move buttons: tap a block to open its competition.
 
-Every block is drawn at its real start and end, so a short one may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
+Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
 
 Pause times are drawn as bands across each day. A pause that the matches go on through is drawn lighter, and its band ends with *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 
@@ -916,7 +916,7 @@ Several competitions may be assigned the same shiai-jo. By default they run one 
 
 Scheduled times are clock times within one day. Another competition on a shared shiai-jo may be planned to run until midnight or later. The draw is then refused with a message naming the shiai-jo and that competition. Move this competition to another shiai-jo or day, or re-time the other one with **Auto-schedule competition**.
 
-The Create competition form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. A start time filled in from a click on the competition calendar stays too. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.
+The **Add competition** form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. A start time filled in from a click on the competition calendar stays too. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.
 
 A few limits apply:
 

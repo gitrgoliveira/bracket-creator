@@ -50,7 +50,7 @@ type PublicPlacement struct {
 	Windows map[string]state.CourtWindow `json:"windows"`
 	// LengthSource is "draw", "estimate" or "minimum". An estimate made for the
 	// organiser's expected count reads "estimate": whose count it was is theirs.
-	// So does a hidden draw's planned length: that a draw exists is not public.
+	// So does a hidden draw's planned length, since that draw is not public yet.
 	LengthSource string `json:"lengthSource"`
 	PastMidnight bool   `json:"pastMidnight,omitempty"`
 }
@@ -102,8 +102,9 @@ func (e *Engine) HasPublicCalendar(tourn *state.Tournament, readsAsSetup func(*s
 // whether the draw of a competition is hidden from the public. Such a
 // competition shows only on a published calendar, placed at its draw's planned
 // times, and its length reads "estimate" rather than "draw". Nothing of the
-// draw's contents is sent, but the times moving when the draw is made can show
-// a close watcher that there is one (operator decision on bc-pcal).
+// draw's contents is sent, but the times can show a close watcher that there is
+// one: they can move when it is made, and only a draw gives each shiaijo its own
+// finish (operator decision on bc-pcal).
 func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*PublicCalendarResult, error) {
 	out := &PublicCalendarResult{
 		Days:         []PublicCalendarDay{},

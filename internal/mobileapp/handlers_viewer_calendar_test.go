@@ -143,9 +143,8 @@ func TestPublicCalendar_SelfRunDrawShowsOnceMade(t *testing.T) {
 
 // A hidden draw shows on the published calendar at its planned times, the
 // window the organiser's calendar gives it, but nothing of its contents reaches
-// the answer and its length reads as an estimate, so the public cannot tell a
-// draw was made. Every shape whose draw writes settings or whose estimate reads
-// the roster is covered.
+// the answer and its length reads as an estimate. Every shape whose draw writes
+// settings or whose estimate reads the roster is covered.
 func TestPublicCalendar_HiddenDrawShowsItsPlannedTimes(t *testing.T) {
 	shapes := map[string]func(*state.Competition){
 		"mixed":            nil,

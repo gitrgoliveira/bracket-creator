@@ -38,9 +38,9 @@ export const MOVE_ROW_PX = 46;
 export const NAME_ROW_PX = 22;
 
 /**
- * Does a touch tablet's Move button fit in a block this tall? A block is drawn
- * at its real length, so one too short for it shows its name only, opens on a
- * tap and is moved by press and hold (or the M key) instead.
+ * Does a touch tablet's Move button fit in a block this tall? No block is made
+ * taller to fit it: one too short shows its name only, opens on a tap and is
+ * moved by press and hold (or the M key) instead.
  */
 export function touchMoveFits(height, narrow) {
   return height >= (narrow ? NAME_ROW_PX + MOVE_ROW_PX : MOVE_ROW_PX);

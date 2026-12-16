@@ -2716,15 +2716,24 @@ when a new server build is running.</p>
 <p><strong>SSE</strong>: one stream per client carrying these events: <code>match_updated</code>, <code>competition_started</code>,
   <code>competition_completed</code>, <code>competitor_status_updated</code>, <code>participants_updated</code>,
   <code>tournament_updated</code>, <code>schedule_updated</code>, <code>lineup_updated</code>, <code>draw_generated</code>, <code>draw_discarded</code>,
-  <code>swiss_round_generated</code>, <code>announcement</code>, <code>password_reset</code>, <code>bracket_quarantined</code> and
-  <code>court_control_updated</code>, plus the resilience control events <code>resync_required</code> and <code>heartbeat</code>.
-  <code>court_control_updated</code> goes to organiser streams only. It is sent when a shiai-jo passes to
-  another tab or tablet or is freed, which for a shiai-jo given back is once its 10 s grace ends.
-  A console's heartbeat claim announces nothing. Every real event is stamped with a
-  monotonic <code>seq</code> written as the SSE <code>id:</code> line, so the browser's <code>Last-Event-ID</code> advances
-  automatically. A tap does not push by itself: the server replays the match and pushes the
-  resulting <code>match_updated</code>. For a running match these pushes are held to at most four a second,
-  with a final push carrying the newest state. Any other push goes at once.</p>
+  <code>draw_visibility_changed</code>, <code>swiss_round_generated</code>, <code>announcement</code>, <code>password_reset</code>,
+  <code>bracket_quarantined</code>, <code>court_control_updated</code>, <code>address_checked</code> and <code>address_status_updated</code>,
+  plus the resilience control events <code>resync_required</code> and <code>heartbeat</code>.
+  <code>draw_visibility_changed</code> is sent when a draft's draw is published or hidden again.
+  Three events are for the organiser, and every other stream is sent them with no data:</p>
+<ul>
+<li><code>court_control_updated</code> is sent when a shiai-jo passes to another tab or tablet or is freed,
+  which for a shiai-jo given back is once its 10 s grace ends. A console's heartbeat claim
+  announces nothing.</li>
+<li><code>address_checked</code> is sent when a phone test of the tournament's address passes.</li>
+<li><code>address_status_updated</code> is sent when the stored address confirmation or the print records
+  change.</li>
+</ul>
+<p>Every real event is stamped with a monotonic <code>seq</code> written as the SSE <code>id:</code> line, so the
+browser's <code>Last-Event-ID</code> advances automatically. A tap does not push by itself: the server
+replays the match and pushes the resulting <code>match_updated</code>. For a running match these pushes
+are held to at most four a second, with a final push carrying the newest state. Any other push
+goes at once.</p>
 </li>
 </ul>
 <h2 id="3-real-time-delivery-reconnect-sse-hub">3. Real-time delivery &amp; reconnect (SSE hub)</h2>

@@ -161,15 +161,12 @@ func blankDraw(comp *state.Competition, courts []string, n int) (*blankLayout, e
 		layout.pools = pools
 		if c.Format == state.CompFormatMixed {
 			// The draw's knockout, refused as generatePoolPreviewBracket
-			// refuses it: never a workbook without the Tree sheets.
-			draw, _, err := buildPoolFedDraw(&c, pools, len(courts))
+			// refuses it: never a workbook without the Tree sheets, or with a
+			// place missing from them.
+			layout.draw, err = newPoolFedDraw(&c, pools, len(courts))
 			if err != nil {
 				return nil, blankUnbuildable(n, err.Error())
 			}
-			if draw == nil {
-				return nil, blankUnbuildable(n, blankKnockoutUndrawable)
-			}
-			layout.draw = draw
 		}
 	default:
 		// A standalone knockout, drawn as generateKnockout draws one
@@ -190,6 +187,14 @@ func blankDraw(comp *state.Competition, courts []string, n int) (*blankLayout, e
 			keys[i] = keyOf[leaf]
 		}
 		layout.draw = knockoutDrawFromLeaves(leaves, keys, len(courts))
+		due := make([]string, len(places))
+		for i, p := range places {
+			due[i] = p.Name
+		}
+		// The check's own words name the missing, who here are stand-ins.
+		if helper.CheckEveryoneSeated(due, helper.TreeLeafLabels(layout.draw.Root)) != nil {
+			return nil, blankUnbuildable(n, blankKnockoutUndrawable)
+		}
 		layout.roster = seeded
 	}
 	return layout, nil

@@ -4814,6 +4814,11 @@ paths:
         that address changes. This GET is therefore a write: it updates
         `qr-address.json` and moves the backup fingerprint. A record that
         cannot be written is logged and never fails the download.
+
+
+        A knockout that leaves people out (`GET .../knockout/unseated`) and can no
+        longer be rebuilt is printed with a note naming the pools, never a person.
+        The results workbook (`GET .../export-results`) is refused and noted alike.
       security:
         - TournamentPassword: []
       parameters:
@@ -4837,6 +4842,16 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            `knockout_leaves_out`: a saved knockout it would print leaves people
+            out and can still be rebuilt, so nothing is printed. `competitions`
+            says which, and how many are missing, never who. Rebuild each one first
+            (`POST /api/competitions/{id}/knockout/rebuild`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnockoutLeavesOut'
         '422':
           description: >-
             The competition cannot be exported, and the error names the fix: a
@@ -4860,9 +4875,8 @@ paths:
         Prints every competition's workbook (`GET
         /api/competitions/{id}/export`) to PDF with LibreOffice and answers
         the PDFs of the requested group as a ZIP archive. `all` answers every
-        group. A competition that cannot be printed (Swiss, a stored bracket
-        that no longer matches its settings, a competition with no draw that
-        cannot be sized) is left out and named in the `X-Skipped-Competitions`
+        group. A competition that cannot be printed (Swiss, or a competition
+        with no draw that cannot be sized) is left out and named in the `X-Skipped-Competitions`
         header and in a `SKIPPED-COMPETITIONS.txt` entry of the archive.
 
 
@@ -4908,6 +4922,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
+        '409':
+          description: |
+            `knockout_leaves_out`: a saved knockout it would print leaves people
+            out and can still be rebuilt, so nothing is printed. `competitions`
+            says which, and how many are missing, never who. Rebuild each one first
+            (`POST /api/competitions/{id}/knockout/rebuild`).
+            The `registration`, `names` and `tags` types show no knockout and are
+            never refused.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnockoutLeavesOut'
           $ref: '#/components/responses/Unauthorized'
         '422':
           description: >-
@@ -10927,6 +10953,32 @@ components:
         `superseded` list.
         The remaining match-write endpoint, /quick-score, builds its result
         server-side without a client stamp; the server stamps it with its own
+    KnockoutLeavesOut:
+      type: object
+      required: [code, error, competitions]
+      properties:
+        code:
+          type: string
+          enum: [knockout_leaves_out]
+        error:
+          type: string
+        competitions:
+          type: array
+          items:
+            type: object
+            required: [id, name, count, winners, isTeam]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              count:
+                type: integer
+              winners:
+                type: boolean
+                description: Every one of them is a pool's winner.
+              isTeam:
+                type: boolean
         time, never older than the stored result, so it always applies; it
         nonetheless maps the superseded
         condition to this same shape rather than to a 500, so that adding a

@@ -55,9 +55,7 @@ var engineOnlySheets = []string{helper.SheetTags}
 // overlays, and whatever either grows later), so this test keeps asserting
 // that those extras never silently diverge. The extraction made the test
 // pass more trivially for the SHARED steps, not pointless: it is what caught
-// this bead's own kachinuki_team_bracket_bouts fixture regression when the
-// bracket-draw-mismatch guard (see ErrBracketDrawMismatch) was widened to
-// cover more than the bronze-only shape.
+// this bead's own kachinuki_team_bracket_bouts fixture regression.
 //
 // Table-driven over competition SHAPES: a single non-kachinuki fixture is not
 // enough, because Engine.collectKachinukiMatches returns nil for a
@@ -118,21 +116,8 @@ func TestExportPipelineSheetParity(t *testing.T) {
 			// read straight off disk, independent of pool/elimination-sheet
 			// rendering.
 			//
-			// Format is Knockout, not Mixed (mp-yuy8 task 1): a Mixed
-			// competition with an EMPTY pools list but a bracket that
-			// already carries real round content is not a shape any real
-			// write path produces (Mixed always populates pools.csv before
-			// it ever builds a bracket), and since bracketHasKnockoutContent
-			// was widened to refuse a stored bracket with non-empty Rounds
-			// that this workbook cannot re-derive a draw for,
-			// EliminationDraw's pool-fed branch returning nil for an empty
-			// pools list (not a genuine re-derivation failure) would
-			// otherwise trip that refusal here. Knockout with no pools is
-			// the shape this fixture actually needs: KnockoutLeavesFromBracket
-			// reads the leaf order straight off the same hand-crafted
-			// bracket, so the draw derives cleanly and the Kachinuki Detail
-			// sheet assertion below still exercises the same "independent of
-			// pool/elimination rendering" data path.
+			// Format is Knockout, not Mixed: a Mixed competition with no pools
+			// but a saved bracket is not a shape any write path produces.
 			name: "kachinuki_team_bracket_bouts",
 			configure: func(t *testing.T, store *state.Store, eng *engine.Engine, compID string) {
 				t.Helper()
@@ -284,76 +269,6 @@ func TestExportPipelineSheetParity(t *testing.T) {
 				"case %q: results sheet list must equal the engine sheet list (minus engineOnlySheets), in order", tc.name)
 		})
 	}
-}
-
-// TestExportPipeline_BronzeOnlyMismatchErrorsInBothBuilders pins mp-yuy8
-// PHASE 3's correction: a persisted bracket that already carries a
-// third-place bout, but whose knockout draw cannot be re-derived at export
-// time, is a state conflict, not a partial-render opportunity. Both workbook
-// builders (engine.RenderCompetitionWorkbook, shared by
-// Engine.ExportCompetitionXlsx and BuildResultsWorkbook) must now refuse this
-// shape with engine.ErrBracketDrawMismatch rather than rendering an
-// Elimination Matches sheet that carries only the lone 3rd-place block and no
-// other knockout content -- a silently-partial workbook the operator has no
-// way to tell is partial.
-//
-// The fixture and its reachability story are unchanged from the original
-// bronze-only-fallback test this replaces: reachable through a real write
-// path, not just a hand-edited bracket.json. comp.ExtraQualifiers carries no
-// `started` guard in PUT /api/competitions/:id
-// (internal/mobileapp/handlers_competition.go) -- unlike its
-// Naginata/Engi/Format/Kind/TeamMatchType siblings, which all reject a change
-// once the competition has started, `current.ExtraQualifiers =
-// comp.ExtraQualifiers` merges unconditionally past draw-ready. An operator
-// can therefore flip a Naginata competition's ExtraQualifiers to a value
-// buildPoolFedDraw has no draw for at the CURRENT pool shape after the
-// original bracket -- bronze block included, since Naginata itself IS locked
-// post-start -- was already built. This fixture hand-constructs the resulting
-// shape directly (no pools, no participants, a bracket with an empty first
-// round and a ThirdPlaceMatch) rather than replaying the PUT handler:
-// EliminationDraw's re-derivation returns nil (poolDraw: no pools;
-// knockoutLeaves: KnockoutLeavesFromBracket finds no rounds) while
-// bracket.ThirdPlaceMatch is still on disk from the original draw -- the
-// exact "draw == nil, hasBronze == true" state that now errors. The
-// competition is drawn (a knockout status): with no draw it would print the
-// blank layout and never read the stored bracket.
-func TestExportPipeline_BronzeOnlyMismatchErrorsInBothBuilders(t *testing.T) {
-	t.Parallel()
-	dir, err := os.MkdirTemp("", "export-pipeline-bronze-mismatch-*")
-	require.NoError(t, err)
-	defer os.RemoveAll(dir)
-
-	store, err := state.NewStore(dir)
-	require.NoError(t, err)
-	eng := engine.New(store)
-
-	compID := "bronze-mismatch-comp"
-	require.NoError(t, store.SaveCompetition(&state.Competition{
-		ID:       compID,
-		Name:     "Bronze Mismatch Comp",
-		Kind:     "individual",
-		Format:   state.CompFormatKnockout,
-		Naginata: true,
-		Courts:   []string{"A"},
-		Status:   state.CompStatusKnockout,
-	}))
-	require.NoError(t, store.SavePools(compID, []helper.Pool{}))
-	require.NoError(t, store.SavePoolMatches(compID, nil))
-	require.NoError(t, store.SaveBracket(compID, &state.Bracket{
-		Rounds: [][]state.BracketMatch{},
-		ThirdPlaceMatch: &state.BracketMatch{
-			ID:     "m-bronze",
-			Status: state.MatchStatusScheduled,
-		},
-	}))
-
-	_, err = eng.ExportCompetitionXlsx(compID)
-	assert.ErrorIsf(t, err, engine.ErrBracketDrawMismatch,
-		"stored-draw export: must refuse the bronze-only-mismatch shape, not render it partially")
-
-	_, err = BuildResultsWorkbook(store, eng, compID)
-	assert.ErrorIsf(t, err, engine.ErrBracketDrawMismatch,
-		"results export: must refuse the bronze-only-mismatch shape, not render it partially")
 }
 
 // sheetList opens xlsx bytes and returns its sheet names.

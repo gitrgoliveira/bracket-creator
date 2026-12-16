@@ -567,8 +567,41 @@ export function rebuildKnockoutPrompt(name) {
   };
 }
 
-export function rebuildKnockoutToast(keptAs) {
+function rebuildKnockoutToast(keptAs) {
   return `Knockout rebuilt. Everyone who qualified has a place. The old one is kept as ${keptAs}`;
+}
+
+// rebuildKnockoutNow rebuilds it and says how that went; false when it failed.
+export async function rebuildKnockoutNow({ id, password, say }) {
+  try {
+    const res = await window.API.rebuildKnockout(id, password);
+    say(rebuildKnockoutToast(res.keptAs));
+    return true;
+  } catch (e) {
+    say(e.message, "error");
+    return false;
+  }
+}
+
+// leftOutOfExport: the competitions an export was refused for, because their
+// knockouts must be rebuilt before they are printed; null for any other failure.
+export function leftOutOfExport(err) {
+  return err && err.code === "knockout_leaves_out" && Array.isArray(err.competitions) ? err.competitions : null;
+}
+
+// askToRebuildBeforePrinting asks about each of them and rebuilds it. `named`
+// puts the competition in the question, for an export of several.
+export async function askToRebuildBeforePrinting({ competitions, named, password, say }) {
+  for (const comp of competitions) {
+    const ok = await window.confirmDialog({
+      title: `${unseatedTitle(comp)} in ${named ? `the knockout of "${comp.name}"` : "this knockout"}`,
+      message: "Rebuild the knockout before you print it. It will look different from one you have already "
+        + "printed or posted. Every pool and every pool result stays as it is.",
+      confirmLabel: "Rebuild the knockout",
+      cancelLabel: "Cancel",
+    });
+    if (!ok || !(await rebuildKnockoutNow({ id: comp.id, password, say }))) return;
+  }
 }
 
 // UnseatedUnchecked: the overview could not ask who the knockout leaves out, so

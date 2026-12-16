@@ -54,7 +54,8 @@ async function _drawReviewRead(path, password, what) {
 }
 
 // _downloadWorkbook GETs an admin-gated .xlsx through the direct door and
-// returns its Blob; a non-2xx throws the server's own sentence, else `fallback`.
+// returns its Blob; a non-2xx throws the server's own sentence, else `fallback`
+// (_exportRefused).
 // A download changes nothing, so a dropped connection says "Not sent".
 async function _downloadWorkbook(path, password, fallback) {
     const res = await _directFetch(path, {
@@ -62,10 +63,22 @@ async function _downloadWorkbook(path, password, fallback) {
         headers: requestHeaders({ password })
     }, NOT_SENT_NO_CONNECTION);
     if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || fallback);
+        throw await _exportRefused(res, fallback);
     }
     return res.blob();
+}
+
+// _exportRefused is the Error of a refused export: the server's sentence, and
+// the body's `code` when it names one, with the `competitions` to rebuild first
+// (leftOutOfExport, data_integrity.jsx).
+async function _exportRefused(res, fallback) {
+    const body = await res.json().catch(() => ({}));
+    const e = new Error(body.error || fallback);
+    e.status = res.status;
+    e.skipped = Array.isArray(body.skipped) ? body.skipped : [];
+    if (typeof body.code === 'string' && body.code) e.code = body.code;
+    if (Array.isArray(body.competitions)) e.competitions = body.competitions;
+    return e;
 }
 
 // _withQrOption appends the export's `qr` query value (qr_address.jsx's
@@ -233,12 +246,7 @@ export const competitionsApi = {
             headers: requestHeaders({ password })
         }, NOT_SENT_NO_CONNECTION); // generating PDFs changes nothing
         if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            const e = new Error(err.error || "Failed to generate PDFs");
-            e.skipped = Array.isArray(err.skipped) ? err.skipped : [];
-            e.status = res.status;
-            if (typeof err.code === 'string' && err.code) e.code = err.code;
-            throw e;
+            throw await _exportRefused(res, "Failed to generate PDFs");
         }
         const skipped = parseSkippedCompetitionsHeader(res.headers.get('X-Skipped-Competitions'));
         const blob = await res.blob();

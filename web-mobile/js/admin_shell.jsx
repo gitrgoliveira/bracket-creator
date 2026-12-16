@@ -20,6 +20,7 @@ import { CourtAddressModal } from './court_address.jsx';
 import { goToFolderPage } from './launch_api.jsx';
 import { StopLaunchButton, useStopOffered } from './launch_folder.jsx';
 import { competitionUnseatedTitle } from './unseated_confirm.jsx';
+import { askToRebuildBeforePrinting, leftOutOfExport } from './data_integrity.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 // Printed QR address safety: the one owner of every judgement and part the
 // dashboard and the Export PDFs dialog show about it (import-only).
@@ -834,8 +835,8 @@ function skippedCompetitionNames(skipped, comps) {
 // LibreOffice is installed the retry is one press (the server looks for it on
 // every request, so no restart is needed).
 //
-// The print endpoint SKIPS competitions it cannot export (Swiss, or a
-// bracket/settings mismatch) rather than aborting the whole booklet, and
+// The print endpoint SKIPS competitions it cannot export (Swiss, or no draw and
+// no size to lay a blank one out for) rather than aborting the whole booklet, and
 // reports them via the X-Skipped-Competitions response header (a partial
 // success) or, when EVERY competition was skipped, a 422 whose body carries
 // the same list. Both cases render a PERSISTENT warning inside the modal
@@ -920,6 +921,15 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
       setSkipped(err.skipped || []);
       if (pdfNeedsLibreOffice(err)) {
         setNeedsLibreOffice(true);
+        return;
+      }
+      // A knockout that leaves people out is rebuilt before it is printed.
+      const leftOut = leftOutOfExport(err);
+      if (leftOut) {
+        await askToRebuildBeforePrinting({
+          competitions: leftOut, named: true, password,
+          say: (msg, kind) => { if (showToast) showToast(msg, kind); else if (kind === "error") alert(msg); },
+        });
         return;
       }
       const shown = shownMessage(err, "PDF export failed: ");

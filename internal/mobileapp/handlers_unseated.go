@@ -19,7 +19,25 @@ const (
 	// knockoutFoughtCode: a knockout match is running or holds a result.
 	knockoutFoughtCode    = "knockout_fought"
 	knockoutFoughtMessage = "A knockout match has already started, so the knockout can no longer be rebuilt."
+
+	// knockoutLeavesOutCode: an export refused because a knockout it would print
+	// leaves people out and can still be rebuilt.
+	knockoutLeavesOutCode = "knockout_leaves_out"
 )
+
+// respondKnockoutLeavesOut answers err as a 409 when it refuses an export
+// because a saved knockout leaves people out, naming each such competition and
+// how many are missing, never who. True when it answered.
+func respondKnockoutLeavesOut(c *gin.Context, err error) bool {
+	var refused *engine.KnockoutLeavesOutError
+	if !errors.As(err, &refused) {
+		return false
+	}
+	c.JSON(http.StatusConflict, gin.H{
+		"code": knockoutLeavesOutCode, "error": refused.Error(), "competitions": refused.Competitions,
+	})
+	return true
+}
 
 // registerUnseatedHandlers registers the two organiser routes for a saved
 // knockout that leaves out people who qualified (engine/unseated.go). Both are

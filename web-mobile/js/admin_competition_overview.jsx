@@ -33,7 +33,7 @@ import {
   bracketResetToast,
   rosterUnreadableIssues,
   rebuildKnockoutPrompt,
-  rebuildKnockoutToast,
+  rebuildKnockoutNow,
   UnseatedNotice,
   UnseatedUnchecked,
 } from './data_integrity.jsx';
@@ -505,14 +505,8 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
     const ok = await window.confirmDialog(rebuildKnockoutPrompt(c.name));
     if (!ok) return;
     setRebuilding(true);
-    try {
-      const res = await window.API.rebuildKnockout(c.id, password);
-      showToast?.(rebuildKnockoutToast(res.keptAs));
-    } catch (e) {
-      showToast?.(e.message, "error");
-    } finally {
-      setRebuilding(false);
-    }
+    await rebuildKnockoutNow({ id: c.id, password, say: (...said) => showToast?.(...said) });
+    setRebuilding(false);
     // After a refusal too: another device rebuilt it, or fought a match.
     onRefreshCompetition?.();
   };

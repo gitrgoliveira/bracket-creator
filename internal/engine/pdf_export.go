@@ -28,8 +28,7 @@ type SkippedCompetition struct {
 //
 // A competition with no draw prints as its blank layout (empty places, sized by
 // blankPlaceCount). A competition ExportCompetitionXlsx cannot render -- Swiss
-// (no static bracket), a stored bracket that no longer matches the
-// competition's current settings (ErrBracketDrawMismatch), or one with no draw
+// (no static bracket), or one with no draw
 // and fewer than 2 places or settings that cannot form a draw
 // (ErrBlankLayoutTooFew, ErrBlankLayoutUnbuildable) -- is SKIPPED rather than
 // aborting the whole batch: one such competition in an otherwise printable
@@ -66,6 +65,6 @@ func (e *Engine) ExportTournamentWorkbooks(tmpDir string, compIDs ...string) ([]
 // ErrBlankLayoutUnbuildable) is one of them too: its error names the fix, which
 // the booklet's skip line and the export door's refusal both show.
 func IsUnexportable(err error) bool {
-	return errors.Is(err, ErrSwissExportUnsupported) || errors.Is(err, ErrBracketDrawMismatch) ||
+	return errors.Is(err, ErrSwissExportUnsupported) ||
 		errors.Is(err, ErrBlankLayoutTooFew) || errors.Is(err, ErrBlankLayoutUnbuildable)
 }

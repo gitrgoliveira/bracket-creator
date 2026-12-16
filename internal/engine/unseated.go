@@ -79,14 +79,22 @@ func SummariseUnseated(store *state.Store, comp *state.Competition, bracket *sta
 		return nil, nil
 	}
 	report, err := New(store).UnseatedQualifiers(comp.ID)
-	if err != nil || len(report.Missing) == 0 {
+	if err != nil {
 		return nil, err
 	}
+	return report.summary(), nil
+}
+
+// summary counts the report, nil when nobody is missing.
+func (r *UnseatedReport) summary() *UnseatedSummary {
+	if len(r.Missing) == 0 {
+		return nil
+	}
 	return &UnseatedSummary{
-		Count:      len(report.Missing),
-		Winners:    !slices.ContainsFunc(report.Missing, func(p UnseatedPlace) bool { return p.Rank != 1 }),
-		CanRebuild: report.CanRebuild,
-	}, nil
+		Count:      len(r.Missing),
+		Winners:    !slices.ContainsFunc(r.Missing, func(p UnseatedPlace) bool { return p.Rank != 1 }),
+		CanRebuild: r.CanRebuild,
+	}
 }
 
 // leavesAWinnerOut reports whether a drawn, pool-fed knockout has no place for

@@ -376,15 +376,16 @@ func respondIfCorruptOverrides(c *gin.Context, err error) bool {
 
 // respondUnexportableCompetitionError asks engine.IsUnexportable whether err
 // is one of the sentinels a workbook-export path can fail with (today: Swiss
-// has no static bracket to export, the stored bracket no longer matches the
-// competition's current settings, or a competition with no draw cannot be
+// has no static bracket to export, or a competition with no draw cannot be
 // laid out blank: too few places to print, or settings that cannot form a
 // draw) and, if so, writes {"error": err.Error()} as an HTTP 422
 // and reports true; the caller must return immediately when this returns
-// true. Each is a state conflict the operator can resolve (regenerate the
-// draw, restore the settings, set the expected number of participants, or use
+// true. Each is a state conflict the operator can resolve (set the expected
+// number of participants, change the settings, or use
 // the live standings view), not a server fault, hence 422 rather than 500.
-// The error text is operator copy and names the fix.
+// The error text is operator copy and names the fix. A knockout that must be
+// rebuilt before it is printed is answered here too, as respondKnockoutLeavesOut's
+// 409.
 //
 // Shared by the export route (GET .../export, handlers_competition.go) and
 // the results-archive export route (GET .../export-results,
@@ -398,6 +399,9 @@ func respondIfCorruptOverrides(c *gin.Context, err error) bool {
 // of engine.ErrSwissExportUnsupported (see that var's doc comment), so this
 // matches errors produced by either export path.
 func respondUnexportableCompetitionError(c *gin.Context, err error) bool {
+	if respondKnockoutLeavesOut(c, err) {
+		return true
+	}
 	if !engine.IsUnexportable(err) {
 		return false
 	}

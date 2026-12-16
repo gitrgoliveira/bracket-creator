@@ -20,6 +20,7 @@ import { prefersReducedMotion } from './ui.jsx';
 import { onDocumentSettled } from './document_versions.jsx';
 import { dismissToastById } from './toast_queue.jsx';
 import { Icon } from './icon.jsx';
+import { competitionUnseatedTitle } from './unseated_confirm.jsx';
 // The Draw review card (bc-drev): the dojo separation summary, then the
 // optional swap step, shown in the draw-ready state of a format with a bracket.
 import { DrawReviewPanel, reviewsDraw } from './admin_draw_review.jsx';
@@ -34,6 +35,7 @@ import {
   rebuildKnockoutPrompt,
   rebuildKnockoutToast,
   UnseatedNotice,
+  UnseatedUnchecked,
 } from './data_integrity.jsx';
 
 const { useState, useEffect, useRef } = React;
@@ -477,8 +479,11 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
   // again when the pools or the knockout change only while someone is missing:
   // their names and the button follow both, and a knockout that holds everyone
   // loses nobody without a new draw. Held with the id it describes, as the draw
-  // warnings are.
+  // warnings are. `unchecked`: the read failed while this page knew of nobody
+  // missing, which says nothing about the knockout, so the page says that
+  // (UnseatedUnchecked) until a read answers. Nothing is shown while one is out.
   const [unseated, setUnseated] = useState({ id: null, missing: [], canRebuild: false });
+  const [unseatedTry, setUnseatedTry] = useState({ n: 0, busy: false });
   const leftOut = unseated.id === c.id ? unseated.missing : [];
   const watchedPools = leftOut.length > 0 && poolMatches;
   const watchedBracket = leftOut.length > 0 && bracket;
@@ -489,9 +494,13 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
       return undefined;
     }
     let live = true;
-    window.API.fetchUnseated(c.id, password).then((r) => { if (live) setUnseated({ id: c.id, ...r }); });
+    window.API.fetchUnseated(c.id, password).then(
+      (r) => { if (live) setUnseated({ id: c.id, ...r }); },
+      // Who was missing at the last answer still is, for all this page knows.
+      () => { if (live) setUnseated((u) => (u.id === c.id && u.missing.length > 0 ? u : { id: c.id, missing: [], canRebuild: false, unchecked: true })); },
+    ).then(() => { if (live) setUnseatedTry((t) => ({ ...t, busy: false })); });
     return () => { live = false; };
-  }, [c.id, c.format, c.status, password, watchedPools, watchedBracket]);
+  }, [c.id, c.format, c.status, password, watchedPools, watchedBracket, unseatedTry.n]);
   const rebuildKnockout = async () => {
     const ok = await window.confirmDialog(rebuildKnockoutPrompt(c.name));
     if (!ok) return;
@@ -1046,6 +1055,13 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
         resetting={quarantining}
         onReload={onRefreshCompetition}
       />
+      {unseated.id === c.id && unseated.unchecked && (
+        <UnseatedUnchecked
+          known={competitionUnseatedTitle(c)}
+          onRetry={() => setUnseatedTry((t) => ({ n: t.n + 1, busy: true }))}
+          checking={unseatedTry.busy}
+        />
+      )}
       <UnseatedNotice
         missing={leftOut}
         canRebuild={unseated.canRebuild}

@@ -42,6 +42,8 @@ async function mount(c) {
   return view;
 }
 const notice = () => screen.queryByTestId('knockout-unseated');
+const unchecked = () => screen.queryByTestId('knockout-unseated-unchecked');
+const tryAgain = () => screen.getByRole('button', { name: /Try again|Checking/ });
 const button = () => screen.queryByRole('button', { name: /Rebuild the knockout|Rebuilding/ });
 
 describe('the Overview of a competition whose knockout leaves people out', () => {
@@ -101,6 +103,53 @@ describe('the Overview of a competition whose knockout leaves people out', () =>
     api.fetchUnseated.mockClear();
     await act(async () => { view.rerender(page({}, { rounds: [[]] })); });
     expect(api.fetchUnseated).not.toHaveBeenCalled();
+  });
+
+  it('says it could not check, and tries again on a tap', async () => {
+    let fail;
+    api.fetchUnseated.mockImplementation(() => new Promise((_r, reject) => { fail = reject; }));
+    await mount();
+    expect(unchecked(), 'quiet while it loads').toBeNull();
+    await act(async () => { fail(new Error('offline')); });
+    expect(unchecked()).toHaveTextContent('Could not check whether every pool winner is in this knockout');
+    expect(notice()).toBeNull();
+
+    // Still out: the notice stays, and says so again.
+    await act(async () => { fireEvent.click(tryAgain()); });
+    expect(tryAgain(), 'busy while it asks').toHaveTextContent('Checking…');
+    await act(async () => { fail(new Error('offline')); });
+    expect(tryAgain()).toHaveTextContent('Try again');
+
+    api.fetchUnseated.mockResolvedValue({ missing: winners(), canRebuild: true });
+    await act(async () => { fireEvent.click(tryAgain()); });
+    expect(unchecked()).toBeNull();
+    expect(notice()).toHaveTextContent('3 pool winners have no place in this knockout');
+  });
+
+  it('still counts them when the competition carries the count, and offers the same way to try again', async () => {
+    api.fetchUnseated.mockRejectedValue(new Error('offline'));
+    await mount({ unseated: { count: 9, winners: true, canRebuild: true } });
+    expect(unchecked()).toHaveTextContent('9 pool winners have no place in this knockout');
+    expect(unchecked()).toHaveTextContent('Could not read who they are.');
+    expect(tryAgain()).toBeEnabled();
+  });
+
+  it('a check that comes back clean says nothing', async () => {
+    api.fetchUnseated.mockRejectedValueOnce(new Error('offline'));
+    await mount();
+    api.fetchUnseated.mockResolvedValue(nobody);
+    await act(async () => { fireEvent.click(tryAgain()); });
+    expect(unchecked()).toBeNull();
+    expect(notice()).toBeNull();
+  });
+
+  it('keeps showing who is missing when a later check fails', async () => {
+    api.fetchUnseated.mockResolvedValue({ missing: winners(), canRebuild: true });
+    const view = await mount();
+    api.fetchUnseated.mockRejectedValue(new Error('offline'));
+    await act(async () => { view.rerender(page({}, { rounds: [] })); });
+    expect(notice()).toHaveTextContent('3 pool winners have no place in this knockout');
+    expect(unchecked()).toBeNull();
   });
 
   it('asks nothing for a competition with no pool-fed knockout drawn', async () => {

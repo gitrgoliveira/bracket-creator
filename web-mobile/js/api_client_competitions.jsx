@@ -410,16 +410,15 @@ export const competitionsApi = {
     },
     // fetchUnseated: GET /competitions/:id/knockout/unseated. Who qualified and
     // has no place in the saved knockout: { missing: [{ pool, rank, place, name,
-    // dojo, id }], canRebuild }. Advisory like the draw warnings, so a failure
-    // is swallowed the same way.
+    // dojo, id }], canRebuild }. Throws when it could not be asked: an answer
+    // that names nobody says the knockout is whole, so a failure must not read
+    // as one.
     async fetchUnseated(id, password) {
-        try {
-            const res = await apiFetch(`/api/competitions/${id}/knockout/unseated`, {
-                headers: requestHeaders({ password })
-            });
-            if (res.ok) return await res.json();
-        } catch { /* answered below */ }
-        return { missing: [], canRebuild: false };
+        const res = await apiFetch(`/api/competitions/${id}/knockout/unseated`, {
+            headers: requestHeaders({ password })
+        });
+        if (!res.ok) throw new Error("Could not check who the knockout leaves out");
+        return res.json();
     },
     // rebuildKnockout: POST /competitions/:id/knockout/rebuild. Lays a knockout
     // that leaves people out again, from the pools, and keeps the old file

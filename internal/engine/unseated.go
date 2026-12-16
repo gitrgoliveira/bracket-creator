@@ -35,6 +35,15 @@ type UnseatedReport struct {
 	CanRebuild bool            `json:"canRebuild"`
 }
 
+// UnseatedSummary is an UnseatedReport as a count: how many are left out,
+// whether every one of them is a pool's winner, and whether the knockout can
+// still be rebuilt. It names nobody.
+type UnseatedSummary struct {
+	Count      int  `json:"count"`
+	Winners    bool `json:"winners"`
+	CanRebuild bool `json:"canRebuild"`
+}
+
 // RebuiltKnockout says what RebuildKnockout did: the name the old bracket.json
 // is kept under, and whether any team's lineup moved or was removed.
 type RebuiltKnockout struct {
@@ -61,6 +70,49 @@ func (e *Engine) UnseatedQualifiers(compID string) (*UnseatedReport, error) {
 	return e.unseatedIn(e.store, comp)
 }
 
+// SummariseUnseated counts who the saved knockout of a competition leaves out,
+// nil when it leaves out nobody. bracket and pools are the ones the caller
+// already holds, and while they hold every pool's winner nothing else is read:
+// the viewer answers ask this of every competition, on every read.
+func SummariseUnseated(store *state.Store, comp *state.Competition, bracket *state.Bracket, pools []helper.Pool) (*UnseatedSummary, error) {
+	if !leavesAWinnerOut(comp, bracket, pools) {
+		return nil, nil
+	}
+	report, err := New(store).UnseatedQualifiers(comp.ID)
+	if err != nil || len(report.Missing) == 0 {
+		return nil, err
+	}
+	return &UnseatedSummary{
+		Count:      len(report.Missing),
+		Winners:    !slices.ContainsFunc(report.Missing, func(p UnseatedPlace) bool { return p.Rank != 1 }),
+		CanRebuild: report.CanRebuild,
+	}, nil
+}
+
+// leavesAWinnerOut reports whether a drawn, pool-fed knockout has no place for
+// some pool's winner. Every draw releases 2.0.0 to 2.8.0 got wrong lost at least
+// one, and a winner is due whatever the settings say. So while every winner is
+// in, nobody was left out, although the settings may now ask for more 2nd places
+// than the draw has: before 2.6.0 they could be edited after the draw.
+func leavesAWinnerOut(comp *state.Competition, bracket *state.Bracket, pools []helper.Pool) bool {
+	// No labels: no draw, or one made before 2.0.0, when every pool sent the
+	// same number and nobody was left out.
+	if !CompetitionRebuildableFromPools(comp.Format) || comp.Status == state.CompStatusSetup || !bracketHasDrawPlaceholders(bracket) {
+		return false
+	}
+	held := drawnLabels(bracket)
+	return slices.ContainsFunc(pools, func(p helper.Pool) bool { return !held[helper.QualifierLabel(p.PoolName, 1)] })
+}
+
+// drawnLabels is every place the bracket was drawn with.
+func drawnLabels(b *state.Bracket) map[string]bool {
+	held := map[string]bool{}
+	for _, s := range firstBouts(b, drawnSides) {
+		held[s.name] = true
+	}
+	return held
+}
+
 func (e *Engine) unseatedIn(h state.StoreTx, comp *state.Competition) (*UnseatedReport, error) {
 	report := &UnseatedReport{Missing: []UnseatedPlace{}}
 	if !CompetitionRebuildableFromPools(comp.Format) || comp.Status == state.CompStatusSetup {
@@ -70,28 +122,15 @@ func (e *Engine) unseatedIn(h state.StoreTx, comp *state.Competition) (*Unseated
 	if err != nil {
 		return nil, fmt.Errorf("loading the bracket for %s: %w", comp.ID, err)
 	}
-	// No labels: no draw, or one made before 2.0.0, when every pool sent the
-	// same number and nobody was left out.
-	if !bracketHasDrawPlaceholders(bracket) {
-		return report, nil
-	}
 	pools, err := h.LoadPools(comp.ID)
 	if err != nil {
 		return nil, fmt.Errorf("loading the pools for %s: %w", comp.ID, err)
 	}
-
-	held := map[string]bool{}
-	for _, s := range firstBouts(bracket, drawnSides) {
-		held[s.name] = true
-	}
-	// Every draw those releases got wrong lost at least one pool's winner, and a
-	// winner is due whatever the settings say. So while every winner is in,
-	// nobody was left out, although the settings may now ask for more 2nd places
-	// than the draw has: before 2.6.0 they could be edited after the draw.
-	if !slices.ContainsFunc(pools, func(p helper.Pool) bool { return !held[helper.QualifierLabel(p.PoolName, 1)] }) {
+	if !leavesAWinnerOut(comp, bracket, pools) {
 		return report, nil
 	}
 
+	held := drawnLabels(bracket)
 	finishers, err := e.decidedPlaces(h, comp, pools)
 	if err != nil {
 		return nil, err

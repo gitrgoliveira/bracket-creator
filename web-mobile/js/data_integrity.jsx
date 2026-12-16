@@ -60,6 +60,7 @@
 // The console's own warning icon (an inline SVG), not the U+26A0 glyph, which
 // iPadOS can draw as a colour emoji.
 import { Icon } from './icon.jsx';
+import { unseatedTitle } from './unseated_confirm.jsx';
 
 // NO_ID_HINT: the one operator-facing sentence for "this row has no id" (the
 // ADVISORY class described above). Exact remedy sentence
@@ -537,12 +538,7 @@ function poolRuns(names, poolOrder) {
 export function unseatedWords({ missing, isTeam, poolOrder }) {
   const n = missing.length;
   const winners = missing.every((m) => m.rank === 1);
-  const who = winners
-    ? (n === 1 ? "pool winner has" : "pool winners have")
-    : isTeam
-      ? (n === 1 ? "team that qualified has" : "teams that qualified have")
-      : (n === 1 ? "person who qualified has" : "people who qualified have");
-  const title = `${n} ${who} no place in this knockout`;
+  const title = `${unseatedTitle({ count: n, winners, isTeam })} in this knockout`;
   if (winners && !missing.some((m) => m.name)) {
     const pools = missing.map((m) => m.pool);
     return {
@@ -573,6 +569,29 @@ export function rebuildKnockoutPrompt(name) {
 
 export function rebuildKnockoutToast(keptAs) {
   return `Knockout rebuilt. Everyone who qualified has a place. The old one is kept as ${keptAs}`;
+}
+
+// UnseatedUnchecked: the overview could not ask who the knockout leaves out, so
+// it says that rather than look as it does when nobody is missing. `known` is
+// the count the competition itself carries (competitionUnseatedTitle), "" when
+// it carries none.
+export function UnseatedUnchecked({ known, onRetry, checking }) {
+  return (
+    <div className="alert alert--warn data-issue data-issue--banner" role="status" data-testid="knockout-unseated-unchecked">
+      <Icon name="alert-circle" className="data-issue__icon" />
+      <div>
+        <strong>{known ? `${known} in this knockout` : "Could not check whether every pool winner is in this knockout"}</strong>
+        <p>{known ? "Could not read who they are." : "So this page cannot say whether anyone was left out."}</p>
+        <div className="data-issue__actions">
+          {/* aria-disabled, not disabled: a disabled button drops the keyboard
+              focus it holds. */}
+          <button type="button" className="btn" onClick={() => { if (!checking) onRetry(); }} aria-disabled={checking || undefined} aria-busy={checking || undefined}>
+            {checking ? "Checking…" : "Try again"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 // UnseatedNotice: the LEFT OUT class, on the competition's overview. The button

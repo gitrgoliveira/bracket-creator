@@ -589,7 +589,9 @@ Pool finishers move into the knockout bracket on their own. As soon as a pool's 
 
 ### When a knockout leaves people out
 
-Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses **Oversized send +1** with some pool winners missing from the knockout. Updating the app does not change a draw that is already saved. The competition's **Overview** then shows a notice such as "9 pool winners have no place in this knockout" and says who they are: by name once their pool is finished, or by pool until then. Only organisers see it.
+Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses **Oversized send +1** with some pool winners missing from the knockout. Updating the app does not change a draw that is already saved. The competition's **Overview** then shows a notice such as "9 pool winners have no place in this knockout" and says who they are: by name once their pool is finished, or by pool until then. The competition's card on the dashboard says how many, and tapping the card opens the Overview. Only organisers see either one.
+
+If the app cannot check, because the connection is down for example, the Overview says so and offers **Try again**.
 
 **Rebuild the knockout** lays the knockout out again from the pools, with a place for everyone who qualified:
 
@@ -597,6 +599,10 @@ Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses 
 - The knockout looks different from one you have already printed or posted. Who meets whom, the shiai-jo and the times are worked out again, so print it again.
 - A team's lineup for a knockout match moves with the team.
 - The old knockout is kept in the competition's folder, as `bracket.json.replaced-` and the date and time.
+
+Starting the first knockout match closes that door, so the app asks first, on every screen that can start or score one. **Don't start** leaves the match in the queue, so you can rebuild the knockout. **Start anyway** starts it, and the same device does not ask again for that competition. With **Finish + Start Next**, the finished match is saved either way. A device that is offline asks too, and the start is sent when the link is back.
+
+In a [self-run](operating-modes.md#self-run-mode) tournament, participants who score a match themselves are not asked. Check the dashboard and rebuild the knockout before its first match.
 
 Once a knockout match has started, the notice still names the people who are missing, but the knockout can no longer be rebuilt.
 

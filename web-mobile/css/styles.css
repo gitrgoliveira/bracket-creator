@@ -1942,6 +1942,22 @@ a:hover {
   align-items: center;
 }
 
+/* The card's line for a knockout that leaves people out (amber: an action is
+   needed, nothing is lost). */
+.tcard__unseated {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn-ink);
+}
+.tcard__unseated svg {
+  flex: none;
+  align-self: center;
+}
+
 .tcard__stats {
   display: flex;
   gap: 18px;

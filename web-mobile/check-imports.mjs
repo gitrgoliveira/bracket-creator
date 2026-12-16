@@ -274,6 +274,7 @@ const CHECK_MODULES = [
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',
   'unsaved_entries.jsx',
+  'unseated_confirm.jsx',
   'viewer.jsx',
   'viewer_alerts.jsx',
   'viewer_awards.jsx',

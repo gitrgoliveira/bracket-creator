@@ -3877,7 +3877,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     // shown or queued, so a Not yet adds nothing and starts nothing, and an
     // add never reaches the outbox ahead of an answer the operator has not
     // given. Only when it asks is anything awaited.
-    if (preSave && !change.firstResultAsked && firstResultAsks(m.compId)) {
+    if (preSave && !change.firstResultAsked && firstResultAsks(m.compId, m.id)) {
       if (repFirstResultAskingRef.current) return;
       repFirstResultAskingRef.current = true;
       confirmFirstResultFor(m, true).then((go) => {
@@ -5556,7 +5556,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
                   // BEFORE the owner shows the start, so a Not yet leaves the
                   // board as it was (Start still offered, the match scheduled)
                   // and nothing is begun. Only when it asks is anything awaited.
-                  if (firstResultAsks(m.compId) && !(await confirmFirstResultFor(m, true))) return;
+                  if (firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
                   const startPatch = buildPatch("running");
                   // bc-strt: the owner shows the start at once, with the bouts
                   // it carries (a pre-match draft rides on it), until the feed
@@ -5621,7 +5621,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
                   // owner shows the start, as the Start button does; a Not yet
                   // begins nothing and leaves Start and Record bout offered.
                   // A running encounter's competition has started already.
-                  if (m.status === "scheduled" && firstResultAsks(m.compId) && !(await confirmFirstResultFor(m, true))) return;
+                  if (m.status === "scheduled" && firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
                   // Under a roster warning (team-members.yaml or lineups.yaml
                   // unread) nobody is seated, and a bout that names no fighter
                   // (neither a name nor a member id) is saved but the server cannot

@@ -337,3 +337,31 @@ func TestRebuildKnockout_ATeamsLineupFollowsIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "knockout fighter", inForce.Lineup.Positions[domain.PositionNumbered(1)])
 }
+
+func TestSummariseUnseated_CountsAndReadsNothingForAWholeKnockout(t *testing.T) {
+	eng, store, _ := setupShortKnockout(t, nil)
+	load := func() (*state.Competition, *state.Bracket, []helper.Pool) {
+		comp, err := store.LoadCompetition("short")
+		require.NoError(t, err)
+		bracket, err := store.LoadBracket("short")
+		require.NoError(t, err)
+		pools, err := store.LoadPools("short")
+		require.NoError(t, err)
+		return comp, bracket, pools
+	}
+	comp, bracket, pools := load()
+	got, err := SummariseUnseated(store, comp, bracket, pools)
+	require.NoError(t, err)
+	assert.Equal(t, &UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}, got)
+
+	_, err = eng.RebuildKnockout("short")
+	require.NoError(t, err)
+	comp, bracket, pools = load()
+	// A nil store would panic on any read.
+	got, err = SummariseUnseated(nil, comp, bracket, pools)
+	require.NoError(t, err)
+	assert.Nil(t, got)
+	got, err = SummariseUnseated(nil, comp, nil, nil)
+	require.NoError(t, err)
+	assert.Nil(t, got, "a bracket or pools that did not load say nothing")
+}

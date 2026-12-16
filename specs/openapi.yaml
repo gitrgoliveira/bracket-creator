@@ -4192,7 +4192,8 @@ paths:
 
         Everyone is in the knockout, or the competition has no knockout fed from
         pools: 200 with an empty list. Organiser only, in self-run too. The names are
-        never hidden here, and no public answer carries this list.
+        never hidden here, and no public answer carries this list. The viewer
+        answers carry the count alone (`UnseatedCount`), for the organiser.
       security:
         - TournamentPassword: []
       parameters:
@@ -10137,7 +10138,8 @@ paths:
       description: >
         Returns all competitions, each with their player list populated. Every
         per-competition entry also carries the request-time `slotMinutes` and
-        `knockoutSlotMinutes` described on CompetitionDetail.
+        `knockoutSlotMinutes`, and the `unseated` count, described on
+        CompetitionDetail.
         A draft whose draw the public cannot see yet carries `drawHidden: true`
         and, for every caller but the organiser, its roster with no draw
         numbers.
@@ -10161,6 +10163,10 @@ paths:
                   allOf:
                     - $ref: '#/components/schemas/Competition'
                     - $ref: '#/components/schemas/NamesHidden'
+                    - type: object
+                      properties:
+                        unseated:
+                          $ref: '#/components/schemas/UnseatedCount'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -10293,8 +10299,8 @@ paths:
         is full (not court-filtered) so client-side derivations like pool
         "Match N of M" counts stay correct; the right-sizing is by competition
         count (only comps on this court). Every per-competition entry also
-        carries the request-time `slotMinutes` and `knockoutSlotMinutes`
-        described on CompetitionDetail. Public, no auth.
+        carries the request-time `slotMinutes` and `knockoutSlotMinutes`, and
+        the `unseated` count, described on CompetitionDetail. Public, no auth.
       parameters:
         - in: path
           name: court
@@ -10353,6 +10359,8 @@ paths:
                           anyOf:
                             - $ref: '#/components/schemas/Bracket'
                             - type: "null"
+                        unseated:
+                          $ref: '#/components/schemas/UnseatedCount'
         '404':
           description: Unknown court.
         '500':
@@ -10835,6 +10843,25 @@ components:
         code:
           type: string
           enum: [event_ticket_invalid]
+    UnseatedCount:
+      type: object
+      required: [count, winners, canRebuild]
+      description: >
+        How many places that qualify have no place in the competition's saved
+        knockout (GET /api/competitions/{id}/knockout/unseated says which). It
+        names nobody. Absent when nobody is missing. In an officiated
+        tournament only the organiser's answer carries it; a self-run
+        tournament answers every caller alike, so every answer carries it there.
+      properties:
+        count:
+          type: integer
+          minimum: 1
+        winners:
+          type: boolean
+          description: Every one of them is the winner of their pool.
+        canRebuild:
+          type: boolean
+          description: No knockout match is running or holds a result.
     NamesHidden:
       type: object
       description: >
@@ -14519,6 +14546,8 @@ components:
           description: >
             the same for a knockout-stage match; equals slotMinutes for a
             knockout-only competition
+        unseated:
+          $ref: '#/components/schemas/UnseatedCount'
         bracket:
           $ref: '#/components/schemas/Bracket'
 

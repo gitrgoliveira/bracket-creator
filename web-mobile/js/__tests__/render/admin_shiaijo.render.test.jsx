@@ -723,6 +723,14 @@ describe('AdminShiaijoPage render-smoke', () => {
       await send({ type: 'competitor_status_updated', data: { competitionId: 'c1', status: { eligible: true } } });
       expect(refusal()).toBeNull();
 
+      // So does a new draw there, which a rebuilt knockout announces: the
+      // refusal may have been about the people the old one left out.
+      await start();
+      await send({ type: 'draw_generated', data: { competitionId: 'other' } });
+      expect(refusal()).not.toBeNull();
+      await send({ type: 'draw_generated', data: { competitionId: 'c1' } });
+      expect(refusal()).toBeNull();
+
       // Refused again, then m1 starts elsewhere: the refusal was about m1, which
       // has left scheduled, so it must not sit under the match Next is now.
       await start();

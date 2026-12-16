@@ -29,6 +29,7 @@ import { _outboxWrite, _lastEntryKey, _daihyosenRequest } from './api_client_enq
 import { queuedWritesOf } from './api_client_outbox.jsx';
 import { store } from './api_client_store.jsx';
 import { courtControlFor } from './court_control.jsx';
+import { askFirstResult, firstResultAsks, writeRecordsResult } from './first_result_confirm.jsx';
 
 // _stampCourtControl (bc-sseq FR8): the court console's stamp on a score or
 // decision write, `{tabId, deviceId}` from courtControlFor (court_control.jsx),
@@ -45,6 +46,19 @@ function _stampCourtControl(payload, court) {
     const cc = courtControlFor(court);
     if (cc) payload.courtControl = cc;
     return payload;
+}
+
+// _askFirst: the last door of the first-result questions
+// (first_result_confirm.jsx). recordScore and recordDecision are the only calls
+// that record a result, so every screen passes here whether or not it asked
+// sooner; one that did has its answer remembered and is not asked again. Null
+// when nothing is asked, so such a write still goes out in the same tick. A page
+// that notes no competition (the public score sheet) is never asked.
+function _askFirst(compId, matchId, result) {
+    if (!writeRecordsResult(result) || !firstResultAsks(compId, matchId)) return null;
+    return askFirstResult({
+        confirmDialog: window.confirmDialog, compId, matchId, starts: result.status === 'running' && !result.decision,
+    });
 }
 
 export const matchesApi = {
@@ -64,6 +78,8 @@ export const matchesApi = {
      * @param {object} [opts]
      */
     async recordScore(compID, matchID, result, password, match, opts = {}) {
+        const asked = _askFirst(compID, matchID, result);
+        if (asked) await asked;
         _noteShownMatch(compID, match);
         const payload = toBackendMatchResult(result, match || result);
         if (result && result.forceCourt) {
@@ -188,6 +204,8 @@ export const matchesApi = {
     // a decision made from the court console that runs it carries the
     // console's court control, as recordScore's does (_stampCourtControl).
     async recordDecision(compID, matchID, body, password, opts = {}) {
+        const asked = _askFirst(compID, matchID, body);
+        if (asked) await asked;
         const decisionUrl = `/api/competitions/${compID}/matches/${matchID}/decision`;
         // Stamp in server-relative time, exactly as recordScore does (mp-y3nk),
         // when the operator acted, so a queued replay carries that time (a

@@ -404,7 +404,8 @@ export function useCourtStart({
     //     being started is silent: it is on its way.
     //   • The first start of a drawn competition asks whether to start the
     //     competition (bc-drev D4 b, first_result_confirm.jsx), BEFORE the
-    //     defer, so a Not yet sends nothing back and starts nothing.
+    //     defer, so a Not yet sends nothing back and starts nothing. So does
+    //     the first knockout match while the knockout leaves pool winners out.
     const pickMatch = async (m, asked = false) => {
         if (!m || m.status === "completed") return;
         if (refusedNotHeld(controlRef)) return;
@@ -422,9 +423,9 @@ export function useCourtStart({
         // agreed, the owner asks no more for this competition, and the pick is
         // judged again from the top on the court as it is then (the question
         // waits on the operator, as the unsaved entries' one below does).
-        if (m.status === "scheduled" && !isStartedSnapshot(m) && firstResultAsks(m.compId)) {
+        if (m.status === "scheduled" && !isStartedSnapshot(m) && firstResultAsks(m.compId, m.id)) {
             const go = await confirmFirstResult({
-                confirmDialog: window.confirmDialog, compId: m.compId, label: scoreRowMatchName(m), starts: true,
+                confirmDialog: window.confirmDialog, compId: m.compId, matchId: m.id, label: scoreRowMatchName(m), starts: true,
             });
             if (!go || !mountedRef.current) return;
             const latest = latestRef.current;

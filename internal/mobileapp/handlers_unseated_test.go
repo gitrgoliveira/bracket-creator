@@ -148,3 +148,86 @@ func TestUnseated_Refusals(t *testing.T) {
 		assert.Equal(t, http.StatusBadRequest, knockoutRequest(r, tc.method, "bad.id", tc.route).Code, tc.route)
 	}
 }
+
+// unseatedCount reads a competition's `unseated` count off the three viewer
+// reads the organiser's screens load, and checks that they agree: nil when none
+// carries it.
+func unseatedCount(t *testing.T, r *gin.Engine, compID, password string) *engine.UnseatedSummary {
+	t.Helper()
+	type item struct {
+		Config   struct{ ID string }
+		Unseated *engine.UnseatedSummary
+	}
+	read := func(path string, into any) {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(http.MethodGet, "/api/viewer"+path, nil)
+		if password != "" {
+			req.Header.Set("X-Tournament-Password", password)
+		}
+		r.ServeHTTP(w, req)
+		require.Equalf(t, http.StatusOK, w.Code, "%s: %s", path, w.Body)
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), into))
+	}
+	var list []item
+	read("/competitions", &list)
+	var detail item
+	read("/competitions/"+compID, &detail)
+	for _, c := range list {
+		if c.Config.ID == compID {
+			assert.Equal(t, c.Unseated, detail.Unseated, "the list and the competition page agree")
+		}
+	}
+	// The public reads a hidden draft's competition as one in setup, which the
+	// court feed leaves out.
+	var court struct{ Competitions []item }
+	read("/court/A/matches", &court)
+	for _, c := range court.Competitions {
+		if c.Config.ID == compID {
+			assert.Equal(t, detail.Unseated, c.Unseated, "the court's feed agrees")
+		}
+	}
+	var window struct{ Competitions []item }
+	read("/window", &window)
+	for _, c := range window.Competitions {
+		assert.Nil(t, c.Unseated, "the public home is never told")
+	}
+	return detail.Unseated
+}
+
+func TestUnseated_TheOrganisersReadsCountWhoIsMissing(t *testing.T) {
+	r, store, _ := shortKnockout(t, nil)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}}))
+
+	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}, unseatedCount(t, r, "short", "test-pass"))
+	assert.Nil(t, unseatedCount(t, r, "short", ""), "the public is told nothing")
+	// Published, so the public reads the draw itself, and still no count.
+	comp, err := store.LoadCompetition("short")
+	require.NoError(t, err)
+	comp.Status, comp.DrawHidden = state.CompStatusPools, false
+	require.NoError(t, store.SaveCompetition(comp))
+	assert.Nil(t, unseatedCount(t, r, "short", ""))
+
+	require.NoError(t, store.UpdateBracket("short", func(b *state.Bracket) error {
+		b.Rounds[0][0].Status = state.MatchStatusRunning
+		return nil
+	}))
+	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true}, unseatedCount(t, r, "short", "test-pass"),
+		"a knockout under way can no longer be rebuilt")
+}
+
+// A self-run tournament answers every caller alike, so the count rides on every
+// read there; only the organiser's screens show it.
+func TestUnseated_ASelfRunTournamentCountsForEveryCaller(t *testing.T) {
+	r, store, _ := shortKnockout(t, nil)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}, Mode: state.TournamentModeSelfRun}))
+	want := &engine.UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}
+	assert.Equal(t, want, unseatedCount(t, r, "short", "test-pass"))
+	assert.Equal(t, want, unseatedCount(t, r, "short", ""))
+}
+
+func TestUnseated_AKnockoutThatHoldsEveryoneCountsNobody(t *testing.T) {
+	r, store, _ := shortKnockout(t, nil)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}}))
+	require.Equal(t, http.StatusOK, knockoutRequest(r, http.MethodPost, "short", "rebuild").Code)
+	assert.Nil(t, unseatedCount(t, r, "short", "test-pass"))
+}

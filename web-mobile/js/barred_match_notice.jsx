@@ -31,7 +31,7 @@ import {
 import { notLandedBanner, notSavedText, writeDidNotLand, queuedNotice } from './write_result.jsx';
 import { holdsUnsaved, confirmDiscardUnsaved, recordDecisionAnyway } from './unsaved_entries.jsx';
 import { seenSideIds } from './competitor_identity.jsx';
-import { firstResultAsks, confirmFirstResult, FIRST_RESULT_CANCELLED } from './first_result_confirm.jsx';
+import { firstResultAsks, confirmFirstResult, firstResultKept } from './first_result_confirm.jsx';
 import { scoreRowMatchName } from './pool_ids.jsx';
 
 // No onDone/refresh plumbing here on purpose: recording the default win, or
@@ -76,13 +76,13 @@ export function BarredMatchNotice({ match, password, onDone, unsaved = false, on
     // already started or one no surface has noted). Asked BEFORE the unsaved
     // entries' question, so a Not yet never discards what the editor holds.
     // Kept back, nothing is sent and the notice says so.
-    if (firstResultAsks(match.compId)) {
+    if (firstResultAsks(match.compId, match.id)) {
       const go = await confirmFirstResult({
-        confirmDialog: window.confirmDialog, compId: match.compId, label: scoreRowMatchName(match),
+        confirmDialog: window.confirmDialog, compId: match.compId, matchId: match.id, label: scoreRowMatchName(match),
       });
       if (!mountedRef.current) return;
       if (!go) {
-        setErr(FIRST_RESULT_CANCELLED);
+        setErr(firstResultKept(match.compId));
         return;
       }
     }

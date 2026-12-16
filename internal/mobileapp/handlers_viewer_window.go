@@ -87,6 +87,8 @@ func buildViewerWindowPayload(store *state.Store, names *publicNames, aud audien
 			poolTotals = countPoolMatchTotals(l.poolMatches)
 		}
 		payload := l.payload(tournament)
+		// The public home shows nothing of it.
+		delete(payload, "unseated")
 		cutPayloadToWindow(payload, l.comp, func(id string) bool { return kept.Keeps(l.comp.ID, id) })
 		payload["matchCounts"] = counts
 		payload["poolMatchTotals"] = poolTotals

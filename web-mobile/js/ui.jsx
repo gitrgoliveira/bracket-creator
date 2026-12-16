@@ -295,6 +295,9 @@ function confirmDialog(opts = {}) {
       confirmLabel: o.confirmLabel || "Confirm",
       cancelLabel: o.cancelLabel || "Cancel",
       danger: !!o.danger,
+      // The safe answer is the default: the cancel button is the filled one and
+      // takes the focus, and the confirm button is the plain one.
+      cancelIsDefault: !!o.cancelIsDefault,
       _resolve: resolve,
     });
   });
@@ -375,11 +378,12 @@ function DialogHost() {
       // during the commit phase gets reset afterwards, and rAF doesn't fire in
       // non-painting/headless contexts: setTimeout(0) defers past commit and
       // still fires. Prompt → input (focus+select the default); confirm → the
-      // first real focusable (the close "×", whose Enter is a safe cancel),
+      // default button it marks (cancelIsDefault), else the first real
+      // focusable (the close "×", whose Enter is a safe cancel),
       // since a tabindex=-1 container doesn't reliably take programmatic focus.
       const focusTimer = setTimeout(() => {
         if (inputRef.current) { inputRef.current.focus(); inputRef.current.select(); }
-        else { (node.querySelector("button") || node).focus(); }
+        else { (node.querySelector("[data-default]") || node.querySelector("button") || node).focus(); }
       }, 0);
       trapRef.current = { onKeyDown, focusTimer, prevOverflow };
     } else {
@@ -476,8 +480,8 @@ function DialogHost() {
           {error && <div className="field__hint field__hint--error" role="alert">{error}</div>}
         </div>
         <div className="modal__foot">
-          <button type="button" className="btn btn--ghost" disabled={busy} onClick={onCancel}>{req.cancelLabel}</button>
-          <button type="button" className={`btn ${req.danger ? "btn--danger" : "btn--primary"}`} disabled={busy} onClick={onConfirm}>{busy && <span className="spinner" />}{req.confirmLabel}</button>
+          <button type="button" className={`btn ${req.cancelIsDefault ? "btn--primary" : "btn--ghost"}`} data-default={req.cancelIsDefault || undefined} disabled={busy} onClick={onCancel}>{req.cancelLabel}</button>
+          <button type="button" className={`btn ${req.danger ? "btn--danger" : req.cancelIsDefault ? "" : "btn--primary"}`} disabled={busy} onClick={onConfirm}>{busy && <span className="spinner" />}{req.confirmLabel}</button>
         </div>
       </div>
     </div>

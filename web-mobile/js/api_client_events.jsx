@@ -14,6 +14,7 @@ import {
 // bc-evts S2: the build this page runs against the server's, and the reload rule.
 import { noteServerBuild } from './app_version.jsx';
 import { forgetFirstResultAgreement } from './first_result_confirm.jsx';
+import { noteMatchPushed } from './unseated_confirm.jsx';
 import { _tellTurnedAway } from './api_client_taps.jsx';
 import { _forgetShownMatches, _forgetAllShownMatches } from './api_client_status.jsx';
 import {
@@ -599,6 +600,7 @@ function _openTry(t, url) {
         // answer: this device's are told (_tellTurnedAway).
         if (parsed && parsed.type === 'match_updated' && parsed.data && parsed.data.result) {
             const r = parsed.data.result;
+            noteMatchPushed(parsed.data.competitionId, parsed.data.matchId || r.id, r.status);
             _tellTurnedAway(parsed.data.competitionId, parsed.data.matchId || r.id, r);
         }
         _noteEventId(event.lastEventId, parsed);

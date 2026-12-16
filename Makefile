@@ -3,7 +3,7 @@ BIN_NAME := bracket-creator
 GH_REPOSITORY ?= gitrgoliveira/bracket-creator
 IMAGE_NAME := ghcr.io/$(GH_REPOSITORY)
 BIN_PATH := ./bin
-GO_VERSION := 1.27.4
+GO_VERSION := 1.27.5
 # The test runs give way to other work; empty it to run at full priority:
 # make go/test NICE=
 # The two `go test` lines and the two JS test runs (js/test, web-mobile and web)

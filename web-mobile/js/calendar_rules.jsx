@@ -10,7 +10,7 @@
 //     - ParseClockMinutes, FormatClockHHMM (court_floor.go)
 //     - pauseDayIndex (DayIndex, models.go)
 
-import { blockMinutes, parseClock, pauseStopsMatches } from './pause_list.jsx';
+import { blockMinutes, parseClock, pauseStopsMatches } from './pause_rules.jsx';
 
 export { blockMinutes };
 

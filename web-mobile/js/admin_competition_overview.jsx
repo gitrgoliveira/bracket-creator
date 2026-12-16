@@ -6,7 +6,7 @@
 
 import { formatEstimateMinutes, finishClock, timeToMinutes } from './admin_schedule_utils.jsx';
 import { pastMidnight, pauseDayIndex } from './calendar_rules.jsx';
-import { blockMinutes, parseClock, formatClock, computePauseRowStatus } from './pause_list.jsx';
+import { blockMinutes, parseClock, formatClock, computePauseRowStatus } from './pause_rules.jsx';
 // seededRanks: the one owner of "which seed ranks has this roster actually
 // got" (integer > 0 normalization), shared with the seeding blocker and the
 // settings preview so this stat, the checklist and the preview cannot

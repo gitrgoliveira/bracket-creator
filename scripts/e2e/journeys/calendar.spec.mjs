@@ -3,7 +3,7 @@
 // an opening ceremony and a lunch pause.
 //
 // Seeded through the interface on the operator's iPad: the first-run form,
-// Edit details (days and pauses) and the wizard (day, shiaijo, start time and
+// the calendar (its pauses) and the wizard (day, shiaijo, start time and
 // expected participants, which size each block's estimate). Two competitions
 // start at 10:00 on shiaijo C on day 2, the same-start pair.
 //
@@ -24,6 +24,12 @@
 //      back.
 //   g. A 768 px touch tablet keeps its Move buttons, each clear of its
 //      block's name.
+//   h. A mouse drags a morning competition to an afternoon that held nothing,
+//      through a scroll at the window's edge; Undo puts it back.
+//   The seed also checks the calendar before any competition exists: it draws
+//   the empty days, pauses are added from the button and from a tap on an
+//   empty time, changed and removed by a tap on them, and the same tap's menu
+//   opens the Add competition form filled in.
 // A console error or a failed request fails the test (the console policy,
 // fixtures/test.mjs).
 import { test, expect } from '../fixtures/test.mjs';
@@ -33,7 +39,7 @@ import { createCompetition } from '../fixtures/wizard.mjs';
 import { toastText } from '../fixtures/roster.mjs';
 import {
   block, blockOpen, blockTimes, clockY, dayBody, intersects, lineBoxes, moveBlock, moveButton,
-  holdAndDrag, movedLine, openCalendar, ownsItsCentre, press, setSchedule, undoMove,
+  holdAndDrag, movedLine, openCalendar, ownsItsCentre, fillPause, pauseBand, press, pressInLayer, undoMove,
 } from '../fixtures/calendar.mjs';
 
 const DESK = { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false, deviceScaleFactor: 1 };
@@ -86,14 +92,54 @@ test.describe('calendar', () => {
   });
 
   test('seed a two-day tournament with pauses and a same-start pair', async ({ page }) => {
-    await createTournament(page, { name: 'Calendar Cup', courts: 3, date: '2026-05-16' });
-    await setSchedule(page, {
-      days: 2,
-      pauses: [
-        { name: 'Opening ceremony', day: 1, start: '09:00', length: '30m' },
-        { name: 'Lunch', day: 0, start: '12:30', length: '1h' },
-      ],
-    });
+    await createTournament(page, { name: 'Calendar Cup', courts: 3, date: '2026-05-16', days: 2 });
+    // The days given when the tournament is created are the ones Edit details holds.
+    await press(page, page.getByRole('button', { name: 'Edit details' }));
+    await expect(page.locator('#edit-days')).toHaveValue('2');
+    // Before the first competition: the empty days, and a tap on Day 2's
+    // shiaijo C at 10:00 fills in the form.
+    await openCalendar(page);
+    await expect(page.locator('[data-testid="cal-block"]')).toHaveCount(0);
+    await shot(page, 'empty');
+    if (await page.getByRole('tab', { name: /^Day 2/ }).count()) await press(page, page.getByRole('tab', { name: /^Day 2/ }));
+    const empty = dayBody(page, 2);
+    await empty.scrollIntoViewIfNeeded();
+    const box = await empty.boundingBox();
+    const tapAt = async (mins) => page.touchscreen.tap(box.x + box.width - 20, (await clockY(page, mins)) + 5);
+    const menu = page.getByTestId('cal-slot-menu');
+
+    // A pause from the menu, for the time tapped, then for every day.
+    await tapAt(12 * 60 + 30);
+    await expect(menu).toContainText('12:30 · Shiaijo C');
+    let shown = Date.now();
+    await shot(page, 'slot-menu');
+    await pressInLayer(page, menu.getByRole('button', { name: 'Add a pause at 12:30' }), shown);
+    await expect(page.getByLabel('Starts at')).toHaveValue('12:30');
+    await expect(page.getByLabel('On', { exact: true })).toHaveValue('2');
+    await fillPause(page, { name: 'Lunch', day: 0, start: '12:30', length: '1h' });
+    await expect(pauseBand(empty, 'Lunch 12:30 to 13:30')).toBeVisible();
+    // Two from the button; one is then changed and the other removed.
+    for (const p of [{ name: 'Opening ceremony', day: 2, start: '09:00', length: '45m' }, { name: 'Grading', day: 2, start: '15:00', length: '1h' }]) {
+      await press(page, page.getByRole('button', { name: '+ Add a pause' }));
+      await fillPause(page, p);
+    }
+    await press(page, pauseBand(empty, 'Grading 15:00 to 16:00'));
+    const remove = page.getByTestId('cal-pause-dialog').getByRole('button', { name: 'Remove' });
+    await expect(remove).toBeVisible();
+    shown = Date.now();
+    await shot(page, 'change-a-pause');
+    await pressInLayer(page, remove, shown);
+    await expect(pauseBand(empty, 'Grading 15:00 to 16:00')).toHaveCount(0);
+    await press(page, pauseBand(empty, 'Opening ceremony 09:00 to 09:45'));
+    await fillPause(page, { name: 'Opening ceremony', day: 1, start: '09:00', length: '30m' });
+    await expect(pauseBand(empty, 'Opening ceremony 09:00 to 09:45')).toHaveCount(0);
+    await shot(page, 'pauses');
+
+    await tapAt(PAIR_START);
+    await expect(menu).toContainText('10:00 · Shiaijo C');
+    await pressInLayer(page, menu.getByRole('button', { name: 'Add competition here' }), Date.now());
+    await expect(page.locator('#create-start-time')).toHaveValue('10:00');
+    await shot(page, 'add-from-the-calendar');
     const comps = [
       { name: "Men's Individual", day: 1, courts: ['A', 'B'], startTime: '09:30', expected: 32 },
       { name: MOVED, day: 1, courts: ['C'], startTime: '10:30', expected: 16 },
@@ -123,6 +169,35 @@ test.describe('calendar', () => {
       await expect(blockOpen(dayBody(page, 1), MOVED)).toHaveAttribute('aria-label', before.label);
       await expect(blockOpen(dayBody(page, 2), MOVED)).toHaveCount(0);
       await shot(page, 'desk-undone');
+    } finally {
+      await ctx.close();
+    }
+  });
+
+  test('h. desk: a mouse drags a competition to the afternoon, scrolling at the edge', async ({ browser, baseURL }) => {
+    const { ctx, page } = await calendarOn(browser, baseURL, { ...DESK, viewport: { width: 1280, height: 600 } });
+    try {
+      const scope = dayBody(page, 1);
+      const before = await blockTimes(scope, MOVED);
+      const open = blockOpen(scope, MOVED);
+      await open.scrollIntoViewIfNeeded();
+      const b = await open.boundingBox();
+      const x = b.x + 20;
+      await page.mouse.move(x, b.y + 10);
+      await page.mouse.down();
+      // Held at the window's foot, the page scrolls until 18:00 is in reach.
+      await page.mouse.move(x, 590, { steps: 10 });
+      await expect.poll(async () => (await clockY(page, 18 * 60)) < 500, { timeout: 10_000 }).toBe(true);
+      const y = (await clockY(page, 16 * 60)) + 10;
+      await page.mouse.move(x, Math.max(y, 150), { steps: 10 });
+      await expect(page.getByTestId('cal-drop-slot')).toBeVisible();
+      await shot(page, 'desk-dragging');
+      await page.mouse.up();
+      await expect(movedLine(page)).toContainText(`Moved ${MOVED} just now`);
+      const after = await blockTimes(dayBody(page, 1), MOVED);
+      expect(after.start, after.label).toBeGreaterThanOrEqual(15 * 60);
+      await undoMove(page);
+      await expect(blockOpen(dayBody(page, 1), MOVED)).toHaveAttribute('aria-label', before.label);
     } finally {
       await ctx.close();
     }

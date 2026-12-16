@@ -16,14 +16,15 @@ import (
 )
 
 // eventSeqReads are the reads a page fetches again after an event (bc-sseq
-// FR3): the tournament, the competitions list, one competition, the court feed
-// and the viewer window.
+// FR3): the tournament, the competitions list, one competition, the court feed,
+// the viewer window and the calendar.
 var eventSeqReads = []string{
 	"/api/viewer/tournament",
 	"/api/viewer/competitions",
 	"/api/viewer/competitions/alpha",
 	"/api/viewer/court/A/matches",
 	"/api/viewer/window",
+	"/api/viewer/calendar",
 }
 
 func eventSeqGet(t *testing.T, rig *backupTestRig, path, password, acceptEncoding string) *httptest.ResponseRecorder {

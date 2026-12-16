@@ -202,6 +202,33 @@ func defaultCompetitionDate(comp *state.Competition, tourn *state.Tournament) bo
 	return comp.Date != ""
 }
 
+// DefaultCompetitionStartTime is the start time a competition takes when it
+// is created or imported with none (bc-pcal operator ruling: every
+// competition has a start time). The browser's copy is
+// COMPETITION_DEFAULTS.startTime (web-mobile/js/competition_shape.jsx), which
+// the Add competition form fills in; testdata/default_competition_start_time.json
+// pins the two equal (TestDefaultCompetitionStartTime_SharedTable and
+// competition_start_time_default_table.test.jsx).
+const DefaultCompetitionStartTime = "09:00"
+
+// Refusal of a settings save that empties a start time the competition
+// already has. A competition saved with none before the default existed
+// keeps none until it is given one, so only the emptying is refused.
+const (
+	codeStartTimeRequired = "start_time_required"
+	msgStartTimeRequired  = "A start time is needed."
+)
+
+// defaultCompetitionStartTime gives a competition that states no start time
+// DefaultCompetitionStartTime, on the same doors as defaultCompetitionDate
+// (POST /competitions and the folder import). It leaves an explicit start
+// time alone. Competitions already saved with none are never filled in.
+func defaultCompetitionStartTime(comp *state.Competition) {
+	if comp.StartTime == "" {
+		comp.StartTime = DefaultCompetitionStartTime
+	}
+}
+
 // validateCompetitionDateInTournament checks that the competition's Date
 // falls within the tournament's day range [Day 1 .. Day N]. When:
 //   - comp.Date is empty (optional field) → skip, return nil.
@@ -1087,6 +1114,7 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 		// today when it was empty, using Day 1 is the correct multi-day
 		// behaviour and also keeps server and client in sync.
 		defaultCompetitionDate(&comp, createTourn)
+		defaultCompetitionStartTime(&comp)
 
 		// Reject a competition date that falls outside the tournament's day
 		// range. Skipped when tournament has no date configured.
@@ -1677,6 +1705,7 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 		// set HasParticipantIDs=true (saveParticipants writes UUID rows).
 		var validationErr error
 		var notFoundFlag bool
+		var startTimeRequiredFlag bool
 		var configChangedFlag bool
 		var staleCurrent *state.Competition
 		var drawReadyFlag bool
@@ -2226,6 +2255,13 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 				// block below). HasParticipantIDs is auto-managed,
 				// only set to true in the roster-only branch above when
 				// participants are being saved.
+				// A start time already set cannot be emptied; one never set
+				// may stay empty, so the rest of an old competition's
+				// settings stay editable.
+				if comp.StartTime == "" && current.StartTime != "" {
+					startTimeRequiredFlag = true
+					return nil, nil
+				}
 				before := *current
 				current.Name = comp.Name
 				current.Date = comp.Date
@@ -2525,6 +2561,10 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 		}
 		if publicNamesStatus != 0 {
 			c.JSON(publicNamesStatus, gin.H{"error": publicNamesMsg, "code": publicNamesCode})
+			return
+		}
+		if startTimeRequiredFlag {
+			c.JSON(http.StatusBadRequest, gin.H{"error": msgStartTimeRequired, "code": codeStartTimeRequired})
 			return
 		}
 		if validationErr != nil {

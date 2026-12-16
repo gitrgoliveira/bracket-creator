@@ -49,11 +49,12 @@ describe('creating the first tournament', () => {
   it('keeps the organiser signed in for the tournament just made', async () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Tournament Name'), { target: { value: 'Spring Open' } });
+    fireEvent.change(screen.getByLabelText('Number of days'), { target: { value: '2' } });
     fireEvent.change(screen.getByLabelText('Admin Password'), { target: { value: PASSWORD } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /create/i })); });
     await settle();
 
-    expect(STUBBED_GLOBALS.API.createTournament).toHaveBeenCalled();
+    expect(STUBBED_GLOBALS.API.createTournament.mock.calls[0][0]).toMatchObject({ name: 'Spring Open', durationDays: 2 });
     expect(screen.getByTestId('admin-app')).toBeInTheDocument();
     expect(storedCredential()).toEqual({ authed: true, password: PASSWORD });
   });

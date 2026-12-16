@@ -137,7 +137,7 @@ export const families = {
     // competition overview.
     sources: [
       'web-mobile/js/admin_setup', 'web-mobile/js/draft_estimate',
-      'web-mobile/js/pause_list', 'web-mobile/js/admin_competition',
+      'web-mobile/js/pause_', 'web-mobile/js/admin_competition',
     ],
     seed: async ({ api }) => {
       await api.tournament({
@@ -363,17 +363,20 @@ export const recipes = [
   },
 
   {
-    // The Schedule blocks card on the tournament setup page: the pauses with
-    // their start times, lengths and the "On" choice hidden for a one-day
-    // tournament.
+    // The form of a pause on the calendar, opened by a click on its band, with
+    // the "On" choice hidden for a one-day tournament.
     name: 'mobile-pause-editor',
     family: 'estimate',
     viewport: { width: 1280, height: 1000 },
     dpr: 2,
-    capture: { selector: '.card:has(.pause-list)' },
+    capture: { selector: '[data-testid="cal-pause-dialog"]' },
     waitFor: 'text=Add a pause',
     auth: 'admin',
-    route: '/admin/edit-tournament',
+    route: '/admin/calendar',
+    drive: async ({ page }) => {
+      await page.getByRole('button', { name: 'Lunch 12:30 to 13:30' }).click();
+      await page.getByTestId('cal-pause-dialog').waitFor();
+    },
   },
 
   {

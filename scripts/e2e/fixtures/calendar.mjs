@@ -1,6 +1,6 @@
-// The tournament's days and pauses (Edit details), and the competition
-// calendar (/admin/calendar, admin_calendar.jsx): its blocks, its clock rows,
-// the Move dialog, the "Moved ... just now" line and its Undo. Every selector
+// The competition calendar (/admin/calendar, admin_calendar.jsx): its Publish
+// calendar button and the public calendar it shows (viewer_calendar.jsx), its pauses,
+// its blocks, its clock rows, the Move dialog, the "Moved ... just now" line and its Undo. Every selector
 // for those lives here.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,31 +12,53 @@ import { escape } from './text.mjs';
 // A touch screen taps, a mouse clicks: the calendar is walked on both.
 export const press = async (page, loc) => ((await isCoarse(page)) ? loc.tap() : loc.click());
 
-// Set the number of days and the pauses on the dashboard's Edit details page,
-// and save. `pauses` is a list of { name, day (0 = every day), start 'HH:MM',
-// length ('30m', '1h') }; the days are set first, since a pause offers its
-// day only once the tournament has more than one.
-export async function setSchedule(page, { days, pauses = [] }) {
-  await page.goto('/admin');
-  await press(page, page.getByRole('button', { name: 'Edit details' }));
-  const daysBox = page.locator('#edit-days');
-  await daysBox.fill(String(days));
-  await expect(daysBox).toHaveValue(String(days));
-  for (const [i, p] of pauses.entries()) {
-    await press(page, page.getByRole('button', { name: '+ Add a pause' }));
-    await page.locator(`#pause-${i}-name`).fill(p.name);
-    if (days > 1) await page.locator(`#pause-${i}-day`).selectOption(String(p.day ?? 0));
-    await page.locator(`#pause-${i}-start`).fill(p.start);
-    await page.locator(`#pause-${i}-length`).fill(p.length);
-  }
-  await press(page, page.getByRole('button', { name: 'Save changes' }));
-  await expect(page.getByRole('button', { name: 'Edit details' })).toBeVisible();
+// Presses a button of a layer that was seen opening at `shown`: the layer
+// ignores a tap inside the bounce window of its opening.
+export async function pressInLayer(page, loc, shown) {
+  await dwell(page, shown);
+  await press(page, loc);
 }
+
+// Fills in the pause form that is open and saves it, then waits for its band.
+// p: { name, day (0 for every day), start, length, matchesGoOn }.
+export async function fillPause(page, p) {
+  const form = page.getByTestId('cal-pause-dialog');
+  await expect(form).toBeVisible();
+  const shown = Date.now();
+  await form.getByLabel('Pause name').fill(p.name);
+  if (p.day !== undefined) await form.getByLabel('On', { exact: true }).selectOption(String(p.day));
+  await form.getByLabel('Starts at').fill(p.start);
+  await form.getByLabel('Length').fill(p.length);
+  if (p.matchesGoOn) await pressInLayer(page, form.getByLabel('Matches stop for this pause'), shown);
+  await pressInLayer(page, form.getByRole('button', { name: 'Save pause' }), shown);
+  await expect(form).toHaveCount(0);
+}
+
+// A pause's band, named by the text it shows ("Lunch 12:30 to 13:30").
+export const pauseBand = (scope, label) => scope.getByRole('button', { name: label, exact: true });
 
 export async function openCalendar(page) {
   await page.goto('/admin/calendar');
   await expect(page.locator('.cal-grid-frame')).toBeVisible();
 }
+
+// Who sees the calendar (admin_calendar.jsx): the button's two labels, the line
+// under the heading in each state, and the toasts a tap leaves.
+export const CALENDAR_VISIBILITY = {
+  publish: 'Publish calendar',
+  unpublish: 'Unpublish',
+  unpublishedHint: 'Not published. Spectators see only competitions whose draw is published or that have started.',
+  publishedHint: 'Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once. Open the Schedule page',
+  publishedToast: 'Calendar published. Spectators can see it now.',
+  unpublishedToast: 'Calendar unpublished. Anyone who looked still has what they saw.',
+};
+export const calendarPublishToggle = (page) => page.getByTestId('cal-publish-toggle');
+export const calendarPublishedHint = (page) => page.getByTestId('cal-published-hint');
+
+// The public Schedule page's Calendar tab: a row of a day's list on a phone, a
+// block of the read-only grid on anything wider.
+export const publicRow = (page, text) => page.locator('.pubcal-row').filter({ hasText: text });
+export const publicBlock = (page, name) => page.locator('.pubcal [data-testid="cal-block"]').filter({ hasText: name });
 
 // A block's open control, named by its accessible label, which starts
 // "<name>, HH:MM to [about ]HH:MM." (`within` narrows it to one day's body).
@@ -93,9 +115,7 @@ export async function moveBlock(page, name, { dayText, start }) {
   if (start) await dlg.locator('#cal-move-start').fill(start);
   const go = dlg.getByRole('button', { name: 'Move', exact: true });
   await expect(go).toBeEnabled();
-  // The dialog ignores a tap inside the bounce window of its opening.
-  await dwell(page, shown);
-  await press(page, go);
+  await pressInLayer(page, go, shown);
   await expect(dlg).toHaveCount(0);
   await expect(movedLine(page)).toContainText(`Moved ${name} just now`);
 }

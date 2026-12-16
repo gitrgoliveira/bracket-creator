@@ -144,7 +144,6 @@ export function DraftEstimatePanel({
   shape,
   tournamentCourts,
   onChangeShiaijo,
-  onEditTournament,
   onRetry,
 }) {
   if (error) {
@@ -262,15 +261,6 @@ export function DraftEstimatePanel({
         <span>
           Uses this tournament&apos;s timing: each match counts as {multiplier} times its clock time, plus {allowancePct}% for the slowest shiaijo. {pausesText}
         </span>
-        {onEditTournament && (
-          <button
-            type="button"
-            className="btn btn--sm btn--ghost"
-            onClick={onEditTournament}
-          >
-            Edit tournament
-          </button>
-        )}
       </div>
     );
   }

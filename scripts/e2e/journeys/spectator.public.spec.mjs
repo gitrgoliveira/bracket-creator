@@ -33,8 +33,8 @@ import {
 } from '../fixtures/scoring.mjs';
 import { editorSides } from '../fixtures/individual.mjs';
 import {
-  NATURAL, applyScheduleText, cardMarks, cardSlots, clearScheduleText, competitionTab, homeNowRow, expandedCard, matchCard, nowCard, numbersOf, pickerEntries,
-  pickerOption, pickerPairs, poolRow, scheduleCount, scheduleFilterInput, scheduleRow, scheduleRows, upNextRow, watchHero,
+  NATURAL, applyScheduleText, cardMarks, cardSlots, clearScheduleText, competitionTab, homeNowRow, expandedCard, matchCard, nowCard, numbersOf, openMatchList, pickerEntries,
+  pickerOption, pickerPairs, poolRow, scheduleCount, scheduleFilterInput, scheduleRow, scheduleRows, showMatchList, upNextRow, watchHero,
   watchHeroMatch, watchInput,
 } from '../fixtures/public.mjs';
 
@@ -97,7 +97,7 @@ test.describe('spectator on a phone', () => {
       await expect(kendo).toContainText('12 players');
       await expect(women).toContainText('6 players');
       await expect(kendo.locator('.vlist-item__pct')).toHaveText('0 matches / 12');
-      await expect(page.locator('.viewer-nav-card').first()).toContainText('Every match');
+      await expect(page.locator('.viewer-nav-card').first()).toContainText('Calendar and every match');
       // The board: nothing runs yet, so each shiaijo's row in Now reads
       // "Between matches"; each shiaijo's card holds its next three bouts.
       const now = page.getByTestId('home-now');
@@ -148,6 +148,7 @@ test.describe('spectator on a phone', () => {
       await page.goto('/');
       await page.locator('.viewer-nav-card').tap();
       await expect(page).toHaveURL(/\/schedule$/);
+      await showMatchList(page);
       await expect(scheduleRows(page)).toHaveCount(18);
       await expect(scheduleCount(page)).toHaveText('18 matches of 18');
       await expect(page.locator('.tw-court', { hasText: 'Shiaijo A' }).locator('.tw-court__sub')).toHaveText('12 matches');
@@ -232,14 +233,14 @@ test.describe('spectator on a phone', () => {
     });
 
     await test.step('the schedule\'s filter picker', async () => {
-      await page.goto('/schedule');
+      await openMatchList(page);
       const box = scheduleFilterInput(page);
       await box.tap();
       await checkRule('schedule-picker', (q) => box.fill(q), () => expect(page.locator('.pmf__dropdown-head')).toContainText('0 participants'));
     });
 
     await test.step('the schedule\'s text filter keeps the matches that mention the query', async () => {
-      await page.goto('/schedule');
+      await openMatchList(page);
       await expect(scheduleRows(page)).toHaveCount(18);
       const k1 = Object.keys(numberOf).find((n) => numberOf[n] === 'K1');
 
@@ -385,7 +386,7 @@ test.describe('spectator on a phone', () => {
       { shiro: 'M', aka: '' });
 
     await door('Schedule: a row',
-      async () => { await page.goto('/schedule'); await scheduleRow(page, match2).tap(); },
+      async () => { await openMatchList(page); await scheduleRow(page, match2).tap(); },
       { shiro: 'M', aka: '' },
       () => awardIppon(op, 'aka', 'K'),
       { shiro: 'M', aka: 'K' });

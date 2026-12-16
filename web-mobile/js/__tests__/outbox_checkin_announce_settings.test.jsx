@@ -484,6 +484,15 @@ describe('the tournament settings (G4b)', () => {
         expect(t.password).toBeUndefined();
     });
 
+    it('a fetch keeps whether there is a public calendar: a queued save holds an older copy', async () => {
+        await API.updateTournament(settings({ venue: 'Queued hall', hasCalendar: false }), 'pw');
+        global.fetch = vi.fn((url) => (String(url).endsWith('/api/viewer/tournament')
+            ? respond(200, { name: 'Cup', venue: 'Stored hall', hasCalendar: true, tournamentVersion: 'v0' })
+            : Promise.reject(new TypeError('offline'))));
+        const t = await API.fetchTournament();
+        expect(t).toMatchObject({ venue: 'Queued hall', hasCalendar: true });
+    });
+
     it('a fetch keeps the stored sponsors: the server never takes them from the save', async () => {
         const sponsors = [{ name: 'Shop', file: 's.png' }];
         await API.updateTournament(settings({ venue: 'Queued hall', sponsors: [] }), 'pw');

@@ -16,7 +16,7 @@ const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 // server with no tournament yet. Creating one signs this page in, so a
 // journey that wants the login form next calls signOut() then login().
 export async function createTournament(page, {
-  name = 'E2E Cup', venue = 'Test Hall', courts = 2, mode = 'Officiated', password = PASSWORD, date,
+  name = 'E2E Cup', venue = 'Test Hall', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
 } = {}) {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome to Bracket Creator' })).toBeVisible();
@@ -24,6 +24,7 @@ export async function createTournament(page, {
   await field(page, 'Venue').fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
+  if (days) await field(page, 'Number of days').fill(String(days));
   await field(page, 'Number of Shiaijo').fill(String(courts));
   await page.getByRole('group', { name: 'Tournament type' }).getByRole('button', { name: mode }).tap();
   await field(page, 'Admin Password').fill(password);

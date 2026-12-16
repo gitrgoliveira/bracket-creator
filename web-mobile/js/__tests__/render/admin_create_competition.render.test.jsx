@@ -24,7 +24,15 @@ const Stub = (name) => {
 
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
-  Breadcrumbs: Stub('Breadcrumbs'),
+  Breadcrumbs: ({ items }) => (
+    <nav data-testid="breadcrumbs">
+      {(items || []).map((item) => (
+        item.onClick
+          ? <button key={item.label} type="button" onClick={item.onClick}>{item.label}</button>
+          : <span key={item.label}>{item.label}</span>
+      ))}
+    </nav>
+  ),
   BrandingManager: Stub('BrandingManager'),
   SponsorsManager: Stub('SponsorsManager'),
   isNonPublicOrigin: () => false,
@@ -74,13 +82,23 @@ function makeTournament(overrides = {}) {
   };
 }
 
-async function mountForm({ tournament = makeTournament(), onCreate = vi.fn() } = {}) {
+async function mountForm({
+  tournament = makeTournament(),
+  onCreate = vi.fn(),
+  onCancel = noop,
+  onDashboard,
+  onCalendar,
+  initial,
+} = {}) {
   let result;
   await act(async () => {
     result = render(
       <AdminCreateCompetition
         tournament={tournament}
-        onCancel={noop}
+        initial={initial}
+        onCancel={onCancel}
+        onDashboard={onDashboard}
+        onCalendar={onCalendar}
         onCreate={onCreate}
         onLogout={noop}
         onViewerMode={noop}
@@ -88,7 +106,7 @@ async function mountForm({ tournament = makeTournament(), onCreate = vi.fn() } =
       />
     );
   });
-  return { ...result, onCreate };
+  return { ...result, onCreate, onCancel, onDashboard, onCalendar };
 }
 
 const submitButton = (container) =>
@@ -100,6 +118,57 @@ const clickPill = async (container, label) => {
   expect(pill, `pill "${label}" not found`).not.toBeUndefined();
   await act(async () => { fireEvent.click(pill); });
 };
+
+describe('AdminCreateCompetition opened from an empty place on the calendar', () => {
+  it('takes its day, start time and shiaijo, and creates the competition there', async () => {
+    const tournament = makeTournament({ durationDays: 2 });
+    const { container, onCreate } = await mountForm({
+      tournament, initial: { date: '11-08-2026', startTime: '14:30', courts: ['C'] },
+    });
+    expect(container.querySelector('#create-start-time').value).toBe('14:30');
+    await act(async () => { fireEvent.click(submitButton(container)); });
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0][0]).toMatchObject({ date: '11-08-2026', startTime: '14:30', courts: ['C'] });
+  });
+
+  it('shows tournament and calendar breadcrumbs that call onDashboard and onCalendar without calling onCancel', async () => {
+    const onDashboard = vi.fn();
+    const onCalendar = vi.fn();
+    const onCancel = vi.fn();
+    const { container } = await mountForm({
+      tournament: makeTournament({ durationDays: 2 }),
+      initial: { date: '11-08-2026', startTime: '14:30', courts: ['C'] },
+      onDashboard,
+      onCalendar,
+      onCancel,
+    });
+
+    const nav = container.querySelector('[data-testid="breadcrumbs"]');
+    expect(Array.from(nav.children).map((el) => el.textContent)).toEqual([
+      'Spring Taikai',
+      'Competition calendar',
+      'Add competition',
+    ]);
+
+    await act(async () => {
+      fireEvent.click(Array.from(nav.querySelectorAll('button')).find((b) => b.textContent === 'Spring Taikai'));
+    });
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(onCalendar).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(Array.from(nav.querySelectorAll('button')).find((b) => b.textContent === 'Competition calendar'));
+    });
+    expect(onCalendar).toHaveBeenCalledTimes(1);
+    expect(onDashboard).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+
+    const cancelBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent.trim() === 'Cancel');
+    await act(async () => { fireEvent.click(cancelBtn); });
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('AdminCreateCompetition shiaijo-count guard (bc-draw R9 gap 2)', () => {
   it('starts on a pairable 2-shiaijo default with the button live', async () => {

@@ -1875,8 +1875,10 @@ func TestCompetitionHandlers(t *testing.T) {
 	r.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	// PUT /api/competitions/:id
+	// PUT /api/competitions/:id. The create gave the competition the default
+	// start time, which a settings save may not empty.
 	comp.Name = "Updated Name"
+	comp.StartTime = DefaultCompetitionStartTime
 	body, _ = json.Marshal(comp)
 	w = httptest.NewRecorder()
 	req, _ = http.NewRequest("PUT", "/api/competitions/test-comp", bytes.NewBuffer(body))

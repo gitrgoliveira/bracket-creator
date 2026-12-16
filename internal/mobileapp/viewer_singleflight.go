@@ -57,8 +57,8 @@ func viewerFlightKeyAt(base string, configWrites uint64, aud audience) string {
 
 // viewerSingleFlight collapses concurrent identical builds of the expensive
 // polled viewer endpoints (GET /api/viewer/competitions, its /:id variant, the
-// court feed GET /api/viewer/court/:court/matches and the public home's window
-// GET /api/viewer/window) to a single in-flight execution per key.
+// court feed GET /api/viewer/court/:court/matches, the public home's window
+// GET /api/viewer/window and the public calendar GET /api/viewer/calendar) to a single in-flight execution per key.
 //
 // Staleness bound vs SSE: a key stays in-flight only while the elected
 // caller is still executing. The moment it finishes, the result is returned

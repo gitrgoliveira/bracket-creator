@@ -39,3 +39,9 @@ func (p *publicNames) readsAsSetup(comp *state.Competition, aud audience) bool {
 	}
 	return state.CanGenerateDraw(comp.Status) || p.drawHidden(comp, aud)
 }
+
+// hidesDrawFromPublic is readsAsSetup for the public, whoever is asking: the
+// public calendar (bc-pcal) is one answer for every caller.
+func (p *publicNames) hidesDrawFromPublic(comp *state.Competition) bool {
+	return p.readsAsSetup(comp, audience{})
+}

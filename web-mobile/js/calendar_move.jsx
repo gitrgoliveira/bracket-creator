@@ -5,8 +5,9 @@
 // save). Undo puts back the settings and, for a drawn one, every match time
 // exactly, or says that something changed since.
 
+import { PX_PER_MINUTE } from './calendar_layout.jsx';
 import { formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
-import { pauseStopsMatches } from './pause_list.jsx';
+import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
 import { PillButton } from './competition_fields.jsx';
@@ -22,7 +23,6 @@ const { useState, useEffect, useRef } = React;
 
 export const SNAP_MINUTES = 5;
 export const LONG_PRESS_MS = 450;
-export const PX_PER_MINUTE = 1;
 
 // A competition can be moved until it starts. A config with no status is one
 // not yet drawn.
@@ -103,6 +103,63 @@ export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, 
   const wantedMin = Math.round((blockLeft - over.left) / laneWidth);
   const courts = shiftLanes(blockCourts, allCourts, wantedMin - currentMin);
   return { day: over.day, startMins, courts };
+}
+
+// Held this close to an edge, a dragged block scrolls the page (or the lanes),
+// up to EDGE_MAX_PX a frame at the edge itself.
+const EDGE_PX = 60;
+const EDGE_MAX_PX = 14;
+
+/** How far to scroll this frame for a pointer at pos between start and end. */
+export function edgeScroll(pos, start, end) {
+  const step = (into) => Math.ceil((Math.min(into, EDGE_PX) / EDGE_PX) * EDGE_MAX_PX);
+  if (pos < start + EDGE_PX) return -step(start + EDGE_PX - pos);
+  if (pos > end - EDGE_PX) return step(pos - (end - EDGE_PX));
+  return 0;
+}
+
+/**
+ * The start and shiaijo of an empty place clicked on a day: the half hour under
+ * the pointer (after a pause it falls in) and the lane's shiaijo. x and y are
+ * measured from the day body's top left corner. Null when no start fits there.
+ */
+export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
+  const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
+  const clicked = startHour * 60 + y / PX_PER_MINUTE;
+  const rounded = Math.max(0, Math.min(Math.round(clicked / SNAP_MINUTES) * SNAP_MINUTES, 24 * 60 - SNAP_MINUTES));
+  const fromClick = snapStart(clicked, breaks);
+  const startMins = fromClick === null || fromClick > rounded
+    ? fromClick
+    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
+  if (startMins === null || !courts[lane]) return null;
+  return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
+}
+
+/**
+ * The calendar with a dropped block already in its new place, shown while the
+ * save is on its way. move: { competitionId, day, startMins, courts }. The
+ * windows keep their lengths, and the overlaps are left for the server's answer.
+ */
+export function withPendingMove(calendar, move) {
+  if (!calendar || !move) return calendar;
+  return {
+    ...calendar,
+    competitions: (calendar.competitions || []).map((c) => {
+      if (c.id !== move.competitionId || !c.placement?.placed) return c;
+      const old = (c.placement.courts || []).map((ct) => {
+        const w = c.placement.windows?.[ct];
+        return w ? { start: w.start ?? w.Start, end: w.end ?? w.End } : null;
+      });
+      const starts = old.filter(Boolean).map((w) => w.start);
+      if (starts.length === 0) return c;
+      const delta = move.startMins - Math.min(...starts);
+      const windows = {};
+      move.courts.forEach((ct, i) => {
+        if (old[i]) windows[ct] = { start: old[i].start + delta, end: old[i].end + delta };
+      });
+      return { ...c, clashPartners: [], placement: { ...c.placement, day: move.day, courts: move.courts, windows } };
+    }),
+  };
 }
 
 /** Adds minutes to an "HH:MM" start, or null when it leaves the day. */

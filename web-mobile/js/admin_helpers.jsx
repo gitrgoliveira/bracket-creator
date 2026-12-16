@@ -352,6 +352,17 @@ function getScoreBtnClass(status) {
 // internal/mobileapp/validation.go. Keep both in sync.
 const MAX_TOURNAMENT_DURATION_DAYS = 30;
 
+// The words of the two fields that say when a tournament runs, shared by the
+// new-tournament form (app.jsx) and Edit details (admin_setup.jsx).
+const TOURNAMENT_START_HINT = "Pick the first day of the tournament.";
+const TOURNAMENT_DAYS_HINT = `Duration in days (1 to ${MAX_TOURNAMENT_DURATION_DAYS}). Multi-day tournaments constrain competitions to their day.`;
+
+// tournamentDaysError: why a typed number of days is refused, "" when it is fine.
+function tournamentDaysError(durationDays) {
+  if (Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= MAX_TOURNAMENT_DURATION_DAYS) return "";
+  return `Number of days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`;
+}
+
 // deriveTournamentDays returns an ordered array of DD-MM-YYYY strings
 // covering the tournament, mirroring Tournament.Days() on the Go side.
 //
@@ -1015,6 +1026,9 @@ if (typeof window !== "undefined") {
   window.MAX_COURTS = MAX_COURTS;
   window.MAX_RANK = MAX_RANK;
   window.MAX_TOURNAMENT_DURATION_DAYS = MAX_TOURNAMENT_DURATION_DAYS;
+  window.TOURNAMENT_START_HINT = TOURNAMENT_START_HINT;
+  window.TOURNAMENT_DAYS_HINT = TOURNAMENT_DAYS_HINT;
+  window.tournamentDaysError = tournamentDaysError;
   window.deriveTournamentDays = deriveTournamentDays;
   window.normalizeCourts = normalizeCourts;
   window.courtCount = courtCount;
@@ -1056,6 +1070,9 @@ export {
   MAX_COURTS,
   MAX_RANK,
   MAX_TOURNAMENT_DURATION_DAYS,
+  TOURNAMENT_START_HINT,
+  TOURNAMENT_DAYS_HINT,
+  tournamentDaysError,
   deriveTournamentDays,
   normalizeCourts,
   courtCount,

@@ -3,33 +3,31 @@ import { readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
-  MOUSE_SLOP_PX,
-  TOUCH_SLOP_PX,
+  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, unreadableCompetitionsText,
+  touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+} from '../admin_calendar.jsx';
+import {
   MIN_LANE_PX,
   CLOCK_COL_PX,
   PHONE_MAX_PX,
   PHONE_LANE_PX,
   PLACEHOLDER_MIN_PX,
-  REFRESH_DEBOUNCE_MS,
   PX_PER_MINUTE,
   formatDayDate,
   getNextDayFormatted,
-  unreadableCompetitionsText,
-  shiftLanes,
   computeHourRange,
   computeDaysShown,
   computePaging,
   detectOffScreenOverlaps,
   computeBlocksLayout,
+  cascadeBlocks,
   CASCADE_PX,
   pauseLabelLane,
   fitBlockLines,
-  touchMoveFits,
-  MOVE_ROW_PX,
-  NAME_ROW_PX,
   calendarLayout,
   withContentKeys,
-} from '../admin_calendar.jsx';
+} from '../calendar_layout.jsx';
+import { shiftLanes } from '../calendar_move.jsx';
 
 describe('withContentKeys', () => {
   it('gives identical pauses distinct keys, and a unique one its own key', () => {
@@ -203,7 +201,14 @@ describe('admin_calendar pure layout helper', () => {
   });
 
   describe('hour range', () => {
-    it('derives whole hours: earliest start less 1 h to latest end plus 1 h', () => {
+    it('shows 07:00 to 21:00 with nothing placed, or a short day placed', () => {
+      const short = { competitions: [{ id: 'c1', placement: { placed: true, windows: { A: { start: 570, end: 630 } } } }] };
+      for (const cal of [null, { competitions: [] }, short]) {
+        expect(computeHourRange(cal)).toMatchObject({ startHour: 7, endHour: 21, totalMinutes: 840 });
+      }
+    });
+
+    it('widens to whole hours: earliest start less 1 h and latest end plus 1 h', () => {
       const calendar = {
         competitions: [
           {
@@ -211,19 +216,19 @@ describe('admin_calendar pure layout helper', () => {
             placement: {
               placed: true,
               windows: {
-                A: { start: 570, end: 990 }, // 09:30 to 16:30
+                A: { start: 390, end: 1290 }, // 06:30 to 21:30
               },
             },
           },
         ],
       };
-      // 570 - 60 = 510 -> floor(510 / 60) = 8
-      // 990 + 60 = 1050 -> ceil(1050 / 60) = 18
+      // 390 - 60 = 330 -> floor(330 / 60) = 5
+      // 1290 + 60 = 1350 -> ceil(1350 / 60) = 23
       const hr = computeHourRange(calendar);
-      expect(hr.startHour).toBe(8);
-      expect(hr.endHour).toBe(18);
-      expect(hr.hours).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]);
-      expect(hr.totalMinutes).toBe(600);
+      expect(hr.startHour).toBe(5);
+      expect(hr.endHour).toBe(23);
+      expect(hr.hours).toHaveLength(19);
+      expect(hr.totalMinutes).toBe(1080);
     });
   });
 
@@ -478,6 +483,21 @@ describe('admin_calendar pure layout helper', () => {
     });
   });
 
+  describe('cascadeBlocks', () => {
+    const lane = (name, startMins, endMins, height) => ({
+      comp: { name }, day: 1, minCourtIdx: 0, maxCourtIdx: 0, left: 0, width: 200, top: startMins, startMins, endMins, height,
+    });
+    it('insets a block only when its minutes overlap an earlier one, not when a drawn height runs past its end', () => {
+      const after = cascadeBlocks([lane('Unknown', 540, 570, 52), lane('Next', 570, 630, 60)], 200);
+      expect(after.map((b) => [b.left, b.width, b.coveredRight])).toEqual([[0, 200, 0], [0, 200, 0]]);
+
+      const during = cascadeBlocks([lane('Unknown', 540, 570, 52), lane('Next', 565, 630, 65)], 200);
+      expect(during[1].cascadeDepth).toBe(1);
+      expect(during[1].left).toBeGreaterThan(0);
+      expect(during[0].coveredRight).toBeGreaterThan(0);
+    });
+  });
+
   describe('touchMoveFits', () => {
     it('fits a touch screen\'s Move beside the name from 46 px, and under it from 68 px', () => {
       expect(MOVE_ROW_PX).toBe(46);
@@ -492,7 +512,9 @@ describe('admin_calendar pure layout helper', () => {
       const coarse = (css.match(/@media \(pointer: coarse\)\s*\{[\s\S]*?\n\}/g) || []).join('\n');
       const rules = coarse.match(/[^{}]*cal-block--movable[^{}]*\{[^}]*\}/g) || [];
       for (const r of rules) expect(r).not.toMatch(/min-height/);
-      expect(coarse).toMatch(/\.cal-block--name-only:hover,\s*\.cal-block--name-only:focus-within\s*\{\s*min-height:\s*0;/);
+      expect(coarse).toMatch(/\.cal-block--name-only:hover,\s*\.cal-block--name-only:focus-within\s*\{\s*min-height:\s*22px;/);
+      // The same least height a tapped block has at rest, so it does not shrink under the finger.
+      expect(css).toMatch(/\n\.cal-block \{[^}]*min-height:\s*22px;/);
     });
   });
 

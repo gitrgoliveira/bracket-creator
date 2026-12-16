@@ -576,10 +576,13 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
       })
       .catch(e => {
         if (!controller.signal.aborted) {
-          // The server's text ("internal error") means nothing to an
-          // organiser: it goes to the console and the panel says what happened.
+          // A 400 says what about the competition leaves no estimate, which
+          // reloading cannot change. Any other text ("internal error") means
+          // nothing to an organiser: it goes to the console.
           console.error("Schedule estimate failed:", e && e.message);
-          setEstimateErr(true);
+          setEstimateErr(e && e.status === 400
+            ? `No estimate yet: ${e.message.replace(/\.$/, "")}.`
+            : "Could not estimate the schedule. Reload the page to try again.");
           setEstimateLoading(false);
         }
       });
@@ -1001,7 +1004,7 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
           {estimateLoading && <span className="spinner schedule-estimate__spinner" />}
         </div>
         {estimateErr && (
-          <div className="schedule-estimate__error">Could not estimate the schedule. Reload the page to try again.</div>
+          <div className="schedule-estimate__error">{estimateErr}</div>
         )}
         {estimate && !estimateErr && (() => {
           if (!total) {

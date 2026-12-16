@@ -18,7 +18,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 	// The settings refusals come before the seeds: a stale seed row is a plain
 	// error, and it must not hide the 400 that names the setting to fix.
 	if err := refuseUnformablePoolConfig(comp); err != nil {
-		return nil, wrapValidationErrorf(err, "competition %s cannot start: %s", comp.ID, err.Error())
+		return nil, wrapValidationErrorf(err, "The draw cannot be made: %s", err.Error())
 	}
 
 	// helper.Player is a type alias for domain.Player (NFR-007); the
@@ -43,7 +43,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 	// assume 400 was the considered answer.
 	pools, drawCourts, err := formPools(comp, players)
 	if err != nil {
-		return nil, wrapValidationErrorf(err, "competition %s cannot start: %s", comp.ID, err.Error())
+		return nil, wrapValidationErrorf(err, "The draw cannot be made: %s", err.Error())
 	}
 
 	helper.NumberPools(pools, comp.EffectiveNumberPrefix())

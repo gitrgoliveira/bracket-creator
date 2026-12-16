@@ -956,9 +956,9 @@ func (e *Engine) GenerateDraw(id string) error {
 	case state.CanGenerateDraw(comp.Status):
 		return e.runDrawPipeline(id)
 	case comp.Status == state.CompStatusDrawReady:
-		return validationErrorf("competition %s draw already generated; discard it first to regenerate", id)
+		return validationErrorf("This competition already has a draw. Discard it first to make a new one.")
 	default:
-		return validationErrorf("competition %s cannot generate draw (status: %s)", id, comp.Status)
+		return validationErrorf("This competition has started, so its draw cannot be made again.")
 	}
 }
 
@@ -1270,6 +1270,10 @@ func applyLeagueSinglePool(c *state.Competition, n int) {
 	}
 }
 
+func errSettingsChangedDuringDraw() error {
+	return validationErrorf("The settings changed while the draw was being made. Make the draw again.")
+}
+
 // runDrawPipeline runs the full draw-generation pipeline for a Setup
 // competition and commits CompStatusDrawReady. The commit stores the
 // competition's DrawHidden as true: every new draft is kept off the public
@@ -1353,10 +1357,10 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// competition acquired it.
 		if courtsInherited {
 			return validationErrorf(
-				"competition %s cannot generate a draw: %s. It has no shiaijo of its own, so the draw would run on all %d of the tournament's; assign it its own shiaijo in the competition's settings",
-				id, err.Error(), len(comp.Courts))
+				"The draw cannot be made: %s. This competition has no shiaijo of its own, so the draw would run on all %d of the tournament's; assign it its own shiaijo in the competition's settings",
+				err.Error(), len(comp.Courts))
 		}
-		return validationErrorf("competition %s cannot generate a draw: %s", id, err.Error())
+		return validationErrorf("The draw cannot be made: %s", err.Error())
 	}
 
 	// Orphaned-shiaijo gate. Same placement and the same write-time logic as
@@ -1378,7 +1382,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	// the generators below assign from, so what is validated is what is used.
 	if tourn != nil {
 		if err := ValidateCourtsInTournament(comp.Courts, tourn.Courts); err != nil {
-			return validationErrorf("competition %s cannot generate a draw: %s", id, err.Error())
+			return validationErrorf("The draw cannot be made: %s", err.Error())
 		}
 	}
 
@@ -1518,7 +1522,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	}
 
 	if len(players) == 0 {
-		return validationErrorf("no participants found for competition %s", id)
+		return validationErrorf("There is nobody to draw. Add participants first.")
 	}
 
 	seeds, err := e.store.LoadSeeds(id)
@@ -1551,7 +1555,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	// assert its doc comment always claimed it was for every caller that
 	// reaches it through here.
 	if err := helper.ValidateNoBlankIdentity(players); err != nil {
-		return validationErrorf("competition %s cannot generate a draw: %s", id, err.Error())
+		return validationErrorf("The draw cannot be made: %s", err.Error())
 	}
 
 	// Duplicate-team-member pre-flight (bc-tmdup). state.checkTeamMemberNameCollisions
@@ -1567,7 +1571,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	// uses (comp.TeamSize is already defaulted above when Kind=="team").
 	isTeam := comp.IsTeam()
 	if err := helper.ValidateNoDuplicateTeamMembers(players, isTeam); err != nil {
-		return validationErrorf("competition %s cannot generate a draw: %s", id, err.Error())
+		return validationErrorf("The draw cannot be made: %s", err.Error())
 	}
 
 	// Missing-id pre-flight (bc-pnum ruling 1c). Ids are the roster's stable
@@ -1579,7 +1583,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	// never been re-saved (helper.ValidateNoMissingParticipantIDs's own doc
 	// comment); the remedy is exactly that re-save, named in the message.
 	if err := helper.ValidateNoMissingParticipantIDs(players); err != nil {
-		return validationErrorf("competition %s cannot generate a draw: %s", id, err.Error())
+		return validationErrorf("The draw cannot be made: %s", err.Error())
 	}
 
 	// Reserved-name pre-flight (operator decision D22, 2026-11-01). The roster
@@ -1592,7 +1596,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 	// placeholder. Like the blank-dojo pre-flight above, it is refused here,
 	// naming the competitor, while the roster can still be edited.
 	if err := state.RefuseReservedNames(players); err != nil {
-		return wrapValidationErrorf(err, "competition %s cannot generate a draw: %s; rename this competitor on the Participants page", id, err.Error())
+		return wrapValidationErrorf(err, "The draw cannot be made: %s; rename this competitor on the Participants page", err.Error())
 	}
 
 	// League format: generatePools must produce exactly one pool containing
@@ -1651,7 +1655,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// Guard 1: SwissCurrentRound already bumped, AdvanceSwissRound ran to
 		// completion before StartCompetition was called.
 		if comp.SwissCurrentRound != 0 {
-			return validationErrorf("competition %s Swiss round %d already generated; cannot start again", id, comp.SwissCurrentRound)
+			return validationErrorf("Swiss round %d is already made, so this draw cannot be made again.", comp.SwissCurrentRound)
 		}
 		// Guard 2: pool-matches.csv has matches that have already been acted on
 		// (at least one is non-scheduled). AdvanceSwissRound may have written
@@ -1666,7 +1670,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 		} else {
 			for _, m := range existing {
 				if m.Status != "" && m.Status != state.MatchStatusScheduled {
-					return validationErrorf("competition %s already has scored Swiss matches on disk (match %s status=%s); cannot start again", id, m.ID, m.Status)
+					return validationErrorf("This competition already has Swiss matches started or scored, so its draw cannot be made again.")
 				}
 			}
 		}
@@ -1736,7 +1740,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 			return nil, notFoundErrorf("competition %s not found (deleted during start)", id)
 		}
 		if current.Status != state.CompStatusSetup && current.Status != "" {
-			return nil, validationErrorf("competition %s started concurrently by another writer", id)
+			return nil, validationErrorf("Somebody else made this competition's draw at the same moment.")
 		}
 		// Generation-relevant fields must match the SNAPSHOT we
 		// generated from (loaded* values captured before the pipeline
@@ -1773,10 +1777,10 @@ func (e *Engine) runDrawPipeline(id string) error {
 			current.WithZekkenName != loadedWithZekken ||
 			current.CheckInEnabled != loadedCheckInEnabled ||
 			!courtsEqual(current.Courts, loadedCourts) {
-			return nil, validationErrorf("competition %s configuration changed during start (Format/PoolSize/PoolSizeMode/NumberPrefix/StartTime/Date/RoundRobin/Kind/WithZekkenName/CheckInEnabled/Courts); regenerate by retrying", id)
+			return nil, errSettingsChangedDuringDraw()
 		}
 		if loadedFormat == state.CompFormatMixed && current.PoolWinners != loadedPoolWinners {
-			return nil, validationErrorf("competition %s PoolWinners changed during start; regenerate by retrying", id)
+			return nil, errSettingsChangedDuringDraw()
 		}
 		// Participants / seeds drift: detected via file mtime captured
 		// at outer Load. A concurrent AdminParticipants PUT between our
@@ -1805,7 +1809,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// filesystem latency).
 		if e.store.FileMtime(id, "participants.csv") != loadedParticipantsMtime ||
 			e.store.FileMtime(id, "seeds.csv") != loadedSeedsMtime {
-			return nil, validationErrorf("competition %s participants or seeds changed during start; retry", id)
+			return nil, validationErrorf("The participants or the seeds changed while the draw was being made. Make the draw again.")
 		}
 		// TeamSize handling: not in the drift validation above
 		// because it doesn't drive generation. If admin DIDN'T

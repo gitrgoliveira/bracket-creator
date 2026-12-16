@@ -1,11 +1,8 @@
 {
   "_comment": [
-    "The fill-bracket formation table, shared by the Go original",
+    "The fill-bracket formation table at one winner per pool",
     "(helper.FillBracketPoolCount, TestFillBracketPoolCount_SharedTable, which also",
-    "draws each row) and its JS preview mirror (qualifier_preview.jsx",
-    "fillBracketPoolCount, qualifier_preview.test.jsx) so the two suites pin the",
-    "SAME rows and cannot drift by one side missing a case -- the",
-    "encho_labels.json / seed_gap_messages.json precedent.",
+    "draws each row).",
     "shiaijo lists the shiaijo counts a row holds on; without it, all of 1, 2, 4, 8",
     "and 16. drafts is how many pools send their 2nd, byes the places left empty",
     "(none when absent). refused: no draw, since the entrants make one pool at",

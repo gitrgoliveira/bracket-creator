@@ -728,7 +728,7 @@ func TestStartCompetition_NoParticipants(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no participants")
+	assert.Contains(t, err.Error(), "nobody to draw")
 }
 
 func TestStartCompetition_InvalidSeedName(t *testing.T) {
@@ -2419,8 +2419,7 @@ func TestStartCompetition_DateChangedDuringStartIsRefused(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "changed during start")
-	assert.Contains(t, err.Error(), "Date")
+	assert.Contains(t, err.Error(), "settings changed while the draw was being made")
 
 	stored, err := store.LoadCompetition(compID)
 	require.NoError(t, err)

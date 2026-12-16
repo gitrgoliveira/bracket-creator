@@ -53,7 +53,7 @@ func TestPOSTCompetition_ExtraQualifiers_Validation(t *testing.T) {
 			poolSizeMode:    "max",
 			poolWinners:     1,
 			wantStatus:      http.StatusBadRequest,
-			wantErrContains: "minimum-players-per-pool sizing",
+			wantErrContains: "need a minimum number of players per pool",
 		},
 		{
 			name:            "larger-pools rejected at poolWinners=3 under min sizing",
@@ -90,7 +90,7 @@ func TestPOSTCompetition_ExtraQualifiers_Validation(t *testing.T) {
 			poolSizeMode:    "max",
 			poolWinners:     1,
 			wantStatus:      http.StatusBadRequest,
-			wantErrContains: "minimum-players-per-pool sizing",
+			wantErrContains: "need a minimum number of players per pool",
 		},
 		{
 			name:            "fill-bracket accepted at min sizing, poolWinners=1",

@@ -3,6 +3,7 @@
 
 import { finishClock, formatEstimateMinutes, estimateRangeParts } from './admin_schedule_utils.jsx';
 import { isNoConnection } from './write_result.jsx';
+import { useDebouncedRequest } from './debounced_request.jsx';
 
 // isShapeIdle reports true when required fields (participants count and start time)
 // are missing or empty, in which case no request is sent.
@@ -25,110 +26,23 @@ export function idleShiaijoText(usable, chosen) {
   return `${idle} shiaijo`;
 }
 
-// useDraftEstimate debounces shape changes by 250 ms, manages an AbortController
-// per request, and queries the draft estimate endpoint. Returns
-// { estimate, loading, error, retry }: retry asks again for the same shape.
+// useDraftEstimate asks the draft estimate endpoint about the shape as it
+// changes (useDebouncedRequest). Returns { estimate, loading, error, retry }:
+// retry asks again for the same shape.
 export function useDraftEstimate(shape, password) {
-  const [estimate, setEstimate] = React.useState(null);
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState(null);
-  const [attempt, setAttempt] = React.useState(0);
-  const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
-
-  const timerRef = React.useRef(null);
-  const controllerRef = React.useRef(null);
-  const shapeRef = React.useRef(shape);
-  const passwordRef = React.useRef(password);
-  // Declared before the request effect so the refs hold this render's values
-  // when it runs, and when its debounced request reads them later.
-  React.useEffect(() => {
-    shapeRef.current = shape;
-    passwordRef.current = password;
+  const { answer, loading, error, retry } = useDebouncedRequest({
+    key: JSON.stringify([shape, password]),
+    idle: isShapeIdle(shape),
+    send: (signal) => window.API.estimateDraft(shape, password, signal),
   });
-
-  // Track serialization of shape to detect changes.
-  const shapeKey = JSON.stringify(shape);
-
-  React.useEffect(() => {
-    // If shape lacks participants or start time, report idle state.
-    if (isShapeIdle(shapeRef.current)) {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      if (controllerRef.current) {
-        controllerRef.current.abort();
-        controllerRef.current = null;
-      }
-      setEstimate(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
-    timerRef.current = setTimeout(async () => {
-      timerRef.current = null;
-      if (controllerRef.current) {
-        controllerRef.current.abort();
-      }
-      const controller = new AbortController();
-      controllerRef.current = controller;
-
-      setLoading(true);
-
-      const api = window.API;
-      const curShape = shapeRef.current;
-      const curPw = passwordRef.current;
-
-      try {
-        const res = await api.estimateDraft(curShape, curPw, controller.signal);
-        if (!controller.signal.aborted) {
-          setEstimate(res);
-          setError(null);
-          setLoading(false);
-        }
-      } catch (err) {
-        if (!controller.signal.aborted && err.name !== "AbortError") {
-          // A fetch that never reached the server throws a TypeError whose
-          // browser wording means nothing to an organiser.
-          setError(isNoConnection(err) || !err.message ? DRAFT_ESTIMATE_FAILED : err.message);
-          setEstimate(null);
-          setLoading(false);
-        }
-      }
-    }, 250);
-
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      if (controllerRef.current) {
-        controllerRef.current.abort();
-        controllerRef.current = null;
-      }
-    };
-  }, [shapeKey, password, attempt]);
-
-  // Unmount cleanup: cancel any pending timer and abort in-flight controller.
-  React.useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
-      if (controllerRef.current) {
-        controllerRef.current.abort();
-        controllerRef.current = null;
-      }
-    };
-  }, []);
-
-  return { estimate, loading, error, retry };
+  return {
+    estimate: answer,
+    loading,
+    // A fetch that never reached the server throws a TypeError whose browser
+    // wording means nothing to an organiser.
+    error: error && (isNoConnection(error) || !error.message ? DRAFT_ESTIMATE_FAILED : error.message),
+    retry,
+  };
 }
 
 // What the Add competition form says when no estimate came back. The form

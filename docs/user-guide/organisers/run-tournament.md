@@ -358,12 +358,24 @@ What you cannot do is draw or start it. **Generate draw** and **Start competitio
 
 ### Knockout qualifiers
 
-For a **Pools + Knockout** competition with **Pool size is a** set to **minimum**, a **Knockout qualifiers** control appears alongside **Players per pool** and **Winners per pool**. It appears on both the competition create form and its Settings page. It offers three options: **Standard** (every pool sends the same number of qualifiers), **Oversized send +1**, and **Fit the knockout**. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool) for what each one does, with worked examples.
+A **Pools + Knockout** competition shows a **Knockout qualifiers** table under **Players per pool** and **Winners per pool**. It is on the Add competition form and in the competition's Settings. Its three rows are the three choices: **Standard**, **Oversized send +1** and **Fit the knockout**. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool) for what each one does, with worked examples.
 
-Selecting either of the two non-standard options sets **Winners per pool** to 1 and disables the field, because both require it. Switching back to Standard makes the field editable again. Below the options, a preview line updates as you adjust pool size and roster. It reads something like "34 pools -> 36 qualifiers -> 64-slot knockout (28 byes)" for whichever option is selected. The preview depends on where you see it:
+Each row shows the pools the choice makes, who goes through, the byes, and the number of fights in all, so you can compare the three. Tap a row to pick it. Under the table is the knockout that the picked choice makes, drawn as a tree. Pool winners are blue, runners-up are orange, and third places are green. A dashed line is a bye.
 
-- On the create form the preview is a placeholder until the competition has participants.
-- On the Settings page it previews against the real roster. There it is locked once the competition reaches `draw-ready`, alongside the rest of the pool configuration.
+The table and the tree come from the draw itself, made for the number of people named above the table:
+
+- **On the Add competition form**: your [**Expected participants**](#expected-participants-and-the-estimate-on-a-new-competition). While that is empty, the form shows an example and says so.
+- **In Settings**: the people entered. When the competition uses check-in and somebody has checked in, it is the people checked in.
+
+If that number changes before the draw, the table changes with it.
+
+A choice that cannot be drawn is greyed out and says why. Where a change to the pool settings makes it work, a button makes that change. The usual reasons are:
+
+- **Pool size is a** is set to **maximum**. **Oversized send +1** and **Fit the knockout** need a minimum. If a minimum makes pools of the same sizes, the form names it.
+- There are too many **Winners per pool** for **Oversized send +1** and **Fit the knockout**, which take 1 or 2.
+- The people make only one pool. A knockout needs at least two.
+
+The numbers come from the server. Without a connection the form says so and shows none, and you can still pick a row. Once the draw is made, the choice is locked and the table is gone: the **Pools** and **Bracket** pages show the real draw.
 
 ### Adding participants
 

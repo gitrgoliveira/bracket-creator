@@ -54,7 +54,7 @@ func TestStartCompetition_FillBracket_MaxSizing_ReportsTheSettingNotTheFormation
 	require.Error(t, err)
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
-	assert.Contains(t, ve.Error(), "requires minimum-players-per-pool sizing",
+	assert.Contains(t, ve.Error(), "need a minimum number of players per pool",
 		"the operator must be told which SETTING is wrong")
 	assert.NotContains(t, ve.Error(), "at least 2 pools",
 		"formation ran before the setting was validated: the operator is handed an entrant-count complaint for a sizing-mode mistake")

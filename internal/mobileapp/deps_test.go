@@ -54,6 +54,14 @@ func (stubDraftEstimator) EstimateDraft(*state.Competition, *state.Tournament, i
 	return engine.DraftEstimate{}, nil
 }
 
+// stubKnockoutDrafter is a no-op implementation of KnockoutDrafter. Same
+// rationale as stubCompetitionStore.
+type stubKnockoutDrafter struct{}
+
+func (stubKnockoutDrafter) DraftKnockout(*state.Competition, int, []int) (engine.DraftKnockout, error) {
+	return engine.DraftKnockout{}, nil
+}
+
 // stubScoringEngine is a no-op implementation of ScoringEngine. Same
 // rationale as stubCompetitionStore.
 type stubScoringEngine struct{}
@@ -203,6 +211,7 @@ func TestDepsInterfacesCompile(t *testing.T) {
 		_ CompetitionTransactor = stubCompetitionTransactor{}
 		_ TournamentLoader      = stubTournamentLoader{}
 		_ DraftEstimator        = stubDraftEstimator{}
+		_ KnockoutDrafter       = stubKnockoutDrafter{}
 	)
 
 	// Concrete types, proves the production types are drop-in
@@ -221,5 +230,6 @@ func TestDepsInterfacesCompile(t *testing.T) {
 		_ CompetitionTransactor = (*state.Store)(nil)
 		_ TournamentLoader      = (*state.Store)(nil)
 		_ DraftEstimator        = (*engine.Engine)(nil)
+		_ KnockoutDrafter       = (*engine.Engine)(nil)
 	)
 }

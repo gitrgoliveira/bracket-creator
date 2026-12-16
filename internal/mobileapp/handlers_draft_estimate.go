@@ -57,6 +57,73 @@ func parseDraftQueryOptionalInt(c *gin.Context, key string) (int, bool, bool) {
 	return v, true, true
 }
 
+// parseDraftCourts reads `courts`, a count, as the shiaijo of an unsaved
+// competition; absent means the tournament's, as a competition created with none
+// chosen gets. It answers the request itself when it returns false.
+func parseDraftCourts(c *gin.Context, comp *state.Competition, tournament *state.Tournament) bool {
+	rawCourts := c.Query("courts")
+	if rawCourts != "" {
+		courtCount, err := strconv.Atoi(rawCourts)
+		if err != nil || courtCount < 1 || courtCount > engine.MaxCourts {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("courts must be between 1 and %d", engine.MaxCourts)})
+			return false
+		}
+		labels := make([]string, courtCount)
+		for i := 0; i < courtCount; i++ {
+			labels[i] = helper.CourtLabel(i)
+		}
+		comp.Courts = labels
+	} else {
+		comp.Courts = engine.InheritedDrawCourts(nil, tournament)
+	}
+	return true
+}
+
+// parseDraftPools reads what an unsaved competition's pools and knockout are made
+// from. It answers the request itself when it returns false.
+func parseDraftPools(c *gin.Context, comp *state.Competition) bool {
+	comp.Kind = strings.TrimSpace(c.Query("kind"))
+
+	if v, set, ok := parseDraftQueryOptionalInt(c, "teamSize"); !ok {
+		return false
+	} else if set {
+		comp.TeamSize = v
+	}
+
+	if v, set, ok := parseDraftQueryOptionalInt(c, "poolSize"); !ok {
+		return false
+	} else if set {
+		comp.PoolSize = v
+	}
+
+	comp.PoolSizeMode = strings.TrimSpace(c.Query("poolSizeMode"))
+
+	if v, set, ok := parseDraftQueryOptionalInt(c, "poolWinners"); !ok {
+		return false
+	} else if set {
+		comp.PoolWinners = v
+	}
+
+	if b, ok := parseDraftQueryBool(c, "roundRobin"); !ok {
+		return false
+	} else if b != nil {
+		comp.RoundRobin = *b
+	}
+
+	if b, ok := parseDraftQueryBool(c, "twoThirdPlaces"); !ok {
+		return false
+	} else if b != nil {
+		comp.TwoThirdPlaces = b
+	}
+
+	if b, ok := parseDraftQueryBool(c, "naginata"); !ok {
+		return false
+	} else if b != nil {
+		comp.Naginata = *b
+	}
+	return true
+}
+
 // RegisterDraftEstimateHandlers registers the draft schedule estimate endpoint.
 func RegisterDraftEstimateHandlers(r gin.IRoutes, store TournamentLoader, eng DraftEstimator) {
 	r.GET("/schedule/draft-estimate", func(c *gin.Context) {
@@ -72,21 +139,8 @@ func RegisterDraftEstimateHandlers(r gin.IRoutes, store TournamentLoader, eng Dr
 		}
 
 		var comp state.Competition
-
-		rawCourts := c.Query("courts")
-		if rawCourts != "" {
-			courtCount, err := strconv.Atoi(rawCourts)
-			if err != nil || courtCount < 1 || courtCount > engine.MaxCourts {
-				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("courts must be between 1 and %d", engine.MaxCourts)})
-				return
-			}
-			labels := make([]string, courtCount)
-			for i := 0; i < courtCount; i++ {
-				labels[i] = helper.CourtLabel(i)
-			}
-			comp.Courts = labels
-		} else {
-			comp.Courts = engine.InheritedDrawCourts(nil, tournament)
+		if !parseDraftCourts(c, &comp, tournament) {
+			return
 		}
 
 		rawDate := strings.TrimSpace(c.Query("date"))
@@ -119,49 +173,13 @@ func RegisterDraftEstimateHandlers(r gin.IRoutes, store TournamentLoader, eng Dr
 
 		comp.Format = strings.TrimSpace(c.Query("format"))
 
-		comp.Kind = strings.TrimSpace(c.Query("kind"))
-
-		if v, set, ok := parseDraftQueryOptionalInt(c, "teamSize"); !ok {
+		if !parseDraftPools(c, &comp) {
 			return
-		} else if set {
-			comp.TeamSize = v
 		}
 
 		comp.TeamMatchType = state.TeamMatchType(strings.TrimSpace(c.Query("teamMatchType")))
 
-		if v, set, ok := parseDraftQueryOptionalInt(c, "poolSize"); !ok {
-			return
-		} else if set {
-			comp.PoolSize = v
-		}
-
-		comp.PoolSizeMode = strings.TrimSpace(c.Query("poolSizeMode"))
-
-		if v, set, ok := parseDraftQueryOptionalInt(c, "poolWinners"); !ok {
-			return
-		} else if set {
-			comp.PoolWinners = v
-		}
-
-		if b, ok := parseDraftQueryBool(c, "roundRobin"); !ok {
-			return
-		} else if b != nil {
-			comp.RoundRobin = *b
-		}
-
 		comp.ExtraQualifiers = strings.TrimSpace(c.Query("extraQualifiers"))
-
-		if b, ok := parseDraftQueryBool(c, "twoThirdPlaces"); !ok {
-			return
-		} else if b != nil {
-			comp.TwoThirdPlaces = b
-		}
-
-		if b, ok := parseDraftQueryBool(c, "naginata"); !ok {
-			return
-		} else if b != nil {
-			comp.Naginata = *b
-		}
 
 		if v, set, ok := parseDraftQueryOptionalInt(c, "swissRounds"); !ok {
 			return

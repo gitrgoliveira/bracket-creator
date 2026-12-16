@@ -198,7 +198,7 @@ describe('the create-competition form names its hand-written fields', () => {
     expect(pressedNames(group)).toContain('Shiaijo (court) C');
   });
 
-  it('Knockout qualifiers is a named group with one pressed pill', async () => {
+  it('Knockout qualifiers is a named table with one picked row', async () => {
     await mountForm({ date: '10-08-2026' });
     await act(async () => {
       fireEvent.click(within(screen.getByRole('group', { name: 'Format' })).getByRole('button', { name: 'Pools + Knockout' }));
@@ -207,8 +207,7 @@ describe('the create-competition form names its hand-written fields', () => {
       fireEvent.click(within(screen.getByRole('group', { name: 'Pool size is a' })).getAllByRole('button')
         .find((b) => /minimum/i.test(b.textContent)));
     });
-    const group = screen.getByRole('group', { name: 'Knockout qualifiers' });
-    expect(within(group).getAllByRole('button')).toHaveLength(3);
-    expect(pressedNames(group)).toHaveLength(1);
+    const table = screen.getByRole('table', { name: 'Knockout qualifiers' });
+    expect(within(table).getAllByRole('radio').map((r) => r.checked)).toEqual([true, false, false]);
   });
 });

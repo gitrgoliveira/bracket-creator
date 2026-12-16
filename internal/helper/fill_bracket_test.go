@@ -27,11 +27,8 @@ import (
 // with oversized pools as fallback; then one pool fewer, and then byes) against
 // every verified WKC event plus the hand-worked and gapped cases.
 //
-// The rows live in testdata/fill_bracket_shapes.json, which the JS preview
-// mirror's suite (web-mobile/js/__tests__/qualifier_preview.test.jsx) reads
-// too -- the encho_labels.json precedent -- so the Go original and the
-// preview pin the SAME table and cannot drift by one side missing a case.
-// The table's own comment says how to read a row.
+// The rows live in testdata/fill_bracket_shapes.json, whose own comment says
+// how to read a row.
 //
 // Fault injection (manually verified, reverted after): dropping the
 // `%2 == wantOdd` parity split (taking the largest supplied P regardless)
@@ -121,7 +118,7 @@ func loadFillBracketShapes(t *testing.T) []fillBracketShapeCase {
 		Cases []fillBracketShapeCase `json:"cases"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &doc))
-	require.NotEmpty(t, doc.Cases, "fixture parsed to zero cases: the mirror pin would assert nothing")
+	require.NotEmpty(t, doc.Cases, "fixture parsed to zero cases: the table would assert nothing")
 	for i, c := range doc.Cases {
 		if c.Shiaijo == nil {
 			doc.Cases[i].Shiaijo = []int{1, 2, 4, 8, 16}

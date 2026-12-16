@@ -99,7 +99,7 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 		for i, p := range players {
 			due[i] = nameOf(seat{p.Name, p.ID})
 		}
-		if err := checkEveryoneSeated(comp.ID, bracket, due, nameOf); err != nil {
+		if err := checkEveryoneSeated(bracket, due, nameOf); err != nil {
 			return err
 		}
 	}
@@ -159,7 +159,7 @@ func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competi
 		// NEVER fall back to the uniform builder here (bc-qual LP-3a review item
 		// (b)): that would seat the wrong number of qualifiers per pool without
 		// telling anyone.
-		return validationErrorf("competition %s: %s", comp.ID, err)
+		return validationErrorf("The draw cannot be made: %s", err)
 	}
 
 	// nil drawOrder: a pool-fed bracket's leaves are pool-origin placeholders,
@@ -173,7 +173,7 @@ func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competi
 	bracket.Preview = true
 
 	due := helper.QualifierLabels(pools, sends)
-	if err := checkEveryoneSeated(comp.ID, bracket, due, func(s seat) string { return s.name }); err != nil {
+	if err := checkEveryoneSeated(bracket, due, func(s seat) string { return s.name }); err != nil {
 		return err
 	}
 	return h.SaveBracket(comp.ID, bracket)
@@ -220,7 +220,7 @@ func firstBouts(b *state.Bracket, sides sidesOf) []seat {
 // checkEveryoneSeated refuses a bracket about to be saved that does not hold
 // everyone due, each once (helper.CheckEveryoneSeated). No input causes it, but
 // it is a ValidationError so that the organiser reads who is missing.
-func checkEveryoneSeated(compID string, b *state.Bracket, due []string, nameOf func(seat) string) error {
+func checkEveryoneSeated(b *state.Bracket, due []string, nameOf func(seat) string) error {
 	if len(due) < 2 {
 		return nil // nobody to fight, so a bracket with no bout is right
 	}
@@ -229,7 +229,7 @@ func checkEveryoneSeated(compID string, b *state.Bracket, due []string, nameOf f
 		seated = append(seated, nameOf(s))
 	}
 	if err := helper.CheckEveryoneSeated(due, seated); err != nil {
-		return wrapValidationErrorf(err, "competition %s: the draw was not saved because %s", compID, err)
+		return wrapValidationErrorf(err, "The draw was not saved because %s", err)
 	}
 	return nil
 }

@@ -132,7 +132,7 @@ competitions:
     extra_qualifiers: "fill-bracket"
     participants: "players.csv"
 `)
-	assert.Contains(t, res.Error, "minimum-players-per-pool sizing",
+	assert.Contains(t, res.Error, "need a minimum number of players per pool",
 		"stored unchecked, this pairing surfaces at generate-draw as a pool-formation complaint instead")
 
 	comp, err := store.LoadCompetition("eq-max")
@@ -161,7 +161,7 @@ competitions:
     extra_qualifiers: "larger-pools"
     participants: "players.csv"
 `)
-	assert.Contains(t, res.Error, "minimum-players-per-pool sizing",
+	assert.Contains(t, res.Error, "need a minimum number of players per pool",
 		"an omitted pool_size_mode defaults to maximum, so this row is the forbidden pairing and must be refused")
 
 	comp, err := store.LoadCompetition("eq-default-mode")

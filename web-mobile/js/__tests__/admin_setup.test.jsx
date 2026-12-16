@@ -400,10 +400,10 @@ describe('validatePoolSettings', () => {
       expect(r.error).toMatch(/whole number/);
     });
 
-    it('poolSize=2 below min → blocked', () => {
-      const r = validatePoolSettings('mixed', 2, 2);
+    it('poolSize=1 below min → blocked', () => {
+      const r = validatePoolSettings('mixed', 1, 2);
       expect(r.ok).toBe(false);
-      expect(r.error).toMatch(/≥ 3/);
+      expect(r.error).toMatch(/≥ 2/);
     });
 
     it('negative poolSize → blocked', () => {
@@ -501,13 +501,6 @@ describe('validateSwissSettings (T190 / FR-050a)', () => {
     });
   });
 });
-
-// bc-qual LP-5a: the "Knockout qualifiers" form-coupling pure functions
-// (extraQualifiersRadioVisible / resetExtraQualifiersOnPoolModeChange /
-// winnersForExtraQualifiersChange / winnersInputDisabled) moved to
-// qualifier_preview.jsx -- shared by admin_setup.jsx (create form) AND
-// admin_competition_settings.jsx (settings page), so their tests live in
-// qualifier_preview.test.jsx now too.
 
 describe('normalizeTheme (mp-sspn dirty tracking)', () => {
   // Copilot PR #266 round 2: branding colours/title ride on "Save changes" via

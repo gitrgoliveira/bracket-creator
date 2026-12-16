@@ -4855,8 +4855,7 @@ paths:
         '422':
           description: >-
             The competition cannot be exported, and the error names the fix: a
-            Swiss competition has no static bracket; its stored bracket no
-            longer matches its settings; or it has no draw yet and fewer than
+            Swiss competition has no static bracket; or it has no draw yet and fewer than
             two places to print (set the expected number of participants in
             the competition's Settings, or add participants); or no draw yet
             and settings that cannot form a draw.
@@ -4922,6 +4921,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
+          $ref: '#/components/responses/Unauthorized'
         '409':
           description: |
             `knockout_leaves_out`: a saved knockout it would print leaves people
@@ -4934,7 +4934,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/KnockoutLeavesOut'
-          $ref: '#/components/responses/Unauthorized'
         '422':
           description: >-
             Nothing to print: every competition was left out (the body lists
@@ -9963,6 +9962,112 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/schedule/draft-knockout:
+    get:
+      tags: [competitions]
+      summary: What each Knockout qualifiers choice gives an unsaved competition
+      description: >
+        Makes the draw of an unsaved Pools + Knockout competition three times,
+        once for each `extraQualifiers` value, over stand-in people, and counts
+        it. The competition forms show the answer as a table and a tree. Nothing
+        is stored. The draw's own code makes every number, so the answer is what
+        making the draw gives for the same settings, number of people and seeds.
+        One exception: with an odd number of people in pools of at most 2, the
+        dojos decide who is alone in a pool, and two pool winners can stand in
+        each other's place. Query names are the competition payload's JSON names,
+        parsed as `/api/schedule/draft-estimate` parses them. Organiser-only,
+        also in self-run mode, for that route's reason.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - in: query
+          name: participants
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1024
+          description: Entry count (teams, on a team competition).
+        - in: query
+          name: seeds
+          required: false
+          schema:
+            type: string
+            example: 1,2,3,4
+          description: >
+            The seed ranks in play, different whole numbers with commas between
+            them. No more of them than `participants`.
+        - in: query
+          name: courts
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 16
+          description: >
+            Number of shiaijo. Absent means the tournament's. A count the draw
+            refuses (not 1, 2, 4, 8 or 16) returns 400.
+        - in: query
+          name: kind
+          required: false
+          schema:
+            type: string
+            enum: [individual, team]
+        - in: query
+          name: teamSize
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 30
+        - in: query
+          name: poolSize
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+          description: Absent or 0 means the create's default pool size.
+        - in: query
+          name: poolSizeMode
+          required: false
+          schema:
+            type: string
+            enum: [max, min]
+        - in: query
+          name: poolWinners
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+        - in: query
+          name: roundRobin
+          required: false
+          schema:
+            type: boolean
+        - in: query
+          name: twoThirdPlaces
+          required: false
+          schema:
+            type: boolean
+        - in: query
+          name: naginata
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The answer for each choice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftKnockout'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Missing or incorrect admin password.
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/schedule/calendar:
     get:
       tags: [competitions]
@@ -10848,6 +10953,32 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
+    KnockoutLeavesOut:
+      type: object
+      required: [code, error, competitions]
+      properties:
+        code:
+          type: string
+          enum: [knockout_leaves_out]
+        error:
+          type: string
+        competitions:
+          type: array
+          items:
+            type: object
+            required: [id, name, count, winners, isTeam]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              count:
+                type: integer
+              winners:
+                type: boolean
+                description: Every one of them is a pool's winner.
+              isTeam:
+                type: boolean
     EventTicket:
       type: object
       required: [ticket, expiresAt]
@@ -10953,32 +11084,6 @@ components:
         `superseded` list.
         The remaining match-write endpoint, /quick-score, builds its result
         server-side without a client stamp; the server stamps it with its own
-    KnockoutLeavesOut:
-      type: object
-      required: [code, error, competitions]
-      properties:
-        code:
-          type: string
-          enum: [knockout_leaves_out]
-        error:
-          type: string
-        competitions:
-          type: array
-          items:
-            type: object
-            required: [id, name, count, winners, isTeam]
-            properties:
-              id:
-                type: string
-              name:
-                type: string
-              count:
-                type: integer
-              winners:
-                type: boolean
-                description: Every one of them is a pool's winner.
-              isTeam:
-                type: boolean
         time, never older than the stored result, so it always applies; it
         nonetheless maps the superseded
         condition to this same shape rather than to a 500, so that adding a
@@ -14998,6 +15103,105 @@ components:
                   chosen:
                     type: integer
                     description: The shiaijo count asked for.
+
+    DraftKnockout:
+      description: >
+        What each Knockout qualifiers choice gives an unsaved competition
+        (`GET /api/schedule/draft-knockout`).
+      type: object
+      required: [participants, choices]
+      properties:
+        participants:
+          type: integer
+        sameSizesMinimum:
+          type: integer
+          description: >
+            With `poolSizeMode` `max`: the minimum pool size that gives pools of
+            the same sizes for this many people. Absent when no minimum does.
+        choices:
+          type: array
+          minItems: 3
+          maxItems: 3
+          description: Standard, Oversized send +1 and Fit the knockout, in that order.
+          items:
+            type: object
+            required: [extraQualifiers, canDraw, pools, poolSizes, qualifiers, byes, rounds, fights, poolFights, knockoutFights, thirdPlaceMatch, places]
+            properties:
+              extraQualifiers:
+                type: string
+                enum: ['', larger-pools, fill-bracket]
+              canDraw:
+                type: boolean
+                description: false when the draw refuses these settings. The counts are then 0 and the lists empty.
+              reason:
+                type: string
+                description: With `canDraw` false, why, in words the form shows as they are.
+              fix:
+                type: object
+                description: >
+                  The pool settings to change, after which this choice can be
+                  drawn. The server made that draw before offering it. A setting
+                  left out stays as it is. Absent when no change of settings helps.
+                properties:
+                  poolSizeMode:
+                    type: string
+                    enum: [min]
+                  poolSize:
+                    type: integer
+                  poolWinners:
+                    type: integer
+              pools:
+                type: integer
+              poolSizes:
+                type: array
+                description: How many pools have each size, smallest size first.
+                items:
+                  type: object
+                  required: [size, pools]
+                  properties:
+                    size:
+                      type: integer
+                    pools:
+                      type: integer
+              qualifiers:
+                type: array
+                description: How many go through by the place they took in their pool, winners first.
+                items:
+                  type: integer
+              byes:
+                type: integer
+                description: How many people have no fight in the first round of the knockout.
+              rounds:
+                type: integer
+              fights:
+                type: integer
+                description: Pool fights and knockout fights together.
+              poolFights:
+                type: integer
+              knockoutFights:
+                type: integer
+                description: The 3rd place match included, when there is one.
+              thirdPlaceMatch:
+                type: boolean
+              places:
+                type: array
+                description: >
+                  The first round from the top, two places to a fight; a power of
+                  two in all.
+                items:
+                  type: object
+                  required: [label, pool, rank]
+                  properties:
+                    label:
+                      type: string
+                      description: As the bracket the draw saves names it. Empty where the person opposite has a bye.
+                      example: Pool A-1st
+                    pool:
+                      type: string
+                      example: A
+                    rank:
+                      type: integer
+                      description: The place taken in the pool, 1 for its winner; 0 for nobody.
 
     TournamentCalendarResult:
       type: object

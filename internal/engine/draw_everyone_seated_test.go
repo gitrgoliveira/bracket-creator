@@ -185,13 +185,13 @@ func TestCheckEveryoneSeatedReadsTheStoredRounds(t *testing.T) {
 		{"a right bracket", func(*state.Bracket) {}, ""},
 		{"a free round that leads nowhere", func(b *state.Bracket) {
 			replaceSide(b.Rounds[1:], "Pool A-1st", "")
-		}, "competition c: the draw was not saved because the knockout has no place for Pool A-1st"},
+		}, "The draw was not saved because the knockout has no place for Pool A-1st"},
 		{"one in another's place", func(b *state.Bracket) {
 			replaceSide(b.Rounds, "Pool A-1st", "Pool B-1st")
-		}, "competition c: the draw was not saved because the knockout has no place for Pool A-1st; and more than one place for Pool B-1st"},
+		}, "The draw was not saved because the knockout has no place for Pool A-1st; and more than one place for Pool B-1st"},
 		{"a finisher who did not qualify", func(b *state.Bracket) {
 			replaceSide(b.Rounds, "Pool A-1st", "Pool A-2nd")
-		}, "competition c: the draw was not saved because the knockout has no place for Pool A-1st; and a place for someone who should not be in it: Pool A-2nd"},
+		}, "The draw was not saved because the knockout has no place for Pool A-1st; and a place for someone who should not be in it: Pool A-2nd"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -201,7 +201,7 @@ func TestCheckEveryoneSeatedReadsTheStoredRounds(t *testing.T) {
 			b, err := eng.buildBracketFromDraw(comp, draw, nil, nil, nil)
 			require.NoError(t, err)
 			tc.spoil(b)
-			err = checkEveryoneSeated(comp.ID, b, due, func(s seat) string { return s.name })
+			err = checkEveryoneSeated(b, due, func(s seat) string { return s.name })
 			if tc.want == "" {
 				require.NoError(t, err)
 				return

@@ -555,19 +555,19 @@ describe('poolSettingsError', () => {
   // competition to "mixed" on the Settings screen leaves that 0/0 staged
   // with nothing else touched.
   it('flags the stored-league/knockout 0/0 combination once format is mixed', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 0, 0)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, 0, 0)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags a NaN poolSize (cleared input) as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, NaN, 2)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, NaN, 2)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags a fractional poolSize as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 2.5, 1)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, 2.5, 1)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
-  it('flags poolSize 2 (one below the floor) as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 2, 1)).toBe('Players per pool must be a whole number ≥ 3.');
+  it('flags poolSize 1 (one below the floor) as the players message', () => {
+    expect(poolSettingsError(FORMAT_MIXED, 1, 1)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags an invalid winners count (0 or NaN) once poolSize is valid', () => {

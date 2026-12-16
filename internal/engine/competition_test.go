@@ -649,7 +649,7 @@ func TestStartCompetition_SwissRoundAlreadyGenerated(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "already generated")
+	assert.Contains(t, err.Error(), "Swiss round 1 is already made")
 }
 
 // TestStartCompetition_SwissMatchesOnDiskRoundZero_Scored verifies Guard 2:
@@ -684,7 +684,7 @@ func TestStartCompetition_SwissMatchesOnDiskRoundZero_Scored(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "scored Swiss matches")
+	assert.Contains(t, err.Error(), "Swiss matches started or scored")
 }
 
 // TestStartCompetition_SwissMatchesOnDiskRoundZero_AllScheduled verifies that

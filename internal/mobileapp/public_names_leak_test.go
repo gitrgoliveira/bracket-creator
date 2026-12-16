@@ -169,6 +169,7 @@ var leakRoutes = map[string]leakRouteClass{
 	"GET /api/schedule/calendar":                                         leakOrganiser,
 	"GET /api/schedule/calendar/preview":                                 leakOrganiser,
 	"GET /api/schedule/draft-estimate":                                   leakOrganiser,
+	"GET /api/schedule/draft-knockout":                                   leakOrganiser,
 	"GET /api/tournament":                                                leakOrganiser,
 	"GET /api/tournament/address-status":                                 leakOrganiser,
 	"GET /api/tournament/backup":                                         leakOrganiser,

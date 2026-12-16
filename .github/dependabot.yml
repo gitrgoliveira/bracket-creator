@@ -16,6 +16,11 @@ updates:
       time: "05:00"
     labels:
       - "dependencies"
+    groups:
+      # Actions are pinned to a commit, so every release of one is a bump.
+      actions:
+        patterns:
+          - "*"
   - package-ecosystem: "docker"
     directory: "/"
     schedule:

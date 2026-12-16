@@ -706,7 +706,8 @@ export function resolvePoolSizeMode(poolSizeMode) {
 // --- poolSettingsError ----------------------------------------------------
 //
 // The ONE owner of the mixed-format pool-settings rule (poolSize >= 2,
-// poolWinners >= 1, both whole numbers), taken verbatim from the create
+// poolWinners >= 1, both whole numbers, and poolWinners <= 2 for
+// non-standard extraQualifiers), taken verbatim from the create
 // form's admin_setup.jsx `validatePoolSettings` so the two thresholds
 // cannot drift apart. Knockout has no pools and league runs a
 // single round-robin without a user-configured size, so both are exempt;
@@ -753,8 +754,10 @@ export function resolvePoolSizeMode(poolSizeMode) {
 // Same pattern as MIN_TEAM_SIZE below.
 export const MIN_POOL_SIZE = 2;
 export const MIN_POOL_WINNERS = 1;
+// Mirrors helper.MostExtraQualifierWinners (internal/helper/draw_pool_knockout.go).
+export const MOST_EXTRA_QUALIFIER_WINNERS = 2;
 
-export function poolSettingsError(format, poolSize, winners) {
+export function poolSettingsError(format, poolSize, winners, extraQualifiers) {
   if (format !== FORMAT_MIXED) return null;
   // Interpolate the field's own caption rather than restating it, the way
   // swissSettingsError already does with LABEL_SWISS_ROUNDS: spelled as a
@@ -765,6 +768,9 @@ export function poolSettingsError(format, poolSize, winners) {
   }
   if (!Number.isInteger(winners) || winners < MIN_POOL_WINNERS) {
     return `${LABEL_POOL_WINNERS} must be a whole number ≥ ${MIN_POOL_WINNERS}.`;
+  }
+  if (extraQualifiers && winners > MOST_EXTRA_QUALIFIER_WINNERS) {
+    return `${LABEL_POOL_WINNERS} must be 1 or ${MOST_EXTRA_QUALIFIER_WINNERS} for Oversized send +1 and Fit the knockout. Lower it, or pick Standard.`;
   }
   return null;
 }

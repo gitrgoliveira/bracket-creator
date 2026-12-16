@@ -831,8 +831,8 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // operator verbatim -- while the create form already refused the identical
   // combination client-side with the friendlier copy poolSettingsError
   // returns.
-  const poolFieldsChanged = local.poolSize !== c.poolSize || local.poolWinners !== c.poolWinners;
-  const poolSettingsErr = poolSettingsError(local.format, local.poolSize, local.poolWinners);
+  const poolFieldsChanged = local.poolSize !== c.poolSize || local.poolWinners !== c.poolWinners || (local.extraQualifiers || "") !== (c.extraQualifiers || "");
+  const poolSettingsErr = poolSettingsError(local.format, local.poolSize, local.poolWinners, local.extraQualifiers);
   const blockingPoolSettingsErr = !!poolSettingsErr && (formatChanged || poolFieldsChanged);
 
   // The Swiss twin of the pool gate directly above, and it exists for the
@@ -1302,7 +1302,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
             value={local.extraQualifiers || EXTRA_QUALIFIERS_STANDARD}
             onChange={(v) => update("extraQualifiers", v)}
             shape={{
-              kind: local.kind, teamSize: local.teamSize, poolSize: local.poolSize,
+              kind: local.kind, teamSize: teamFieldsVisible(local.kind) ? local.teamSize : 0, poolSize: local.poolSize,
               poolSizeMode: resolvePoolSizeMode(local.poolSizeMode), poolWinners: local.poolWinners ?? 0,
               roundRobin: local.roundRobin, twoThirdPlaces: local.twoThirdPlaces, naginata: local.naginata,
               courts: (local.courts || []).length || undefined,

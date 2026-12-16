@@ -8,7 +8,10 @@
 // makes the draw to find out. Never work one out here.
 
 import { PillGroup } from './competition_fields.jsx';
-import { LABEL_EXTRA_QUALIFIERS, LABEL_POOL_SIZE, LABEL_POOL_WINNERS, POOL_SIZE_MODE_MAX } from './competition_shape.jsx';
+import {
+  LABEL_EXTRA_QUALIFIERS, LABEL_POOL_SIZE, LABEL_POOL_WINNERS, LABEL_TEAM_SIZE,
+  MIN_TEAM_SIZE, POOL_SIZE_MODE_MAX, teamSizeError,
+} from './competition_shape.jsx';
 import { useDebouncedRequest } from './debounced_request.jsx';
 import { andList } from './list_phrase.jsx';
 import {
@@ -120,7 +123,9 @@ export function KnockoutQualifiersField({
   const isTeam = shape.kind === "team";
   const basis = basisOf({ entered, expected, poolSize });
   // A stored 0 for the winners means the server's default, so it is sent.
-  const ready = Number.isInteger(poolSize) && poolSize >= 1 && Number.isInteger(poolWinners) && poolWinners >= 0;
+  const poolReady = Number.isInteger(poolSize) && poolSize >= 1 && Number.isInteger(poolWinners) && poolWinners >= 0;
+  // Idle while teamSize is unusable for a team competition so the server does not answer 400.
+  const ready = poolReady && !teamSizeError(shape.kind, shape.teamSize);
   const request = { ...shape, participants: basis.people, seeds: basis.kind === "entered" ? (seeds || []).join(",") : "" };
   const { answer, loading, error, settled, retry } = useDebouncedRequest({
     key: JSON.stringify([request, password]),
@@ -186,7 +191,9 @@ export function KnockoutQualifiersField({
 
       {!ready && (
         <div className="field__hint" data-testid="kq-not-ready">
-          Enter {LABEL_POOL_SIZE} and {LABEL_POOL_WINNERS} to see what each choice gives.
+          {poolReady
+            ? `Enter a ${LABEL_TEAM_SIZE} of at least ${MIN_TEAM_SIZE} to see what each choice gives.`
+            : `Enter ${LABEL_POOL_SIZE} and ${LABEL_POOL_WINNERS} to see what each choice gives.`}
         </div>
       )}
 

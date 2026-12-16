@@ -128,8 +128,8 @@ function calendarStackEnd(calendar, date, courts, tournamentCourts) {
 // __tests__/admin_setup.test.jsx already depend on.
 //
 // Exported for vitest at __tests__/admin_setup.test.jsx.
-function validatePoolSettings(format, poolSize, winners) {
-  const error = poolSettingsError(format, poolSize, winners);
+function validatePoolSettings(format, poolSize, winners, extraQualifiers) {
+  const error = poolSettingsError(format, poolSize, winners, extraQualifiers);
   return { ok: !error, error };
 }
 
@@ -1214,7 +1214,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     // string through setError. See validatePoolSettings comment for the
     // failure modes (NaN, fractional, negative: all sneak past the
     // `value || 3` fallback in buildEmptyCompetition).
-    const poolResult = validatePoolSettings(format, poolSize, winners);
+    const poolResult = validatePoolSettings(format, poolSize, winners, extraQualifiers);
     if (!poolResult.ok) {
       setError(poolResult.error);
       return;

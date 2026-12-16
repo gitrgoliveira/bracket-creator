@@ -101,7 +101,7 @@ async function mountSettingsOf(comp, tournament) {
 describe.each([
   ['Add competition', () => mountCreate()],
   ['Settings', () => mountSettingsOf(mixed())],
-])('the table on %s', (_, mount) => {
+])('the table on %s', (screen, mount) => {
   it('shows what all three choices give, as a table', async () => {
     const view = await mount();
     const table = view.getByRole('table', { name: 'Knockout qualifiers' });
@@ -242,6 +242,23 @@ describe.each([
     await settle();
     expect(table.className).not.toContain('busy');
   });
+
+  it('tells and blocks winners that the extra choices cannot take', async () => {
+    const view = await mount();
+    await typeIn(inputOf(view.container, 'Winners per pool'), '3');
+    await click(row(view, 'larger-pools'));
+    if (screen === 'Add competition') {
+      await click(view.getByRole('button', { name: 'Create & continue' }));
+    }
+    expect(view.container.textContent).toContain(
+      'Winners per pool must be 1 or 2 for Oversized send +1 and Fit the knockout. Lower it, or pick Standard.'
+    );
+    if (screen === 'Settings') {
+      const saves = view.getAllByRole('button', { name: 'Save changes' });
+      expect(saves).toHaveLength(2);
+      for (const b of saves) expect(b.disabled).toBe(true);
+    }
+  });
 });
 
 describe('who the numbers are about', () => {
@@ -307,6 +324,25 @@ describe('Settings once the draw is made', () => {
     expect(picked.getAttribute('aria-pressed')).toBe('true');
     expect(picked.disabled).toBe(true);
     expect(view.getByRole('button', { name: 'Standard' }).disabled).toBe(true);
+  });
+});
+
+describe('Settings team size and kind', () => {
+  it('sends teamSize 0 when a team competition is flipped to Individual', async () => {
+    const view = await mountSettingsOf(mixed({ kind: 'team', teamSize: 3, players: [] }));
+    expect(lastShape()).toMatchObject({ kind: 'team', teamSize: 3 });
+    await click(pill(view, 'Individual'));
+    await settle();
+    expect(lastShape()).toMatchObject({ kind: 'individual', teamSize: 0 });
+  });
+
+  it('asks nothing while Team size is below 2 and shows the team-size hint', async () => {
+    const view = await mountSettingsOf(mixed({ kind: 'team', teamSize: 3, players: [] }));
+    draftKnockout.mockClear();
+    await typeIn(inputOf(view.container, 'Team size'), '1');
+    await settle();
+    expect(draftKnockout).not.toHaveBeenCalled();
+    expect(view.getByTestId('kq-not-ready').textContent).toContain('Enter a Team size of at least 2');
   });
 });
 

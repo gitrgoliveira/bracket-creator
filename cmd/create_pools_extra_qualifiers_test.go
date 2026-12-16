@@ -64,7 +64,7 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 			maxPlayers:      3,
 			poolWinners:     1,
 			extraQualifiers: "larger-pools",
-			expectedError:   "need a minimum number of players per pool",
+			expectedError:   "a minimum number of players per pool is needed",
 		},
 		{
 			name:            "larger-pools rejected when pool winners >= 3",
@@ -78,7 +78,7 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 			maxPlayers:      3,
 			poolWinners:     1,
 			extraQualifiers: "fill-bracket",
-			expectedError:   "need a minimum number of players per pool",
+			expectedError:   "a minimum number of players per pool is needed",
 		},
 		{
 			name:            "fill-bracket rejected when pool winners >= 3",
@@ -573,5 +573,5 @@ func TestCreateHandler_ExtraQualifiers_Rejected_ReturnsBadRequest(t *testing.T) 
 	r.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusBadRequest, w.Code, "body: %s", w.Body.String())
-	assert.Contains(t, w.Body.String(), "need a minimum number of players per pool")
+	assert.Contains(t, w.Body.String(), "a minimum number of players per pool is needed")
 }

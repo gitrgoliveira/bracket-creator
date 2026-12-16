@@ -1157,7 +1157,7 @@ func ValidateExtraQualifiers(value, poolSizeMode string, poolWinners int) error 
 		return nil
 	case ExtraQualifiersLargerPools, ExtraQualifiersFillBracket:
 		if poolSizeMode == "max" {
-			return errors.New("Oversized send +1 and Fit the knockout need a minimum number of players per pool: set the pool size to a minimum, or choose Standard")
+			return errors.New("a minimum number of players per pool is needed for Oversized send +1 and Fit the knockout: set the pool size to a minimum, or choose Standard")
 		}
 		if poolWinners > helper.MostExtraQualifierWinners {
 			return fmt.Errorf("%d winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or %d: lower the winners per pool, or choose Standard", poolWinners, helper.MostExtraQualifierWinners)

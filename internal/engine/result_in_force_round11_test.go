@@ -110,6 +110,7 @@ func r11KSettled(t *testing.T, s r10Scene) string {
 }
 
 func TestMatchWriteReopenSequencesConverge_Kachinuki(t *testing.T) {
+	t.Parallel()
 	sets := []struct {
 		name  string
 		steps func(s r10Scene) []pmStep

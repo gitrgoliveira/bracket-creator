@@ -42,6 +42,12 @@ make go/test
 make go/test-race
 ```
 
+The local `make go/test` runs about one in four of the own-status permutation tests, the large set that checks a score editor's own status writes and its kept draft against changes from other devices. Every value of every field is still covered, and the run prints how many combinations it will run. CI always runs all of them, and so does a shell that has the `CI` environment variable set (to anything other than empty, 0 or false). Setting `CI` together with an `OWN_STATUS_SAMPLE` above 1 fails the gate on purpose, so leave `OWN_STATUS_SAMPLE` unset or 1 in that shell. Run them all on your machine after changing a score editor or how a result is written:
+
+```sh
+make go/test OWN_STATUS_SAMPLE=1
+```
+
 Before you commit the changes, run:
 
 ```sh

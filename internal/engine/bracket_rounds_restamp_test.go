@@ -60,7 +60,9 @@ func assertRestampIsNoOp(t *testing.T, store *state.Store, compID string) {
 }
 
 func TestRestampRoundsFromFeeders_LeavesFreshBracketsUnchanged(t *testing.T) {
+	t.Parallel()
 	t.Run("knockout", func(t *testing.T) {
+		t.Parallel()
 		for n := 2; n <= 40; n++ {
 			for _, courts := range []int{1, 2, 4} {
 				for _, seeds := range []int{0, 4, 8} {
@@ -68,6 +70,7 @@ func TestRestampRoundsFromFeeders_LeavesFreshBracketsUnchanged(t *testing.T) {
 						continue // not a seeded draw: every entrant would be a seed
 					}
 					t.Run(fmt.Sprintf("%d_entrants_%d_shiaijo_%d_seeds", n, courts, seeds), func(t *testing.T) {
+						t.Parallel()
 						eng, store, _ := setupTestEngine(t)
 						const compID = "restamp-knockout"
 						createTestCompetition(t, store, compID, state.CompFormatKnockout, 0, func(c *state.Competition) {
@@ -97,10 +100,12 @@ func TestRestampRoundsFromFeeders_LeavesFreshBracketsUnchanged(t *testing.T) {
 	// shiaijo counts the Excel parity sweep covers (unbalanced pool counts
 	// included), plus larger rosters at the default pool settings.
 	t.Run("mixed", func(t *testing.T) {
+		t.Parallel()
 		for _, numPools := range []int{2, 3, 4, 6, 7, 8} {
 			for _, winners := range []int{1, 2, 3} {
 				for _, courts := range []int{1, 2, 4} {
 					t.Run(fmt.Sprintf("%d_pools_%d_qualifiers_%d_shiaijo", numPools, winners, courts), func(t *testing.T) {
+						t.Parallel()
 						eng, store, _ := setupTestEngine(t)
 						const compID = "restamp-mixed"
 						createTestCompetition(t, store, compID, state.CompFormatMixed, 4, func(c *state.Competition) {
@@ -121,6 +126,7 @@ func TestRestampRoundsFromFeeders_LeavesFreshBracketsUnchanged(t *testing.T) {
 		for _, n := range []int{6, 11, 20, 33, 50, 80} {
 			for _, courts := range []int{1, 2, 4} {
 				t.Run(fmt.Sprintf("%d_entrants_%d_shiaijo", n, courts), func(t *testing.T) {
+					t.Parallel()
 					eng, store, _ := setupTestEngine(t)
 					const compID = "restamp-mixed-default"
 					createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
@@ -139,9 +145,11 @@ func TestRestampRoundsFromFeeders_LeavesFreshBracketsUnchanged(t *testing.T) {
 // "Winner of" sides into names, but Feeders and Hidden are never rewritten, so
 // the restamp still changes nothing once every bout has been fought.
 func TestRestampRoundsFromFeeders_LeavesPlayedBracketsUnchanged(t *testing.T) {
+	t.Parallel()
 	for _, n := range []int{5, 9, 13, 19, 27, 40} {
 		for _, courts := range []int{1, 4} {
 			t.Run(fmt.Sprintf("%d_entrants_%d_shiaijo", n, courts), func(t *testing.T) {
+				t.Parallel()
 				eng, store, _ := setupTestEngine(t)
 				const compID = "restamp-played"
 				createTestCompetition(t, store, compID, state.CompFormatKnockout, 0, func(c *state.Competition) {
@@ -161,10 +169,12 @@ func TestRestampRoundsFromFeeders_LeavesPlayedBracketsUnchanged(t *testing.T) {
 // "Pool A-1st" placeholders (ResolveQualifiedPools), and then the knockout
 // fought out. Neither step may disturb the stored Feeders or Hidden.
 func TestRestampRoundsFromFeeders_LeavesPlayedPoolFedBracketsUnchanged(t *testing.T) {
+	t.Parallel()
 	for _, numPools := range []int{3, 6, 7} {
 		for _, winners := range []int{1, 2, 3} {
 			for _, courts := range []int{1, 4} {
 				t.Run(fmt.Sprintf("%d_pools_%d_qualifiers_%d_shiaijo", numPools, winners, courts), func(t *testing.T) {
+					t.Parallel()
 					eng, store, _ := setupTestEngine(t)
 					const compID = "restamp-played-mixed"
 					createTestCompetition(t, store, compID, state.CompFormatMixed, 4, func(c *state.Competition) {

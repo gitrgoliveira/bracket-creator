@@ -31,7 +31,7 @@ const { useState, useEffect, useLayoutEffect, useRef } = React;
 function renderTooltipBody(tooltipText, seeAlso) {
   if (!seeAlso || seeAlso.length === 0) return tooltipText;
   // Sort by descending length so compound terms win when an ID is a
-  // prefix of another. The output is a sequence of [string | { id, key, label }]
+  // prefix of another. The output is a sequence of [string | { id, label }]
   // tokens which we then map to React elements.
   const ids = [...seeAlso].sort((a, b) => b.length - a.length);
   let tokens = [tooltipText];
@@ -39,24 +39,28 @@ function renderTooltipBody(tooltipText, seeAlso) {
     const id = rawId.toLowerCase();
     const re = new RegExp(`\\b(${escapeRegex(id)})\\b`, 'gi');
     const next = [];
-    let mentions = 0; // a tooltip may name one term twice: each mention needs its own key
     tokens.forEach((tok) => {
       if (typeof tok !== 'string') { next.push(tok); return; }
       let lastIdx = 0;
       let match;
       while ((match = re.exec(tok)) !== null) {
         if (match.index > lastIdx) next.push(tok.slice(lastIdx, match.index));
-        next.push({ id, key: `${id}-${mentions++}`, label: match[1] }); // preserve original casing
+        next.push({ id, label: match[1] }); // preserve original casing
         lastIdx = re.lastIndex;
       }
       if (lastIdx < tok.length) next.push(tok.slice(lastIdx));
     });
     tokens = next;
   });
+  // Key each nested term by its id and how many times that id came before,
+  // so the key follows the text rather than the token's place in the list.
+  const seen = new Map();
   return tokens.map((tok) => {
     if (typeof tok === 'string') return tok;
+    const n = seen.get(tok.id) || 0;
+    seen.set(tok.id, n + 1);
     // Nested <Term>: recursive render so the inner popover works.
-    return React.createElement(Term, { key: tok.key, name: tok.id, nested: true }, tok.label);
+    return React.createElement(Term, { key: `${tok.id}:${n}`, name: tok.id, nested: true }, tok.label);
   });
 }
 

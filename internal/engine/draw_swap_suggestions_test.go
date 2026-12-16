@@ -455,14 +455,19 @@ func TestSwapSuggestions_TimingFor256(t *testing.T) {
 			drawDojoComp(t, eng, store, compID, format, 4, dojos)
 			comp, err := store.LoadCompetition(compID)
 			require.NoError(t, err)
-			best := time.Duration(1 << 62)
-			for range 3 {
+			// Up to three tries, stopping at the first under the budget: every
+			// try gets the same input, so "some try is under it" gives the
+			// verdict "the best of three is under it" gave, and the tries left
+			// cost about 30 s under atomic coverage, as CI runs it.
+			best, tries := time.Duration(1<<62), 0
+			for best >= budget && tries < 3 {
+				tries++
 				start := time.Now()
 				_, err := eng.SwapSuggestionsFor(comp)
 				require.NoError(t, err)
 				best = min(best, time.Since(start))
 			}
-			t.Logf("%s: best of three %v", format, best)
+			t.Logf("%s: best %v, tries run %d of 3", format, best, tries)
 			assert.Less(t, best, budget)
 		})
 	}

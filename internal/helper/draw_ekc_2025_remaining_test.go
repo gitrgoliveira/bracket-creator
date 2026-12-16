@@ -288,7 +288,7 @@ func TestEKC2025LadiesTeamFiveOccupantBlocksDiverge(t *testing.T) {
 // could not lay out (never fall back to the uniform builder, which would drop
 // the crossing silently).
 //
-// LP-3d gives that block a layout (buildGeneralCrossedBlock), so the shape
+// LP-3d gives that block a layout (layOutCrossedBlock), so the shape
 // now BUILDS, and the latent disagreement with this sheet becomes visible
 // rather than hidden behind a refusal: the app seats pool 3's extra on A,
 // where the uniform rule sends it, and this one sheet seats it on D. That is

@@ -91,7 +91,7 @@
         "poolWinners": 1,
         "poolNames": ["Pool A", "Pool B", "Pool C", "Pool D", "Pool E", "Pool F"],
         "poolSizes": [4, 4, 4, 4, 4, 4],
-        "winnerSlots": [0, 1, 2, 3, 4, 5],
+        "winnerSlots": [0, 2, 3, 4, 6, 7],
         "roster": [
           {"name": "Abbott", "dojo": "Ashford"},
           {"name": "Barrow", "dojo": "Brookvale"},
@@ -119,23 +119,24 @@
           {"name": "Yates", "dojo": "Eastleigh"}
         ],
         "poolsAfterDescent": [
-          ["Abbott", "Hale", "Naylor", "Tate"],
-          ["Barrow", "Grady", "Quinn", "Vance"],
-          ["Dalton", "Keane", "Rowe", "Sharpe"],
-          ["Ellis", "Mercer", "Usher", "Wren"],
+          ["Abbott", "Hale", "Quinn", "Rowe"],
+          ["Barrow", "Grady", "Mercer", "Vance"],
+          ["Dalton", "Keane", "Naylor", "Wren"],
+          ["Ellis", "Sharpe", "Tate", "Usher"],
           ["Chase", "Judd", "Lowry", "Pike"],
           ["Fenn", "Innes", "Oakes", "Yates"]
         ],
         "exchanges": [
-          {"a": "Dalton", "b": "Yates"}
+          {"a": "Abbott", "b": "Dalton"},
+          {"a": "Grady", "b": "Pike"}
         ],
         "pools": [
-          ["Abbott", "Hale", "Naylor", "Tate"],
-          ["Barrow", "Grady", "Quinn", "Vance"],
-          ["Yates", "Keane", "Rowe", "Sharpe"],
-          ["Ellis", "Mercer", "Usher", "Wren"],
-          ["Chase", "Judd", "Lowry", "Pike"],
-          ["Fenn", "Innes", "Oakes", "Dalton"]
+          ["Dalton", "Hale", "Quinn", "Rowe"],
+          ["Barrow", "Pike", "Mercer", "Vance"],
+          ["Abbott", "Keane", "Naylor", "Wren"],
+          ["Ellis", "Sharpe", "Tate", "Usher"],
+          ["Chase", "Judd", "Lowry", "Grady"],
+          ["Fenn", "Innes", "Oakes", "Yates"]
         ]
       }
     ]

@@ -36,7 +36,7 @@ import (
 // work). This package's court-region machinery is what stays: blocks per
 // shiaijo, halves, semis on the middle court. The exact WITHIN-half slot a
 // draft lands in beyond "opposite half, round-1 fighting slot, never a bye"
-// is this file's own EXTRAPOLATION, driven by the existing greedy block
+// is this file's own EXTRAPOLATION, driven by the existing block
 // layout (buildBlock/interleaveByRank) rather than a replication of WKC's
 // specific seating -- labelled on BuildKnockoutDrawFillBracket's own doc
 // comment.
@@ -218,8 +218,8 @@ type fillBracketCourtLayout struct {
 // computeFillBracketCourtLayout derives the layout for len(pools) pools plus
 // `drafts` drafted 2nds (FillBracketPoolCount's own D) spread over numCourts
 // shiaijo. numCourts==1 (after EffectiveDrawCourts clamping) is internally
-// treated as two synthetic halves by index parity, exactly matching
-// buildFillBracketSingleCourtDraw's own emulation.
+// treated as two synthetic halves (singleShiaijoHalves), as
+// buildFillBracketSingleCourtDraw does.
 //
 // Returns ok=false when the per-court target T is not achievable -- see
 // BuildKnockoutDrawFillBracket's doc comment for the derivation of why this
@@ -233,12 +233,7 @@ func computeFillBracketCourtLayout(pools []Pool, drafts, numCourts int) (*fillBr
 	var poolCourt []int
 	effCourts := courts
 	if courts == 1 {
-		// Mirrors buildFillBracketSingleCourtDraw's own synthetic split
-		// exactly (index parity: pool i -> synthetic half i%2).
-		poolCourt = make([]int, len(pools))
-		for i := range pools {
-			poolCourt[i] = i % 2
-		}
+		poolCourt = singleShiaijoHalves(pools)
 		effCourts = 2
 	} else {
 		poolCourt = AssignPoolsToCourts(len(pools), courts)
@@ -558,58 +553,49 @@ func BuildKnockoutDrawFillBracket(pools []Pool, draftPoolIdx []int, numCourts in
 	return buildFillBracketDraw(pools, draftPoolIdx, poolCourt, courts)
 }
 
+// singleShiaijoHalves deals a single shiaijo's pools to the two halves of its
+// draw in turn: the seeded pools first, in seed order, so that seeds 1 and 3
+// face seeds 2 and 4 (D6), then the others in pool order. Without seeds that is
+// the deinterleave ReorderPoolsForCourts uses to spread oversized pools over
+// real shiaijo. By pool order alone seeds 1 and 2 shared a half at 3, 5, 9, 17
+// and 33 pools.
+//
+// It is the one owner of the split: the capacity SelectFillBracketDrafts picks
+// against (computeFillBracketCourtLayout) and the draw itself both ask it.
+func singleShiaijoHalves(pools []Pool) []int {
+	order := make([]int, len(pools))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool {
+		return poolSeedRank(pools[order[i]]) < poolSeedRank(pools[order[j]])
+	})
+	half := make([]int, len(pools))
+	for turn, pi := range order {
+		half[pi] = turn % 2
+	}
+	return half
+}
+
 // buildFillBracketSingleCourtDraw is BuildKnockoutDrawFillBracket's R4(e)
 // counterpart for a single shiaijo (rework, review finding): "opposite
 // half" has no second COURT to mean at one shiaijo. Exactly as the
 // uniform/larger-pools builders already emulate two partner courts with two
 // internal half-blocks at one shiaijo, this splits the pool set into two
-// SYNTHETIC halves by INDEX PARITY (pool i -> synthetic half i%2, the same
-// deinterleave ReorderPoolsForCourts uses to spread oversized pools across
-// real courts, and the same split computeFillBracketCourtLayout uses so
-// SelectFillBracketDrafts' capacity-aware selection agrees with this
-// function's own placement), builds them through the exact same
+// SYNTHETIC halves (singleShiaijoHalves), builds them through the exact same
 // buildFillBracketDraw machinery used for 2+ real shiaijo (treating the two
 // synthetic halves as two synthetic "courts", so a drafted pool's winner
 // and its own draft always land in different synthetic halves), and
 // returns the combined tree as the one real shiaijo's single region.
 //
 // This is a genuine EXTRAPOLATION: no sheet witnesses a 1-shiaijo
-// fill-bracket draw at all, and the parity split is this function's own
-// choice among several that would equally satisfy "opposite half"
-// (documented here, and on the split itself below, rather than left
-// implicit, per the review's instruction). A contiguous front/back split
-// was tried first and measured no better overall (see the split's own
-// comment below for the specific finding).
+// fill-bracket draw at all, and the split is this package's own choice among
+// several that would equally satisfy "opposite half".
 func buildFillBracketSingleCourtDraw(pools []Pool, draftPoolIdx []int) *KnockoutDraw {
 	if len(pools) == 0 {
 		return nil
 	}
-	// Interleave by INDEX PARITY (pool i -> synthetic half i%2), the same
-	// deinterleave ReorderPoolsForCourts already uses to spread oversized
-	// pools across real courts (Phase 2a, bc-draw). A contiguous front/back
-	// split was tried first; TestFillBracketFormationAndBuilderAgree measured
-	// it at 122/867 half-capacity refusals overall (18/492 restricted to
-	// D<=4) versus this parity split's 123/867 (18/492 restricted to D<=4)
-	// under STRICT (non-capacity-aware) selection -- a WASH, not an
-	// improvement, over the full swept range (the two choices rescue and
-	// lose different specific n-values rather than one dominating). The
-	// parity split is kept anyway because it is the PRINCIPLED choice, not
-	// merely the one that happened to measure best on one run: it is the
-	// one deinterleave already proven, by the multi-court cases that route
-	// through the real ReorderPoolsForCourts, to spread the clustering
-	// realTargetSizes' own remainder-spread produces (bc-drwx item 11) --
-	// consistent with the rest of this package rather than a second, ad hoc
-	// rule. This
-	// function's own choice matters LESS now that selection is
-	// capacity-aware (second review rework): computeFillBracketCourtLayout
-	// uses this exact same split for BOTH SelectFillBracketDrafts and this
-	// function, so whichever split is chosen, the two agree with each other
-	// by construction.
-	synthetic := make([]int, len(pools))
-	for i := range pools {
-		synthetic[i] = i % 2
-	}
-	d := buildFillBracketDraw(pools, draftPoolIdx, synthetic, 2)
+	d := buildFillBracketDraw(pools, draftPoolIdx, singleShiaijoHalves(pools), 2)
 	if d == nil {
 		return nil
 	}
@@ -649,16 +635,12 @@ func buildFillBracketDraw(pools []Pool, draftPoolIdx []int, poolCourt []int, num
 
 	homeByCourt := make([][]drawOccupant, numCourts)
 	homeCount := make([]int, numCourts)
-	for pi, p := range pools {
+	for pi := range pools {
 		c := poolCourt[pi]
 		if c < 0 || c >= numCourts {
 			c = 0
 		}
-		homeByCourt[c] = append(homeByCourt[c], drawOccupant{
-			label: fmt.Sprintf("%s-%s", p.PoolName, GetOrdinal(1)),
-			pool:  pi,
-			rank:  1,
-		})
+		homeByCourt[c] = append(homeByCourt[c], newDrawOccupant(pools, pi, 1))
 		homeCount[c]++
 	}
 
@@ -740,11 +722,7 @@ func buildFillBracketDraw(pools []Pool, draftPoolIdx []int, poolCourt []int, num
 			for k := 0; k < need[c]; k++ {
 				pi := drafts[i]
 				i++
-				crossedByCourt[c] = append(crossedByCourt[c], drawOccupant{
-					label: fmt.Sprintf("%s-%s", pools[pi].PoolName, GetOrdinal(2)),
-					pool:  pi,
-					rank:  2,
-				})
+				crossedByCourt[c] = append(crossedByCourt[c], newDrawOccupant(pools, pi, 2))
 			}
 		}
 	}
@@ -754,7 +732,7 @@ func buildFillBracketDraw(pools []Pool, draftPoolIdx []int, poolCourt []int, num
 	regions := make([]*Node, numCourts)
 	for c := 0; c < numCourts; c++ {
 		occ := append(append([]drawOccupant{}, homeByCourt[c]...), crossedByCourt[c]...)
-		regions[c] = buildBlock(occ, pools, plan.mirroredBlock(c))
+		regions[c] = buildBlock(occ, plan.mirroredBlock(c))
 		if regions[c] == nil {
 			return nil
 		}

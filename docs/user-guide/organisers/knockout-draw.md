@@ -35,7 +35,7 @@ Requires **Winners per pool** set to 1. It works on a single shiai-jo as well as
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
 
-A few entrant counts on a single shiai-jo cannot be built this way, for example 27, 59 or 123 entrants at a minimum pool size of 4. The app then tells you the draw could not be built, and adding or removing one entrant usually resolves it.
+A few entrant counts cannot be built this way, because the first round has too few places for the extra qualifiers. On a single shiai-jo these include 27, 59 and 123 entrants at a minimum pool size of 4. On two shiai-jo it happens only from a minimum pool size of 6, for example at 35 entrants. The app then tells you the draw could not be built, and adding or removing one entrant usually resolves it.
 
 On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, and from the quarter-finals on eight.
 
@@ -130,7 +130,7 @@ Two things limit the splitting:
 - A block is only split again while every block would still hold two competitors on average. A block left holding a single competitor gets a bye whatever the order in [Byes](#byes) says. A bye handed out by the shape of the split, rather than chosen, is not one the draw should be creating.
 - The splitting is done by repeated halving rather than by cutting the pool list into four in one go. That way the two halves of the draw stay the ones a two-shiai-jo competition would have.
 
-At **one qualifier per pool** nothing is split at all. Nothing crosses between shiai-jo when each pool sends up a single competitor. There is no partner structure to imitate, so each shiai-jo's block is left whole. That also lets the bye be chosen from every pool winner on that shiai-jo rather than from whichever half the split happened to leave with an odd number.
+At **one qualifier per pool** nothing is split at all. Nothing crosses between shiai-jo when each pool sends up a single competitor. There is no partner structure to imitate, so each shiai-jo's block is left whole. That also lets the byes be chosen from every pool winner on that shiai-jo rather than half by half.
 
 Partnering is also part of why the number of shiai-jo a competition uses is restricted. That restriction has its own section: [How many shiai-jo a competition can use](#how-many-shiai-jo-a-competition-can-use).
 
@@ -197,20 +197,24 @@ Everything else about the prefix works the same as the pooled-format rule. You c
 Byes are decided **inside each block**, never across the draw as a whole.
 
 - A block that fills its slots exactly (two, four, eight or sixteen competitors) gets **no bye at all**, whatever seeds you have set. There is nothing to award.
-- A block with an **odd** number of competitors has **exactly one** bye to award. That is a place that skips the first round and meets the winner of a first-round bout.
-- In any block that does not fill its slots, some competitors start a round later than the others. The Bracket page shows each of them first in the match they fight, as the European Championship sheets print them.
+- Any other block is **split as evenly as its number allows**, and each half is split again, as the European Championship sheets do it. Some competitors then start one round later than the others, and nobody starts two rounds later.
+- The number who start later is the number of empty slots. A block of six sits in eight slots, so two start in the second round and four fight in the first.
 
-Where a block has a bye, it goes to a pool winner, in this order:
+Inside a block, then, **nobody needs more than one win more than anyone else** to come out of it. With 17 pools on one shiai-jo and one qualifier each, 15 pool winners need four wins for the title. The two who meet in the first round need five. The blocks themselves can hold different numbers, so two shiai-jo can still differ, as the [first worked example](#18-pools-one-qualifier-per-pool-four-shiai-jo) shows.
+
+The later starts go to pool winners, in this order:
 
 1. The winner of a **seeded pool**, taking the seeds in the order you set them (seed 1 first).
 2. The winner of an **oversized pool**, meaning any pool larger than the smallest pool in the competition, largest first, then in pool order.
-3. The winner of **any remaining pool**, in pool order.
+3. The winner of **any remaining pool**. Pools stand in order down the block, and the even split decides which of their places start later.
 
-The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more.
+The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more. Two cases leave it out. A block of 9 to 16 pool winners stands in pool order, as it does on the championship sheets. Under **Oversized send +1**, the extra qualifier is what a larger pool gets instead.
 
-A block does not have to hold a pool winner. From two qualifiers per pool upwards there are more qualifiers than there are pools. A block can then be filled entirely by qualifiers that crossed in from other shiai-jo. Its bye then goes to the best of those instead: runners-up first, ranked by their own pool's place in the bye order, then third qualifiers. The same thing happens where a bye lands in a part of a block that holds no pool winner. It can also happen because keeping a pool's own qualifiers apart outranks this order.
+The first criterion always holds: the winner of a seeded pool never needs more wins than the winner of an unseeded pool in the same block.
 
-Every match is placed in the round its distance from the final gives it, as the European Championship sheets print them. So in a block of five only two competitors fight in the first round. The bye goes to one of the other three, who then meets that winner. The remaining two meet each other in the same round, both one step from the block's final. None of the three appears in the first column. Only the one place is awarded by the order above. A block of six sits in eight slots the same way: four competitors fight in the first round and two start in the second. Nothing else is allocated and there is nothing for you to choose.
+A block does not have to hold a pool winner. From two qualifiers per pool upwards there are more qualifiers than there are pools. A block can then be filled entirely by qualifiers that crossed in from other shiai-jo. Its byes then go to the best of those instead: runners-up first, ranked by their own pool's place in the bye order, then third qualifiers. The same thing happens where a bye lands in a part of a block that holds no pool winner. It can also happen because keeping a pool's own qualifiers apart outranks this order.
+
+Every match is placed in the round its distance from the final gives it, as the European Championship sheets print them. So in a block of five only two competitors fight in the first round. One of the other three has the bye and meets that winner. The remaining two meet each other in the same round, both one step from the block's final. None of the three appears in the first column. The Bracket page shows each of them first in the match they fight. There is nothing for you to choose.
 
 ![The Bracket page for a knockout of five competitors on one shiai-jo. The Quarterfinals column holds only the one first-round bout, M1. In the Semifinals, M2 is between two competitors who start there, and M3 puts the third against the winner of M1, whose line joins the row the winner will fill. The Final is M4.](../../screenshots/knockout-bracket-five.png)
 
@@ -236,7 +240,7 @@ So if the seeds hold, the semi-finals are **seed 1 against seed 3** and **seed 2
 
 Fewer than four seeds is a normal configuration, and so is none at all. The rule applies to whichever ranks you have set, in rank order. With three seeds one quarter has no seed in it. With no seeds the draw is built from crossing and block shape alone. A competition without seeds produces no warning.
 
-Some configurations cannot satisfy every constraint at once, for example four seeds across two shiai-jo and five pools. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. Two seeds never share a pool. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused.
+Some configurations cannot satisfy every constraint at once. One example is four seeds on a single shiai-jo with five pools and two qualifiers each, where seeds 1 and 4 share a quarter. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. Two seeds never share a pool. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused.
 
 Seeding also decides who receives a bye, as described in [Byes](#byes).
 
@@ -266,7 +270,7 @@ Pools are allocated in order: 1 to 5 on shiai-jo A, 6 to 10 on B, 11 to 14 on C,
 What this shows:
 
 - **Nothing crosses at one qualifier per pool.** Every first-round match is between two pools of the same shiai-jo.
-- **Byes are a property of the block, not of the seeding.** Shiai-jo A and B hold five pools each, an odd number, so each grants exactly one bye. Shiai-jo C and D hold four each, an even number. On C and D nobody receives a bye, however the seeds are set.
+- **Byes are a property of the block, not of the seeding.** Shiai-jo A and B hold five pools each, which do not fill eight slots, so each grants a bye. Shiai-jo C and D hold four each, which fill four slots. On C and D nobody receives a bye, however the seeds are set.
 - **Blocks can differ in depth even on four shiai-jo.** A five-pool block needs three rounds to produce its survivor where a four-pool block needs two. The A and B half of the draw is therefore one round deeper than the C and D half.
 
 ### Seven pools, one qualifier per pool, four shiai-jo
@@ -280,7 +284,7 @@ Pools split 2 / 1 / 2 / 2. Shiai-jo A holds pools 1 and 2, B holds pool 3, C hol
 What this shows:
 
 - **Unequal pools per shiai-jo are normal.** The A and B half of the draw holds three competitors, the C and D half holds four.
-- **The bye belongs to the block, and goes to a seeded pool.** Shiai-jo B's block holds one competitor, an odd number, so it carries the half's only bye. That bye lands on a seeded pool's winner.
+- **The bye belongs to the block, and goes to a seeded pool.** Shiai-jo B's block holds one competitor, who has nobody to fight there, so it carries the half's only bye. That bye lands on a seeded pool's winner.
 - **The shallow block goes to the shiai-jo with the fewest pools.** Shiai-jo B has one pool, fewer than any other. Its occupant reaches the semi-final without playing, while shiai-jo A's occupants play a match first.
 - **Three seeds is a normal configuration.** The three seeded pools sit on three different shiai-jo.
 

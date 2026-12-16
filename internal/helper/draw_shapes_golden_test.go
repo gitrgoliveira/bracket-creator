@@ -101,10 +101,10 @@ type drawShapeCase struct {
 	Round1 []string `json:"round1"`
 
 	// Byes are the placeholders that receive a NAMED round-1 bye: the non-empty
-	// side of a round-1 pair whose other side is empty, in leaf order. Under D4
-	// a region of q occupants grants exactly q mod 2 of them, to its
-	// highest-precedence occupant under R6 (seeded pools' winners, then
-	// oversized pools' winners, then remaining winners, then crossed-in ranks).
+	// side of a round-1 pair whose other side is empty, in leaf order. D4
+	// decides how many a block grants and R6 who receives them (seeded pools'
+	// winners, then oversized pools' winners, then remaining winners, then
+	// crossed-in ranks).
 	Byes []string `json:"byes"`
 
 	// NumPages is what RenderKnockoutPages prints: DrawCourts x {1,2,4}.

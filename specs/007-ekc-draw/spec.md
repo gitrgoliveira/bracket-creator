@@ -119,7 +119,7 @@ a non-power-of-two court count; see the pinned defaults for that.
   `crossNeighbourCourt` (court^1); the A->B / D->C direction is the unwitnessed
   symmetric involution, labelled an extrapolation (oversized pools always sit
   mid-list, so no sheet ever shows an outer-court source). Every crossed 2nd takes a
-  round-1 FIGHTING slot, never a bye (`crossedHalfSlots`).
+  round-1 FIGHTING slot, never a bye (`seatCrossed`).
 
 Two recorded residues: the 2026 Ladies sheet allocates pools 9/8/8/9 where
 `AssignPoolsToCourts` front-loads 9/9/8/8, so replaying that exact sheet feeds the
@@ -229,8 +229,9 @@ Halves: {A, B} and {C, D}. Half 1 holds 3 entrants, half 2 holds 4.
 | 3 qualifiers (R4c, D3) | never | never | never |
 
 Round-1 byes per region across all three references: court occupancy 1 -> 1 bye,
-2 -> 0, 3 -> 1, 4 -> 0, 5 -> 1. All five are `q mod 2`, and `q = 5` is the observation
-that discriminates between the two candidate region constructions; **D4** decides it.
+2 -> 0, 3 -> 1, 4 -> 0, 5 -> 1. All five fit an even split as well as the greedy layer
+**D4** first read into them; the larger blocks decoded later settle it for the even
+split.
 
 ## Rules
 
@@ -449,7 +450,10 @@ Within a block, precedence for each structural bye slot:
 2. **Home 1st places of oversized pools** (pools whose qualifier plays more pool
    matches than the lightest pool's qualifier; see **D1** for the exact metric), in
    descending load, ties by pool order.
-3. **Remaining home 1st places**, in pool order.
+3. **Remaining home 1st places**, in pool order. Pool order is also the printed order:
+   the block is laid in it, and the even split (**D4**) says which of those places are
+   short. So in a block of 17 the 14th and 15th pools meet in round 1 while the 16th
+   and 17th do not. Only criteria 1 and 2 move a winner to a shorter path.
 4. **Crossed-in 2nd places**, ranked by their own pool's precedence (seed, then size,
    then pool order); then **crossed-in 3rd places** likewise, then any further
    crossed-in ranks in rank order.
@@ -457,6 +461,11 @@ Within a block, precedence for each structural bye slot:
 Precedence is a **preference, not a guarantee**: R3, R4 and R5 win. A block with no
 structural bye MUST grant none regardless of precedence. **How many byes a block has is
 D4**; this list only decides who gets them.
+
+One guarantee does hold, at every size and in every mode: **a seeded pool's winner never
+needs more wins than an unseeded pool's winner in the same block** (operator ruling,
+2026-12-16; `grantShorterPaths`, pinned by `TestStandardDrawIsEven` and
+`TestOversizedDrawIsEven`).
 
 *Rationale for criterion 2:* in a round-robin pool of n every competitor fights n-1
 matches, so a 4-pool winner reaches the knockout on 3 matches against a 3-pool winner's
@@ -476,19 +485,18 @@ either one alone produces a wrong model of the draw:
 
 | Layer | Question | Owner | Rule |
 | --- | --- | --- | --- |
-| 1 | Which blocks carry a bye at all? | occupant count, plus **D2** for the shallow region | a block of `q` occupants owes `NextPow2(q) - q` empty slots (**R7**), distributed over its sub-blocks; the shallow slot goes to the court with the fewest pools |
+| 1 | Which blocks carry a bye at all? | occupant count, plus **D2** for the shallow region | a block of `q` occupants owes `NextPow2(q) - q` empty slots (**R7**), split evenly over its halves (**D4**); the shallow slot goes to the court with the fewest pools |
 | 2 | Which occupant of such a block takes it? | **R6** | seeded pools' home 1sts, then oversized, then pool order, then crossed-in ranks |
 
 Layer 1 is pure structure: it counts occupants and balances the match load across
 shiaijo. It knows nothing about seeding. Layer 2 never creates a bye, it only allocates
 one that layer 1 has already produced.
 
-The two bye figures in that first row are NOT interchangeable, and the named count
-depends on the QUALIFIER MODE (R6(c)): at 2+ qualifiers every empty slot pairs with a
-real occupant, so the named count IS NextPow2(q)-q (a 6-occupant block prints two named
-byes, a 5-occupant one three); at 1 qualifier empties pack into phantom pairs and a
-5-occupant block prints ONE (Junior Individual Male). Both modes are implemented --
-see R6(c).
+`NextPow2(q) - q` counts the occupants on a **short path**: they need one win fewer than
+the rest. A short path prints in one of two ways. Either the occupant meets a round-1
+winner (a named bye), or two of them meet each other in round 2 (a late pair, the
+P4 v P5 of the Junior Individual Male). The empty slots are one per short occupant in
+both cases, so the count does not depend on which way they print. See **D4**.
 
 **Corroboration across all three reference draws.** Every bye on the 34th EKC sheets is
 explained by the two layers together, and none needs a third rule:
@@ -497,8 +505,8 @@ explained by the two layers together, and none needs a third rule:
 | --- | --- | --- | --- | --- | --- | --- |
 | Female | A, C, D | 2 pools each | no | n/a | even, no bye | not consulted |
 | Female | B | 1 pool | yes | P3 | D2: fewest pools → shallow | only occupant |
-| Male | A | 5 pools | yes | P1 | odd → one bye | first pool |
-| Male | B | 5 pools | yes | P6 | odd → one bye | first pool |
+| Male | A | 5 pools | yes | P1 | 3 + 2 → one named bye, one late pair | first pool |
+| Male | B | 5 pools | yes | P6 | 3 + 2 → one named bye, one late pair | first pool |
 | Male | C, D | 4 pools each | no | n/a | even, no bye | not consulted |
 | Team | A, C | 4 occupants | no | n/a | even, no bye | not consulted |
 | Team | B | 3 occupants | yes | P3 1st | short → one bye | first home 1st |
@@ -516,7 +524,7 @@ directly to two changes that are both wrong:
 - Moving seed placement (**R2**) so seeds land in the blocks that happen to be short.
   Seed placement answers a different question (separation, **R5**) and rearranging it to
   chase byes breaks the reference allocations.
-- Resizing pools (**D1**) so a seeded pool's block comes out odd. Pool sizing follows
+- Resizing pools (**D1**) so a seeded pool's block comes out short of a power of two. Pool sizing follows
   from the entry count; bending it to manufacture a bye inverts layer 1's purpose, which
   is to EVEN the match load, not to hand an advantage to a chosen competitor.
 
@@ -648,28 +656,29 @@ half (`mirroredBlock`, read off `halfOrder` so a D2 reorder moves orientation wi
 printed position). `planBlocks`, `route`, `combine`, `partnerBlock` and `Regions` are
 all untouched. Scope is the EVIDENCED shapes: 5-6 occupants with 2-3 home 1sts and 2-3
 crossed. Blocks of four or fewer, all 1-qualifier draws, and rank mixes outside that
-scope (e.g. 2 homes + 4 crossed at 3 qualifiers) keep the greedy layout.
+scope (e.g. 2 homes + 4 crossed at 3 qualifiers) take **D4**'s even split.
 
 *Update (2026-08-19, bc-qual LP-2):* the sentence that stood here ("above six occupants
 no sheet constrains the shape") was falsified by the 2025 sheets: the Ladies and Men
 Individual draws print UNIFORM 1-qualifier blocks of 9, 10, 11 and 12 occupants, and
-`uniformBigBlockSlots` (draw.go) now lays those from the decoded half-templates
+`layOutBlock` (draw.go) lays those from the decoded half-templates
 (`bigBlockHalfRoles`: halves of floor/ceil(q/2), smaller half on top; leaf-leaf riser
 pairs at the block's outer edges, named byes inboard; pinned bout-for-bout by
 `draw_ekc_2025_individual_test.go`). Its scope is 9-16 occupants ALL home 1sts, laid
-consecutively (seeds first; NO criterion-2 load priority - the 2026 Men court B block
+consecutively in pool order (a seeded pool's winner on a long path then trades places
+with the nearest unseeded one on a short path; NO criterion-2 load priority - the 2026 Men court B block
 lays pool 22's winner into a fighting slot, see the operator ruling pinned by
-`TestUniformBigBlockLaysConsecutivelyNotByLoad`). MIXED-rank blocks above six (a
-crossed 2nd inside a big block, e.g. Men Individual 2026's 13-occupant court A) remain
-unextrapolated here; the per-pool phase landed as crossedBigBlockSlots/crossedHalfSlots (draw_perpool.go, bc-qual LP-3a), covering exactly the witnessed one-crossed-occupant shapes.
+`TestUniformBigBlockLaysConsecutivelyNotByLoad`). A block
+with a crossed 2nd inside it (Men Individual 2026's 13-occupant court A) is
+`layOutCrossedBlock`'s (draw_perpool.go), on the same half-templates. Every other size
+and rank mix is **D4**'s.
 
 **What the fix touched besides the layout (2026-08-18):**
 
 - The named-bye/phantom AMBIGUITY is real and permanent: a vacancy block's two byed
   occupants collapse into a shallow leaf-leaf match that no flat leaf array can tell
   from a phantom-risen round-1 pair (Junior Male's P4 v P5). Every consumer that counts
-  byes had to pick a view. `regionRound1` stays flat (correct for 6-blocks and all
-  greedy shapes); the 2025 test asserts through `regionRounds`, the
+  byes had to pick a view. `regionRound1` stays flat (correct for the 6-block template); the 2025 test asserts through `regionRounds`, the
   `BuildEliminationMatchRounds` walk production itself uses, which also pins the round
   each bout is PLAYED in.
 - `TestByeGoesToTheHighestPrecedenceOccupantSweep` previously asserted "THE bye = the
@@ -677,10 +686,9 @@ unextrapolated here; the per-pool phase landed as crossedBigBlockSlots/crossedHa
   weakest-crossed rule inverts it for crossed byes). It now asserts R6-1's protection
   property across both modes: when a block grants a named bye (a leaf paired with a
   winner slot in a later round), the occupant R6 ranks first never plays round 1.
-- `TestBlockByeCountMatchesTheLayout` (was ...IsQMod2) and the D4 check in
-  `TestStructuralRulesHoldAtEverySeedCount` assert per-mode arithmetic via
-  `blockLayoutArithmetic`: q%2 greedy, `NextPow2(q)-q` for the 6-template; vacancy
-  blocks are skipped there and pinned by the 2025 reference test instead.
+- The per-mode bye arithmetic the tests needed at the time (`q mod 2` greedy,
+  `NextPow2(q)-q` for the template) is gone: since 2026-12-16 one count holds for every
+  block, and `TestBlockWinsMatchTheLayout` asserts it.
 - Goldens regenerated and REVIEWED: 20 of 132 draw-shape cases changed, exactly the
   template-scoped shapes, every new bye a home 1st (P12-W2-C4 -- the Men Team shape --
   went from NO byes to the sheet's 8, two per court in the h1/h2, h1/h3 pattern);
@@ -735,12 +743,10 @@ flow down the R6 list: crossed-in 2nds, then crossed-in 3rds. Bye arithmetic is 
 BLOCK** under the court-first construction, not global: a block of `q` occupants
 carries `NextPow2(q) - q` empty slots.
 
-*Note, and this supersedes the earlier framing of R7:* `NextPow2(q) - q` counts a
-block's empty **leaf slots**. It is NOT the number of named byes. Most of those empty
-slots pair with each other and are never seen. The number of occupants that receive a
-named round-1 bye is `q mod 2`, pinned in **D4**, which is what R6 allocates over. Quote
-the leaf-slot formula only when talking about slot arithmetic, never when talking about
-byes.
+*Note:* `NextPow2(q) - q` is also the number of occupants who need one win fewer than the
+rest of the block (**D4**), which is what R6 allocates over. It is not the number of
+named byes: two of those occupants can meet each other in round 2 instead of meeting a
+round-1 winner.
 
 ### R8 Tree pages
 
@@ -936,95 +942,86 @@ as R4c says.
 **At 1 court**, R4e's half-blocks stand in for partner courts and the 2-court rule
 applies unchanged: the 3rd goes to the other half-block's other quarter.
 
-### D4. Block internal shape, and how many empty slots become named byes
+### D4. Block internal shape: split evenly
 
-**Rule.** A **block** of `q` occupants is built **GREEDILY**. Its round-1 layer holds
-`floor(q/2)` real matches and, when `q` is odd, exactly **ONE** named bye. Every
-remaining empty slot pairs with another empty slot, forming a phantom match that is
-already dropped downstream and never printed or displayed. So:
+**Rule** (operator ruling, 2026-12-16: the knockout is laid out the way the EKC and WKC
+sheets do it). A **block** of `q` occupants is split into two halves as even as possible,
+and each half again, down to the shapes the sheets show. So:
 
-> **Round-1 byes per block = `q mod 2`**, and the named bye goes to the block's
-> highest-precedence occupant under R6.
+> **Nobody in a block needs more than one win more than anyone else in it.** With
+> `2^k = NextPow2(q)`, exactly `2^k - q` occupants need `k - 1` wins to leave the block and
+> the rest need `k`.
 
-**The unit is the BLOCK, not the printable region.** Wherever the pool set is not
-subdivided the two are the same thing, which is why this was first written as a
-per-region rule; where **R4(e)** does subdivide, a region spans two or four blocks and
-each carries its own greedy layer, exactly as the shiaijo regions of the same
-competition drawn on four courts would. Stating it per region would contradict **R4(e)**
-directly -- the same pools at the same qualifier count would get a different number of
-byes on one shiaijo than on four -- and it was never true of the draw in any case: over
-pool counts 1-12 at 1-6 qualifiers on 1, 2 and 4 shiaijo, 18 of 437 printable regions
-already granted a bye count other than `q mod 2` before the pool set was subdivided
-(every one of them on a single shiaijo, where the region already spanned two
-half-blocks), and 61 do now. Per BLOCK the count is exact in both: 0 of 696.
+**Derivation.** Every block decoded from the EKC sheets, 2025 and 2026, splits this way,
+and WKC brackets are full powers of two:
 
-**Derivation.** EKC male court A has `q = 5` in an 8-slot region, so 3 empty slots. The
-sheet shows **P1 bye, P2 v P3, P4 v P5**: ONE named bye (P1, paired with the winner of
-P2 v P3), with the other two empties consumed by a phantom pair beside P4 v P5.
-*Corrected 2026-09-25 against the PDF (page 4):* this paragraph first read the sheet
-as two round-1 matches, but P4 v P5 is printed a column later, level with P1 v W(P2 v
-P3), so P2 v P3 is the court's only first-column bout. Read that way, the columns alone
-no longer separate the two constructions below: both put P4 v P5 and P1 v W(P2 v P3)
-level. The
-alternative construction, "pad to `NextPow2` and spread the empties", would have
-produced **three** named byes and one round-1 match, which is not what the sheet shows.
-All five observed occupancies (`q` = 1, 2, 3, 4, 5 across the three draws) are
-consistent with `q mod 2`, and `q = 5` is the only one that discriminates between the
-two constructions. This supersedes the R7 framing: `NextPow2(q) - q` counts empty leaf
-slots, not named byes.
+| `q` | halves | sheet |
+|---|---|---|
+| 5 | 3 + 2 | 2026 Junior Individual Male, courts A and B |
+| 6 | 3 + 3 | 2025 Junior Individual Male; Men Team, both years |
+| 9, 10, 11, 12 | 4 + 5, 5 + 5, 5 + 6, 6 + 6 | 2025 Ladies and Men Individual |
+| 13 | 6 + 7, the 7 being 3 + 4 | 2026 Men Individual, court A |
 
-The parity always works out, which is why the greedy layout is realisable inside a
-power-of-two region: for `q >= 2`, `NextPow2(q)` is even, so `NextPow2(q) - q` has the
-same parity as `q`. Exactly `q mod 2` empty slots are left unpaired and the rest form
-phantom pairs.
+The smaller half is on top at every size but 5, where the sheet prints 3 above 2.
+`evenBlockRoles` (draw.go) is that table as a rule, so a size no sheet shows (14, 15, 17
+and above, and mixed ranks outside the template in **R6(c)**) is an extrapolation of the
+same split and not a second construction.
 
-**Deeper layers.** The same greedy rule applies layer by layer: a layer of `x` survivors
-holds `floor(x/2)` matches and, when `x` is odd, one bye. Byes above round 1 fall to
-whichever slot the phantom pairs leave, and they are taken by **match winners, not
-pools**, so R6 does not allocate them and there is nothing for the operator to choose.
-Court A of the male draw is the worked case: 5 -> 3 -> 2 -> 1, four matches in three
-rounds, with the round-2 bye going to W(P4vP5).
+**The unit is the BLOCK, not the printable region.** Where the pool set is not subdivided
+the two are the same thing; where **R4(e)** does subdivide, a region spans two or four
+blocks and each is split on its own, exactly as the shiaijo regions of the same
+competition drawn on four courts would be.
 
-**Phantom matches are already handled downstream** and need no new code:
-`computeBracketDisplayMetadata` (`internal/engine/bracket.go:414`) marks
-non-real matches `Hidden` via its `isReal` predicate (`:427`),
-`buildBracketFromLeaves` invokes it at `:263` before numbering, and the frontend's
-`buildDisplayModel` (`web-mobile/js/bracket.jsx:660`) does the equivalent.
+**Who sits where.** Home 1sts stand in pool order down the block, with the lower ranks
+interleaved so that round 1 mixes ranks. **R6** then decides who holds the short paths:
+while an occupant on a long path outranks one on a short path, the best of them trades
+places with the nearest it outranks (`grantShorterPaths`). Pool order alone never moves
+anyone, and neither does load in a uniform block of 9 to 16, which the sheets lay
+consecutively (**R6(c)**). In *Oversized send +1* load never counts: the extra 2nd is what
+the larger pool gets (operator ruling 4), and that 2nd always fights in round 1. Last, the
+seeds **D6** places are moved apart without changing anybody's path length
+(`separateSeeds`).
 
-**Implementation warning: `CreateBalancedTree` does NOT produce this shape.** Phase 4
-MUST construct a region's round-1 layer explicitly rather than delegating to
-`CreateBalancedTree`. Simulating the exact current path
-(`CreateBalancedTree` -> `TreeToLeafArray` -> pad to `NextPow2`, which is what
-`internal/engine/bracket.go:124` `buildBracketFromLeaves` consumes) for `q` = 1..24
-gives:
+**Oversized send +1 is refused only where it cannot be drawn.** An even block of `q` in `w`
+slots has `2q - w` places in round 1, and each extra 2nd needs one. On one shiaijo the
+same count holds for each half of the block, since an extra sits in the half its own
+pool's winner does not. An entrant count is refused exactly when no share-out of the
+winners passes that count: 27, 59 and 123 at minimum 4, none at minimum 3, and from
+minimum 6 also some on two shiaijo (35 and 77 first). Seeds never add a refusal
+(**D7**). `TestPerPoolRefusesOnlyWhatCannotBeDrawn` counts it independently of the layout.
 
-| `q` | greedy | `CreateBalancedTree` | verdict |
-|---|---|---|---|
-| 1, 2, 3, 4, 7, 8, 15, 16 | as above | identical, bye on occupant 1 | agrees |
-| **5** | 2 matches + 1 bye | 2 matches + 1 bye, **bye on occupant 3** | count agrees, **wrong occupant** |
-| **9** | 4 matches + 1 bye | 4 matches + 1 bye, **bye on occupant 7** | count agrees, **wrong occupant** |
-| **17** | 8 matches + 1 bye | 8 matches + 1 bye, **bye on occupant 15** | count agrees, **wrong occupant** |
-| **6** | 3 matches + 0 byes | **2 matches + 2 byes** | disagrees |
-| **10** | 5 matches + 0 byes | **4 matches + 2 byes** | disagrees |
-| **11** | 5 matches + 1 bye | **4 matches + 3 byes** | disagrees |
-| **12** | 6 matches + 0 byes | **4 matches + 4 byes** | disagrees |
-| **13** | 6 matches + 1 bye | **5 matches + 3 byes** | disagrees |
-| **14** | 7 matches + 0 byes | **6 matches + 2 byes** | disagrees |
-| **18-24** | | disagrees at every value | disagrees |
+**The whole tree.** The rule is per block, so two blocks of different sizes can still
+differ by a round: the whole-tree gap is
+`ceil(log2(largest block)) - floor(log2(smallest block))`. It is 0 or 1 except where the
+crossing (**R4**) makes the blocks themselves uneven, and then it is 2:
 
-Counts agree only at `q` in {1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17} and the disagreement
-set is unbounded (every `q` in 18..24 disagrees, worsening as `q` grows: at `q = 24`
-recursive halving gives 8 matches + 8 byes where greedy gives 12 matches + 0 byes).
-Where the counts DO agree, the placement can still be wrong: at `q = 2^k + 1` (5, 9, 17)
-the bye lands on occupant `q - 2` instead of occupant 1, while at `q = 2^k - 1`
-(1, 3, 7, 15) it correctly lands on occupant 1.
+- *Standard*, 2 to 70 pools, 1 to 4 qualifiers: only at 3 qualifiers, with 11, 21 or 43
+  pools on 8 shiaijo and 21, 22, 23, 41, 42 or 43 pools on 16. At 11 pools on 8 shiaijo
+  the blocks hold 3 to 5.
+- *Oversized send +1* on 4 or more shiaijo, where an oversized pool's 2nd crosses into the
+  neighbour's block. The shape is the 2025 Junior Individual Female's: 5 pools on 4
+  shiaijo, one 2nd crossed, so blocks of 3, 1, 1 and 1. The operator's ruling that the
+  crossing is uniform at every size is what forces it.
 
-`ApplyPoolAdjustments` cannot repair this. `treeAdjustment`
-(`internal/helper/tree.go:96`) swaps only when `leftPos > rightPos`, comparing the
-**rank ordinal** parsed off the placeholder. In a 1-qualifier competition every occupant
-is a "-1st", so the comparison is never strictly greater and no swap ever fires. The
-`q = 5` wrong-occupant case IS the EKC male court-A case, and the existing fix-up
-provably cannot reach it.
+Both lists are pinned exactly in `draw_even_layout_test.go`, so a new exception fails.
+
+**History.** Until 2026-12-16 a block outside the decoded templates was built
+**greedily**: occupants were paired from the top, all empty slots fell to the bottom, and
+`q mod 2` byes were named. It was extrapolated from one five-occupant block whose columns
+had been misread (corrected 2026-09-25: P2 v P3 is that court's only first-column bout,
+and P4 v P5 stands level with P1 v its winner), a block on which the two constructions
+agree. On 17 occupants it left two of them two wins from the title while the others
+needed four or five, and 271 of the 732 combinations of 2 to 64 pools, 1 to 3 qualifiers
+and 1, 2, 4 or 8 shiaijo had a whole-tree gap of 2 or more. Do not restore it. Brackets
+already drawn keep the shape they were stored with.
+
+**Implementation warning: `CreateBalancedTree` is not this rule.** It also halves, but it
+knows nothing of precedence, and where it puts the larger half does not match the sheets:
+at `q = 5` its bye lands on occupant 3, not on occupant 1. `ApplyPoolAdjustments` cannot
+repair that. `treeAdjustment` (`internal/helper/tree.go`) swaps only on the **rank
+ordinal** parsed off the placeholder, and in a 1-qualifier competition every occupant is
+a "-1st". A block's slots are laid explicitly (`layOutBlock`) and folded by
+`BuildSlotTree`.
 
 ### D5. Qualifiers beyond 3rd place
 
@@ -1084,6 +1081,19 @@ nothing until they are regenerated.
 > pair takes the **INNER quarter** (adjacent to the draw's centre) and the lower seed
 > the outer; and, subject to that, seeds sit on **distinct courts** and in **distinct
 > pools**.
+
+**Inside a block.** The pool draw decides which shiaijo a seeded pool is on; where a block
+holds two of the four seeds, or is the whole draw, the layout finishes the job
+(`separateSeeds`, 2026-12-16). Taking the seeds in rank order, one standing in the wrong
+quarter trades places with the nearest pool winner in a right one that needs as many wins.
+Before that, 32 pools on two shiaijo under *Fit the knockout* drew seed 1 against seed 3
+in round 1. *Fit the knockout* on one shiaijo deals its pools to the two halves seeds first
+(`singleShiaijoHalves`), as *Oversized send +1* deals its winners.
+
+`TestTopFourSeedsMeetNoEarlierThanTheyShould` sweeps all three modes over the real pool
+phase: seeds 1 and 2 meet only in the final and no two of the four before a semifinal.
+The exceptions are the two in **D7**. Ranks 5 and beyond have no half or quarter, so
+nothing is promised about where they meet the first four or each other.
 
 This preserves the operator's 2026-08-09 decision (semifinals **1 v 3** and **2 v 4**
 when the seeds hold) and generalises it. At 4 courts it yields **seed 1 -> court B,
@@ -1182,10 +1192,20 @@ warning describing what was relaxed.
 **R4(e)** subdivides the pool set towards four blocks whenever there are enough
 qualifiers to fill them, four distinct quarters exist to place four seeds in at any
 court count, and 4 seeds over 5 pools on 2 shiaijo now satisfies constraints 1 to 4
-outright and warns about nothing. The 1-shiaijo case survives for two reasons:
-`PoolSeeding` still keys on the shiaijo count rather than on the block count, and at 1
-qualifier per pool there is no subdivision at all. Spreading seeded pools over BLOCKS
-would close the first; the warning correctly reports the gap until it is.
+outright and warns about nothing. The 1-shiaijo case survives at **2 or more** qualifiers,
+where seeds 1 and 4 share a quarter at every odd pool count from 5: the pool draw still
+keys on the shiaijo count rather than on the block count. Spreading seeded pools over
+BLOCKS would close it; the warning correctly reports the gap until it is. At 1 qualifier
+the one block is the whole draw and its layout gives each seed a quarter (**D6**). Only
+at 3 and 5 pools does seed 3 share a half with seed 2 instead of seed 1, because **R6**
+gives the late starts to the better seeds.
+
+*The second case is Oversized send +1 on one shiaijo* with `2^k - 1` pools of which only
+the pools of seeds 1 and 2 send an extra (11, 23, 47, 95 and 191 entrants at minimum 3).
+Those `2^k + 1` competitors have a single bout in round 1. Both extras must fight it, so
+both are in one half and both their winners in the other. Seeds 1 and 2 share that half,
+seeds 3 and 4 take the other, and the operator is warned. Until 2026-12-16 a seeded draw
+of these sizes was refused, which this rule forbids.
 
 *Rationale:* a seeding rule that can refuse to draw is worse than a seeding rule that
 degrades predictably. The operator can always inspect the result and move a seed by
@@ -1427,10 +1447,10 @@ change if the operator rules differently.
 - **D3, 3rd-place placement.** EKC never shows 3 qualifiers; if the operator prefers a
   different quarter for the 3rd, the 4-court involution (A->D, B->C, C->B, D->A) and the
   2-court partner-half rule change, and D5's rotation table changes with them.
-- **D4, greedy block shape.** If the operator wants the pad-to-`NextPow2`-and-spread
-  construction instead, a `q = 5` block prints 1 round-1 match and 3 named byes rather
-  than 2 matches and 1 bye, and R6 then allocates three byes per odd block instead of
-  one.
+- **D4, the even split beyond the sheets.** The sheets show blocks up to 13 occupants. From
+  14 up, and for rank mixes no sheet prints, the same split is carried on with the smaller
+  half on top. A different choice of the larger half moves who starts later, never how
+  many wins anyone needs beyond the one-win difference.
 - **D5, 4th and later qualifiers.** EKC never shows more than 2 qualifiers; a different
   rotation changes only draws with `poolWinners >= 3`, and would require the Phase 1
   golden file's 3- and 4-qualifier cases to be regenerated rather than merely rerecorded.

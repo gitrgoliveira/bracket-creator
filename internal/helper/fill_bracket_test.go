@@ -447,8 +447,8 @@ func TestBuildKnockoutDrawFillBracket_45_ZeroByes_OppositeHalf(t *testing.T) {
 // `target == 0` (dropping the power-of-two requirement) is caught
 // specifically by "target not a power of two even at zero drafts needed"
 // below: with the guard weakened that shape reaches buildBlock with a
-// 3-occupant court, whose own greedy layout inserts a REAL BYE (3 is odd,
-// NextPow2(3)=4) -- exactly the "guessed layout with a hidden bye" this
+// 3-occupant court, whose own layout inserts a REAL BYE (three in
+// NextPow2(3)=4 slots) -- exactly the "guessed layout with a hidden bye" this
 // function's scope discipline exists to forbid.
 func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 	t.Run("target not a power of two even at zero drafts needed (hidden-bye guard)", func(t *testing.T) {
@@ -522,8 +522,8 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 		// shiaijo (buildFillBracketSingleCourtDraw), so this must now
 		// SUCCEED with zero byes, the draft in the OTHER synthetic half
 		// from its own pool's winner. Pool 0 is oversized and sits in
-		// synthetic half 0 (index parity: i%2, so pools 0 and 2 are half
-		// 0, pool 1 is half 1); its draft must therefore land in half 1
+		// synthetic half 0 (singleShiaijoHalves deals unseeded pools in
+		// turn: pools 0 and 2 are half 0, pool 1 is half 1); its draft must therefore land in half 1
 		// alongside pool 1.
 		pools := poolsWithOversizedAt(3, 3, map[int]bool{0: true}, nil)
 		drafted, err := selectFillBracketDraftsForCourts(t, pools, 3, 1, 1)
@@ -747,11 +747,9 @@ func fillBracketTargetAlwaysAchievable(t *testing.T, pools []Pool, drafts, court
 	var homeCount []int
 	divisor := courts
 	if courts == 1 {
-		// Mirrors buildFillBracketSingleCourtDraw's own synthetic split
-		// exactly (index parity: pool i -> synthetic half i%2).
 		homeCount = make([]int, 2)
-		for i := range pools {
-			homeCount[i%2]++
+		for _, half := range singleShiaijoHalves(pools) {
+			homeCount[half]++
 		}
 		divisor = 2
 	} else {

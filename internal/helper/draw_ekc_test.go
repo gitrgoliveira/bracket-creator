@@ -137,9 +137,9 @@ func assertEKCRegions(t *testing.T, draw *KnockoutDraw, want []ekcRegion) {
 // 5-occupant region is where the candidate region constructions disagree. The
 // sheet (page 4 of the 34th EKC 2026 drawings) pairs P2 v P3, P1 v W(P2 v P3)
 // and P4 v P5, and prints them by distance from the court final: P2 v P3 alone
-// in column 1, then P4 v P5 and P1 v Winner F1 together in column 2. The
-// greedy layout (D4) builds exactly those pairings; recursive halving would
-// have put the bye on occupant 3.
+// in column 1, then P4 v P5 and P1 v Winner F1 together in column 2. D4 splits
+// the five 3+2 with the larger half on top, which is exactly those pairings;
+// 2+3 would have put the bye on occupant 3.
 //
 // It is also the case that refutes any blanket "round-1 opponents must come
 // from different courts" rule: at 1 qualifier nothing crosses (R4d) and P2 v P3

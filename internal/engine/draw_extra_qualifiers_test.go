@@ -58,9 +58,8 @@ func uniformTestPools(n, players int) []helper.Pool {
 // buildPoolFedDraw's standard-mode branch always call
 // helper.BuildKnockoutDrawPerPool with a nil overrides map (instead of
 // helper.BuildKnockoutDraw) turns this test red -- BuildKnockoutDrawPerPool
-// lays out big blocks differently (uniformBigBlockSlots vs the old greedy
-// layout at 9+ occupants), so the returned tree is no longer reflect.DeepEqual
-// to helper.BuildKnockoutDraw's own output.
+// plans one block per shiaijo and refuses this shape, which the uniform builder
+// cuts into four.
 func TestBuildPoolFedDraw_StandardModeMatchesUniformBuilder(t *testing.T) {
 	pools := uniformTestPools(4, 3)
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersNone, PoolWinners: 2}

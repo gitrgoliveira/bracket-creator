@@ -30,10 +30,12 @@ A pool with more members than the smallest pool in the competition sends one add
 
 The [oversized-pool bye priority](#byes) does not apply under this option. Being oversized earns a pool's winner no priority for an ordinary bye; the extra qualifier is the pool's compensation instead.
 
-Requires **Winners per pool** set to 1. It works at any size, including a competition on a single shiai-jo:
+Requires **Winners per pool** set to 1. It works on a single shiai-jo as well as on several:
 
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
+
+A few entrant counts on a single shiai-jo cannot be built this way, for example 27, 59 or 123 entrants at a minimum pool size of 4. The app then tells you the draw could not be built, and adding or removing one entrant usually resolves it.
 
 On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, and from the quarter-finals on eight.
 

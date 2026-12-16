@@ -26,14 +26,25 @@ import (
 // they must keep printing exactly what they printed before, which is why the
 // new path is a FALLBACK reached only where the old one returned nil.
 
-// perPoolSmallDraw runs the real pool phase and marks every oversized pool as
-// sending one extra qualifier, exactly as the engine's
-// extraQualifierOverrides does for a live competition. It returns the
-// oversized pools it identified so no caller has to restate the rule --
-// poolIsOversized (fill_bracket.go) is the package's owner of it.
+// perPoolSmallDraw runs perPoolSeededDraw on an unseeded roster.
 func perPoolSmallDraw(t *testing.T, entrants, minSize, numCourts int) (pools []Pool, oversized []Pool, draw *KnockoutDraw) {
 	t.Helper()
-	pools, _, err := BuildPoolPhase(makeUniquePlayers(entrants), minSize, false, numCourts)
+	return perPoolSeededDraw(t, entrants, minSize, numCourts, 0)
+}
+
+// perPoolSeededDraw runs the real pool phase with the first seeds entrants
+// seeded 1..seeds and marks every oversized pool as sending one extra
+// qualifier, exactly as the engine's extraQualifierOverrides does for a live
+// competition. It returns the oversized pools it identified so no caller has
+// to restate the rule -- poolIsOversized (fill_bracket.go) is the package's
+// owner of it.
+func perPoolSeededDraw(t *testing.T, entrants, minSize, numCourts, seeds int) (pools []Pool, oversized []Pool, draw *KnockoutDraw) {
+	t.Helper()
+	players := makeUniquePlayers(entrants)
+	for i := 0; i < seeds && i < len(players); i++ {
+		players[i].Seed = i + 1
+	}
+	pools, _, err := BuildPoolPhase(players, minSize, false, numCourts)
 	require.NoError(t, err)
 	overrides := map[int]int{}
 	for i, p := range pools {
@@ -241,79 +252,103 @@ func TestPerPoolTwoOversizedPoolsSharingACourt(t *testing.T) {
 // place in the knockout. It sweeps the real pool phase, because the fault it
 // was written for hid in single sizes: a shiaijo with 16 pools of its own and
 // one crossed 2nd (49 entrants, minimum 3, one shiaijo) lost nine pool winners,
-// while 48 and 50 entrants drew right. So the sweep goes past 16 pools a
-// shiaijo at every shiaijo count it draws.
+// while 48 and 50 entrants drew right. The sweep covers every shiaijo count to
+// 16 and a seeded roster as well as an unseeded one, because a seeded roster or
+// a different pool order can put two oversized pools on opposite halves of a
+// single shiaijo and the layouts refuse some of those sizes (11, 23, 47 and 95
+// entrants at minimum 3 with seeds).
 //
-// The sizes the layouts cannot seat are pinned: they are refused, which the
-// organiser sees, and a size that starts to be refused is a draw lost.
+// The refused sizes are pinned, since a refusal is the organiser-visible
+// fallback and a size that starts being refused is a draw lost.
 func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		minSize, courts, maxPools int
-		refused                   []int
+	type sweepKey struct {
+		minSize, courts, seeds int
+	}
+	wantRefused := map[sweepKey][]int{
+		{3, 1, 2}: {11, 23, 47, 95},
+		{3, 1, 4}: {11, 23, 47, 95},
+		{4, 1, 0}: {27, 59, 123},
+		{4, 1, 2}: {14, 27, 30, 59, 62, 123, 126},
+		{4, 1, 4}: {14, 23, 27, 30, 31, 59, 62, 123, 126},
+		{5, 1, 0}: {29, 33, 69, 73, 149, 153},
+		{5, 1, 2}: {17, 29, 33, 37, 69, 73, 77, 149, 153, 157},
+		{5, 1, 4}: {17, 28, 29, 33, 37, 38, 69, 73, 77, 149, 153, 157},
+	}
+	courtCaps := []struct {
+		courts, maxPools int
 	}{
-		{minSize: 3, courts: 1, maxPools: 40},
-		{minSize: 3, courts: 2, maxPools: 40},
-		{minSize: 3, courts: 4, maxPools: 70},
-		{minSize: 3, courts: 8, maxPools: 132},
-		{minSize: 4, courts: 1, maxPools: 40, refused: []int{27, 59, 123}},
-		{minSize: 4, courts: 2, maxPools: 40},
-		{minSize: 5, courts: 1, maxPools: 40, refused: []int{29, 33, 69, 73, 149, 153}},
-		{minSize: 5, courts: 2, maxPools: 40},
-	} {
-		t.Run(fmt.Sprintf("minimum %d on %d shiaijo", tc.minSize, tc.courts), func(t *testing.T) {
-			t.Parallel()
-			var refused []int
-			for entrants := 2 * tc.minSize; entrants < (tc.maxPools+1)*tc.minSize; entrants++ {
-				if entrants%tc.minSize == 0 {
-					continue // no oversized pool, so no extra qualifier
-				}
-				pools, oversized, draw := perPoolSmallDraw(t, entrants, tc.minSize, tc.courts)
-				if draw == nil {
-					refused = append(refused, entrants)
-					continue
-				}
+		{1, 40},
+		{2, 40},
+		{4, 70},
+		{8, 132},
+		{16, 132},
+	}
+	for _, minSize := range []int{3, 4, 5} {
+		for _, cc := range courtCaps {
+			for _, seeds := range []int{0, 2, 4} {
+				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, cc.courts, seeds), func(t *testing.T) {
+					t.Parallel()
+					var refused []int
+					for entrants := 2 * minSize; entrants < (cc.maxPools+1)*minSize; entrants++ {
+						if entrants%minSize == 0 {
+							continue // no oversized pool, so no extra qualifier
+						}
+						pools, oversized, draw := perPoolSeededDraw(t, entrants, minSize, cc.courts, seeds)
+						if draw == nil {
+							refused = append(refused, entrants)
+							continue
+						}
 
-				want := make([]string, 0, len(pools)+len(oversized))
-				for _, p := range pools {
-					want = append(want, p.PoolName+"-1st")
-				}
-				for _, p := range oversized {
-					want = append(want, p.PoolName+"-2nd")
-				}
-				assert.ElementsMatchf(t, want, TreeLeafLabels(draw.Root), "%d entrants in %d pools", entrants, len(pools))
-				assertEveryExtraFightsInRoundOne(t, draw)
+						want := make([]string, 0, len(pools)+len(oversized))
+						for _, p := range pools {
+							want = append(want, p.PoolName+"-1st")
+						}
+						for _, p := range oversized {
+							want = append(want, p.PoolName+"-2nd")
+						}
+						assert.ElementsMatchf(t, want, TreeLeafLabels(draw.Root), "%d entrants in %d pools", entrants, len(pools))
+						assertEveryExtraFightsInRoundOne(t, draw)
+					}
+					want := wantRefused[sweepKey{minSize, cc.courts, seeds}]
+					assert.Equal(t, want, refused, "the entrant counts that are refused")
+				})
 			}
-			assert.Equal(t, tc.refused, refused, "the entrant counts that are refused")
-		})
+		}
 	}
 }
 
-// TestPerPoolSingleShiaijoKeepsAPoolsQualifiersInOppositeHalves sweeps the
+// TestPerPoolOneOrTwoShiaijoKeepAPoolsQualifiersInOppositeHalves sweeps the
 // 2026-08-20 ruling on crossNeighbourCourt: on one shiaijo the extra qualifier
-// sits in the opposite half from its own pool's winner, so the two can only
-// meet in the final. The sheet layouts know nothing of it, since on a sheet the
-// winner is always on another shiaijo; with 22 entrants they paired Pool A's
-// winner and 2nd in round 1.
-func TestPerPoolSingleShiaijoKeepsAPoolsQualifiersInOppositeHalves(t *testing.T) {
+// sits in the opposite half from its own pool's winner, and on two the
+// neighbouring shiaijo is the opposite half, so on either count the two can
+// only meet in the final. It does not hold on four or more shiaijo, where
+// neighbouring shiaijo share a half, so do not sweep those. The sheet layouts
+// know nothing of it, since on a sheet the winner is always on another shiaijo;
+// with 22 entrants they paired Pool A's winner and 2nd in round 1.
+func TestPerPoolOneOrTwoShiaijoKeepAPoolsQualifiersInOppositeHalves(t *testing.T) {
 	t.Parallel()
 	for _, minSize := range []int{3, 4, 5} {
-		t.Run(fmt.Sprintf("minimum %d", minSize), func(t *testing.T) {
-			t.Parallel()
-			for entrants := 2 * minSize; entrants < 41*minSize; entrants++ {
-				if entrants%minSize == 0 {
-					continue // no oversized pool, so no extra qualifier
-				}
-				_, oversized, draw := perPoolSmallDraw(t, entrants, minSize, 1)
-				if draw == nil {
-					continue // pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
-				}
-				left := TreeLeafLabels(draw.Root.Left)
-				for _, p := range oversized {
-					assert.NotEqualf(t, slices.Contains(left, p.PoolName+"-1st"), slices.Contains(left, p.PoolName+"-2nd"),
-						"%d entrants: both qualifiers of %s are in one half", entrants, p.PoolName)
-				}
+		for _, courts := range []int{1, 2} {
+			for _, seeds := range []int{0, 2, 4} {
+				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, courts, seeds), func(t *testing.T) {
+					t.Parallel()
+					for entrants := 2 * minSize; entrants < 41*minSize; entrants++ {
+						if entrants%minSize == 0 {
+							continue // no oversized pool, so no extra qualifier
+						}
+						_, oversized, draw := perPoolSeededDraw(t, entrants, minSize, courts, seeds)
+						if draw == nil {
+							continue // refused, pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
+						}
+						left := TreeLeafLabels(draw.Root.Left)
+						for _, p := range oversized {
+							assert.NotEqualf(t, slices.Contains(left, p.PoolName+"-1st"), slices.Contains(left, p.PoolName+"-2nd"),
+								"%d entrants: both qualifiers of %s are in one half", entrants, p.PoolName)
+						}
+					}
+				})
 			}
-		})
+		}
 	}
 }

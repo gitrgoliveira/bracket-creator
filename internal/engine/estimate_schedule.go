@@ -262,8 +262,8 @@ func (e *Engine) estimateParticipantCount(comp *state.Competition, tournament *s
 	}
 	n, source := countForEstimate(comp.ExpectedParticipants, counted)
 	if n == 0 {
-		// Settings the assumed count cannot draw (pools of more than 10) keep the
-		// 0: the assumption must not read as a fault in the organiser's settings.
+		// Settings with no estimate for the assumed count (pools of more than 10) keep
+		// the 0: the assumption must not read as a fault in the organiser's settings.
 		if _, _, _, err := estimateForPlayers(comp, tournament, defaultEstimateParticipants, nil, false); err == nil {
 			return defaultEstimateParticipants, ParticipantsSourceDefault, seedRanks, nil
 		}

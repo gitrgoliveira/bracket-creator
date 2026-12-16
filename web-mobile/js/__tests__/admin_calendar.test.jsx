@@ -20,6 +20,7 @@ import {
   computePaging,
   detectOffScreenOverlaps,
   computeBlocksLayout,
+  cascadeBlocks,
   CASCADE_PX,
   pauseLabelLane,
   fitBlockLines,
@@ -482,6 +483,21 @@ describe('admin_calendar pure layout helper', () => {
     });
   });
 
+  describe('cascadeBlocks', () => {
+    const lane = (name, startMins, endMins, height) => ({
+      comp: { name }, day: 1, minCourtIdx: 0, maxCourtIdx: 0, left: 0, width: 200, top: startMins, startMins, endMins, height,
+    });
+    it('insets a block only when its minutes overlap an earlier one, not when a drawn height runs past its end', () => {
+      const after = cascadeBlocks([lane('Unknown', 540, 570, 52), lane('Next', 570, 630, 60)], 200);
+      expect(after.map((b) => [b.left, b.width, b.coveredRight])).toEqual([[0, 200, 0], [0, 200, 0]]);
+
+      const during = cascadeBlocks([lane('Unknown', 540, 570, 52), lane('Next', 565, 630, 65)], 200);
+      expect(during[1].cascadeDepth).toBe(1);
+      expect(during[1].left).toBeGreaterThan(0);
+      expect(during[0].coveredRight).toBeGreaterThan(0);
+    });
+  });
+
   describe('touchMoveFits', () => {
     it('fits a touch screen\'s Move beside the name from 46 px, and under it from 68 px', () => {
       expect(MOVE_ROW_PX).toBe(46);
@@ -496,7 +512,9 @@ describe('admin_calendar pure layout helper', () => {
       const coarse = (css.match(/@media \(pointer: coarse\)\s*\{[\s\S]*?\n\}/g) || []).join('\n');
       const rules = coarse.match(/[^{}]*cal-block--movable[^{}]*\{[^}]*\}/g) || [];
       for (const r of rules) expect(r).not.toMatch(/min-height/);
-      expect(coarse).toMatch(/\.cal-block--name-only:hover,\s*\.cal-block--name-only:focus-within\s*\{\s*min-height:\s*0;/);
+      expect(coarse).toMatch(/\.cal-block--name-only:hover,\s*\.cal-block--name-only:focus-within\s*\{\s*min-height:\s*22px;/);
+      // The same least height a tapped block has at rest, so it does not shrink under the finger.
+      expect(css).toMatch(/\n\.cal-block \{[^}]*min-height:\s*22px;/);
     });
   });
 

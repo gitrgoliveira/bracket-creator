@@ -12933,7 +12933,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
      so the block neither lifts nor shows its other lines then either. */
   .cal-block--name-only:hover,
   .cal-block--name-only:focus-within {
-    min-height: 0;
+    min-height: 22px;
   }
   .cal-block--name-only .cal-block__open {
     padding: 2px 5px;

@@ -563,7 +563,7 @@ Two or more competitors can be level on every ranking criterion. The app then sc
 
 - **Winners per pool**.
 - The extra place an oversized pool sends under **Oversized send +1**.
-- The second place of each pool that **Fit the knockout** drafts to fill the bracket.
+- The extra place that **Fit the knockout** takes from some pools to fill the bracket. It is the second place, or the third with two **Winners per pool**.
 
 A tie wholly below them gets no bout and shares its place.
 

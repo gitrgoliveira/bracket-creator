@@ -183,7 +183,7 @@ type workbookInput struct {
 func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Player, error) {
 	comp, pools, bracket, courts, courtOfPool, draw := in.comp, in.pools, in.bracket, in.courts, in.courtOfPool, in.draw
 	kachinukiMatches, namesToPrintPlayers := in.kachinukiMatches, in.roster
-	if fitsKnockout(comp) {
+	if fitsOnePerPool(comp) {
 		// A pool with no one shiaijo of its own prints where it was drawn.
 		drawn := helper.FillBracketCourtNames(pools, comp.PoolSize, courts)
 		maps.Copy(drawn, courtOfPool)

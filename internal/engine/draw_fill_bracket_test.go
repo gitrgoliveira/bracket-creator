@@ -88,27 +88,17 @@ func TestBuildPoolFedDraw_FillBracket_PoolsThatCannotFillItHaveByes(t *testing.T
 	assert.ElementsMatch(t, []string{"Pool A-1st", "Pool B-1st", "Pool C-1st", ""}, helper.SlotArray(draw.Root))
 }
 
-// TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2 mirrors
-// TestStartCompetition_LargerPools_RejectsPoolWinnersAtLeast2: fill-bracket
-// shares larger-pools' poolWinners==1 gate in state.ValidateExtraQualifiers
-// (bc-qual LP-4 extends the fill-bracket case from reject-always to the
-// same conditions), so a competition configured with PoolWinners=2 must
-// fail clean, before any pools or bracket are persisted.
-//
-// Fault injection (manually verified, reverted after): reverting
-// ValidateExtraQualifiers' fill-bracket case to unconditional rejection (the
-// pre-LP-4 state) turns this test's error message assertion red (it would
-// say "is not yet supported" rather than mention pool winners) but the
-// overall pass/fail stays red-safe either way; the sibling
-// TestStartCompetition_FillBracket_FormsPoolsAndZeroByeBracket test is what
-// actually pins that fill-bracket now succeeds when this gate is satisfied.
-func TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2(t *testing.T) {
+// TestStartCompetition_FillBracket_RejectsThreePoolWinners mirrors
+// TestStartCompetition_LargerPools_RejectsThreePoolWinners: both settings share
+// state.ValidateExtraQualifiers' gate, so the draw fails clean, before any pools
+// or bracket are persisted.
+func TestStartCompetition_FillBracket_RejectsThreePoolWinners(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
-	compID := "fill-bracket-winners2"
+	compID := "fill-bracket-winners3"
 
 	createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
 		c.PoolSizeMode = "min"
-		c.PoolWinners = 2
+		c.PoolWinners = 3
 		c.ExtraQualifiers = state.ExtraQualifiersFillBracket
 		c.Courts = []string{"A", "B"}
 	})
@@ -117,10 +107,10 @@ func TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2(t *testing.T) {
 	})
 
 	err := eng.StartCompetition(compID)
-	require.Error(t, err, "fill-bracket with PoolWinners=2 must be rejected, not silently drawn")
+	require.Error(t, err, "fill-bracket with PoolWinners=3 must be rejected, not silently drawn")
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
-	assert.Contains(t, ve.Error(), "pool winners")
+	assert.Contains(t, ve.Error(), "3 winners per pool is too many")
 
 	comp, err := store.LoadCompetition(compID)
 	require.NoError(t, err)

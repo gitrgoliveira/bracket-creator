@@ -67,26 +67,8 @@ func sideKey(id string) string {
 // Both callers (generatePoolPreviewBracket in bracket.go, for the draw that is
 // saved, and newPoolFedDraw in printed_knockout.go, for a page that prints one no
 // bracket holds) go through this so they cannot
-// independently drift on which builder a given competition uses -- the same
-// invariant mp-ndfu already enforces for the plain uniform builder.
-//
-// Standard mode ("" / state.ExtraQualifiersNone) is exactly the pre-bc-qual
-// call: helper.BuildKnockoutDraw with one poolWinners for every pool. This
-// branch is untouched by bc-qual (same function, same arguments), which is
-// what keeps every existing uniform-mode draw byte-identical to before.
-//
-// state.ExtraQualifiersLargerPools instead builds a pool-index ->
-// qualifier-count override map from comp.QualifiersForPool (state's single
-// owner of the oversized-pool arithmetic, bc-qual LP-3b) and calls
-// helper.BuildKnockoutDrawPerPool. A pool whose QualifiersForPool differs
-// from the uniform poolWinners is included in the map; every other pool is
-// omitted, which BuildKnockoutDrawPerPool's own perPoolWinners already
-// treats identically to an explicit entry equal to the default
-// (draw_perpool.go).
-//
-// state.ExtraQualifiersFillBracket (bc-qual LP-4) resolves the draft
-// selection via helper.SelectFillBracketDraftIndices and calls
-// helper.BuildKnockoutDrawFillBracket.
+// independently drift on which builder a given competition uses. The choice of
+// builder is helper.DrawPoolKnockout's, which the command line asks as well.
 //
 // sends is how many finishers each pool sends on, in pool order, worked out from
 // the pools alone so that the finished bracket can be checked against it.
@@ -95,45 +77,7 @@ func sideKey(id string) string {
 // 1, 2, 4, 8 or 16. Callers MUST NOT treat it as "nothing to draw" or fall back
 // to the uniform builder. Every mode draws every size.
 func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts int) (draw *helper.KnockoutDraw, sends []int, err error) {
-	poolWinners := comp.EffectivePoolWinners()
-	sends = make([]int, len(pools))
-	for i, p := range pools {
-		sends[i] = comp.QualifiersForPool(p)
-	}
-	switch comp.ExtraQualifiers {
-	case state.ExtraQualifiersLargerPools:
-		return helper.BuildKnockoutDrawPerPool(pools, poolWinners, extraQualifierOverrides(sends, poolWinners), numCourts), sends, nil
-	case state.ExtraQualifiersFillBracket:
-		// helper.SelectFillBracketDraftIndices owns the whole draft
-		// pipeline (D, capacity, seeded-first selection), shared with
-		// cmd/create-pools.go so the CLI and app paths cannot drift. state
-		// has no per-pool equivalent of QualifiersForPool for this mode --
-		// see that method's doc comment -- so it re-derives from the whole
-		// pool set every time.
-		draftIdx, err := helper.SelectFillBracketDraftIndices(pools, comp.PoolSize, numCourts)
-		if err != nil {
-			return nil, nil, err
-		}
-		for _, pi := range draftIdx {
-			sends[pi]++
-		}
-		return helper.BuildKnockoutDrawFillBracket(pools, comp.PoolSize, draftIdx, numCourts), sends, nil
-	default:
-		return helper.BuildKnockoutDraw(pools, poolWinners, numCourts), sends, nil
-	}
-}
-
-// extraQualifierOverrides is sends as the pool-index -> qualifier-count map
-// helper.BuildKnockoutDrawPerPool expects: the pools that send more than the
-// uniform poolWinners, and no others.
-func extraQualifierOverrides(sends []int, poolWinners int) map[int]int {
-	overrides := map[int]int{}
-	for i, w := range sends {
-		if w != poolWinners {
-			overrides[i] = w
-		}
-	}
-	return overrides
+	return helper.DrawPoolKnockout(pools, comp.PoolSize, comp.EffectivePoolWinners(), comp.ExtraQualifiers, numCourts)
 }
 
 // knockoutDrawFromLeaves is the knockout draw over a pow2 first-round leaf list

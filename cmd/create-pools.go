@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"fmt"
 	"os"
-	"slices"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/excel"
@@ -71,7 +70,7 @@ func newCreatePoolCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&o.titlePrefix, "title-prefix", "", "", "title prefix for the tournament, printed as the competition name on the tags that open each Names to Print sheet (default \"\")")
 	cmd.Flags().StringVarP(&o.seedsPath, "seeds", "", "", "CSV file mapping exact participant names to their initial seed rank")
 	cmd.Flags().StringVarP(&o.numberPrefix, "number-prefix", "n", "", numberPrefixFlagHelp)
-	cmd.Flags().StringVarP(&o.extraQualifiers, "extra-qualifiers", "", "", "how many finishers each pool sends to the knockout: \"\" (standard, default), \"larger-pools\" (a pool larger than the minimum sends one extra qualifier, crossed to a neighbouring shiaijo), or \"fill-bracket\" (pools are cut so winners plus a handful of drafted 2nd places fill the knockout, with no byes except at a few small sizes); requires minimum-players-per-pool sizing (--players, not --max-players) and --pool-winners 1")
+	cmd.Flags().StringVarP(&o.extraQualifiers, "extra-qualifiers", "", "", "how many finishers each pool sends to the knockout: \"\" (standard, default), \"larger-pools\" (a pool larger than the minimum sends one more finisher), or \"fill-bracket\" (pools are cut so that the --pool-winners finishers of each pool, and one more from some pools, fill the knockout with as few byes as possible); requires minimum-players-per-pool sizing (--players, not --max-players) and --pool-winners 1 or 2")
 	cmd.Flags().BoolVarP(&o.thirdPlaceMatch, "third-place-match", "", false, "Play a 3rd-place (bronze) match after the semifinals, deciding a single 3rd place. Kendo's default is two joint 3rd places with no bronze match; set this to decide a single 3rd instead (default false)")
 
 	cmd.MarkFlagsMutuallyExclusive("players", "max-players")
@@ -155,20 +154,14 @@ func (o *poolOptions) createPools(entries []string) error {
 	// extraQualifiers is validated up front, against the CLI's own view of
 	// pool-size mode (isMax) and pool-winners count, via state's single
 	// owner of the rule (state.ValidateExtraQualifiers) rather than
-	// restating it here: min-mode-only, poolWinners==1 for both larger-pools
-	// and fill-bracket (bc-qual LP-4).
+	// restating it here.
 	poolSizeModeForValidation := "min"
 	if isMax {
 		poolSizeModeForValidation = "max"
 	}
-	// EffectivePoolWinners(), not the raw flag. ValidateExtraQualifiers' doc
-	// comment says so explicitly: its poolWinners == 1 gate reads a RESOLVED
-	// count, and an unresolved 0 (`--pool-winners 0`, or a poolOptions built
-	// directly in a test) is < 2 and slips straight through. The operator then
-	// reaches BuildKnockoutDrawPerPool with defaultWinners=0, which draws
-	// nothing, instead of the accurate "requires pool winners = 1". Resolved through state's own
-	// accessor rather than a local `if <= 0 { 2 }`, so the CLI and the app
-	// cannot disagree about what an unset pool-winners count means.
+	// Resolved through state's own accessor, so the command line and the app
+	// cannot disagree about what an unset pool-winners count means
+	// (ValidateExtraQualifiers judges a resolved count).
 	effectivePoolWinners := (state.Competition{PoolWinners: o.poolWinners}).EffectivePoolWinners()
 	// bc-drwx item 9: reject an out-of-range --pool-winners flag HERE,
 	// before it can reach EffectivePoolWinners' own "<=0 means unset,
@@ -272,7 +265,7 @@ func (o *poolOptions) createPools(entries []string) error {
 	var pools []helper.Pool
 	var drawCourts int
 	if o.extraQualifiers == state.ExtraQualifiersFillBracket {
-		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, activePoolSize, o.courts)
+		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, activePoolSize, o.courts, effectivePoolWinners)
 	} else {
 		pools, drawCourts, err = helper.BuildPoolPhaseTreeAwareWithMode(players, activePoolSize, isMax, o.courts, effectivePoolWinners, o.extraQualifiers)
 	}
@@ -326,7 +319,6 @@ func (o *poolOptions) createPools(entries []string) error {
 	if err := helper.AddPoolsToSheet(f, pools, poolCoords, playerCoords); err != nil {
 		fmt.Fprintf(os.Stderr, "Error adding pools to sheet: %v\n", err)
 	}
-	fmt.Printf("There will be %d finalists\n", len(pools)*o.poolWinners)
 
 	// Create pool matches BEFORE the draw: R6's second bye criterion ranks by
 	// how many pool matches a pool's qualifier plays (D1), which helper.poolLoad
@@ -338,8 +330,8 @@ func (o *poolOptions) createPools(entries []string) error {
 		helper.CreatePoolMatches(pools)
 	}
 	// MatchWinnerRanksNeeded, not o.poolWinners directly: under
-	// --extra-qualifiers larger-pools, an oversized pool's crossed 2nd needs
-	// a matchWinners["<pool>-2nd"] entry too, or the Tree/Elimination sheets
+	// --extra-qualifiers larger-pools, an oversized pool's extra finisher
+	// needs a matchWinners["<pool>-2nd"] (or -3rd) entry too, or the Tree/Elimination sheets
 	// print it as inert literal text (or a broken CONCATENATE formula on the
 	// Elimination Matches sheet) instead of a live link to the pool's actual
 	// result. Reuses state's single owner of the rule (mirrors the engine's
@@ -354,7 +346,7 @@ func (o *poolOptions) createPools(entries []string) error {
 	knockout := comp.IsKnockoutEnabled()
 	// nil: every sheet bands the pools as the draw shares them by default.
 	var courtOfPool map[string]string
-	if knockout && o.extraQualifiers == state.ExtraQualifiersFillBracket {
+	if knockout && o.extraQualifiers == state.ExtraQualifiersFillBracket && effectivePoolWinners == 1 {
 		courtOfPool = helper.FillBracketCourtNames(pools, activePoolSize, courtNames)
 	}
 	matchWinners, _ := helper.PrintPoolMatches(f, pools, comp.TeamBoutRows(), printPoolMatchesWinners, courtNames, courtOfPool, poolCoords, playerCoords, o.engi)
@@ -363,58 +355,27 @@ func (o *poolOptions) createPools(entries []string) error {
 	// region per shiaijo, 2nd places crossing to the partner court, byes
 	// allocated inside each region by seed then pool load.
 	//
-	// state.ExtraQualifiersLargerPools (bc-qual --extra-qualifiers) sends a
-	// SECOND qualifier from every oversized pool, crossed to a neighbouring
-	// shiaijo (helper.BuildKnockoutDrawPerPool), instead of the uniform
-	// one-qualifier-per-pool draw. The per-pool qualifier counts reuse
-	// state.Competition.QualifiersForPool -- the single owner of the
-	// oversized-pool arithmetic -- via cliExtraQualifierOverrides, rather
-	// than restating that rule here.
-	//
-	// state.ExtraQualifiersFillBracket (bc-qual LP-4) instead drafts a 2nd
-	// from the SEEDED pools in seed order, then oversized pools as fallback
-	// (helper.SelectFillBracketDrafts -- WKC's own rule, per its sheets'
-	// footnotes), and crosses each to the OPPOSITE half of the draw from its
-	// own pool (helper.BuildKnockoutDrawFillBracket) -- see that function's
-	// doc comment for the evidence and scope.
+	// --extra-qualifiers sends one finisher more from some of the pools;
+	// helper.DrawPoolKnockout says which and seats them, for the app and for this
+	// command alike.
 	var draw *helper.KnockoutDraw
 	// sends is how many finishers each pool sends on, worked out from the pools
 	// and the flags alone: the finished draw is checked against it, and its sum
-	// feeds the Time Estimator sheet below.
-	sends := slices.Repeat([]int{o.poolWinners}, len(pools))
-	switch {
-	case !knockout:
-		// A league is decided by its table: nobody qualifies, nothing is drawn.
-		sends = nil
-	case o.extraQualifiers == state.ExtraQualifiersLargerPools:
-		overrides := cliExtraQualifierOverrides(pools, activePoolSize, o.poolWinners)
-		for pi, w := range overrides {
-			sends[pi] = w
+	// feeds the Time Estimator sheet below. A league is decided by its table:
+	// nobody qualifies, nothing is drawn.
+	var sends []int
+	if knockout {
+		draw, sends, err = helper.DrawPoolKnockout(pools, activePoolSize, effectivePoolWinners, o.extraQualifiers, o.courts)
+		if err != nil {
+			return err
 		}
-		draw = helper.BuildKnockoutDrawPerPool(pools, o.poolWinners, overrides, o.courts)
-	case o.extraQualifiers == state.ExtraQualifiersFillBracket:
-		// helper.SelectFillBracketDraftIndices owns the whole draft
-		// pipeline -- D = NextPow2(pools) - pools, per-half capacity,
-		// capacity-aware seeded-first selection (WKC's own rule) -- shared
-		// with the engine's buildPoolFedDraw so the CLI and app paths
-		// cannot drift. Its doc comment has the mechanism; the sheet
-		// replays live in helper's draw_wkc_test.go.
-		draftIdx, derr := helper.SelectFillBracketDraftIndices(pools, activePoolSize, o.courts)
-		if derr != nil {
-			return derr
-		}
-		for _, pi := range draftIdx {
-			sends[pi]++
-		}
-		draw = helper.BuildKnockoutDrawFillBracket(pools, activePoolSize, draftIdx, o.courts)
-	default:
-		draw = helper.BuildKnockoutDraw(pools, o.poolWinners, o.courts)
 	}
 	totalQualifiers := 0
 	for _, n := range sends {
 		totalQualifiers += n
 	}
 	if knockout {
+		fmt.Printf("There will be %d finalists\n", totalQualifiers)
 		// Never another builder in place of one that gave nothing (bc-qual LP-3a
 		// review item (b)): it would seat the wrong qualifiers without a word.
 		if draw == nil {
@@ -482,33 +443,6 @@ func (o *poolOptions) createPools(entries []string) error {
 	}
 
 	return nil
-}
-
-// cliExtraQualifierOverrides builds the pool-index -> qualifier-count map
-// helper.BuildKnockoutDrawPerPool expects for --extra-qualifiers
-// larger-pools, reusing state.Competition.QualifiersForPool (the single
-// owner of the oversized-pool arithmetic, bc-qual LP-3b) rather than
-// restating its rule here -- the CLI has no state.Store-backed Competition of
-// its own, so a throwaway value carrying just the fields QualifiersForPool
-// reads (PoolSize, PoolWinners, ExtraQualifiers) is enough. poolSize is the
-// minimum-mode pool size (createPools' activePoolSize) QualifiersForPool
-// compares each pool's membership against.
-func cliExtraQualifierOverrides(pools []helper.Pool, poolSize, poolWinners int) map[int]int {
-	comp := state.Competition{
-		PoolSize:        poolSize,
-		PoolWinners:     poolWinners,
-		ExtraQualifiers: state.ExtraQualifiersLargerPools,
-	}
-	var overrides map[int]int
-	for i, p := range pools {
-		if w := comp.QualifiersForPool(p); w != poolWinners {
-			if overrides == nil {
-				overrides = make(map[int]int, len(pools))
-			}
-			overrides[i] = w
-		}
-	}
-	return overrides
 }
 
 func init() {

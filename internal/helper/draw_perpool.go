@@ -27,7 +27,7 @@ import (
 //     mapped to defaultWinners+1 sends exactly ONE extra qualifier, which
 //     crosses. A pool mapped to anything else (more than one extra) is out of
 //     scope and fails the whole build rather than guessing a placement no
-//     sheet corroborates. state.ValidateExtraQualifiers keeps it unreachable.
+//     sheet corroborates. DrawPoolKnockout never asks for it.
 //   - On the sheets at most ONE crossed-in occupant lands on any one court.
 //     Several oversized pools sharing a court and so a destination is LP-3d's
 //     extrapolation (seatCrossed).

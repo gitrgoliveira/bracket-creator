@@ -132,8 +132,8 @@ func qualifierSlotsFromLeaves(draw *KnockoutDraw, skeleton []Pool, ranks func(po
 // for a competition running state.ExtraQualifiersLargerPools, which is not
 // the tree BuildKnockoutDrawPerPool actually builds for it.
 //
-// overrides is exactly what production's own extraQualifierOverrides
-// (internal/engine/knockout_skeleton.go) builds from a competition's real
+// overrides is exactly what DrawPoolKnockout
+// builds from a competition's real
 // pools -- pool index -> qualifier count, entries only for pools that differ
 // from defaultWinners -- derived here PRE-placement from target SIZES by
 // extraQualifierOverridesFromSizes instead, since the "is this pool
@@ -188,6 +188,38 @@ func minSeedRankPerPool(seedPoolIdx map[int]int) map[int]int {
 	return out
 }
 
+// buildSeededSkeleton is buildQualifierSkeleton with each seeded pool's best seed
+// on its first placeholder.
+//
+// It records the MINIMUM seed rank per pool (bc-dojo-least-conflicted-pool
+// FIX 2), via minSeedRankPerPool -- see that function's own doc comment
+// for why a plain `skeleton[idx].Players[0].Seed = rank` range-assign is
+// wrong here. At one winner per pool only fill-bracket needs it: the standard
+// skeleton carries no seeds, and larger-pools' overrides map is consumed by
+// keyed lookup, never by a range-assign into a shared slot.
+func buildSeededSkeleton(targetSizes []int, seedPoolIdx map[int]int) []Pool {
+	skeleton := buildQualifierSkeleton(targetSizes)
+	for idx, rank := range minSeedRankPerPool(seedPoolIdx) {
+		if idx < 0 || idx >= len(skeleton) || len(skeleton[idx].Players) == 0 {
+			continue
+		}
+		skeleton[idx].Players[0].Seed = rank
+	}
+	return skeleton
+}
+
+// poolQualifierPathsThirds is poolQualifierPaths for the draws that send some
+// pools' 3rds (draw_thirds.go), over the pools and the draw DrawPoolKnockout will
+// choose. Returns nil when there is nothing to draw.
+func poolQualifierPathsThirds(targetSizes []int, mode qualifierMode, seedPoolIdx map[int]int, numCourts int) [][]int {
+	skeleton := buildSeededSkeleton(targetSizes, seedPoolIdx)
+	draw, sends, err := DrawPoolKnockout(skeleton, mode.MinPoolSize, 2, mode.ExtraQualifiers, numCourts)
+	if err != nil || draw == nil {
+		return nil
+	}
+	return qualifierSlotsFromLeaves(draw, skeleton, func(i int) int { return sends[i] })
+}
+
 // poolQualifierPathsFillBracket is poolQualifierPaths' fill-bracket
 // counterpart (bc-dojo Phase 4): builds the skeleton via
 // selectFillBracketDraftIndices + buildFillBracketOn, reusing
@@ -216,19 +248,7 @@ func poolQualifierPathsFillBracket(targetSizes []int, minSize int, seedPoolIdx m
 	if len(targetSizes) == 0 {
 		return nil
 	}
-	skeleton := buildQualifierSkeleton(targetSizes)
-	// Record the MINIMUM seed rank per pool (bc-dojo-least-conflicted-pool
-	// FIX 2), via minSeedRankPerPool -- see that function's own doc comment
-	// for why a plain `skeleton[idx].Players[0].Seed = rank` range-assign is
-	// wrong here. Only fill-bracket is affected: the standard skeleton
-	// carries no seeds, and larger-pools' overrides map is consumed by
-	// keyed lookup, never by a range-assign into a shared slot.
-	for idx, rank := range minSeedRankPerPool(seedPoolIdx) {
-		if idx < 0 || idx >= len(skeleton) || len(skeleton[idx].Players) == 0 {
-			continue
-		}
-		skeleton[idx].Players[0].Seed = rank
-	}
+	skeleton := buildSeededSkeleton(targetSizes, seedPoolIdx)
 
 	draftIdx, err := selectFillBracketDraftIndices(skeleton, minSize, poolCourt, numCourts)
 	if err != nil {

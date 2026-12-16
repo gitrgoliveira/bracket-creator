@@ -1,0 +1,102 @@
+[
+  {
+    "name": "34 people, min 3, Oversized, 1 shiaijo",
+    "people": 34,
+    "minSize": 3,
+    "mode": "larger-pools",
+    "shiaijo": 1,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+    "leaves": ["Pool A-1st", "", "Pool G-2nd", "Pool H-2nd", "Pool B-1st", "", "Pool C-1st", "Pool I-2nd", "Pool D-1st", "", "Pool J-2nd", "Pool E-1st", "Pool F-1st", "", "Pool K-2nd", "", "Pool G-1st", "", "Pool A-2nd", "Pool B-2nd", "Pool H-1st", "", "Pool I-1st", "Pool C-2nd", "Pool J-1st", "", "Pool D-2nd", "Pool A-3rd", "Pool K-1st", "", "Pool E-2nd", "Pool F-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A"]
+  },
+  {
+    "name": "34 people, min 3, Fit, 1 shiaijo",
+    "people": 34,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 1,
+    "poolSizes": [5, 4, 4, 4, 4, 4, 4, 5],
+    "leaves": ["Pool A-1st", "Pool E-2nd", "Pool B-1st", "Pool F-2nd", "Pool C-1st", "Pool G-2nd", "Pool D-1st", "Pool H-2nd", "Pool E-1st", "Pool A-2nd", "Pool F-1st", "Pool B-2nd", "Pool G-1st", "Pool C-2nd", "Pool H-1st", "Pool D-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A"]
+  },
+  {
+    "name": "34 people, min 3, Oversized, 2 shiaijo",
+    "people": 34,
+    "minSize": 3,
+    "mode": "larger-pools",
+    "shiaijo": 2,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3],
+    "leaves": ["Pool A-1st", "", "Pool G-2nd", "Pool H-2nd", "Pool B-1st", "", "Pool C-1st", "Pool I-2nd", "Pool D-1st", "", "Pool J-2nd", "Pool E-1st", "Pool F-1st", "", "Pool K-2nd", "", "Pool G-1st", "", "Pool A-2nd", "Pool B-2nd", "Pool H-1st", "", "Pool I-1st", "Pool C-2nd", "Pool J-1st", "", "Pool D-2nd", "Pool A-3rd", "Pool K-1st", "", "Pool E-2nd", "Pool F-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "B", "B", "B", "B", "B", "B", "B", "B"]
+  },
+  {
+    "name": "34 people, min 3, Fit, 2 shiaijo",
+    "people": 34,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 2,
+    "poolSizes": [5, 4, 4, 4, 4, 4, 4, 5],
+    "leaves": ["Pool A-1st", "Pool E-2nd", "Pool B-1st", "Pool F-2nd", "Pool C-1st", "Pool G-2nd", "Pool D-1st", "Pool H-2nd", "Pool E-1st", "Pool A-2nd", "Pool F-1st", "Pool B-2nd", "Pool G-1st", "Pool C-2nd", "Pool H-1st", "Pool D-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "B", "B", "B", "B"]
+  },
+  {
+    "name": "26 people, min 3, Oversized, 2 shiaijo",
+    "people": 26,
+    "minSize": 3,
+    "mode": "larger-pools",
+    "shiaijo": 2,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 4],
+    "leaves": ["Pool A-1st", "", "Pool E-2nd", "Pool H-3rd", "Pool B-1st", "", "Pool F-2nd", "", "Pool C-1st", "", "Pool G-2nd", "", "Pool D-1st", "", "Pool H-2nd", "", "Pool E-1st", "", "Pool A-2nd", "", "Pool F-1st", "", "Pool B-2nd", "", "Pool G-1st", "", "Pool C-2nd", "Pool A-3rd", "Pool H-1st", "", "Pool D-2nd", ""],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "B", "B", "B", "B", "B", "B", "B", "B"]
+  },
+  {
+    "name": "26 people, min 3, Fit, 2 shiaijo",
+    "people": 26,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 2,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 4],
+    "leaves": ["Pool A-1st", "Pool E-2nd", "Pool B-1st", "Pool F-2nd", "Pool C-1st", "Pool G-2nd", "Pool D-1st", "Pool H-2nd", "Pool E-1st", "Pool A-2nd", "Pool F-1st", "Pool B-2nd", "Pool G-1st", "Pool C-2nd", "Pool H-1st", "Pool D-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "B", "B", "B", "B"]
+  },
+  {
+    "name": "50 people, min 3, Oversized, 2 shiaijo",
+    "people": 50,
+    "minSize": 3,
+    "mode": "larger-pools",
+    "shiaijo": 2,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4],
+    "leaves": ["Pool A-1st", "", "Pool I-2nd", "", "Pool J-2nd", "", "Pool B-1st", "", "Pool C-1st", "", "Pool K-2nd", "Pool P-3rd", "Pool D-1st", "", "Pool L-2nd", "", "Pool E-1st", "", "Pool M-2nd", "", "Pool F-1st", "", "Pool N-2nd", "", "Pool G-1st", "", "Pool O-2nd", "", "Pool H-1st", "", "Pool P-2nd", "", "Pool I-1st", "", "Pool A-2nd", "", "Pool J-1st", "", "Pool B-2nd", "", "Pool K-1st", "", "Pool C-2nd", "", "Pool L-1st", "", "Pool D-2nd", "", "Pool M-1st", "", "Pool E-2nd", "", "Pool F-2nd", "", "Pool N-1st", "", "Pool O-1st", "", "Pool G-2nd", "Pool A-3rd", "Pool P-1st", "", "Pool H-2nd", ""],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B", "B"]
+  },
+  {
+    "name": "50 people, min 3, Fit, 2 shiaijo",
+    "people": 50,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 2,
+    "poolSizes": [4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4],
+    "leaves": ["Pool A-1st", "Pool I-2nd", "Pool B-1st", "Pool J-2nd", "Pool C-1st", "Pool K-2nd", "Pool D-1st", "Pool L-2nd", "Pool E-1st", "Pool M-2nd", "Pool F-1st", "Pool N-2nd", "Pool G-1st", "Pool O-2nd", "Pool H-1st", "Pool P-2nd", "Pool I-1st", "Pool A-2nd", "Pool J-1st", "Pool B-2nd", "Pool K-1st", "Pool C-2nd", "Pool L-1st", "Pool D-2nd", "Pool M-1st", "Pool E-2nd", "Pool N-1st", "Pool F-2nd", "Pool O-1st", "Pool G-2nd", "Pool P-1st", "Pool H-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "B", "B", "B", "B", "B", "B", "B", "B"]
+  },
+  {
+    "name": "41 people, min 3, Fit, 1 shiaijo",
+    "people": 41,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 1,
+    "poolSizes": [4, 4, 4, 4, 3, 3, 3, 4, 4, 4, 4],
+    "leaves": ["Pool A-1st", "Pool K-3rd", "Pool J-3rd", "Pool B-1st", "Pool H-2nd", "Pool G-2nd", "Pool C-1st", "Pool I-2nd", "Pool D-1st", "Pool H-3rd", "Pool B-3rd", "Pool E-1st", "Pool K-2nd", "Pool J-2nd", "Pool F-1st", "Pool I-3rd", "Pool G-1st", "", "Pool H-1st", "Pool A-2nd", "Pool D-3rd", "Pool I-1st", "Pool B-2nd", "Pool C-2nd", "Pool J-1st", "", "Pool K-1st", "Pool A-3rd", "Pool D-2nd", "Pool E-2nd", "Pool C-3rd", "Pool F-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A"]
+  },
+  {
+    "name": "41 people, min 3, Fit, 2 shiaijo",
+    "people": 41,
+    "minSize": 3,
+    "mode": "fill-bracket",
+    "shiaijo": 2,
+    "poolSizes": [4, 4, 3, 3, 4, 4, 4, 4, 3, 4, 4],
+    "leaves": ["Pool A-1st", "Pool J-3rd", "Pool K-3rd", "Pool B-1st", "Pool H-2nd", "Pool G-2nd", "Pool C-1st", "Pool I-2nd", "Pool D-1st", "", "Pool E-1st", "Pool G-3rd", "Pool H-3rd", "Pool F-1st", "Pool K-2nd", "Pool J-2nd", "Pool G-1st", "Pool F-3rd", "Pool E-3rd", "Pool H-1st", "Pool B-2nd", "Pool A-2nd", "Pool I-1st", "Pool C-2nd", "Pool J-1st", "", "Pool K-1st", "Pool A-3rd", "Pool D-2nd", "Pool E-2nd", "Pool B-3rd", "Pool F-2nd"],
+    "shiaijoOfBout": ["A", "A", "A", "A", "A", "A", "A", "A", "B", "B", "B", "B", "B", "B", "B", "B"]
+  }
+]

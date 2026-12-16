@@ -149,7 +149,7 @@ func TestWKCTeamFormationAgainstTheSheets(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			pools, drafts, err := FillBracketPoolCount(tc.entrants, tc.minSize, []int{1, 2, 3, 4}, 1)
+			pools, drafts, err := FillBracketPoolCount(tc.entrants, tc.minSize, 1, []int{1, 2, 3, 4}, 1)
 			require.NoError(t, err)
 			assert.Equal(t, tc.sheetPools, pools, "matches the sheet's block count")
 			assert.Equal(t, tc.sheetDrafts, drafts, "matches the sheet's draft-slot count")
@@ -391,7 +391,7 @@ func TestWKCIndividualFormationAgainstTheSheets(t *testing.T) {
 			{"Women's Individual, 203 entrants", 203},
 			{"Men's Individual, 242 entrants", 242},
 		} {
-			pools, drafts, err := FillBracketPoolCount(tc.entrants, 3, []int{1, 2, 3, 4}, 1)
+			pools, drafts, err := FillBracketPoolCount(tc.entrants, 3, 1, []int{1, 2, 3, 4}, 1)
 			require.NoErrorf(t, err, tc.name)
 			assert.Equalf(t, 64, pools, "%s: the sheet prints 64 blocks", tc.name)
 			assert.Equalf(t, 0, drafts, "%s: the sheet prints no draft slot", tc.name)
@@ -421,7 +421,7 @@ func TestWKCIndividualFormationAgainstTheSheets(t *testing.T) {
 			// Neither formation path this package offers produces that layout:
 			// fill-bracket lands on a different block count, and minimum-size
 			// cutting never emits a block below the minimum.
-			fillPools, _, err := FillBracketPoolCount(tc.entrants, 3, []int{1, 2, 3, 4}, 1)
+			fillPools, _, err := FillBracketPoolCount(tc.entrants, 3, 1, []int{1, 2, 3, 4}, 1)
 			require.NoErrorf(t, err, tc.name)
 			assert.NotEqualf(t, tc.sheetBlocks, fillPools,
 				"%s: recorded as a divergence; if fill-bracket now reproduces the sheet, this case is stale", tc.name)

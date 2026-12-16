@@ -105,7 +105,7 @@ Refer to [The knockout draw](../organisers/knockout-draw.md) for the full rules 
 | `larger-pools` | A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo, on top of the usual number. It fights in the first round; when there are more extra qualifiers than first-round places, the rest start in the second. |
 | `fill-bracket` | Pools are cut so that pool winners, plus a handful of drafted second places, fill the bracket, with no byes except at a few small sizes. The drafts come from seeded pools in seed order (`--seeds`), with pools larger than the minimum as the fallback when there are not enough seeds. |
 
-Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1`; the command refuses any other combination. Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also lists the few sizes that carry a bye under `fill-bracket`.
+Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1` or `-w 2`; the command refuses any other combination. The table describes `-w 1`. With `-w 2`, every pool sends its first and second places and the extra qualifiers are third places; refer to [With two winners per pool](../organisers/knockout-draw.md#with-two-winners-per-pool). Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also lists the few sizes that carry a bye under `fill-bracket`.
 
 Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviour:
 
@@ -113,6 +113,14 @@ Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviou
 bracket-creator create-pools \
   -f participants.csv -o tournament.xlsx \
   -p 3 -w 1 -c 4 --extra-qualifiers larger-pools
+```
+
+Minimum pool size 3, two qualifiers per pool, with pool sizes that fill the bracket:
+
+```bash
+bracket-creator create-pools \
+  -f participants.csv -o tournament.xlsx \
+  -p 3 -w 2 -c 2 --extra-qualifiers fill-bracket
 ```
 
 ## Seeding

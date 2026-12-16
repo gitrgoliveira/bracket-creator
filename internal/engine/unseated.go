@@ -148,8 +148,9 @@ func (e *Engine) unseatedIn(h state.StoreTx, comp *state.Competition) (*Unseated
 		seated[s.name], seated[s.id] = true, true
 	}
 	for _, p := range pools {
-		// For Fit the knockout this is the winner alone: no rule of one pool says
-		// which pools send their 2nd, and releases have picked them differently.
+		// For Fit the knockout this is the places every pool sends, without the
+		// drafted one: no rule of one pool says which pools give it, and releases
+		// have picked them differently.
 		for rank := 1; rank <= comp.QualifiersForPool(p); rank++ {
 			label := helper.QualifierLabel(p.PoolName, rank)
 			place := UnseatedPlace{Pool: p.PoolName, Rank: rank, Place: helper.GetOrdinal(rank)}

@@ -45,7 +45,7 @@ func TestFillBracketPoolCount_SharedTable(t *testing.T) {
 		t.Run(tc.Name, func(t *testing.T) {
 			for _, courts := range tc.Shiaijo {
 				what := fmt.Sprintf("%d shiaijo", courts)
-				pools, drafts, err := FillBracketPoolCount(tc.N, tc.MinSize, tc.SeedRanks, courts)
+				pools, drafts, err := FillBracketPoolCount(tc.N, tc.MinSize, 1, tc.SeedRanks, courts)
 				if tc.Refused {
 					require.Error(t, err, what)
 					continue
@@ -133,10 +133,10 @@ func loadFillBracketShapes(t *testing.T) []fillBracketShapeCase {
 // TestFillBracketPoolCount_RefusalsSayWhatToChange: the two inputs with no draw,
 // in words an organiser can act on.
 func TestFillBracketPoolCount_RefusalsSayWhatToChange(t *testing.T) {
-	_, _, err := FillBracketPoolCount(5, 3, nil, 2)
+	_, _, err := FillBracketPoolCount(5, 3, 1, nil, 2)
 	assert.EqualError(t, err, "a knockout needs at least 2 pools, but 5 participants at 3 players per pool make 1; lower the players per pool, or add participants")
 
-	_, _, err = FillBracketPoolCount(60, 0, nil, 2)
+	_, _, err = FillBracketPoolCount(60, 0, 1, nil, 2)
 	assert.EqualError(t, err, "the minimum pool size must be at least 1, got 0")
 }
 
@@ -159,7 +159,7 @@ func TestFillBracketPoolCount_EvenDraftsOutrankLargestP(t *testing.T) {
 	require.GreaterOrEqual(t, p15SeededSupply, p15Need,
 		"P=15 IS supplied at the sheet's seed count: supply cannot be what rejects it")
 
-	pools, drafts, err := FillBracketPoolCount(n, minSize, []int{1, 2, 3, 4}, 4)
+	pools, drafts, err := FillBracketPoolCount(n, minSize, 1, []int{1, 2, 3, 4}, 4)
 	require.NoError(t, err)
 	assert.Equal(t, 14, pools, "the largest EVEN-draft count must win over the larger odd-draft 15")
 	assert.Equal(t, 2, drafts)
@@ -526,7 +526,7 @@ func TestBuildKnockoutDrawFillBracket_ShortAndOutOfScope(t *testing.T) {
 		// shiaijo ends with T=P+D=4 total occupants (the reviewer's "T=4"),
 		// realised here as two synthetic 2-occupant halves.
 		players := makeUniquePlayers(11)
-		pools, drawCourts, err := BuildPoolPhaseFillBracket(players, 3, 1)
+		pools, drawCourts, err := BuildPoolPhaseFillBracket(players, 3, 1, 1)
 		require.NoError(t, err)
 		assert.Equal(t, 1, drawCourts)
 		require.Len(t, pools, 3)
@@ -590,7 +590,7 @@ func makeUniquePlayers(n int) []Player {
 // BuildKnockoutDrawFillBracket to a real zero-bye 16-leaf draw at 4 courts.
 func TestBuildPoolPhaseFillBracket_45(t *testing.T) {
 	players := makeUniquePlayers(45)
-	pools, drawCourts, err := BuildPoolPhaseFillBracket(players, 3, 4)
+	pools, drawCourts, err := BuildPoolPhaseFillBracket(players, 3, 4, 1)
 	require.NoError(t, err)
 	assert.Equal(t, 4, drawCourts)
 	require.Len(t, pools, 14)
@@ -620,7 +620,7 @@ func TestBuildPoolPhaseFillBracket_45(t *testing.T) {
 // (cmd/create-pools.go, internal/engine/pools.go) relies on this to report
 // the ACTUAL reason (naming the entrant count and minimum pool size).
 func TestBuildPoolPhaseFillBracket_FormationError(t *testing.T) {
-	_, _, err := BuildPoolPhaseFillBracket(makeUniquePlayers(5), 3, 2)
+	_, _, err := BuildPoolPhaseFillBracket(makeUniquePlayers(5), 3, 2, 1)
 	assert.ErrorContains(t, err, "a knockout needs at least 2 pools")
 }
 
@@ -684,7 +684,7 @@ func TestFillBracketFormationAndBuilderAgree(t *testing.T) {
 					}
 					for _, courts := range []int{1, 2, 4, 8, 16} {
 						what := fmt.Sprintf("%d entrants, %d shiaijo", n, courts)
-						p, d, err := FillBracketPoolCount(n, minSize, ranks, courts)
+						p, d, err := FillBracketPoolCount(n, minSize, 1, ranks, courts)
 						require.NoError(t, err, what)
 						byes := NextPow2(p) - p - d
 

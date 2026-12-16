@@ -515,7 +515,7 @@ func TestEstimateMatchCounts_ParityWithRealBuilders(t *testing.T) {
 									var realErr error
 
 									if eq == QualifierModeFillBracket {
-										realPools, _, realErr = BuildPoolPhaseFillBracket(synth, poolSize, 1)
+										realPools, _, realErr = BuildPoolPhaseFillBracket(synth, poolSize, 1, 1)
 										if realErr == nil {
 											draftIdx, derr := SelectFillBracketDraftIndices(realPools, poolSize, 1)
 											if derr != nil {
@@ -641,7 +641,7 @@ func TestEstimateMatchCounts_CourtCountDoesNotChangeCounts(t *testing.T) {
 				var realErr error
 
 				if tc.extraQualifiers == QualifierModeFillBracket {
-					realPools, _, realErr = BuildPoolPhaseFillBracket(synth, tc.poolSize, courts)
+					realPools, _, realErr = BuildPoolPhaseFillBracket(synth, tc.poolSize, courts, 1)
 					require.NoError(t, realErr)
 					draftIdx, derr := SelectFillBracketDraftIndices(realPools, tc.poolSize, courts)
 					require.NoError(t, derr)

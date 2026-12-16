@@ -16,9 +16,9 @@ import (
 
 // bc-qual LP-3c: engine wiring for the "larger-pools" ExtraQualifiers mode.
 //
-// buildPoolFedDraw (knockout_skeleton.go) is the shared boundary poolDraw
-// (export re-derivation) and generatePoolPreviewBracket (bracket.go,
-// generate-draw persist) both call. Two things must hold for every
+// buildPoolFedDraw (knockout_skeleton.go) is the shared boundary
+// generatePoolPreviewBracket (bracket.go, the draw that is saved) and
+// newPoolFedDraw (printed_knockout.go, the blank layout) both call. Two things must hold for every
 // competition:
 //
 //   - ExtraQualifiersNone (the default) must be a byte-for-byte passthrough
@@ -110,28 +110,19 @@ func TestBuildPoolFedDraw_LargerPools_SingleShiaijo_IsItsOwnDrawNotTheUniformOne
 		"larger-pools must return its OWN draw; equality here would mean the uniform builder was substituted and the extra qualifier silently dropped")
 }
 
-// TestStartCompetition_LargerPools_RejectsPoolWinnersAtLeast2 exercises the
+// TestStartCompetition_LargerPools_RejectsThreePoolWinners exercises the
 // state.ValidateExtraQualifiers boundary check wired into generatePools
 // (pools.go) via the real generate-draw pipeline (StartCompetition ->
-// runDrawPipeline -> generatePools). Draw support for larger-pools with two
-// or more pool winners does not exist yet (bc-qual LP-3a review item (a)),
-// so a competition configured that way must fail clean, before any pools or
-// bracket are persisted, rather than reach the (unsupported) draw builder.
-//
-// Fault injection (manually verified, reverted after): deleting the
-// state.ValidateExtraQualifiers call added to pools.go's mixed-format block
-// turns this test red -- StartCompetition then succeeds (PoolWinners=2
-// reaches BuildKnockoutDraw uniformly, since buildPoolFedDraw's larger-pools
-// branch is only reached via generatePoolPreviewBracket, which runs AFTER
-// generatePools; the pool phase itself has no other gate on PoolWinners vs
-// ExtraQualifiers).
-func TestStartCompetition_LargerPools_RejectsPoolWinnersAtLeast2(t *testing.T) {
+// runDrawPipeline -> generatePools). Neither setting has a layout for three or
+// more winners per pool, so such a competition must fail clean, before any pools
+// or bracket are persisted.
+func TestStartCompetition_LargerPools_RejectsThreePoolWinners(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
-	compID := "larger-pools-winners2"
+	compID := "larger-pools-winners3"
 
 	createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
 		c.PoolSizeMode = "min"
-		c.PoolWinners = 2
+		c.PoolWinners = 3
 		c.ExtraQualifiers = state.ExtraQualifiersLargerPools
 		c.Courts = []string{"A", "B"}
 	})
@@ -140,10 +131,10 @@ func TestStartCompetition_LargerPools_RejectsPoolWinnersAtLeast2(t *testing.T) {
 	})
 
 	err := eng.StartCompetition(compID)
-	require.Error(t, err, "larger-pools with PoolWinners=2 must be rejected, not silently drawn")
+	require.Error(t, err, "larger-pools with PoolWinners=3 must be rejected, not silently drawn")
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
-	assert.Contains(t, ve.Error(), "pool winners")
+	assert.Contains(t, ve.Error(), "3 winners per pool is too many")
 
 	comp, err := store.LoadCompetition(compID)
 	require.NoError(t, err)

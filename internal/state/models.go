@@ -1106,9 +1106,7 @@ const (
 	// the oversized test this layer uses. Crossing/placement of the extra
 	// qualifier is a draw-time (helper/engine) concern, not modeled here.
 	// ValidateExtraQualifiers additionally requires EffectivePoolWinners()
-	// == 1 (bc-qual LP-3a review item (a)): the draw engine has no defined
-	// crossing behaviour yet for a pool that sends two or more HOME
-	// qualifiers plus an oversized extra.
+	// to be 1 or 2, the layouts the draw has.
 	ExtraQualifiersLargerPools = "larger-pools"
 
 	// ExtraQualifiersFillBracket ("Fit the knockout exactly", bc-qual LP-4):
@@ -1118,11 +1116,10 @@ const (
 	// (helper.SelectFillBracketDrafts -- WKC's own rule, decoded from its
 	// sheets' footnotes), so the qualifiers exactly fill a
 	// power-of-two knockout bracket, with a bye or two at the few small sizes
-	// no pool count can fill (helper.BuildKnockoutDrawFillBracket). Same gate as
-	// ExtraQualifiersLargerPools below (minimum-players-per-pool sizing,
-	// poolWinners == 1): the draw builder's crossing is only defined for a
-	// competition whose pools each send a single home qualifier plus, for
-	// a drafted pool, one crossed 2nd.
+	// no pool count can fill (helper.BuildKnockoutDrawFillBracket). At two
+	// winners per pool every pool sends its 1st and 2nd and the drafts are 3rds.
+	// Same gate as ExtraQualifiersLargerPools above (minimum-players-per-pool
+	// sizing, 1 or 2 winners per pool).
 	ExtraQualifiersFillBracket = "fill-bracket"
 )
 
@@ -1136,26 +1133,19 @@ const (
 //     minimum-players-per-pool sizing: poolSizeMode must not be "max"
 //     (empty or any value other than "max" is minimum mode, mirroring the
 //     `isMax := PoolSizeMode == "max"` check used throughout
-//     internal/helper and internal/engine). Both ALSO require
-//     poolWinners == 1 (bc-qual LP-3a review item (a), extended to
-//     fill-bracket in LP-4): helper.BuildKnockoutDrawPerPool's and
-//     helper.BuildKnockoutDrawFillBracket's block-and-crossing constructions
-//     are only defined for a competition whose pools each send a single
-//     home qualifier plus, for a qualifying pool, one crossed extra -- at
-//     poolWinners >= 2 there is no drawn-sheet evidence for how a pool's
-//     SECOND-and-later home ranks interact with a crossed occupant, and
-//     both builders refuse that shape (draw_perpool.go's and
-//     fill_bracket.go's numBlocks guards) rather than guess. Rejecting the
-//     combination here, in the one function every layer (state, engine,
-//     CLI) calls, means no caller has to rediscover that gap by hitting a
-//     builder's nil return.
+//     internal/helper and internal/engine). Both ALSO require one or two
+//     winners per pool, the layouts helper.DrawPoolKnockout has: at one the
+//     extra finisher is a 2nd, at two a 3rd (operator ruling 2026-12-16; three
+//     or more stays refused). Refusing here, in the one function every layer
+//     (state, engine, CLI) calls, means no caller has to find out from a
+//     builder that draws nothing.
 //   - Any other value is unknown and rejected.
 //
 // poolWinners should be the competition's EFFECTIVE pool-winners count (i.e.
 // Competition.EffectivePoolWinners(), which coerces an unset/<=0 PoolWinners
 // to the default of 2) -- callers that have not yet resolved a default
 // should pass that, not the raw possibly-zero field, or an unset PoolWinners
-// would read as poolWinners=0 and incorrectly pass this check.
+// would read as poolWinners=0 and pass this check without having been judged.
 //
 // This is a pure function over the three relevant scalar fields, matching
 // the style of ValidateTeamMatchType/ValidateCompetitionTeamSize above: it
@@ -1169,8 +1159,8 @@ func ValidateExtraQualifiers(value, poolSizeMode string, poolWinners int) error 
 		if poolSizeMode == "max" {
 			return fmt.Errorf("extraQualifiers %q requires minimum-players-per-pool sizing (poolSizeMode must not be %q)", value, "max")
 		}
-		if poolWinners >= 2 {
-			return fmt.Errorf("extraQualifiers %q currently requires pool winners = 1 (got %d): draw support for %s with two or more pool winners does not exist yet", value, poolWinners, value)
+		if poolWinners > helper.MostExtraQualifierWinners {
+			return fmt.Errorf("%d winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or %d: lower the winners per pool, or choose Standard", poolWinners, helper.MostExtraQualifierWinners)
 		}
 		return nil
 	default:
@@ -1208,15 +1198,14 @@ func (c Competition) ValidatePoolWinners() error {
 //     OVERSIZED, else EffectivePoolWinners().
 //
 // ExtraQualifiersFillBracket (bc-qual LP-4) is deliberately NOT handled
-// here: whether a pool's 2nd is drafted is not a per-pool-independent
+// here: whether a pool's 2nd (its 3rd at two winners per pool) is drafted is not a per-pool-independent
 // decision. Drafts go to the SEEDED pools in seed order -- a drafted pool
 // need not be oversized at all -- with oversized pools as the fallback,
 // and the scan stops once D = NextPow2(numPools)-numPools drafts are
 // chosen, so the answer for one pool depends on every other pool's seeds
 // and on the running count; no per-pool test this method's single-pool
 // signature could express exists. Callers building a fill-bracket draw use
-// helper.SelectFillBracketDrafts (over the WHOLE pool set) instead of this
-// method.
+// helper.DrawPoolKnockout (over the WHOLE pool set) instead of this method.
 //
 // The oversized test AT THIS LAYER is by participant count alone:
 // len(pool.Players) > c.PoolSize, where c.PoolSize is the competition's
@@ -1260,7 +1249,7 @@ func (c Competition) QualifiersForPool(pool helper.Pool) int {
 // MatchWinnerRanksNeeded returns the highest per-pool qualifier rank the
 // Excel renderer's matchWinners lookup map (helper.PrintPoolMatches'
 // numWinners parameter) must cover for c, so an oversized pool's crossed
-// EXTRA qualifier (bc-qual, ExtraQualifiersLargerPools) or a drafted 2nd
+// EXTRA qualifier (bc-qual, ExtraQualifiersLargerPools) or a drafted one
 // (bc-qual LP-4, ExtraQualifiersFillBracket) gets a live CONCATENATE formula
 // link to the pool's actual result instead of the literal placeholder text
 // "Pool X-2nd" frozen forever on the printed sheet.
@@ -1275,11 +1264,10 @@ func (c Competition) QualifiersForPool(pool helper.Pool) int {
 // is deliberately NOT "QualifiersForPool for the worst pool" -- it is
 // EffectivePoolWinners()+1 whenever ExtraQualifiers is
 // ExtraQualifiersLargerPools OR ExtraQualifiersFillBracket, unconditionally:
-// BuildKnockoutDrawPerPool's and BuildKnockoutDrawFillBracket's own scope
-// guards each cap every pool at AT MOST one extra beyond the uniform count,
-// so +1 always covers the worst case (fill-bracket's ANY pool could in
+// helper.DrawPoolKnockout gives every pool AT MOST one extra beyond the uniform
+// count, so +1 always covers the worst case (fill-bracket's ANY pool could in
 // principle be the one drafted, so the bound cannot be narrower than "every
-// pool might need a rank-2 entry"), and registering an unused rank+1 entry
+// pool might need one entry more"), and registering an unused rank+1 entry
 // for a pool that isn't actually oversized/drafted is harmless: nothing
 // ever looks it up (no leaf label references it), and printSinglePool's
 // ranking table already lists every player regardless of numWinners.

@@ -137,7 +137,7 @@ func formPools(comp *state.Competition, players []domain.Player) (pools []helper
 		// (helper.FillBracketPoolCount) than the standard min-mode
 		// floor(n/PoolSize). isMax is irrelevant here: fill-bracket is gated to
 		// minimum-players-per-pool sizing by state.ValidateExtraQualifiers above.
-		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, comp.PoolSize, numCourts)
+		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, comp.PoolSize, numCourts, comp.EffectivePoolWinners())
 	} else {
 		// BuildPoolPhaseTreeAwareWithMode, not plain helper.BuildPoolPhase
 		// (bc-dojo Phase 4): BuildPoolPhase's poolWinners is FIXED at its
@@ -199,6 +199,13 @@ func fitsKnockout(comp *state.Competition) bool {
 	return comp.Format == state.CompFormatMixed && comp.ExtraQualifiers == state.ExtraQualifiersFillBracket
 }
 
+// fitsOnePerPool reports whether helper.FillBracketPoolCourts says which shiaijo
+// runs which of comp's pools. Every other draw, Fit the knockout at two winners per
+// pool included, has the usual shares (helper.AssignPoolsToCourts).
+func fitsOnePerPool(comp *state.Competition) bool {
+	return fitsKnockout(comp) && comp.EffectivePoolWinners() == 1
+}
+
 // createPoolMatches fills each pool's matches, everyone against everyone when
 // the competition is round robin and the ring (each fights two) otherwise, and
 // reports whether they carry a round.
@@ -222,7 +229,7 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 // prints the order and the shiaijo the draw would.
 func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool) (results []state.MatchResult, leagueSlots []int) {
 	courtAssign := helper.AssignPoolsToCourts(len(pools), drawCourts)
-	if fitsKnockout(comp) {
+	if fitsOnePerPool(comp) {
 		courtAssign = helper.FillBracketPoolCourts(pools, comp.PoolSize, drawCourts)
 	}
 	for pi, p := range pools {

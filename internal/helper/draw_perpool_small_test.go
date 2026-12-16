@@ -36,7 +36,7 @@ func perPoolSmallDraw(t *testing.T, entrants, minSize, numCourts int) (pools []P
 
 // perPoolSeededDraw runs the real pool phase with the first seeds entrants
 // seeded 1..seeds and marks every oversized pool as sending one extra
-// qualifier, exactly as the engine's extraQualifierOverrides does for a live
+// qualifier, exactly as DrawPoolKnockout does for a live
 // competition. It returns the oversized pools it identified so no caller has
 // to restate the rule -- poolIsOversized (fill_bracket.go) is the package's
 // owner of it.

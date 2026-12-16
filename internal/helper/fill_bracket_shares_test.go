@@ -28,7 +28,7 @@ func fitPools(t *testing.T, n, minSize, courts int, ranks ...int) ([]Pool, int) 
 	for i, r := range ranks {
 		players[i].Seed = r
 	}
-	pools, drawCourts, err := BuildPoolPhaseFillBracket(players, minSize, courts)
+	pools, drawCourts, err := BuildPoolPhaseFillBracket(players, minSize, courts, 1)
 	require.NoError(t, err)
 	return pools, drawCourts
 }
@@ -122,7 +122,7 @@ func TestFitPoolSizes(t *testing.T) {
 		}
 	}
 	for n := 6; n <= 300; n++ {
-		count, _, err := FillBracketPoolCount(n, 3, nil, 1)
+		count, _, err := FillBracketPoolCount(n, 3, 1, nil, 1)
 		require.NoError(t, err)
 		for _, courts := range []int{1, 4, 8, 16} {
 			pools, _ := fitPools(t, n, 3, courts)

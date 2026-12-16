@@ -598,8 +598,8 @@ func BuildPoolPhase(players []Player, poolSize int, isMax bool, numCourts int) (
 // and scoring every unseeded placement against the tree fill-bracket mode
 // actually builds (BuildKnockoutDrawFillBracket) rather than the standard
 // uniform one.
-func BuildPoolPhaseFillBracket(players []Player, minSize int, numCourts int) ([]Pool, int, error) {
-	return BuildPoolPhaseFillBracketTreeAware(players, minSize, numCourts)
+func BuildPoolPhaseFillBracket(players []Player, minSize, numCourts, poolWinners int) ([]Pool, int, error) {
+	return BuildPoolPhaseFillBracketTreeAware(players, minSize, numCourts, poolWinners)
 }
 
 // poolTargetSizes is CreatePools' pool-COUNT-and-SIZE arithmetic, extracted

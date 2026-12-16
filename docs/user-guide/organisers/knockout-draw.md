@@ -10,7 +10,7 @@ It describes the **Pools + Knockout** format, pools followed by a knockout. A **
 
 The rest of this page assumes you already know how many competitors each pool sends up. This section is about where that number comes from.
 
-By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. It can be at most **Players per pool**, or one more than that when **Pool size is a** is set to **minimum**, because a pool can then hold one extra player. Pool size can also be set to a **minimum** number of players rather than a maximum. Pools can then come out different sizes. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers**, which only appears for **Pools + Knockout** competitions under that pool-size setting. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers) for where this lives in the app.
+By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. It can be at most **Players per pool**, or one more than that when **Pool size is a** is set to **minimum**, because a pool can then hold one extra player. Pool size can also be set to a **minimum** number of players rather than a maximum. Pools can then come out different sizes. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers** in a **Pools + Knockout** competition. The app shows what each one gives for your number of people, and the knockout it makes. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers).
 
 ### Standard
 
@@ -30,7 +30,7 @@ A pool with more members than the smallest pool in the competition sends one add
 
 The [oversized-pool bye priority](#byes) does not apply under this option. Being oversized earns a pool's winner no priority for an ordinary bye; the extra qualifier is the pool's compensation instead.
 
-Requires **Winners per pool** set to 1. It works on a single shiai-jo as well as on several:
+It takes **Winners per pool** of 1 or 2. The rest of this section is about 1; refer to [With two winners per pool](#with-two-winners-per-pool) for 2. It works on a single shiai-jo as well as on several:
 
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
@@ -57,7 +57,7 @@ At some sizes, pools of the minimum size and one more cannot supply enough secon
 
 Small fields that do not divide into pools of the minimum size or one more also go further over it. For example, 11 entrants at a minimum of 4 make a pool of 6 and a pool of 5.
 
-Requires **Winners per pool** set to 1, and enough entrants for two pools. One pool has no knockout to fill, so the app refuses that draw and says what to change.
+It takes **Winners per pool** of 1 or 2, and needs enough entrants for two pools. One pool has no knockout to fill, so the app refuses that draw and says what to change. This section is about one winner per pool; refer to [With two winners per pool](#with-two-winners-per-pool) for 2.
 
 #### Sizes that carry a bye
 
@@ -72,6 +72,21 @@ A few small sizes cannot fill the bracket without a pool three over the minimum.
 | 8 | 41 | 2 |
 
 Seeds can remove them, because a seeded pool can send its second place. Minimum pool sizes of 2, 3 and 4 have no such size.
+
+### With two winners per pool
+
+**Oversized send +1** and **Fit the knockout** also work with **Winners per pool** set to 2. Every pool then sends its winner and its runner-up, and the extra qualifiers are **third places**:
+
+- **Oversized send +1**: each pool larger than the minimum also sends its third place.
+- **Fit the knockout**: the pool sizes are chosen so that winners, runners-up and some third places fill the bracket. The third places come from seeded pools first, then from pools larger than the minimum.
+
+Winners and runners-up stand where Standard puts them. A third place goes into a quarter of the bracket that holds neither of its own pool's other qualifiers. Where the bracket has four quarters, two competitors from one pool can therefore meet no earlier than the semi-finals. In the first round, a third place faces a pool winner where there is one to face, and otherwise a runner-up.
+
+Under **Oversized send +1**, the extra third places can make the bracket one round longer. For example, 26 entrants at a minimum of 3 make eight pools. Their 16 winners and runners-up would fill a bracket of 16, but two third places make it a bracket of 32.
+
+Under **Fit the knockout**, no pool is made more than two over the minimum to save a bye. Where that cannot fill the bracket, it gets the fewest byes it can. A minimum of 2 never needs one. At a minimum of 3, with no seeds and up to 160 entrants, only 21, 41, 42 and 81 to 85 entrants do. Larger minimums have more such sizes.
+
+Three or more winners per pool work with Standard only.
 
 ### Worked examples: how many qualify
 

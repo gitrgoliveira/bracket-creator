@@ -307,7 +307,7 @@ func TestBuildPoolPhaseTreeAwareWithMode_RefusesBlankDojo(t *testing.T) {
 	assert.ErrorIs(t, err2, ErrBlankDojoInDraw)
 	assert.Nil(t, pools2)
 
-	pools3, _, err3 := BuildPoolPhaseFillBracketTreeAware(players, 4, 1)
+	pools3, _, err3 := BuildPoolPhaseFillBracketTreeAware(players, 4, 1, 1)
 	require.Error(t, err3)
 	assert.ErrorIs(t, err3, ErrBlankDojoInDraw)
 	assert.Nil(t, pools3)
@@ -1028,7 +1028,7 @@ func TestBuildPoolPhaseTreeAwareWithMode_RefusesBlankName(t *testing.T) {
 	assert.ErrorIs(t, err2, ErrBlankNameInDraw)
 	assert.Nil(t, pools2)
 
-	pools3, _, err3 := BuildPoolPhaseFillBracketTreeAware(players, 4, 1)
+	pools3, _, err3 := BuildPoolPhaseFillBracketTreeAware(players, 4, 1, 1)
 	require.Error(t, err3)
 	assert.ErrorIs(t, err3, ErrBlankNameInDraw)
 	assert.Nil(t, pools3)

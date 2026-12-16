@@ -78,8 +78,7 @@ type EstimateMatchCountsInput struct {
 //     or BuildPoolPhaseFillBracket depending on ExtraQualifiers.
 //   - Pool matches: poolMatchesPerPool for each individual pool size.
 //   - Finalists: sum of per-pool qualifiers honoring ExtraQualifiers
-//     (QualifiersForOversizedPool in larger-pools mode, SelectFillBracketDrafts
-//     in fill-bracket mode).
+//     (poolSends, as the draw counts them).
 //   - Bracket matches: bracketMatchCount(numFinalists), plus a third-place
 //     match when SingleThirdPlace is requested and the bracket has a semifinal
 //     (NeedsBronzeBlock).
@@ -169,43 +168,27 @@ func estimateMixed(in EstimateMatchCountsInput) (poolMatchCount, knockoutMatchCo
 		}
 	}
 
+	poolWinners := in.PoolWinners
+	if poolWinners <= 0 {
+		poolWinners = defaultPoolWinners
+	}
+
 	var realPools []Pool
-	var numFinalists int
-
 	if in.ExtraQualifiers == QualifierModeFillBracket {
-		pools, _, perr := BuildPoolPhaseFillBracket(synth, in.PoolSize, 1)
-		if perr != nil {
-			return 0, 0, &EstimateCountError{Err: perr}
-		}
-		realPools = pools
-
-		draftIdx, derr := SelectFillBracketDraftIndices(realPools, in.PoolSize, 1)
-		if derr != nil {
-			return 0, 0, &EstimateCountError{Err: derr}
-		}
-		numFinalists = len(realPools) + len(draftIdx)
+		realPools, _, err = BuildPoolPhaseFillBracket(synth, in.PoolSize, 1, poolWinners)
 	} else {
-		poolWinners := in.PoolWinners
-		if poolWinners <= 0 {
-			poolWinners = defaultPoolWinners
-		}
-
-		pools, _, perr := BuildPoolPhaseTreeAwareWithMode(synth, in.PoolSize, isMax, 1, poolWinners, in.ExtraQualifiers)
-		if perr != nil {
-			return 0, 0, &EstimateCountError{Err: perr}
-		}
-		realPools = pools
-
-		if in.ExtraQualifiers == QualifierModeLargerPools {
-			// The same arguments state.Competition.QualifiersForPool passes the
-			// draw: the competition's pool size is the minimum to be over.
-			numFinalists = 0
-			for _, p := range realPools {
-				numFinalists += QualifiersForOversizedPool(len(p.Players), in.PoolSize, poolWinners)
-			}
-		} else {
-			numFinalists = len(realPools) * poolWinners
-		}
+		realPools, _, err = BuildPoolPhaseTreeAwareWithMode(synth, in.PoolSize, isMax, 1, poolWinners, in.ExtraQualifiers)
+	}
+	if err != nil {
+		return 0, 0, &EstimateCountError{Err: err}
+	}
+	sends, _, err := poolSends(realPools, in.PoolSize, poolWinners, in.ExtraQualifiers, 1)
+	if err != nil {
+		return 0, 0, &EstimateCountError{Err: err}
+	}
+	numFinalists := 0
+	for _, n := range sends {
+		numFinalists += n
 	}
 
 	totalPoolMatches := 0

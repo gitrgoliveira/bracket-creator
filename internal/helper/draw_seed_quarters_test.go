@@ -110,7 +110,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 				t.Run(fmt.Sprintf("fit, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {
 					t.Parallel()
 					for entrants := 2 * minSize; entrants <= 66*minSize; entrants++ {
-						pools, drawCourts, err := BuildPoolPhaseFillBracket(seededPlayers(entrants, seeds), minSize, courts)
+						pools, drawCourts, err := BuildPoolPhaseFillBracket(seededPlayers(entrants, seeds), minSize, courts, 1)
 						require.NoError(t, err)
 						drafts, err := SelectFillBracketDraftIndices(pools, minSize, drawCourts)
 						require.NoError(t, err)
@@ -140,6 +140,25 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 						assertTopSeeds(t, draw, pools, seeds, want, want != "", fmt.Sprintf("%d entrants", entrants))
 					}
 				})
+
+				// Two winners per pool: the 1sts stand where Standard puts them,
+				// so Standard's one exception is the only one here too.
+				for _, mode := range []string{QualifierModeLargerPools, QualifierModeFillBracket} {
+					t.Run(fmt.Sprintf("%s at two per pool, minimum %d with %d seeds on %d shiaijo", mode, minSize, seeds, courts), func(t *testing.T) {
+						t.Parallel()
+						for entrants := max(2, courts) * minSize; entrants < 71*minSize; entrants += twoPerPoolStep() {
+							pools, drawCourts, err := poolPhaseFor(seededPlayers(entrants, seeds), minSize, courts, 2, mode)
+							require.NoError(t, err)
+							draw, _, err := DrawPoolKnockout(pools, minSize, 2, mode, drawCourts)
+							require.NoError(t, err)
+							want := ""
+							if courts == 1 && seeds >= 4 && len(pools)%2 == 1 && len(pools) > 3 {
+								want = "1v4"
+							}
+							assertTopSeeds(t, draw, pools, seeds, want, want != "", fmt.Sprintf("%d entrants", entrants))
+						}
+					})
+				}
 			}
 		}
 	}

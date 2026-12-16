@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -24,10 +25,8 @@ import (
 // bc-qual LP-3c: --extra-qualifiers CLI wiring.
 //
 // createPools() validates the flag via state.ValidateExtraQualifiers (the
-// same function internal/engine and the web /create form's handler use) and,
-// for "larger-pools", builds the per-pool draw via
-// helper.BuildKnockoutDrawPerPool instead of the uniform
-// helper.BuildKnockoutDraw. These tests exercise the CLI wiring specifically
+// same function internal/engine and the web /create form's handler use) and
+// draws through helper.DrawPoolKnockout. These tests exercise the CLI wiring specifically
 // (flag registration, validation, and that the per-pool builder is reached
 // and either succeeds or fails cleanly); the crossing arithmetic itself is
 // exhaustively covered at the helper layer (draw_perpool.go's own EKC
@@ -68,11 +67,11 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 			expectedError:   "requires minimum-players-per-pool sizing",
 		},
 		{
-			name:            "larger-pools rejected when pool winners >= 2",
-			numPlayers:      3,
-			poolWinners:     2,
+			name:            "larger-pools rejected when pool winners >= 3",
+			numPlayers:      4,
+			poolWinners:     3,
 			extraQualifiers: "larger-pools",
-			expectedError:   "currently requires pool winners = 1",
+			expectedError:   "3 winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or 2",
 		},
 		{
 			name:            "fill-bracket rejected under max-players (max) mode",
@@ -82,11 +81,11 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 			expectedError:   "requires minimum-players-per-pool sizing",
 		},
 		{
-			name:            "fill-bracket rejected when pool winners >= 2",
-			numPlayers:      3,
-			poolWinners:     2,
+			name:            "fill-bracket rejected when pool winners >= 3",
+			numPlayers:      4,
+			poolWinners:     3,
 			extraQualifiers: "fill-bracket",
-			expectedError:   "currently requires pool winners = 1",
+			expectedError:   "3 winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or 2",
 		},
 		{
 			name:            "unknown value rejected",
@@ -124,8 +123,7 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 
 // TestCreatePools_ExtraQualifiers_LargerPools_TrivialSuccess proves the CLI
 // wiring reaches helper.BuildKnockoutDrawPerPool and succeeds for a
-// larger-pools competition with NO oversized pool (an even split, so the
-// overrides map built by cliExtraQualifierOverrides is empty) -- the
+// larger-pools competition with NO oversized pool (an even split) -- the
 // simplest possible proof that the flag does not break ordinary pool
 // generation.
 func TestCreatePools_ExtraQualifiers_LargerPools_TrivialSuccess(t *testing.T) {
@@ -265,6 +263,72 @@ func TestCreatePools_ExtraQualifiers_LargerPools_SingleShiaijoBuilds(t *testing.
 
 	require.NoError(t, o.createPools(entries),
 		"a single-shiaijo larger-pools run must build since LP-3d")
+}
+
+// TestCreatePools_ExtraQualifiers_TwoWinnersPerPool: both settings draw at two
+// winners per pool, and every 3rd place in the knockout is a live link to its
+// pool's result. 41 entrants at a minimum of 3 make 13 pools, two of them over it,
+// under Oversized send +1, and 11 pools that give eight 3rds under Fit the
+// knockout.
+func TestCreatePools_ExtraQualifiers_TwoWinnersPerPool(t *testing.T) {
+	t.Parallel()
+	link := regexp.MustCompile(`"?(Pool [A-Z]+-(?:1st|2nd|3rd))\b.*'Pool Matches'!`)
+	for _, tc := range []struct {
+		mode                     string
+		winners, seconds, thirds int
+	}{
+		{state.ExtraQualifiersLargerPools, 13, 13, 2},
+		{state.ExtraQualifiersFillBracket, 11, 11, 8},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			t.Parallel()
+			var b bytes.Buffer
+			writer := bufio.NewWriter(&b)
+			entries := make([]string, 41)
+			for i := range entries {
+				entries[i] = fmt.Sprintf("Player%03d,Dojo%03d", i, i)
+			}
+			o := &poolOptions{
+				outputWriter:    writer,
+				outputPath:      "dummy.xlsx",
+				numPlayers:      3,
+				poolWinners:     2,
+				courts:          2,
+				extraQualifiers: tc.mode,
+				determined:      true,
+			}
+			require.NoError(t, o.createPools(entries))
+			require.NoError(t, writer.Flush())
+			wb, err := excelize.OpenReader(bytes.NewReader(b.Bytes()))
+			require.NoError(t, err)
+			defer wb.Close()
+
+			linked := map[string]bool{}
+			for _, sheet := range wb.GetSheetList() {
+				if !strings.HasPrefix(sheet, "Tree") {
+					continue
+				}
+				rows, err := wb.GetRows(sheet)
+				require.NoError(t, err)
+				for r := range rows {
+					for c := range 40 {
+						addr, _ := excelize.CoordinatesToCellName(c+1, r+1)
+						formula, err := wb.GetCellFormula(sheet, addr)
+						require.NoError(t, err)
+						require.NotContainsf(t, formula, "''!", "%s!%s: %s", sheet, addr, formula)
+						if m := link.FindStringSubmatch(formula); m != nil {
+							linked[m[1]] = true
+						}
+					}
+				}
+			}
+			got := map[string]int{}
+			for label := range linked {
+				got[label[len(label)-3:]]++
+			}
+			assert.Equal(t, map[string]int{"1st": tc.winners, "2nd": tc.seconds, "3rd": tc.thirds}, got)
+		})
+	}
 }
 
 // --- fill-bracket (bc-qual LP-4) ---

@@ -208,6 +208,12 @@ type qualifierMode struct {
 	Deal poolDeal
 }
 
+// sendsThirds reports whether the draw is one of draw_thirds.go's: every pool's
+// 1st and 2nd, and some pools' 3rd.
+func (m qualifierMode) sendsThirds(poolWinners int) bool {
+	return poolWinners == 2 && m.ExtraQualifiers != QualifierModeStandard
+}
+
 // qualifierMode.ExtraQualifiers values, mirroring
 // state.Competition.ExtraQualifiers* -- see qualifierMode's own doc comment
 // for why the values are duplicated here rather than imported. Exported
@@ -272,12 +278,11 @@ func BuildPoolPhaseTreeAwareWithMode(players []Player, poolSize int, isMax bool,
 // from this function's own FillBracketPoolCount formation objective (a
 // uniform minSize row, spread by realTargetSizes' own remainder walk --
 // see tournament.go's assignPlayersToPools doc comment, bc-drwx item 11),
-// fill-bracket's poolWinners is always 1
-// (state.ValidateExtraQualifiers' own gate), and the mode is
+// poolWinners is 1 or 2 (state.ValidateExtraQualifiers' own gate), and the mode is
 // QualifierModeFillBracket throughout -- everything else (seed placement,
 // the remainder spread, the one-pass distribution, ReorderPoolsForCourts
 // last) is the shared core BuildPoolPhaseTreeAware itself now uses.
-func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts int) ([]Pool, int, error) {
+func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize, numCourts, poolWinners int) ([]Pool, int, error) {
 	// The guard is for its MESSAGE, not for safety: numPools*minSize, the seats
 	// buildQualifierSkeleton allocates, never exceeds the roster length.
 	if minSize >= MaxPoolSize {
@@ -290,7 +295,7 @@ func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts
 	for i, p := range seeded {
 		seedRanks[i] = p.Seed
 	}
-	numPools, _, err := FillBracketPoolCount(len(players), minSize, seedRanks, numCourts)
+	numPools, _, err := FillBracketPoolCount(len(players), minSize, poolWinners, seedRanks, numCourts)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -298,7 +303,7 @@ func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts
 	for i := range base {
 		base[i] = minSize
 	}
-	return buildPoolPhaseTreeAwareCore(players, numPools, base, numCourts, 1, qualifierMode{ExtraQualifiers: QualifierModeFillBracket, MinPoolSize: minSize})
+	return buildPoolPhaseTreeAwareCore(players, numPools, base, numCourts, poolWinners, qualifierMode{ExtraQualifiers: QualifierModeFillBracket, MinPoolSize: minSize})
 }
 
 // ErrBlankDojoInDraw is the sentinel identifying a draw refused because the
@@ -529,7 +534,10 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// Its dojoKeyCache half is not needed here: both this step and the
 	// exchange pass below are entirely dense-id based (bc-pnum review(d)).
 	ids, _ := newDojoIDCacheFor(players)
-	if mode.ExtraQualifiers == QualifierModeFillBracket {
+	switch {
+	case mode.sendsThirds(poolWinners):
+		placeThirds(targetSizes, pools, reorderPositions(numPools, drawCourts, mode.Deal), mode.MinPoolSize, drawCourts, mode.ExtraQualifiers == QualifierModeFillBracket)
+	case mode.ExtraQualifiers == QualifierModeFillBracket:
 		mode.Deal, _ = fillBracketDeal(len(players), seeded, numPools, mode.MinPoolSize, drawCourts)
 		targetSizes = placeSpareCompetitors(targetSizes, pools, mode.MinPoolSize, dealtCourts(numPools, drawCourts, mode.Deal), drawCourts)
 	}
@@ -1301,7 +1309,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // the tree that mode actually cuts (see the file-level comment). overrides
 // for larger-pools mode, and the seed-pool map for fill-bracket mode, are
 // both derived from POST-reorder sizes/indices here, matching what
-// production's own real-pool derivation (extraQualifierOverrides,
+// production's own real-pool derivation (extraQualifierPools,
 // SelectFillBracketDrafts) reads off the ACTUAL stored pools -- which are
 // always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
 // return only after ReorderPoolsForCourts has run.
@@ -1323,18 +1331,21 @@ func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode
 		postSizes[postIdx] = targetSizes[preIdx]
 	}
 
+	postSeedPoolIdx := make(map[int]int, len(mode.SeedPoolIndex))
+	for rank, preIdx := range mode.SeedPoolIndex {
+		if preIdx >= 0 && preIdx < numPools {
+			postSeedPoolIdx[rank] = post[preIdx]
+		}
+	}
+
 	var postSlots [][]int
-	switch mode.ExtraQualifiers {
-	case QualifierModeLargerPools:
+	switch {
+	case mode.sendsThirds(poolWinners):
+		postSlots = poolQualifierPathsThirds(postSizes, mode, postSeedPoolIdx, numCourts)
+	case mode.ExtraQualifiers == QualifierModeLargerPools:
 		overrides := extraQualifierOverridesFromSizes(postSizes, mode.MinPoolSize, poolWinners)
 		postSlots = poolQualifierPathsPerPool(postSizes, poolWinners, overrides, numCourts)
-	case QualifierModeFillBracket:
-		postSeedPoolIdx := make(map[int]int, len(mode.SeedPoolIndex))
-		for rank, preIdx := range mode.SeedPoolIndex {
-			if preIdx >= 0 && preIdx < numPools {
-				postSeedPoolIdx[rank] = post[preIdx]
-			}
-		}
+	case mode.ExtraQualifiers == QualifierModeFillBracket:
 		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, drawnCourts(numPools, numCourts, mode.Deal), numCourts)
 	default:
 		postSlots = poolQualifierPaths(postSizes, poolWinners, numCourts)

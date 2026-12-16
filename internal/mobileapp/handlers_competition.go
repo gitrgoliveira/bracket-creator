@@ -564,7 +564,7 @@ func validateNewCompetition(comp *state.Competition) error {
 	}
 	// Knockout qualifiers (bc-qual LP-5a): "" is always valid;
 	// larger-pools/fill-bracket additionally require minimum-players-per-pool
-	// sizing and poolWinners == 1. normalizePoolConfig above already zeroed
+	// sizing and one or two winners per pool. normalizePoolConfig above already zeroed
 	// ExtraQualifiers for league/knockout, so this only ever rejects a
 	// genuinely invalid combination for "mixed" (or a hand-crafted request
 	// for another format). EffectivePoolWinners() resolves an unset/<=0

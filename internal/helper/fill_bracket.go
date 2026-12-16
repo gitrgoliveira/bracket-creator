@@ -147,7 +147,12 @@ import (
 //
 // The one size with no draw is a roster that makes a single pool, which has no
 // knockout to fill.
-func FillBracketPoolCount(n, minSize int, seedRanks []int, numCourts int) (pools, drafts int, err error) {
+//
+// Rules 1 to 6 are one winner per pool's. At two, every pool sends its 1st and
+// 2nd and the drafts are 3rds (fillBracketTwoPerPoolCount, the same steps). One
+// rule holds for both: no pool is cut more than fillBracketMostOver over the
+// minimum to save a bye.
+func FillBracketPoolCount(n, minSize, poolWinners int, seedRanks []int, numCourts int) (pools, drafts int, err error) {
 	if minSize < 1 {
 		return 0, 0, fmt.Errorf("the minimum pool size must be at least 1, got %d", minSize)
 	}
@@ -159,6 +164,10 @@ func FillBracketPoolCount(n, minSize int, seedRanks []int, numCourts int) (pools
 		ranked[i].Seed = r
 	}
 	seeded, _ := partitionSeeded(ranked)
+	if poolWinners == 2 {
+		pools, drafts = fillBracketTwoPerPoolCount(n, minSize, seeded, numCourts)
+		return pools, drafts, nil
+	}
 	var byes int
 	for _, pools = range fillBracketPoolCounts(n, minSize, seedRanks) {
 		if _, byes = fillBracketDeal(n, seeded, pools, minSize, EffectiveDrawCourts(pools, numCourts)); byes == 0 {
@@ -166,6 +175,35 @@ func FillBracketPoolCount(n, minSize int, seedRanks []int, numCourts int) (pools
 		}
 	}
 	return pools, NextPow2(pools) - pools - byes, nil
+}
+
+// fillBracketMostOver is how many over the minimum a pool may be cut to fill the
+// knockout (operator ruling 2026-12-16, rules 5 and 6). Past it the empty places
+// are byes. A field that makes too few pools for it (23 at a minimum of 8 make 2)
+// is shared evenly over them all the same.
+const fillBracketMostOver = 2
+
+// fillBracketTwoPerPoolCount is FillBracketPoolCount at two winners per pool: of
+// the pool counts that keep every pool within fillBracketMostOver of the minimum,
+// the one that leaves the fewest byes; of those, one that keeps every pool within
+// one of it; of those, the most pools. So a pool is two over only where that
+// avoids byes, and never more to avoid one (operator ruling 2026-12-16: keep the
+// WKC way; the sheets have no pool over 4, and the 2018 individuals gave byes).
+// The places left over 1sts and 2nds are always even in number.
+//
+// fitThirdsGiven is how many of the places the 3rds can fill.
+func fillBracketTwoPerPoolCount(n, minSize int, seeded []Player, numCourts int) (pools, thirds int) {
+	maxP := n / minSize
+	minP := min((n+minSize+fillBracketMostOver-1)/(minSize+fillBracketMostOver), maxP)
+	fewest, over := 0, 0
+	for p := maxP; p >= max(minP, 2); p-- {
+		given := fitThirdsGiven(n, minSize, seeded, p, EffectiveDrawCourts(p, numCourts))
+		byes, o := NextPow2(2*p)-2*p-given, max((n+p-1)/p-minSize, 1)
+		if pools == 0 || byes < fewest || byes == fewest && o < over {
+			pools, thirds, fewest, over = p, given, byes, o
+		}
+	}
+	return pools, thirds
 }
 
 // fillBracketPoolCounts is the pool counts FillBracketPoolCount tries, the
@@ -215,7 +253,7 @@ func fillBracketPoolCounts(n, minSize int, seedRanks []int) []int {
 			}
 		}
 	}
-	if below := minP - 1; below*(minSize+2) >= n {
+	if below := minP - 1; below*(minSize+fillBracketMostOver) >= n {
 		counts = append(counts, below) // rule 5
 	}
 	return append(counts, minP) // rule 6

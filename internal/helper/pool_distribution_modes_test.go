@@ -30,11 +30,9 @@ import (
 
 // buildLargerPoolsOverrides mirrors state.Competition.QualifiersForPool's
 // larger-pools rule (poolWinners+1 for a pool whose participant count
-// exceeds minSize) directly off REAL, already-formed pools -- the same test
-// double cmd/create-pools.go's cliExtraQualifierOverrides and
-// internal/engine/knockout_skeleton.go's extraQualifierOverrides use their
-// own state.Competition for, reimplemented here since a helper-package test
-// cannot import internal/state (state imports helper).
+// exceeds minSize) directly off REAL, already-formed pools as
+// DrawPoolKnockout does; written out here since a helper-package test cannot
+// import internal/state (state imports helper).
 func buildLargerPoolsOverrides(pools []Pool, minSize, poolWinners int) map[int]int {
 	var overrides map[int]int
 	for i, p := range pools {
@@ -159,7 +157,7 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 				r = append(r, Player{Name: fmt.Sprintf("O%d", i), Dojo: fmt.Sprintf("D%02d", i)})
 			}
 
-			awarePools, drawCourts, err := BuildPoolPhaseFillBracketTreeAware(r, minSize, courts)
+			awarePools, drawCourts, err := BuildPoolPhaseFillBracketTreeAware(r, minSize, courts, 1)
 			require.NoError(t, err)
 
 			seeded, _ := partitionSeeded(r)
@@ -167,7 +165,7 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 			for i, p := range seeded {
 				seedRanks[i] = p.Seed
 			}
-			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, seedRanks, courts)
+			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, 1, seedRanks, courts)
 			require.NoError(t, ferr, tag)
 			base := make([]int, numPoolsGot)
 			for i := range base {

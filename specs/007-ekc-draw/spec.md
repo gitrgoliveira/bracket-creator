@@ -942,6 +942,16 @@ as R4c says.
 **At 1 court**, R4e's half-blocks stand in for partner courts and the 2-court rule
 applies unchanged: the 3rd goes to the other half-block's other quarter.
 
+**Where only some pools send a 3rd** (*Oversized send +1* and *Fit the knockout* at two
+winners per pool; operator ruling 2026-12-16, approved from drawn trees that
+`testdata/two_per_pool_trees.json` pins). The 1sts and 2nds stand exactly where R4a and R4b
+put them. Each 3rd, in pool order, goes to the least full block of the two quarters its
+pool's 1st and 2nd are not in, so it meets neither before a semifinal; between equally full
+blocks the half without its own 1st is preferred (rule 2 above), and two 3rds that each got
+their own 1st's half trade places. In round 1 a 3rd faces a 1st where there is one to face,
+else a 2nd. A draw too small for four quarters has two blocks, and between equally full ones the
+3rd stands in its own 1st's, who has the bye. The owner is `draw_thirds.go`.
+
 ### D4. Block internal shape: split evenly
 
 **Rule** (operator ruling, 2026-12-16: the knockout is laid out the way the EKC and WKC
@@ -1097,7 +1107,7 @@ Before that, 32 pools on two shiaijo under *Fit the knockout* drew seed 1 agains
 in round 1. *Fit the knockout* on one shiaijo deals its pools to the two halves seeds first
 (`singleShiaijoHalves`), as *Oversized send +1* deals its winners.
 
-### D6a. *Fit the knockout*: which shiaijo runs which pool
+### D6a. *Fit the knockout*: how many pools, and which shiaijo runs which
 
 Operator ruling, 2026-12-16: nobody who qualified is ever left out of the knockout, and
 every size should draw. A drafted 2nd crosses to the other half, so each half needs as many
@@ -1122,7 +1132,29 @@ bye, and every size draws. **A pool two over the minimum is our own extension: n
 one.** Six of the eight WKC events decoded fill the knockout exactly; the 17WKC individuals
 (171 entrants in 58 pools, 205 in 70) carry byes. Both are pinned in `draw_wkc_test.go`.
 
-`FillBracketPoolCourts` is the one owner of the result. Where no pool count fits at the
+**At two winners per pool** the drafts are 3rds and the shiaijo take the usual shares. The
+operator's ruling on the pool sizes, 2026-12-16, is "whichever one allows us to keep the WKC
+way":
+
+1. Pools of the minimum and one over come first.
+2. A pool two over is cut only where that avoids byes.
+3. After that, the fewest byes. The pools never grow further to avoid one.
+
+*Evidence from the sheets:* no pool in the eight WKC draws on file is bigger than 4, and the
+2018 individual events kept pools of 2 and 3 and gave byes. *Our own extension:* the pool two
+over, kept from one winner per pool. None of the eight WKC draws sends two from every pool,
+so no sheet shows this layout.
+
+Between two counts that leave the same byes, the one whose largest pool is smaller is taken
+(one over counts as none), then the one with more pools. Two over can also leave fewer byes
+without removing them all: 26 at minimum 4 get one bye instead of two. A pool gives its 3rd
+when it is seeded or over the minimum, and only where a quarter the 3rd may stand in has a
+place. `fillBracketTwoPerPoolCount` is the owner, and `fillBracketMostOver` is the limit for
+one and two winners alike. Without seeds, at minimum 3 and up to 160 entrants, byes are left
+at 21, 41, 42 and 81 to 85. A field that makes too few pools for the limit is shared evenly
+over them: 23 at minimum 8 are pools of 12 and 11.
+
+`FillBracketPoolCourts` is the one owner of the result at one winner per pool. Where no pool count fits at the
 minimum or one over, the pools are the ones *Standard* makes (11 at minimum 4 are 6 and 5).
 Only a field that makes a single pool is refused: it has no knockout to fill.
 

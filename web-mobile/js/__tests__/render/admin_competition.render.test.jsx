@@ -1209,14 +1209,13 @@ describe('AdminSettings Knockout qualifiers (bc-qual LP-5a)', () => {
   // --- WKC-method supply wiring (code-review round): the fill preview reads
   // the roster's SEED RANKS off the EFFECTIVE (check-in-masked) roster, the
   // same inputs generate-draw uses. 9 entrants at min 3 is the sharpest
-  // fixture: the only cut (3 pools, 1 draft) has zero oversized pools, so
-  // whether it previews at all is decided entirely by the seeds.
-  it('unseeded 9-entrant roster shows the seeding remedy for the fill option, not the neutral placeholder', async () => {
+  // fixture: three pools of three have no bigger pool to send a 2nd, so one
+  // seed makes three pools and none makes two.
+  it('unseeded 9-entrant roster fills the knockout from two bigger pools', async () => {
     const comp = mixedMinComp({ players: makePlayers(9), extraQualifiers: 'fill-bracket' });
     const { container } = await mountSection('settings', { comp });
     const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toContain('Needs seeded pools');
-    expect(preview.textContent).toContain('seed a pool');
+    expect(preview.textContent).toBe('2 pools -> 2 qualifiers -> 2-slot knockout (no byes)');
   });
 
   it('one seed makes the same 9-entrant cut previewable', async () => {
@@ -1232,7 +1231,7 @@ describe('AdminSettings Knockout qualifiers (bc-qual LP-5a)', () => {
   it('a seeded no-show drops out of the preview when check-in is enabled, exactly as generate-draw will drop them', async () => {
     // 10 registered, 9 checked in; the ONLY seed is the no-show. The
     // effective roster is the 9 checked-in unseeded players, so the fill
-    // preview must show the remedy -- a preview computed off the raw roster
+    // preview must show two pools -- a preview computed off the raw roster
     // would promise the seeded cut the draw will not make.
     const players = [
       { id: 'noshow', name: 'No Show', seed: 1, checkedIn: false },
@@ -1241,7 +1240,24 @@ describe('AdminSettings Knockout qualifiers (bc-qual LP-5a)', () => {
     const comp = mixedMinComp({ players, checkInEnabled: true, extraQualifiers: 'fill-bracket' });
     const { container } = await mountSection('settings', { comp });
     const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toContain('Needs seeded pools');
+    expect(preview.textContent).toBe('2 pools -> 2 qualifiers -> 2-slot knockout (no byes)');
+  });
+
+  // Six pools of three need a 2nd from one seeded pool in each half. Seeds 1 and
+  // 3 stand one in each on one shiaijo and both in one half on two, so there
+  // five pools are cut instead.
+  it('the preview reads the shiaijo count the form holds', async () => {
+    const line = async (courts) => {
+      const comp = mixedMinComp({
+        courts,
+        players: makePlayers(18, (i) => (i < 2 ? { seed: i * 2 + 1 } : {})),
+        extraQualifiers: 'fill-bracket',
+      });
+      const { container } = await mountSection('settings', { comp });
+      return container.querySelector('[data-testid="qualifier-preview-line"]').textContent;
+    };
+    expect(await line(['A'])).toBe('6 pools -> 8 qualifiers -> 8-slot knockout (no byes)');
+    expect(await line(['A', 'B'])).toBe('5 pools -> 8 qualifiers -> 8-slot knockout (no byes)');
   });
 
   it('toggling check-in tracking in the form updates the preview before saving', async () => {
@@ -1262,7 +1278,7 @@ describe('AdminSettings Knockout qualifiers (bc-qual LP-5a)', () => {
       .find((l) => l.textContent.includes('Check-in tracking'))
       .querySelector('input');
     await act(async () => { fireEvent.click(checkbox); });
-    expect(preview().textContent).toContain('Needs seeded pools');
+    expect(preview().textContent).toBe('2 pools -> 2 qualifiers -> 2-slot knockout (no byes)');
   });
 
   // Operator ruling 2026-10-13: "Self run mode has no check-in." The setting

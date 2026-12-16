@@ -160,20 +160,14 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 			}
 
 			awarePools, drawCourts, err := BuildPoolPhaseFillBracketTreeAware(r, minSize, courts)
-			if err != nil {
-				// Not every (n, courts) combination has a valid
-				// FillBracketPoolCount formation; skip rather than fail the
-				// seam test on a shape this package's own formation rules
-				// already refuse.
-				continue
-			}
+			require.NoError(t, err)
 
 			seeded, _ := partitionSeeded(r)
 			seedRanks := make([]int, len(seeded))
 			for i, p := range seeded {
 				seedRanks[i] = p.Seed
 			}
-			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, seedRanks)
+			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, seedRanks, courts)
 			require.NoError(t, ferr, tag)
 			base := make([]int, numPoolsGot)
 			for i := range base {

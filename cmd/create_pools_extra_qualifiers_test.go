@@ -366,13 +366,11 @@ func TestCreatePools_ExtraQualifiers_FillBracket_DraftSuccess(t *testing.T) {
 	assert.True(t, foundDraftedFormula, "expected a live CONCATENATE(\"Pool <X>-2nd \",'Pool Matches'!<cell>) formula for a drafted 2nd qualifier")
 }
 
-// TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope proves fill-bracket
-// fails loudly, and never falls back to the uniform draw, for a field whose
-// pools cannot supply the drafted 2nds at any pool count: 33 unseeded entrants
-// at a minimum of 3 need seven from at most six oversized pools. 18 entrants on
-// 4 shiaijo, refused here until the spare competitors went where the drafts need
-// them, are drawn.
-func TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope(t *testing.T) {
+// TestCreatePools_ExtraQualifiers_FillBracket_OnlyOnePoolIsRefused: 33 unseeded
+// entrants at a minimum of 3, which no pools of three and four can fill a
+// knockout from, are drawn as eight pools; 18 on 4 shiaijo are too; five make
+// one pool, and the refusal says what to change.
+func TestCreatePools_ExtraQualifiers_FillBracket_OnlyOnePoolIsRefused(t *testing.T) {
 	t.Parallel()
 
 	create := func(entrants int) (int, error) {
@@ -396,15 +394,15 @@ func TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope(t *testing.T) {
 		return b.Len(), err
 	}
 
-	written, err := create(33)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "seed more pools",
-		"the message must name the remedy that actually clears this shape")
+	written, err := create(5)
+	assert.EqualError(t, err, "a knockout needs at least 2 pools, but 5 participants at 3 players per pool make 1; lower the players per pool, or add participants")
 	assert.Zero(t, written)
 
-	written, err = create(18)
-	require.NoError(t, err)
-	assert.NotZero(t, written)
+	for _, entrants := range []int{18, 33} {
+		written, err = create(entrants)
+		require.NoError(t, err)
+		assert.NotZero(t, written)
+	}
 }
 
 // TestCreatePools_FillBracket_SheetsShareThePoolsAsTheDrawDoes: 36 entrants with

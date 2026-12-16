@@ -1109,12 +1109,22 @@ The draw takes the first of these steps that is enough (`fill_bracket_shares.go`
 3. The leftover pools dealt evenly between the halves, as the 2026 Ladies sheet does
    (9/8/8/9): 12 pools on eight shiaijo are 2 1 2 1 / 1 2 1 2. Where one pool is left
    over, the half whose seeds need it takes it.
-4. The next pool count the rule allows, where the seeds all stand in one half.
+4. The next pool count the rule allows, where the seeds stand too many in one half.
+5. One pool fewer than pools of the minimum and one over can make, with the leftover spread
+   evenly so that as few pools as possible are **two** over: 33 at minimum 3 without seeds
+   are seven pools of 4 and one of 5, and their eight winners fill a knockout of 8.
+6. Where step 5 would put a pool three over, the fewest byes, placed as any other (R6).
+   Without seeds, up to 250 entrants and minimum 8: one bye for 15 at minimum 5, 18 at 6,
+   21 and 37 at 7, 24 and 42 at 8, and two for 41 at 8.
+
+Steps 5 and 6 are the operator's ruling of the same day: make one pool bigger, nobody gets a
+bye, and every size draws. **A pool two over the minimum is our own extension: no sheet has
+one.** Six of the eight WKC events decoded fill the knockout exactly; the 17WKC individuals
+(171 entrants in 58 pools, 205 in 70) carry byes. Both are pinned in `draw_wkc_test.go`.
 
 `FillBracketPoolCourts` is the one owner of the result. Where no pool count fits at the
 minimum or one over, the pools are the ones *Standard* makes (11 at minimum 4 are 6 and 5).
-What is still refused is a field whose pools cannot supply the 2nds at any count, such as
-33 unseeded at minimum 3.
+Only a field that makes a single pool is refused: it has no knockout to fill.
 
 `TestTopFourSeedsMeetNoEarlierThanTheyShould` sweeps all three modes over the real pool
 phase: seeds 1 and 2 meet only in the final and no two of the four before a semifinal.

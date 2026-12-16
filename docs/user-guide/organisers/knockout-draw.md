@@ -43,25 +43,35 @@ Versions 2.0.0 to 2.8.0 could leave pool winners out of a knockout drawn with th
 
 ### Fit the knockout
 
-Fewer, fatter pools; the bracket fills exactly, no byes.
+Pools sized to fill the bracket: no byes, except at a few small sizes.
 
 ![Fit the knockout: the same entrants cut as fewer, fatter pools so the bracket fills exactly](../../screenshots/qualifiers-fit.svg)
 
-Pool sizes are chosen so that pool winners, plus a handful of drafted second places, exactly fill the bracket. Nobody gets a bye, and every qualifier fights in the first round. This is how the sport's largest international championships cut their pools.
+Pool sizes are chosen so that pool winners, plus a handful of drafted second places, exactly fill the bracket. Nobody gets a bye, and every qualifier fights in the first round, except at the [few sizes with a bye](#sizes-that-carry-a-bye). Most draws studied from the sport's largest international championships fill their bracket this way.
 
 The drafted second places come from your **seeded pools, in seed order**. A pool larger than the minimum can also supply one when there are not enough seeds. Seeding therefore does more under this option than place your favourites. It decides which pools send a second qualifier, and it can change how the pools are cut. A drafted second place is always placed in the opposite half of the bracket from its own pool's winner. The two can only meet again in the final.
 
 To make that possible, the draw can move the larger pools to other places on the sheet. It can also give a later shiai-jo one pool more than an earlier one, so that both halves of the bracket have enough second places to send.
 
-A few small competitions do not divide into pools of the minimum size or one more. Their pools then go further over the minimum, at the same sizes as Standard. For example, 11 entrants at a minimum of 4 make a pool of 6 and a pool of 5.
+At some sizes, pools of the minimum size and one more cannot supply enough second places. The draw then makes one pool fewer and the pools bigger, so that the bracket still fills. As few pools as possible go two over the minimum. For example, 33 entrants at a minimum of 3, with no seeds, make seven pools of 4 and one of 5. The eight winners fill a bracket of eight. A pool two over the minimum is this app's own rule, not one taken from a championship draw.
 
-Requires **Winners per pool** set to 1. Some entrant counts still cannot be built this way. At those counts, the pools cannot supply all the second places the bracket needs. With a minimum of 3 and no seeds, 9, 17 and 33 entrants are examples. The app then refuses the draw and explains why, rather than leave anyone out.
+Small fields that do not divide into pools of the minimum size or one more also go further over it. For example, 11 entrants at a minimum of 4 make a pool of 6 and a pool of 5.
 
-Any one of these can resolve it:
+Requires **Winners per pool** set to 1, and enough entrants for two pools. One pool has no knockout to fill, so the app refuses that draw and says what to change.
 
-- Seed more pools.
-- Add or remove entrants.
-- Change the minimum pool size.
+#### Sizes that carry a bye
+
+A few small sizes cannot fill the bracket without a pool three over the minimum. They get a bye instead, given out as described in [Byes](#byes). With no seeds, and up to 250 entrants, they are:
+
+| Minimum pool size | Entrants | Byes |
+|---|---|---|
+| 5 | 15 | 1 |
+| 6 | 18 | 1 |
+| 7 | 21 and 37 | 1 |
+| 8 | 24 and 42 | 1 |
+| 8 | 41 | 2 |
+
+Seeds can remove them, because a seeded pool can send its second place. Minimum pool sizes of 2, 3 and 4 have no such size.
 
 ### Worked examples: how many qualify
 

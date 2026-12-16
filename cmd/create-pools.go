@@ -71,7 +71,7 @@ func newCreatePoolCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&o.titlePrefix, "title-prefix", "", "", "title prefix for the tournament, printed as the competition name on the tags that open each Names to Print sheet (default \"\")")
 	cmd.Flags().StringVarP(&o.seedsPath, "seeds", "", "", "CSV file mapping exact participant names to their initial seed rank")
 	cmd.Flags().StringVarP(&o.numberPrefix, "number-prefix", "n", "", numberPrefixFlagHelp)
-	cmd.Flags().StringVarP(&o.extraQualifiers, "extra-qualifiers", "", "", "how many finishers each pool sends to the knockout: \"\" (standard, default), \"larger-pools\" (a pool larger than the minimum sends one extra qualifier, crossed to a neighbouring shiaijo), or \"fill-bracket\" (pools are cut so winners plus a handful of drafted 2nd places exactly fill the knockout with no byes); requires minimum-players-per-pool sizing (--players, not --max-players) and --pool-winners 1")
+	cmd.Flags().StringVarP(&o.extraQualifiers, "extra-qualifiers", "", "", "how many finishers each pool sends to the knockout: \"\" (standard, default), \"larger-pools\" (a pool larger than the minimum sends one extra qualifier, crossed to a neighbouring shiaijo), or \"fill-bracket\" (pools are cut so winners plus a handful of drafted 2nd places fill the knockout, with no byes except at a few small sizes); requires minimum-players-per-pool sizing (--players, not --max-players) and --pool-winners 1")
 	cmd.Flags().BoolVarP(&o.thirdPlaceMatch, "third-place-match", "", false, "Play a 3rd-place (bronze) match after the semifinals, deciding a single 3rd place. Kendo's default is two joint 3rd places with no bronze match; set this to decide a single 3rd instead (default false)")
 
 	cmd.MarkFlagsMutuallyExclusive("players", "max-players")
@@ -233,8 +233,8 @@ func (o *poolOptions) createPools(entries []string) error {
 	// Skipped under fill-bracket: its pool count is FillBracketPoolCount's
 	// formation objective, not floor(n/activePoolSize) (bc-qual LP-4), so
 	// this guard's own arithmetic does not apply -- BuildPoolPhaseFillBracket
-	// below reports its own clean, actionable error (naming the entrant
-	// count and minimum pool size) when no pool count fits.
+	// below reports its own error (naming the entrant count and minimum pool
+	// size) when the entrants make one pool at most.
 	if o.extraQualifiers != state.ExtraQualifiersFillBracket && helper.PoolCount(len(players), activePoolSize, isMax) == 0 {
 		return fmt.Errorf("not enough valid participants (%d) to form a pool of size %d", len(players), activePoolSize)
 	}
@@ -401,7 +401,7 @@ func (o *poolOptions) createPools(entries []string) error {
 		// replays live in helper's draw_wkc_test.go.
 		draftIdx, derr := helper.SelectFillBracketDraftIndices(pools, activePoolSize, o.courts)
 		if derr != nil {
-			return fmt.Errorf("could not select fill-bracket drafts: %w", derr)
+			return derr
 		}
 		for _, pi := range draftIdx {
 			sends[pi]++

@@ -272,7 +272,7 @@ func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tou
 		return outsideDays(minimumPlacement(dayIdx, courts, startMins, reason, normTourn.SlowestCourtBufferPct))
 	}
 
-	est, poolCount, knockoutCount, estErr := estimateForPlayers(comp, tournament, playerCount, seedRanks, false)
+	est, poolCount, knockoutCount, estErr := estimateForPlayers(comp, tournament, playerCount, seedRanks)
 	if estErr != nil {
 		return outsideDays(minimumPlacement(dayIdx, courts, startMins, "estimate_failed", normTourn.SlowestCourtBufferPct))
 	}

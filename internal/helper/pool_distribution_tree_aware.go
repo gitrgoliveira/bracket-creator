@@ -278,40 +278,22 @@ func BuildPoolPhaseTreeAwareWithMode(players []Player, poolSize int, isMax bool,
 // the remainder spread, the one-pass distribution, ReorderPoolsForCourts
 // last) is the shared core BuildPoolPhaseTreeAware itself now uses.
 func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts int) ([]Pool, int, error) {
-	// bc-drwx item 13, corrected (bc-drwx review): this guard is
-	// MESSAGE-ONLY, not a safety necessity -- an earlier version of this
-	// comment claimed it prevented an uncontrolled allocation in
-	// buildQualifierSkeleton (minSize placeholder seats per pool), but
-	// that allocation was never actually unbounded: FillBracketPoolCount's
-	// own numPools is capped at n/minSize (its own maxP), so
-	// numPools*minSize -- the exact quantity buildQualifierSkeleton
-	// allocates -- can never exceed n, the caller's OWN roster length,
-	// whatever minSize is. A minSize at or above MaxPoolSize left
-	// unguarded here still cannot reach that allocation: FillBracketPoolCount
-	// already refuses it, either via "fewer than the minimum pool size" (n
-	// < minSize) or its own "no pool count fits" error for the cases where
-	// n >= minSize but no valid pool count satisfies the draft-supply rule.
-	// The guard is kept anyway because "pool size must be less than 1000"
-	// names the real limit and the reason in one line, which is a clearer
-	// operator-facing message than whichever of those two FillBracketPoolCount
-	// errors would otherwise surface.
+	// The guard is for its MESSAGE, not for safety: numPools*minSize, the seats
+	// buildQualifierSkeleton allocates, never exceeds the roster length.
 	if minSize >= MaxPoolSize {
 		return nil, 0, fmt.Errorf("cannot create pools: pool size must be less than %d, got %d", MaxPoolSize, minSize)
 	}
-	// Same rule 4 supply-side read as BuildPoolPhaseFillBracket's own
-	// pre-Phase-4 body: FillBracketPoolCount needs the roster's seed RANKS,
-	// not just a count, to know which pool counts a gapped seed set can
-	// actually supply drafts for.
+	// FillBracketPoolCount needs the roster's seed RANKS, not just a count, to
+	// know which pool counts a gapped seed set can supply drafts for.
 	seeded, _ := partitionSeeded(players)
 	seedRanks := make([]int, len(seeded))
 	for i, p := range seeded {
 		seedRanks[i] = p.Seed
 	}
-	counts, err := fillBracketPoolCounts(len(players), minSize, seedRanks)
+	numPools, _, err := FillBracketPoolCount(len(players), minSize, seedRanks, numCourts)
 	if err != nil {
 		return nil, 0, err
 	}
-	numPools := seatableFillBracketCount(counts, players, minSize, numCourts)
 	base := make([]int, numPools)
 	for i := range base {
 		base[i] = minSize
@@ -548,7 +530,7 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// exchange pass below are entirely dense-id based (bc-pnum review(d)).
 	ids, _ := newDojoIDCacheFor(players)
 	if mode.ExtraQualifiers == QualifierModeFillBracket {
-		mode.Deal, _ = fillBracketDeal(players, numPools, mode.MinPoolSize, drawCourts)
+		mode.Deal, _ = fillBracketDeal(len(players), seeded, numPools, mode.MinPoolSize, drawCourts)
 		targetSizes = placeSpareCompetitors(targetSizes, pools, mode.MinPoolSize, dealtCourts(numPools, drawCourts, mode.Deal), drawCourts)
 	}
 	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, mode)

@@ -109,22 +109,15 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 			for _, minSize := range []int{3, 4, 5} {
 				t.Run(fmt.Sprintf("fit, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {
 					t.Parallel()
-					drawn := 0
 					for entrants := 2 * minSize; entrants <= 66*minSize; entrants++ {
 						pools, drawCourts, err := BuildPoolPhaseFillBracket(seededPlayers(entrants, seeds), minSize, courts)
-						if err != nil {
-							continue // a count this mode does not accept
-						}
+						require.NoError(t, err)
 						drafts, err := SelectFillBracketDraftIndices(pools, minSize, drawCourts)
-						if err != nil {
-							continue
-						}
-						drawn++
+						require.NoError(t, err)
 						draw := BuildKnockoutDrawFillBracket(pools, minSize, drafts, drawCourts)
 						require.NotNil(t, draw)
 						assertTopSeeds(t, draw, pools, seeds, "", false, fmt.Sprintf("%d entrants", entrants))
 					}
-					assert.Greater(t, drawn, 60, "the sweep must reach the mode")
 				})
 
 				t.Run(fmt.Sprintf("oversized, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {

@@ -1117,8 +1117,8 @@ const (
 	// with oversized pools as the fallback for a roster without enough seeds
 	// (helper.SelectFillBracketDrafts -- WKC's own rule, decoded from its
 	// sheets' footnotes), so the qualifiers exactly fill a
-	// power-of-two knockout bracket with zero byes
-	// (helper.BuildKnockoutDrawFillBracket). Same gate as
+	// power-of-two knockout bracket, with a bye or two at the few small sizes
+	// no pool count can fill (helper.BuildKnockoutDrawFillBracket). Same gate as
 	// ExtraQualifiersLargerPools below (minimum-players-per-pool sizing,
 	// poolWinners == 1): the draw builder's crossing is only defined for a
 	// competition whose pools each send a single home qualifier plus, for

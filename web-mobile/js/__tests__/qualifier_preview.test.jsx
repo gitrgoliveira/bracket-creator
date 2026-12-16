@@ -49,11 +49,9 @@ describe('nextPow2', () => {
 
 // The formation table itself lives in internal/helper/testdata/
 // fill_bracket_shapes.json, read by BOTH this suite and Go's
-// TestFillBracketPoolCount_WKCShapes (the encho_labels.json precedent), so
+// TestFillBracketPoolCount_SharedTable (the encho_labels.json precedent), so
 // the mirror and the original pin the SAME rows and cannot drift by one side
-// missing a case. Result mapping: pools/drafts = the cut; "unsupplied" = the
-// {unsupplied:true} sentinel (Go: the "seed more pools" error); "invalid" =
-// null (Go: the other errors).
+// missing a case. The table's own comment says how to read a row.
 describe('fillBracketPoolCount (mirrors helper.FillBracketPoolCount via the shared fixture)', () => {
   const doc = JSON.parse(
     readFileSync(
@@ -66,13 +64,12 @@ describe('fillBracketPoolCount (mirrors helper.FillBracketPoolCount via the shar
   });
   for (const c of doc.cases) {
     it(c.name, () => {
-      const got = fillBracketPoolCount(c.n, c.minSize, c.seedRanks);
-      if (c.result === 'invalid') {
-        expect(got).toBeNull();
-      } else if (c.result === 'unsupplied') {
-        expect(got).toEqual({ unsupplied: true });
-      } else {
-        expect(got).toEqual({ pools: c.pools, drafts: c.drafts });
+      for (const shiaijo of c.shiaijo || [1, 2, 4, 8, 16]) {
+        const got = fillBracketPoolCount(c.n, c.minSize, c.seedRanks, shiaijo);
+        expect(got, `${shiaijo} shiaijo`).toEqual(c.refused ? null : { pools: c.pools, drafts: c.drafts });
+        if (c.refused) continue;
+        expect(computeQualifierPreview(c.n, c.minSize, 1, c.seedRanks, shiaijo).fillBracket, `${shiaijo} shiaijo`)
+          .toMatchObject({ pools: c.pools, qualifiers: c.pools + c.drafts, byes: c.byes || 0 });
       }
     });
   }
@@ -105,14 +102,19 @@ describe('computeQualifierPreview: known table (bc-qual LP-5a)', () => {
     expect(seeded.largerPools).toEqual(unseeded.largerPools);
   });
 
-  it('an unsupplied fill cut passes the sentinel through and renders the seeding remedy', () => {
-    const r = computeQualifierPreview(9, 3, 1);
-    expect(r.fillBracket).toEqual({ unsupplied: true });
-    expect(formatQualifierPreviewLine(r.fillBracket)).toContain('seed a pool');
-    // Distinguishable from a roster with no cut at all, which stays null and
-    // falls back to the neutral placeholder.
+  it('one pool has no knockout to fill, and the line says what to change, not "no byes"', () => {
+    const r = computeQualifierPreview(5, 3, 1);
+    expect(r.fillBracket).toEqual({ needs: 6 });
+    expect(formatQualifierPreviewLine(r.fillBracket))
+      .toBe('Fit the knockout needs at least 2 pools, so 6 participants: add participants, or lower Players per pool.');
+    // A roster too small for one pool has nothing to preview in any mode.
     expect(computeQualifierPreview(2, 3, 1).fillBracket).toBeNull();
     expect(formatQualifierPreviewLine(null)).toBeNull();
+  });
+
+  it('33 entrants without seeds fill the knockout from eight pools', () => {
+    expect(formatQualifierPreviewLine(computeQualifierPreview(33, 3, 1).fillBracket))
+      .toBe('8 pools -> 8 qualifiers -> 8-slot knockout (no byes)');
   });
 
   it('n=5, minSize=3 (degenerate: one pool of 5): oversized counts POOLS, not remainder players', () => {
@@ -295,7 +297,7 @@ describe('extraQualifiersLabel / extraQualifiersHint (operator copy, 2026-08-19)
     expect(extraQualifiersHint(EXTRA_QUALIFIERS_STANDARD, 3)).toBe('Every pool sends the same top-N; the bracket is padded with byes.');
     expect(extraQualifiersHint(EXTRA_QUALIFIERS_LARGER_POOLS, 3)).toBe('Same pools; 4-person pools send their top 2.');
     expect(extraQualifiersHint(EXTRA_QUALIFIERS_LARGER_POOLS, 4)).toBe('Same pools; 5-person pools send their top 2.');
-    expect(extraQualifiersHint(EXTRA_QUALIFIERS_FILL_BRACKET, 3)).toBe('Fewer, fatter pools; the bracket fills exactly, no byes.');
+    expect(extraQualifiersHint(EXTRA_QUALIFIERS_FILL_BRACKET, 3)).toBe('Pools sized to fill the bracket: no byes, except at a few small sizes.');
     expect(extraQualifiersHint(undefined, 3)).toBe('Every pool sends the same top-N; the bracket is padded with byes.');
   });
 });

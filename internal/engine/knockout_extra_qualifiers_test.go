@@ -125,15 +125,10 @@ func TestFillBracketDraftedSecondResolvesWhenPoolsComplete(t *testing.T) {
 // A scalar seeded-player count read that as four seeded pools and formation
 // promised 12 pools with 4 drafted 2nds -- but ranks 13 and 14 exceed the pool
 // count and wrap into already-seeded pools, so the cut held only two seeded
-// pools plus two oversized, and SelectFillBracketDrafts refused at draw time
-// with "seed more pools", to an operator who had seeded fourteen. Counting
-// only ranks that can land their own pool (r <= P), formation now cuts the
+// pools plus two oversized, too few for the four places. Counting
+// only ranks that can land their own pool (r <= P), formation cuts the
 // two-live-seed shape (10 pools, 6 drafts from 8 oversized) and the draw
 // builds and resolves.
-//
-// Fault injection (verified, reverted): restoring the scalar count (supplied
-// reading len(ranks) instead of ranks <= p) turns this red at
-// StartCompetition with the selection refusal above.
 func TestFillBracketGappedSeedSurvivorsStillDraw(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	compID := "fill-bracket-gapped-seed-survivors"
@@ -161,8 +156,7 @@ func TestFillBracketGappedSeedSurvivorsStillDraw(t *testing.T) {
 	require.NoError(t, store.SaveParticipants(compID, players))
 	require.NoError(t, store.SaveSeeds(compID, seeds))
 
-	require.NoError(t, eng.StartCompetition(compID),
-		"gapped seed survivors must re-cut to a shape their pools can supply, not refuse with \"seed more pools\"")
+	require.NoError(t, eng.StartCompetition(compID))
 
 	pools, err := store.LoadPools(compID)
 	require.NoError(t, err)

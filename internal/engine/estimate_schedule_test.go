@@ -594,7 +594,6 @@ func estimateForPlayerCount(t *testing.T, comp *state.Competition, tourn *state.
 		SwissRounds:      comp.SwissRounds,
 		ExtraQualifiers:  comp.ExtraQualifiers,
 		SingleThirdPlace: comp.RequiresSingleThirdPlace(),
-		Draft:            comp == nil || comp.Status == state.CompStatusSetup || comp.Status == "",
 	})
 	require.NoError(t, err)
 	return EstimateForCounts(poolCount, knockoutCount, comp, tourn)
@@ -761,7 +760,7 @@ func storedCounts(t *testing.T, eng *Engine, store *state.Store, compID string) 
 	require.NoError(t, err)
 	n, _, seedRanks, err := eng.estimateParticipantCount(comp, tourn)
 	require.NoError(t, err)
-	_, pool, knockout, err = estimateForPlayers(comp, tourn, n, seedRanks, false)
+	_, pool, knockout, err = estimateForPlayers(comp, tourn, n, seedRanks)
 	require.NoError(t, err)
 	return pool, knockout, seedRanks
 }
@@ -942,7 +941,7 @@ func TestEstimateForPlayers_TypedError(t *testing.T) {
 		PoolSizeMode: "min",
 	}
 	// 3 players < poolSize 5 in min mode
-	_, _, _, err := estimateForPlayers(comp, nil, 3, nil, false)
+	_, _, _, err := estimateForPlayers(comp, nil, 3, nil)
 	require.Error(t, err)
 
 	var valErr *ValidationError
@@ -1045,10 +1044,10 @@ func TestEstimateScheduleForCompetition_SeedsOnlyReadForMixed(t *testing.T) {
 	})
 }
 
-// TestEstimate_SavedSetupFillBracketUnseededGivesANumber tests that a saved
-// mixed competition still in setup with fill-bracket qualifiers and no seeds
-// succeeds with a positive duration, while past setup keeps today's refusal.
-func TestEstimate_SavedSetupFillBracketUnseededGivesANumber(t *testing.T) {
+// TestEstimate_FitWithoutSeedsIsTheDrawsOwn: a mixed competition that fits its
+// knockout is estimated from the pools the draw would make with the seeds it
+// has, here none.
+func TestEstimate_FitWithoutSeedsIsTheDrawsOwn(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	const compID = "setup-fill-bracket-unseeded"
 
@@ -1078,41 +1077,24 @@ func TestEstimate_SavedSetupFillBracketUnseededGivesANumber(t *testing.T) {
 	}
 	require.NoError(t, store.SaveCompetition(comp))
 
-	// 17 entrants in pools of at least 3 need seeded pools to supply drafted
-	// 2nd places under fill-bracket.
 	names := make([]string, 17)
 	for i := range names {
 		names[i] = fmt.Sprintf("P%02d", i+1)
 	}
 	saveTestParticipants(t, store, compID, names)
 
-	// 1. In setup: estimate succeeds with positive duration.
 	est, err := eng.EstimateScheduleForCompetition(compID)
 	require.NoError(t, err)
-	assert.Greater(t, est.TotalDurationMinutes, 0)
 	assert.Equal(t, 17, est.Participants)
 
 	tourn, err := store.LoadTournament()
 	require.NoError(t, err)
 
+	// One pool of five and three of four, and four winners: the draw's own
+	// matches, not a seeded draw's.
+	assert.Equal(t, EstimateForCounts(28, 3, comp, tourn).TotalDurationMinutes, est.TotalDurationMinutes)
+
 	placement := eng.PlaceCompetition(comp, tourn)
 	assert.True(t, placement.Placed)
 	assert.Equal(t, "estimate", placement.LengthSource)
-	assert.NotEqual(t, "estimate_failed", placement.LengthReason)
-
-	// 2. Past setup (e.g. DrawReady): keeps today's behaviour and refuses unseeded draw.
-	comp.Status = state.CompStatusDrawReady
-	require.NoError(t, store.SaveCompetition(comp))
-
-	_, err = eng.EstimateScheduleForCompetition(compID)
-	require.Error(t, err)
-	var valErr *ValidationError
-	require.ErrorAs(t, err, &valErr)
-	var countErr *helper.EstimateCountError
-	require.ErrorAs(t, err, &countErr)
-	assert.Contains(t, err.Error(), "seed more pools")
-
-	placementPast := eng.PlaceCompetition(comp, tourn)
-	assert.Equal(t, "minimum", placementPast.LengthSource)
-	assert.Equal(t, "estimate_failed", placementPast.LengthReason)
 }

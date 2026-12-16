@@ -88,8 +88,9 @@ func poolsPerCourt(poolCourt []int, courts int) []int {
 }
 
 // TestFitPoolSizes: the sizes are the ones the pool count leaves, whoever gets
-// the spare places, and where no count keeps every pool to one over the minimum
-// they are Standard's.
+// the spare places; where no count keeps every pool to one over the minimum they
+// are Standard's, and where no such count can fill the bracket there is one pool
+// fewer.
 func TestFitPoolSizes(t *testing.T) {
 	for _, tc := range []struct {
 		n, minSize int
@@ -101,27 +102,35 @@ func TestFitPoolSizes(t *testing.T) {
 		{19, 5, []int{7, 6, 6}},
 		{17, 6, []int{9, 8}},
 		{29, 10, []int{15, 14}},
+		// The leftover makes as few pools as can be two over the minimum.
+		{33, 3, []int{5, 4, 4, 4, 4, 4, 4, 4}},
+		{42, 4, []int{6, 6, 5, 5, 5, 5, 5, 5}},
+		{31, 5, []int{7, 6, 6, 6, 6}},
 	} {
 		for _, courts := range []int{1, 2, 4, 8, 16} {
 			pools, _ := fitPools(t, tc.n, tc.minSize, courts)
-			assert.Equal(t, tc.want, poolSizes(pools), "%d entrants, %d shiaijo", tc.n, courts)
+			sizes := poolSizes(pools)
+			slices.Sort(sizes)
+			slices.Reverse(sizes)
+			assert.Equal(t, tc.want, sizes, "%d entrants, %d shiaijo", tc.n, courts)
+			if len(tc.want) != tc.n/tc.minSize {
+				continue
+			}
 			standard, _, err := BuildPoolPhase(makeUniquePlayers(tc.n), tc.minSize, false, courts)
 			require.NoError(t, err)
 			assert.Equal(t, tc.want, poolSizes(standard), "Standard, %d entrants, %d shiaijo", tc.n, courts)
 		}
 	}
 	for n := 6; n <= 300; n++ {
-		count, _, err := FillBracketPoolCount(n, 3, nil)
-		if err != nil {
-			continue
-		}
+		count, _, err := FillBracketPoolCount(n, 3, nil, 1)
+		require.NoError(t, err)
 		for _, courts := range []int{1, 4, 8, 16} {
 			pools, _ := fitPools(t, n, 3, courts)
 			sizes := poolSizes(pools)
 			slices.Sort(sizes)
 			want := slices.Repeat([]int{3}, count)
 			for i := range n - 3*count {
-				want[count-1-i]++
+				want[count-1-i%count]++
 			}
 			require.Equal(t, want, sizes, "%d entrants, %d shiaijo", n, courts)
 		}
@@ -133,10 +142,6 @@ func TestFitPoolSizes(t *testing.T) {
 // 14 pools of three (two drafts, one from each half) cannot be drawn and 12 can;
 // on more the first half has eight pools, so both drafts are its own.
 func TestFitTakesAnotherPoolCountWhenTheSeedsStandInOneHalf(t *testing.T) {
-	count, drafts, err := FillBracketPoolCount(42, 3, []int{1, 3})
-	require.NoError(t, err)
-	require.Equal(t, []int{14, 2}, []int{count, drafts})
-
 	for _, courts := range []int{2, 4, 8, 16} {
 		pools, drawCourts := fitPools(t, 42, 3, courts, 1, 3)
 		if courts == 2 {
@@ -184,12 +189,52 @@ func TestFitGivesTheOddPoolToTheHalfWithMoreSeeds(t *testing.T) {
 	require.NoError(t, err)
 }
 
-// TestFitRefusesOnePool: there is no knockout to fill.
-func TestFitRefusesOnePool(t *testing.T) {
-	pools, courts := fitPools(t, 5, 3, 2)
-	require.Len(t, pools, 1)
-	_, err := SelectFillBracketDraftIndices(pools, 3, courts)
-	assert.ErrorContains(t, err, "these entrants make one pool")
+// TestFitMakesOnePoolBiggerWhenItsOwnCountsCannotFillTheKnockout: 33 entrants
+// without seeds have too few 2nds at nine, ten and eleven pools; 36 at a minimum
+// of six with seeds 1 and 3 on two shiaijo would make six pools of six, whose
+// only 2nds to give both stand in the first half.
+func TestFitMakesOnePoolBiggerWhenItsOwnCountsCannotFillTheKnockout(t *testing.T) {
+	for _, courts := range []int{1, 2, 4, 8, 16} {
+		pools, drawCourts := fitPools(t, 33, 3, courts)
+		leaves := requireFitDraw(t, pools, 3, drawCourts, fmt.Sprintf("%d shiaijo", courts))
+		assert.Len(t, leaves, 8)
+		assert.NotContains(t, leaves, "")
+	}
+	for _, tc := range []struct {
+		n, minSize, courts int
+		ranks              []int
+		pools              int
+	}{
+		{36, 6, 2, []int{1, 3}, 5},
+		{36, 6, 1, []int{1, 3}, 6},             // one shiaijo deals them to the two halves
+		{50, 5, 8, []int{1, 2, 3, 4, 5, 6}, 8}, // four of the six in one half
+	} {
+		what := fmt.Sprintf("%d entrants at %d, seeds %v, %d shiaijo", tc.n, tc.minSize, tc.ranks, tc.courts)
+		pools, drawCourts := fitPools(t, tc.n, tc.minSize, tc.courts, tc.ranks...)
+		assert.Len(t, pools, tc.pools, what)
+		leaves := requireFitDraw(t, pools, tc.minSize, drawCourts, what)
+		assert.NotContains(t, leaves, "", what)
+	}
+}
+
+// TestFitGivesOneByeWhereNoPoolCountFillsTheKnockout: 15 entrants at a minimum
+// of five make three pools of five, since two would be of eight and seven.
+func TestFitGivesOneByeWhereNoPoolCountFillsTheKnockout(t *testing.T) {
+	for _, courts := range []int{1, 2, 4} {
+		pools, drawCourts := fitPools(t, 15, 5, courts)
+		assert.Equal(t, []int{5, 5, 5}, poolSizes(pools))
+		leaves := requireFitDraw(t, pools, 5, drawCourts, fmt.Sprintf("%d shiaijo", courts))
+		assert.Len(t, leaves, 4)
+		assert.Equal(t, 1, countByes(leaves))
+	}
+}
+
+// TestFitRefusesPoolsWithNoKnockout: no organiser can draw these.
+func TestFitRefusesPoolsWithNoKnockout(t *testing.T) {
+	_, err := SelectFillBracketDraftIndices(poolsWithOversizedAt(1, 5, nil, nil), 3, 2)
+	assert.ErrorContains(t, err, "it takes at least 2 pools")
+	_, err = SelectFillBracketDraftIndices(poolsWithOversizedAt(6, 3, nil, nil), 3, 3)
+	assert.ErrorContains(t, err, "1, 2, 4, 8 or 16 shiaijo")
 }
 
 // TestFillBracketPoolCourtsReadsTheDrawnPools: the sheets and the schedule ask

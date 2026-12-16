@@ -19,8 +19,8 @@ import (
 //     (placeSpareCompetitors);
 //   - the leftover pools are shared evenly between the halves (dealEven), as
 //     the 34th EKC Ladies Individual sheet runs its 34 pools as 9/8/8/9;
-//   - the pools are cut to the next count FillBracketPoolCount's rule allows
-//     (seatableFillBracketCount), for seeds that all stand in one half.
+//   - the pools are cut to the next count FillBracketPoolCount's rule allows,
+//     for seeds that all stand in one half.
 //
 // Every draw the usual shares can make is left exactly as it was.
 
@@ -85,7 +85,8 @@ func FillBracketPoolCourts(pools []Pool, minSize, numCourts int) []int {
 	for _, p := range pools {
 		players = append(players, p.Players...)
 	}
-	deal, _ := fillBracketDeal(players, len(pools), minSize, courts)
+	seeded, _ := partitionSeeded(players)
+	deal, _ := fillBracketDeal(len(players), seeded, len(pools), minSize, courts)
 	return drawnCourts(len(pools), courts, deal)
 }
 
@@ -101,80 +102,79 @@ func FillBracketCourtNames(pools []Pool, minSize int, courts []string) map[strin
 
 // fillBracketDeal is the first deal under which each half can have a 2nd for
 // every place the other half has left, however many pools hold a spare
-// competitor; ok is false when none does. It asks where the seeds are dealt, not
-// where the pools stand, so it answers the same while the pools are being formed
-// and once they are drawn.
-func fillBracketDeal(players []Player, numPools, minSize, courts int) (deal poolDeal, ok bool) {
-	if courts < 2 {
-		return dealUsual, true // singleShiaijoHalves deals the halves itself
+// competitor; where none does, it is the deal that leaves the fewest places
+// empty, and byes is how many. It asks where the seeds are dealt, not where the
+// pools stand, so it answers the same while the pools are being formed and once
+// they are drawn. seeded is the seeds of a roster of n, in rank order
+// (partitionSeeded).
+func fillBracketDeal(n int, seeded []Player, numPools, minSize, courts int) (deal poolDeal, byes int) {
+	pools := make([]Pool, numPools)
+	for i, idx := range placeSeedIndices(seeded, numPools, courts, n) {
+		if idx >= 0 {
+			pool := &pools[idx%numPools]
+			pool.Players = append(pool.Players, seeded[i])
+		}
 	}
-	seeded, _ := partitionSeeded(players)
-	givesWithoutSpare := map[int]bool{}
-	if minSize >= 2 {
-		for _, idx := range placeSeedIndices(seeded, numPools, courts, len(players)) {
-			if idx >= 0 {
-				givesWithoutSpare[idx%numPools] = true
+	byes = numPools
+	for _, try := range []poolDeal{dealUsual, dealEven, dealEvenOther} {
+		halves := poolHalves(pools, dealtCourts(numPools, courts, try), courts)
+		short := fillBracketShortfall(halves)
+		for i, half := range halves {
+			if poolIsSeeded(pools[i]) && minSize >= 2 {
+				short[half]--
 			}
 		}
-	}
-	spare := min(len(players)-minSize*numPools, numPools)
-	for _, deal := range []poolDeal{dealUsual, dealEven, dealEvenOther} {
-		dealt := dealtCourts(numPools, courts, deal)
-		short := fillBracketShortfall(dealt, courts)
-		for pool := range givesWithoutSpare {
-			short[2*dealt[pool]/courts]--
-		}
-		if max(short[0], 0)+max(short[1], 0) <= spare {
-			return deal, true
+		spare := min(n-minSize*numPools, numPools)
+		if empty := max(max(short[0], 0)+max(short[1], 0)-spare, 0); empty < byes {
+			deal, byes = try, empty
 		}
 	}
-	return dealUsual, false
+	return deal, byes
 }
 
-// seatableFillBracketCount is the first of counts (fillBracketPoolCounts) whose
-// drafts can cross on this many shiaijo. That is the first of them unless the
-// seeds it relies on stand too many in one half (seeds 1 and 3 alone, say); a
-// lower count has more spare competitors.
-func seatableFillBracketCount(counts []int, players []Player, minSize, numCourts int) int {
-	for _, p := range counts {
-		if _, ok := fillBracketDeal(players, p, minSize, EffectiveDrawCourts(p, numCourts)); ok {
-			return p
-		}
+// poolHalves is the half of the draw each pool's winner stands in. courts is
+// each pool's shiaijo, of numCourts; a single shiaijo has both halves.
+func poolHalves(pools []Pool, courts []int, numCourts int) []int {
+	if numCourts < 2 {
+		return singleShiaijoHalves(pools)
 	}
-	return counts[0]
+	halves := make([]int, len(courts))
+	for i, c := range courts {
+		halves[i] = 2 * c / numCourts
+	}
+	return halves
 }
 
 // fillBracketShortfall is how many 2nds each half must give: the places the
 // other half has left once its own winners are in.
-func fillBracketShortfall(poolCourt []int, courts int) [2]int {
-	half := NextPow2(len(poolCourt)) / 2
-	short := [2]int{half, half}
-	for _, c := range poolCourt {
-		short[1-2*c/courts]--
+func fillBracketShortfall(halves []int) [2]int {
+	places := NextPow2(len(halves)) / 2
+	short := [2]int{places, places}
+	for _, half := range halves {
+		short[1-half]--
 	}
 	return short
 }
 
 // placeSpareCompetitors is the pool sizes of a fill-bracket draw: sizes as given
-// where each half already has a 2nd for every place the other half has left, and
-// otherwise the spare competitors (one over minSize) moved so that it does.
-// courts is each pool's shiaijo, of numCourts, and the pools hold their seeds.
+// where each half already has a 2nd for every place the other half has left, as
+// it has wherever every pool is over minSize, and otherwise the spare
+// competitors (one over minSize) moved so that as many places as possible are
+// filled. courts is each pool's shiaijo, of numCourts, and the pools hold their
+// seeds.
 func placeSpareCompetitors(sizes []int, pools []Pool, minSize int, courts []int, numCourts int) []int {
-	if numCourts < 2 {
-		return sizes
-	}
-	short := fillBracketShortfall(courts, numCourts)
+	halves := poolHalves(pools, courts, numCourts)
+	short := fillBracketShortfall(halves)
 	asGiven := short
 	spare := 0
 	for i, size := range sizes {
-		half := 2 * courts[i] / numCourts
 		spare += size - minSize
 		seeded := poolIsSeeded(pools[i]) && minSize >= 2
 		if seeded {
-			short[half]--
+			short[halves[i]]--
 		}
 		if seeded || size > minSize {
-			asGiven[half]--
+			asGiven[halves[i]]--
 		}
 	}
 	if asGiven[0] <= 0 && asGiven[1] <= 0 {
@@ -192,14 +192,23 @@ func placeSpareCompetitors(sizes []int, pools []Pool, minSize int, courts []int,
 			}
 		}
 	}
-	give(func(i int) bool {
-		half := 2 * courts[i] / numCourts
-		if poolIsSeeded(pools[i]) || short[half] <= 0 {
-			return false
+	// With too few to fill every place, the top seed's half gives first, so that
+	// the places left empty, its byes, are its own (R6).
+	top := 0
+	for i := range pools {
+		if poolSeedRank(pools[i]) < poolSeedRank(pools[top]) {
+			top = i
 		}
-		short[half]--
-		return true
-	})
+	}
+	for _, half := range []int{halves[top], 1 - halves[top]} {
+		give(func(i int) bool {
+			if halves[i] != half || poolIsSeeded(pools[i]) || short[half] <= 0 {
+				return false
+			}
+			short[half]--
+			return true
+		})
+	}
 	give(func(int) bool { return true })
 	return placed
 }

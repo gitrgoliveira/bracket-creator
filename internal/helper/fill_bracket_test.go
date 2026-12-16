@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,20 +21,17 @@ import (
 // BuildKnockoutDrawFillBracket are exercised at the shapes that arithmetic
 // produces, and at deliberately out-of-scope shapes that must fail loudly.
 
-// TestFillBracketPoolCount_WKCShapes pins the formation objective (smallest
+// TestFillBracketPoolCount_SharedTable pins the formation objective (smallest
 // reachable bracket; largest supplied even-D pool count, then largest
 // supplied odd-D; supply = seed ranks low enough to land their own pool,
-// with oversized pools as fallback) against every verified WKC event plus
-// the hand-worked and gapped cases.
+// with oversized pools as fallback; then one pool fewer, and then byes) against
+// every verified WKC event plus the hand-worked and gapped cases.
 //
 // The rows live in testdata/fill_bracket_shapes.json, which the JS preview
 // mirror's suite (web-mobile/js/__tests__/qualifier_preview.test.jsx) reads
 // too -- the encho_labels.json precedent -- so the Go original and the
 // preview pin the SAME table and cannot drift by one side missing a case.
-// Result kinds: pools/drafts = the accepted cut; "unsupplied" = legal cuts
-// exist but nothing supplies the drafts (here: the "seed more pools" error;
-// JS: the {unsupplied:true} sentinel); "invalid" = no legal cut at all
-// (here: the other errors; JS: null).
+// The table's own comment says how to read a row.
 //
 // Fault injection (manually verified, reverted after): dropping the
 // `%2 == wantOdd` parity split (taking the largest supplied P regardless)
@@ -42,51 +39,65 @@ import (
 // preference ORDER, not just the arithmetic. Counting EVERY rank instead of
 // only ranks <= p (the scalar-count bug the gapped rows exist for) turns
 // both gapped rows red with the over-promised cut. Changing `p >= minP` to
-// `p > minP` turns the n=11 row red (its only legal P is minP itself) and
-// the "n exactly at minSize" row red (same reason, minP==maxP==1).
-func TestFillBracketPoolCount_WKCShapes(t *testing.T) {
+// `p > minP` turns the n=11 row red (its only legal P is minP itself).
+func TestFillBracketPoolCount_SharedTable(t *testing.T) {
 	for _, tc := range loadFillBracketShapes(t) {
 		t.Run(tc.Name, func(t *testing.T) {
-			pools, drafts, err := FillBracketPoolCount(tc.N, tc.MinSize, tc.SeedRanks)
-			switch tc.Result {
-			case "unsupplied":
-				require.Error(t, err)
-				assert.Contains(t, err.Error(), "seed more pools",
-					"an unsupplied cut must name seeding as the remedy")
-				assert.Contains(t, err.Error(), fmt.Sprintf("%d", tc.N))
-				return
-			case "invalid":
-				require.Error(t, err)
-				assert.NotContains(t, err.Error(), "seed more pools",
-					"an impossible cut must not prescribe seeding, which cannot fix it")
-				return
-			}
-			require.NoError(t, err)
-			assert.Equal(t, tc.Pools, pools, "pool count")
-			assert.Equal(t, tc.Drafts, drafts, "draft count")
-			// The arithmetic invariants, restated independently of the
-			// function under test: winners + drafts must exactly fill a
-			// power-of-two bracket, the pool sizes must account for every
-			// entrant, and the drafts must fit rule 4's guaranteed supply
-			// (seed ranks landing their own pool, or oversized pools,
-			// whichever is more -- the max, never the sum, since a seeded
-			// pool can also be the oversized one).
-			assert.Equal(t, NextPow2(pools), pools+drafts, "winners + drafts must exactly fill a power-of-two bracket")
-			remainder := tc.N - tc.MinSize*pools
-			assert.GreaterOrEqual(t, remainder, 0)
-			if remainder > pools {
-				assert.Equal(t, tc.N/tc.MinSize, pools, "pools are two or more over the minimum only where no count avoids it")
-			}
-			seedSupply := 0
-			for _, r := range tc.SeedRanks {
-				if r >= 1 && r <= pools {
-					seedSupply++
+			for _, courts := range tc.Shiaijo {
+				what := fmt.Sprintf("%d shiaijo", courts)
+				pools, drafts, err := FillBracketPoolCount(tc.N, tc.MinSize, tc.SeedRanks, courts)
+				if tc.Refused {
+					require.Error(t, err, what)
+					continue
 				}
+				require.NoError(t, err, what)
+				assert.Equal(t, tc.Pools, pools, "%s: pool count", what)
+				assert.Equal(t, tc.Drafts, drafts, "%s: draft count", what)
+				assert.Equal(t, tc.Byes, NextPow2(pools)-pools-drafts, "%s: byes", what)
+
+				// And the draw itself, not only the arithmetic.
+				drawn, drawCourts := fitPools(t, tc.N, tc.MinSize, courts, tc.SeedRanks...)
+				leaves := requireFitDraw(t, drawn, tc.MinSize, drawCourts, what)
+				assert.Len(t, drawn, tc.Pools, what)
+				assert.Equal(t, tc.Pools+tc.Drafts, len(leaves)-countByes(leaves), "%s: qualifiers", what)
+				assert.Equal(t, tc.Byes, countByes(leaves), "%s: byes in the draw", what)
 			}
-			assert.GreaterOrEqual(t, max(seedSupply, remainder), drafts,
-				"the guaranteed candidate count (seed ranks landing their own pool, or oversized pools) must cover the drafts")
 		})
 	}
+}
+
+// requireFitDraw draws the pools' knockout, checks that it holds every qualifier
+// once with a pool's two in opposite halves, and returns its places ("" is a
+// bye).
+func requireFitDraw(t *testing.T, pools []Pool, minSize, drawCourts int, what string) []string {
+	t.Helper()
+	drafts, err := SelectFillBracketDraftIndices(pools, minSize, drawCourts)
+	require.NoError(t, err, what)
+	draw := BuildKnockoutDrawFillBracket(pools, minSize, drafts, drawCourts)
+	require.NotNil(t, draw, what)
+	sends := slices.Repeat([]int{1}, len(pools))
+	for _, pi := range drafts {
+		sends[pi]++
+	}
+	require.NoError(t, CheckEveryoneSeated(QualifierLabels(pools, sends), TreeLeafLabels(draw.Root)), what)
+
+	leaves := SlotArray(draw.Root)
+	for _, pi := range drafts {
+		first := slices.Index(leaves, QualifierLabel(pools[pi].PoolName, 1))
+		second := slices.Index(leaves, QualifierLabel(pools[pi].PoolName, 2))
+		require.NotEqual(t, 2*first/len(leaves), 2*second/len(leaves), "%s: %s's two qualifiers stand in one half", what, pools[pi].PoolName)
+	}
+	return leaves
+}
+
+func countByes(leaves []string) int {
+	byes := 0
+	for _, l := range leaves {
+		if l == "" {
+			byes++
+		}
+	}
+	return byes
 }
 
 // fillBracketShapeCase is one row of testdata/fill_bracket_shapes.json.
@@ -95,9 +106,11 @@ type fillBracketShapeCase struct {
 	N         int    `json:"n"`
 	MinSize   int    `json:"minSize"`
 	SeedRanks []int  `json:"seedRanks"`
+	Shiaijo   []int  `json:"shiaijo"`
 	Pools     int    `json:"pools"`
 	Drafts    int    `json:"drafts"`
-	Result    string `json:"result"` // "" (a cut), "unsupplied", or "invalid"
+	Byes      int    `json:"byes"`
+	Refused   bool   `json:"refused"`
 }
 
 func loadFillBracketShapes(t *testing.T) []fillBracketShapeCase {
@@ -109,25 +122,22 @@ func loadFillBracketShapes(t *testing.T) []fillBracketShapeCase {
 	}
 	require.NoError(t, json.Unmarshal(raw, &doc))
 	require.NotEmpty(t, doc.Cases, "fixture parsed to zero cases: the mirror pin would assert nothing")
+	for i, c := range doc.Cases {
+		if c.Shiaijo == nil {
+			doc.Cases[i].Shiaijo = []int{1, 2, 4, 8, 16}
+		}
+	}
 	return doc.Cases
 }
 
-// TestFillBracketPoolCount_ErrorNamesInputs keeps the Go-only message
-// details the shared fixture's kind field cannot express: which inputs each
-// error class names.
-func TestFillBracketPoolCount_ErrorNamesInputs(t *testing.T) {
-	_, _, err := FillBracketPoolCount(2, 3, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "fewer than the minimum pool size")
-	assert.Contains(t, err.Error(), "2")
+// TestFillBracketPoolCount_RefusalsSayWhatToChange: the two inputs with no draw,
+// in words an organiser can act on.
+func TestFillBracketPoolCount_RefusalsSayWhatToChange(t *testing.T) {
+	_, _, err := FillBracketPoolCount(5, 3, nil, 2)
+	assert.EqualError(t, err, "a knockout needs at least 2 pools, but 5 participants at 3 players per pool make 1; lower the players per pool, or add participants")
 
-	_, _, err = FillBracketPoolCount(60, 0, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "minimum pool size must be at least 1")
-
-	_, _, err = FillBracketPoolCount(33, 3, nil)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no pool count fits 33 entrants")
+	_, _, err = FillBracketPoolCount(60, 0, nil, 2)
+	assert.EqualError(t, err, "the minimum pool size must be at least 1, got 0")
 }
 
 // TestFillBracketPoolCount_EvenDraftsOutrankLargestP isolates WHY 45 entrants
@@ -149,7 +159,7 @@ func TestFillBracketPoolCount_EvenDraftsOutrankLargestP(t *testing.T) {
 	require.GreaterOrEqual(t, p15SeededSupply, p15Need,
 		"P=15 IS supplied at the sheet's seed count: supply cannot be what rejects it")
 
-	pools, drafts, err := FillBracketPoolCount(n, minSize, []int{1, 2, 3, 4})
+	pools, drafts, err := FillBracketPoolCount(n, minSize, []int{1, 2, 3, 4}, 4)
 	require.NoError(t, err)
 	assert.Equal(t, 14, pools, "the largest EVEN-draft count must win over the larger odd-draft 15")
 	assert.Equal(t, 2, drafts)
@@ -193,7 +203,7 @@ func poolsWithOversizedAt(n, size int, oversizedIdx map[int]bool, seeds map[int]
 // does. It fails the test outright (via require) if capacity computation
 // itself is not achievable -- every test using this helper is constructing
 // a shape expected to be IN SCOPE at the target-arithmetic level.
-func selectFillBracketDraftsForCourts(t *testing.T, pools []Pool, minSize, drafts, numCourts int) ([]int, error) {
+func selectFillBracketDraftsForCourts(t *testing.T, pools []Pool, minSize, drafts, numCourts int) []int {
 	t.Helper()
 	poolHalf, capacityByHalf, ok := FillBracketDraftCapacity(pools, minSize, drafts, numCourts)
 	require.True(t, ok, "FillBracketDraftCapacity must succeed for this fixture's target arithmetic")
@@ -234,15 +244,13 @@ func TestSelectFillBracketDrafts(t *testing.T) {
 		// naturally), so this pins the STRICT-order behaviour is unchanged
 		// when capacity does not constrain it.
 		pools := poolsWithOversizedAt(6, 3, map[int]bool{0: true, 3: true, 5: true}, map[int]int{5: 1, 0: 2})
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
-		require.NoError(t, err)
+		got := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
 		assert.Equal(t, []int{5, 0}, got, "seeded oversized pool 5 (rank 1) must be chosen before unseeded pool 3, and before seeded pool 0 (rank 2)")
 	})
 
 	t.Run("unseeded: pool order breaks ties", func(t *testing.T) {
 		pools := poolsWithOversizedAt(6, 3, map[int]bool{4: true, 1: true, 3: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
-		require.NoError(t, err)
+		got := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
 		assert.Equal(t, []int{1, 3}, got, "with no seeds, oversized pools are chosen in pool-index order")
 	})
 
@@ -253,8 +261,7 @@ func TestSelectFillBracketDrafts(t *testing.T) {
 		// slots; pool 11 (home half 1, whose own destination -- half 0 --
 		// has zero capacity) is correctly never even a candidate for a slot.
 		pools := poolsWithOversizedAt(14, 3, map[int]bool{0: true, 4: true, 11: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 4)
-		require.NoError(t, err)
+		got := selectFillBracketDraftsForCourts(t, pools, 3, 2, 4)
 		assert.Equal(t, []int{0, 4}, got)
 		assert.NotContains(t, got, 11, "the third oversized pool (index 11) must not be drafted when only 2 are needed")
 	})
@@ -274,47 +281,31 @@ func TestSelectFillBracketDrafts(t *testing.T) {
 		// because selection had no way to route around it (the review's
 		// finding this rework closes).
 		pools := poolsWithOversizedAt(6, 3, map[int]bool{0: true, 1: true, 5: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
-		require.NoError(t, err)
+		got := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
 		assert.Equal(t, []int{0, 5}, got, "pool 1 must be skipped for capacity, not selected merely because it precedes pool 5 in order")
 	})
 
-	t.Run("capacity total <= 0 returns nil, nil", func(t *testing.T) {
+	t.Run("capacity total <= 0 drafts nobody", func(t *testing.T) {
 		pools := poolsWithOversizedAt(3, 3, map[int]bool{0: true}, nil)
-		got, err := SelectFillBracketDrafts(pools, 3, make([]int, 3), [2]int{0, 0})
-		assert.Nil(t, got)
-		assert.NoError(t, err)
+		assert.Nil(t, SelectFillBracketDrafts(pools, 3, make([]int, 3), [2]int{0, 0}))
 	})
 
-	t.Run("error when too few oversized pools", func(t *testing.T) {
+	t.Run("too few pools with a 2nd to give: those there are, and the rest are byes", func(t *testing.T) {
 		pools := poolsWithOversizedAt(6, 3, map[int]bool{0: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
-		assert.Nil(t, got)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "1 oversized pool(s) exist")
+		assert.Equal(t, []int{0}, selectFillBracketDraftsForCourts(t, pools, 3, 2, 2))
 	})
 
-	t.Run("error when the candidates cannot supply both halves (capacity-exhausted, not priority order)", func(t *testing.T) {
+	t.Run("a pool whose 2nd has no place in the other half sends nobody", func(t *testing.T) {
 		// 14 pools / 4 courts, unseeded, oversized pools 8 and 11 BOTH on
 		// courts C/D (half 1); capacityByHalf=[0,2] (half 0 needs nothing,
-		// half 1 needs 2, both sourced from half 0). Neither candidate's
-		// destination (half 0) ever has capacity, so BOTH are skipped and
-		// the scan ends having placed zero of the two needed drafts. The
-		// error names the seeded remedy: a seed on any half-0 pool would
-		// make it a candidate and close the gap.
+		// half 1 needs 2, both sourced from half 0).
 		pools := poolsWithOversizedAt(14, 3, map[int]bool{8: true, 11: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 4)
-		assert.Nil(t, got)
-		require.Error(t, err)
-		assert.Contains(t, err.Error(), "opposite half of the bracket")
-		assert.Contains(t, err.Error(), "seed more pools")
+		assert.Empty(t, selectFillBracketDraftsForCourts(t, pools, 3, 2, 4))
 	})
 
 	t.Run("minSize <= 0 means nothing is oversized", func(t *testing.T) {
 		pools := poolsWithOversizedAt(6, 3, map[int]bool{0: true, 1: true}, nil)
-		got, err := selectFillBracketDraftsForCourts(t, pools, 0, 2, 2)
-		assert.Nil(t, got)
-		require.Error(t, err)
+		assert.Empty(t, selectFillBracketDraftsForCourts(t, pools, 0, 2, 2))
 	})
 }
 
@@ -342,8 +333,7 @@ func TestSelectFillBracketDrafts_CapacitySkipUnseeded(t *testing.T) {
 	require.Equal(t, poolHalf[0], poolHalf[4], "pools 0 and 4 share a home half")
 	require.NotEqual(t, poolHalf[0], poolHalf[11], "pool 11 is on the opposite home half")
 
-	got, err := SelectFillBracketDrafts(pools, 3, poolHalf, capacityByHalf)
-	require.NoError(t, err)
+	got := SelectFillBracketDrafts(pools, 3, poolHalf, capacityByHalf)
 	assert.Equal(t, []int{0, 11}, got, "pool 4's destination half is full when its turn comes: skipped, and the scan continues to pool 11")
 }
 
@@ -376,8 +366,7 @@ func TestBuildKnockoutDrawFillBracket_45_ZeroByes_OppositeHalf(t *testing.T) {
 	pools := poolsWithOversizedAt(14, 3, map[int]bool{0: true, 4: true, 11: true}, nil)
 	require.Equal(t, 45, countPlayers(pools), "sanity: this fixture really is the 45-entrant shape")
 
-	drafted, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 4)
-	require.NoError(t, err)
+	drafted := selectFillBracketDraftsForCourts(t, pools, 3, 2, 4)
 	require.Equal(t, []int{0, 4}, drafted, "the two top-seed-order oversized pools (0 and 4) are drafted; pool 11 sends nothing (19WKC evidence)")
 
 	draw := BuildKnockoutDrawFillBracket(pools, 3, drafted, 4)
@@ -425,42 +414,30 @@ func TestBuildKnockoutDrawFillBracket_45_ZeroByes_OppositeHalf(t *testing.T) {
 	assert.Contains(t, leaves, "Pool L-1st")
 }
 
-// TestBuildKnockoutDrawFillBracket_OutOfScope pins the scope discipline:
-// shapes the arithmetic and court layout do not cleanly resolve into a
-// zero-bye draw must return nil, never a guessed layout with a real bye
-// hidden inside a bigger/lopsided region.
-//
-// Fault injection (manually verified, reverted after): removing the
-// `len(draftByHalf[0]) != len(shortByHalf[1]) || ...` mismatch check no
-// longer has a reachable test case at THIS layer (second review rework):
-// capacity-aware SelectFillBracketDrafts now refuses (or reroutes) every
-// shape that check used to catch, before a bad draftPoolIdx ever reaches
-// this function -- the "drafts sourced from the wrong (same) half" and "7/7
-// split" cases below both moved from asserting a nil draw here to asserting
-// SelectFillBracketDrafts' own new error (see TestSelectFillBracketDrafts'
-// "error when the candidates cannot supply both halves" and this file's
-// TestFillBracketFormationAndBuilderAgree). This
-// function's own check remains only as belt-and-braces against a HAND-FED
-// draftPoolIdx that bypasses selection entirely, which "drafts do not
-// match the court layout's gap" below still exercises directly.
-// Weakening the `target == 0 || NextPow2(target) != target` guard to only
-// `target == 0` (dropping the power-of-two requirement) is caught
-// specifically by "target not a power of two even at zero drafts needed"
-// below: with the guard weakened that shape reaches buildBlock with a
-// 3-occupant court, whose own layout inserts a REAL BYE (three in
-// NextPow2(3)=4 slots) -- exactly the "guessed layout with a hidden bye" this
-// function's scope discipline exists to forbid.
-func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
-	t.Run("target not a power of two even at zero drafts needed (hidden-bye guard)", func(t *testing.T) {
-		// 6 pools over 2 shiaijo, none oversized: homeCount=[3,3], so
-		// target=3 and every court's need is 0 -- the draft-count mismatch
-		// check alone would NOT reject this (0 drafts requested, 0 needed).
-		// Only the power-of-two guard on `target` stops it: NextPow2(3)=4,
-		// so a 3-occupant court would otherwise reach buildBlock and get a
-		// real, silent bye.
+// TestBuildKnockoutDrawFillBracket_ShortAndOutOfScope pins what the builder does
+// with a draft list that does not fill every place: too few leaves byes, and one
+// that breaks rule 3 (too many, or crossing into a half with no place) has no
+// draw.
+func TestBuildKnockoutDrawFillBracket_ShortAndOutOfScope(t *testing.T) {
+	t.Run("pools that cannot fill the bracket are drawn with byes", func(t *testing.T) {
+		// 6 pools over 2 shiaijo, none oversized, as pools drawn before the
+		// competition was set to Fit can be: every winner is in, and each
+		// shiaijo has one bye.
 		pools := poolsWithOversizedAt(6, 3, nil, nil)
-		draw := BuildKnockoutDrawFillBracket(pools, 3, nil, 2)
-		assert.Nil(t, draw, "a non-power-of-two court size must be refused even when no draft is needed, not silently byed")
+		leaves := requireFitDraw(t, pools, 3, 2, "6 pools of 3")
+		assert.Len(t, leaves, 8)
+		assert.Equal(t, 1, countByes(leaves[:4]))
+		assert.Equal(t, 1, countByes(leaves[4:]))
+	})
+
+	t.Run("a bye goes to the pool R6 puts first, whichever shiaijo it is on", func(t *testing.T) {
+		// 5 pools on 4 shiaijo, 2/1/1/1: the second half has two places and one
+		// 2nd for them, from Pool A, and Pool D holds seed 2.
+		pools := poolsWithOversizedAt(5, 3, map[int]bool{0: true, 4: true}, map[int]int{3: 2})
+		leaves := requireFitDraw(t, pools, 3, 4, "5 pools, seed 2 in Pool D")
+		i := slices.Index(leaves, "Pool D-1st")
+		assert.Empty(t, leaves[i^1], "seed 2 has the bye: %v", leaves)
+		assert.Equal(t, "Pool A-2nd", leaves[slices.Index(leaves, "Pool E-1st")^1])
 	})
 
 	t.Run("7/7 split now RECOVERS via capacity-aware selection (second review rework)", func(t *testing.T) {
@@ -476,8 +453,7 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 		// disagreement-closing behaviour requirement 1 of the second
 		// review asked to be re-measured.
 		pools := poolsWithOversizedAt(14, 3, map[int]bool{0: true, 4: true, 11: true}, nil)
-		drafted, err := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
-		require.NoError(t, err)
+		drafted := selectFillBracketDraftsForCourts(t, pools, 3, 2, 2)
 		assert.Equal(t, []int{0, 11}, drafted, "pool 4 is skipped for capacity; pool 11 substitutes")
 		draw := BuildKnockoutDrawFillBracket(pools, 3, drafted, 2)
 		require.NotNil(t, draw, "capacity-aware selection recovers this shape; it is no longer out of scope")
@@ -488,12 +464,6 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 		}
 	})
 
-	t.Run("drafts do not match the court layout's gap (too few)", func(t *testing.T) {
-		pools := poolsWithOversizedAt(14, 3, map[int]bool{0: true, 4: true, 11: true}, nil)
-		draw := BuildKnockoutDrawFillBracket(pools, 3, []int{0}, 4) // needs 2, given 1
-		assert.Nil(t, draw)
-	})
-
 	t.Run("drafts do not match the court layout's gap (too many)", func(t *testing.T) {
 		pools := poolsWithOversizedAt(14, 3, map[int]bool{0: true, 4: true, 11: true}, nil)
 		draw := BuildKnockoutDrawFillBracket(pools, 3, []int{0, 4, 11}, 4) // needs 2, given 3
@@ -501,11 +471,7 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 	})
 
 	t.Run("a hand-fed draftPoolIdx sourced from the wrong (same) half is still refused by the builder directly", func(t *testing.T) {
-		// Bypasses SelectFillBracketDrafts (which would itself now refuse
-		// this shape -- see TestSelectFillBracketDrafts' "error when the
-		// candidates cannot supply both halves") to confirm the
-		// builder's own belt-and-braces capacity check still catches a
-		// hand-fed, rule-3-violating draftPoolIdx directly.
+		// SelectFillBracketDrafts never picks these.
 		pools := poolsWithOversizedAt(14, 3, map[int]bool{8: true, 11: true}, nil)
 		draw := BuildKnockoutDrawFillBracket(pools, 3, []int{8, 11}, 4)
 		assert.Nil(t, draw, "drafts sourced from the same half as the short courts they would fill are out of scope")
@@ -526,8 +492,7 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 		// turn: pools 0 and 2 are half 0, pool 1 is half 1); its draft must therefore land in half 1
 		// alongside pool 1.
 		pools := poolsWithOversizedAt(3, 3, map[int]bool{0: true}, nil)
-		drafted, err := selectFillBracketDraftsForCourts(t, pools, 3, 1, 1)
-		require.NoError(t, err)
+		drafted := selectFillBracketDraftsForCourts(t, pools, 3, 1, 1)
 		draw := BuildKnockoutDrawFillBracket(pools, 3, drafted, 1)
 		require.NotNil(t, draw, "a single-shiaijo fill-bracket draw needing a draft must build via the half-split emulation")
 		leaves := TreeToLeafArray(draw.Root)
@@ -566,8 +531,7 @@ func TestBuildKnockoutDrawFillBracket_OutOfScope(t *testing.T) {
 		assert.Equal(t, 1, drawCourts)
 		require.Len(t, pools, 3)
 
-		drafts, err := selectFillBracketDraftsForCourts(t, pools, 3, NextPow2(len(pools))-len(pools), drawCourts)
-		require.NoError(t, err)
+		drafts := selectFillBracketDraftsForCourts(t, pools, 3, NextPow2(len(pools))-len(pools), drawCourts)
 		require.Len(t, drafts, 1)
 
 		draw := BuildKnockoutDrawFillBracket(pools, 3, drafts, drawCourts)
@@ -639,8 +603,7 @@ func TestBuildPoolPhaseFillBracket_45(t *testing.T) {
 	}
 	assert.Equal(t, 3, oversized)
 
-	drafts, err := selectFillBracketDraftsForCourts(t, pools, 3, NextPow2(len(pools))-len(pools), drawCourts)
-	require.NoError(t, err)
+	drafts := selectFillBracketDraftsForCourts(t, pools, 3, NextPow2(len(pools))-len(pools), drawCourts)
 	require.Len(t, drafts, 2)
 
 	draw := BuildKnockoutDrawFillBracket(pools, 3, drafts, drawCourts)
@@ -655,15 +618,10 @@ func TestBuildPoolPhaseFillBracket_45(t *testing.T) {
 // TestBuildPoolPhaseFillBracket_FormationError propagates
 // FillBracketPoolCount's own error rather than masking it -- a caller
 // (cmd/create-pools.go, internal/engine/pools.go) relies on this to report
-// the ACTUAL reason (naming the entrant count and minimum pool size), not a
-// generic "cannot create pools" message from a downstream function that no
-// longer knows why it was called with a doomed pool count.
+// the ACTUAL reason (naming the entrant count and minimum pool size).
 func TestBuildPoolPhaseFillBracket_FormationError(t *testing.T) {
-	players := makeUniquePlayers(9) // no valid P for 9 entrants at min 3
-	_, _, err := BuildPoolPhaseFillBracket(players, 3, 2)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no pool count fits")
-	assert.True(t, strings.Contains(err.Error(), "9"), "error must name the entrant count")
+	_, _, err := BuildPoolPhaseFillBracket(makeUniquePlayers(5), 3, 2)
+	assert.ErrorContains(t, err, "a knockout needs at least 2 pools")
 }
 
 // TestBuildFillBracketDraw_DefensiveGuards exercises buildFillBracketDraw's
@@ -691,33 +649,10 @@ func TestBuildFillBracketDraw_DefensiveGuards(t *testing.T) {
 		// 3 pools on court 0, 1 pool on court 1, ZERO drafts supplied: no
 		// target T can be both >= court 0's home count (3) and divide
 		// (4+0)/2=2 evenly across both courts -- target=2 < maxHome=3, so
-		// this is refused. (A >1-pool shortfall is NOT inherently out of
-		// scope after the rework below -- see the next subtest, which is
-		// the SAME uneven split but with enough drafts supplied to fill it
-		// and succeeds.)
+		// this is refused.
 		unevenPools := poolsWithOversizedAt(4, 3, nil, nil)
 		draw := buildFillBracketDraw(unevenPools, nil, []int{0, 0, 0, 1}, 2)
 		assert.Nil(t, draw, "an uneven split with no compensating drafts must be refused, not guessed")
-	})
-
-	t.Run("a >1 pool shortfall on one court now succeeds when enough drafts fill it (rework)", func(t *testing.T) {
-		// Same 3/1 uneven split as above (4 pools: 3 on court 0, 1 on
-		// court 1), but this time EVERY pool is also drafted: target=4 (the
-		// smallest power of two >= maxHome=3), so court 0 (3 homes) needs 1
-		// draft and court 1 (1 home) needs 3 -- 4 drafts total, one per
-		// pool. Each of the 3 court-0 pools' drafts (home half 0) must fill
-		// court 1's need (half 1), and pool 3's own draft (home half 1)
-		// fills court 0's single slot (half 0) -- 3 into 1 slot's capacity
-		// and 1 into 3 slots' capacity is exactly what the capacity check
-		// (not a per-court "at most one draft") now allows.
-		pools := poolsWithOversizedAt(4, 3, nil, nil)
-		draw := buildFillBracketDraw(pools, []int{0, 1, 2, 3}, []int{0, 0, 0, 1}, 2)
-		require.NotNil(t, draw, "a >1 pool shortfall on one court must succeed once enough drafts are supplied to square every court to the same target")
-		leaves := TreeToLeafArray(draw.Root)
-		require.Len(t, leaves, 8, "target=4 per court * 2 courts = 8 leaves")
-		for i, l := range leaves {
-			assert.NotEmptyf(t, l, "leaf %d must not be a bye", i)
-		}
 	})
 
 	t.Run("a court left with zero home pools yields no draw", func(t *testing.T) {
@@ -728,66 +663,51 @@ func TestBuildFillBracketDraw_DefensiveGuards(t *testing.T) {
 	})
 }
 
-// TestFillBracketFormationAndBuilderAgree sweeps every entrant count and shiaijo
-// count an organiser can set and checks that a count FillBracketPoolCount
-// accepts is drawn: winners and drafted 2nds fill the bracket, with no bye.
-// Formation counts how many pools have a 2nd to give and never where they
-// stand; putting them where the drafts can cross is formation's job too
-// (fill_bracket_shares.go), so nothing it accepts may be refused later.
+// TestFillBracketFormationAndBuilderAgree sweeps the entrant counts, shiaijo
+// counts and seed sets an organiser can set, and checks that each is drawn as
+// FillBracketPoolCount says: every entrant in one pool, every pool winner and
+// drafted 2nd in the knockout once, as many byes as it counted, and a bye only
+// where no pool count avoids one.
 //
 // The seeds are swept because they decide who supplies the drafts: none at all
-// leaves it to the oversized pools, four is every WKC sheet's own count, and two
-// ranks past every pool count here share a pool with the two live ones.
+// leaves it to the oversized pools, four is every WKC sheet's own count, two
+// ranks past every pool count here share a pool with the two live ones, and
+// seeds 1, 3 and 5 alone all stand in one half.
 func TestFillBracketFormationAndBuilderAgree(t *testing.T) {
-	for _, ranks := range [][]int{nil, {1}, {1, 2}, {1, 2, 3}, {1, 2, 3, 4}, {1, 2, 301, 302}} {
-		for _, minSize := range []int{3, 4, 5} {
+	for _, ranks := range [][]int{nil, {1}, {1, 2}, {1, 2, 3}, {1, 2, 3, 4}, {1, 2, 3, 4, 5, 6}, {1, 3}, {2, 4}, {1, 3, 5}, {1, 2, 301, 302}} {
+		for _, minSize := range []int{2, 3, 4, 5, 8} {
 			t.Run(fmt.Sprintf("seeds %v, minimum %d", ranks, minSize), func(t *testing.T) {
 				t.Parallel()
-				for n := 2 * minSize; n <= 300; n++ {
-					p, d, err := FillBracketPoolCount(n, minSize, ranks)
-					if err != nil {
-						assert.ErrorContains(t, err, "seed more pools", "%d entrants", n)
+				for n := 2 * minSize; n <= 250; n++ {
+					if n < len(ranks) {
 						continue
-					}
-					players := makeUniquePlayers(n)
-					for i, r := range ranks {
-						players[i].Seed = r
 					}
 					for _, courts := range []int{1, 2, 4, 8, 16} {
 						what := fmt.Sprintf("%d entrants, %d shiaijo", n, courts)
-						pools, drawCourts, err := BuildPoolPhaseFillBracket(players, minSize, courts)
+						p, d, err := FillBracketPoolCount(n, minSize, ranks, courts)
 						require.NoError(t, err, what)
+						byes := NextPow2(p) - p - d
+
+						pools, drawCourts := fitPools(t, n, minSize, courts, ranks...)
 						require.Len(t, pools, p, what)
 						require.Equal(t, n, countPlayers(pools), what)
-						fillBracketSupplyHolds(t, pools, minSize, d, n, courts)
+						sizes := poolSizes(pools)
+						if slices.Max(sizes) > minSize+2 {
+							require.Equal(t, n/minSize, p, "%s: more than two over the minimum, and not Standard's count: %v", what, sizes)
+						}
+						if slices.Min(sizes) > minSize {
+							require.LessOrEqual(t, slices.Max(sizes)-slices.Min(sizes), 1, "%s: the leftover is not spread evenly: %v", what, sizes)
+						}
 
-						drafts, err := SelectFillBracketDraftIndices(pools, minSize, drawCourts)
-						require.NoError(t, err, what)
-						draw := BuildKnockoutDrawFillBracket(pools, minSize, drafts, drawCourts)
-						require.NotNil(t, draw, what)
-						leaves := SlotArray(draw.Root)
-						require.Len(t, leaves, p+d, what)
-						require.NotContains(t, leaves, "", "%s: a bye", what)
+						leaves := requireFitDraw(t, pools, minSize, drawCourts, what)
+						require.Len(t, leaves, NextPow2(p), what)
+						require.Equal(t, byes, countByes(leaves), "%s: byes", what)
+						if byes > 0 {
+							require.Greater(t, n, (p-1)*(minSize+2), "%s: one pool fewer would have filled the bracket", what)
+						}
 					}
 				}
 			})
 		}
 	}
-}
-
-// fillBracketSupplyHolds re-derives rule 4's supply guarantee on the ACTUAL
-// cut pools: at least `drafts` of them must be seeded or oversized (with a
-// 2nd place to give). If this ever fails on a P that FillBracketPoolCount
-// returned, the conservative max(seeded, oversized) lower bound in formation
-// has a hole.
-func fillBracketSupplyHolds(t *testing.T, pools []Pool, minSize, drafts, n, courts int) {
-	t.Helper()
-	candidates := 0
-	for _, p := range pools {
-		if fillBracketDraftCandidate(p, minSize) {
-			candidates++
-		}
-	}
-	require.GreaterOrEqualf(t, candidates, drafts,
-		"n=%d courts=%d: only %d seeded-or-oversized pools for %d drafts -- formation's supply guarantee (rule 4) failed on the actual cut", n, courts, candidates, drafts)
 }

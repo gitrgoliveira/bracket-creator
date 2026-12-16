@@ -233,10 +233,11 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // the seeding blocker validates with. Memoized because this walks the
   // roster and runs the full formation scan, and AdminSettings re-renders on
   // every keystroke of any settings field.
+  const shiaijo = (local.courts || []).length;
   const qualifierPreview = useMemo(() => {
     const drawPlayers = effectiveDrawPlayers(c.players, checkInApplies(tournament, local.checkInEnabled));
-    return computeQualifierPreview(drawPlayers.length, local.poolSize, local.poolWinners, seededRanks(drawPlayers));
-  }, [c.players, tournament, local.checkInEnabled, local.poolSize, local.poolWinners]);
+    return computeQualifierPreview(drawPlayers.length, local.poolSize, local.poolWinners, seededRanks(drawPlayers), shiaijo);
+  }, [c.players, tournament, local.checkInEnabled, local.poolSize, local.poolWinners, shiaijo]);
 
   // Schedule estimate (mp-zoh Phase 4): fetch per-competition estimate and
   // display it inline near the duration inputs. Re-fetches whenever the

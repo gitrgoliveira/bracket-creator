@@ -10,7 +10,7 @@
 //
 // Deliberately NOT a port of the actual pool-BUILDING code
 // (internal/helper.BuildPoolPhase / CreatePools / dojo-conflict avoidance):
-// this only reproduces the pool/qualifier COUNTS, mirroring three small
+// this only reproduces the pool/qualifier COUNTS, mirroring four small
 // pure functions on the Go side --
 //
 //   - internal/helper.PoolCount(n, minSize, isMax=false) == floor(n / minSize)
@@ -22,17 +22,12 @@
 //     the configured minimum size, and an oversized pool sends one extra
 //     qualifier. At pool-formation time (PoolCount's floor + remainder),
 //     the number of oversized pools is exactly `n - minSize*pools`.
-//   - internal/helper.FillBracketPoolCount(n, minSize, seedRanks): WKC's
-//     own formation rule (see that function's doc comment for the sheet
-//     derivation) -- pools of size minSize/minSize+1 that use every entrant
-//     (or, where no count does, Standard's own count with larger pools),
-//     the SMALLEST reachable power-of-two bracket, and within it the largest
-//     SUPPLIED even-draft pool count, then the largest supplied odd-draft
-//     one. Supply is seeded pools first (drafted 2nds come from the seeded
-//     pools, oversized ones as fallback), and only a seed rank at most the
-//     pool count guarantees its own pool -- which is why this mirror takes
-//     the roster's seed RANKS, not a count, and the preview can genuinely
-//     CHANGE when the operator seeds another pool.
+//   - internal/helper.FillBracketPoolCount(n, minSize, seedRanks, shiaijo): the
+//     pool count "Fit the knockout" cuts and how many pools send their 2nd (see
+//     that function's doc comment for the rule and its sheets). Which pools the
+//     seeds land in decides whether those 2nds can cross to the other half of
+//     the draw, so this mirror takes the roster's seed RANKS, not a count, and
+//     the shiaijo count, and carries helper.placeSeedIndices' placement.
 //   - internal/helper.NextPow2.
 //
 // See ValidateExtraQualifiers (internal/state/models.go) for the coupling
@@ -59,40 +54,131 @@ export function nextPow2(n) {
   return p;
 }
 
+const SHIAIJO_COUNTS = [1, 2, 4, 8, 16];
+
+// drawShiaijo mirrors helper.EffectiveDrawCourts: a draw of fewer pools than
+// shiaijo runs on the largest allowed count that each has a pool for.
+function drawShiaijo(pools, shiaijo) {
+  const asked = Number.isInteger(shiaijo) ? Math.min(Math.max(shiaijo, 1), 16) : 1;
+  return asked <= pools ? asked : SHIAIJO_COUNTS.filter((c) => c <= pools).pop();
+}
+
+// poolPriority mirrors helper.generatePoolPriority: the order in which one
+// shiaijo's n pools take their seeds (the two ends, the middle, then the widest
+// gap).
+function poolPriority(n) {
+  const order = new Set([0, n - 1, Math.floor((n - 1) / 2), Math.floor(n / 2)]);
+  while (order.size < n) {
+    const taken = [...order].sort((a, b) => a - b);
+    let widest = 0;
+    for (let i = 1; i < taken.length - 1; i++) {
+      if (taken[i + 1] - taken[i] > taken[widest + 1] - taken[widest]) widest = i;
+    }
+    const gap = taken[widest + 1] - taken[widest];
+    if (gap > 1) order.add(taken[widest] + Math.floor(gap / 2));
+    else for (let i = 0; i < n; i++) order.add(i);
+  }
+  return [...order];
+}
+
+// seedPoolRank mirrors helper.seedPoolRank and seedCourtOrder: the first four
+// seeds on the shiaijo of their own quarter of the draw, the others in turn.
+function seedPoolRank(i, pools, shiaijo) {
+  if (shiaijo < 2) return i % pools;
+  let court = i % shiaijo;
+  if (i < 4) {
+    const half = Math.floor(shiaijo / 2);
+    const pair = Math.floor(i / 2);
+    const quarter = (i % 2 === 0 ? 1 - pair : pair) * Math.floor(half / 2);
+    court = Math.min((i % 2) * half + quarter, shiaijo - 1);
+  }
+  const rank = Math.floor(i / shiaijo) * shiaijo + court;
+  return rank < pools ? rank : i % pools;
+}
+
+// seededPools mirrors helper.placeSeedIndices: the pools that hold a seed, as
+// positions in the order the pools are formed. It leaves out the dojos, which
+// only choose between pools that hold a seed already.
+function seededPools(ranks, n, pools, shiaijo) {
+  const priorities = Array.from({ length: shiaijo }, (_, c) => poolPriority(Math.ceil((pools - c) / shiaijo)));
+  const seeded = new Set();
+  const occupied = new Set();
+  for (const rank of ranks) {
+    const row = Math.floor((rank - 1) / pools);
+    const start = seedPoolRank(rank - 1, pools, shiaijo);
+    const inOrder = Array.from({ length: pools }, (_, offset) => {
+      const at = (start + offset) % pools;
+      const court = at % shiaijo;
+      return priorities[court][Math.floor(at / shiaijo)] * shiaijo + court;
+    });
+    const free = (pool) => row * pools + pool < n && !occupied.has(row * pools + pool);
+    let pool = row > 0 ? inOrder.find((p) => !seeded.has(p) && free(p)) : undefined;
+    if (pool === undefined) pool = inOrder.find(free);
+    let seat = row * pools + pool;
+    if (pool === undefined) {
+      seat = 0;
+      while (occupied.has(seat)) seat++;
+      if (seat >= n) continue;
+    }
+    occupied.add(seat);
+    seeded.add(seat % pools);
+  }
+  return seeded;
+}
+
+// poolHalves is the half of the draw each pool's winner stands in, for each way
+// helper.fillBracketDeal can share the leftover pools over the shiaijo. A single
+// shiaijo has both halves, and deals them the seeded pools in turn, then the
+// others (helper.singleShiaijoHalves).
+function poolHalves(pools, shiaijo, seeded) {
+  const all = Array.from({ length: pools }, (_, i) => i);
+  if (shiaijo < 2) {
+    const halves = [];
+    [...seeded, ...all.filter((i) => !seeded.has(i))].forEach((pool, turn) => { halves[pool] = turn % 2; });
+    return [halves];
+  }
+  // helper.leftoverCourts: from the outside in, one per half and one per quarter.
+  const half = Math.floor(shiaijo / 2);
+  const outsideIn = [];
+  for (let i = 0; i < half; i++) {
+    let c = 0;
+    for (let bit = 1, place = half / 2; place >= 1; bit *= 2, place /= 2) if (i & bit) c += place;
+    outsideIn.push(c, shiaijo - 1 - c);
+  }
+  const shared = pools - (pools % shiaijo);
+  return [(c) => c, (c) => outsideIn[c], (c) => shiaijo - 1 - outsideIn[c]]
+    .map((leftover) => all.map((i) => (i < shared ? i % shiaijo : leftover(i - shared))))
+    .map((courts) => courts.map((c) => Math.floor((2 * c) / shiaijo)));
+}
+
+// emptyPlaces mirrors helper.fillBracketDeal: the places no pool's 2nd can cross
+// to, which are byes, once the bigger pools are put where they are needed.
+function emptyPlaces(n, minSize, ranks, pools, shiaijo) {
+  const seeded = seededPools(ranks, n, pools, shiaijo);
+  const bigger = Math.min(n - minSize * pools, pools);
+  return Math.min(...poolHalves(pools, shiaijo, seeded).map((halves) => {
+    const short = [nextPow2(pools) / 2, nextPow2(pools) / 2];
+    halves.forEach((half, pool) => {
+      short[1 - half]--;
+      if (minSize >= 2 && seeded.has(pool)) short[half]--;
+    });
+    return Math.max(Math.max(short[0], 0) + Math.max(short[1], 0) - bigger, 0);
+  }));
+}
+
 // fillBracketPoolCount mirrors internal/helper.FillBracketPoolCount(n,
-// minSize, seedRanks). Returns:
-//   - { pools, drafts } for the chosen cut;
-//   - { unsupplied: true } when legal cuts exist but none can be supplied by
-//     this roster's seeded and oversized pools -- the Go original's
-//     "seed more pools" error, kept distinguishable from plain null so the
-//     settings preview can surface the remedy BEFORE the operator hits the
-//     same message as a 400 at generate-draw time;
-//   - null for invalid inputs, mirroring the Go function's other errors
-//     without their message text.
-//
-// The rule, kept in lockstep with the Go original (which carries the sheet
-// evidence): P in [ceil(n/(minSize+1)), floor(n/minSize)], or floor(n/minSize)
-// alone where that range is empty; the bracket is the
-// smallest power of two that range reaches (nextPow2 of the range's bottom);
-// within it, the largest SUPPLIED even-draft P, then the largest supplied
-// odd-draft P. A P is supplied when its draft count fits
-// max(|{rank <= P}|, n - minSize*P) -- only a seed rank at most the pool
-// count guarantees its own pool (a higher rank wraps into an already-seeded
-// one), the max never the sum because a seeded pool can also be the
-// oversized one, and the seed term is zero when minSize < 2 (a minimum-size
-// pool of one has no 2nd place to draft).
-//
-// Go's draw can settle for a lower count than this one where the seeds it
-// relies on all stand in one half of the draw (seeds 1 and 3 alone, say); that
-// depends on the shiaijo count, which the preview does not read.
-export function fillBracketPoolCount(n, minSize, seedRanks) {
+// minSize, seedRanks, shiaijo), which carries the rule and the sheets behind it.
+// Returns { pools, drafts } (drafts is how many pools send their 2nd too), or
+// null where the Go function refuses: an invalid input, or too few entrants for
+// two pools.
+export function fillBracketPoolCount(n, minSize, seedRanks, shiaijo) {
   if (!Number.isInteger(minSize) || minSize <= 0) return null;
-  if (!Number.isInteger(n) || n < minSize) return null;
+  if (!Number.isInteger(n) || n < 2 * minSize) return null;
   // Distinct positive integer ranks; anything else in a hand-fed array is
   // ignored rather than silently flipping the whole answer to the unseeded
   // regime.
   const ranks = [...new Set((Array.isArray(seedRanks) ? seedRanks : [])
-    .filter((r) => Number.isInteger(r) && r > 0))];
+    .filter((r) => Number.isInteger(r) && r > 0))].sort((a, b) => a - b);
   const maxP = Math.floor(n / minSize);
   const minP = Math.min(Math.ceil(n / (minSize + 1)), maxP);
   const bracket = nextPow2(minP);
@@ -101,14 +187,17 @@ export function fillBracketPoolCount(n, minSize, seedRanks) {
     const seedSupply = minSize >= 2 ? ranks.filter((r) => r <= p).length : 0;
     return bracket - p <= Math.max(seedSupply, n - minSize * p);
   };
+  const counts = [];
   for (const wantOdd of [0, 1]) {
     for (let p = top; p >= minP; p--) {
-      if ((bracket - p) % 2 === wantOdd && supplied(p)) {
-        return { pools: p, drafts: bracket - p };
-      }
+      if ((bracket - p) % 2 === wantOdd && supplied(p)) counts.push(p);
     }
   }
-  return { unsupplied: true };
+  if ((minP - 1) * (minSize + 2) >= n) counts.push(minP - 1);
+
+  const empty = (p) => emptyPlaces(n, minSize, ranks, p, drawShiaijo(p, shiaijo));
+  const pools = counts.find((p) => empty(p) === 0) ?? minP;
+  return { pools, drafts: nextPow2(pools) - pools - empty(pools) };
 }
 
 // bracketShape derives the knockout bracket size/byes/rounds for a given
@@ -136,10 +225,11 @@ function bracketShape(qualifiers) {
 // rule ONLY (drafted 2nds come from seeded pools first), so the standard and
 // larger-pools shapes never depend on them. The settings page derives them
 // from the same effective roster it derives n from (see effectiveDrawPlayers
-// below); omitting the argument previews the unseeded regime. The
-// fillBracket shape can also be { unsupplied: true } -- see
-// fillBracketPoolCount -- which formatQualifierPreviewLine renders as the
-// seeding remedy rather than the neutral placeholder.
+// below); omitting the argument previews the unseeded regime. shiaijo is how
+// many the competition runs on, for fill-bracket only too. The
+// fillBracket shape can also be { needs } -- the entrants two pools take, where
+// there are fewer and so no knockout to fill -- which formatQualifierPreviewLine
+// renders as what to change rather than as a one-pool knockout.
 //
 // Returns { standard, largerPools, fillBracket }, each either:
 //   - null, when that mode has no defined shape for these inputs (n < minSize,
@@ -156,7 +246,7 @@ function bracketShape(qualifiers) {
 // misleading 0-pool line. The create form does not call this at all -- it has
 // no roster by construction, so every result would be null; it renders the
 // placeholder directly.
-export function computeQualifierPreview(n, minSize, poolWinners, seedRanks) {
+export function computeQualifierPreview(n, minSize, poolWinners, seedRanks, shiaijo) {
   const roster = Number.isFinite(n) ? Math.trunc(n) : 0;
   // 2 is Go's EffectivePoolWinners default; resolving to 1 here (as an
   // earlier cut did) halved the preview for a legacy pool_winners: 0 record.
@@ -181,10 +271,10 @@ export function computeQualifierPreview(n, minSize, poolWinners, seedRanks) {
   const largerQualifiers = standardQualifiers + oversized;
   const largerPools = { pools, oversized, qualifiers: largerQualifiers, ...bracketShape(largerQualifiers) };
 
-  const fill = fillBracketPoolCount(roster, minSize, seedRanks);
-  const fillBracket = fill && !fill.unsupplied
+  const fill = fillBracketPoolCount(roster, minSize, seedRanks, shiaijo);
+  const fillBracket = fill
     ? { pools: fill.pools, drafts: fill.drafts, qualifiers: fill.pools * winners + fill.drafts, ...bracketShape(fill.pools * winners + fill.drafts) }
-    : fill; // null, or the { unsupplied: true } sentinel, both passed through
+    : { needs: 2 * minSize };
 
   return { standard, largerPools, fillBracket };
 }
@@ -196,12 +286,8 @@ export function computeQualifierPreview(n, minSize, poolWinners, seedRanks) {
 // so the caller can fall back to a neutral placeholder.
 export function formatQualifierPreviewLine(shape) {
   if (!shape) return null;
-  if (shape.unsupplied) {
-    // The Go generate-draw error's remedy, surfaced where the operator can
-    // still act on it cheaply. Deliberately not the neutral placeholder:
-    // legal cuts exist for this roster, only the drafted 2nd places have no
-    // pool to come from yet.
-    return "Needs seeded pools to draft second places from: seed a pool or two, or adjust the participant count or pool size.";
+  if (shape.needs) {
+    return `Fit the knockout needs at least 2 pools, so ${shape.needs} participants: add participants, or lower Players per pool.`;
   }
   const byesText = shape.byes === 0 ? "no byes" : `${shape.byes} bye${shape.byes === 1 ? "" : "s"}`;
   return `${shape.pools} pool${shape.pools === 1 ? "" : "s"} -> ${shape.qualifiers} qualifier${shape.qualifiers === 1 ? "" : "s"} -> ${shape.bracketSize}-slot knockout (${byesText})`;
@@ -341,7 +427,7 @@ export function extraQualifiersHint(extraQualifiers, minSize) {
     return `Same pools; ${over}-person pools send their top 2.`;
   }
   if (extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET) {
-    return "Fewer, fatter pools; the bracket fills exactly, no byes.";
+    return "Pools sized to fill the bracket: no byes, except at a few small sizes.";
   }
   return "Every pool sends the same top-N; the bracket is padded with byes.";
 }

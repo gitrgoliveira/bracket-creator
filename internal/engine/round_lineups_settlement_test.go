@@ -303,15 +303,13 @@ func TestRoundLineups_EveryMatchOfARealDrawShowsWhatV211Showed(t *testing.T) {
 }
 
 // TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups: a draw that fails after it
-// wrote its matches (here the fill-bracket half-capacity refusal, which
-// generatePoolPreviewBracket raises once generatePools has saved the pools) leaves
+// wrote its matches (here one stopped once generatePools has saved them) leaves
 // the competition in Setup, with those matches on disk. The write that saved them
 // gave every legacy team a lineup at each match it was seated in and recorded the
-// pairs. The operator seeds more of the field, as the refusal advises, and retries: the new
-// draw reuses the match ids with other pairings, so what the failed attempt
-// settled belongs to a draw that no longer exists. The retried draw is settled
-// from nothing, and each team shows what v2.1.1 showed at the matches of the draw
-// that stands.
+// pairs. The operator seeds more of the field and retries: the new draw reuses the
+// match ids with other pairings, so what the failed attempt settled belongs to a
+// draw that no longer exists. The retried draw is settled from nothing, and each
+// team shows what v2.1.1 showed at the matches of the draw that stands.
 func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 	_, seed, dir := setupTestEngine(t)
 	const compID = "round-lineups-retried-draw"
@@ -359,9 +357,14 @@ func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 	require.NoError(t, err)
 	eng := New(store)
 
-	err = eng.StartCompetition(compID)
-	var refusal *ValidationError
-	require.ErrorAs(t, err, &refusal, "precondition: the draw with six seeds is refused after its pools were saved")
+	stopped, err := store.LoadCompetition(compID)
+	require.NoError(t, err)
+	roster, err = store.LoadParticipants(compID, false)
+	require.NoError(t, err)
+	seeds, err := store.LoadSeeds(compID)
+	require.NoError(t, err)
+	_, err = eng.generatePools(stopped, roster, seeds, nil)
+	require.NoError(t, err)
 	failed, err := store.LoadPoolMatches(compID)
 	require.NoError(t, err)
 	require.NotEmpty(t, failed, "precondition: the failed attempt left its matches on disk")

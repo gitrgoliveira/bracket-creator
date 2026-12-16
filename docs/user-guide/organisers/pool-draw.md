@@ -27,7 +27,7 @@ Two settings are refused rather than drawn:
 
 Both refusals name the entrant count and the pool size. Both are resolved the same way: reduce the pool size, add entrants, or change the format to League.
 
-The **Fit the knockout** qualifier option chooses its own pool count so that the qualifiers fill the bracket exactly. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool). Which pool each competitor lands in still follows the rules in [Who lands in which pool](#who-lands-in-which-pool).
+The **Fit the knockout** qualifier option chooses its own pool count so that the qualifiers fill the bracket. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool). Which pool each competitor lands in still follows the rules in [Who lands in which pool](#who-lands-in-which-pool).
 
 ## Who lands in which pool
 

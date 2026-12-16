@@ -30,13 +30,12 @@ import (
 // for, pointing at the wrong setting.
 //
 // The fixture makes the two messages distinguishable: 7 entrants at pool size 5
-// has no fill-bracket formation (the search range is empty, ceil(7/6)=2 > 1 =
-// floor(7/5)), so the pre-fix order fails inside FillBracketPoolCount and never
+// makes one pool and so has no fill-bracket formation, so the pre-fix order fails inside FillBracketPoolCount and never
 // reaches the sizing rule at all.
 //
 // Fault injection (verified): moving the ValidateExtraQualifiers call back below
 // the formation dispatch turns this red with
-// "no pool count fits 7 entrants at minimum pool size 5".
+// "a knockout needs at least 2 pools".
 func TestStartCompetition_FillBracket_MaxSizing_ReportsTheSettingNotTheFormation(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	compID := "fill-bracket-max-sizing"
@@ -57,7 +56,7 @@ func TestStartCompetition_FillBracket_MaxSizing_ReportsTheSettingNotTheFormation
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
 	assert.Contains(t, ve.Error(), "requires minimum-players-per-pool sizing",
 		"the operator must be told which SETTING is wrong")
-	assert.NotContains(t, ve.Error(), "no pool count fits",
+	assert.NotContains(t, ve.Error(), "at least 2 pools",
 		"formation ran before the setting was validated: the operator is handed an entrant-count complaint for a sizing-mode mistake")
 
 	comp, err := store.LoadCompetition(compID)

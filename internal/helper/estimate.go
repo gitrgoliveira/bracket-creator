@@ -67,12 +67,6 @@ type EstimateMatchCountsInput struct {
 	// a bronze (third-place) match. Derived from
 	// state.Competition.RequiresSingleThirdPlace().
 	SingleThirdPlace bool
-
-	// Draft marks the estimate for an unsaved competition or a competition whose
-	// roster is still being built (in setup). Such a competition may have unseeded
-	// entrants, so a fill-bracket draw is estimated as if it were seeded enough for
-	// the draw to run, rather than refused with "seed more pools".
-	Draft bool
 }
 
 // EstimateMatchCounts returns the expected number of pool matches and
@@ -179,31 +173,6 @@ func estimateMixed(in EstimateMatchCountsInput) (poolMatchCount, knockoutMatchCo
 	var numFinalists int
 
 	if in.ExtraQualifiers == QualifierModeFillBracket {
-		if in.Draft {
-			// A draft or competition still in setup may not have a complete
-			// seeded roster yet, so estimate the draw the organiser gets once
-			// it is seeded: seeding the first ceil(n/(size+1)) entrants supplies
-			// every drafted 2nd place FillBracketPoolCount can ask for, and seeds
-			// move no one between pool sizes, so the counts are the seeded draw's.
-			minPools := (in.PlayerCount + in.PoolSize) / (in.PoolSize + 1)
-			used := make(map[int]bool, len(in.SeedRanks)+minPools)
-			for _, r := range in.SeedRanks {
-				if r > 0 {
-					used[r] = true
-				}
-			}
-			nextRank := 1
-			for i := 0; i < minPools && i < len(synth); i++ {
-				if synth[i].Seed != 0 {
-					continue
-				}
-				for used[nextRank] {
-					nextRank++
-				}
-				synth[i].Seed = nextRank
-				used[nextRank] = true
-			}
-		}
 		pools, _, perr := BuildPoolPhaseFillBracket(synth, in.PoolSize, 1)
 		if perr != nil {
 			return 0, 0, &EstimateCountError{Err: perr}

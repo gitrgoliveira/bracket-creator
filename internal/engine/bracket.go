@@ -158,8 +158,8 @@ func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competi
 	if err != nil {
 		// NEVER fall back to the uniform builder here (bc-qual LP-3a review item
 		// (b)): that would seat the wrong number of qualifiers per pool without
-		// telling anyone. The reason is one the organiser can act on.
-		return validationErrorf("competition %s: the %s qualifier draw could not be built for %d pools across %d court(s): %s", comp.ID, comp.ExtraQualifiers, len(pools), len(comp.Courts), err)
+		// telling anyone.
+		return validationErrorf("competition %s: %s", comp.ID, err)
 	}
 
 	// nil drawOrder: a pool-fed bracket's leaves are pool-origin placeholders,

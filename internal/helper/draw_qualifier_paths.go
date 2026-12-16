@@ -204,8 +204,8 @@ func minSeedRankPerPool(seedPoolIdx map[int]int) map[int]int {
 // SelectFillBracketDrafts' own poolIsSeeded/poolSeedRank scan sees exactly
 // the real seeding, without a single real competitor being placed.
 //
-// Returns nil when selection or placement refuses this shape (out of
-// fill-bracket's scope for this roster/court count): production's own
+// Returns nil when selection or placement refuses this shape (a single pool, or
+// a shiaijo count that is not 1, 2, 4, 8 or 16): production's own
 // draw-build step reaches the identical refusal independently
 // (buildPoolFedDraw), so the distributor degrading to "score every candidate
 // as equally safe" here costs nothing a caller was not already going to be

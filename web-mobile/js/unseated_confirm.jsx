@@ -6,8 +6,9 @@
 // only the organiser's rebuild puts them back. The first knockout match closes
 // that door, so whoever starts it is told first. Who is missing is fixed when
 // the knockout is drawn, so the device knows before the tap, offline too: the
-// organiser's reads carry the count (`unseated` beside each competition,
-// handlers_viewer.go viewerUnseated) and nothing is fetched to find out.
+// organiser's reads, and every read of a self-run tournament, carry the count
+// (`unseated` beside each competition, handlers_viewer.go viewerUnseated) and
+// nothing is fetched to find out.
 //
 // The question is the browser's alone. The server does not refuse the start: an
 // offline start would meet that refusal only when it replays, after the match

@@ -482,7 +482,7 @@ func loadViewerCompetition(store *state.Store, compID, courtFilter string, names
 // before the first knockout match. nil (the key is then absent) when nobody is
 // missing and, in an officiated tournament, for every caller but the organiser.
 // A self-run tournament answers every caller alike (publicNames.judge), so the
-// count rides on every answer there and only the organiser's screens read it. A
+// count rides on every answer there, for the public score sheet's question. A
 // count that could not be worked out is logged and left out: the competition's
 // Overview asks for itself and says when it cannot check.
 func viewerUnseated(store *state.Store, names *publicNames, aud audience, comp *state.Competition, bracket *state.Bracket, pools []helper.Pool) *engine.UnseatedSummary {

@@ -152,7 +152,7 @@ func TestUnseated_Refusals(t *testing.T) {
 // unseatedCount reads a competition's `unseated` count off the three viewer
 // reads the organiser's screens load, and checks that they agree: nil when none
 // carries it.
-func unseatedCount(t *testing.T, r *gin.Engine, compID, password string) *engine.UnseatedSummary {
+func unseatedCount(t *testing.T, r *gin.Engine, store *state.Store, compID, password string) *engine.UnseatedSummary {
 	t.Helper()
 	type item struct {
 		Config   struct{ ID string }
@@ -186,10 +186,20 @@ func unseatedCount(t *testing.T, r *gin.Engine, compID, password string) *engine
 			assert.Equal(t, detail.Unseated, c.Unseated, "the court's feed agrees")
 		}
 	}
+	var home *engine.UnseatedSummary
 	var window struct{ Competitions []item }
 	read("/window", &window)
 	for _, c := range window.Competitions {
-		assert.Nil(t, c.Unseated, "the public home is never told")
+		if c.Config.ID == compID {
+			home = c.Unseated
+		}
+	}
+	tour, err := store.LoadTournament()
+	require.NoError(t, err)
+	if tour.IsSelfRun() {
+		assert.Equal(t, detail.Unseated, home, "a participant opens the score sheet from the public home too")
+	} else {
+		assert.Nil(t, home, "an officiated tournament's public home is never told")
 	}
 	return detail.Unseated
 }
@@ -198,36 +208,36 @@ func TestUnseated_TheOrganisersReadsCountWhoIsMissing(t *testing.T) {
 	r, store, _ := shortKnockout(t, nil)
 	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}}))
 
-	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}, unseatedCount(t, r, "short", "test-pass"))
-	assert.Nil(t, unseatedCount(t, r, "short", ""), "the public is told nothing")
+	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}, unseatedCount(t, r, store, "short", "test-pass"))
+	assert.Nil(t, unseatedCount(t, r, store, "short", ""), "the public is told nothing")
 	// Published, so the public reads the draw itself, and still no count.
 	comp, err := store.LoadCompetition("short")
 	require.NoError(t, err)
 	comp.Status, comp.DrawHidden = state.CompStatusPools, false
 	require.NoError(t, store.SaveCompetition(comp))
-	assert.Nil(t, unseatedCount(t, r, "short", ""))
+	assert.Nil(t, unseatedCount(t, r, store, "short", ""))
 
 	require.NoError(t, store.UpdateBracket("short", func(b *state.Bracket) error {
 		b.Rounds[0][0].Status = state.MatchStatusRunning
 		return nil
 	}))
-	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true}, unseatedCount(t, r, "short", "test-pass"),
+	assert.Equal(t, &engine.UnseatedSummary{Count: 9, Winners: true}, unseatedCount(t, r, store, "short", "test-pass"),
 		"a knockout under way can no longer be rebuilt")
 }
 
 // A self-run tournament answers every caller alike, so the count rides on every
-// read there; only the organiser's screens show it.
+// read there, the public home included: its participants start the matches.
 func TestUnseated_ASelfRunTournamentCountsForEveryCaller(t *testing.T) {
 	r, store, _ := shortKnockout(t, nil)
 	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}, Mode: state.TournamentModeSelfRun}))
 	want := &engine.UnseatedSummary{Count: 9, Winners: true, CanRebuild: true}
-	assert.Equal(t, want, unseatedCount(t, r, "short", "test-pass"))
-	assert.Equal(t, want, unseatedCount(t, r, "short", ""))
+	assert.Equal(t, want, unseatedCount(t, r, store, "short", "test-pass"))
+	assert.Equal(t, want, unseatedCount(t, r, store, "short", ""))
 }
 
 func TestUnseated_AKnockoutThatHoldsEveryoneCountsNobody(t *testing.T) {
 	r, store, _ := shortKnockout(t, nil)
 	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "test-pass", Courts: []string{"A"}}))
 	require.Equal(t, http.StatusOK, knockoutRequest(r, http.MethodPost, "short", "rebuild").Code)
-	assert.Nil(t, unseatedCount(t, r, "short", "test-pass"))
+	assert.Nil(t, unseatedCount(t, r, store, "short", "test-pass"))
 }

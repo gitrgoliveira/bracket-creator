@@ -10850,8 +10850,9 @@ components:
         How many places that qualify have no place in the competition's saved
         knockout (GET /api/competitions/{id}/knockout/unseated says which). It
         names nobody. Absent when nobody is missing. In an officiated
-        tournament only the organiser's answer carries it; a self-run
-        tournament answers every caller alike, so every answer carries it there.
+        tournament only the organiser's answer carries it, and GET
+        /api/viewer/window never does; a self-run tournament answers every
+        caller alike, so every answer carries it there, that one included.
       properties:
         count:
           type: integer

@@ -16,8 +16,10 @@
 //
 // What it knows about a competition comes from the surfaces that hold it
 // (noteFirstResultCompetitions): the court console notes its court feed, and an
-// admin host notes the tournament it shows. A competition no surface has noted
-// is not asked about; nothing is fetched to find out.
+// admin host notes the tournament it shows. The public page of a self-run
+// tournament notes the second question below alone (notePublicCompetitions). A
+// competition no surface has noted is not asked about; nothing is fetched to
+// find out.
 //
 // Every door asks through confirmFirstResult, the one question:
 // attemptScoreWrite (write_result.jsx), which every editor's start, finish and
@@ -88,6 +90,18 @@ export function noteFirstResultCompetitions(comps, tournament) {
         });
         if (!c.status || c.status === 'setup') agreed.delete(c.id);
         noteUnseated(c);
+    }
+}
+
+// notePublicCompetitions: the same for the public page of a self-run
+// tournament, whose participants start their own matches. Only who the knockout
+// leaves out is noted: a participant is never asked whether to start the
+// competition. Never call it in an officiated tournament: the public answers
+// there carry no count, which would read as nobody missing and forget what this
+// device's organiser agreed to.
+export function notePublicCompetitions(comps) {
+    for (const c of comps || []) {
+        if (c && c.id) noteUnseated(c);
     }
 }
 

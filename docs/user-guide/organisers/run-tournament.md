@@ -602,7 +602,7 @@ If the app cannot check, because the connection is down for example, the Overvie
 
 Starting the first knockout match closes that door, so the app asks first, on every screen that can start or score one. **Don't start** leaves the match in the queue, so you can rebuild the knockout. **Start anyway** starts it, and the same device does not ask again for that competition. With **Finish + Start Next**, the finished match is saved either way. A device that is offline asks too, and the start is sent when the link is back.
 
-In a [self-run](operating-modes.md#self-run-mode) tournament, participants who score a match themselves are not asked. Check the dashboard and rebuild the knockout before its first match.
+In a [self-run](operating-modes.md#self-run-mode) tournament, participants start their own matches, so the public score sheet asks them the same question. It tells them how many are missing, never who. Only you can rebuild the knockout, so check the dashboard before its first match.
 
 Once a knockout match has started, the notice still names the people who are missing, but the knockout can no longer be rebuilt.
 

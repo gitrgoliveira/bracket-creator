@@ -52,8 +52,7 @@ function _stampCourtControl(payload, court) {
 // (first_result_confirm.jsx). recordScore and recordDecision are the only calls
 // that record a result, so every screen passes here whether or not it asked
 // sooner; one that did has its answer remembered and is not asked again. Null
-// when nothing is asked, so such a write still goes out in the same tick. A page
-// that notes no competition (the public score sheet) is never asked.
+// when nothing is asked, so such a write still goes out in the same tick.
 function _askFirst(compId, matchId, result) {
     if (!writeRecordsResult(result) || !firstResultAsks(compId, matchId)) return null;
     return askFirstResult({

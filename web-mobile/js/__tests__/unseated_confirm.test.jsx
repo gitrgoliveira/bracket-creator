@@ -138,6 +138,21 @@ describe('the question', () => {
     });
 });
 
+// The public page of a self-run tournament, whose participants start their own
+// matches.
+describe('what the public page notes', () => {
+    it('asks about the knockout alone, never about starting a drawn competition', async () => {
+        first.notePublicCompetitions([comp({ status: 'draw-ready' }), null, {}]);
+        expect(first.firstResultAsks('c1', 'Pool A-0')).toBe(false);
+        expect(asks()).toBe(true);
+        const confirmDialog = vi.fn().mockResolvedValue(true);
+        expect(await first.confirmFirstResult({ confirmDialog, compId: 'c1', matchId: 'm-r1-0' })).toBe(true);
+        expect(confirmDialog.mock.calls.map(([q]) => q.title)).toEqual(['9 pool winners have no place']);
+        expect(asks()).toBe(false);
+        first.notePublicCompetitions(undefined);
+    });
+});
+
 // The doors of the API are the last ones: a screen that forgets to ask still
 // cannot start the match without the question.
 describe('the API asks, whatever screen calls it', () => {
@@ -176,8 +191,6 @@ describe('the API asks, whatever screen calls it', () => {
         await API.recordScore('c1', m.id, { status: 'running' }, 'pw', m);
         expect(window.confirmDialog).not.toHaveBeenCalled();
     });
-    // The public score sheet notes no competition, so a participant in a
-    // self-run tournament is never asked and never stopped.
     it('asks nothing on a page that noted no competition', async () => {
         window.confirmDialog = undefined;
         const answer = await API.recordScore('c1', m.id, { status: 'running' }, '', m);

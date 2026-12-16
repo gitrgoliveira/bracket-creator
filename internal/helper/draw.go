@@ -708,9 +708,14 @@ func sortBySeedThenPoolOrder(occ []drawOccupant, pools []Pool) []drawOccupant {
 }
 
 // bigBlockHalfSlots fills one half's 8-slot quadrant pair from its occupants
-// (already in byePrecedenceLess order) via bigBlockHalfRoles.
+// (already in sortBySeedThenPoolOrder order) via bigBlockHalfRoles. It returns nil,
+// never an empty half, for a count the role table does not cover, so the
+// caller falls back to another layout instead of losing that half's occupants.
 func bigBlockHalfSlots(half []drawOccupant, top bool) []string {
 	roles := bigBlockHalfRoles(len(half), top)
+	if roles == nil {
+		return nil
+	}
 	out := make([]string, len(roles))
 	for i, r := range roles {
 		if r >= 0 {
@@ -722,7 +727,7 @@ func bigBlockHalfSlots(half []drawOccupant, top bool) []string {
 
 // bigBlockHalfRoles is the per-occupant-count (h) shape of one half of a
 // uniformBigBlockSlots block, as an 8-slot array of occupant indices (-1 for
-// an empty slot), occupants numbered 0..h-1 in byePrecedenceLess order.
+// an empty slot), occupants numbered 0..h-1 in sortBySeedThenPoolOrder order.
 //
 // Each half is two 4-slot quadrants. A "leaf-leaf" quadrant [x,"",y,""] has
 // two occupants who both skip round 1 (their round-1 partner slot is empty)

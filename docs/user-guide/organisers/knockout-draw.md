@@ -35,7 +35,9 @@ Requires **Winners per pool** set to 1. It works at any size, including a compet
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
 
-Either way the two qualifiers from the same pool cannot meet before the final, and the extra qualifier always fights in the first round.
+On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, and from the quarter-finals on eight.
+
+The extra qualifier always fights in the first round.
 
 ### Fit the knockout
 

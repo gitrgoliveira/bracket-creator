@@ -241,7 +241,8 @@ func buildPerPoolDraw(pools []Pool, defaultWinners int, overrides map[int]int, p
 // 2nd, must stay on uniformBigBlockSlots exactly as LP-2 left it); a court
 // with a crossed-in occupant goes through the LP-3a mixed-rank layout below,
 // falling back to LP-3b's small-block layout when the destination is too
-// small for that (crossedBigBlockSlots' own domain is total >= 9).
+// small for that (crossedBigBlockSlots' own domain is total 9 to 16), and to
+// the general layouts beyond that.
 func buildPerPoolCourtBlock(home []drawOccupant, crossed []drawOccupant, pools []Pool, court, numCourts int) *Node {
 	if len(crossed) == 0 {
 		return buildBlock(home, pools, false)
@@ -298,9 +299,12 @@ func crossedBlockLayouts(home, crossed []drawOccupant, pools []Pool, court, numC
 
 // buildEvidencedCrossedBlock is the pair of layouts transcribed from the EKC
 // sheets (LP-3a), which between them cover one crossed occupant seated among
-// enough home 1sts to fill their role tables. Returns nil for anything else.
+// enough home 1sts to fill their role tables. Returns nil for anything else,
+// a block that also holds the crossed occupant's own pool winner included: on
+// every sheet that winner is on another shiaijo, so these layouts do not keep
+// the two in opposite halves (buildCrossedBlockHalved does).
 func buildEvidencedCrossedBlock(home, crossed []drawOccupant, pools []Pool, court, numCourts int) *Node {
-	if len(crossed) != 1 || len(home) == 0 {
+	if len(crossed) != 1 || len(home) == 0 || blockHoldsOwnPoolWinner(home, crossed) {
 		return nil
 	}
 	top := crossedHalfIsTop(court, numCourts)
@@ -328,9 +332,9 @@ func buildEvidencedCrossedBlock(home, crossed []drawOccupant, pools []Pool, cour
 //
 // It takes no court index because crossedHalfIsTop's inboard-half convention
 // does not reach here: that is a detail read off the big sheet blocks, which
-// buildEvidencedCrossedBlock still owns. The blocks this function lays out
-// are smaller than anything a sheet shows, so there is no inboard observation
-// to honour -- only rule 3, which its caller checks outright.
+// buildEvidencedCrossedBlock still owns. No sheet shows the blocks this
+// function lays out, so there is no inboard observation to honour -- only
+// rule 3, which its caller checks outright.
 func buildGeneralCrossedBlock(home, crossed []drawOccupant, pools []Pool, lay blockLayout) *Node {
 	if len(home)+len(crossed) < 2 {
 		return nil // a lone occupant has nobody to fight
@@ -593,7 +597,7 @@ func spliceCrossedIntoRoles(roles []int, homes []drawOccupant, crossed drawOccup
 // crossedBigBlockSlots (above) needs bigBlockHalfRoles' h in [4,8] on BOTH
 // the crossed-hosting half AND its sibling at once -- it splits a block into
 // two halves of up to 8 occupants each, so it only has room to operate from
-// total = 9 up. A destination court whose TOTAL (home 1sts plus the one
+// total = 9 up to 16. A destination court whose TOTAL (home 1sts plus the one
 // crossed-in qualifier) is 8 or fewer therefore returned nil and the whole
 // larger-pools draw refused to build, even though the 33rd EKC 2025 Junior
 // Individual Male sheet (jim2025draw-04.png) witnesses exactly this shape:

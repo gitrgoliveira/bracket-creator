@@ -1,6 +1,7 @@
 package helper
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -233,4 +234,86 @@ func TestPerPoolTwoOversizedPoolsSharingACourt(t *testing.T) {
 		assert.Contains(t, seated, p.PoolName+"-2nd")
 	}
 	assertEveryExtraFightsInRoundOne(t, draw)
+}
+
+// TestPerPoolSeatsEveryQualifierExactlyOnce is the property every draw owes the
+// competitors: each pool's winner, and the 2nd of each oversized pool, has one
+// place in the knockout. It sweeps the real pool phase, because the fault it
+// was written for hid in single sizes: a shiaijo with 16 pools of its own and
+// one crossed 2nd (49 entrants, minimum 3, one shiaijo) lost nine pool winners,
+// while 48 and 50 entrants drew right. So the sweep goes past 16 pools a
+// shiaijo at every shiaijo count it draws.
+//
+// The sizes the layouts cannot seat are pinned: they are refused, which the
+// organiser sees, and a size that starts to be refused is a draw lost.
+func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		minSize, courts, maxPools int
+		refused                   []int
+	}{
+		{minSize: 3, courts: 1, maxPools: 40},
+		{minSize: 3, courts: 2, maxPools: 40},
+		{minSize: 3, courts: 4, maxPools: 70},
+		{minSize: 3, courts: 8, maxPools: 132},
+		{minSize: 4, courts: 1, maxPools: 40, refused: []int{27, 59, 123}},
+		{minSize: 4, courts: 2, maxPools: 40},
+		{minSize: 5, courts: 1, maxPools: 40, refused: []int{29, 33, 69, 73, 149, 153}},
+		{minSize: 5, courts: 2, maxPools: 40},
+	} {
+		t.Run(fmt.Sprintf("minimum %d on %d shiaijo", tc.minSize, tc.courts), func(t *testing.T) {
+			t.Parallel()
+			var refused []int
+			for entrants := 2 * tc.minSize; entrants < (tc.maxPools+1)*tc.minSize; entrants++ {
+				if entrants%tc.minSize == 0 {
+					continue // no oversized pool, so no extra qualifier
+				}
+				pools, oversized, draw := perPoolSmallDraw(t, entrants, tc.minSize, tc.courts)
+				if draw == nil {
+					refused = append(refused, entrants)
+					continue
+				}
+
+				want := make([]string, 0, len(pools)+len(oversized))
+				for _, p := range pools {
+					want = append(want, p.PoolName+"-1st")
+				}
+				for _, p := range oversized {
+					want = append(want, p.PoolName+"-2nd")
+				}
+				assert.ElementsMatchf(t, want, TreeLeafLabels(draw.Root), "%d entrants in %d pools", entrants, len(pools))
+				assertEveryExtraFightsInRoundOne(t, draw)
+			}
+			assert.Equal(t, tc.refused, refused, "the entrant counts that are refused")
+		})
+	}
+}
+
+// TestPerPoolSingleShiaijoKeepsAPoolsQualifiersInOppositeHalves sweeps the
+// 2026-08-20 ruling on crossNeighbourCourt: on one shiaijo the extra qualifier
+// sits in the opposite half from its own pool's winner, so the two can only
+// meet in the final. The sheet layouts know nothing of it, since on a sheet the
+// winner is always on another shiaijo; with 22 entrants they paired Pool A's
+// winner and 2nd in round 1.
+func TestPerPoolSingleShiaijoKeepsAPoolsQualifiersInOppositeHalves(t *testing.T) {
+	t.Parallel()
+	for _, minSize := range []int{3, 4, 5} {
+		t.Run(fmt.Sprintf("minimum %d", minSize), func(t *testing.T) {
+			t.Parallel()
+			for entrants := 2 * minSize; entrants < 41*minSize; entrants++ {
+				if entrants%minSize == 0 {
+					continue // no oversized pool, so no extra qualifier
+				}
+				_, oversized, draw := perPoolSmallDraw(t, entrants, minSize, 1)
+				if draw == nil {
+					continue // pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
+				}
+				left := TreeLeafLabels(draw.Root.Left)
+				for _, p := range oversized {
+					assert.NotEqualf(t, slices.Contains(left, p.PoolName+"-1st"), slices.Contains(left, p.PoolName+"-2nd"),
+						"%d entrants: both qualifiers of %s are in one half", entrants, p.PoolName)
+				}
+			}
+		})
+	}
 }

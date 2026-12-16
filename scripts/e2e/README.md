@@ -131,14 +131,16 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
     fixtures/self-run.mjs   a self-run tournament as a competitor meets it:
                             the public page's four doors to a match, Report
                             result and the overlay editors
-    fixtures/public.mjs     the public viewer and the TV board; the readers of
+    fixtures/public.mjs     the public viewer, its Schedule page's tabs
+                            (openMatchList) and the TV board; the readers of
                             the watch picker and the schedule filter's options
                             (pickerEntries); schedule rows; the watchlist hero;
                             the doors to a match card (homeNowRow, poolRow,
                             upNextRow); the card's marks (cardMarks)
-    fixtures/calendar.mjs   the tournament's days and pauses (Edit details);
-                            the competition calendar: its blocks, clock rows,
-                            the Move dialog and Undo, line boxes and overlaps
+    fixtures/calendar.mjs   the competition calendar: Publish calendar and the
+                            public calendar's rows and blocks, pauses, the
+                            organiser calendar's blocks and clock rows, the
+                            Move dialog and Undo, line boxes and overlaps
     fixtures/organiser.mjs  the Excel downloads (results and blank template,
                             and the Pool Draw sheet's pools), folder import,
                             /reset, logo and sponsor uploads, the Backup and
@@ -171,8 +173,13 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   real length opened by a tap, press and hold
                                   to drag, a same-start pair at its real time
                                   with the second on top, a raised block's
-                                  Move clear of its lines, and the tablet's
-                                  Move clear of the names
+                                  Move clear of its lines, the tablet's
+                                  Move clear of the names, an empty
+                                  calendar where pauses are added, changed
+                                  and removed and a tap on an empty time
+                                  opens the add form filled in, and a
+                                  mouse drag scrolling at the window's
+                                  edge to an empty afternoon then Undo
       knockout-mixed-individual   the court operator's review of individual
                                   competitions (pools and knockout), and the
                                   bead guards (bc-ltap and others)
@@ -294,6 +301,13 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   Competitions are seeded from a second
                                   operator context; every result is entered on
                                   a phone
+      public-calendar.public      the public Schedule page has no tabs until the
+                                  organiser taps Publish calendar; an open page
+                                  gains Calendar and Every match by itself; a
+                                  spectator lands on Calendar, a list on a phone
+                                  and the read-only grid on a desktop, with the
+                                  competition and the pauses; Unpublish takes
+                                  the tabs away again
       draw-visibility.public      a draft draw kept off a spectator's phone and
                                   the TV board until Publish draw; Unpublish
                                   takes it away again; starting a hidden draw
@@ -367,7 +381,8 @@ Two projects, both Chromium:
   Every journey runs here unless its file is named `*.public.spec.mjs`.
 - `public`: a phone in portrait (390x844), for journeys about a public surface
   alone (`*.public.spec.mjs`): `spectator.public`, `league.public`,
-  `public-names.public`, `self-run-public.public` and `draw-visibility.public`.
+  `public-names.public`, `self-run-public.public`, `draw-visibility.public` and
+  `public-calendar.public`.
   Each seeds from a second context opened with `OPERATOR_DEVICE`. Other public
   checks stay on the
   `operator` project, through a second context.

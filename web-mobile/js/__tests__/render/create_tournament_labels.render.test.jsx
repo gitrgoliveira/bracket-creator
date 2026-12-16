@@ -37,7 +37,8 @@ describe('the first-run tournament form', () => {
   it('names every field by its visible label', () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
     expect(screen.getByLabelText('Tournament Name').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Date').type).toBe('date');
+    expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
+    expect(screen.getByLabelText('Number of days')).toHaveValue(1);
     expect(screen.getByLabelText('Venue').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Number of Shiaijo (courts)').type).toBe('number');
     expect(screen.getByLabelText('Admin Password').type).toBe('password');

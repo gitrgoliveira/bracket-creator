@@ -27,9 +27,10 @@ export function awardsBase(compID) {
 // request-only confirmation of a public-names change (it is never stored, so a
 // copy kept in local state would confirm every later save). The sponsors
 // are not the save's: the server carries the stored list over, so a list
-// riding the payload is only the form's older copy.
+// riding the payload is only the form's older copy. Nor is whether
+// there is a public calendar (hasCalendar), which the server works out.
 function documentFields(payload) {
-    const { writeId: _w, session: _s, basis: _b, password: _p, confirmPublicNames: _cp, tournamentVersion: _t, awardsVersion: _a, competitions: _c, sponsors: _sp, ...fields } = payload || {};
+    const { writeId: _w, session: _s, basis: _b, password: _p, confirmPublicNames: _cp, tournamentVersion: _t, awardsVersion: _a, competitions: _c, sponsors: _sp, hasCalendar: _has, ...fields } = payload || {};
     return fields;
 }
 

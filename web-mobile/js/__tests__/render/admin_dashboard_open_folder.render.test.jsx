@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act, cleanup } from '@testing-library/react';
+import { render, screen, act, cleanup, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 
 const TOURNAMENT = {
@@ -48,6 +48,7 @@ afterEach(() => {
 
 describe('AdminDashboard empty state open folder', () => {
   it('shows the open folder as visible text under Open another tournament', async () => {
+    const onOpenCalendar = vi.fn();
     const folder = '/Users/ana/Documents/Bracket Creator/Spring Taikai';
     const { container } = render(
       <window.AdminDashboard
@@ -57,6 +58,7 @@ describe('AdminDashboard empty state open folder', () => {
         onCreateCompetition={vi.fn()}
         onOpenImport={vi.fn()}
         onOpenBackup={vi.fn()}
+        onOpenCalendar={onOpenCalendar}
         onEditTournament={vi.fn()}
         onAnnounce={vi.fn()}
         onOpenScoreEditor={vi.fn()}
@@ -70,6 +72,9 @@ describe('AdminDashboard empty state open folder', () => {
     await settle();
 
     expect(screen.getByRole('heading', { name: 'Add your first competition' })).toBeInTheDocument();
+    // The calendar is reachable before the first competition exists.
+    fireEvent.click(screen.getByRole('button', { name: 'Open the calendar' }));
+    expect(onOpenCalendar).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Open another tournament' })).toBeInTheDocument();
     const folderLine = container.querySelector('.tcard__folder');
     expect(folderLine).not.toBeNull();

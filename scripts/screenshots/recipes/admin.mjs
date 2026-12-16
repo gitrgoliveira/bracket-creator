@@ -140,9 +140,9 @@ const CAL_ROSTER = [
   ['Takumi Ito', 'Hokushinkan'], ['Yuma Saito', 'Seibukan'], ['Aoi Takahashi', 'Hokushinkan'],
 ].map(([name, dojo]) => ({ name, dojo }));
 
-async function seedCalendar({ api }) {
+async function seedCalendar({ api }, pauses = CAL_PAUSES) {
   await api.tournament({
-    name: 'Spring Kendo Taikai 2026', date: CAL_DATE_1, durationDays: 2, courts: ['A', 'B'], pauses: CAL_PAUSES,
+    name: 'Spring Kendo Taikai 2026', date: CAL_DATE_1, durationDays: 2, courts: ['A', 'B'], pauses,
   });
   await api.competition('cal-mens', CAL_DRAWN, {
     date: CAL_DATE_1, courts: ['A', 'B'], startTime: '09:30',
@@ -156,6 +156,27 @@ async function seedCalendar({ api }) {
     date: CAL_DATE_2, courts: ['A'], startTime: '09:30', format: 'knockout',
     teamSize: 5, teamMatchType: 'kachinuki', expectedParticipants: 8,
   });
+}
+
+// The same tournament as spectators see it: the calendar published, the drawn
+// competition's draw too, and a grading the matches go on through.
+async function seedCalendarPublic(args) {
+  await seedCalendar(args, [
+    ...CAL_PAUSES,
+    { name: 'Grading', start: '15:30', length: '1h', day: 1, matchesGoOn: true },
+  ]);
+  await args.api.publishDraw('cal-mens');
+  await args.api.publishCalendar();
+}
+
+// The public Schedule page opened on its Calendar tab, every competition on it.
+async function assertPublicCalendar({ page }) {
+  const tab = page.getByRole('tab', { name: 'Calendar', exact: true });
+  if (await tab.getAttribute('aria-selected') !== 'true') throw new Error('the Schedule page did not open on Calendar');
+  const text = await page.getByRole('tabpanel').innerText();
+  for (const want of [CAL_DRAWN, CAL_SETUP, 'Kachinuki Teams', 'matches go on']) {
+    if (!text.includes(want)) throw new Error(`the public calendar does not show "${want}"`);
+  }
 }
 
 // The overlap fixture: the calendar's tournament on shiaijo A, B and C, with
@@ -260,18 +281,25 @@ export const families = {
   calendar: {
     server: 'mobile',
     // SINCE scoping inputs (lib/scope.mjs): the calendar page, its move dialog
-    // and rules, and the pause editor whose bands it draws.
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    // and rules, and the pauses it draws and edits.
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendar,
   },
   calendar_moved: {
     server: 'mobile',
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendar,
+  },
+  // The public Schedule page's Calendar tab: the viewer's pages and the layout
+  // and grid it shares with the organiser's calendar.
+  calendar_public: {
+    server: 'mobile',
+    sources: [...VIEWER_SOURCES, 'web-mobile/js/calendar_'],
+    seed: seedCalendarPublic,
   },
   calendar_overlap: {
     server: 'mobile',
-    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_list'],
+    sources: ['web-mobile/js/admin_calendar', 'web-mobile/js/calendar_', 'web-mobile/js/pause_'],
     seed: seedCalendarOverlap,
   },
 
@@ -416,6 +444,30 @@ export const recipes = [
     capture: 'viewport',
     auth: 'admin',
     waitFor: `text=${CAL_DRAWN}`,
+  },
+
+  {
+    // A spectator's computer, never signed in: the same days to read only.
+    name: 'public-calendar',
+    family: 'calendar_public',
+    route: '/schedule',
+    viewport: { width: 1280, height: 860 },
+    capture: 'viewport',
+    waitFor: '.pubcal .cal-grid-frame',
+    assert: assertPublicCalendar,
+  },
+
+  {
+    // A spectator's phone: each day as a list in time order.
+    name: 'public-calendar-phone',
+    family: 'calendar_public',
+    route: '/schedule',
+    viewport: { width: 390, height: 660 },
+    dpr: 2,
+    touch: true,
+    capture: 'viewport',
+    waitFor: '.pubcal-list',
+    assert: assertPublicCalendar,
   },
 
   {
@@ -616,5 +668,5 @@ export const recipes = [
 // shows (lib/card.mjs).
 recipes.push(...cardRecipes(recipes, [
   // A schedule that adds up: the first day's columns.
-  ['mobile-calendar', 'card-calendar', { x: 26, y: 181, width: 640, height: 448 }],
+  ['mobile-calendar', 'card-calendar', { x: 26, y: 402, width: 640, height: 448 }],
 ]));

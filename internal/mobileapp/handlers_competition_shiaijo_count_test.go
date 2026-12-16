@@ -47,6 +47,13 @@ func shiaijoPostComp(t *testing.T, r *gin.Engine, body map[string]any, password 
 // recorder.
 func shiaijoPutComp(t *testing.T, r *gin.Engine, id string, body map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
+	// The settings PUT replaces the start time, and refuses emptying a stored
+	// one (start_time_required); these bodies are about the shiaijo, so they
+	// carry the start time the competitions here are stored with unless a
+	// case names its own.
+	if _, ok := body["startTime"]; !ok {
+		body["startTime"] = "09:00"
+	}
 	b, err := json.Marshal(body)
 	require.NoError(t, err)
 	w := httptest.NewRecorder()

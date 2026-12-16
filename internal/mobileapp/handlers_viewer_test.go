@@ -1153,3 +1153,36 @@ func TestMaskDataIssuesDropsTheDetail(t *testing.T) {
 	assert.Equal(t, "participants.csv", masked[0]["file"])
 	assert.Equal(t, "Akira Hidden has no id", issues[0]["detail"], "the caller's list is left as it was")
 }
+
+func TestViewerTournament_CalendarFailureStillAnswersTournament(t *testing.T) {
+	r, store, _, _, tempDir := setupTestRouter(t)
+
+	require.NoError(t, store.SaveTournament(&state.Tournament{
+		Name:              "Test Tourney",
+		Date:              "19-12-2026",
+		Password:          "secret",
+		CalendarPublished: true,
+	}))
+	// Removing the competitions directory makes HasPublicCalendar fail in
+	// ListCompetitions while LoadTournament still succeeds.
+	require.NoError(t, os.RemoveAll(filepath.Join(tempDir, "competitions")))
+
+	var logBuf bytes.Buffer
+	prevOut := log.Writer()
+	log.SetOutput(&logBuf)
+	t.Cleanup(func() { log.SetOutput(prevOut) })
+
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/viewer/tournament", nil)
+	r.ServeHTTP(w, req)
+	require.Equalf(t, http.StatusOK, w.Code, "response: %s", w.Body.String())
+
+	var body struct {
+		Name        string `json:"name"`
+		HasCalendar bool   `json:"hasCalendar"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "Test Tourney", body.Name)
+	assert.False(t, body.HasCalendar)
+	assert.Contains(t, logBuf.String(), `GET "/api/viewer/tournament"`)
+}

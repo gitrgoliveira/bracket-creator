@@ -236,6 +236,11 @@ describe('the public home board (P3.4)', () => {
     expect(document.querySelector('.viewer__upnext-title')).toBeNull();
   });
 
+  it('Full schedule names the calendar when there is one', () => {
+    home([teams, men], { tournament: { ...tournament([teams, men]), hasCalendar: true } });
+    expect(document.querySelector('.viewer-nav-card__sub').textContent).toBe('Calendar and every match');
+  });
+
   it('a slot shows the projected time the pace lookup gives over the window, from the finished match it carries', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 9, 29, 9, 30, 0));

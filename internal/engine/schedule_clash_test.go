@@ -13,8 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// emptyComp saves a roster-less competition so its clash footprint resolves to
-// the MinClashFootprintMinutes floor (estimate is ~0 with no participants).
+// emptyComp saves a roster-less competition expecting 2, one match, so its clash
+// footprint resolves to the MinClashFootprintMinutes floor.
 func emptyComp(t *testing.T, store *state.Store, id, name, date, start string, courts []string) {
 	t.Helper()
 	require.NoError(t, store.SaveCompetition(&state.Competition{
@@ -26,6 +26,8 @@ func emptyComp(t *testing.T, store *state.Store, id, name, date, start string, c
 		StartTime: start,
 		Courts:    courts,
 		Status:    state.CompStatusSetup,
+
+		ExpectedParticipants: 2,
 	}))
 }
 

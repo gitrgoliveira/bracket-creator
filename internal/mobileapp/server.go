@@ -308,6 +308,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 
 	adminSmallBody := adminGroup(r, DefaultMaxBodyBytes, verifier, store, opts.Launch)
 	RegisterTournamentHandlers(adminSmallBody, store, hub, verifier, addressChecks)
+	registerCalendarVisibilityHandlers(adminSmallBody, store, hub)
 	RegisterCourtControlHandlers(adminSmallBody, courts)
 	RegisterAddressStatusHandlers(adminSmallBody, addresses)
 	RegisterCheckCodeHandlers(adminSmallBody, addresses, checkCodes)

@@ -18,12 +18,20 @@ const MaxEstimateParticipants = 1024
 // and an unbounded count made an estimate schedule that many rounds.
 const MaxSwissRounds = MaxEstimateParticipants - 1
 
+// defaultEstimateParticipants is the entry count an estimate assumes for a
+// competition in setup with nobody registered and no expected count, so every
+// competition has a length to plan with (operator decisions on bc-pcal,
+// 2026-12-16). The first registration replaces it, and no screen names it.
+const defaultEstimateParticipants = 10
+
 // Where the count on ScheduleEstimate.Participants came from.
 const (
 	// ParticipantsSourceRoster: the roster (checked in, when check-in applies).
 	ParticipantsSourceRoster = "roster"
 	// ParticipantsSourceExpected: the organiser's expected count.
 	ParticipantsSourceExpected = "expected"
+	// ParticipantsSourceDefault: defaultEstimateParticipants.
+	ParticipantsSourceDefault = "default"
 )
 
 // DraftBreak describes a scheduled pause window during the competition day.
@@ -230,7 +238,8 @@ func (e *Engine) estimateSeedRanks(comp *state.Competition, players []domain.Pla
 // competition only). The counted roster is the participants file, filtered to those
 // checked in when check-in applies (mirroring runDrawPipeline's filterCheckedIn
 // opt-in semantics). While the competition is in setup, countForEstimate weighs the
-// organiser's expected count against it; from draw ready on the draw's entrants are
+// organiser's expected count against it, and defaultEstimateParticipants stands in
+// when both are 0; from draw ready on the draw's entrants are
 // the count and the source is the roster, whatever the expected number. A team
 // competition's rows are teams, so the same rule counts teams.
 func (e *Engine) estimateParticipantCount(comp *state.Competition, tournament *state.Tournament) (int, string, []int, error) {
@@ -252,6 +261,13 @@ func (e *Engine) estimateParticipantCount(comp *state.Competition, tournament *s
 		return counted, ParticipantsSourceRoster, seedRanks, nil
 	}
 	n, source := countForEstimate(comp.ExpectedParticipants, counted)
+	if n == 0 {
+		// Settings with no estimate for the assumed count (a pool minimum above 10) keep
+		// the 0: the assumption must not read as a fault in the organiser's settings.
+		if _, _, _, err := estimateForPlayers(comp, tournament, defaultEstimateParticipants, nil, false); err == nil {
+			return defaultEstimateParticipants, ParticipantsSourceDefault, seedRanks, nil
+		}
+	}
 	return n, source, seedRanks, nil
 }
 
@@ -264,7 +280,8 @@ func (e *Engine) estimateParticipantCount(comp *state.Competition, tournament *s
 //
 // The blank layout of a competition with no draw is sized by the same rule
 // (blankPlaceCount), over everyone registered rather than the checked-in
-// roster this estimate counts.
+// roster this estimate counts. defaultEstimateParticipants is the estimate's
+// alone and is not applied here: nobody to count still prints no layout.
 func countForEstimate(expected, counted int) (int, string) {
 	if expected > counted {
 		return expected, ParticipantsSourceExpected

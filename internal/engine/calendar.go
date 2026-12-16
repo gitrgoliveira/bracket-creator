@@ -44,6 +44,9 @@ func (p CompetitionPlacement) TakesPartInClashes() bool {
 
 // CalendarBreak describes a scheduled pause window during a tournament day.
 type CalendarBreak struct {
+	// Index is the pause's place in the tournament's list, so the calendar can
+	// open it.
+	Index     int    `json:"index"`
 	Name      string `json:"name"`
 	Start     string `json:"start"`
 	End       string `json:"end"`
@@ -63,6 +66,7 @@ type CalendarDay struct {
 
 // UnusedPause describes a configured pause that is dropped from the schedule.
 type UnusedPause struct {
+	Index  int    `json:"index"`
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
 }
@@ -93,6 +97,9 @@ type TournamentCalendarResult struct {
 	// Unreadable lists the ids of competitions whose settings could not be
 	// read, so the page can say they are missing rather than drop them.
 	Unreadable []string `json:"unreadableCompetitions"`
+	// CalendarPublished is state.Tournament.CalendarPublished, for the page's
+	// Publish calendar button.
+	CalendarPublished bool `json:"calendarPublished"`
 }
 
 // pastMidnight reports whether endMins is after midnight (greater than 24*60).
@@ -155,43 +162,44 @@ func minimumPlacement(dayIdx int, courts []string, startMins int, reason string,
 	}
 }
 
-// PlaceCompetition computes the schedule placement for comp within tournament.
-func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tournament) CompetitionPlacement {
+// placementDay is the one rule for where a competition's own settings put it:
+// its start in minutes, its 1-based day in Tournament.Days() and the reason it
+// cannot be placed there ("no_start_time", "no_date" or
+// "date_outside_tournament"; "" when it can). The day is 0 for a date outside
+// the tournament, and for every date of a tournament with no date of its own,
+// where a competition is still placed so the clash check works.
+func placementDay(comp *state.Competition, tournament *state.Tournament) (startMins, day int, notPlacedReason string) {
 	if comp == nil {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_start_time"}
+		return 0, 0, "no_start_time"
 	}
-
 	startMins, ok := state.ParseClockMinutes(comp.StartTime)
 	if !ok {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_start_time"}
+		return 0, 0, "no_start_time"
 	}
-
-	trimmedDate := strings.TrimSpace(comp.Date)
-	if trimmedDate == "" {
-		return CompetitionPlacement{Placed: false, NotPlacedReason: "no_date"}
+	date := strings.TrimSpace(comp.Date)
+	if date == "" {
+		return startMins, 0, "no_date"
 	}
-
 	var days []string
 	if tournament != nil {
 		days = tournament.Days()
 	}
-	dayIdx := 0
-	notPlacedReason := ""
-	if len(days) > 0 {
-		for i, d := range days {
-			if d == trimmedDate {
-				dayIdx = i + 1
-				break
-			}
+	if len(days) == 0 {
+		return startMins, 0, ""
+	}
+	for i, d := range days {
+		if d == date {
+			return startMins, i + 1, ""
 		}
-		if dayIdx == 0 {
-			notPlacedReason = "date_outside_tournament"
-		}
-	} else {
-		// When tournament.Days() is empty (the tournament has no date yet),
-		// the competition is still placed with Day 0 so the clash check keeps
-		// today's results for a tournament with no date.
-		dayIdx = 0
+	}
+	return startMins, 0, "date_outside_tournament"
+}
+
+// PlaceCompetition computes the schedule placement for comp within tournament.
+func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tournament) CompetitionPlacement {
+	startMins, dayIdx, notPlacedReason := placementDay(comp, tournament)
+	if notPlacedReason == "no_start_time" || notPlacedReason == "no_date" {
+		return CompetitionPlacement{Placed: false, NotPlacedReason: notPlacedReason}
 	}
 
 	outsideDays := func(p CompetitionPlacement) CompetitionPlacement {
@@ -372,7 +380,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 	// dates is t.Days(), so the day of dates[di] is di+1 (pauseDayIndex).
 	dayCount := pauseDayCount(t)
 
-	for _, p := range t.Pauses {
+	for pi, p := range t.Pauses {
 		one := []state.Pause{p}
 		// An undated tournament has no day to draw a pause on, but its
 		// schedule still runs as Day 1 (dayBreaks reads no date that way),
@@ -386,6 +394,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 				startMins := int(w.start.Sub(refMidnight).Minutes())
 				endMins := int(w.end.Sub(refMidnight).Minutes())
 				days[di].Breaks = append(days[di].Breaks, CalendarBreak{
+					Index:       pi,
 					Name:        p.Name,
 					Start:       state.FormatClockHHMM(startMins),
 					End:         state.FormatClockHHMM(endMins),
@@ -398,7 +407,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 
 		if !pUsed {
 			reason := unusedPauseReason(p, t)
-			unused = append(unused, UnusedPause{Name: p.Name, Reason: reason})
+			unused = append(unused, UnusedPause{Index: pi, Name: p.Name, Reason: reason})
 		}
 	}
 
@@ -444,25 +453,9 @@ func unusedPauseReason(p state.Pause, t *state.Tournament) string {
 	return "no_tournament_date"
 }
 
-// TournamentCalendar produces the complete schedule calendar for the active tournament.
-func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
-	tourn, err := e.store.LoadTournament()
-	if err != nil {
-		return nil, err
-	}
-
-	days, unused := calendarDays(tourn)
-
-	comps, unreadable, err := e.loadCalendarCompetitions()
-	if err != nil {
-		return nil, err
-	}
-
-	placements := make([]CompetitionPlacement, len(comps))
-	for i, comp := range comps {
-		placements[i] = e.PlaceCompetition(comp, tourn)
-	}
-
+// calendarLanes is the calendar's shiaijo, sorted: the tournament's, and any
+// other a placed competition holds.
+func calendarLanes(tourn *state.Tournament, placements []CompetitionPlacement) []string {
 	courtSeen := make(map[string]bool)
 	if tourn != nil {
 		for _, c := range tourn.Courts {
@@ -494,9 +487,29 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 		lanes = append(lanes, c)
 	}
 	sortCourtLabels(lanes)
-	if lanes == nil {
-		lanes = []string{}
+	return lanes
+}
+
+// TournamentCalendar produces the complete schedule calendar for the active tournament.
+func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
+	tourn, err := e.store.LoadTournament()
+	if err != nil {
+		return nil, err
 	}
+
+	days, unused := calendarDays(tourn)
+
+	comps, unreadable, err := e.loadCalendarCompetitions()
+	if err != nil {
+		return nil, err
+	}
+
+	placements := make([]CompetitionPlacement, len(comps))
+	for i, comp := range comps {
+		placements[i] = e.PlaceCompetition(comp, tourn)
+	}
+
+	lanes := calendarLanes(tourn, placements)
 
 	clashMap := make(map[string][]string, len(comps))
 	for i := 0; i < len(comps); i++ {
@@ -530,11 +543,12 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 	}
 
 	return &TournamentCalendarResult{
-		Days:         days,
-		Courts:       lanes,
-		UnusedPauses: unused,
-		Competitions: calComps,
-		Unreadable:   unreadable,
+		Days:              days,
+		Courts:            lanes,
+		UnusedPauses:      unused,
+		Competitions:      calComps,
+		Unreadable:        unreadable,
+		CalendarPublished: tourn != nil && tourn.CalendarPublished,
 	}, nil
 }
 

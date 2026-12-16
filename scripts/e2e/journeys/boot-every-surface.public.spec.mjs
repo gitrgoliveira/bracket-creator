@@ -23,7 +23,7 @@ import { settled } from '../fixtures/pace.mjs';
 import { createTournament } from '../fixtures/setup.mjs';
 import { generateDraw, pasteRoster } from '../fixtures/competition.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
-import { competitionTab, pickerOption, scheduleRows, tvBoard, watchHero, watchInput } from '../fixtures/public.mjs';
+import { competitionTab, openMatchList, pickerOption, scheduleRows, tvBoard, watchHero, watchInput } from '../fixtures/public.mjs';
 import {
   SELF_RUN_MODE, matchCard, publicEditor, reportResultButton,
 } from '../fixtures/self-run.mjs';
@@ -57,7 +57,7 @@ test.describe('boot every public surface', () => {
   test('every public page boots on the viewer bundle', async ({ page }) => {
     await test.step('the home, the schedule, the results and the glossary', async () => {
       await boots(page, '/', (p) => p.locator('.viewer__title').filter({ hasText: CUP }));
-      await boots(page, '/schedule', (p) => scheduleRows(p).first());
+      await boots(page, '/schedule', (p) => p.locator('.pubcal-list').first());
       await boots(page, '/results', (p) => p.locator('.viewer__body'));
       await boots(page, '/glossary', (p) => p.locator('.viewer__body'));
     });
@@ -97,7 +97,7 @@ test.describe('boot every public surface', () => {
       });
 
       await test.step('the schedule opens a match card and a competitor\'s public score sheet', async () => {
-        await page.goto('/schedule');
+        await openMatchList(page);
         await scheduleRows(page).first().tap();
         // The card ignores a tap inside the bounce window of its opening.
         await settled(matchCard(page));

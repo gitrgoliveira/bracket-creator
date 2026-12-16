@@ -10,6 +10,7 @@ The viewer brings together everything you need to follow the day in one place:
 
 - **Now and next on every shiai-jo**, at the top of the home page. Refer to [Now, Next, Get ready and Go to court](#now-next-get-ready-and-go-to-court).
 - A personal **Watchlist** so you can track yourself, specific competitors, or a whole dojo. As a watched match approaches, the viewer nudges you so competitors know when to warm up and coaches know when to be at the court. Once someone you watch has no match left to fight, their card shows their last result instead, so you can still see how they finished. If a competitor withdraws, their remaining matches are skipped, so the watchlist never nudges you toward a bout that cannot be fought.
+- The plan of each day: which competition is on which shiai-jo, when it starts and finishes, and when the pauses are. Refer to [The Schedule page](#the-schedule-page).
 - The full match schedule across all shiai-jo, filterable by competitor or team. It lists every match, and it loads its full list when you open it, so it can take a moment longer than the home page on a weak connection. The free-text filter matches a competitor's name, their dojo, or their competitor number, so you can jump straight to their bouts. Refer to [Searching by competitor number](#searching-by-competitor-number) for how numbers are matched. A competitor who has withdrawn is marked **Withdrawn** beside their name wherever their remaining matches still appear.
 - Pool standings that update as scores are entered, with no page refresh needed.
 - The elimination bracket filling in as matches are completed.
@@ -41,6 +42,24 @@ The home page keeps to what is happening on the floor, so it opens quickly on a 
 Each shiai-jo shows its running bout and the three bouts after it. A bout that cannot be fought because a competitor withdrew is left out. When a shiai-jo has nothing more waiting, its card says so. On a multi-day tournament the cards show one day's bouts at a time, never tomorrow's first bouts beside today's. The shiai-jo filter narrows both parts to one shiai-jo.
 
 Bouts further down the queue are not listed on the home page. Each competition's page and the schedule list every bout. A competition's card shows how many of its matches are done out of its total. The watchlist and the picker that adds to it load the whole tournament only when you use them. The page keeps itself current as scores arrive, and it also reloads its list of bouts on its own after 18 minutes with no other update.
+
+### The Schedule page
+
+Tap **Full schedule** on the home page to open the **Schedule** page. When there is a calendar to show, the page has two tabs and opens on **Calendar**. With no calendar to show, it has no tabs and shows only the list of matches. The tabs are:
+
+- **Calendar** is the plan of each day: the competitions, their shiai-jo, when each one starts and finishes, and the pauses.
+- **Every match** lists all the matches across every shiai-jo and competition. You can filter it by competitor, team, dojo or number.
+
+On a phone, the calendar is a list in time order, one day after another. On a computer, it is a timetable with a column for each shiai-jo. If the tournament has more days than fit, use the arrows above the timetable to see the others. A pause that matches carry on through is marked *matches go on*.
+
+<figure class="bc-fig" markdown="span">
+  ![The Calendar tab on a phone: the first day's competitions and pauses in time order, each competition with its shiai-jo and finish time, and a grading marked matches go on.](../../screenshots/public-calendar-phone.png){ .bc-phone }
+  <figcaption>The Calendar tab on a phone: the plan of the day, in time order.</figcaption>
+</figure>
+
+The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read. If the Calendar tab cannot load at all, it says "Calendar not loaded" and loads again by itself once the connection is back.
+
+A competition appears on the calendar once its draw is published or it starts. In a self-run tournament, it appears once its draw is made. The organiser can also publish the whole plan earlier, before any draw. You can then see a competition on the calendar while its matches are not listed yet. Its times are then an estimate, and they can change as people register. On the timetable, a dashed edge marks an estimate. A competition with no estimate yet says its finish time is not known yet.
 
 ### Next up on each shiai-jo
 

@@ -914,6 +914,55 @@ paths:
                   - $ref: '#/components/schemas/PublicNamesError'
                   - $ref: '#/components/schemas/PublicNamesApplyFailedError'
 
+  /api/tournament/publish-calendar:
+    post:
+      tags: [tournament]
+      summary: Publish calendar
+      description: |
+        Shows every competition that has a start time and a date on one of the
+        tournament's days on the public calendar (`GET /api/viewer/calendar`),
+        drawn or not. A competition whose draw is hidden shows at its draw's
+        planned times, its length reported as `estimate`, and nothing of the
+        draw itself. Sets the stored `calendarPublished` and broadcasts
+        `tournament_updated`.
+
+        No body. A calendar already published answers 200 with nothing written
+        and nothing broadcast. Organiser only, in a self-run tournament too.
+      security:
+        - TournamentPassword: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CalendarPublished'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/tournament/unpublish-calendar:
+    post:
+      tags: [tournament]
+      summary: Stop publishing the calendar (Unpublish)
+      description: |
+        Takes every competition whose draw the public may not see off the public
+        calendar again; one whose draw is public stays on it. Clears the stored
+        `calendarPublished` and broadcasts `tournament_updated`.
+
+        No body. A calendar not published answers 200 with nothing written and
+        nothing broadcast. Organiser only, in a self-run tournament too.
+      security:
+        - TournamentPassword: []
+      responses:
+        '200':
+          $ref: '#/components/responses/CalendarPublished'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/tournament/reset:
     post:
       tags: [tournament]
@@ -1626,6 +1675,9 @@ paths:
         has no date either, the row fails with
         `date: the row has no date and the tournament has no date to give it; ...`
         while the rest of the import proceeds.
+
+        `start_time` is defaulted as well: a row without one starts at
+        `09:00`, as `POST /api/competitions` gives.
 
         In self-run mode this is an organiser action: it needs
         `X-Tournament-Password`.
@@ -3390,6 +3442,9 @@ paths:
         String fields are trimmed server-side: `name`, `numberPrefix`, `kind`,
         `format`, `poolSizeMode`, `startTime`, `date`.
 
+        A competition sent with no `startTime` gets `09:00`, as the folder
+        import also gives one.
+
         `numberPrefix` is never left empty: when omitted or blank, the server
         derives one from `name` (initials, disambiguated against every other
         competition's prefix, e.g. `"K"`, then `"KO"`, then `"KO2"`), the same
@@ -3796,6 +3851,11 @@ paths:
             * A match id in the list that the competition does not have.
             * A match listed more than once.
             * A `was` that is neither empty nor an `HH:MM` clock.
+
+            A settings save that empties a `startTime` the competition already
+            has is refused with `code` `start_time_required` and `error`
+            `A start time is needed.`; nothing is written. A competition saved
+            with no start time may be saved with none, or given one.
           content:
             application/json:
               schema:
@@ -4746,6 +4806,7 @@ paths:
       description: >
         Pre-draw schedule duration estimate for a specific competition.
         Carries `courtEnds` for a drawn competition.
+        In self-run mode this is an organiser action: it requires `X-Tournament-Password`.
       security:
         - TournamentPassword: []
       parameters:
@@ -4757,6 +4818,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleEstimate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/competitions/{id}/schedule/clashes:
+    get:
+      tags: [competitions]
+      summary: List the competitions this one clashes with
+      description: |
+        The other competitions on the same date whose time overlaps this one's
+        on a shiaijo both use, sorted by name. Empty when there are none, or
+        when this competition has no date, no readable start time, or a draw
+        that cannot be read. One dated outside the tournament's days is still
+        checked. A clash is a warning only: no save is refused for one.
+
+        In self-run mode this is an organiser action: it requires
+        `X-Tournament-Password`.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+      responses:
+        '200':
+          description: The clashes, one per other competition.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [otherCompId, otherCompName, date, sharedCourts, overlapStart, overlapEnd]
+                  properties:
+                    otherCompId:
+                      type: string
+                    otherCompName:
+                      type: string
+                    date:
+                      type: string
+                      description: The date both competitions are on.
+                    sharedCourts:
+                      type: array
+                      items:
+                        type: string
+                      description: The shiaijo on which their times overlap.
+                    overlapStart:
+                      type: string
+                      description: Start of the earliest overlap, HH:MM.
+                    overlapEnd:
+                      type: string
+                      description: End of the earliest overlap, HH:MM. Past midnight it counts on, so 00:15 reads 24:15.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -9808,7 +9926,9 @@ paths:
         Returns tournament details with the password field redacted, or `null`
         when no tournament is configured yet (a normal bootstrap state, so the
         response is `200` with a null body rather than a `404`). Carries
-        `tournamentVersion`, the version a settings save sends back.
+        `tournamentVersion`, the version a settings save sends back, and
+        `hasCalendar`, whether `GET /api/viewer/calendar` has a calendar to
+        show. `calendarPublished` is never sent here.
       responses:
         '401':
           $ref: '#/components/responses/InvalidPassword'
@@ -9825,8 +9945,59 @@ paths:
             application/json:
               schema:
                 oneOf:
-                  - $ref: '#/components/schemas/Tournament'
+                  - allOf:
+                      - $ref: '#/components/schemas/Tournament'
+                      - type: object
+                        required: [hasCalendar]
+                        properties:
+                          hasCalendar:
+                            type: boolean
+                            description: The `available` of GET /api/viewer/calendar. False when the calendar could not be read; the tournament read still answers 200 then, while GET /api/viewer/calendar answers 500.
                   - type: 'null'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/viewer/calendar:
+    get:
+      tags: [viewer]
+      summary: Get the public calendar
+      description: |
+        The plan of each tournament day: its pauses, the shiaijo, and where and
+        when each competition is placed. While the organiser publishes the
+        calendar (`POST /api/tournament/publish-calendar`) it holds every
+        competition that has a start time and a date on one of the tournament's
+        days. Otherwise it holds only those whose draw the public may see: the
+        draw is published, the competition has started, or the tournament is
+        self-run and the draw is made. A competition whose draw is hidden shows
+        only while the calendar is published, at its draw's planned times, with
+        `lengthSource` `estimate`. No competitor, pool or match of the draw
+        reaches the answer, but its times can show that the draw is made: they
+        can change then, and each shiaijo can get its own finish.
+
+        Every caller reads the same answer, the organiser included.
+
+        `available` is false, with every list empty, when the tournament has no
+        days, or when the calendar is not published and no competition may be
+        shown.
+      parameters:
+        - $ref: '#/components/parameters/OptionalTournamentPassword'
+        - $ref: '#/components/parameters/RevealKey'
+      responses:
+        '401':
+          $ref: '#/components/responses/InvalidPassword'
+        '200':
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            X-Event-Seq:
+              $ref: '#/components/headers/EventSeq'
+            X-Event-Run:
+              $ref: '#/components/headers/EventRun'
+          description: The public calendar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicCalendar'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -10443,6 +10614,15 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    CalendarPublished:
+      description: Whether the calendar is published now.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [calendarPublished]
+            properties:
+              calendarPublished: { type: boolean }
     DrawVisibilityRefused:
       description: |
         Publish draw or Unpublish refused; nothing is written and nothing is
@@ -12436,6 +12616,15 @@ components:
             list of competitions it will change; each competition can still be
             changed on its own afterwards. A hiding value is refused in a
             self-run tournament.
+        calendarPublished:
+          type: boolean
+          readOnly: true
+          description: |
+            Whether the public calendar shows every competition, drawn or not.
+            Written only by `POST /api/tournament/publish-calendar` and
+            `.../unpublish-calendar`: a settings save keeps the stored value
+            whatever the body sends, and it is not in `tournamentVersion`.
+            Absent means false. Never sent by `GET /api/viewer/tournament`.
         confirmPublicNames:
           type: boolean
           writeOnly: true
@@ -12741,7 +12930,11 @@ components:
         startTime:
           type: string
           maxLength: 8
-          description: First-match start time (HH:MM). Trimmed server-side.
+          description: |
+            First-match start time (HH:MM). Trimmed server-side. A create or
+            import with none gets `09:00`; a settings save cannot empty one
+            that is set (400 `start_time_required`). A competition saved
+            without one before that default keeps none until it is given one.
         date:
           type: string
           maxLength: 10
@@ -12920,7 +13113,8 @@ components:
             check-in applies), ignored from draw ready on. Not output-affecting
             so editable in every status. A team competition reads it as teams
             (the field is labelled Expected teams in the app). 0 or absent means
-            not set. Rejected with 400 outside 0 to 1024: "Expected participants
+            not set. While it is not set and nobody has registered, the estimate
+            assumes 10, unless the settings give no estimate for 10. Rejected with 400 outside 0 to 1024: "Expected participants
             must be a whole number from 0 to 1024."
         checkInEnabled:
           type: boolean
@@ -14519,11 +14713,13 @@ components:
             by stateless estimates and when the count is 0.
         participantsSource:
           type: string
-          enum: [roster, expected]
+          enum: [roster, expected, default]
           description: >
             Where the entry count on `participants` came from: `roster` (the
-            counted roster, filtered to checked in when check-in applies) or
-            `expected` (the organiser's expected entry count). Set only by the
+            counted roster, filtered to checked in when check-in applies),
+            `expected` (the organiser's expected entry count) or `default` (10,
+            assumed while the competition is in setup with nobody registered and
+            no expected count; no screen names it). Set only by the
             stored per-competition estimate: left empty / omitted on the draft
             estimate, whose count is the one it was asked for, and when
             `participants` is not set.
@@ -14597,7 +14793,7 @@ components:
 
     TournamentCalendarResult:
       type: object
-      required: [days, courts, unusedPauses, competitions, unreadableCompetitions]
+      required: [days, courts, unusedPauses, competitions, unreadableCompetitions, calendarPublished]
       properties:
         days:
           type: array
@@ -14616,11 +14812,90 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarCompetition'
+        calendarPublished:
+          type: boolean
+          description: True while the organiser has published the calendar to spectators.
         unreadableCompetitions:
           type: array
           items:
             type: string
           description: Ids of competitions whose settings could not be read, so they are not on the calendar.
+
+    PublicCalendar:
+      type: object
+      required: [available, days, courts, competitions]
+      properties:
+        available:
+          type: boolean
+          description: False when there is no calendar to show; every list is then empty.
+        days:
+          type: array
+          items:
+            type: object
+            required: [day, date, breaks]
+            properties:
+              day:
+                type: integer
+                description: 1-based day index.
+              date:
+                type: string
+                description: The day, DD-MM-YYYY.
+              breaks:
+                type: array
+                description: The day's pauses, in start order.
+                items:
+                  type: object
+                  required: [name, start, end, startMins, endMins]
+                  properties:
+                    name: { type: string }
+                    start: { type: string, description: 'HH:MM' }
+                    end: { type: string, description: 'HH:MM' }
+                    startMins: { type: integer, description: Minutes from midnight. }
+                    endMins: { type: integer, description: Minutes from midnight. }
+                    matchesGoOn:
+                      type: boolean
+                      description: True for a pause matches go on through. Omitted otherwise.
+        courts:
+          type: array
+          items: { type: string }
+          description: The tournament's shiaijo, and any other a listed competition holds.
+        competitions:
+          type: array
+          items:
+            type: object
+            required: [id, name, placement]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              placement:
+                type: object
+                required: [placed, day, courts, windows, lengthSource]
+                properties:
+                  placed:
+                    type: boolean
+                    description: Always true; a competition that cannot be placed is left out.
+                  day:
+                    type: integer
+                    description: 1-based day index.
+                  courts:
+                    type: array
+                    items: { type: string }
+                  windows:
+                    type: object
+                    description: Start and end per shiaijo label.
+                    additionalProperties:
+                      $ref: '#/components/schemas/CourtWindow'
+                  lengthSource:
+                    type: string
+                    enum: [draw, estimate, minimum]
+                    description: >
+                      `draw`: the times of the drawn matches. `estimate`: worked
+                      out from the settings and the entries, or the planned times
+                      of a draw still hidden from the public. `minimum`: the length
+                      is not known, so only the start means anything.
+                  pastMidnight:
+                    type: boolean
+                    description: True when it ends after midnight. Omitted otherwise.
 
     CalendarDay:
       type: object
@@ -14639,8 +14914,11 @@ components:
 
     CalendarBreak:
       type: object
-      required: [name, start, end, startMins, endMins]
+      required: [index, name, start, end, startMins, endMins]
       properties:
+        index:
+          type: integer
+          description: The pause's 0-based place in the tournament's pauses.
         name:
           type: string
         start:
@@ -14665,8 +14943,11 @@ components:
 
     UnusedPause:
       type: object
-      required: [name, reason]
+      required: [index, name, reason]
       properties:
+        index:
+          type: integer
+          description: The pause's 0-based place in the tournament's pauses.
         name:
           type: string
         reason:

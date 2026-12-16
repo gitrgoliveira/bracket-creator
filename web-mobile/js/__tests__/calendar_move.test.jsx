@@ -2,7 +2,60 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   snapStart, dropTarget, shiftClock, shiftLanes, saveMove, undoMove, moveErrorMessage,
   isMovable, isDrawn, moveFieldsReady, overlapSentence, drawnDragHint,
+  edgeScroll, slotAt, withPendingMove,
 } from '../calendar_move.jsx';
+import { PX_PER_MINUTE } from '../calendar_layout.jsx';
+
+describe('edgeScroll', () => {
+  it('scrolls only near an edge, faster the closer it is', () => {
+    expect(edgeScroll(400, 0, 800)).toBe(0);
+    expect(edgeScroll(50, 0, 800)).toBeLessThan(0);
+    expect(edgeScroll(5, 0, 800)).toBeLessThan(edgeScroll(50, 0, 800));
+    expect(edgeScroll(790, 0, 800)).toBeGreaterThan(edgeScroll(750, 0, 800));
+    // Past the edge it goes no faster than at it.
+    expect(edgeScroll(900, 0, 800)).toBe(edgeScroll(800, 0, 800));
+  });
+});
+
+describe('slotAt', () => {
+  const day = { laneWidth: 100, startHour: 7, courts: ['A', 'B'], breaks: [] };
+  it('is the half hour and the shiaijo under the pointer', () => {
+    expect(slotAt({ ...day, x: 150, y: 119 })).toEqual({ startTime: '08:30', courts: ['B'] });
+  });
+  it('is the end of a pause that stops matches', () => {
+    expect(slotAt({ ...day, x: 0, y: 70, breaks: [{ startMins: 480, endMins: 540 }] })).toEqual({ startTime: '09:00', courts: ['A'] });
+  });
+  it('uses the end of an off-half-hour pause when clicked inside it, and keeps the half hour before it', () => {
+    const breaks = [{ startMins: 765, endMins: 810 }];
+    expect(slotAt({ ...day, x: 0, y: (770 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '13:30', courts: ['A'] });
+    expect(slotAt({ ...day, x: 0, y: (755 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '12:30', courts: ['A'] });
+  });
+  it('is nothing on a tournament with no shiaijo', () => {
+    expect(slotAt({ ...day, courts: [], x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe('withPendingMove', () => {
+  const cal = {
+    competitions: [
+      { id: 'c1', clashPartners: ['c2'], placement: { placed: true, day: 1, courts: ['A', 'B'], windows: { A: { start: 540, end: 600 }, B: { start: 550, end: 640 } } } },
+      { id: 'c2', clashPartners: ['c1'], placement: { placed: true, day: 1, courts: ['A'], windows: { A: { start: 540, end: 600 } } } },
+    ],
+  };
+  it('moves each shiaijo window with its length, and leaves the others alone', () => {
+    const out = withPendingMove(cal, { competitionId: 'c1', day: 2, startMins: 840, courts: ['B', 'C'] });
+    expect(out.competitions[0].placement).toMatchObject({ day: 2, courts: ['B', 'C'], windows: { B: { start: 840, end: 900 }, C: { start: 850, end: 940 } } });
+    expect(out.competitions[1]).toBe(cal.competitions[1]);
+  });
+  it('changes nothing for a calendar already read after the move', () => {
+    const move = { competitionId: 'c1', day: 2, startMins: 840, courts: ['B', 'C'] };
+    const once = withPendingMove(cal, move);
+    expect(withPendingMove(once, move)).toEqual(once);
+  });
+  it('is the calendar itself with no move', () => {
+    expect(withPendingMove(cal, null)).toBe(cal);
+  });
+});
 
 describe('overlapSentence', () => {
   it('names each competition once, with all the shiaijo it shares', () => {

@@ -15,6 +15,7 @@ describe('validateCreateTournament', () => {
     name: 'Tokyo Cup 2026',
     pass: 'secret',
     date: '12-07-2026',
+    durationDays: 1,
     courts: 2,
     maxCourts: MAX_COURTS,
   };
@@ -44,6 +45,15 @@ describe('validateCreateTournament', () => {
   it('returns "" for a self-run tournament given only the admin password', () => {
     expect(validateCreateTournament({ ...valid, isSelfRun: true, locked: false })).toBe('');
     expect(validateCreateTournament({ ...valid, isSelfRun: true, locked: true })).toBe('');
+  });
+
+  it.each([0, 31, 1.5, NaN])('refuses %s days with the words Edit details uses', (durationDays) => {
+    expect(validateCreateTournament({ ...valid, durationDays })).toBe('Number of days must be a whole number between 1 and 30.');
+  });
+
+  it('takes a tournament of 1 to 30 days', () => {
+    expect(validateCreateTournament({ ...valid, durationDays: 2 })).toBe('');
+    expect(validateCreateTournament({ ...valid, durationDays: 30 })).toBe('');
   });
 
   it('returns error for fractional courts', () => {

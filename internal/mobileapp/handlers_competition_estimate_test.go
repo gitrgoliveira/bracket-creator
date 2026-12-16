@@ -56,8 +56,8 @@ func TestGETCompetitionScheduleEstimate(t *testing.T) {
 		var resp engine.ScheduleEstimate
 		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 		// JSON shape must have the three canonical fields.
-		// No participants yet → zero total is valid.
-		assert.GreaterOrEqual(t, resp.TotalDurationMinutes, 0)
+		// Nobody registered yet: estimated for the default count.
+		assert.Positive(t, resp.TotalDurationMinutes)
 		assert.GreaterOrEqual(t, resp.CeremonyMinutes, 0)
 	})
 

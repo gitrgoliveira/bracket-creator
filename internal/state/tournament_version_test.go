@@ -270,6 +270,7 @@ func assertCovered(t *testing.T, what string, fields, hashed reflect.Type, exclu
 func TestTournamentVersionCoversEveryTournamentField(t *testing.T) {
 	assertCovered(t, "Tournament", reflect.TypeOf(Tournament{}), reflect.TypeOf(tournamentVersionPayload{}), map[string]string{
 		"ID":                 "no save changes it: the tournament PUT and POST copy the stored id over the body",
+		"CalendarPublished":  "only publish-calendar and unpublish-calendar write it: the tournament PUT and POST keep the stored value",
 		"Password":           "served on no public GET, so never in the version",
 		"Sponsors":           "changed by the sponsor routes; the PUT carries the stored list over",
 		"LunchBlockLegacy":   "legacy key, never on the wire",

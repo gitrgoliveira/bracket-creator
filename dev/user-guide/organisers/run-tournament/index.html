@@ -1334,6 +1334,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#show-the-calendar-to-spectators" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show the calendar to spectators
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#moving-a-competition-on-the-calendar" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3488,6 +3499,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#show-the-calendar-to-spectators" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Show the calendar to spectators
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#moving-a-competition-on-the-calendar" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3687,7 +3709,7 @@
 <li>A website link and an awards note</li>
 <li>Free-text info notes (rules, transportation, access details)</li>
 <li>Contact entries</li>
-<li>In an officiated tournament, <strong>Competitor names on public pages</strong>: what the public sees for a competitor's name, and the starting choice for new competitions. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
+<li>In an officiated tournament, <strong>Competitor names on public pages</strong>: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
 </ul>
 <p>Set the <strong>Public URL</strong> field to the externally reachable address of your app (for example, <code>https://my-tournament.example.com</code>). Setting this field has three effects:</p>
 <ul>
@@ -3866,6 +3888,7 @@ format, a note appears under the control. It lists each setting the save will
 clear, with its current value, so you can see the cost before you commit.
 Switching back to the original format keeps them.</p>
 <p>In an officiated tournament, the <strong>Settings</strong> tab also holds <strong>Competitor names on public pages</strong>, with <strong>Links stop working at</strong>. For the choices that have one, it also holds the <strong>Competition link</strong> to copy or print as a QR code. A Swiss competition does not offer it. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</p>
+<p>A new competition always has a start time: the <strong>Add competition</strong> form fills one in (refer to <a href="#sharing-a-shiai-jo-between-competitions">Sharing a shiai-jo between competitions</a>), and a start time cannot be left empty. A competition saved without one in an earlier version keeps none until you give it one.</p>
 <p>On a drawn competition, a <strong>Date</strong> or <strong>Start time</strong> change moves its matches. Refer to <a href="#moving-a-competition-on-the-calendar">Moving a competition on the calendar</a> for how it waits for time changes still held on this device.</p>
 <h3 id="assigning-shiai-jo">Assigning shiai-jo</h3>
 <p>The competition <strong>Settings</strong> page has an <strong>Assigned shiaijo (courts)</strong> field listing every shiai-jo in the venue. Pick the ones this competition runs on. The number you pick is how many of its matches can run at the same time.</p>
@@ -3985,6 +4008,7 @@ Switching back to the original format keeps them.</p>
 </ul>
 <p>Scoring a match of a draw-ready competition starts it, so that also makes its draw public. A court operator who taps <strong>Call to court</strong> for a match of a hidden draw is asked first: "The draw for <competition> is still hidden from the public. Calling this match shows its competitors on the public screens." <strong>Call anyway</strong> makes the call, and <strong>Cancel</strong> (or Escape) leaves the match uncalled. Publish the draw first if you do not want the call to be the first thing spectators see.</p>
 <p>A self-run tournament has no <strong>Publish draw</strong> button: its draw is public as soon as it is made, because the competitors run their matches from the public pages.</p>
+<p>A published draw also puts its competition on the calendar spectators see. To share the plan of the day before you make any draw, use <strong>Publish calendar</strong>. Refer to <a href="#show-the-calendar-to-spectators">Show the calendar to spectators</a>.</p>
 <!-- The build rewrites a raw-HTML src as relative to THIS Markdown file
      (docs/user-guide/organisers/run-tournament.md), the same as a Markdown
      image path: two levels up to docs/, not three. -->
@@ -4197,7 +4221,7 @@ Switching back to the original format keeps them.</p>
 <p>The tile also says which count the estimate uses:</p>
 <ul>
 <li>While the competition is in setup, the estimate uses the <a href="#expected-participants-and-the-estimate-on-a-new-competition">expected number</a> until more people have registered than that. The tile says so, for example <em>For 40 expected participants (12 registered)</em>. When the competition uses check-in, that line counts people who have checked in. It then says <em>checked in</em> instead of <em>registered</em>.</li>
-<li>A competition in setup with no expected number, or with at least as many registrations as expected, shows no count.</li>
+<li>A competition in setup with no expected number, or with at least as many registrations as expected, shows no count. If nobody has registered either, the estimate assumes 10 entries until someone does.</li>
 <li>Once the draw is made, the finish comes from the match times the draw gave. The tile then reads <em>For the 18 participants in the draw</em>.</li>
 </ul>
 <p><img alt="The Overview of a competition in setup: the Est. duration tile reads about 1h 50m, finishes about 11:20, for 24 expected participants (0 registered), and the strip below lists the time for each shiai-jo and the opening ceremony and lunch pauses." src="../../../screenshots/mobile-overview-estimate.png" /></p>
@@ -4210,7 +4234,12 @@ Switching back to the original format keeps them.</p>
 <p>Use the worst figure for planning the day and the average for a realistic finish time.</p>
 <p><img alt="The competition Overview for a kachinuki competition: the Average est. duration tile with the best to worst range and the finish time under it, and the strip of per-shiai-jo times and pauses below." src="../../../screenshots/kachinuki-estimate-range.png" /></p>
 <h3 id="pauses">Pauses</h3>
-<p>The <strong>Schedule blocks</strong> card on the tournament setup page lists the times when no matches are fought. Examples are lunch or an opening or closing ceremony. Click <strong>+ Add a pause</strong> to add one, up to 20 pauses. Each pause has:</p>
+<p>A pause is a time when no matches are fought, such as lunch or an opening or closing ceremony. You add and change pauses on the <a href="#competition-calendar">competition calendar</a>, which draws each one as a band across its day. A tournament can have up to 20 pauses.</p>
+<ul>
+<li><strong>To add one</strong>, click <strong>+ Add a pause</strong> above the calendar. You can also click an empty time on a day and choose <strong>Add a pause at</strong> that time, which fills it in.</li>
+<li><strong>To change or remove one</strong>, click its band. Change the fields and click <strong>Save pause</strong>, or click <strong>Remove</strong>.</li>
+</ul>
+<p>A pause applies to every shiai-jo. Each pause has:</p>
 <ul>
 <li><strong>Pause name</strong>, for example <code>Lunch</code> or <code>Closing ceremony</code>.</li>
 <li><strong>Starts at</strong>, a clock time such as <code>12:00</code>. An opening or closing ceremony is a pause too, with a start time of its own. Give a closing ceremony the time you expect the last match to end. A pause with no start time is saved, but matches will not stop for it until you give it one.</li>
@@ -4218,31 +4247,31 @@ Switching back to the original format keeps them.</p>
 <li><strong>On</strong>, which day it applies to, or <strong>Every day</strong>. This choice appears only for a tournament that lasts more than one day, or for a pause on a day the tournament no longer has. A new or changed pause must be on a day the tournament has. Saving one past the last day is refused with a message naming the pause. A pause can be left on a day the tournament no longer has, because you shortened it. It stays as it was, and matches do not stop for it.</li>
 <li><strong>Matches stop for this pause</strong>, ticked for a new pause. Untick it for a pause that the matches go on through, for example a grading held in another hall while the matches carry on. The calendar still draws that pause on its day, lighter and marked <em>matches go on</em>. Match times, estimates and calendar moves do not work around it.</li>
 </ul>
-<p><img alt="The Schedule blocks card of a one-day tournament with two pauses, Opening ceremony at 09:00 for 30m and Lunch at 12:30 for 1h, each with its Matches stop for this pause box ticked and the times its matches stop, and the + Add a pause button." src="../../../screenshots/mobile-pause-editor.png" /></p>
+<p><img alt="The form of the Lunch pause, at 12:30 for 1h: its Matches stop for this pause box ticked, the line Matches stop 12:30 to 13:30, and the Remove, Cancel and Save pause buttons." src="../../../screenshots/mobile-pause-editor.png" /></p>
 <p>Every estimate and every new schedule works around the pauses whose <strong>Matches stop for this pause</strong> box is ticked:</p>
 <ul>
 <li>A match whose start time falls inside a pause moves to the end of that pause.</li>
 <li>A match that starts just before a pause is not shortened or moved, so it may run into the pause.</li>
-<li>Pauses that overlap count as one longer pause, and the row says so.</li>
+<li>Pauses that overlap count as one longer pause, and the form says so.</li>
 </ul>
-<p>A pause that ends after midnight is marked as such. The row of a pause the schedule skips says why, for example <em>Matches will not stop for this pause: give it a start time.</em> A competition that is already drawn keeps its match times when you add or change a pause. The card names the competitions affected. To re-time one of them, use <strong>Auto-schedule competition</strong>. You can also <a href="#moving-a-competition-on-the-calendar">move the competition</a>, which re-times its matches too.</p>
+<p>A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example <em>Matches will not stop for this pause: give it a start time.</em> A competition that is already drawn keeps its match times when you add or change a pause. The form names the competitions affected. To re-time one of them, use <strong>Auto-schedule competition</strong>. You can also <a href="#moving-a-competition-on-the-calendar">move the competition</a>, which re-times its matches too.</p>
 <p>A tournament saved by an earlier version is converted when the server starts. A restored backup that still carries the old settings is converted as the restore finishes. The old settings become pauses:</p>
 <ul>
 <li>The lunch break becomes a <strong>Lunch</strong> pause at 12:00 on every day.</li>
 <li>The opening ceremony becomes an <strong>Opening ceremony</strong> pause on each day that has a competition. That pause starts at the earliest start time of that day's competitions (09:00 for a competition with no start time).</li>
-<li>The closing ceremony becomes a <strong>Closing ceremony</strong> pause with no start time. The schedule ignores it until you give it one under <strong>Schedule blocks</strong>.</li>
-<li>A length the app cannot read, such as <code>45 min</code>, gives a pause with no length. The pause is named with what you typed, for example <em>Opening ceremony (45 min)</em>. Matches do not stop for it until you give it a length such as <code>45m</code> under <strong>Schedule blocks</strong>, and you can rename it then.</li>
+<li>The closing ceremony becomes a <strong>Closing ceremony</strong> pause with no start time. The schedule ignores it until you give it one on the calendar.</li>
+<li>A length the app cannot read, such as <code>45 min</code>, gives a pause with no length. The pause is named with what you typed, for example <em>Opening ceremony (45 min)</em>. Matches do not stop for it until you give it a length such as <code>45m</code> on the calendar, and you can rename it then.</li>
 </ul>
 <p>Competitions that are already drawn keep their match times. An estimate counts a closing ceremony only once that pause has a time. Every competition that starts during the opening ceremony waits for it to end.</p>
 <p>If the settings of one of the competitions cannot be read, the conversion waits:</p>
 <ul>
 <li>The lunch pause still applies.</li>
-<li>The opening and closing ceremonies are not listed under <strong>Schedule blocks</strong>, and no match waits for them.</li>
+<li>The opening and closing ceremonies are not on the calendar, and no match waits for them.</li>
 <li>The <a href="#competition-calendar">competition calendar</a> names that competition.</li>
 </ul>
 <p>Repair its <code>config.md</code> file, then restart the server, and the conversion runs again.</p>
 <h3 id="expected-participants-and-the-estimate-on-a-new-competition">Expected participants and the estimate on a new competition</h3>
-<p>The <strong>Add competition</strong> form has an <strong>Expected participants</strong> field (<strong>Expected teams</strong> for a team competition). Enter how many you expect to register, so you can plan the day before the entries are in. It accepts a whole number from 0 to 1024. Every estimate uses your number until more people than that have registered. If fewer register, it still uses your number, so lower it to use the registrations. When the competition uses check-in, the estimate compares your number with the people who have checked in. The number is kept with the competition, and you can change it in the competition's <strong>Settings</strong>. A line under the field there says which count the estimates use now. Once the draw is made, the estimate uses the participants in the draw and your number no longer matters.</p>
+<p>The <strong>Add competition</strong> form has an <strong>Expected participants</strong> field (<strong>Expected teams</strong> for a team competition). Enter how many you expect to register, so you can plan the day before the entries are in. It accepts a whole number from 0 to 1024. Every estimate uses your number until more people than that have registered. If fewer register, it still uses your number, so lower it to use the registrations. When the competition uses check-in, the estimate compares your number with the people who have checked in. The number is kept with the competition, and you can change it in the competition's <strong>Settings</strong>. A line under the field there says which count the estimates use now. If you leave the field empty, the calendar and the competition's Overview assume 10 entries until someone registers. Once the draw is made, the estimate uses the participants in the draw and your number no longer matters.</p>
 <p>While you fill in the form, a live estimate below the fields shows about how long the competition will take and when it finishes. It uses the format, the number of shiai-jo, the match durations and the tournament's pauses. It appears once the form has an expected number above 0 and a start time, and updates as you change the fields. If the finish falls after midnight, the estimate says so and suggests an earlier start or more shiai-jo. Once the draw is made, the finish comes from the draw itself and no longer from the estimate.</p>
 <p>If you pick more shiai-jo than the entry can use at once, a warning says so. An example is <em>With 2 participants only 1 match can run at a time, so a second shiaijo would stand empty. Use 1 shiaijo.</em> Its <strong>Change shiaijo</strong> button takes you to the shiai-jo field. The warning does not stop you creating the competition. If the estimate cannot be worked out, the form says why and that you can still create the competition. An example is <em>Could not work out an estimate right now. You can still create the competition.</em>, with a <strong>Try again</strong> button.</p>
 <p><img alt="The bottom of the Add competition form: Expected participants set to 24, and the live estimate below it reading Finishes about 14:10, about 2h 50m, 24 pool matches and 15 knockout matches, the time for each shiai-jo, and the pauses that day." src="../../../screenshots/mobile-create-estimate.png" /></p>
@@ -4250,27 +4279,47 @@ Switching back to the original format keeps them.</p>
 <p><img alt="The live estimate for a kachinuki team competition starting at 19:00: Finishes about 23:53, and below it the warning Could end 22:28 to 01:17, after midnight. Start it earlier or give it more shiaijo." src="../../../screenshots/kachinuki-create-past-midnight.png" /></p>
 <h3 id="competition-calendar">Competition calendar</h3>
 <p>Open <strong>Competition calendar</strong> from the dashboard to see every competition on its day and shiai-jo, from its start time to its expected finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.</p>
+<p>Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the <strong>Open the calendar</strong> button is on the dashboard of a new tournament.</p>
+<p>To add a competition, click an empty time on a day and choose <strong>Add competition here</strong>. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that covers it. <strong>+ Add competition</strong> above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a <a href="#pauses">pause</a>.</p>
+<p>If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, change a pause, or publish the calendar, until the connection is back.</p>
 <p>Until the tournament has a date, the calendar shows <em>Set the tournament date first.</em> in place of the days. Click <strong>Edit tournament</strong> and fill in <strong>Start date (Day 1)</strong> and <strong>Number of days</strong>.</p>
-<p><img alt="The competition calendar of a two-day tournament with shiai-jo A and B: the opening ceremony and lunch drawn as bands across each day, a drawn competition with its times from the draw, and two dashed estimate blocks that say how many entries they expect." src="../../../screenshots/mobile-calendar.png" /></p>
+<p><img alt="The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony and lunch are drawn as bands across each day. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect." src="../../../screenshots/mobile-calendar.png" /></p>
 <p>When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.</p>
 <p><img alt="Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other on shiai-jo C." src="../../../screenshots/mobile-calendar-overlap.png" /></p>
 <p>The calendar can also show the following:</p>
 <ul>
 <li><strong>Not on the calendar</strong>, a tray of competitions that cannot be placed yet. For example, one needs a start time or a date, or its date is outside the tournament. Each one names the reason, so open the competition's <strong>Settings</strong> to fix it. A line above the calendar tells you how many there are. It has a <strong>Show them</strong> button that scrolls to the tray.</li>
-<li><strong>A competition of unknown length.</strong> A competition with no participants yet and no expected number is drawn as a dotted block with a <strong>?</strong> and the words <em>No participants yet: length unknown</em>. The tray counts these too. Set <strong>Expected participants</strong> in its <strong>Settings</strong> to give it a length.</li>
+<li><strong>A competition of unknown length.</strong> With nobody registered and no expected number, the calendar plans a competition for 10 entries. If its settings give no estimate for 10, for example because it needs at least 12 in a pool, it is drawn as a dotted block with a <strong>?</strong> and the words <em>No participants yet: length unknown</em>. The tray counts these too. Set <strong>Expected participants</strong> in its <strong>Settings</strong> to give it a length.</li>
 <li><strong>Settings that could not be read.</strong> A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's <code>config.md</code> file rather than think it was never created.</li>
-<li><strong>A pause the schedule skips</strong>, in a line such as <em>Matches will not stop for Lunch: it has no start time.</em> The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. <strong>Edit tournament</strong> opens the tournament setup page, where the pause is listed under <strong>Schedule blocks</strong>. You can correct it there.</li>
+<li><strong>A pause the schedule skips</strong>, in a line such as <em>Matches will not stop for Lunch: it has no start time.</em> The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. <strong>Change it</strong> opens that pause so you can correct it.</li>
 </ul>
+<h3 id="show-the-calendar-to-spectators">Show the calendar to spectators</h3>
+<p>Spectators have a calendar of their own, on the public <strong>Schedule</strong> page. They can read it but not change it. It shows each competition's name, shiai-jo, start and finish, and the pauses. A line at the top of your calendar says what they can see now.</p>
+<p><strong>Before you publish the calendar</strong>, a competition joins the spectators' calendar when you <a href="#keep-the-draw-from-the-public-until-it-is-ready">publish its draw</a> or when it starts. The pauses show with it. Until a first competition joins, spectators have no calendar, and the Schedule page shows only the list of matches. Your calendar reads "Not published. Spectators see only competitions whose draw is published or that have started."</p>
+<p><strong>Click Publish calendar</strong> to show the whole plan at once: every competition that has a start time and a date on one of the tournament's days, drawn or not, and every pause. You can do this weeks ahead, before any draw is made. It asks nothing first. Your calendar then reads "Published. Spectators can see this calendar on the Schedule page. Changes you make show there at once." <strong>Open the Schedule page</strong> beside it opens the public page in a new tab, so you can check what spectators see.</p>
+<p><strong>Click Unpublish</strong> to take the plan back. Spectators then see only the competitions whose draw is published or that have started. The app says "Calendar unpublished. Anyone who looked still has what they saw.", so tell people if the plan changes.</p>
+<p>Good to know:</p>
+<ul>
+<li>Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.</li>
+<li>Once the calendar is published, a competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. The timetable on a computer draws it with a dashed edge, as an estimate. The list on a phone does not mark it. Who fights whom stays hidden. When you make the draw, the times can change and each shiai-jo can get its own finish time. Someone looking closely could therefore tell that there is a draw.</li>
+<li>A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.</li>
+<li>Every new competition has a start time. A competition saved without one in an earlier version waits under <strong>Not on the calendar</strong> until you give it a time.</li>
+<li>A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.</li>
+<li>A <a href="#competition-calendar">pause the schedule skips</a>, for example one with no start time, does not show.</li>
+<li>In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. <strong>Publish calendar</strong> works the same way there, and only the organiser can use it. Before you publish, the calendar there reads "Not published. Spectators see only competitions whose draw is made."</li>
+</ul>
+<p><img alt="The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, the pauses as bands across each day, and each competition with its start and finish." src="../../../screenshots/public-calendar.png" /></p>
+<p>Refer to <a href="../../spectators/following/#the-schedule-page">The Schedule page</a> for how spectators use it.</p>
 <h3 id="moving-a-competition-on-the-calendar">Moving a competition on the calendar</h3>
-<p>Drag a competition's block to another day or start time. Each kind of device adds its own way:</p>
+<p>Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press <strong>Esc</strong> to put it back. Each kind of device adds its own way:</p>
 <ul>
 <li>On a touch screen, press and hold the block first, then drag. Let go without dragging and the Move dialog opens.</li>
 <li>On a computer or a tablet you can also use the block's <strong>Move</strong> button, or press <strong>M</strong> while the block is focused.</li>
 <li>A phone shows no Move buttons: tap a block to open its competition.</li>
 </ul>
-<p>Every block is drawn at its real start and end, so a short one may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.</p>
+<p>Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.</p>
 <p>Pause times are drawn as bands across each day. A pause that the matches go on through is drawn lighter, and its band ends with <em>matches go on</em>. The time span in a block reads, for example, <em>09:30 to about 13:38</em> for an estimate or <em>14:15 to 16:02</em> for a draw. A block built from an expected number says so (<em>Estimate for 24 expected</em>).</p>
-<p><img alt="The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual and Women's Individual blocks, with no Move buttons." src="../../../screenshots/mobile-calendar-phone.png" /></p>
+<p><img alt="The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual block, with no Move button." src="../../../screenshots/mobile-calendar-phone.png" /></p>
 <p>The Move dialog lets you pick the day, the start time and the shiai-jo. Starts snap to 5 minutes, and a start that falls inside a pause moves to the end of that pause.</p>
 <p><img alt="The Move dialog for Women's Individual: the day, a start time of 11:00, shiai-jo A and B chosen, and the line Runs 11:00 to about 12:17, with Cancel and Move." src="../../../screenshots/mobile-calendar-move.png" /></p>
 <p>A competition that is already drawn moves by day and start time only, and keeps its shiai-jo. Its matches move with it. Each match gets the time the draw would give it at the new day and start, in the same order. Nothing else about the pools, the bracket or the competitor numbers changes. Before you confirm, the message shows each shiai-jo's old and new times. Its matches at their new times may overlap another competition on a shared shiai-jo. The Move dialog then names that competition and the shiai-jo, as it does for a competition not drawn yet. You can still move it. Some matches may no longer have the times a fresh draw would give them. The cause can be one of these:</p>
@@ -4295,7 +4344,7 @@ Switching back to the original format keeps them.</p>
 <h3 id="sharing-a-shiai-jo-between-competitions">Sharing a shiai-jo between competitions</h3>
 <p>Several competitions may be assigned the same shiai-jo. By default they run one after another, not on top of each other. When you draw a competition, its first match on a shared shiai-jo is placed no earlier than the planned end of the last match there of the competitions below. This counts every other competition on the same day that is already drawn there and starts at the same time or earlier. If two competitions have the same start time, the one drawn second goes after the one drawn first. Only competitions on the same day count. A tie-break or representative bout added later, and a later Swiss round, go after the competition's own matches. They are placed after the planned end of the last match the competition already has on that shiai-jo (a match you moved to a later time included). They therefore do not land on top of it or of the other competition.</p>
 <p>Scheduled times are clock times within one day. Another competition on a shared shiai-jo may be planned to run until midnight or later. The draw is then refused with a message naming the shiai-jo and that competition. Move this competition to another shiai-jo or day, or re-time the other one with <strong>Auto-schedule competition</strong>.</p>
-<p>The Create competition form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.</p>
+<p>The <strong>Add competition</strong> form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. A start time filled in from a click on the competition calendar stays too. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.</p>
 <p>A few limits apply:</p>
 <ul>
 <li>A competition drawn before an earlier-starting one is not moved.</li>

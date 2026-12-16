@@ -120,15 +120,24 @@ flowchart TB
 - **SSE**: one stream per client carrying these events: `match_updated`, `competition_started`,
   `competition_completed`, `competitor_status_updated`, `participants_updated`,
   `tournament_updated`, `schedule_updated`, `lineup_updated`, `draw_generated`, `draw_discarded`,
-  `swiss_round_generated`, `announcement`, `password_reset`, `bracket_quarantined` and
-  `court_control_updated`, plus the resilience control events `resync_required` and `heartbeat`.
-  `court_control_updated` goes to organiser streams only. It is sent when a shiai-jo passes to
-  another tab or tablet or is freed, which for a shiai-jo given back is once its 10 s grace ends.
-  A console's heartbeat claim announces nothing. Every real event is stamped with a
-  monotonic `seq` written as the SSE `id:` line, so the browser's `Last-Event-ID` advances
-  automatically. A tap does not push by itself: the server replays the match and pushes the
-  resulting `match_updated`. For a running match these pushes are held to at most four a second,
-  with a final push carrying the newest state. Any other push goes at once.
+  `draw_visibility_changed`, `swiss_round_generated`, `announcement`, `password_reset`,
+  `bracket_quarantined`, `court_control_updated`, `address_checked` and `address_status_updated`,
+  plus the resilience control events `resync_required` and `heartbeat`.
+  `draw_visibility_changed` is sent when a draft's draw is published or hidden again.
+  Three events are for the organiser, and every other stream is sent them with no data:
+
+    - `court_control_updated` is sent when a shiai-jo passes to another tab or tablet or is freed,
+      which for a shiai-jo given back is once its 10 s grace ends. A console's heartbeat claim
+      announces nothing.
+    - `address_checked` is sent when a phone test of the tournament's address passes.
+    - `address_status_updated` is sent when the stored address confirmation or the print records
+      change.
+
+    Every real event is stamped with a monotonic `seq` written as the SSE `id:` line, so the
+    browser's `Last-Event-ID` advances automatically. A tap does not push by itself: the server
+    replays the match and pushes the resulting `match_updated`. For a running match these pushes
+    are held to at most four a second, with a final push carrying the newest state. Any other push
+    goes at once.
 
 ## 3. Real-time delivery & reconnect (SSE hub)
 

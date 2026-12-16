@@ -505,6 +505,18 @@ export const competitionsApi = {
         }
         return res.json();
     },
+    // The public calendar (bc-pcal): the days with their pauses, the shiaijo
+    // and where each competition the public may see sits. Read as the page
+    // reads (readHeaders).
+    async fetchViewerCalendar() {
+        const headers = readHeaders();
+        const res = await apiFetch('/api/viewer/calendar', { headers });
+        if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw readFailure(res.status, headers, err.error, 'the calendar');
+        }
+        return noteReadSeq(await res.json(), res);
+    },
     async previewMove({ competitionId, date, startTime, courts } = {}, password, signal) {
         const params = new URLSearchParams();
         if (competitionId !== undefined && competitionId !== null && competitionId !== "") {

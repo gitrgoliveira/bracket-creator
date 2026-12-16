@@ -118,6 +118,13 @@ type Tournament struct {
 	// list. "" (and an absent key, so no load-time migration) shows names.
 	DefaultPublicNames string `yaml:"default_public_names,omitempty" json:"defaultPublicNames,omitempty"`
 
+	// CalendarPublished shows every competition on the public calendar, drawn
+	// or not (bc-pcal). Only publish-calendar and unpublish-calendar write it:
+	// a settings save keeps the stored value, and it is not in
+	// TournamentVersion, so publishing never makes an open form stale. An
+	// absent key reads as not published, so it needs no migration.
+	CalendarPublished bool `yaml:"calendar_published,omitempty" json:"calendarPublished,omitempty"`
+
 	// Public tournament info fields (mp-ef3). All optional (omitempty).
 	// Rendered read-only on the viewer home page; editable in the admin setup form.
 	// PublicURL is the externally-shareable base URL for this tournament (mp-s1gl).

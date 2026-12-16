@@ -163,27 +163,6 @@ func TestEstimateScheduleForCompetition_Swiss(t *testing.T) {
 		"EstimateScheduleForCompetition must agree with direct EstimateForCounts(12,0)")
 }
 
-// TestEstimateScheduleForCompetition_ZeroParticipants verifies that a
-// competition with no participants returns a zero estimate (not an error).
-func TestEstimateScheduleForCompetition_ZeroParticipants(t *testing.T) {
-	eng, store, _ := setupTestEngine(t)
-	compID := "est-empty"
-
-	require.NoError(t, store.SaveCompetition(&state.Competition{
-		ID:     compID,
-		Format: state.CompFormatMixed,
-		Courts: []string{"A"},
-		Status: state.CompStatusSetup,
-	}))
-	// Deliberately no participants saved.
-
-	est, err := eng.EstimateScheduleForCompetition(compID)
-	require.NoError(t, err)
-	// Zero participants → zero matches → opening-block-only or zero duration.
-	// The important contract is: no error returned.
-	assert.GreaterOrEqual(t, est.TotalDurationMinutes, 0)
-}
-
 // ---------------------------------------------------------------------------
 // Finding 1: check-in filter applied in estimateParticipantCount
 // ---------------------------------------------------------------------------
@@ -696,16 +675,32 @@ func TestEstimateScheduleForCompetition_ExpectedParticipants(t *testing.T) {
 	}
 }
 
+// Nobody registered and no expected count: the estimate is for 10 and says the
+// count is the default's, so no screen reads it as the organiser's or the roster's.
+func TestEstimateScheduleForCompetition_NobodyRegisteredUsesDefault(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	require.NoError(t, store.SaveCompetition(&state.Competition{
+		ID: "est-default", Format: state.CompFormatKnockout, Courts: []string{"A"}, Status: state.CompStatusSetup,
+	}))
+	est, err := eng.EstimateScheduleForCompetition("est-default")
+	require.NoError(t, err)
+	assert.Equal(t, 10, est.Participants)
+	assert.Equal(t, ParticipantsSourceDefault, est.ParticipantsSource)
+	assert.Positive(t, est.TotalDurationMinutes)
+}
+
 // TestEstimateScheduleForCompetition_NoCountNoParticipantsKeys pins that a
-// competition with no roster and no expected count answers the zero estimate
-// with neither participants key on the wire, and that EstimateForCounts never
-// carries them, so the golden record (schedule_golden.json) is unchanged.
+// competition with nobody to count, whose settings the default count cannot be
+// estimated for, answers the zero estimate with neither participants key on the
+// wire, and that EstimateForCounts never carries them, so the golden record
+// (schedule_golden.json) is unchanged.
 func TestEstimateScheduleForCompetition_NoCountNoParticipantsKeys(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	const compID = "est-no-count"
 	require.NoError(t, store.SaveCompetition(&state.Competition{
 		ID:                           compID,
-		Format:                       state.CompFormatKnockout,
+		Format:                       state.CompFormatMixed,
+		PoolSize:                     12, // more than the default count can draw
 		Kind:                         "individual",
 		Courts:                       []string{"A"},
 		StartTime:                    "09:00",
@@ -714,6 +709,7 @@ func TestEstimateScheduleForCompetition_NoCountNoParticipantsKeys(t *testing.T) 
 	}))
 	est, err := eng.EstimateScheduleForCompetition(compID)
 	require.NoError(t, err)
+	assert.Zero(t, est.TotalDurationMinutes)
 	assert.Zero(t, est.Participants)
 	assert.Empty(t, est.ParticipantsSource)
 

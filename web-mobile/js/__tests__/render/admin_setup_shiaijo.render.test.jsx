@@ -389,27 +389,16 @@ describe('Import warning: a reassigned row surfaces without being mistaken for a
   });
 });
 
-// Operator ruling 2026-11-06: each pause has a "Matches stop for this pause"
-// box. Unticking it saves matchesGoOn; a pause saved before the box existed
-// saves with no such key, so it keeps stopping matches.
-describe('Schedule blocks: the "Matches stop for this pause" box reaches the save', () => {
-  it('saves matchesGoOn only for the pause whose box is unticked', async () => {
+// Operator decision 2026-12-14: pauses are edited on the calendar only, and the
+// sections the public sees come together, with the password last.
+describe('Edit Tournament: its sections', () => {
+  it('come in order, with no pauses among them or in the save', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    const { getAllByRole, getByRole } = await mountEdit(makeTournament({
-      pauses: [
-        { name: 'Opening ceremony', start: '09:00', length: '30m', day: 0 },
-        { name: 'Lunch', start: '12:00', length: '1h', day: 0 },
-      ],
-    }), onSave);
-    const boxes = getAllByRole('checkbox', { name: 'Matches stop for this pause' });
-    expect(boxes).toHaveLength(2);
-    await act(async () => { fireEvent.click(boxes[0]); });
+    const { container, getByRole } = await mountEdit(makeTournament({ pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0 }] }), onSave);
+    const titles = [...container.querySelectorAll('.card__title')].map((el) => el.textContent);
+    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names (default)', 'Branding', 'Access & security']);
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Save changes' })); });
-    expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave.mock.calls[0][0].pauses).toEqual([
-      { name: 'Opening ceremony', start: '09:00', length: '30m', day: 0, matchesGoOn: true },
-      { name: 'Lunch', start: '12:00', length: '1h', day: 0 },
-    ]);
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('pauses');
   });
 });
 

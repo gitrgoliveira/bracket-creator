@@ -59,7 +59,7 @@ The server can refuse a result you entered for good, for example because someone
 
 ## Follow your matches and standings
 
-To track your progress, view the draw, and see standings, refer to [Following a tournament](../spectators/following.md).
+To track your progress, view the draw, and see standings, refer to [Following a tournament](../spectators/following.md). The **Schedule** page also has a [calendar](../spectators/following.md#the-schedule-page) with the plan of the day, once a draw is made or the organiser publishes it.
 
 <figure class="bc-fig" markdown="span">
   ![The public home on a phone: the tournament header, a watchlist, the schedule, individual competition cards with a Register for this competition button, and a team competition card that says teams are entered by the tournament organizer.](../../screenshots/selfrun-viewer-home.png){ .bc-phone }

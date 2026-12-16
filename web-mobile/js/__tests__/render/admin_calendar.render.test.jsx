@@ -99,34 +99,132 @@ describe('AdminCalendarPage render tests', () => {
     expect(callCount).toBe(2);
   });
 
-  it('renders no competitions state verbatim: "No competitions yet." / "Add one from the dashboard and it appears here on its day." and [Back to the dashboard]', async () => {
-    window.API.fetchCalendar.mockResolvedValue({
-      days: [{ day: 1, date: '16-05-2026', breaks: [] }],
-      courts: ['A'],
+  describe('with no competitions yet', () => {
+    const EMPTY = {
+      days: [{ day: 1, date: '16-05-2026', breaks: [{ index: 0, name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810 }] }],
+      courts: ['A', 'B'],
       competitions: [],
+    };
+    const openEmpty = async (props) => {
+      window.API.fetchCalendar.mockResolvedValue(EMPTY);
+      const { container } = render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} {...props} />);
+      await screen.findByText('Sat 16 May');
+      const body = container.querySelector('[data-cal-day="1"]');
+      body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 1100, bottom: 890, width: 1000, height: 840 });
+      return { container, lane: body.querySelector('.cal-lane-col'), laneWidth: parseFloat(body.style.width) / 2 };
+    };
+    const press = (el, x, y) => {
+      fireEvent.pointerDown(el, { pointerType: 'mouse', button: 0, clientX: x, clientY: y });
+      fireEvent.click(el, { clientX: x, clientY: y, detail: 1 });
+    };
+
+    it('shows the empty day, from 07:00 to 21:00, and an Add competition button', async () => {
+      const onCreateCompetition = vi.fn();
+      const { container } = await openEmpty({ onCreateCompetition });
+      expect(screen.getByText('No competitions yet. Click an empty time to add a competition or a pause there. Click a pause to change it.')).toBeInTheDocument();
+      const hours = Array.from(container.querySelectorAll('.cal-clock-cell')).map((c) => c.textContent);
+      expect([hours[0], hours[hours.length - 1]]).toEqual(['07:00', '21:00']);
+      fireEvent.click(screen.getByRole('button', { name: '+ Add competition' }));
+      expect(onCreateCompetition).toHaveBeenCalledWith();
     });
 
-    const onBack = vi.fn();
-    render(
-      <AdminCalendarPage
-        tournament={TOURNAMENT}
-        password="pass"
-        onBack={onBack}
-      />
-    );
-
-    await waitFor(() => {
-      expect(screen.getByText('No competitions yet.')).toBeInTheDocument();
+    it('adds a competition on the day, half hour and shiaijo of the empty place clicked', async () => {
+      const onCreateCompetition = vi.fn();
+      const { lane, laneWidth } = await openEmpty({ onCreateCompetition });
+      const pressAndAdd = (x, y) => {
+        press(lane, x, y);
+        fireEvent.click(screen.getByRole('button', { name: 'Add competition here' }));
+      };
+      pressAndAdd(100 + laneWidth + 5, 50 + 190); // lane B, 10:10
+      expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '10:00', courts: ['B'] });
+      pressAndAdd(105, 50 + 350); // 12:50, inside lunch
+      expect(onCreateCompetition).toHaveBeenLastCalledWith({ date: '16-05-2026', startTime: '13:30', courts: ['A'] });
     });
-    expect(screen.getByText('Add one from the dashboard and it appears here on its day.')).toBeInTheDocument();
 
-    const backBtn = screen.getByRole('button', { name: 'Back to the dashboard' });
-    fireEvent.click(backBtn);
-    expect(onBack).toHaveBeenCalled();
+    it('adds nothing for a click whose press began somewhere else', async () => {
+      const { lane } = await openEmpty();
+      fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
+      fireEvent.pointerDown(lane, { pointerType: 'mouse', button: 0, clientX: 200, clientY: 100 });
+      fireEvent.click(lane, { clientX: 300, clientY: 300, detail: 1 });
+      expect(screen.queryByTestId('cal-slot-menu')).toBeNull();
+    });
+
+    describe('pauses', () => {
+      const lunch = { name: 'Lunch', start: '12:30', length: '1h', day: 0 };
+      const withLunch = { ...TOURNAMENT, durationDays: 1, tournamentVersion: 'v1', pauses: [lunch] };
+      const openWithPauses = async (props) => {
+        const onSaveSettings = vi.fn().mockResolvedValue(true);
+        const onCreateCompetition = vi.fn();
+        const r = await openEmpty({ tournament: withLunch, onCreateCompetition, onSaveSettings, ...props });
+        return { ...r, onCreateCompetition, onSaveSettings };
+      };
+      const band = () => screen.getByRole('button', { name: 'Lunch 12:30 to 13:30' });
+      const changeLength = (value) => {
+        fireEvent.click(band());
+        fireEvent.change(screen.getByLabelText('Length'), { target: { value } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save pause' }));
+      };
+
+      it('a click on an empty time offers a competition or a pause there', async () => {
+        const { lane, laneWidth, onCreateCompetition, onSaveSettings } = await openWithPauses();
+        expect(screen.getByText(/Click an empty time to add a competition or a pause there\. Click a pause to change it\./)).toBeInTheDocument();
+        press(lane, 100 + laneWidth + 5, 50 + 190);
+        expect(onCreateCompetition).not.toHaveBeenCalled();
+        expect(screen.getByTestId('cal-slot-menu')).toHaveTextContent('10:00 · Shiaijo B');
+        fireEvent.click(screen.getByRole('button', { name: 'Add competition here' }));
+        expect(onCreateCompetition).toHaveBeenCalledWith({ date: '16-05-2026', startTime: '10:00', courts: ['B'] });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Add a pause at 10:00' }));
+        expect(screen.queryByTestId('cal-slot-menu')).toBeNull();
+        expect(screen.getByLabelText('Starts at')).toHaveValue('10:00');
+        fireEvent.change(screen.getByLabelText('Length'), { target: { value: '15m' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save pause' }));
+        expect(onSaveSettings.mock.calls[0][0]).toEqual({
+          tournamentVersion: 'v1',
+          pauses: [lunch, { name: '', start: '10:00', length: '15m', day: 0 }],
+        });
+      });
+
+      it('the button above the calendar opens an empty form', async () => {
+        await openWithPauses();
+        fireEvent.click(screen.getByRole('button', { name: '+ Add a pause' }));
+        expect(screen.getByRole('dialog', { name: 'Add a pause' })).toBeInTheDocument();
+        expect(screen.getByLabelText('Starts at')).toHaveValue('');
+      });
+
+      it('a click on a pause opens it, and the calendar is read again once the change is saved', async () => {
+        const { onCreateCompetition, onSaveSettings } = await openWithPauses();
+        changeLength('45m');
+        expect(onCreateCompetition).not.toHaveBeenCalled();
+        expect(onSaveSettings.mock.calls[0][0].pauses).toEqual([{ ...lunch, length: '45m' }]);
+        expect(screen.queryByTestId('cal-pause-dialog')).toBeNull();
+        const reads = window.API.fetchCalendar.mock.calls.length;
+        await act(async () => { onSaveSettings.mock.calls[0][1].onSettled({ tournamentVersion: 'v2' }); });
+        expect(window.API.fetchCalendar.mock.calls.length).toBe(reads + 1);
+      });
+
+      it('a refused save opens the form again with what was typed', async () => {
+        const { onSaveSettings } = await openWithPauses();
+        changeLength('45m');
+        act(() => { expect(onSaveSettings.mock.calls[0][1].onRefusal({ message: 'Lunch: too long.' })).toBe(true); });
+        expect(screen.getByLabelText('Length')).toHaveValue('45m');
+        expect(screen.getByRole('alert')).toHaveTextContent('Not saved: Lunch: too long.');
+      });
+
+      it('opens nothing when the list no longer holds that pause', async () => {
+        await openWithPauses({ tournament: { ...withLunch, pauses: [{ ...lunch, name: 'Grading' }] } });
+        await act(async () => { fireEvent.click(band()); });
+        expect(screen.queryByTestId('cal-pause-dialog')).toBeNull();
+      });
+
+      it('offers no more pauses once the tournament holds 20', async () => {
+        await openWithPauses({ tournament: { ...withLunch, pauses: Array.from({ length: 20 }, () => lunch) } });
+        expect(screen.getByRole('button', { name: '+ Add a pause' })).toBeDisabled();
+      });
+    });
   });
 
   it('renders a normal two-day calendar with blocks, pause bands, key line, tray, and verbatim copy', async () => {
-    const onEditTournament = vi.fn();
     const onOpenCompetition = vi.fn();
 
     const CALENDAR_DATA = {
@@ -148,7 +246,7 @@ describe('AdminCalendarPage render tests', () => {
       courts: ['A', 'B'],
       unreadableCompetitions: ['kids'],
       unusedPauses: [
-        { name: 'Closing ceremony', reason: 'no_start_time' },
+        { index: 2, name: 'Closing ceremony', reason: 'no_start_time' },
       ],
       competitions: [
         {
@@ -224,10 +322,14 @@ describe('AdminCalendarPage render tests', () => {
 
     render(
       <AdminCalendarPage
-        tournament={TOURNAMENT}
+        tournament={{ ...TOURNAMENT, pauses: [
+          { name: 'Lunch', start: '12:30', length: '1h', day: 1 },
+          { name: 'Opening ceremony', start: '09:00', length: '45m', day: 1, matchesGoOn: true },
+          { name: 'Closing ceremony', start: '', length: '30m', day: 2 },
+        ] }}
         password="pass"
         onBack={() => {}}
-        onEditTournament={onEditTournament}
+        onSaveSettings={vi.fn()}
         onOpenCompetition={onOpenCompetition}
       />
     );
@@ -257,10 +359,10 @@ describe('AdminCalendarPage render tests', () => {
 
     // Key line skipped pause verbatim: "Matches will not stop for Closing ceremony: it has no start time."
     expect(screen.getByText(/Matches will not stop for Closing ceremony: it has no start time\./)).toBeInTheDocument();
-    const editTournBtns = screen.getAllByRole('button', { name: 'Edit tournament' });
-    expect(editTournBtns.length).toBeGreaterThan(0);
-    fireEvent.click(editTournBtns[0]);
-    expect(onEditTournament).toHaveBeenCalled();
+    // It opens that pause, ready to be given one.
+    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    expect(screen.getByLabelText('Pause name')).toHaveValue('Closing ceremony');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     // Block time copy verbatim:
     // Estimate has "to about"
@@ -409,6 +511,49 @@ describe('AdminCalendarPage render tests', () => {
     } finally {
       window.matchMedia = savedMatchMedia;
     }
+  });
+
+  describe('a drawn competition whose shiaijo finish apart, after a placeholder on one of them', () => {
+    // A drawn 4-competitor knockout on A and B whose shiaijo finish at
+    // different times, and a competition with no participants yet on B
+    // before it: its least drawn height runs into the knockout's start.
+    const SHIFTED = {
+      days: [{ day: 1, date: '19-12-2026', breaks: [] }],
+      courts: ['A', 'B'],
+      competitions: [
+        { id: 'men', name: 'men', status: 'draw-ready', placement: { placed: true, day: 1, courts: ['A', 'B'], lengthSource: 'draw', windows: { A: { start: 570, end: 580 }, B: { start: 570, end: 575 } } } },
+        { id: 'teams', name: 'teams', status: 'setup', placement: { placed: true, day: 1, courts: ['B'], lengthSource: 'minimum', lengthReason: 'no_participants', windows: { B: { start: 540, end: 570 } } } },
+      ],
+    };
+    const open = async () => {
+      window.API.fetchCalendar.mockResolvedValue(SHIFTED);
+      const { container } = render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
+      await screen.findByText('Sat 19 Dec');
+      const dayWidth = parseFloat(container.querySelector('[data-cal-day="1"]').style.width);
+      const block = (name) => screen.getByRole('button', { name: new RegExp(`^${name}, `) }).closest('[data-testid="cal-block"]');
+      return { dayWidth, block };
+    };
+
+    it('draws the knockout on both its shiaijo, to the later finish', async () => {
+      const { dayWidth, block } = await open();
+      const men = block('men');
+      expect(men.style.left).toBe('0px');
+      expect(parseFloat(men.style.width)).toBe(dayWidth);
+      expect(men.style.height).toBe('10px');
+      const teams = block('teams');
+      expect(parseFloat(teams.style.left)).toBe(dayWidth / 2);
+      expect(parseFloat(teams.style.width)).toBe(dayWidth / 2);
+    });
+
+    it('gives a block too short for two lines its name and start on one line', async () => {
+      const { block } = await open();
+      // The placeholder keeps its "?" chip before its name.
+      for (const [name, line] of [['men', 'men · 09:30'], ['teams', '?teams · 09:00']]) {
+        const el = block(name);
+        expect(el.className).toContain('cal-block--short');
+        expect(el.querySelector('.cal-block__name').textContent).toBe(line);
+      }
+    });
   });
 
   it('calls onOpenCompetition on click under MOUSE_SLOP_PX and on Enter key', async () => {
@@ -712,6 +857,83 @@ describe('AdminCalendarPage render tests', () => {
       window.API.fetchCalendar.mockRejectedValue(new Error('Failed to fetch'));
       renderPage();
       await waitFor(() => expect(screen.getByText('Could not load the calendar.')).toBeInTheDocument());
+    });
+  });
+
+  describe('initialDate', () => {
+    const TWO_DAYS = {
+      days: [
+        { day: 1, date: '16-05-2026', breaks: [] },
+        { day: 2, date: '17-05-2026', breaks: [] },
+      ],
+      courts: ['A', 'B'],
+      competitions: [],
+    };
+
+    it('opens on day 2 when initialDate is day 2 on a phone viewport, opens on day 1 without it, and does not yank back on SSE refresh', async () => {
+      const widthDesc = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+      const savedScrollIntoView = Element.prototype.scrollIntoView;
+      Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true, writable: true });
+      Element.prototype.scrollIntoView = vi.fn();
+      try {
+        window.API.fetchCalendar.mockResolvedValue(TWO_DAYS);
+        const { unmount } = render(
+          <AdminCalendarPage tournament={TOURNAMENT} password="pass" initialDate="17-05-2026" onBack={() => {}} />
+        );
+
+        await waitFor(() => expect(screen.getByRole('tab', { name: 'Day 2' })).toHaveAttribute('aria-selected', 'true'));
+        expect(screen.getByText('Sun 17 May')).toBeInTheDocument();
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'false');
+        expect(screen.queryByText('Sat 16 May')).toBeNull();
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Day 1' }));
+        await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+
+        vi.useFakeTimers();
+        try {
+          act(() => { sseHandler({ type: 'schedule_updated' }); });
+          await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(window.API.fetchCalendar).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByText('Sat 16 May')).toBeInTheDocument();
+        expect(screen.queryByText('Sun 17 May')).toBeNull();
+
+        unmount();
+        render(<AdminCalendarPage tournament={TOURNAMENT} password="pass" onBack={() => {}} />);
+        // The day tabs come once the page has measured its width; its first frame is the desktop grid.
+        await waitFor(() => expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true'));
+        expect(screen.getByText('Sat 16 May')).toBeInTheDocument();
+        expect(screen.queryByText('Sun 17 May')).toBeNull();
+      } finally {
+        if (widthDesc) Object.defineProperty(window, 'innerWidth', widthDesc);
+        if (savedScrollIntoView === undefined) delete Element.prototype.scrollIntoView;
+        else Element.prototype.scrollIntoView = savedScrollIntoView;
+      }
+    });
+
+    it('opens on day 2 page on desktop when initialDate is day 2 and one day fits per page', async () => {
+      const SIX_COURTS = {
+        ...TWO_DAYS,
+        courts: ['A', 'B', 'C', 'D', 'E', 'F'],
+      };
+      window.API.fetchCalendar.mockResolvedValue(SIX_COURTS);
+      const { unmount } = render(
+        <AdminCalendarPage tournament={{ ...TOURNAMENT, courts: SIX_COURTS.courts }} password="pass" initialDate="17-05-2026" onBack={() => {}} />
+      );
+
+      await waitFor(() => expect(screen.getByText('Sun 17 May')).toBeInTheDocument());
+      expect(screen.getByText('Day 2 of 2')).toBeInTheDocument();
+      expect(screen.queryByText('Sat 16 May')).toBeNull();
+
+      unmount();
+      render(<AdminCalendarPage tournament={{ ...TOURNAMENT, courts: SIX_COURTS.courts }} password="pass" onBack={() => {}} />);
+      await waitFor(() => expect(screen.getByText('Sat 16 May')).toBeInTheDocument());
+      expect(screen.getByText('Day 1 of 2')).toBeInTheDocument();
+      expect(screen.queryByText('Sun 17 May')).toBeNull();
     });
   });
 });

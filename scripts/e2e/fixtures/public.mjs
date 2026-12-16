@@ -74,6 +74,19 @@ export const pickerOption = (page, name) => page.locator(PLAYER_OPTION).filter({
 // K1..K<n>: the numbers a draw with this prefix and `n` competitors hands out.
 export const numbersOf = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i + 1}`).sort(NATURAL);
 
+// The public Schedule page. With a public calendar it has two tabs and opens on
+// Calendar (bc-pcal); with none it has no tabs and is the match list alone.
+export const scheduleTab = (page, label) => page.getByRole('tablist', { name: 'Schedule' }).getByRole('tab', { name: label, exact: true });
+export async function showMatchList(page) {
+  await scheduleTab(page, 'Every match').tap();
+  await expect(scheduleTab(page, 'Every match')).toHaveAttribute('aria-selected', 'true');
+}
+// The page's match list, of a tournament with a public calendar.
+export async function openMatchList(page) {
+  await page.goto('/schedule');
+  await showMatchList(page);
+}
+
 // The schedule page's own count line ("18 matches of 18") and its rows.
 export const scheduleCount = (page) => page.getByText(/^\d+ match(es)? of \d+$/);
 export const scheduleRows = (page) => page.locator('button.tw-match');

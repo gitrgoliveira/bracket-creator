@@ -339,6 +339,8 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 	case http.MethodGet + " /api/tournament", // Fix 3329406556: password field in full Tournament struct; viewer uses /api/viewer/tournament
 		http.MethodPost + " /api/tournament",                                               // Fix 3329416167: re-bootstrap overwrite when tournament already exists
 		http.MethodPut + " /api/tournament",                                                // tournament name/password/courts
+		http.MethodPost + " /api/tournament/publish-calendar",                              // bc-pcal: showing every competition on the public calendar, organiser
+		http.MethodPost + " /api/tournament/unpublish-calendar",                            // bc-pcal: taking that back, organiser
 		http.MethodPost + " /api/competitions",                                             // create a competition (category), setup
 		http.MethodPut + " /api/competitions/:id",                                          // edit competition config, setup
 		http.MethodPost + " /api/tournament/announce",                                      // Fix 3329416176: organiser config, not operational play
@@ -407,18 +409,20 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodDelete + " /api/branding/logo",                                      // mp-scf: tournament logo removal, organiser setup, not operational play
 		// The caller picks N, so an anonymous caller could make the server build large synthetic draws on demand.
 		http.MethodGet + " /api/schedule/draft-estimate",
-		http.MethodGet + " /api/schedule/calendar",           // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
-		http.MethodGet + " /api/schedule/calendar/preview",   // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
-		http.MethodGet + " /api/courts/:court/control",       // bc-sseq FR9: who runs each shiaijo is the court consoles', organiser only
-		http.MethodPut + " /api/courts/:court/control",       // bc-sseq FR9: claiming or taking a shiaijo, organiser only
-		http.MethodDelete + " /api/courts/:court/control",    // bc-sseq FR9: releasing it, organiser only
-		http.MethodGet + " /api/network/addresses",           // the court address dialog: the server's own addresses on the hall network, organiser only
-		http.MethodGet + " /api/tournament/address-status",   // bc-qrmv: names this computer's network addresses, organiser only
-		http.MethodPost + " /api/tournament/address-confirm", // bc-qrmv: "This address is right", organiser only
-		http.MethodPost + " /api/tournament/print-records",   // bc-qrpr: recording a posters print, organiser only
-		http.MethodDelete + " /api/tournament/print-records", // bc-qrpr: "I have reprinted them", organiser only
-		http.MethodPost + " /api/tournament/check-codes",     // bc-qrpt: a phone-test code, bound to this computer's addresses, organiser only
-		http.MethodPost + " /api/print/:type":                // mp-w87e: PDF export, admin/CPU-heavy, not operational play
+		http.MethodGet + " /api/schedule/calendar",                  // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
+		http.MethodGet + " /api/schedule/calendar/preview",          // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
+		http.MethodGet + " /api/competitions/:id/schedule/estimate", // bc-pcal: the organiser's estimate, whose assumed entry count no public page may show
+		http.MethodGet + " /api/competitions/:id/schedule/clashes",  // the organiser's clash warning; no public page reads it
+		http.MethodGet + " /api/courts/:court/control",              // bc-sseq FR9: who runs each shiaijo is the court consoles', organiser only
+		http.MethodPut + " /api/courts/:court/control",              // bc-sseq FR9: claiming or taking a shiaijo, organiser only
+		http.MethodDelete + " /api/courts/:court/control",           // bc-sseq FR9: releasing it, organiser only
+		http.MethodGet + " /api/network/addresses",                  // the court address dialog: the server's own addresses on the hall network, organiser only
+		http.MethodGet + " /api/tournament/address-status",          // bc-qrmv: names this computer's network addresses, organiser only
+		http.MethodPost + " /api/tournament/address-confirm",        // bc-qrmv: "This address is right", organiser only
+		http.MethodPost + " /api/tournament/print-records",          // bc-qrpr: recording a posters print, organiser only
+		http.MethodDelete + " /api/tournament/print-records",        // bc-qrpr: "I have reprinted them", organiser only
+		http.MethodPost + " /api/tournament/check-codes",            // bc-qrpt: a phone-test code, bound to this computer's addresses, organiser only
+		http.MethodPost + " /api/print/:type":                       // mp-w87e: PDF export, admin/CPU-heavy, not operational play
 		return true
 	default:
 		return false

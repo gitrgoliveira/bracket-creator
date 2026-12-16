@@ -1103,6 +1103,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 				desired.Sponsors = current.Sponsors
 			}
 			desired.Posters = keptPosters(current, desired.Posters)
+			// Publish calendar's own routes write this, never a body.
+			desired.CalendarPublished = current != nil && current.CalendarPublished
 
 			// Preserve legacy ceremony block strings (json:"-"): the bound
 			// body never carries them. Without this, an Edit tournament save
@@ -1443,6 +1445,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// Likewise a re-bootstrap that leaves `posters` out keeps the stored
 		// poster choices (the create flow never sends them).
 		t.Posters = keptPosters(existingForPost, t.Posters)
+		// Publish calendar's own routes write this, never a body.
+		t.CalendarPublished = existingForPost != nil && existingForPost.CalendarPublished
 		applyPublicNames, refusal, err := judgePublicNamesDefault(store, existingForPost, &t, confirm.ConfirmPublicNames)
 		if answerPublicNames(c, refusal, err) {
 			return

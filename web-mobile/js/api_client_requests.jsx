@@ -946,23 +946,41 @@ export function _backupFilename(res) {
 // with its code on the Error, so the header can tell one from another.
 async function _drawVisibilityWrite(id, password, publish) {
     const route = publish ? 'publish-draw' : 'unpublish-draw';
-    const res = await _directFetch(`/api/competitions/${encodeURIComponent(id)}/${route}`, {
+    return normalizeCompetitionDetail(await _visibilityWrite(
+        `/api/competitions/${encodeURIComponent(id)}/${route}`, password,
+        publish ? 'The draw was not published' : 'The draw was not hidden',
+    ));
+}
+// _visibilityWrite: the POST with no body that publishes or hides something
+// (a draw, the calendar). Answers the parsed body; a refusal throws the
+// server's sentence, else `failed`, with the refusal's code on the Error.
+async function _visibilityWrite(url, password, failed) {
+    const res = await _directFetch(url, {
         method: 'POST',
         headers: requestHeaders({ password, always: true }),
     });
     if (!res.ok) {
         const body = (await res.json().catch(() => null)) || {};
-        const e = new Error(body.error || (publish ? 'The draw was not published' : 'The draw was not hidden'));
+        const e = new Error(body.error || failed);
         if (body.code) e.code = body.code;
         throw e;
     }
-    return normalizeCompetitionDetail(await res.json());
+    return res.json();
 }
 export function publishDraw(id, password) {
     return _drawVisibilityWrite(id, password, true);
 }
 export function unpublishDraw(id, password) {
     return _drawVisibilityWrite(id, password, false);
+}
+// Publish calendar and Unpublish (bc-pcal): POST /api/tournament/publish-calendar
+// or /unpublish-calendar, organiser-only, a direct write as Publish draw is.
+// Resolves { calendarPublished }, the state as stored.
+export function publishCalendar(password) {
+    return _visibilityWrite('/api/tournament/publish-calendar', password, 'The calendar was not published');
+}
+export function unpublishCalendar(password) {
+    return _visibilityWrite('/api/tournament/unpublish-calendar', password, 'The calendar was not unpublished');
 }
 
 // The plan and the restore take the same fields, decisions included: the plan

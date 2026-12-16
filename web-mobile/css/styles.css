@@ -1571,87 +1571,27 @@ a:hover {
   box-shadow: var(--shadow-sm);
 }
 
-/* ---------- Schedule Pauses Editor (pause_list.jsx) ---------- */
-.pause-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.pause-intro {
-  font-size: 13.5px;
-  color: var(--ink-2);
-  line-height: 1.45;
-  margin-bottom: 16px;
-}
-
-.pause-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.pause-row-card {
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 14px;
-  background: var(--surface);
-  box-sizing: border-box;
-}
-
+/* ---------- A pause's form on the calendar (pause_dialog.jsx) ---------- */
 .pause-fields-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
-.pause-fields-grid:not(.pause-fields-grid--multiday) .pause-field:first-child {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 720px) {
   .pause-fields-grid {
-    grid-template-columns: 1fr;
     gap: 12px;
   }
-
-  .pause-fields-grid:not(.pause-fields-grid--multiday) .pause-field:first-child {
-    grid-column: auto;
-  }
 }
 
-.pause-field {
-  margin-bottom: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.pause-field .input,
-.pause-field .select {
+.pause-fields-grid .input {
   width: 100%;
-}
-
-/* The "Matches stop for this pause" box, under the row's fields. */
-.pause-stops-matches {
-  margin-top: 10px;
-}
-
-.pause-row-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  flex-wrap: wrap;
 }
 
 .pause-row-status {
   font-size: 12px;
   color: var(--ink-2);
   line-height: 1.35;
-  flex: 1;
 }
 
 .pause-row-status--warn {
@@ -1684,58 +1624,13 @@ a:hover {
   margin-top: 16px;
 }
 
-.pause-remove-btn {
-  flex-shrink: 0;
+/* Remove stands apart from Cancel and Save. */
+.pause-dialog__remove {
+  margin-right: auto;
 }
 
-@media (pointer: coarse) {
-  .pause-remove-btn {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
-
-.pause-impact-notice {
-  padding: 12px 14px;
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  margin-top: 4px;
-}
-
-.pause-warning {
-  margin-bottom: 16px;
-}
-
-.pause-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  margin-bottom: 16px;
-}
-
-.pause-rows + .pause-actions {
-  margin-top: 14px;
-}
-
-.pause-max-hint {
-  font-size: 13px;
-  color: var(--ink-3);
-}
-
-.pause-impact-title {
-  font-weight: 600;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.pause-impact-list {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 13px;
-  color: var(--ink-2);
-  line-height: 1.5;
+.pause-dialog__error {
+  margin-bottom: 12px;
 }
 
 /* RetimeWarning (retime_warning.jsx): what a save or a move does to a drawn
@@ -3399,6 +3294,12 @@ a:hover {
   height: 2px;
   background: var(--accent);
   border-radius: 1px 1px 0 0;
+}
+
+@media (pointer: coarse) {
+  .schedule-tabs .viewer__tab {
+    min-height: 44px;
+  }
 }
 
 .viewer__filter-bar {
@@ -12462,9 +12363,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   .team-summary__fact { white-space: normal; }
 }
 
-/* ---------- Competition Calendar (AdminCalendarPage) ---------- */
+/* ---------- Competition Calendar (AdminCalendarPage, and the public one) ---------- */
 .cal-page {
   max-width: 1400px;
+}
+
+.cal-page,
+.pubcal {
   /* The shiaijo header row's height, shared with the clock column's spacer
      so the 08:00 label sits level with its hour line. */
   --cal-lanes-header-h: 26px;
@@ -12474,6 +12379,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-size: 13px;
   color: var(--ink-3);
   margin-top: 4px;
+}
+
+/* Who sees the calendar, on one line where the page has room. */
+.cal-published-hint {
+  max-width: none;
+  margin-top: 6px;
 }
 
 .cal-unused-pauses {
@@ -12486,6 +12397,41 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .cal-unused-pause {
   font-size: 12px;
   color: var(--ink-3);
+}
+
+/* Add a pause and Add competition, above the calendar. */
+.cal-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The menu at the empty time that was clicked. */
+.cal-slot-menu__layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+}
+.cal-slot-menu {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lg);
+  box-sizing: border-box;
+}
+.cal-slot-menu__when {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+@media (pointer: coarse) {
+  .cal-slot-menu .btn {
+    min-height: 44px;
+  }
 }
 
 .cal-tray-banner {
@@ -12620,6 +12566,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .cal-day-header__title {
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-1);
@@ -12661,6 +12608,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex;
 }
 
+/* A click on an empty place adds a competition or a pause there. */
+.cal-day-body--add {
+  cursor: cell;
+}
+
 .cal-lane-col {
   position: relative;
   border-right: 1px solid var(--line-2);
@@ -12694,6 +12646,24 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   box-sizing: border-box;
 }
 
+/* A click on a pause opens it. */
+.cal-pause-band--edit {
+  width: 100%;
+  border-left: none;
+  border-right: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.cal-pause-band--edit:hover {
+  background: var(--line);
+}
+.cal-pause-band--edit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* A pause matches go on through: drawn lighter, with a dashed edge, so it
    reads as a marked time rather than a stop. */
 .cal-pause-band--matches-go-on {
@@ -12725,8 +12695,33 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   flex-direction: column;
   justify-content: flex-start;
   transition: box-shadow 120ms var(--ease-out);
+  -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
+  /* A competition of a few minutes keeps room for its one line, and stays
+     there to read and to press. */
+  min-height: 22px;
+}
+
+/* The public calendar's block: nothing to press on it. */
+.cal-block--read {
+  cursor: default;
+}
+
+/* The block being dragged stays behind, faded, until it is let go. */
+.cal-block--dragging {
+  opacity: 0.4;
+}
+
+/* Where the dragged block would land. */
+.cal-drop-slot {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+  pointer-events: none;
+  background: var(--accent-soft);
+  border: 2px solid var(--accent);
+  border-radius: var(--r-sm);
 }
 
 /* The part of a block that opens the competition fills the block; the Move
@@ -12753,9 +12748,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   box-shadow: var(--shadow);
 }
 
-/* A block is as tall as its minutes, so a short competition clips its own
-   text and Move button at rest rather than paint over the next one on its
-   lane. Hovering or focusing it lifts it to the placeholder's height for as
+/* A block is as tall as its minutes, with a least height for one line, so a
+   short competition shows only what fits at rest rather than paint over the
+   next one on its lane. Hovering or focusing it lifts it to the placeholder's height for as
    long as the pointer or focus stays, so the name, time and Move are there to
    read and reach. */
 .cal-block:hover,
@@ -12910,8 +12905,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 @media (pointer: coarse) {
   /* The name and time lines beside the 44 px Move button keep clear of it;
      the lines below it use the block's full width, which a phone's narrow
-     lane needs. A block with no Move button keeps all of its width. Every
-     block is drawn at its real length: one too short for Move shows its name
+     lane needs. A block with no Move button keeps all of its width. No
+     block is made taller to fit Move: one too short for it shows its name
      only (cal-block--name-only, touchMoveFits in admin_calendar.jsx). */
   .cal-block--movable .cal-block__content::before {
     content: '';
@@ -12934,11 +12929,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   .cal-block--narrow.cal-block--movable .cal-block__name {
     -webkit-line-clamp: 3;
   }
-  /* Name only, at its real length: a touch screen keeps a hover after a tap,
+  /* Name only, at its own height: a touch screen keeps a hover after a tap,
      so the block neither lifts nor shows its other lines then either. */
   .cal-block--name-only:hover,
   .cal-block--name-only:focus-within {
-    min-height: 0;
+    min-height: 22px;
   }
   .cal-block--name-only .cal-block__open {
     padding: 2px 5px;
@@ -12955,12 +12950,71 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   }
 }
 
-/* Move button: shown on hover or focus with a mouse, always under a touch screen. */
-.cal-block {
-  user-select: none;
-  -webkit-touch-callout: none;
+/* The public calendar on a phone: each day's plan as a list in time order,
+   its pauses tinted. */
+.pubcal-day + .pubcal-day {
+  margin-top: 22px;
+}
+.pubcal-day__title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.pubcal-day__empty {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.pubcal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.pubcal-row {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.pubcal-row + .pubcal-row {
+  border-top: 1px solid var(--line);
+}
+.pubcal-row--pause {
+  background: var(--surface-2);
+  color: var(--ink-3);
+}
+.pubcal-row__time {
+  flex: none;
+  width: 54px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pubcal-row--pause .pubcal-row__time {
+  font-weight: 400;
+}
+.pubcal-row__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pubcal-row__name {
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+}
+.pubcal-row__sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-3);
 }
 
+/* Move button: shown on hover or focus with a mouse, always under a touch screen. */
 .cal-block__move-btn {
   display: none;
   margin: 4px;

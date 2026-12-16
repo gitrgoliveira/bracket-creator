@@ -971,6 +971,20 @@ export function teamSizeError(kind, teamSize, maxTeamSize) {
   return null;
 }
 
+// The sentence a settings save that empties a start time gets, the server's
+// `start_time_required` refusal word for word (handlers_competition.go).
+export const START_TIME_REQUIRED = "A start time is needed.";
+
+// startTimeError: every competition has a start time (bc-pcal). A start time
+// already saved cannot be emptied; a competition saved with none before the
+// default existed may stay without one, so its other settings stay editable.
+// Mirrors the settings PUT's refusal.
+export function startTimeError(savedStartTime, stagedStartTime) {
+  const saved = String(savedStartTime || "").trim();
+  const staged = String(stagedStartTime || "").trim();
+  return saved !== "" && staged === "" ? START_TIME_REQUIRED : null;
+}
+
 export function normalizeConfigForKind(cfg) {
   const next = { ...cfg };
   if (next.kind === KIND_TEAM) {
@@ -1248,5 +1262,8 @@ export const COMPETITION_DEFAULTS = {
   // 0 means "unset, use the scheduler default" for both durations (T047).
   poolMatchDurationSeconds: 0,
   knockoutMatchDurationSeconds: 0,
+  // The server's copy is DefaultCompetitionStartTime (handlers_competition.go),
+  // given to a competition created or imported with none; the shared table
+  // internal/mobileapp/testdata/default_competition_start_time.json pins them.
   startTime: "09:00",
 };

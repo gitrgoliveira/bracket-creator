@@ -30,7 +30,7 @@ import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competi
 import { dwell } from '../fixtures/pace.mjs';
 import {
   competitionTab, homeNowRow, matchCard, namesHiddenNote, namesOnPage, numbersOf, numbersOnPage, openRevealLink, openViewer,
-  revealPage, scheduleRows,
+  openMatchList, revealPage, scheduleRows,
 } from '../fixtures/public.mjs';
 import { start } from '../../screenshots/lib/server.mjs';
 
@@ -201,7 +201,7 @@ test.describe('competitor names hidden on the public pages', () => {
     });
 
     await test.step('the schedule lists every match and names nobody', async () => {
-      await page.goto('/schedule');
+      await openMatchList(page);
       await expect(scheduleRows(page).first()).toBeVisible();
       await expect(scheduleRows(page).first()).toContainText(/[JC]\d+/);
       expect(await namesOnPage(page, EVERY_NAME), 'no name on the schedule').toEqual([]);

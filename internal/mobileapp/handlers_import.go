@@ -275,6 +275,8 @@ func importCompetition(store *state.Store, eng *engine.Engine, entry ImportManif
 		res.Error = "date: the row has no date and the tournament has no date to give it; set the tournament date or add a date to the row"
 		return res
 	}
+	// The same start time default as POST /competitions.
+	defaultCompetitionStartTime(comp)
 
 	// Cross-file guard symmetry with POST/PUT /competitions: reject a
 	// competition date that falls outside the tournament's day range.

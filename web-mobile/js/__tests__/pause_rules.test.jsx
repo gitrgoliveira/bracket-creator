@@ -8,7 +8,7 @@ import {
   formatClock,
   computePauseRowStatus,
   pauseStopsMatches,
-} from '../pause_list.jsx';
+} from '../pause_rules.jsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);

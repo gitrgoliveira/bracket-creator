@@ -39,7 +39,7 @@ import {
   LABEL_POOL_SIZE, LABEL_POOL_WINNERS, LABEL_EXTRA_QUALIFIERS,
   LABEL_TEAM_SIZE, LABEL_TEAM_MATCH_TYPE, TEAM_MATCH_TYPE_OPTIONS,
   LABEL_ZEKKEN, LABEL_ENGI, HINT_ENGI_SHAPE_ROWS, engiShapeError, engiShapeLabel,
-  teamFieldsVisible, zekkenApplies, engiApplies, teamSizeError,
+  teamFieldsVisible, zekkenApplies, engiApplies, teamSizeError, startTimeError,
   resolveTeamSize, kindChangeBlockedReason,
   FORMAT_LEAGUE, FORMAT_MIXED,
   MIN_TEAM_SIZE, poolSettingsError, pendingConfigClears, swissSettingsError,
@@ -890,6 +890,9 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   const teamSizeChanged = !Object.is(local.teamSize, c.teamSize);
   const kindChanged = local.kind !== c.kind;
   const teamSizeErr = teamSizeError(local.kind, local.teamSize, MAX_TEAM_SIZE);
+  // A saved start time cannot be emptied (the server refuses it as
+  // start_time_required); one never saved may stay empty.
+  const startTimeErr = startTimeError(c.startTime, local.startTime);
   const blockingTeamSizeErr = !!teamSizeErr && (kindChanged || teamSizeChanged);
 
   const isTeam = local.kind === "team" || (Number(local.teamSize) || 0) > 0;
@@ -984,7 +987,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // an invalid shiaijo count the header button greyed out while the footer
   // one stayed live, fired the PUT and took a 400. Anything that should block
   // saving belongs here, never at a call site.
-  const saveDisabled = !!conflict || !isDirty || saving || timeWait.waiting || hasDurationError || blockingCourtsErr || blockingPoolSettingsErr || blockingSwissSettingsErr || blockingTeamSizeErr || blockingExpectedParticipantsErr || !!engiShapeErr;
+  const saveDisabled = !!conflict || !isDirty || saving || timeWait.waiting || hasDurationError || blockingCourtsErr || blockingPoolSettingsErr || blockingSwissSettingsErr || blockingTeamSizeErr || blockingExpectedParticipantsErr || !!engiShapeErr || !!startTimeErr;
 
   // The blocking message and its precedence, shared by the header chip and the
   // footer for the same reason saveDisabled is: the footer used to restate the
@@ -997,6 +1000,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // neither, so those stay where they are rather than being forced into a
   // common value that would change what the footer renders.
   const saveBlockMessage = saveErr ? saveErr
+    : startTimeErr ? startTimeErr
     : hasDurationError ? "Fix match duration"
       // "allocation", not "count": courtsErr also covers a selection with
       // nothing in it, which is not a counting problem.
@@ -1147,7 +1151,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           })()}
           <div className="field__hint">Pick the competition day.</div>
         </div>
-        <div className="field"><label className="field__label" htmlFor="settings-start-time">Start time</label><input id="settings-start-time" className="input" type="time" value={local.startTime} onChange={(e) => update("startTime", e.target.value)} /></div>
+        <div className="field"><label className="field__label" htmlFor="settings-start-time">Start time</label><input id="settings-start-time" className="input" type="time" value={local.startTime} onChange={(e) => update("startTime", e.target.value)} aria-invalid={startTimeErr ? "true" : undefined} aria-describedby={startTimeErr ? "settings-start-time-error" : undefined} />{startTimeErr ? <div id="settings-start-time-error"><window.FieldError testId="settings-start-time-error">{startTimeErr}</window.FieldError></div> : null}</div>
       </div>
       {/* Roster lock (kindLockReason above), NOT just isDrawReady/isStarted:
           a kind flip invalidates the roster itself, which exists long

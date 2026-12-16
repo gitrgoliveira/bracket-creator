@@ -38,7 +38,7 @@ import { armTwoTap, dwell, settled as paceSettled, tapOnSide } from '../fixtures
 import { labelLines } from '../fixtures/league.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { pasteRoster } from '../fixtures/competition.mjs';
-import { cardMarks, competitionTab, openViewer } from '../fixtures/public.mjs';
+import { cardMarks, competitionTab, openMatchList, openViewer } from '../fixtures/public.mjs';
 import {
   armedFinishButton, beforeFinish, finishButton, finishLanded, ipponButton, filledSlots,
 } from '../fixtures/scoring.mjs';
@@ -78,7 +78,7 @@ const namesIn = (text, names) => names.filter((n) => text.includes(n));
 // aka }] as each row names them (a row is found by both names, so which is
 // which only matters for the record; a side's marks are read by side).
 async function schedulePairs(page, names) {
-  await page.goto('/schedule');
+  await openMatchList(page);
   const rows = page.locator('button.tw-match');
   await expect(rows.first(), 'the Schedule lists the matches').toBeVisible();
   const out = [];

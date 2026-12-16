@@ -101,9 +101,9 @@ func (e *Engine) HasPublicCalendar(tourn *state.Tournament, readsAsSetup func(*s
 // PublicCalendar is the calendar the public pages show. readsAsSetup reports
 // whether the draw of a competition is hidden from the public. Such a
 // competition shows only on a published calendar, placed at its draw's planned
-// times; nothing of the draw's contents is sent, and its length reads
-// "estimate" rather than "draw", so a spectator cannot tell a draw was made
-// before it is published.
+// times, and its length reads "estimate" rather than "draw". Nothing of the
+// draw's contents is sent, but the times moving when the draw is made can show
+// a close watcher that there is one (operator decision on bc-pcal).
 func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*PublicCalendarResult, error) {
 	out := &PublicCalendarResult{
 		Days:         []PublicCalendarDay{},

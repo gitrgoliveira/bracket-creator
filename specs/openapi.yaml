@@ -4806,6 +4806,7 @@ paths:
       description: >
         Pre-draw schedule duration estimate for a specific competition.
         Carries `courtEnds` for a drawn competition.
+        In self-run mode this is an organiser action: it requires `X-Tournament-Password`.
       security:
         - TournamentPassword: []
       parameters:
@@ -9912,8 +9913,8 @@ paths:
         draw is published, the competition has started, or the tournament is
         self-run and the draw is made. A competition whose draw is hidden shows
         only while the calendar is published, at its draw's planned times, with
-        `lengthSource` `estimate` so the answer does not tell that a draw was
-        made. Nothing of a draw reaches the answer: no competitor, pool or match.
+        `lengthSource` `estimate`. No competitor, pool or match of the draw
+        reaches the answer, but its times can change when the draw is made.
 
         Every caller reads the same answer, the organiser included.
 

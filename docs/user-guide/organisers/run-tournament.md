@@ -855,7 +855,7 @@ Spectators have a calendar of their own, on the public **Schedule** page. They c
 Good to know:
 
 - Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
-- A competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. Spectators see it as an estimate, so they cannot tell the draw was made.
+- A competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. Spectators see it as an estimate, and who fights whom stays hidden. The times can change when you make the draw, so someone watching closely could tell that there is one.
 - A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.
 - Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.

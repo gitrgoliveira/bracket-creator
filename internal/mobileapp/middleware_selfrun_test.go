@@ -283,6 +283,9 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		{http.MethodGet, "/api/schedule/draft-estimate"},
 		// The calendar is the organiser planning view, and each call places every competition once (one estimate per competition).
 		{http.MethodGet, "/api/schedule/calendar"},
+		// The same planning view, one competition at a time: its estimate and its clashes.
+		{http.MethodGet, "/api/competitions/some-id/schedule/estimate"},
+		{http.MethodGet, "/api/competitions/some-id/schedule/clashes"},
 		{http.MethodGet, "/api/schedule/calendar/preview"},
 		// A draw swap (bc-drev) changes who meets whom: the organiser's
 		// review of the draw before the start, never a participant's.

@@ -278,8 +278,8 @@ func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Playe
 		// from the CURRENT pools and comp.ExtraQualifiers at export time
 		// (its own doc comment: "equals the persisted bracket only while
 		// [pools, poolWinners, courts] are unchanged since the draw"), and
-		// buildPoolFedDraw's larger-pools/fill-bracket builders can mark a
-		// shape "out of scope" and degrade to nil for it -- at which point
+		// buildPoolFedDraw has no fill-bracket draw for some pools, which
+		// degrades to nil here -- at which point
 		// EliminationDraw returns nil even though the bracket's matches are
 		// still on disk from the original draw. The bronze-only shape
 		// (mp-yuy8 phase 3) was the first instance found; a stored bracket

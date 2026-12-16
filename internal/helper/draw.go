@@ -1,7 +1,6 @@
 package helper
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"sort"
@@ -323,7 +322,7 @@ type drawOccupant struct {
 // newDrawOccupant is pool pi's qualifier of the given finishing rank.
 func newDrawOccupant(pools []Pool, pi, rank int) drawOccupant {
 	return drawOccupant{
-		label: fmt.Sprintf("%s-%s", pools[pi].PoolName, GetOrdinal(rank)),
+		label: QualifierLabel(pools[pi].PoolName, rank),
 		pool:  pi,
 		rank:  rank,
 		seed:  poolSeedRank(pools[pi]),

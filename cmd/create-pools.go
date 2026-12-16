@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/excel"
@@ -164,10 +165,8 @@ func (o *poolOptions) createPools(entries []string) error {
 	// comment says so explicitly: its poolWinners == 1 gate reads a RESOLVED
 	// count, and an unresolved 0 (`--pool-winners 0`, or a poolOptions built
 	// directly in a test) is < 2 and slips straight through. The operator then
-	// reaches BuildKnockoutDrawPerPool with defaultWinners=0, which refuses
-	// with the generic "this pool/shiaijo shape is outside what
-	// --extra-qualifiers larger-pools currently supports" instead of the
-	// accurate "requires pool winners = 1". Resolved through state's own
+	// reaches BuildKnockoutDrawPerPool with defaultWinners=0, which draws
+	// nothing, instead of the accurate "requires pool winners = 1". Resolved through state's own
 	// accessor rather than a local `if <= 0 { 2 }`, so the CLI and the app
 	// cannot disagree about what an unset pool-winners count means.
 	effectivePoolWinners := (state.Competition{PoolWinners: o.poolWinners}).EffectivePoolWinners()
@@ -374,31 +373,20 @@ func (o *poolOptions) createPools(entries []string) error {
 	// own pool (helper.BuildKnockoutDrawFillBracket) -- see that function's
 	// doc comment for the evidence and scope.
 	var draw *helper.KnockoutDraw
-	// totalQualifiers feeds the Time Estimator sheet below (FillEstimations
-	// derives elimination-round match count from finalist count - 1); it
-	// starts at the uniform count and larger-pools/fill-bracket mode adds
-	// each extra/drafted qualifier on top, so the estimate reflects the
-	// actual draw size rather than silently under-counting the extras.
-	totalQualifiers := len(pools) * o.poolWinners
+	// sends is how many finishers each pool sends on, worked out from the pools
+	// and the flags alone: the finished draw is checked against it, and its sum
+	// feeds the Time Estimator sheet below.
+	sends := slices.Repeat([]int{o.poolWinners}, len(pools))
 	switch {
 	case !knockout:
 		// A league is decided by its table: nobody qualifies, nothing is drawn.
-		totalQualifiers = 0
+		sends = nil
 	case o.extraQualifiers == state.ExtraQualifiersLargerPools:
 		overrides := cliExtraQualifierOverrides(pools, activePoolSize, o.poolWinners)
-		for _, w := range overrides {
-			totalQualifiers += w - o.poolWinners
+		for pi, w := range overrides {
+			sends[pi] = w
 		}
 		draw = helper.BuildKnockoutDrawPerPool(pools, o.poolWinners, overrides, o.courts)
-		if draw == nil {
-			// bc-qual LP-3a review item (b): NEVER fall back to the uniform
-			// builder here -- that would silently seat the wrong number of
-			// qualifiers per pool and drop the crossing the operator asked
-			// for. This shape (e.g. a court count with no same-half
-			// neighbour to cross to) is outside what larger-pools currently
-			// supports; report it plainly instead of guessing.
-			return fmt.Errorf("could not build a larger-pools knockout draw from %d pools with %d winner(s) per pool on %d shiaijo (this pool/shiaijo shape is outside what --extra-qualifiers larger-pools currently supports; adjust --courts/pool sizing, or drop --extra-qualifiers)", len(pools), o.poolWinners, o.courts)
-		}
 	case o.extraQualifiers == state.ExtraQualifiersFillBracket:
 		// helper.SelectFillBracketDraftIndices owns the whole draft
 		// pipeline -- D = NextPow2(pools) - pools, per-half capacity,
@@ -410,19 +398,25 @@ func (o *poolOptions) createPools(entries []string) error {
 		if derr != nil {
 			return fmt.Errorf("could not select fill-bracket drafts: %w", derr)
 		}
-		totalQualifiers += len(draftIdx)
-		draw = helper.BuildKnockoutDrawFillBracket(pools, draftIdx, o.courts)
-		if draw == nil {
-			// Same discipline as larger-pools above: NEVER fall back to the
-			// uniform builder. This shape (e.g. drafts that do not split
-			// evenly across opposite halves for this court count) is
-			// outside what fill-bracket currently supports.
-			return fmt.Errorf("could not build a fill-bracket knockout draw from %d pools with %d draft(s) on %d shiaijo (this pool/shiaijo shape is outside what --extra-qualifiers fill-bracket currently supports; adjust --courts/pool sizing, or drop --extra-qualifiers)", len(pools), len(draftIdx), o.courts)
+		for _, pi := range draftIdx {
+			sends[pi]++
 		}
+		draw = helper.BuildKnockoutDrawFillBracket(pools, draftIdx, o.courts)
 	default:
 		draw = helper.BuildKnockoutDraw(pools, o.poolWinners, o.courts)
+	}
+	totalQualifiers := 0
+	for _, n := range sends {
+		totalQualifiers += n
+	}
+	if knockout {
+		// Never another builder in place of one that gave nothing (bc-qual LP-3a
+		// review item (b)): it would seat the wrong qualifiers without a word.
 		if draw == nil {
-			return fmt.Errorf("could not build a knockout draw from %d pools with %d winners per pool", len(pools), o.poolWinners)
+			return fmt.Errorf("could not build a knockout draw from %d pools on %d shiaijo", len(pools), o.courts)
+		}
+		if err := helper.CheckEveryoneSeated(helper.QualifierLabels(pools, sends), helper.TreeLeafLabels(draw.Root)); err != nil {
+			return fmt.Errorf("the workbook was not written: %w", err)
 		}
 	}
 

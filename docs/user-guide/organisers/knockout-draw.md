@@ -1,6 +1,6 @@
 # The knockout draw
 
-In a competition with a pool phase, the knockout bracket is not redrawn once the pools finish. It is built when you generate the draw. Every qualifying place has a slot waiting for it before a single pool match is played. The preview shows you which pool feeds which slot.
+In a competition with a pool phase, the knockout bracket is not redrawn once the pools finish. It is built when you generate the draw. Every qualifier has a place in the knockout before a single pool match is played, and the app does not save a draw where one is missing. The preview shows you which pool feeds which slot.
 
 This page explains how those slots are worked out, so you can verify a bracket before publishing it. For the phase before this one, how the pools themselves are drawn, refer to [The pool draw](pool-draw.md).
 
@@ -24,9 +24,9 @@ Every pool sends the same number of qualifiers. If those qualifiers don't fill e
 
 Same pools; 4-person pools send their top 2 (at the default minimum of 3; in general, any pool larger than the minimum sends one extra).
 
-![Oversized send +1: the 4-person pool also sends its second place, which never takes a bye](../../screenshots/qualifiers-oversized.svg)
+![Oversized send +1: the 4-person pool also sends its second place, which fights in the first round](../../screenshots/qualifiers-oversized.svg)
 
-A pool with more members than the smallest pool in the competition sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It always fights in the first round: it never receives a bye. This offsets the extra pool matches that pool's members had to play to qualify.
+A pool with more members than the smallest pool in the competition sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It fights in the first round wherever there is a place for it. This offsets the extra pool matches that pool's members had to play to qualify.
 
 The [oversized-pool bye priority](#byes) does not apply under this option. Being oversized earns a pool's winner no priority for an ordinary bye; the extra qualifier is the pool's compensation instead.
 
@@ -35,11 +35,9 @@ Requires **Winners per pool** set to 1. It works on a single shiai-jo as well as
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
 
-A few entrant counts cannot be built this way, because the first round has too few places for the extra qualifiers. On a single shiai-jo these include 27, 59 and 123 entrants at a minimum pool size of 4. On two shiai-jo it happens only from a minimum pool size of 6, for example at 35 entrants. The app then tells you the draw could not be built, and adding or removing one entrant usually resolves it.
-
 On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, and from the quarter-finals on eight.
 
-The extra qualifier always fights in the first round.
+The extra qualifiers take all the first-round places there are. When there are more of them than places, those left over start in the second round, alongside the pool winners. None of them needs fewer wins than a pool winner in the same block.
 
 ### Fit the knockout
 
@@ -54,7 +52,7 @@ The drafted second places come from your **seeded pools, in seed order**. A pool
 Requires **Winners per pool** set to 1. Some entrant counts cannot be built this way:
 
 - Most often this is an unseeded competition whose pools cannot supply the drafted second places the bracket needs.
-- It also happens for a small set of counts at four shiai-jo where the drafts cannot be split across the two halves of the bracket.
+- It also happens for some counts at four or more shiai-jo, where the drafts cannot be split across the two halves of the bracket.
 
 If your entrant count hits this, the app explains what's wrong. Any one of these resolves it:
 

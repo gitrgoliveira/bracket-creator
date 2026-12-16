@@ -48,9 +48,8 @@ func TestBuildPoolFedDraw_FillBracket_ZeroDrafts_MatchesDirectBuilder(t *testing
 	pools := uniformTestPools(16, 3) // already a power of two: nothing to draft
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersFillBracket, PoolWinners: 1, PoolSize: 3}
 
-	got, outOfScope, reason := buildPoolFedDraw(comp, pools, 4)
-	require.False(t, outOfScope)
-	require.Empty(t, reason)
+	got, _, err := buildPoolFedDraw(comp, pools, 4)
+	require.NoError(t, err)
 	require.NotNil(t, got)
 
 	want := helper.BuildKnockoutDrawFillBracket(pools, nil, 4)
@@ -62,26 +61,26 @@ func TestBuildPoolFedDraw_FillBracket_ZeroDrafts_MatchesDirectBuilder(t *testing
 // all exactly at the minimum size (none oversized), needs
 // NextPow2(3)-3 = 1 drafted 2nd to fill a 4-leaf bracket, but there are ZERO
 // oversized pools to draft from -- helper.SelectFillBracketDrafts correctly
-// errors, and buildPoolFedDraw must report that as outOfScope=true and MUST
+// errors, and buildPoolFedDraw must report that error and MUST
 // NOT substitute the uniform builder's output.
 //
 // Fault injection (manually verified, reverted after): changing
 // buildPoolFedDraw's fill-bracket branch to
 // `if d := helper.BuildKnockoutDrawFillBracket(pools, nil, numCourts); d !=
-// nil { return d, false }; return helper.BuildKnockoutDraw(pools,
-// poolWinners, numCourts), false` (the silent-fallback shape this test
+// nil { return d, sends, nil }; return helper.BuildKnockoutDraw(pools,
+// poolWinners, numCourts), sends, nil` (the silent-fallback shape this test
 // exists to forbid) turns this test red: got is no longer nil and
-// outOfScope is false.
+// err is nil.
 func TestBuildPoolFedDraw_FillBracket_OutOfScope_NeverFallsBackToUniform(t *testing.T) {
 	pools := uniformTestPools(3, 3) // no oversized pool anywhere
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersFillBracket, PoolWinners: 1, PoolSize: 3}
 
-	got, outOfScope, reason := buildPoolFedDraw(comp, pools, 2)
-	assert.True(t, outOfScope, "a draft with no oversized pool to source it from is out of scope")
-	assert.Nil(t, got, "an out-of-scope shape must return no draw, never the uniform builder's output")
+	got, _, err := buildPoolFedDraw(comp, pools, 2)
+	require.Error(t, err, "a draft with no oversized pool to source it from has no draw")
+	assert.Nil(t, got, "a shape with no draw must return none, never the uniform builder's output")
 	// Third review: the specific cause is threaded up, in operator terms,
-	// not just a bare "out of scope" boolean.
-	assert.Contains(t, reason, "oversized pool(s) exist")
+	// not just the fact of it.
+	assert.ErrorContains(t, err, "oversized pool(s) exist")
 
 	uniform := helper.BuildKnockoutDraw(pools, 1, 2)
 	require.NotNil(t, uniform, "sanity: the uniform builder does handle this shape")

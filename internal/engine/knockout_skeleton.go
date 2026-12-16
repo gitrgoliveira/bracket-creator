@@ -75,21 +75,23 @@ func sideKey(id string) string {
 // Re-derivation at EXPORT time (this function's only caller, EliminationDraw)
 // is best-effort by contract (see EliminationDraw's doc comment: it "equals
 // the persisted bracket only while [pools, poolWinners, courts] are
-// unchanged since the draw"), so a larger-pools shape that buildPoolFedDraw
-// cannot build (outOfScope) degrades to nil here -- "nothing to render",
+// unchanged since the draw"), so a fill-bracket shape that buildPoolFedDraw
+// cannot build degrades to nil here -- "nothing to render",
 // the same contract every other empty/undrawable case on this path already
 // has -- rather than an error this function has no way to report. The one
 // invariant that MUST hold is bc-qual LP-3a review item (b)'s: never
-// silently substitute the UNIFORM builder for a failed per-pool one, which
+// silently substitute the UNIFORM builder for a failed one, which
 // would render an Excel sheet that seats the wrong number of qualifiers per
 // pool and drops the crossing without telling anyone. buildPoolFedDraw
-// enforces that by construction: its larger-pools branch only ever calls
-// BuildKnockoutDrawPerPool, never BuildKnockoutDraw as a fallback.
+// enforces that by construction: each mode calls its own builder and no other.
 func poolDraw(comp *state.Competition, pools []helper.Pool, numCourts int) *helper.KnockoutDraw {
 	if len(pools) == 0 {
 		return nil
 	}
-	draw, _, _ := buildPoolFedDraw(comp, pools, numCourts)
+	draw, _, err := buildPoolFedDraw(comp, pools, numCourts)
+	if err != nil {
+		return nil
+	}
 	return draw
 }
 
@@ -120,74 +122,49 @@ func poolDraw(comp *state.Competition, pools []helper.Pool, numCourts int) *help
 // selection via helper.SelectFillBracketDraftIndices and calls
 // helper.BuildKnockoutDrawFillBracket.
 //
-// outOfScope is true exactly when a non-standard mode was requested and its
-// builder returned nil for a shape it marks out of scope (draw_perpool.go's
-// or fill_bracket.go's file comments). Callers MUST NOT treat that nil as
-// "nothing to draw" and fall back to the uniform builder -- see poolDraw and
-// generatePoolPreviewBracket's own handling of it.
+// sends is how many finishers each pool sends on, in pool order, worked out from
+// the pools alone so that the finished bracket can be checked against it.
 //
-// reason names the SPECIFIC cause in operator terms when one is available
-// (bc-qual LP-4, third review): fill-bracket's own SelectFillBracketDrafts
-// error already names the shortfall and its remedy ("the draw needs N
-// drafted 2nd(s)... seed more pools...") rather than a generic "out of
-// scope", so this is threaded up rather than discarded -- an operator
-// hitting the data-dependent residual case (see
-// helper.FillBracketDraftCapacity's and
-// TestFillBracketFormationAndBuilderAgree's doc comments for how rare that
-// now is) gets told WHY, not just that it failed. reason is empty when no
-// finer-grained cause exists (larger-pools' BuildKnockoutDrawPerPool has no
-// error channel of its own, only nil), in which case
-// generatePoolPreviewBracket's caller falls back to its existing generic
-// message.
-func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts int) (draw *helper.KnockoutDraw, outOfScope bool, reason string) {
+// err is fill-bracket's reason when it has no draw for these pools
+// (SelectFillBracketDraftIndices names the shortfall and its remedy). Callers
+// MUST NOT treat it as "nothing to draw" or fall back to the uniform builder.
+// Every other mode draws every size.
+func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts int) (draw *helper.KnockoutDraw, sends []int, err error) {
 	poolWinners := comp.EffectivePoolWinners()
+	sends = make([]int, len(pools))
+	for i, p := range pools {
+		sends[i] = comp.QualifiersForPool(p)
+	}
 	switch comp.ExtraQualifiers {
 	case state.ExtraQualifiersLargerPools:
-		overrides := extraQualifierOverrides(comp, pools, poolWinners)
-		d := helper.BuildKnockoutDrawPerPool(pools, poolWinners, overrides, numCourts)
-		return d, d == nil, ""
+		return helper.BuildKnockoutDrawPerPool(pools, poolWinners, extraQualifierOverrides(sends, poolWinners), numCourts), sends, nil
 	case state.ExtraQualifiersFillBracket:
 		// helper.SelectFillBracketDraftIndices owns the whole draft
 		// pipeline (D, capacity, seeded-first selection), shared with
 		// cmd/create-pools.go so the CLI and app paths cannot drift. state
 		// has no per-pool equivalent of QualifiersForPool for this mode --
 		// see that method's doc comment -- so it re-derives from the whole
-		// pool set every time, exactly as extraQualifierOverrides does for
-		// larger-pools. Both of its failure modes collapse to outOfScope
-		// with the error as the operator-facing reason: its own messages
-		// name the cause (the data-dependent "seed more pools" shortfall,
-		// threaded unmodified -- the engine tests grep it end to end; and
-		// the per-court arithmetic check, expected to be effectively
-		// unreachable for a power-of-two court count).
+		// pool set every time.
 		draftIdx, err := helper.SelectFillBracketDraftIndices(pools, comp.PoolSize, numCourts)
 		if err != nil {
-			return nil, true, err.Error()
+			return nil, nil, err
 		}
-		d := helper.BuildKnockoutDrawFillBracket(pools, draftIdx, numCourts)
-		if d == nil {
-			return nil, true, "the per-court placement could not be built despite draft selection succeeding"
+		for _, pi := range draftIdx {
+			sends[pi]++
 		}
-		return d, false, ""
+		return helper.BuildKnockoutDrawFillBracket(pools, draftIdx, numCourts), sends, nil
 	default:
-		return helper.BuildKnockoutDraw(pools, poolWinners, numCourts), false, ""
+		return helper.BuildKnockoutDraw(pools, poolWinners, numCourts), sends, nil
 	}
 }
 
-// extraQualifierOverrides builds the pool-index -> qualifier-count map
-// helper.BuildKnockoutDrawPerPool expects, from comp.QualifiersForPool
-// (state's single owner of the oversized-pool arithmetic; see its doc
-// comment for the exact oversized test). A pool is included only when its
-// count differs from the uniform poolWinners -- an entry that repeats the
-// default would be redundant, not wrong (BuildKnockoutDrawPerPool's
-// perPoolWinners falls back to the default for anything absent from the
-// map), but omitting it keeps the map as small as the "overrides" name implies.
-func extraQualifierOverrides(comp *state.Competition, pools []helper.Pool, poolWinners int) map[int]int {
-	var overrides map[int]int
-	for i, p := range pools {
-		if w := comp.QualifiersForPool(p); w != poolWinners {
-			if overrides == nil {
-				overrides = make(map[int]int, len(pools))
-			}
+// extraQualifierOverrides is sends as the pool-index -> qualifier-count map
+// helper.BuildKnockoutDrawPerPool expects: the pools that send more than the
+// uniform poolWinners, and no others.
+func extraQualifierOverrides(sends []int, poolWinners int) map[int]int {
+	overrides := map[int]int{}
+	for i, w := range sends {
+		if w != poolWinners {
 			overrides[i] = w
 		}
 	}

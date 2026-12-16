@@ -72,7 +72,7 @@ func TestExportCompetitionXlsx_RejectsBronzeOnlyDrawMismatch(t *testing.T) {
 // internal/export/pipeline_parity_test.go, for the fuller drift story):
 // comp.ExtraQualifiers carries no `started` guard in PUT
 // /api/competitions/:id, so an operator can flip a Mixed competition's
-// ExtraQualifiers to a value buildPoolFedDraw marks "out of scope" for the
+// ExtraQualifiers to a value buildPoolFedDraw has no draw for at the
 // CURRENT pool shape after the original (non-naginata, no bronze block)
 // bracket was already built. This fixture hand-constructs the resulting
 // shape directly, the same simplification the bronze-only fixture uses:

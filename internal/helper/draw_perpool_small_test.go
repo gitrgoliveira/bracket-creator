@@ -18,8 +18,10 @@ import (
 // scope discipline and wrong as a product: the operator ruling is that the
 // mode must work for the fields clubs actually run, so this file pins the
 // three shapes that used to be refused. Rule 3 is what constrains the
-// extension -- a crossed 2nd takes a round-1 FIGHTING slot, never a bye --
-// and every test here asserts it directly rather than trusting the layout.
+// extension -- crossed 2nds take the round-1 places first -- and every test here
+// asserts it directly rather than trusting the layout. Since the operator ruling
+// of 2026-12-16 no size is refused: where a block has more extras than round-1
+// places, those left over start one round later, with the pool winners.
 //
 // The evidenced sheet replays (draw_ekc_2026_individual_test.go,
 // draw_ekc_senior_test.go) are the regression guard for the other direction:
@@ -57,9 +59,41 @@ func perPoolSeededDraw(t *testing.T, entrants, minSize, numCourts, seeds int) (p
 	return pools, oversized, BuildKnockoutDrawPerPool(pools, 1, overrides, numCourts)
 }
 
-// assertEveryExtraFightsInRoundOne sweeps a whole draw for rule 3: every
-// seated extra qualifier ("-2nd") must fight in round 1 of its own shiaijo's
-// block.
+// assertExtrasFightFirst is rule 3 for a block of any size, counted from the
+// wins each competitor needs. A block of q in 2^k slots has 2q-2^k places in
+// round 1; the extra qualifiers fill them before any pool winner does, so only
+// the extras beyond that number start later, and no extra ever needs fewer wins
+// than a pool winner.
+func assertExtrasFightFirst(t *testing.T, draw *KnockoutDraw, msg string) (late int) {
+	t.Helper()
+	for b, block := range draw.blocks {
+		wins := winsToTop(block)
+		_, most := winsRange(wins)
+		extras, lateHere, fewestExtra, mostWinner := 0, 0, most, 0
+		for label, w := range wins {
+			if !strings.HasSuffix(label, "-2nd") {
+				mostWinner = max(mostWinner, w)
+				continue
+			}
+			extras++
+			fewestExtra = min(fewestExtra, w)
+			if w < most {
+				lateHere++
+			}
+		}
+		if extras == 0 {
+			continue
+		}
+		places := 2*len(wins) - NextPow2(len(wins))
+		assert.Equalf(t, max(0, extras-places), lateHere, "%s, block %d: extras outside round 1, of %d with %d places", msg, b, extras, places)
+		assert.GreaterOrEqualf(t, fewestExtra, mostWinner, "%s, block %d: an extra needs fewer wins than a pool winner", msg, b)
+		late += lateHere
+	}
+	return late
+}
+
+// assertEveryExtraFightsInRoundOne sweeps a draw with room for all its extras:
+// every "-2nd" must fight in round 1 of its own shiaijo's block.
 func assertEveryExtraFightsInRoundOne(t *testing.T, draw *KnockoutDraw) {
 	t.Helper()
 	for _, region := range draw.Regions {
@@ -158,45 +192,50 @@ func TestPerPoolSmallReceivingCourtSeatsTheExtraQualifier(t *testing.T) {
 	}
 }
 
-// TestSeatCrossedGivesOnlyRoundOneSlots pins rule 3 where it is kept: a crossed
-// extra 2nd takes a slot fought in round 1, never a bye and never a pair that
-// starts a round late, and a block with too few such slots is refused rather
-// than byeing one.
-func TestSeatCrossedGivesOnlyRoundOneSlots(t *testing.T) {
+// TestSeatCrossedTakesRoundOneFirst pins where rule 3 is kept: the crossed extra
+// 2nds take the slots fought in round 1, and only the ones left over start a
+// round later. Those are the extras R6 ranks first, and they go against a pool
+// winner who starts in that round too, so the byes stay with the pool winners.
+func TestSeatCrossedTakesRoundOneFirst(t *testing.T) {
 	t.Parallel()
 
-	crossed := func(n int) []drawOccupant {
-		out := make([]drawOccupant, n)
-		for i := range out {
-			out[i] = drawOccupant{label: fmt.Sprintf("Pool %d-2nd", i+1), pool: i, rank: 2}
+	// Five occupants are [0 . 1 2 | 3 4 . .]: 1 v 2 is the only bout of round 1,
+	// and 3 v 4 starts a round later.
+	roles := evenBlockRoles(5, 8)
+	seated := func(extras, seeded, lo, hi int, fromTop bool) string {
+		crossed := make([]drawOccupant, extras)
+		for i := range crossed {
+			crossed[i] = drawOccupant{label: fmt.Sprint(i + 1), pool: i, rank: 2, seed: noSeed}
+			if i == seeded {
+				crossed[i].seed = 1
+			}
+		}
+		slots := make([]drawOccupant, 8)
+		seatCrossed(slots, roles, crossed, lo, hi, fromTop)
+		out := ""
+		for i, o := range slots {
+			switch {
+			case o.label != "":
+				out += o.label
+			case roles[i] >= 0:
+				out += "_"
+			default:
+				out += "."
+			}
 		}
 		return out
 	}
-	seated := func(slots []drawOccupant) []int {
-		var at []int
-		for i, o := range slots {
-			if o.label != "" {
-				at = append(at, i)
-			}
-		}
-		return at
-	}
 
-	// Five occupants are [0 . 1 2 | 3 4 . .]: 1 v 2 is the only bout of round 1.
-	roles := evenBlockRoles(5, 8)
+	assert.Equal(t, "_._1__..", seated(1, -1, 0, 8, true), "one extra takes the second side of the round-1 bout")
+	assert.Equal(t, "_.21__..", seated(2, -1, 0, 8, false), "two extras take both sides of it")
+	assert.Equal(t, "_.32_1..", seated(3, -1, 0, 8, true), "the third waits, against a pool winner who waits too")
+	assert.Equal(t, "_.21_3..", seated(3, 2, 0, 8, true), "a seeded pool's extra is the one that waits")
+	assert.Equal(t, "_.4321..", seated(4, -1, 0, 8, true))
+	assert.Equal(t, "_.___1..", seated(1, -1, 4, 8, true), "a half without a round-1 bout")
 
-	slots := make([]drawOccupant, 8)
-	assert.True(t, seatCrossed(slots, roles, crossed(1), 0, 8, true))
-	assert.Equal(t, []int{3}, seated(slots), "one extra takes the second side of the round-1 bout")
-
-	slots = make([]drawOccupant, 8)
-	assert.True(t, seatCrossed(slots, roles, crossed(2), 0, 8, false))
-	assert.Equal(t, []int{2, 3}, seated(slots), "two extras take both sides of it")
-
-	assert.False(t, seatCrossed(make([]drawOccupant, 8), roles, crossed(3), 0, 8, true),
-		"a third would have to bye or start a round late, so the block is refused")
-	assert.False(t, seatCrossed(make([]drawOccupant, 8), roles, crossed(1), 4, 8, true),
-		"the lower half holds no round-1 bout, so an extra confined to it is refused")
+	// Four in eight slots stand one to a pair: 0 v 1 and 2 v 3 start a round late.
+	roles = evenBlockRoles(9, 16)[:8]
+	assert.Equal(t, "_.1._.2.", seated(2, -1, 0, 8, true), "each against a pool winner, not against each other")
 }
 
 // TestPerPoolCrossingMapOnlyAnswersLegalShiaijoCounts guards the boundary of
@@ -262,23 +301,9 @@ func TestPerPoolTwoOversizedPoolsSharingACourt(t *testing.T) {
 // one crossed 2nd (49 entrants, minimum 3, one shiaijo) lost nine pool winners,
 // while 48 and 50 entrants drew right. The sweep covers every shiaijo count to
 // 16 and a seeded roster as well as an unseeded one, because seeds move pools
-// between the halves of a single shiaijo. Seeds never cause a refusal (D7), so
-// the refused sizes are the same at every seed count.
-//
-// They are pinned, since a refusal is the organiser-visible fallback and a size
-// that starts being refused is a draw lost. TestPerPoolRefusesOnlyWhatCannotBeDrawn
-// shows that none of them can be drawn.
+// between the halves of a single shiaijo.
 func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 	t.Parallel()
-	type sweepKey struct {
-		minSize, courts int
-	}
-	wantRefused := map[sweepKey][]int{
-		{4, 1}: {27, 59, 123},
-		{5, 1}: {29, 33, 69, 73, 149, 153},
-		{6, 1}: {34, 35, 39, 77, 82, 83, 87, 173, 178, 179, 183},
-		{6, 2}: {35, 77, 83, 173, 179},
-	}
 	courtCaps := []struct {
 		courts, maxPools int
 	}{
@@ -293,16 +318,12 @@ func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 			for _, seeds := range []int{0, 2, 4} {
 				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, cc.courts, seeds), func(t *testing.T) {
 					t.Parallel()
-					var refused []int
 					for entrants := 2 * minSize; entrants < (cc.maxPools+1)*minSize; entrants++ {
 						if entrants%minSize == 0 {
 							continue // no oversized pool, so no extra qualifier
 						}
 						pools, oversized, draw := perPoolSeededDraw(t, entrants, minSize, cc.courts, seeds)
-						if draw == nil {
-							refused = append(refused, entrants)
-							continue
-						}
+						require.NotNilf(t, draw, "%d entrants in %d pools", entrants, len(pools))
 
 						want := make([]string, 0, len(pools)+len(oversized))
 						for _, p := range pools {
@@ -312,76 +333,69 @@ func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 							want = append(want, p.PoolName+"-2nd")
 						}
 						assert.ElementsMatchf(t, want, TreeLeafLabels(draw.Root), "%d entrants in %d pools", entrants, len(pools))
-						assertEveryExtraFightsInRoundOne(t, draw)
+						assertExtrasFightFirst(t, draw, fmt.Sprintf("%d entrants", entrants))
 					}
-					want := wantRefused[sweepKey{minSize, cc.courts}]
-					assert.Equal(t, want, refused, "the entrant counts that are refused")
 				})
 			}
 		}
 	}
 }
 
-// TestPerPoolRefusesOnlyWhatCannotBeDrawn counts, for every size up to 250
-// entrants, whether "Oversized send +1" can be drawn on one or two shiaijo, and
-// holds the draw to the answer in both directions.
-//
-// When a block of q is even in w slots (w/2 < q <= w), 2q-w of its competitors
-// fight in round 1, so it can take at most that many extra qualifiers, each of
-// whom must. On two shiaijo the crossing fixes both blocks. On one, the same
-// count applies to each half of the block, and an extra sits in the half its own
-// pool's winner does not, so every way of sharing out the winners is counted.
-func TestPerPoolRefusesOnlyWhatCannotBeDrawn(t *testing.T) {
+// TestPerPoolDrawsEverySize holds "Oversized send +1" to the operator ruling of
+// 2026-12-16: every size results in a draw. It sweeps minimum pool sizes 2 to 10,
+// every legal shiaijo count and up to 300 entrants, at every seed count on one
+// shiaijo, where the seeds decide the halves.
+func TestPerPoolDrawsEverySize(t *testing.T) {
 	t.Parallel()
-	takes := func(competitors, extras, slots int) bool {
-		return competitors <= slots && 2*competitors >= slots && extras <= 2*competitors-slots
-	}
-	canBeDrawn := func(winners, sending [2]int, courts int) bool {
-		if courts == 2 {
-			for c := range 2 {
-				extras := sending[1-c]
-				if q := winners[c] + extras; extras > 0 && !takes(q, extras, NextPow2(q)) {
-					return false
+	for minSize := 2; minSize <= 10; minSize++ {
+		for _, courts := range evenLayoutCourts {
+			t.Run(fmt.Sprintf("minimum %d on %d shiaijo", minSize, courts), func(t *testing.T) {
+				t.Parallel()
+				seedCounts := []int{0, 4, 8}
+				if courts == 1 {
+					seedCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8}
 				}
-			}
-			return true
-		}
-		pools, extras := winners[0], sending[0]
-		half := NextPow2(pools+extras) / 2
-		for top := 0; top <= pools; top++ {
-			for topSending := max(0, extras-(pools-top)); topSending <= min(top, extras); topSending++ {
-				if takes(top+extras-topSending, extras-topSending, half) && takes(pools-top+topSending, topSending, half) {
-					return true
-				}
-			}
-		}
-		return false
-	}
-
-	for minSize := 3; minSize <= 8; minSize++ {
-		for _, courts := range []int{1, 2} {
-			for _, seeds := range []int{0, 4} {
-				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, courts, seeds), func(t *testing.T) {
-					t.Parallel()
-					for entrants := 2 * minSize; entrants <= 250; entrants++ {
+				late := map[int]bool{}
+				for _, seeds := range seedCounts {
+					for entrants := minSize + 1; entrants <= 300; entrants++ {
 						if entrants%minSize == 0 {
 							continue // no oversized pool, so no extra qualifier
 						}
-						pools, _, draw := perPoolSeededDraw(t, entrants, minSize, courts, seeds)
-						var winners, sending [2]int
-						for i, c := range AssignPoolsToCourts(len(pools), courts) {
-							winners[c]++
-							if poolIsOversized(pools[i], minSize) {
-								sending[c]++
+						pools, oversized, draw := perPoolSeededDraw(t, entrants, minSize, courts, seeds)
+						msg := fmt.Sprintf("%d entrants in %d pools with %d seeds", entrants, len(pools), seeds)
+						require.NotNil(t, draw, msg)
+						require.Len(t, TreeLeafLabels(draw.Root), len(pools)+len(oversized), msg)
+						if courts == 1 && len(pools) == 7 && len(oversized) == 6 && seeds == 3 {
+							// The one place R6 gives way. Seed 3's is the only pool
+							// with no extra, and then its half has 7 competitors
+							// and one late start, which seed 1 has (D6 puts the two
+							// in one half). Seed 3 fights round 1.
+							assertBlockIsEven(t, draw.Root, msg)
+							wins := winsToTop(draw.Root)
+							for _, p := range pools {
+								if rank := poolSeedRank(p); rank != noSeed {
+									assert.Equal(t, map[int]int{1: 3, 2: 3, 3: 4}[rank], wins[p.PoolName+"-1st"], "%s: wins seed %d needs", msg, rank)
+								}
 							}
+						} else {
+							assertEvenDraw(t, draw, pools, msg)
 						}
-						assert.Equalf(t, canBeDrawn(winners, sending, courts), draw != nil, "%d entrants in %d pools", entrants, len(pools))
+						if assertExtrasFightFirst(t, draw, msg) > 0 {
+							late[entrants] = true
+						}
 					}
-				})
-			}
+				}
+				assert.Equal(t, minSize >= lateStartsFromMinimum[courts], len(late) > 0,
+					"some size has more extras than round-1 places: %v", late)
+			})
 		}
 	}
 }
+
+// lateStartsFromMinimum is the smallest minimum pool size, of those swept, at
+// which a shiaijo can receive more extras than it has round-1 places. A pool
+// phase sends at most minimum-1 extras, so small minimums never do.
+var lateStartsFromMinimum = map[int]int{1: 4, 2: 6, 4: 10, 8: 11, 16: 11}
 
 // TestPerPoolOneOrTwoShiaijoKeepAPoolsQualifiersInOppositeHalves sweeps the
 // 2026-08-20 ruling on crossNeighbourCourt: on one shiaijo the extra qualifier
@@ -393,7 +407,7 @@ func TestPerPoolRefusesOnlyWhatCannotBeDrawn(t *testing.T) {
 // with 22 entrants they paired Pool A's winner and 2nd in round 1.
 func TestPerPoolOneOrTwoShiaijoKeepAPoolsQualifiersInOppositeHalves(t *testing.T) {
 	t.Parallel()
-	for _, minSize := range []int{3, 4, 5} {
+	for minSize := 3; minSize <= 8; minSize++ {
 		for _, courts := range []int{1, 2} {
 			for _, seeds := range []int{0, 2, 4} {
 				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, courts, seeds), func(t *testing.T) {
@@ -403,9 +417,7 @@ func TestPerPoolOneOrTwoShiaijoKeepAPoolsQualifiersInOppositeHalves(t *testing.T
 							continue // no oversized pool, so no extra qualifier
 						}
 						_, oversized, draw := perPoolSeededDraw(t, entrants, minSize, courts, seeds)
-						if draw == nil {
-							continue // refused, pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
-						}
+						require.NotNil(t, draw)
 						left := TreeLeafLabels(draw.Root.Left)
 						for _, p := range oversized {
 							assert.NotEqualf(t, slices.Contains(left, p.PoolName+"-1st"), slices.Contains(left, p.PoolName+"-2nd"),

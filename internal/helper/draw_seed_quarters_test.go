@@ -142,9 +142,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 							}
 						}
 						draw := BuildKnockoutDrawPerPool(pools, 1, overrides, drawCourts)
-						if draw == nil {
-							continue // refused, pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
-						}
+						require.NotNil(t, draw)
 						want := oversizedSeedsForcedTogether(entrants, minSize, courts)
 						assertTopSeeds(t, draw, pools, seeds, want, want != "", fmt.Sprintf("%d entrants", entrants))
 					}

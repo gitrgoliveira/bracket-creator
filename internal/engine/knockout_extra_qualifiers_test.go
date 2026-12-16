@@ -180,8 +180,6 @@ func TestLargerPoolsCrossedSecondResolvesWhenPoolsComplete(t *testing.T) {
 	// 104 entrants at minimum 3 on 4 shiaijo: 34 pools, two oversized, each
 	// crossed 2nd seated on the neighbour shiaijo -- the docs' worked example
 	// and the shape the PR's browser UAT built through this same pipeline.
-	// (Small counts like 13 on 2 shiaijo are legitimately out of scope for
-	// the per-pool builder and refuse at StartCompetition.)
 	startExtraQualifiersComp(t, eng, store, compID, state.ExtraQualifiersLargerPools, 104, []string{"A", "B", "C", "D"})
 	completeAllPoolMatches(t, eng, store, compID)
 	assertBracketFullyResolved(t, store, compID)

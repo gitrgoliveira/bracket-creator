@@ -25,8 +25,8 @@ import (
 //     to the pre-bc-qual uniform builder -- no existing competition's draw
 //     may change shape because this code exists.
 //   - ExtraQualifiersLargerPools must build via helper.BuildKnockoutDrawPerPool
-//     and must NEVER silently fall back to the uniform builder when that
-//     returns nil for an out-of-scope shape (bc-qual LP-3a review item (b)).
+//     and must NEVER silently be served by the uniform builder (bc-qual LP-3a
+//     review item (b)).
 
 // uniformTestPools builds n pools of size players each, unique names/dojos
 // (so helper.CreatePools' dojo-conflict avoidance never perturbs anything a
@@ -64,9 +64,10 @@ func TestBuildPoolFedDraw_StandardModeMatchesUniformBuilder(t *testing.T) {
 	pools := uniformTestPools(4, 3)
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersNone, PoolWinners: 2}
 
-	got, outOfScope, _ := buildPoolFedDraw(comp, pools, 2)
-	require.False(t, outOfScope)
+	got, sends, err := buildPoolFedDraw(comp, pools, 2)
+	require.NoError(t, err)
 	require.NotNil(t, got)
+	assert.Equal(t, []int{2, 2, 2, 2}, sends)
 
 	want := helper.BuildKnockoutDraw(pools, 2, 2)
 	assert.Equal(t, want, got, "standard mode must be a pure passthrough to the uniform builder")
@@ -95,10 +96,10 @@ func TestBuildPoolFedDraw_LargerPools_SingleShiaijo_IsItsOwnDrawNotTheUniformOne
 		PoolSize:        3,
 	}
 
-	got, outOfScope, reason := buildPoolFedDraw(comp, pools, 1)
-	require.False(t, outOfScope, "a single-shiaijo larger-pools draw is in scope since LP-3d")
+	got, sends, err := buildPoolFedDraw(comp, pools, 1)
+	require.NoError(t, err)
 	require.NotNil(t, got)
-	assert.Empty(t, reason)
+	assert.Equal(t, []int{2, 1, 1}, sends)
 
 	assert.Contains(t, helper.TreeLeafLabels(got.Root), pools[0].PoolName+"-2nd",
 		"the oversized pool's extra qualifier must be seated")

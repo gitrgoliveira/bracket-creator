@@ -474,7 +474,7 @@ func poolTieBreakCut(comp *state.Competition, pools []helper.Pool, bracket *stat
 
 // drawnQualifierPlaces is the highest place of pool that the STORED draw seats a
 // qualifier from: the largest rank r for which the bracket's draw-time
-// placeholders (recordDrawPlaceholders) name qualifierLabel(pool, r). It is 0
+// placeholders (recordDrawPlaceholders) name helper.QualifierLabel(pool, r). It is 0
 // when the bracket names none of the pool's places (no bracket, a knockout
 // seeded without pool placeholders, or a v1 bracket whose placeholders
 // ResolveQualifiedPools has not backfilled yet).
@@ -505,7 +505,7 @@ func drawnQualifierPlaces(bracket *state.Bracket, pool helper.Pool) int {
 		note(bracket.ThirdPlaceMatch)
 	}
 	for rank := len(pool.Players); rank >= 1; rank-- {
-		if labels[qualifierLabel(pool.PoolName, rank)] {
+		if labels[helper.QualifierLabel(pool.PoolName, rank)] {
 			return rank
 		}
 	}

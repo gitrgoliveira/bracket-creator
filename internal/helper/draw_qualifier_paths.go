@@ -1,7 +1,5 @@
 package helper
 
-import "fmt"
-
 // The tree-path seam for the region-aware pool distribution rebuild
 // (bc-dojo Phase 1). See draw.go's package doc for the pool-to-knockout draw
 // itself; this file answers one question for a caller that has not placed
@@ -116,7 +114,7 @@ func qualifierSlotsFromLeaves(draw *KnockoutDraw, skeleton []Pool, ranks func(po
 			winners = len(skeleton[i].Players)
 		}
 		for rank := 1; rank <= winners; rank++ {
-			label := fmt.Sprintf("%s-%s", skeleton[i].PoolName, GetOrdinal(rank))
+			label := QualifierLabel(skeleton[i].PoolName, rank)
 			if slot, ok := slotOf[label]; ok {
 				out[i] = append(out[i], slot)
 			}
@@ -143,13 +141,7 @@ func qualifierSlotsFromLeaves(draw *KnockoutDraw, skeleton []Pool, ranks func(po
 // pool's participant COUNT, exactly what targetSizes already promises pool i
 // will end up holding.
 //
-// Returns nil when BuildKnockoutDrawPerPool refuses this shape (out of
-// larger-pools' scope, e.g. a court count with no same-half neighbour): the
-// caller (treeAwareQualifierSlots) degrades to scoring every candidate as
-// equally safe rather than guessing a placement no sheet corroborates --
-// production's own draw-build step (buildPoolFedDraw) still refuses the
-// SAME shape at the real knockout-build step regardless of how the pools
-// were formed, so the operator is told either way.
+// Returns nil when BuildKnockoutDrawPerPool has nothing to draw.
 func poolQualifierPathsPerPool(targetSizes []int, defaultWinners int, overrides map[int]int, numCourts int) [][]int {
 	if len(targetSizes) == 0 || defaultWinners <= 0 {
 		return nil

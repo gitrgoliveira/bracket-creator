@@ -27,13 +27,15 @@ import (
 //     mapped to defaultWinners+1 sends exactly ONE extra qualifier, which
 //     crosses. A pool mapped to anything else (more than one extra) is out of
 //     scope and fails the whole build rather than guessing a placement no
-//     sheet corroborates.
+//     sheet corroborates. state.ValidateExtraQualifiers keeps it unreachable.
 //   - On the sheets at most ONE crossed-in occupant lands on any one court.
 //     Several oversized pools sharing a court and so a destination is LP-3d's
 //     extrapolation (seatCrossed).
 //   - The crossing map is the fixed 4-court adjacency (court^1: 0<->1,
 //     2<->3), which is what "same-half neighbour" means at the only court
-//     count either sheet uses. A different court count is out of scope.
+//     count either sheet uses; crossNeighbourCourt says what it is at others.
+//   - Every size draws (operator ruling 2026-12-16): the extras take the
+//     round-1 places first and any left over start one round later.
 //
 // Where it IS in scope, the pipeline reuses as much of the uniform machinery
 // as the shape allows rather than re-deriving it: pool-to-court allocation is
@@ -61,9 +63,9 @@ import (
 // defaultWinners. Values other than defaultWinners+1 are out of scope (see
 // the file-level comment) and fail the whole build.
 //
-// Returns nil when there is nothing to draw, or when the requested shape
-// falls outside LP-3a's scope (fixture win: callers outside that scope should
-// fall back to BuildKnockoutDraw rather than receive a guessed layout).
+// Returns nil when there is nothing to draw, or for an override or a shiaijo
+// count no competition can hold. Never fall back to BuildKnockoutDraw: it would
+// drop the extra qualifiers.
 func BuildKnockoutDrawPerPool(pools []Pool, defaultWinners int, overrides map[int]int, numCourts int) *KnockoutDraw {
 	if len(pools) == 0 || defaultWinners <= 0 {
 		return nil
@@ -206,9 +208,6 @@ func buildPerPoolDraw(pools []Pool, defaultWinners int, overrides map[int]int, p
 	regions := make([]*Node, numCourts)
 	for c := 0; c < numCourts; c++ {
 		regions[c] = buildPerPoolCourtBlock(homeByCourt[c], crossedByCourt[c], c, numCourts)
-		if regions[c] == nil && (len(homeByCourt[c]) > 0 || len(crossedByCourt[c]) > 0) {
-			return nil // a non-empty court failed to build: fail loud, not partially
-		}
 	}
 
 	// At defaultWinners, planBlocks(len(pools), defaultWinners, numCourts)
@@ -238,24 +237,14 @@ func buildPerPoolDraw(pools []Pool, defaultWinners int, overrides map[int]int, p
 // never disturbs its own court's layout (Men court B hosts oversized pool 22's
 // winner, never its crossed-out 2nd). A court with a crossed-in occupant is laid
 // out below, in the same even shape.
-//
-// Returns nil when rule 3 cannot be kept: a crossed 2nd always takes a round-1
-// fighting slot, and a block with too few of those for its crossed occupants is
-// refused rather than byeing one.
 func buildPerPoolCourtBlock(home, crossed []drawOccupant, court, numCourts int) *Node {
 	if len(crossed) == 0 {
 		return buildBlock(home, false)
 	}
-	var slots []drawOccupant
 	if numCourts == 1 {
-		slots = layOutSelfCrossedBlock(home, crossed)
-	} else {
-		slots = layOutCrossedBlock(home, crossed, crossedHalfIsTop(court, numCourts))
+		return slotTree(layOutSelfCrossedBlock(home, crossed))
 	}
-	if slots == nil {
-		return nil
-	}
-	return slotTree(slots)
+	return slotTree(layOutCrossedBlock(home, crossed, crossedHalfIsTop(court, numCourts)))
 }
 
 // layOutCrossedBlock seats a court's home 1sts, in pool order, around the
@@ -266,9 +255,7 @@ func layOutCrossedBlock(home, crossed []drawOccupant, fromTop bool) []drawOccupa
 	total := len(home) + len(crossed)
 	slots := make([]drawOccupant, NextPow2(total))
 	roles := evenBlockRoles(total, len(slots))
-	if !seatCrossed(slots, roles, crossed, 0, len(slots), fromTop) {
-		return nil
-	}
+	seatCrossed(slots, roles, crossed, 0, len(slots), fromTop)
 	fillSeats(slots, roles, home)
 	grantShorterPaths(slots, outranks)
 	return slots
@@ -294,9 +281,6 @@ func layOutCrossedBlock(home, crossed []drawOccupant, fromTop bool) []drawOccupa
 // the other. That is 2^k-1 pools of which only those of seeds 1 and 2 send an
 // extra: 2^k+1 competitors have one bout in round 1, both extras must fight it,
 // so they share a half and both their winners are in the other.
-//
-// Returns nil only when NO split seats everybody, which halfSplits decides by
-// counting.
 func layOutSelfCrossedBlock(home, crossed []drawOccupant) []drawOccupant {
 	home = sortBySeedThenPoolOrder(home)
 	sendsExtra := make([]bool, len(home))
@@ -338,14 +322,16 @@ func layOutSelfCrossedBlock(home, crossed []drawOccupant) []drawOccupant {
 // winners whose pool sends an extra qualifier counted apart from the others.
 type halfSplit struct{ plain, sending [2]int }
 
-// halfSplits lists every split that can seat a single shiaijo's draw, the most
-// even first and, among equals, the one nearest to dealing the winners in turn.
+// halfSplits lists every split of a single shiaijo's draw that keeps the block
+// even and rule 3, the most even first and, among equals, the one nearest to
+// dealing the winners in turn.
 //
 // An extra qualifier sits in the half its own winner does not, so the split
-// fixes how many extras each half takes. A half of q in a half-width of m slots
-// is fought by 2q-m competitors in round 1, and every extra needs one of those
-// places: that count, and m/2 <= q <= m, is all there is to satisfy, so an empty
-// list means the draw is impossible and not merely unfound.
+// fixes how many extras each half takes. A half of q in a half-width of m slots,
+// m/2 <= q <= m, is fought by 2q-m competitors in round 1. The whole block has
+// the same number of those places however it is split; a split is listed when no
+// more extras are left over than the block as a whole cannot place, so that no
+// winner fights in round 1 while an extra starts later. There is always one.
 func halfSplits(sendsExtra []bool) []halfSplit {
 	winners, extras := len(sendsExtra), 0
 	var inTurn halfSplit
@@ -358,6 +344,7 @@ func halfSplits(sendsExtra []bool) []halfSplit {
 		}
 	}
 	mid := NextPow2(winners+extras) / 2
+	leftOver := max(0, extras-2*(winners+extras-mid))
 	abs := func(n int) int { return max(n, -n) }
 
 	type ranked struct {
@@ -370,7 +357,8 @@ func halfSplits(sendsExtra []bool) []halfSplit {
 			s := halfSplit{[2]int{plain, winners - extras - plain}, [2]int{sending, extras - sending}}
 			top := plain + extras // its own winners, and the extras of the others
 			bottom := winners - plain
-			if min(top, bottom) < mid/2 || max(top, bottom) > mid || s.sending[1] > 2*top-mid || s.sending[0] > 2*bottom-mid {
+			if 2*min(top, bottom) < mid || max(top, bottom) > mid ||
+				max(0, s.sending[1]-(2*top-mid))+max(0, s.sending[0]-(2*bottom-mid)) > leftOver {
 				continue
 			}
 			fits = append(fits, ranked{s, abs(top - bottom), abs(plain-inTurn.plain[0]) + abs(sending-inTurn.sending[0])})
@@ -473,9 +461,8 @@ func seedPassedOver(slots []drawOccupant) bool {
 	return false
 }
 
-// seatCrossed gives every crossed occupant a round-1 fighting slot between lo
-// and hi (rule 3, bc-qual: never a bye, never a pair that starts a round late),
-// and reports whether there were enough of them.
+// seatCrossed gives the crossed occupants the slots fought in round 1 between lo
+// and hi before any pool winner is seated (rule 3, bc-qual).
 //
 // Each takes the second (Aka) slot of a bout, starting from the end of the
 // block fromTop names. All six observations on the 2025 and 2026 sheets are
@@ -485,20 +472,57 @@ func seedPassedOver(slots []drawOccupant) bool {
 // prints that bout's sides the other way round; side order carries no seeding
 // meaning). More crossed occupants than bouts take first slots too, and so meet
 // each other.
-func seatCrossed(slots []drawOccupant, roles []int, crossed []drawOccupant, lo, hi int, fromTop bool) bool {
-	roundOne := roundOneSlots(len(roles), func(i int) bool { return roles[i] >= 0 })
-	for _, side := range []int{1, 0} {
-		for n := lo; n < hi && len(crossed) > 0; n++ {
-			i := n
-			if !fromTop {
-				i = lo + hi - 1 - n
-			}
-			if roundOne[i] && i%2 == side {
-				slots[i], crossed = crossed[0], crossed[1:]
+//
+// Every size must be drawn (operator ruling, 2026-12-16), so crossed occupants
+// beyond the round-1 slots start one round later, as the pool winners do. No
+// sheet shows one. They are the first in bye precedence (R6), and they take
+// their places the same way: in a pair that starts in that round, so the named
+// byes stay with the pool winners, and the byes only after those.
+func seatCrossed(slots []drawOccupant, roles []int, crossed []drawOccupant, lo, hi int, fromTop bool) {
+	filled := func(i int) bool { return roles[i] >= 0 }
+	roundOne := roundOneSlots(len(roles), filled)
+	take := func(open, second func(i int) bool) (free []int) {
+		for _, side := range []bool{true, false} {
+			for n := lo; n < hi; n++ {
+				i := n
+				if !fromTop {
+					i = lo + hi - 1 - n
+				}
+				if filled(i) && open(i) && second(i) == side {
+					free = append(free, i)
+				}
 			}
 		}
+		return free
 	}
-	return len(crossed) == 0
+	aka := func(i int) bool { return i%2 == 1 }
+	// Outside round 1 a competitor waits for the winner of the bout beside it (a
+	// named bye) or stands against another who starts there too, printed next to
+	// it or one pair of slots away.
+	bye := func(i int) bool { return filled(i^2) && filled(i^3) }
+	pairAka := func(i int) bool { return aka(i) || (!filled(i^1) && i&2 != 0) }
+	first := take(func(i int) bool { return roundOne[i] }, aka)
+	later := append(
+		take(func(i int) bool { return !roundOne[i] && !bye(i) }, pairAka),
+		take(func(i int) bool { return !roundOne[i] && bye(i) }, aka)...)
+
+	waiting := map[int]bool{}
+	for len(crossed)-len(waiting) > len(first) {
+		best := -1
+		for i := range crossed {
+			if !waiting[i] && (best < 0 || byePrecedenceLess(crossed[i], crossed[best])) {
+				best = i
+			}
+		}
+		waiting[best] = true
+	}
+	for i, o := range crossed {
+		free := &first
+		if waiting[i] {
+			free = &later
+		}
+		slots[(*free)[0]], *free = o, (*free)[1:]
+	}
 }
 
 // sortBySeedThenPoolOrder orders home 1sts seeds first, then by pool.

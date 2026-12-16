@@ -306,7 +306,7 @@ func TestExportPipelineSheetParity(t *testing.T) {
 // once the competition has started, `current.ExtraQualifiers =
 // comp.ExtraQualifiers` merges unconditionally past draw-ready. An operator
 // can therefore flip a Naginata competition's ExtraQualifiers to a value
-// buildPoolFedDraw marks "out of scope" for the CURRENT pool shape after the
+// buildPoolFedDraw has no draw for at the CURRENT pool shape after the
 // original bracket -- bronze block included, since Naginata itself IS locked
 // post-start -- was already built. This fixture hand-constructs the resulting
 // shape directly (no pools, no participants, a bracket with an empty first

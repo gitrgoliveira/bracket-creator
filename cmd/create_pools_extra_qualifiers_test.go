@@ -237,11 +237,6 @@ func TestCreatePools_ExtraQualifiers_LargerPools_CrossingSuccess(t *testing.T) {
 // fail with "could not build a larger-pools knockout draw", because the extra
 // qualifier had no neighbouring court to cross to; it now builds, seating the
 // extra in the opposite half of the only block there is.
-//
-// The refusal path itself is still wired (buildPoolFedDraw reports
-// outOfScope and createPools turns that into an error rather than falling
-// back to the uniform draw) -- it is simply no longer reachable at this
-// shape. helper's own tests own what remains out of scope.
 func TestCreatePools_ExtraQualifiers_LargerPools_SingleShiaijoBuilds(t *testing.T) {
 	t.Parallel()
 

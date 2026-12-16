@@ -206,9 +206,7 @@ func TestOversizedDrawIsEven(t *testing.T) {
 							continue
 						}
 						pools, _, draw := perPoolSeededDraw(t, entrants, minSize, courts, seeds)
-						if draw == nil {
-							continue // refused, pinned by TestPerPoolSeatsEveryQualifierExactlyOnce
-						}
+						require.NotNil(t, draw)
 						if assertEvenDraw(t, draw, pools, fmt.Sprintf("%d entrants", entrants)) > 1 {
 							uneven = append(uneven, entrants)
 						}

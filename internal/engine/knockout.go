@@ -2,7 +2,6 @@ package engine
 
 import (
 	"errors"
-	"fmt"
 	"log"
 	"slices"
 	"sort"
@@ -209,7 +208,7 @@ func qualifierResolver(pools []helper.Pool, completed map[string]bool, standings
 		}
 		ps := standings[pool.PoolName]
 		for rank := 1; rank <= ranksNeeded; rank++ {
-			key := qualifierLabel(pool.PoolName, rank)
+			key := helper.QualifierLabel(pool.PoolName, rank)
 			if rank-1 >= len(ps) {
 				// Degenerate pool (hand-edited data / legacy import): fewer
 				// finishers than PoolWinners. Map the unfillable placeholder
@@ -226,13 +225,7 @@ func qualifierResolver(pools []helper.Pool, completed map[string]bool, standings
 	return resolver
 }
 
-// qualifierLabel is the placeholder a pool's rank holds in the draw ("Pool
-// A-1st"), the key both resolvers look slots up by.
-func qualifierLabel(poolName string, rank int) string {
-	return fmt.Sprintf("%s-%s", poolName, helper.GetOrdinal(rank))
-}
-
-// qualifierLabelPool is qualifierLabel's inverse for the pool half ("Pool
+// qualifierLabelPool is helper.QualifierLabel's inverse for the pool half ("Pool
 // A-East-2nd" -> "Pool A-East"): the ordinal never holds a hyphen, so the last
 // one separates the two, whatever hyphens the pool name has.
 func qualifierLabelPool(label string) string {

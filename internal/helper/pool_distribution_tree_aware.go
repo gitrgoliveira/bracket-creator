@@ -1316,12 +1316,12 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
 // return only after ReorderPoolsForCourts has run.
 //
-// A mode's skeleton builder returning nil (BuildKnockoutDrawPerPool /
-// BuildKnockoutDrawFillBracket refusing an out-of-scope shape) degrades to
+// A mode's skeleton builder returning nil (BuildKnockoutDrawFillBracket has no
+// draw for some pools) degrades to
 // nil here too, which the dojo-tree descent (buildDojoTree,
 // pickDojoTreeAwarePool) reads as "no region information at all": every
 // placement falls back to plain leastConflictedPool. Production's own
-// draw-build step reaches the identical out-of-scope refusal independently
+// draw-build step reaches the identical refusal independently
 // (buildPoolFedDraw), so the operator is told regardless of how the pools
 // were formed.
 func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode qualifierMode) [][]int {

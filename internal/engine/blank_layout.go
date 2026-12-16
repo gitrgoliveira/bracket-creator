@@ -162,12 +162,12 @@ func blankDraw(comp *state.Competition, courts []string, n int) (*blankLayout, e
 		if c.Format == state.CompFormatMixed {
 			// The draw's knockout, refused as generatePoolPreviewBracket
 			// refuses it: never a workbook without the Tree sheets.
-			draw, outOfScope, reason := buildPoolFedDraw(&c, pools, len(courts))
-			if outOfScope || draw == nil {
-				if reason == "" {
-					reason = blankKnockoutUndrawable
-				}
-				return nil, blankUnbuildable(n, reason)
+			draw, _, err := buildPoolFedDraw(&c, pools, len(courts))
+			if err != nil {
+				return nil, blankUnbuildable(n, err.Error())
+			}
+			if draw == nil {
+				return nil, blankUnbuildable(n, blankKnockoutUndrawable)
 			}
 			layout.draw = draw
 		}

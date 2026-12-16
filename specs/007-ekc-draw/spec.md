@@ -978,17 +978,24 @@ while an occupant on a long path outranks one on a short path, the best of them 
 places with the nearest it outranks (`grantShorterPaths`). Pool order alone never moves
 anyone, and neither does load in a uniform block of 9 to 16, which the sheets lay
 consecutively (**R6(c)**). In *Oversized send +1* load never counts: the extra 2nd is what
-the larger pool gets (operator ruling 4), and that 2nd always fights in round 1. Last, the
-seeds **D6** places are moved apart without changing anybody's path length
+the larger pool gets (operator ruling 4), and the extras take the round-1 places first.
+Last, the seeds **D6** places are moved apart without changing anybody's path length
 (`separateSeeds`).
 
-**Oversized send +1 is refused only where it cannot be drawn.** An even block of `q` in `w`
-slots has `2q - w` places in round 1, and each extra 2nd needs one. On one shiaijo the
-same count holds for each half of the block, since an extra sits in the half its own
-pool's winner does not. An entrant count is refused exactly when no share-out of the
-winners passes that count: 27, 59 and 123 at minimum 4, none at minimum 3, and from
-minimum 6 also some on two shiaijo (35 and 77 first). Seeds never add a refusal
-(**D7**). `TestPerPoolRefusesOnlyWhatCannotBeDrawn` counts it independently of the layout.
+**Oversized send +1 draws every size** (operator ruling 2026-12-16: "All sizes need to
+result in a draw"). An even block of `q` in `w` slots has `2q - w` places in round 1. The
+extra 2nds take them first, and any left over start in round 2 alongside the pool winners:
+`max(0, extras - places)` of them, so no extra needs fewer wins than a pool winner of its
+block. On one shiaijo an extra sits in the half its own pool's winner does not, and the
+winners are shared out so that the two halves together leave no more over than the whole
+block would. The left-over ones are the 2nds of the best-seeded pools, then pool order.
+It first happens at 27 entrants at minimum 4 on one shiaijo, at 35 at minimum 6 on two.
+`TestPerPoolDrawsEverySize` holds it at every size.
+
+**Everyone who qualifies is in the draw.** This outranks every other rule here (operator
+ruling 2026-12-16). `helper.CheckEveryoneSeated` compares the places the pools are owed,
+worked out from the pools alone, with the bracket about to be saved or printed, and
+refuses one that misses, doubles or invents a qualifier, naming them. It repairs nothing.
 
 **The whole tree.** The rule is per block, so two blocks of different sizes can still
 differ by a round: the whole-tree gap is
@@ -1206,6 +1213,12 @@ Those `2^k + 1` competitors have a single bout in round 1. Both extras must figh
 both are in one half and both their winners in the other. Seeds 1 and 2 share that half,
 seeds 3 and 4 take the other, and the operator is warned. Until 2026-12-16 a seeded draw
 of these sizes was refused, which this rule forbids.
+
+*The third is Oversized send +1 on one shiaijo* with 7 pools, 6 of them oversized, and
+exactly 3 seeds (55, 62, 69 and 76 entrants at minimum 7, 8, 9 and 10). Seed 3 holds the
+one pool that sends no extra, so its half is the one with 7 qualifiers and a single late
+start, which is seed 1's. **R6** gives way for seed 3 alone: its winner fights round 1
+while an unseeded winner in the other half starts later.
 
 *Rationale:* a seeding rule that can refuse to draw is worse than a seeding rule that
 degrades predictably. The operator can always inspect the result and move a seed by

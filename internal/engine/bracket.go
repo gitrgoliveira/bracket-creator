@@ -89,6 +89,20 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 		return err
 	}
 
+	// By name first, which says who is missing, then with the id, which tells
+	// namesakes apart.
+	for _, nameOf := range []func(seat) string{
+		func(s seat) string { return s.name },
+		func(s seat) string { return s.name + " (" + s.id + ")" },
+	} {
+		due := make([]string, len(players))
+		for i, p := range players {
+			due[i] = nameOf(seat{p.Name, p.ID})
+		}
+		if err := checkEveryoneSeated(comp.ID, bracket, due, nameOf); err != nil {
+			return err
+		}
+	}
 	return e.store.SaveBracket(comp.ID, bracket)
 }
 
@@ -105,7 +119,7 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 // this flag.
 //
 // No-ops (returns nil without writing bracket.json) when there are no pools
-// (nothing to seed a tree from) or when the draw comes back empty.
+// (nothing to seed a tree from).
 // PoolWinners <= 0 is coerced to 2 (matching the same default in
 // ResolveQualifiedPools) rather than treated as "skip", a mixed source with the
 // field unset still has a knockout to preview, and matching the resolver default
@@ -113,10 +127,11 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 //
 // bc-qual LP-3c: this is the "generate-draw" boundary (runDrawPipeline ->
 // generatePools -> generatePoolPreviewBracket) that actually PERSISTS
-// bracket.json, so it is where an out-of-scope larger-pools shape must
+// bracket.json, so it is where a fill-bracket draw that cannot be built must
 // become a clean, operator-facing error rather than silently writing no
 // bracket at all (a mixed competition would otherwise reach CompStatusPools
-// with pools.csv on disk and no knockout to score into). Draw building goes
+// with pools.csv on disk and no knockout to score into), and where a bracket
+// that does not hold every qualifier once is refused. Draw building goes
 // through buildPoolFedDraw (knockout_skeleton.go), shared with the export
 // path's poolDraw, so both agree on which builder a given competition uses.
 //
@@ -138,28 +153,12 @@ func (e *Engine) generatePoolPreviewBracket(comp *state.Competition, poolMatches
 	// (mp-5ng7). Flattening to a pow2 leaf array is TreeToLeafArray's job, done
 	// inside buildBracketFromDraw, and re-pads the regions' structural byes as
 	// "" slots.
-	draw, outOfScope, reason := buildPoolFedDraw(comp, pools, len(comp.Courts))
-	if outOfScope {
-		// bc-qual LP-3a review item (b), extended to fill-bracket in LP-4:
-		// the mode's builder (BuildKnockoutDrawPerPool or
-		// BuildKnockoutDrawFillBracket) returned nil / an error for a shape
-		// its file comment marks out of scope (e.g. a court count with no
-		// same-half neighbour to cross an oversized pool's extra qualifier
-		// to, or drafts that do not split evenly across opposite halves).
-		// NEVER fall back to the uniform builder here -- that would
-		// silently seat the wrong number of qualifiers per pool and drop
-		// the crossing the operator asked for. Surface it as a clean,
-		// actionable *ValidationError instead -- naming the SPECIFIC cause
-		// (third review) when buildPoolFedDraw supplied one, rather than
-		// the generic "outside what extraQualifiers currently supports"
-		// for every shape alike.
-		if reason != "" {
-			return validationErrorf("competition %s: the %s qualifier draw could not be built for %d pools across %d court(s): %s", comp.ID, comp.ExtraQualifiers, len(pools), len(comp.Courts), reason)
-		}
-		return validationErrorf("competition %s: the %s qualifier draw could not be built for %d pools across %d court(s); this shape is outside what extraQualifiers %q currently supports, adjust courts/pools or switch extraQualifiers back to standard", comp.ID, comp.ExtraQualifiers, len(pools), len(comp.Courts), comp.ExtraQualifiers)
-	}
-	if draw == nil {
-		return nil
+	draw, sends, err := buildPoolFedDraw(comp, pools, len(comp.Courts))
+	if err != nil {
+		// NEVER fall back to the uniform builder here (bc-qual LP-3a review item
+		// (b)): that would seat the wrong number of qualifiers per pool without
+		// telling anyone. The reason is one the organiser can act on.
+		return validationErrorf("competition %s: the %s qualifier draw could not be built for %d pools across %d court(s): %s", comp.ID, comp.ExtraQualifiers, len(pools), len(comp.Courts), err)
 	}
 
 	// nil drawOrder: a pool-fed bracket's leaves are pool-origin placeholders,
@@ -172,7 +171,52 @@ func (e *Engine) generatePoolPreviewBracket(comp *state.Competition, poolMatches
 	}
 	bracket.Preview = true
 
+	due := helper.QualifierLabels(pools, sends)
+	if err := checkEveryoneSeated(comp.ID, bracket, due, func(s seat) string { return s.name }); err != nil {
+		return err
+	}
 	return e.store.SaveBracket(comp.ID, bracket)
+}
+
+// seat is one competitor's place in a bracket: their name, or the pool place
+// that stands for them until the pool is decided, and their participant id.
+type seat struct{ name, id string }
+
+// firstBouts lists who a freshly built bracket holds, each at the first bout
+// they fight: a side with nobody opposite moves on to the next round and is
+// counted there, so a competitor whose free round led nowhere is not listed.
+func firstBouts(b *state.Bracket) []seat {
+	var seats []seat
+	for _, round := range b.Rounds {
+		for _, m := range round {
+			if m.SideA == "" || m.SideB == "" {
+				continue
+			}
+			for _, s := range []seat{{m.SideA, m.SideAID}, {m.SideB, m.SideBID}} {
+				if !helper.IsWinnerOfPlaceholder(s.name) {
+					seats = append(seats, s)
+				}
+			}
+		}
+	}
+	return seats
+}
+
+// checkEveryoneSeated refuses a bracket about to be saved that does not hold
+// everyone due, each once (helper.CheckEveryoneSeated). No input causes it, but
+// it is a ValidationError so that the organiser reads who is missing.
+func checkEveryoneSeated(compID string, b *state.Bracket, due []string, nameOf func(seat) string) error {
+	if len(due) < 2 {
+		return nil // nobody to fight, so a bracket with no bout is right
+	}
+	var seated []string
+	for _, s := range firstBouts(b) {
+		seated = append(seated, nameOf(s))
+	}
+	if err := helper.CheckEveryoneSeated(due, seated); err != nil {
+		return wrapValidationErrorf(err, "competition %s: the draw was not saved because %s", compID, err)
+	}
+	return nil
 }
 
 // buildBracketFromDraw builds a balanced single-elimination bracket from a

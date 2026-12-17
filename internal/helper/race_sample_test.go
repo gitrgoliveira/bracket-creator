@@ -18,9 +18,9 @@ const raceSizeShare = 16
 // choice, the same on every run, in ascending order. A fixed stride is not used
 // because the rules turn on a size's remainder by the minimum pool size, and a
 // stride would always land on the same remainders and skip whole families.
-// always names sizes inside the range that it must visit too: the few a rule
-// makes an exception for, which a sample would miss. Every size is still drawn
-// and checked by make go/test.
+// always names sizes inside the range that it visits whatever the sample holds,
+// such as the smallest ones a rule makes an exception for. Every size is still
+// drawn and checked by make go/test.
 func sweepSizes(from, to int, always ...int) []int {
 	if to < from {
 		return nil

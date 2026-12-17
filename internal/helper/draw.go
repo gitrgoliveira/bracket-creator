@@ -682,8 +682,8 @@ func slotTree(slots []drawOccupant) *Node {
 // included: its mixed pair lists the crossed qualifier first. Note what the
 // mirror does to the heads: position-order fill puts h1 and h3 on the second
 // block's heads, so shiaijo B byes P4 and P6 while P5 plays -- exactly the
-// sheet, and not a precedence anomaly. (When h2 comes from a seeded pool and h3
-// does not, they trade places: seedOutranks. No sheet shows that block.)
+// sheet, and not a precedence anomaly. (When h2 comes from a seeded pool, it and
+// h3 trade places: seedOutranks. No sheet shows that block.)
 //
 // A missing occupant (the 5-occupant blocks of the 2025 sheet) vacates a
 // PLAYING slot -- head slots are always filled -- and its would-be opponent

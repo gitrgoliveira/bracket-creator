@@ -664,12 +664,13 @@ Two Excel downloads are available from the competition's **Export & print** tab:
 - **Download blank template (.xlsx)**: always offered. An empty bracket workbook with linked formulas for hand scoring at events without a network connection. Once the draw is generated, it holds that draw, the same one Export PDFs prints. Checking someone in or out never changes a draw already generated.
 - **Download results (.xlsx)**: shown once a result is recorded, meaning a match is running or finished. A bye the draw resolved by itself does not count. A workbook with played scores, pool standings, winners, and decisions filled in. Covers pools, league, and knockout formats. Swiss competitions have no static bracket; follow the current standings instead.
 
-The results workbook keeps the scores and decisions as values. The pool standings (wins, losses, ties and points, or the team columns), the Rank column and the Ranking lists stay live formulas over those scores. You can therefore check the sheet against the app. Where the sheet's own rank would differ from the app's, the workbook writes the app's rank and ranking as values instead. A note beside the Ranking says why. That happens in two cases:
+The results workbook keeps the scores and decisions as values. The pool standings (wins, losses, ties and points, or the team columns), the Rank column and the Ranking lists stay live formulas over those scores. You can therefore check the sheet against the app. Where the sheet's own rank would differ from the app's, the workbook writes the app's rank and ranking as values instead. A note beside the Ranking says why. That can happen in three cases:
 
 - A chusen, a tie-break bout or a representative bout decided the pool's order.
 - Competitors are level on every count.
+- A match was decided by kiken, fusenpai, fusensho or hantei, which the formulas can count differently from the app.
 
-A pool decided by kiken, fusenpai or hantei is ranked by what the formulas count for that result. That can differ from the app, so check such a pool against the app.
+The wins, losses, ties and points always stay what the formulas count. A match decided in one of those ways can change them without changing the rank, and then there is no note. Check every pool with such a match against the app.
 
 Every Names to Print sheet opens with one page of three tags holding the competition's name. This holds in both workbooks and in the name sheets of Export PDFs. The tags are to cut out and glue on the scoreboard, one for each side. The competitors' name tags follow from the next page. A shiai-jo may have no Names to Print sheet, because nobody on it has a name to print (a shiai-jo that runs only knockout bouts). It gets no tags, and the blank template has none either.
 

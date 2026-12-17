@@ -605,10 +605,10 @@ first court of a half:   [h1 BYE | c1 v c2]   [h2 BYE | h3 v c3]
 second court of a half:  [h1 BYE | c1 v h2]   [h3 BYE | c2 v c3]
 ```
 
-h = home 1sts in pool order, c = the partner court's 2nds in pool order. The second
-court's template is the first's mirror, and its mixed pair also swaps aka/shiro (the
-crossed 2nd takes the top box). Verified bout-for-bout: all four 2026 blocks and 2025
-courts A and C (blocks of 6).
+h = home 1sts, c = the partner court's 2nds, each in R6's order (seed, then pool size,
+then pool order). The second court's template is the first's mirror, and its mixed pair
+also swaps aka/shiro (the crossed 2nd takes the top box). Verified bout-for-bout: all
+four 2026 blocks and 2025 courts A and C (blocks of 6).
 
 **Vacancies (5-occupant blocks), verified on 2025 courts B and D.** A missing occupant
 vacates a PLAYING slot -- bye-head slots are always filled -- and its would-be opponent

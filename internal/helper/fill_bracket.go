@@ -213,8 +213,10 @@ func fillBracketPoolCounts(n, minSize int, seedRanks []int) []int {
 	minP := (n + minSize) / (minSize + 1) // ceil(n / (minSize+1))
 	// Too many left over for one extra each: the count Standard cuts, with the
 	// leftover shared evenly. Every pool is then over the minimum, so every pool
-	// has a 2nd to draft.
-	minP = min(minP, maxP)
+	// has a 2nd to draft. A knockout needs at least two pools, which only 2
+	// entrants at a minimum of 1 would otherwise miss (ceil(n/(minSize+1)) is 1
+	// there).
+	minP = max(min(minP, maxP), 2)
 
 	// NextPow2 is nondecreasing in P, so the smallest reachable bracket is
 	// minP's, and every P at or below that bracket's size reaches it.

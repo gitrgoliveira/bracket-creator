@@ -1,8 +1,8 @@
 ---
 paths:
   - "internal/helper/{fill_bracket,seed,seed_warnings,tree,pool_distribution_tree_aware,pool_bounds,draw,draw_perpool,draw_qualifier_paths,numbers,rounds}*.go"
-  - "internal/engine/{pools,numbering,knockout,knockout_skeleton,seed_warnings,league_schedule,chusen,dojo_separation,draw_swap,unseated,draft_knockout}*.go"
-  - "internal/mobileapp/handlers_{draw_review,draft_knockout}*.go"
+  - "internal/engine/{pools,numbering,knockout,knockout_skeleton,bracket,seed_warnings,league_schedule,chusen,dojo_separation,draw_swap,unseated,draft_knockout}*.go"
+  - "internal/mobileapp/handlers_{draw_review,draft_knockout,unseated}*.go"
   - "web-mobile/js/knockout_qualifiers.jsx"
   - "docs/assets/javascripts/pool-draw-animation.js"
 ---

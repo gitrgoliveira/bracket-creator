@@ -20,6 +20,7 @@
     {"name": "19WKC Men's Individual: 242 entrants", "n": 242, "minSize": 3, "seedRanks": [1, 2, 3, 4], "pools": 64, "drafts": 0},
     {"name": "hand-worked: 11 entrants unseeded (odd-D fallback)", "n": 11, "minSize": 3, "seedRanks": [], "pools": 3, "drafts": 1},
     {"name": "one pool of the minimum size has no knockout", "n": 3, "minSize": 3, "seedRanks": [], "refused": true},
+    {"name": "2 entrants at a minimum of 1 make two pools", "n": 2, "minSize": 1, "seedRanks": [], "pools": 2, "drafts": 0},
     {"name": "even drafts outrank the larger odd-draft P=15 even when seeds supply it", "n": 45, "minSize": 3, "seedRanks": [1], "pools": 14, "drafts": 2},
     {"name": "GAPPED ranks past the pool count do not count: 38 with {1,2,13,14}", "n": 38, "minSize": 3, "seedRanks": [1, 2, 13, 14], "pools": 10, "drafts": 6},
     {"name": "gapped survivors {1,7} at 18 entrants: rank 7 wraps at every P in range", "n": 18, "minSize": 3, "seedRanks": [1, 7], "pools": 5, "drafts": 3},

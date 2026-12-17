@@ -184,6 +184,14 @@ describe.each([
     expect(inputOf(view.container, 'Players per pool').value).toBe('3');
   });
 
+  it('leaves every row open until the server has answered, whatever the pool size mode', async () => {
+    draftKnockout.mockReturnValue(new Promise(() => {}));
+    const view = await mount();
+    await click(pill(view, 'maximum'));
+    for (const name of ['Standard', 'Oversized send +1', 'Fit the knockout']) expect(view.getByRole('radio', { name }).disabled).toBe(false);
+    expect(view.container.textContent).not.toContain('Needs a minimum pool size.');
+  });
+
   it('with a maximum and Standard also refused, leaves out the empty pool-size clause', async () => {
     const view = await mount();
     draftKnockout.mockResolvedValue({

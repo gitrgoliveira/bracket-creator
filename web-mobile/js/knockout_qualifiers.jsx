@@ -188,7 +188,7 @@ export function KnockoutQualifiersField({
               value={c}
               name={id}
               picked={c === picked}
-              off={answer ? !choiceOf(c).canDraw : poolSizeMode === POOL_SIZE_MODE_MAX && c !== EXTRA_QUALIFIERS_STANDARD}
+              off={!!answer && !choiceOf(c).canDraw}
               waiting={ready && !error}
               onPick={() => onChange(c)}
             />
@@ -233,7 +233,7 @@ export function KnockoutQualifiersField({
 function ChoiceRow({ choice, value, name, picked, off, waiting, onPick }) {
   const label = extraQualifiersLabel(value);
   const classes = ["kq-row", picked && "is-picked", off && "is-off"].filter(Boolean).join(" ");
-  const reason = choice && !choice.canDraw ? choice.reason : off ? "Needs a minimum pool size." : "";
+  const reason = choice && !choice.canDraw ? choice.reason : "";
   return (
     <tr role="row" className={classes} data-testid={`kq-row-${value || "standard"}`} onClick={off ? undefined : onPick}>
       <th role="rowheader" scope="row" className="kq-name">

@@ -1277,10 +1277,11 @@ seeds 3 and 4 take the other, and the operator is warned. Until 2026-12-16 a see
 of these sizes was refused, which this rule forbids.
 
 *The third is Oversized send +1 on one shiaijo* with 7 pools, 6 of them oversized, and
-exactly 3 seeds (55, 62, 69 and 76 entrants at minimum 7, 8, 9 and 10). Seed 3 holds the
-one pool that sends no extra, so its half is the one with 7 qualifiers and a single late
-start, which is seed 1's. **R6** gives way for seed 3 alone: its winner fights round 1
-while an unseeded winner in the other half starts later.
+exactly 3 seeds (55, 62, 69, 76 entrants and so on, seven more each time, at a minimum
+pool size of 7 or more). Seed 3 holds the one pool that sends no extra, so its half is
+the one with 7 qualifiers and a single late start, which is seed 1's. **R6** gives way
+for seed 3 alone: its winner fights round 1 while an unseeded winner in the other half
+starts later.
 
 *Rationale:* a seeding rule that can refuse to draw is worse than a seeding rule that
 degrades predictably. The operator can always inspect the result and move a seed by

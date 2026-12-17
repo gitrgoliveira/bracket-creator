@@ -1569,9 +1569,10 @@ change if the operator rules differently.
   - That draw holds the seeds, as the real one does: the byes go to the best-seeded pools,
     so without the seeds a pool would be given a place it does not get.
   - It is not a guarantee. A dojo with more members than there are pools
-    has to share one, and a meeting through a crossed 2nd (R4) is best effort. The swaps
-    are of two competitors, so in rare draws with seeds an avoidable pair, seldom
-    more, is left.
+    has to share one, and a meeting through a crossed 2nd (R4) is best effort. Seeds stay
+    in their pools and pools keep their size, so in rare draws, mostly with few dojos or more
+    seeds than pools, at least one more pair has to share. No other way to fill the pools around the seeds has fewer pairs sharing:
+    where no swap of two helps, three or more competitors move round a ring (`sharingRing`).
   - The user guide describes it in `docs/user-guide/organisers/pool-draw.md`.
 - **Pool Draw and Pool Matches sheet layout.** Pool composition logic is unchanged;
   Phase 2a realigns the engine to the CLI's existing convention rather than inventing a

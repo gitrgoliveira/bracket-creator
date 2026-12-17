@@ -42,6 +42,7 @@ The dojo is the only thing the draw keeps apart. Sharing a name is not a conflic
 Once every competitor has a pool, the draw examines the finished result and exchanges competitors between pools where that keeps dojo-mates apart better, and only then. Every exchange keeps to these rules:
 
 - An exchange is taken only when it helps.
+- Most exchanges trade two competitors. Where no such trade separates dojo-mates, three or more move round in a ring: the first takes the second's place, the second takes the third's, and the last takes the first's.
 - Different pools come first. An exchange that leaves fewer pairs of dojo-mates sharing a pool is taken even when dojo-mates could then meet earlier in the knockout. A pool match between them is certain, and a knockout one is not.
 - Any other exchange may never make a dojo's first meeting between pool winners earlier.
 - Pool sizes never change.
@@ -65,7 +66,7 @@ Once a dojo has one member in every pool, some of its members must share. The dr
 
 Two of its members meeting in a pool is arithmetic, not a shortcoming. A dojo with more members than pools cannot avoid it. The draw's job is to make it as rare as the numbers allow.
 
-Setting seeds costs you almost none of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A seeded roster almost always spreads its dojos as evenly as an unseeded one. In rare draws, the fixed seeds leave a pair of dojo-mates, seldom more, sharing a pool they could have avoided. In the app, the **Draw review** card lists that pair as sharing a pool. No single swap leaves fewer pairs sharing. A swap the card suggests for that pair only makes another pair of the same dojo share instead. Two swaps made by hand usually put it right.
+Setting seeds costs you almost none of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A seeded roster almost always spreads its dojos as evenly as an unseeded one. The rare exceptions are mostly draws with only a few dojos, or with more seeds than pools. A seed can then hold the place that a member of another dojo needed, and at least one more pair of dojo-mates has to share a pool. No other way of filling the pools around the seeds has fewer pairs sharing. In the app, the **Draw review** card lists that pair as sharing a pool. A swap that separates them only makes another pair share instead.
 
 ## Dojo-mates and the knockout
 
@@ -80,7 +81,7 @@ With two qualifiers per pool the second place crosses to a partner region. A cro
 
 Once the draw of a **Pools + Knockout** competition is ready, the competition's **Overview** shows a **Draw review** card. Its **Dojo separation** table has one row for every pair of competitors from the same dojo, earliest meeting first:
 
-- **Share Pool C** when the two are in the same pool. With more members than pools, as described in [When a dojo has more members than pools](#when-a-dojo-has-more-members-than-pools), these rows cannot all be avoided.
+- **Share Pool C** when the two are in the same pool. With more members than pools these rows cannot all be avoided, and in rare draws the fixed seeds force one too. Refer to [When a dojo has more members than pools](#when-a-dojo-has-more-members-than-pools).
 - Otherwise, the earliest knockout round where they can meet. It counts every place the two pools send up, so with two qualifiers per pool a runner-up's crossing counts too. When the two pool winners would meet later than that, a second line says so, for example **Final if both win their pools**.
 
 If a pairing is wrong, take one of the swaps the card suggests, or pick the two yourself: click **Swap competitors on Pools** on the card, or turn on **Swap competitors** on **Pools (preview)**, then tap the two names. Either way, the app shows what the swap does before it makes it.

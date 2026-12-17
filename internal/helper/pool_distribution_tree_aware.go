@@ -35,8 +35,9 @@ import (
 //     reach zero per-pool-optimum failures); a dojo nobody has placed yet
 //     bypasses the tree entirely (leastConflictedPool), which is what
 //     keeps the unique-dojo round-robin identity contract intact.
-//  2. improveDojoMeetings (below) then runs a PAIRWISE-ONLY exchange pass
-//     -- no three-way rotation -- scored on a FOUR-TIER lexicographic
+//  2. improveDojoMeetings (below) then runs a pairwise exchange pass, with a
+//     longer ring (sharingRing) only where no trade of two leaves fewer
+//     dojo-mates sharing a pool, scored on a FOUR-TIER lexicographic
 //     objective led by the pairs of dojo-mates sharing a pool, then the
 //     WINNER-PATH metric (poolPairRounds fed winner-only slot lists, i.e.
 //     slots[0] per pool, the same pre-reorder space the descent itself
@@ -119,7 +120,7 @@ import (
 //     ties broken by room then by leastConflictedPool's existing rule. See
 //     assignUnseededByDojoTree's own doc comment for the placement
 //     mechanism.
-//  4. improveDojoMeetings then runs a PAIRWISE-ONLY exchange pass over the
+//  4. improveDojoMeetings then runs an exchange pass over the
 //     result, scored on a FOUR-TIER lexicographic objective led by a total
 //     pool-sharing count, then the winner-path metric, then an
 //     all-qualifier best-effort tie-break: the descent commits each player
@@ -539,7 +540,7 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 		return nil, 0, err
 	}
 
-	// Step 4: the pairwise-exchange repair pass. The descent above is
+	// Step 4: the exchange repair pass. The descent above is
 	// greedy per player, and on a MULTI-dojo roster the dojos placed early
 	// can still box a later dojo into pools whose own qualifiers meet in
 	// round 1, because the descent commits each player the moment it
@@ -751,7 +752,7 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 }
 
 // improveDojoMeetings is the multi-dojo repair loop described at its call
-// site: a WINNER-PATH-ONLY pairwise exchange pass over the pools the
+// site: a WINNER-PATH-ONLY exchange pass over the pools the
 // descent (assignUnseededByDojoTree) already placed. pairRound is built
 // from qualifierSlots reduced to each pool's WINNER (rank-1) leaf alone
 // (winnerSlots below) rather than the full qualifierSlots a pool with
@@ -776,15 +777,15 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 // An exchange trades one unseeded player of a dojo that shares a pool or can
 // meet itself in the knockout for an unseeded player of a different dojo in
 // another pool. It is legal when it lowers tier (a), whatever that does to a
-// knockout meeting, so that dojo-mates share a pool only when the dojo has more
-// members than there are pools (operator ruling 2026-12-17). Otherwise neither
+// knockout meeting, so that dojo-mates share a pool only when they have to
+// (operator ruling 2026-12-17). Otherwise neither
 // exchanged dojo's earliest WINNER-PATH meeting may get EARLIER, which is a
 // hard precondition alongside the objective (the all-qualifier tier (d) does
-// NOT get the same veto, see `better`'s call site). NO three-way rotation: a
-// pairwise stall simply stops the loop, which in rare draws leaves a seeded
-// roster a pair, seldom more, short of the most even spread (see the
-// file-level doc comment for the measured dominance this simplification still
-// achieves over the old pairwise+rotation repair it replaces).
+// NOT get the same veto, see `better`'s call site). When no trade of two helps
+// any more, sharingRing looks for a longer ring that lowers tier (a), and the
+// trades start again after it. The loop ends with the fewest pairs sharing that
+// the seeds and the pool sizes allow: in rare seeded draws, trades of two alone
+// left a pair too many.
 //
 // Takes only `pools` and `qualifierSlots` (bc-drwx item 11): the
 // `targetSizes` parameter this function used to also take was never read in
@@ -1245,8 +1246,17 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 				}
 			}
 		}
-		if !improved {
-			break // pairwise exchanges stalled; no rotation fallback (see this function's own doc comment)
+		if improved {
+			continue
+		}
+		// No trade of two helps any more. Passing each mover along by trading
+		// with the first seat sends everyone on the ring to the next pool.
+		ring := sharingRing(pools, counts, poolDojoIDs)
+		if ring == nil {
+			break
+		}
+		for _, seat := range ring[1:] {
+			exchange(ring[0].pool, ring[0].member, seat.pool, seat.member)
 		}
 	}
 
@@ -1433,7 +1443,7 @@ func reorderPositions(numPools, numCourts int, deal poolDeal) []int {
 // ORDER, by descending a tree of halves/quarters/.../pools built over each
 // pool's WINNER qualifier leaf -- no repair pass of its own; the residual
 // gap this alone could not close (12 of 1596 multi-dojo configs, all at
-// poolWinners>=2) is closed by improveDojoMeetings' winner-path pairwise
+// poolWinners>=2) is closed by improveDojoMeetings' winner-path
 // exchange immediately after it runs (see the file-level doc comment for
 // the measured numbers). Exercised directly (in isolation, without the
 // exchange pass) by pool_distribution_dojo_tree_test.go, which is also

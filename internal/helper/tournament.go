@@ -544,14 +544,14 @@ func PoolCount(numPlayers, poolSize int, isMax bool) int {
 // constraints above -- the same numPools/drawCourts derivation, seeds
 // placed before the unseeded, ReorderPoolsForCourts last -- inside a
 // forward pass (assignUnseededByDojoTree) that can see the whole knockout
-// tree before it places anyone, followed by a narrow pairwise-exchange
+// tree before it places anyone, followed by a narrow exchange
 // pass (improveDojoMeetings) that closes the one residual the forward pass
 // alone cannot see. That exchange pass is a different animal from the
 // deleted post-fill repair: it is scored on a four-tier lexicographic
 // objective led by the pairs of dojo-mates sharing a pool, then the winner-path
 // metric, then an all-qualifier best-effort tie-break (see
-// improveDojoMeetings' own doc comment for the full tier list), touches
-// only unseeded-for-unseeded swaps, and is a no-op on the
+// improveDojoMeetings' own doc comment for the full tier list), moves
+// only unseeded competitors, and is a no-op on the
 // unique-dojo case the old repair also left untouched
 // (see BuildPoolPhaseTreeAware's own doc comment for the full pipeline).
 //

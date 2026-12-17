@@ -11,7 +11,7 @@ import (
 // This file exercises the dojo-tree descent
 // (assignUnseededByDojoTree and friends, bottom of
 // pool_distribution_tree_aware.go, bc-dojo-least-conflicted-pool) IN
-// ISOLATION, without the winner-path pairwise-exchange pass
+// ISOLATION, without the winner-path exchange pass
 // (improveDojoMeetings) that runs immediately after it in production
 // (buildPoolPhaseTreeAwareCore's own step 3 then step 4). Isolating the
 // descent this way is what lets TestDojoTreeDescent_PoolWinnersTwoRegression
@@ -143,7 +143,7 @@ func TestDojoTreeDescent_UniqueDojoIdentity(t *testing.T) {
 
 // TestDojoTreeDescent_PoolWinnersTwoRegression is bc-dojo-least-conflicted-pool's
 // pinned example of the ONE gap the descent alone could not close, and of
-// the winner-path pairwise exchange (improveDojoMeetings, wired into
+// the winner-path exchange (improveDojoMeetings, wired into
 // production as buildPoolPhaseTreeAwareCore's step 4) CLOSING it: the exact
 // shape that motivated the OLD pipeline's three-way rotation (5 pools of
 // 3, four 3-member dojos, poolWinners 2). Both the descent alone and full

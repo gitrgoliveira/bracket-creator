@@ -2,7 +2,9 @@ package helper
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -126,8 +128,9 @@ func TestSeededDrawKeepsTwoDojoMatesOutOfTheFirstRound(t *testing.T) {
 // TestDojoMatesShareAPoolOnlyWhenTheyMust: a dojo is spread over the pools as
 // evenly as it can be, even where that lets its members meet earlier in the
 // knockout, since a pool match between them is certain and a knockout one is not
-// (operator ruling 2026-12-17). The swaps are pairwise, so in rare seeded draws
-// a pair too many is left; none of these rosters is one.
+// (operator ruling 2026-12-17). The seeds can leave no even
+// spread at all, mostly with few dojos; none of these rosters is such a one, and
+// TestNoOtherFillHasFewerDojoMatesSharing covers those that are.
 func TestDojoMatesShareAPoolOnlyWhenTheyMust(t *testing.T) {
 	for _, setting := range []string{QualifierModeStandard, QualifierModeLargerPools, QualifierModeFillBracket} {
 		for _, minSize := range []int{3, 4} {
@@ -161,4 +164,130 @@ func TestDojoMatesShareAPoolOnlyWhenTheyMust(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestNoOtherFillHasFewerDojoMatesSharing compares each draw with every way to
+// put the unseeded competitors into its pools, so a pair that shares a pool had
+// to. Trading two competitors at a time is not enough for that: with
+// sharingRing taken out, some of these rosters keep a pair too many.
+func TestNoOtherFillHasFewerDojoMatesSharing(t *testing.T) {
+	for _, setting := range []string{QualifierModeStandard, QualifierModeLargerPools, QualifierModeFillBracket} {
+		for _, seeds := range []int{0, 2, 3} {
+			t.Run(fmt.Sprintf("%q/seeds=%d", setting, seeds), func(t *testing.T) {
+				for _, roster := range sweepSizes(1, 1500) {
+					rng := rand.New(rand.NewPCG(uint64(roster), uint64(seeds)))
+					players := seededRoster(9+rng.IntN(6), seeds)
+					dojos := 3 + rng.IntN(4)
+					for i := range players {
+						players[i].Dojo = fmt.Sprintf("Dojo%d", rng.IntN(dojos))
+					}
+					pools, _ := filledPools(t, players, 3, 1+rng.IntN(2), setting, 1)
+					require.Equal(t, fewestSharingPairs(pools), sharingPairsIn(pools), "roster %d: %v", roster, pools)
+				}
+			})
+		}
+	}
+}
+
+// TestSwapsMoveNoSeedAndStopOnlyWhenDone runs the swaps on the same kind of
+// rosters, where some need three or more competitors to move round: every seed
+// keeps its place, and running them again finds nothing more to do.
+func TestSwapsMoveNoSeedAndStopOnlyWhenDone(t *testing.T) {
+	for _, seeds := range []int{2, 3} {
+		t.Run(fmt.Sprintf("seeds=%d", seeds), func(t *testing.T) {
+			for _, roster := range sweepSizes(1, 12000) {
+				rng := rand.New(rand.NewPCG(uint64(roster), uint64(seeds)))
+				players := seededRoster(9+rng.IntN(16), seeds)
+				dojos := 3 + rng.IntN(5)
+				for i := range players {
+					players[i].Dojo = fmt.Sprintf("Dojo%d", rng.IntN(dojos))
+				}
+				numPools, sizes, err := poolTargetSizes(len(players), 3, false)
+				require.NoError(t, err)
+				pools, _, places := buildPreRepairPoolsForTest(t, players, numPools, sizes, 1, 1+rng.IntN(2))
+				ids, _ := newDojoIDCacheFor(players)
+
+				swapped := clonePools(pools)
+				improveDojoMeetings(swapped, places, ids)
+				for i := range pools {
+					for k, p := range pools[i].Players {
+						if p.Seed > 0 {
+							require.Equal(t, p.Name, swapped[i].Players[k].Name, "roster %d: a seed moved", roster)
+						}
+					}
+				}
+
+				again := clonePools(swapped)
+				improveDojoMeetings(again, places, ids)
+				require.Equal(t, swapped, again, "roster %d: the swaps stopped early", roster)
+			}
+		})
+	}
+}
+
+// sharingPairsIn counts the pairs of dojo-mates who are in one pool.
+func sharingPairsIn(pools []Pool) int {
+	pairs := 0
+	for _, pool := range pools {
+		for i, p := range pool.Players {
+			for _, q := range pool.Players[:i] {
+				if p.Dojo == q.Dojo {
+					pairs++
+				}
+			}
+		}
+	}
+	return pairs
+}
+
+// fewestSharingPairs tries every way to fill the pools around their seeds,
+// each pool keeping its size, and returns the fewest pairs of dojo-mates any
+// of them leaves in one pool.
+func fewestSharingPairs(pools []Pool) int {
+	var dojos []string
+	unseeded := map[string]int{}
+	seeded := make([]map[string]int, len(pools))
+	places := make([]int, len(pools))
+	for i, pool := range pools {
+		seeded[i] = map[string]int{}
+		for _, p := range pool.Players {
+			if !slices.Contains(dojos, p.Dojo) {
+				dojos = append(dojos, p.Dojo)
+			}
+			if p.Seed > 0 {
+				seeded[i][p.Dojo]++
+			} else {
+				unseeded[p.Dojo]++
+				places[i]++
+			}
+		}
+	}
+
+	known := map[string]int{}
+	var fill func(dojo, pool, left int) int
+	fill = func(dojo, pool, left int) int {
+		if pool == len(pools) {
+			if left > 0 {
+				return math.MaxInt32
+			}
+			if dojo+1 == len(dojos) {
+				return 0
+			}
+			return fill(dojo+1, 0, unseeded[dojos[dojo+1]])
+		}
+		state := fmt.Sprint(dojo, pool, left, places)
+		if fewest, ok := known[state]; ok {
+			return fewest
+		}
+		fewest := math.MaxInt32
+		for n := 0; n <= min(left, places[pool]); n++ {
+			places[pool] -= n
+			members := seeded[pool][dojos[dojo]] + n
+			fewest = min(fewest, members*(members-1)/2+fill(dojo, pool+1, left-n))
+			places[pool] += n
+		}
+		known[state] = fewest
+		return fewest
+	}
+	return fill(0, 0, unseeded[dojos[0]])
 }

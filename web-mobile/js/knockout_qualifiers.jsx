@@ -31,6 +31,7 @@ export const EXAMPLE_PARTICIPANTS = 34;
 const NUMBER_WORDS = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const inWords = (n) => NUMBER_WORDS[n] || String(n);
 const counted = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const countedEntrants = (n, isTeam) => (isTeam ? counted(n, "team", "teams") : counted(n, "person", "people"));
 
 // "10 of three, 1 of four"
 function poolsText(choice) {
@@ -64,7 +65,7 @@ function basisOf({ entered, expected, poolSize }) {
 }
 
 function basisText({ basis, isTeam, checkInApplies, checkedIn }) {
-  const who = isTeam ? counted(basis.people, "team", "teams") : counted(basis.people, "person", "people");
+  const who = countedEntrants(basis.people, isTeam);
   if (basis.kind === "example") {
     return `An example with ${who}. Set Expected ${isTeam ? "teams" : "participants"} to see your own number.`;
   }
@@ -90,7 +91,7 @@ function fixesOf(choices) {
 }
 
 // fixText words one change: the sentence beside the button and the button.
-function fixText({ fix, choices }, { poolSizeMode, poolSize, sizes }) {
+function fixText({ fix, choices }, { poolSizeMode, poolSize, sizes, isTeam }) {
   const mode = fix.poolSizeMode || poolSizeMode;
   const sizeWord = mode === POOL_SIZE_MODE_MAX ? "maximum" : "minimum";
   const parts = [];
@@ -99,14 +100,17 @@ function fixText({ fix, choices }, { poolSizeMode, poolSize, sizes }) {
   if (fix.poolWinners) parts.push(`set ${LABEL_POOL_WINNERS} to ${fix.poolWinners}`);
   const button = andList(parts).replace(/^./, (c) => c.toUpperCase());
   const who = choices.length === CHOICES.length ? "all three work" : `${andList(choices.map(extraQualifiersLabel))} ${choices.length === 1 ? "works" : "work"}`;
-  const winners = fix.poolWinners ? `, with ${counted(fix.poolWinners, "person", "people")} going through from every pool` : "";
+  const winners = fix.poolWinners ? `, with ${countedEntrants(fix.poolWinners, isTeam)} going through from every pool` : "";
   let sentence;
   if (fix.poolSizeMode) {
-    sentence = `The other two need a minimum pool size. For pools of ${sizes}, as a maximum of ${poolSize} gives, set a minimum of ${fix.poolSize || poolSize}${winners}.`;
+    const target = fix.poolSize || poolSize;
+    sentence = sizes
+      ? `The other two need a minimum pool size. For pools of ${sizes}, as a maximum of ${poolSize} gives, set a minimum of ${target}${winners}.`
+      : `The other two need a minimum pool size. Set a minimum of ${target}${winners}.`;
   } else if (fix.poolSize) {
     sentence = `A ${sizeWord} of ${fix.poolSize} makes two pools, and then ${who}${winners}.`;
   } else {
-    sentence = `With ${counted(fix.poolWinners, "person", "people")} going through from every pool, ${who}.`;
+    sentence = `With ${countedEntrants(fix.poolWinners, isTeam)} going through from every pool, ${who}.`;
   }
   return { sentence, button };
 }
@@ -211,7 +215,7 @@ export function KnockoutQualifiersField({
         </div>
       )}
 
-      {answer && <Fixes answer={answer} disabled={busy} onFix={onFix} />}
+      {answer && <Fixes answer={answer} isTeam={isTeam} disabled={busy} onFix={onFix} />}
 
       <div className="kq-picked" data-testid="kq-picked">
         <div className="kq-picked__title">
@@ -252,7 +256,7 @@ function ChoiceRow({ choice, value, name, picked, off, waiting, onPick }) {
 
 // Fixes: one line for each change that makes a greyed-out choice work, with the
 // button that makes it.
-function Fixes({ answer, disabled, onFix }) {
+function Fixes({ answer, isTeam, disabled, onFix }) {
   const fixes = fixesOf(answer.choices);
   const standard = answer.choices[0];
   const sizes = standard.canDraw ? andList(standard.poolSizes.map((p) => String(p.size))) : "";
@@ -260,7 +264,7 @@ function Fixes({ answer, disabled, onFix }) {
   return (
     <>
       {fixes.map((f) => {
-        const { sentence, button } = fixText(f, { ...answer, sizes });
+        const { sentence, button } = fixText(f, { ...answer, sizes, isTeam });
         return (
           <div key={button} className="alert alert--warn kq-fix" data-testid="kq-fix">
             <span>{sentence}</span>

@@ -184,6 +184,23 @@ describe.each([
     expect(inputOf(view.container, 'Players per pool').value).toBe('3');
   });
 
+  it('with a maximum and Standard also refused, leaves out the empty pool-size clause', async () => {
+    const view = await mount();
+    draftKnockout.mockResolvedValue({
+      participants: 5, sameSizesMinimum: 2,
+      choices: [
+        refused('', 'The smallest pool has 2 people, and 3 would go through.'),
+        ...['larger-pools', 'fill-bracket'].map((c) => refused(c, 'Needs a minimum pool size.', { poolSizeMode: 'min', poolSize: 2 })),
+      ],
+    });
+    await typeIn(inputOf(view.container, 'Players per pool'), '3');
+    await click(pill(view, 'maximum'));
+    await settle();
+    const text = view.getByTestId('kq-fix').textContent;
+    expect(text).toContain('The other two need a minimum pool size. Set a minimum of 2.');
+    expect(text).not.toContain('pools of ,');
+  });
+
   it('names no minimum where none gives the same pools', async () => {
     const view = await mount();
     draftKnockout.mockResolvedValue({
@@ -352,6 +369,20 @@ describe('Settings team size and kind', () => {
     await settle();
     expect(draftKnockout).not.toHaveBeenCalled();
     expect(view.getByTestId('kq-not-ready').textContent).toContain('Team size must be between 2 and 30');
+  });
+
+  it('words a winners fix with teams in a team competition', async () => {
+    draftKnockout.mockResolvedValue({
+      ...ANSWER,
+      choices: [
+        ANSWER.choices[0],
+        refused('larger-pools', 'Too many.', { poolWinners: 4 }),
+        refused('fill-bracket', 'Too many.', { poolWinners: 4 }),
+      ],
+    });
+    const view = await mountSettingsOf(mixed({ kind: 'team', teamSize: 3, players: [] }));
+    expect(view.getByTestId('kq-fix').textContent)
+      .toContain('With 4 teams going through from every pool, Oversized send +1 and Fit the knockout work.');
   });
 });
 

@@ -536,9 +536,11 @@ func roundOneSlots(width int, filled func(slot int) bool) []bool {
 
 // grantShorterPaths gives the block's shorter paths to whoever R6 says they
 // belong to, and is why a seeded pool's winner never needs more wins than an
-// unseeded one in its block. The layout decides how many shorter paths there
-// are and where; this only decides who stands in them, so the shape never
-// depends on the seeds.
+// unseeded one in its block, except in the one case D7 of
+// specs/007-ekc-draw/spec.md names (Oversized send +1 on one shiaijo, 7 pools
+// of which 6 are oversized, and 3 seeds). The layout decides how many shorter
+// paths there are and where; this only decides who stands in them, so the shape
+// never depends on the seeds.
 //
 // The best occupant fighting round 1 trades places with the NEAREST one it has a
 // claim over who does not, so a seed leaves its own quarter, and then its own

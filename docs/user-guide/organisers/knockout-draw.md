@@ -236,7 +236,7 @@ The later starts go to pool winners, in this order:
 
 The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more. Two cases leave it out. A block of 9 to 16 pool winners stands in pool order, as it does on the championship sheets. Under **Oversized send +1**, the extra qualifier is what a larger pool gets instead.
 
-The first criterion always holds: the winner of a seeded pool never needs more wins than the winner of an unseeded pool in the same block.
+With one exception, the first criterion holds everywhere: the winner of a seeded pool never needs more wins than the winner of an unseeded pool in the same block. The exception is **Oversized send +1** on one shiai-jo with three seeds, in a draw of 55, 62, 69 or 76 entrants. Those draws have 7 pools, 6 of them larger than the smallest, at a minimum of 7, 8, 9 or 10 players. There, the third seed's pool sends no extra qualifier, and the third seed may need one more win than an unseeded winner.
 
 A block does not have to hold a pool winner. From two qualifiers per pool upwards there are more qualifiers than there are pools. A block can then be filled entirely by qualifiers that crossed in from other shiai-jo. Its byes then go to the best of those instead: runners-up first, ranked by their own pool's place in the bye order, then third qualifiers. The same thing happens where a bye lands in a part of a block that holds no pool winner. It can also happen because keeping a pool's own qualifiers apart outranks this order.
 

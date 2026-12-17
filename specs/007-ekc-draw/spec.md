@@ -462,10 +462,11 @@ Precedence is a **preference, not a guarantee**: R3, R4 and R5 win. A block with
 structural bye MUST grant none regardless of precedence. **How many byes a block has is
 D4**; this list only decides who gets them.
 
-One guarantee does hold, at every size and in every mode: **a seeded pool's winner never
-needs more wins than an unseeded pool's winner in the same block** (operator ruling,
-2026-12-16; `grantShorterPaths`, pinned by `TestStandardDrawIsEven` and
-`TestOversizedDrawIsEven`).
+One guarantee does hold, at every size and in every mode except the one case **D7** names
+(*Oversized send +1* on one shiaijo, 7 pools of which 6 are oversized, and exactly 3
+seeds): **a seeded pool's winner never needs more wins than an unseeded pool's winner in
+the same block** (operator ruling, 2026-12-16; `grantShorterPaths`, pinned by
+`TestStandardDrawIsEven` and `TestOversizedDrawIsEven`).
 
 *Rationale for criterion 2:* in a round-robin pool of n every competitor fights n-1
 matches, so a 4-pool winner reaches the knockout on 3 matches against a 3-pool winner's

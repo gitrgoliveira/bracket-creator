@@ -32,7 +32,7 @@ func countErrorf(format string, args ...any) error {
 //	"knockout", PlayerCount, SingleThirdPlace.
 //	"mixed", PlayerCount, PoolSize (>0), PoolSizeMode, PoolWinners,
 //	               RoundRobin, ExtraQualifiers, SeedRanks,
-//	               SingleThirdPlace.
+//	               SingleThirdPlace, NumCourts.
 //	"league", PlayerCount only (single pool, always full round-robin).
 //	"swiss", PlayerCount, SwissRounds.
 type EstimateMatchCountsInput struct {
@@ -67,6 +67,11 @@ type EstimateMatchCountsInput struct {
 	// a bronze (third-place) match. Derived from
 	// state.Competition.RequiresSingleThirdPlace().
 	SingleThirdPlace bool
+
+	// NumCourts is the competition's shiaijo count, which the pool count and
+	// the qualifiers depend on (Fit the knockout, seeds, 3rds). Zero or less
+	// reads as one, as the draw reads an unset court list.
+	NumCourts int
 }
 
 // EstimateMatchCounts returns the expected number of pool matches and
@@ -173,16 +178,18 @@ func estimateMixed(in EstimateMatchCountsInput) (poolMatchCount, knockoutMatchCo
 		poolWinners = defaultPoolWinners
 	}
 
+	numCourts := max(in.NumCourts, 1)
+
 	var realPools []Pool
 	if in.ExtraQualifiers == QualifierModeFillBracket {
-		realPools, _, err = BuildPoolPhaseFillBracket(synth, in.PoolSize, 1, poolWinners)
+		realPools, _, err = BuildPoolPhaseFillBracket(synth, in.PoolSize, numCourts, poolWinners)
 	} else {
-		realPools, _, err = BuildPoolPhaseTreeAwareWithMode(synth, in.PoolSize, isMax, 1, poolWinners, in.ExtraQualifiers)
+		realPools, _, err = BuildPoolPhaseTreeAwareWithMode(synth, in.PoolSize, isMax, numCourts, poolWinners, in.ExtraQualifiers)
 	}
 	if err != nil {
 		return 0, 0, &EstimateCountError{Err: err}
 	}
-	sends, _, err := poolSends(realPools, in.PoolSize, poolWinners, in.ExtraQualifiers, 1)
+	sends, _, err := poolSends(realPools, in.PoolSize, poolWinners, in.ExtraQualifiers, numCourts)
 	if err != nil {
 		return 0, 0, &EstimateCountError{Err: err}
 	}

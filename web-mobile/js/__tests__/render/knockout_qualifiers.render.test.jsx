@@ -392,6 +392,11 @@ describe('Settings team size and kind', () => {
     expect(view.getByTestId('kq-fix').textContent)
       .toContain('With 4 teams going through from every pool, Oversized send +1 and Fit the knockout work.');
   });
+
+  it.each(['', 'larger-pools', 'fill-bracket'])('names no people in a team competition (choice "%s")', async (extraQualifiers) => {
+    const view = await mountSettingsOf(mixed({ kind: 'team', teamSize: 3, players: [], poolSizeMode: 'min', extraQualifiers }));
+    expect(view.getByTestId('kq-picked').textContent).not.toMatch(/people|person/);
+  });
 });
 
 describe('layOutTree', () => {

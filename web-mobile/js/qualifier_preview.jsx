@@ -51,7 +51,8 @@ export function resetExtraQualifiersOnPoolModeChange(newPoolMode, currentExtraQu
 }
 
 // extraQualifiersLabel / extraQualifiersHint are the ONE home of each choice's
-// name and of the sentence that says what it does, for both forms.
+// name and of the sentence that says what it does, for both forms. The sentence
+// is read for people and for teams alike, so it names neither.
 export function extraQualifiersLabel(extraQualifiers) {
   if (extraQualifiers === EXTRA_QUALIFIERS_LARGER_POOLS) return "Oversized send +1";
   if (extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET) return "Fit the knockout";
@@ -60,10 +61,10 @@ export function extraQualifiersLabel(extraQualifiers) {
 
 export function extraQualifiersHint(extraQualifiers) {
   if (extraQualifiers === EXTRA_QUALIFIERS_LARGER_POOLS) {
-    return "Pools with more people than the minimum send one more.";
+    return "Pools larger than the minimum send one more.";
   }
   if (extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET) {
     return "The number of pools is picked to leave as few byes as it can.";
   }
-  return "Every pool sends the same number of people.";
+  return "Every pool sends the same number through.";
 }

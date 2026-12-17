@@ -142,7 +142,7 @@ func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n
 		ExtraQualifiers:  comp.ExtraQualifiers,
 		SeedRanks:        seedRanks,
 		SingleThirdPlace: comp.RequiresSingleThirdPlace(),
-		NumCourts:        len(comp.Courts),
+		NumCourts:        estimateCourtCount(comp, tournament),
 	}
 	poolCount, knockoutCount, err := helper.EstimateMatchCounts(in)
 	if err != nil {

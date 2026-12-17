@@ -1098,3 +1098,37 @@ func TestEstimate_FitWithoutSeedsIsTheDrawsOwn(t *testing.T) {
 	assert.True(t, placement.Placed)
 	assert.Equal(t, "estimate", placement.LengthSource)
 }
+
+// TestEstimateForPlayers_CountsMatchesOnTheInheritedShiaijo: a competition with
+// no shiaijo of its own draws on the tournament's, so Fit the knockout with 2
+// winners per pool and seeds is counted for those, not for one shiaijo.
+func TestEstimateForPlayers_CountsMatchesOnTheInheritedShiaijo(t *testing.T) {
+	comp := func(courts []string) *state.Competition {
+		return &state.Competition{
+			Format:                       state.CompFormatMixed,
+			Kind:                         "individual",
+			PoolSize:                     3,
+			PoolSizeMode:                 "min",
+			PoolWinners:                  2,
+			ExtraQualifiers:              state.ExtraQualifiersFillBracket,
+			RoundRobin:                   true,
+			Courts:                       courts,
+			PoolMatchDurationSeconds:     180,
+			KnockoutMatchDurationSeconds: 300,
+		}
+	}
+	tourn := &state.Tournament{Courts: []string{"A", "B", "C", "D"}}
+	seedRanks := []int{1, 2, 3, 4}
+
+	_, inheritedPool, inheritedKO, err := estimateForPlayers(comp(nil), tourn, 18, seedRanks)
+	require.NoError(t, err)
+	_, ownPool, ownKO, err := estimateForPlayers(comp([]string{"A", "B", "C", "D"}), tourn, 18, seedRanks)
+	require.NoError(t, err)
+	_, onePool, oneKO, err := estimateForPlayers(comp([]string{"A"}), tourn, 18, seedRanks)
+	require.NoError(t, err)
+
+	assert.Equal(t, ownPool, inheritedPool)
+	assert.Equal(t, ownKO, inheritedKO)
+	require.NotEqual(t, []int{onePool, oneKO}, []int{inheritedPool, inheritedKO},
+		"the shiaijo count must change the counts for this test to mean anything")
+}

@@ -150,7 +150,7 @@ Live-tournament state is file-backed under `tournament-data/` (owned by `interna
 
 ### Domain rules (`.claude/rules/`)
 
-The detailed rulings for each area live in `.claude/rules/`, one file per area, so a session pays for them only when it works there. Claude Code loads a file by itself when a built-in Read, Edit or Write touches a file matching its `paths`, **but a Serena call does not trigger that**: Read the file yourself before you change code in its area (a global guard refuses a Serena edit there until you have). Other agents never load them automatically.
+The detailed rulings for each area live in `.claude/rules/`, one file per area, so a session pays for them only when it works there. Claude Code loads a file by itself when a built-in Read, Edit or Write touches a file matching its `paths`, **but a Serena call does not trigger that**: Read the file yourself before you change code in its area (a global guard refuses a Serena edit there until you have). Other agents never load them automatically. The last three rows are the architecture pages, which nothing loads by itself in any agent: read the one that covers your change.
 
 | Before changing… | Read |
 |---|---|
@@ -161,6 +161,9 @@ The detailed rulings for each area live in `.claude/rules/`, one file per area, 
 | Withdrawals, bars, reinstatement, starting a match, send back to queue | `.claude/rules/eligibility-and-queue.md` |
 | `internal/state` (transactions, caches, directories, startup checks) | `.claude/rules/store.md` |
 | Any workbook output (layout, owners, sheets, examples) | `.claude/rules/workbook.md` |
+| Which package something belongs in or may import, the write path from a tap to the store, the front end's structure | `docs/architecture/software-architecture.md` (sections 3, 5 and 7) |
+| Live updates and reconnecting, the outbox on the wire, sign-in and the server's network limits | `docs/architecture/network-architecture.md` |
+| The build and release pipeline, packaging, deployment, environment variables | `docs/architecture/infrastructure-architecture.md` |
 
 ### Key Algorithms
 
@@ -210,7 +213,7 @@ The public home reads `GET /api/viewer/window` (`engine.ViewerWindow`), whose "n
 
 ### Mobile-app runtime defaults
 
-Production-hardening defaults (header, read and idle timeouts, body caps, SSE subscriber cap, graceful shutdown) are applied in the `mobile-app` command; the constants live in [cmd/mobile_app.go](cmd/mobile_app.go) and [internal/mobileapp/middleware.go](internal/mobileapp/middleware.go) / [hub.go](internal/mobileapp/hub.go). `WriteTimeout` is deliberately **0** (unbounded): SSE streams are infinite, so per-request cancellation runs via `Request.Context().Done()`. The `/tournament/import` body cap is 64 MB (`MaxImportBodyBytes`) to match the handler's `ParseMultipartForm`, and `SSE_MAX_CLIENTS` overrides the subscriber cap. `TRUSTED_PROXIES` (comma-separated IPs/CIDRs, `mobileapp.ApplyTrustedProxies`) names the proxies whose `X-Forwarded-For`/`X-Real-IP` `c.ClientIP()` believes, which the per-address rate limit keys on; unset trusts no one (`NewRouterWithHub` clears gin's trust-everyone default), a bad entry stops startup, and the deploy templates set it to their compose network's fixed subnet. A `/api/write-sequence` part is sent from the sequence's judged address with no forwarding header (`partRemoteAddr`).
+Production-hardening defaults (header, read and idle timeouts, body caps, SSE subscriber cap, graceful shutdown) are applied in the `mobile-app` command; the constants live in [cmd/mobile_app.go](cmd/mobile_app.go) and [internal/mobileapp/middleware.go](internal/mobileapp/middleware.go) / [hub.go](internal/mobileapp/hub.go). `WriteTimeout` is deliberately **0** (unbounded): SSE streams are infinite, so per-request cancellation runs via `Request.Context().Done()`. The `/tournament/import` body cap is 64 MB (`MaxImportBodyBytes`) to match the handler's `ParseMultipartForm`, and `SSE_MAX_CLIENTS` overrides the subscriber cap. `TRUSTED_PROXIES` (comma-separated IPs/CIDRs, `mobileapp.ApplyTrustedProxies`) names the proxies whose `X-Forwarded-For`/`X-Real-IP` `c.ClientIP()` believes, which the per-address rate limit keys on; unset trusts no one (`NewRouterWithHub` clears gin's trust-everyone default), a bad entry stops startup, and the deploy templates set it to the proxy's fixed address on their compose network, never the whole subnet. A `/api/write-sequence` part is sent from the sequence's judged address with no forwarding header (`partRemoteAddr`).
 
 **`safeGo` convention.** Any goroutine spawned inside a request handler MUST use the `safeGo` helper in [internal/mobileapp/safego.go](internal/mobileapp/safego.go). Gin's Recovery middleware only catches panics on the request goroutine; a panic in a spawned goroutine crashes the entire process. The helper guarantees `wg.Done()` on panic and captures the recovered value into a shared `atomic.Pointer[recoveredPanic]` so the handler can return a single HTTP 500 without leaking internals. Pattern:
 

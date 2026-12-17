@@ -21,6 +21,22 @@ func seededRoster(n, seeds int) []Player {
 	return players
 }
 
+// filledPools is the pools the app forms for a setting: Fit the knockout picks
+// its own number of them.
+func filledPools(t *testing.T, players []Player, minSize, poolWinners int, setting string, courts int) ([]Pool, int) {
+	t.Helper()
+	var pools []Pool
+	var drawCourts int
+	var err error
+	if setting == QualifierModeFillBracket {
+		pools, drawCourts, err = BuildPoolPhaseFillBracket(players, minSize, courts, poolWinners)
+	} else {
+		pools, drawCourts, err = BuildPoolPhaseTreeAwareWithMode(players, minSize, false, courts, poolWinners, setting)
+	}
+	require.NoError(t, err, "%d entrants", len(players))
+	return pools, drawCourts
+}
+
 // knockoutPlaces is each pool's places in the knockout drawn from pools.
 func knockoutPlaces(t *testing.T, pools []Pool, minSize, poolWinners int, setting string, courts int) [][]int {
 	t.Helper()
@@ -42,8 +58,7 @@ func TestPoolsAreFilledForTheKnockoutThatIsDrawn(t *testing.T) {
 					t.Run(fmt.Sprintf("%q/winners=%d/courts=%d/seeds=%d", setting, poolWinners, courts, seeds), func(t *testing.T) {
 						for _, n := range sweepSizes(max(24, courts*6), 130) {
 							players := seededRoster(n, seeds)
-							pools, drawCourts, err := BuildPoolPhaseTreeAwareWithMode(players, minSize, false, courts, poolWinners, setting)
-							require.NoError(t, err, "%d entrants", n)
+							pools, drawCourts := filledPools(t, players, minSize, poolWinners, setting, courts)
 
 							mode := qualifierMode{ExtraQualifiers: setting, MinPoolSize: minSize, SeedPoolIndex: map[int]int{}}
 							if setting == QualifierModeFillBracket && poolWinners == 1 {
@@ -85,16 +100,13 @@ func TestSeededDrawKeepsTwoDojoMatesOutOfTheFirstRound(t *testing.T) {
 			for _, first := range []int{0, seeds} {
 				t.Run(fmt.Sprintf("%q/courts=%d/first=%d", setting, courts, first+1), func(t *testing.T) {
 					for _, n := range sweepSizes(max(15, courts*6), 96, 15) {
-						strangers := seededRoster(n, seeds)
-						withoutMates, _, err := BuildPoolPhaseTreeAwareWithMode(strangers, minSize, false, courts, 1, setting)
-						require.NoError(t, err, "%d entrants", n)
+						withoutMates, _ := filledPools(t, seededRoster(n, seeds), minSize, 1, setting, courts)
 						// Not the last of the list: they take the last seat left,
 						// whoever is already in that pool.
 						for second := seeds + 1; second < n-1; second += 7 {
 							players := seededRoster(n, seeds)
 							players[second].Dojo = players[first].Dojo
-							pools, drawCourts, err := BuildPoolPhaseTreeAwareWithMode(players, minSize, false, courts, 1, setting)
-							require.NoError(t, err, "%d entrants", n)
+							pools, drawCourts := filledPools(t, players, minSize, 1, setting, courts)
 
 							places := knockoutPlaces(t, pools, minSize, 1, setting, drawCourts)
 							a, b := findPlayerPool(pools, players[first].Name), findPlayerPool(pools, players[second].Name)

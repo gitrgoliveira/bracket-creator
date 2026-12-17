@@ -1303,10 +1303,10 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // that scoring: production runs a different knockout builder per
 // state.Competition.ExtraQualifiers, and the tree scored against must be
 // the tree that mode actually cuts (see the file-level comment). The seed-pool
-// map, and the overrides for larger-pools mode, are both derived from POST-reorder sizes/indices here, matching what
-// production's own real-pool derivation (extraQualifierPools,
-// SelectFillBracketDrafts) reads off the ACTUAL stored pools -- which are
-// always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
+// map, and the overrides for larger-pools mode, are both derived from
+// POST-reorder sizes/indices here, matching what production's own real-pool
+// derivation (extraQualifierPools, SelectFillBracketDrafts) reads off the
+// ACTUAL stored pools -- which are always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
 // return only after ReorderPoolsForCourts has run.
 //
 // A mode's skeleton builder returning nil (BuildKnockoutDrawFillBracket has no

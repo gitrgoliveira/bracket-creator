@@ -18,8 +18,8 @@ package helper
 // The seeds have to be there. route() (draw.go) sends a qualifier to its block
 // from pool and rank indices alone, but the place inside the block goes by
 // seed: the byes go to the best-seeded pools (byePrecedenceLess) and the
-// others close up around them, and on one shiaijo a block is the whole half.
-// A skeleton without seeds therefore showed the distributor another pool's
+// others close up around them, and on one shiaijo, at one winner per pool, the
+// block is the whole draw. A skeleton without seeds therefore showed the distributor another pool's
 // place, and dojo-mates it had kept apart met in the first round.
 // TestPoolsAreFilledForTheKnockoutThatIsDrawn holds every setting to this.
 
@@ -162,15 +162,15 @@ func poolQualifierPathsPerPool(targetSizes []int, seedPoolIdx map[int]int, defau
 //
 // Two seed ranks can legally share one pool -- gapped survivor ranks after
 // no-shows, or more seed ranks than pools wrapping via idx%numPools in
-// placeSeedIndices -- and poolQualifierPathsFillBracket only has ONE
-// placeholder Players[0] slot per pool to record a seed rank onto. A plain
+// placeSeedIndices -- and buildQualifierSkeleton only has ONE placeholder
+// Players[0] slot per pool to record a seed rank onto. A plain
 // `for rank, idx := range seedPoolIdx { skeleton[idx].Players[0].Seed =
 // rank }` range-assign is then map-iteration-order dependent: whichever
 // rank Go's map happens to visit LAST for that idx wins, which is
-// nondeterministic run-to-run on identical input. That changes
-// SelectFillBracketDrafts' seed-ordered draft set (it drafts seeded pools
-// in seed order via poolSeedRank) and, through it, the whole unseeded pool
-// distribution.
+// nondeterministic run-to-run on identical input. That changes which pools
+// get the byes, and in fill-bracket mode SelectFillBracketDrafts' seed-ordered
+// draft set (both read poolSeedRank) and, through them, the whole unseeded
+// pool distribution.
 //
 // Production's real draw-time draft always resolves a pool holding several
 // surviving seeds to its BEST (lowest) rank -- poolSeedRank's own contract,

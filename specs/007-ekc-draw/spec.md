@@ -691,9 +691,7 @@ and rank mix is **D4**'s.
   weakest-crossed rule inverts it for crossed byes). It now asserts R6-1's protection
   property across both modes: when a block grants a named bye (a leaf paired with a
   winner slot in a later round), the occupant R6 ranks first never plays round 1.
-- The per-mode bye arithmetic the tests needed at the time (`q mod 2` greedy,
-  `NextPow2(q)-q` for the template) is gone: since 2026-12-16 one count holds for every
-  block, and `TestBlockWinsMatchTheLayout` asserts it.
+- One count holds for every block, and `TestBlockWinsMatchTheLayout` asserts it.
 - Goldens regenerated and REVIEWED: 20 of 132 draw-shape cases changed, exactly the
   template-scoped shapes, every new bye a home 1st (P12-W2-C4 -- the Men Team shape --
   went from NO byes to the sheet's 8, two per court in the h1/h2, h1/h3 pattern);
@@ -1120,7 +1118,7 @@ every size should draw. A drafted 2nd crosses to the other half, so each half ne
 pools with a 2nd to give (seeded, or over the minimum) as the other half has empty places.
 The draw takes the first of these steps that is enough (`fill_bracket_shares.go`):
 
-1. The usual shares and pool sizes. A field that this serves is drawn as it always was.
+1. The usual shares and pool sizes, when they serve.
 2. The same shares, with a spare competitor's pool moved into the half that is short.
 3. The leftover pools dealt evenly between the halves, as the 2026 Ladies sheet does
    (9/8/8/9): 12 pools on eight shiaijo are 2 1 2 1 / 1 2 1 2. Where one pool is left

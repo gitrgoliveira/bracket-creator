@@ -669,13 +669,18 @@ func TestBuildFillBracketDraw_DefensiveGuards(t *testing.T) {
 // The seeds are swept because they decide who supplies the drafts: none at all
 // leaves it to the oversized pools, four is every WKC sheet's own count, two
 // ranks past every pool count here share a pool with the two live ones, and
-// seeds 1, 3 and 5 alone all stand in one half.
+// seeds 1, 3 and 5 alone all stand in one half. Under -race it visits a sample
+// of the entrant counts and four of the seed sets, one of each kind (sweepSizes).
 func TestFillBracketFormationAndBuilderAgree(t *testing.T) {
-	for _, ranks := range [][]int{nil, {1}, {1, 2}, {1, 2, 3}, {1, 2, 3, 4}, {1, 2, 3, 4, 5, 6}, {1, 3}, {2, 4}, {1, 3, 5}, {1, 2, 301, 302}} {
+	seedSets := [][]int{nil, {1}, {1, 2}, {1, 2, 3}, {1, 2, 3, 4}, {1, 2, 3, 4, 5, 6}, {1, 3}, {2, 4}, {1, 3, 5}, {1, 2, 301, 302}}
+	if raceEnabled {
+		seedSets = [][]int{nil, {1, 2, 3, 4}, {1, 3, 5}, {1, 2, 301, 302}}
+	}
+	for _, ranks := range seedSets {
 		for _, minSize := range []int{2, 3, 4, 5, 8} {
 			t.Run(fmt.Sprintf("seeds %v, minimum %d", ranks, minSize), func(t *testing.T) {
 				t.Parallel()
-				for n := 2 * minSize; n <= 250; n++ {
+				for _, n := range sweepSizes(2*minSize, 250) {
 					if n < len(ranks) {
 						continue
 					}

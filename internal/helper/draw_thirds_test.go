@@ -124,7 +124,7 @@ func TestTwoPerPoolDrawsEverySize(t *testing.T) {
 			t.Run(fmt.Sprintf("%s min %d", mode, minSize), func(t *testing.T) {
 				t.Parallel()
 				draws, byes := 0, 0
-				for n := 2 * minSize; n <= 160; n++ {
+				for _, n := range sweepSizes(2*minSize, 160) {
 					for s, ranks := range seedSets {
 						if len(ranks) > n || s > 0 && (n+s)%step != 0 {
 							continue

@@ -3,6 +3,8 @@ package helper
 import (
 	"fmt"
 	"math/bits"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -195,13 +197,20 @@ func TestOversizedDrawIsEven(t *testing.T) {
 		{5, 16}: "87-156 173-174 179 247-316",
 	}
 
+	// The pinned counts hold at every seed count. Under -race, two of the seven
+	// seed counts are swept, none and the most that D6 places, and a sample of
+	// the sizes (sweepSizes), each held to the pin.
+	seedCounts := []int{0, 1, 2, 3, 4, 5, 8}
+	if raceEnabled {
+		seedCounts = []int{0, 4}
+	}
 	for _, minSize := range []int{3, 4, 5} {
 		for _, courts := range evenLayoutCourts {
-			for _, seeds := range []int{0, 1, 2, 3, 4, 5, 8} {
+			for _, seeds := range seedCounts {
 				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, courts, seeds), func(t *testing.T) {
 					t.Parallel()
-					var uneven []int
-					for entrants := max(2, courts) * minSize; entrants < 71*minSize; entrants++ {
+					var uneven, want []int
+					for _, entrants := range sweepSizes(max(2, courts)*minSize, 71*minSize-1) {
 						if entrants%minSize == 0 {
 							continue
 						}
@@ -210,13 +219,32 @@ func TestOversizedDrawIsEven(t *testing.T) {
 						if assertEvenDraw(t, draw, pools, fmt.Sprintf("%d entrants", entrants)) > 1 {
 							uneven = append(uneven, entrants)
 						}
+						if inRanges(wantUneven[key{minSize, courts}], entrants) {
+							want = append(want, entrants)
+						}
 					}
-					assert.Equal(t, wantUneven[key{minSize, courts}], countRanges(uneven, minSize),
-						"the entrant counts whose shiaijo are a round apart")
+					assert.Equal(t, want, uneven, "the entrant counts whose shiaijo are a round apart: %s, pinned %s",
+						countRanges(uneven, minSize), wantUneven[key{minSize, courts}])
 				})
 			}
 		}
 	}
+}
+
+// inRanges is whether n lies in one of the ranges countRanges writes.
+func inRanges(ranges string, n int) bool {
+	for _, r := range strings.Fields(ranges) {
+		lo, hi, isRange := strings.Cut(r, "-")
+		from, _ := strconv.Atoi(lo)
+		to := from
+		if isRange {
+			to, _ = strconv.Atoi(hi)
+		}
+		if from <= n && n <= to {
+			return true
+		}
+	}
+	return false
 }
 
 // countRanges writes sorted entrant counts as ranges, stepping over the
@@ -236,6 +264,18 @@ func countRanges(counts []int, minSize int) string {
 		i = j + 1
 	}
 	return strings.Join(out, " ")
+}
+
+func TestInRangesReadsWhatCountRangesWrites(t *testing.T) {
+	counts := []int{22, 23, 25, 26, 29, 43, 54}
+	ranges := countRanges(counts, 3)
+	assert.Equal(t, "22-26 29 43 54", ranges, "24, a multiple of the minimum, is stepped over")
+	for n := 20; n <= 56; n++ {
+		if n%3 != 0 {
+			assert.Equal(t, slices.Contains(counts, n), inRanges(ranges, n), "%d in %q", n, ranges)
+		}
+	}
+	assert.False(t, inRanges("", 5))
 }
 
 // nestedDraw writes a tree as nested brackets, a pool's 2nd as "B2".

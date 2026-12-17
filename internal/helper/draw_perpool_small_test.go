@@ -313,12 +313,16 @@ func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 		{8, 132},
 		{16, 132},
 	}
-	for _, minSize := range []int{3, 4, 5, 6} {
+	minSizes, seedCounts := []int{3, 4, 5, 6}, []int{0, 2, 4}
+	if raceEnabled {
+		minSizes, seedCounts = []int{3, 5}, []int{0, 4}
+	}
+	for _, minSize := range minSizes {
 		for _, cc := range courtCaps {
-			for _, seeds := range []int{0, 2, 4} {
+			for _, seeds := range seedCounts {
 				t.Run(fmt.Sprintf("minimum %d on %d shiaijo with %d seeds", minSize, cc.courts, seeds), func(t *testing.T) {
 					t.Parallel()
-					for entrants := 2 * minSize; entrants < (cc.maxPools+1)*minSize; entrants++ {
+					for _, entrants := range sweepSizes(2*minSize, (cc.maxPools+1)*minSize-1) {
 						if entrants%minSize == 0 {
 							continue // no oversized pool, so no extra qualifier
 						}
@@ -344,20 +348,28 @@ func TestPerPoolSeatsEveryQualifierExactlyOnce(t *testing.T) {
 // TestPerPoolDrawsEverySize holds "Oversized send +1" to the operator ruling of
 // 2026-12-16: every size results in a draw. It sweeps minimum pool sizes 2 to 10,
 // every legal shiaijo count and up to 300 entrants, at every seed count on one
-// shiaijo, where the seeds decide the halves.
+// shiaijo, where the seeds decide the halves. Under -race it visits a sample of
+// the entrant counts, the minimums and the seed counts (sweepSizes).
 func TestPerPoolDrawsEverySize(t *testing.T) {
 	t.Parallel()
-	for minSize := 2; minSize <= 10; minSize++ {
+	minSizes := []int{2, 3, 4, 5, 6, 7, 8, 9, 10}
+	if raceEnabled {
+		minSizes = []int{2, 3, 5, 7, 10}
+	}
+	for _, minSize := range minSizes {
 		for _, courts := range evenLayoutCourts {
 			t.Run(fmt.Sprintf("minimum %d on %d shiaijo", minSize, courts), func(t *testing.T) {
 				t.Parallel()
 				seedCounts := []int{0, 4, 8}
 				if courts == 1 {
 					seedCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8}
+					if raceEnabled {
+						seedCounts = []int{0, 3, 4, 8}
+					}
 				}
 				late := map[int]bool{}
 				for _, seeds := range seedCounts {
-					for entrants := minSize + 1; entrants <= 300; entrants++ {
+					for _, entrants := range sweepSizes(minSize+1, 300) {
 						if entrants%minSize == 0 {
 							continue // no oversized pool, so no extra qualifier
 						}
@@ -385,8 +397,12 @@ func TestPerPoolDrawsEverySize(t *testing.T) {
 						}
 					}
 				}
-				assert.Equal(t, minSize >= lateStartsFromMinimum[courts], len(late) > 0,
-					"some size has more extras than round-1 places: %v", late)
+				// A sample of the sizes can miss the few late ones, so under -race
+				// only a late size is held to the minimum that allows it.
+				if !raceEnabled || len(late) > 0 {
+					assert.Equal(t, minSize >= lateStartsFromMinimum[courts], len(late) > 0,
+						"some size has more extras than round-1 places: %v", late)
+				}
 			})
 		}
 	}

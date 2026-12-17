@@ -75,11 +75,15 @@ func seededPlayers(entrants, seeds int) []Player {
 // Two of those let seeds meet early. Each is pinned to its exact sizes below.
 func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 	t.Parallel()
+	seedCounts := []int{2, 3, 4, 8}
+	if raceEnabled {
+		seedCounts = []int{3, 4}
+	}
 	for _, courts := range evenLayoutCourts {
-		for _, seeds := range []int{2, 3, 4, 8} {
+		for _, seeds := range seedCounts {
 			t.Run(fmt.Sprintf("standard with %d seeds on %d shiaijo", seeds, courts), func(t *testing.T) {
 				t.Parallel()
-				for numPools := max(2, courts); numPools <= 70; numPools++ {
+				for _, numPools := range sweepSizes(max(2, courts), 70) {
 					for winners := 1; winners <= 3; winners++ {
 						pools, drawCourts, err := BuildPoolPhaseTreeAwareWithMode(seededPlayers(3*numPools+2, seeds), 3, false, courts, winners, QualifierModeStandard)
 						require.NoError(t, err)
@@ -109,7 +113,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 			for _, minSize := range []int{3, 4, 5} {
 				t.Run(fmt.Sprintf("fit, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {
 					t.Parallel()
-					for entrants := 2 * minSize; entrants <= 66*minSize; entrants++ {
+					for _, entrants := range sweepSizes(2*minSize, 66*minSize) {
 						pools, drawCourts, err := BuildPoolPhaseFillBracket(seededPlayers(entrants, seeds), minSize, courts, 1)
 						require.NoError(t, err)
 						drafts, err := SelectFillBracketDraftIndices(pools, minSize, drawCourts)
@@ -122,7 +126,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 
 				t.Run(fmt.Sprintf("oversized, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {
 					t.Parallel()
-					for entrants := max(2, courts) * minSize; entrants < 71*minSize; entrants++ {
+					for _, entrants := range sweepSizes(max(2, courts)*minSize, 71*minSize-1) {
 						if entrants%minSize == 0 {
 							continue // no oversized pool: the standard draw
 						}

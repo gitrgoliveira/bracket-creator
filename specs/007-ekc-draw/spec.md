@@ -1553,6 +1553,24 @@ change if the operator rules differently.
 - **Knockout-only (non-pool) brackets**, which use `StandardSeeding` and are unaffected
   by R2-R7. R8 and R9 **do** apply to them and must be checked, since `TreePageLayout`,
   `SubdivideTree` and the court allocation are shared.
+- **Keeping dojo-mates apart.** The rules here place pool finishers (Pool A's 1st, Pool
+  B's 2nd) and never look at a competitor's dojo. Dojo-mates are kept apart when the
+  pools are filled (`internal/helper/pool_distribution_tree_aware.go`). Seeds are placed
+  first (R2), and no later step trades them to another pool; only a seed beyond the number
+  of pools looks at dojo. Everyone else is placed one at a time, towards the part of the
+  knockout that holds the fewest of their dojo (`assignUnseededByDojoTree`). A last pass
+  then exchanges unseeded competitors between pools where that spreads a dojo more evenly
+  or has dojo-mates meet later (`improveDojoMeetings`). Both steps read the knockout from a
+  draw of unfilled pools, made by the builders that make the real one
+  (`draw_qualifier_paths.go`), so a change to the layout here reaches them.
+  - That draw carries the seeds in *Fit the knockout*, and in *Oversized send +1* at two
+    winners per pool. In *Standard*, and in *Oversized send +1* at one winner, it carries
+    none. With seeds set, a pool can then stand elsewhere in the real bracket, and its
+    dojo-mates can meet earlier than these steps worked out. That happens mostly on one or
+    two shiaijo, and with eight seeds on four as well.
+  - It is not a guarantee in any setting. A dojo with more members than there are pools
+    has to share one, and a meeting through a crossed 2nd (R4) is best effort.
+  - The user guide describes it in `docs/user-guide/organisers/pool-draw.md`.
 - **Pool Draw and Pool Matches sheet layout.** Pool composition logic is unchanged;
   Phase 2a realigns the engine to the CLI's existing convention rather than inventing a
   new one.

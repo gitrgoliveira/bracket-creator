@@ -224,7 +224,7 @@ Everything else about the prefix works the same as the pooled-format rule. You c
 
 Byes are decided **inside each block**, never across the draw as a whole.
 
-- A block that fills its slots exactly (two, four, eight or sixteen competitors) gets **no bye at all**, whatever seeds you have set. There is nothing to award.
+- A block whose size is a power of two (2, 4, 8, 16, 32 and so on) fills its slots exactly and gets **no bye at all**, whatever seeds you have set. There is nothing to award.
 - Any other block is **split as evenly as its number allows**, and each half is split again, as the European Championship sheets do it. Some competitors then start one round later than the others, and nobody starts two rounds later.
 - The number who start later is the number of empty slots. A block of six sits in eight slots, so two start in the second round and four fight in the first.
 

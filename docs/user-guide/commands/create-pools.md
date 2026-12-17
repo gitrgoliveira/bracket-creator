@@ -90,7 +90,7 @@ Higher values continue the same rotation, but a bracket has only four quarters. 
 
 Byes follow from the size of each block, not the total field:
 
-- A block of two, four, eight or sixteen competitors gets none.
+- A block whose size is a power of two (2, 4, 8, 16, 32 and so on) gets none.
 - Any other block is split as evenly as its number allows. Some competitors then start one round later than the others, seeded pools' winners first. Nobody starts two rounds later.
 
 Refer to [The knockout draw](../organisers/knockout-draw.md) for the full rules and worked examples.

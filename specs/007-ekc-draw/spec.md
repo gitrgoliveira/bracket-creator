@@ -230,9 +230,8 @@ Halves: {A, B} and {C, D}. Half 1 holds 3 entrants, half 2 holds 4.
 | 3 qualifiers (R4c, D3) | never | never | never |
 
 Round-1 byes per region across all three references: court occupancy 1 -> 1 bye,
-2 -> 0, 3 -> 1, 4 -> 0, 5 -> 1. All five fit an even split as well as the greedy layer
-**D4** first read into them; the larger blocks decoded later settle it for the even
-split.
+2 -> 0, 3 -> 1, 4 -> 0, 5 -> 1. All five fit an even split, and the larger blocks decoded
+later settle it.
 
 ## Rules
 
@@ -995,7 +994,7 @@ while an occupant on a long path outranks one on a short path, the best of them 
 places with the nearest it outranks (`grantShorterPaths`). Pool order alone never moves
 anyone, and neither does load in a uniform block of 9 to 16, which the sheets lay
 consecutively (**R6(c)**). In *Oversized send +1* load never counts: the extra 2nd is what
-the larger pool gets (operator ruling 4), and the extras take the round-1 places first.
+the larger pool gets (operator ruling, 2026-08-19), and the extras take the round-1 places first.
 Last, the seeds **D6** places are moved apart without changing anybody's path length
 (`separateSeeds`).
 
@@ -1110,7 +1109,7 @@ nothing until they are regenerated.
 holds two of the four seeds, or is the whole draw, the layout finishes the job
 (`separateSeeds`, 2026-12-16). Taking the seeds in rank order, one standing in the wrong
 quarter trades places with the nearest pool winner in a right one that needs as many wins.
-Before that, 32 pools on two shiaijo under *Fit the knockout* drew seed 1 against seed 3
+Without this trade, 32 pools on two shiaijo under *Fit the knockout* would put seed 1 against seed 3
 in round 1. *Fit the knockout* on one shiaijo deals its pools to the two halves seeds first
 (`singleShiaijoHalves`), as *Oversized send +1* deals its winners.
 
@@ -1279,8 +1278,7 @@ gives the late starts to the better seeds.
 the pools of seeds 1 and 2 send an extra (11, 23, 47, 95 and 191 entrants at minimum 3).
 Those `2^k + 1` competitors have a single bout in round 1. Both extras must fight it, so
 both are in one half and both their winners in the other. Seeds 1 and 2 share that half,
-seeds 3 and 4 take the other, and the operator is warned. Until 2026-12-16 a seeded draw
-of these sizes was refused, which this rule forbids.
+seeds 3 and 4 take the other, and the operator is warned.
 
 *The third is Oversized send +1 on one shiaijo* with 7 pools, 6 of them oversized, and
 exactly 3 seeds (55, 62, 69, 76 entrants and so on, seven more each time, at a minimum

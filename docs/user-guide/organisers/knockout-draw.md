@@ -26,7 +26,7 @@ Same pools; 4-person pools send their top 2 (at the default minimum of 3; in gen
 
 ![Oversized send +1: the 4-person pool also sends its second place, which fights in the first round](../../screenshots/qualifiers-oversized.svg)
 
-A pool with more members than the smallest pool in the competition sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It fights in the first round wherever there is a place for it. This offsets the extra pool matches that pool's members had to play to qualify.
+A pool with more members than the minimum pool size sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It fights in the first round wherever there is a place for it. This offsets the extra pool matches that pool's members had to play to qualify.
 
 The [oversized-pool bye priority](#byes) does not apply under this option. Being oversized earns a pool's winner no priority for an ordinary bye; the extra qualifier is the pool's compensation instead.
 

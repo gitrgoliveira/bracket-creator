@@ -49,10 +49,15 @@ function _stampCourtControl(payload, court) {
 }
 
 // _askFirst: the last door of the first-result questions
-// (first_result_confirm.jsx). recordScore and recordDecision are the only calls
-// that record a result, so every screen passes here whether or not it asked
-// sooner; one that did has its answer remembered and is not asked again. Null
-// when nothing is asked, so such a write still goes out in the same tick.
+// (first_result_confirm.jsx). recordScore and recordDecision are the two calls
+// that record a result, so every screen using them passes here whether or not
+// it asked sooner; one that did has its answer remembered and is not asked
+// again. The representative bout add, recordDaihyosen, also starts a
+// not-started match, and its one caller (runRepBoutChange in
+// admin_scoring_team.jsx) asks first and saves a scheduled match through the
+// score path before the add. Any new way to record or start a match must go
+// through those calls, or ask for itself. Null when nothing is asked, so such
+// a write still goes out in the same tick.
 function _askFirst(compId, matchId, result) {
     if (!writeRecordsResult(result) || !firstResultAsks(compId, matchId)) return null;
     return askFirstResult({

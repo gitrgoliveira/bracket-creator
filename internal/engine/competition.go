@@ -1453,15 +1453,18 @@ func (e *Engine) runDrawPipeline(id string) error {
 	loadedTeamSize := comp.TeamSize
 	loadedCheckInEnabled := comp.CheckInEnabled
 	loadedPoolWinners := comp.PoolWinners
-	// Note: PoolWinners drives generatePoolPreviewBracket for mixed-format
-	// competitions (mp-9dz: the preview bracket leaf-count equals PoolWinners
-	// per pool). It is therefore snapshotted and validated in the atomic commit
-	// below, but ONLY for mixed format, for other formats it still doesn't
-	// drive generation, so admin's concurrent change is preserved by leaving
-	// current.PoolWinners alone. Date is snapshotted because the court
-	// floor (courtFloorFor) reads it to find the same-day competitions on
-	// shared courts. Name and Venue are still NOT snapshotted (UI-only,
-	// never read during generation).
+	loadedExtraQualifiers := comp.ExtraQualifiers
+	// Note: PoolWinners and ExtraQualifiers drive generatePoolPreviewBracket
+	// for mixed-format competitions (mp-9dz: PoolWinners sets the base
+	// qualifier count per pool, and ExtraQualifiers drives how many qualifiers
+	// each pool sends and the knockout skeleton, so a change during the draw
+	// would commit a bracket drawn under the old choice). Both are therefore
+	// snapshotted and validated in the atomic commit below, but ONLY for mixed
+	// format; for other formats they do not drive generation, so admin's
+	// concurrent change is preserved by leaving current alone. Date is
+	// snapshotted because the court floor (courtFloorFor) reads it to find the
+	// same-day competitions on shared courts. Name and Venue are still NOT
+	// snapshotted (UI-only, never read during generation).
 	//
 	// Roster/seed mtimes. Settings drift is detected via the field-by-
 	// field snapshot above; participants and seeds live in separate
@@ -1761,11 +1764,12 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// just wrote. Their values are preserved by leaving `current.X` alone
 		// in the transform (except TeamSize, see below).
 		//
-		// PoolWinners is validated below for mixed format only: it drives the
-		// preview bracket leaf-count (generatePoolPreviewBracket, mp-9dz), so
-		// a concurrent change would produce a bracket.json whose shape
-		// disagrees with the committed comp.PoolWinners. For other formats it
-		// remains non-generation-relevant and is left unvalidated.
+		// PoolWinners and ExtraQualifiers are validated below for mixed format
+		// only: they drive how many qualifiers each pool sends and the knockout
+		// skeleton (generatePoolPreviewBracket, mp-9dz), so a concurrent change
+		// would produce a bracket.json whose shape disagrees with the committed
+		// competition settings. For other formats they remain
+		// non-generation-relevant and are left unvalidated.
 		if current.Format != loadedFormat ||
 			current.PoolSize != loadedPoolSize ||
 			current.PoolSizeMode != loadedPoolSizeMode ||
@@ -1779,7 +1783,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 			!courtsEqual(current.Courts, loadedCourts) {
 			return nil, errSettingsChangedDuringDraw()
 		}
-		if loadedFormat == state.CompFormatMixed && current.PoolWinners != loadedPoolWinners {
+		if loadedFormat == state.CompFormatMixed && (current.PoolWinners != loadedPoolWinners || current.ExtraQualifiers != loadedExtraQualifiers) {
 			return nil, errSettingsChangedDuringDraw()
 		}
 		// Participants / seeds drift: detected via file mtime captured

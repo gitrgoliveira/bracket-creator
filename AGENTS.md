@@ -9,7 +9,7 @@ Before implementing features or making architectural decisions, read the project
 
 ## Domain rules
 
-Detailed domain rulings (match results and marks, match writes and the offline queue, teams and lineups, eligibility, the store, workbooks, the draw) live in `.claude/rules/`, one file per area; each file's `paths` header lists the code it governs. Read the matching file before changing code in that area: nothing loads it for you outside Claude Code.
+Detailed domain rulings (match results and marks, match writes and the offline queue, teams and lineups, eligibility, the store, workbooks, the draw) live in `.claude/rules/`, one file per area; each file's `paths` header lists the code it governs. Read the matching file before changing code in that area: nothing loads it for you outside Claude Code. The structure is in `docs/architecture/`, which nothing loads either: read `software-architecture.md` before changing package boundaries, the write path or the front end's structure, `network-architecture.md` before changing live updates, the outbox or sign-in, and `infrastructure-architecture.md` before changing builds, packaging or deployment.
 
 ## Core Technical Context
 - **Domain Logic:** Primarily in `internal/helper/`. A new `internal/domain/` package is being introduced to decouple logic from Excel formatting; use it for new pure-domain models but check `helper` for existing Excel-linked logic.

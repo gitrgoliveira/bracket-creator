@@ -754,7 +754,9 @@ export function resolvePoolSizeMode(poolSizeMode) {
 // Same pattern as MIN_TEAM_SIZE below.
 export const MIN_POOL_SIZE = 2;
 export const MIN_POOL_WINNERS = 1;
-// Mirrors helper.MostExtraQualifierWinners (internal/helper/draw_pool_knockout.go).
+// Form refusal for the winners-per-pool limit, pinned against
+// helper.MostExtraQualifierWinners (internal/helper/draw_pool_knockout.go)
+// by competition_shape.node.test.jsx so the two cannot drift.
 export const MOST_EXTRA_QUALIFIER_WINNERS = 2;
 
 export function poolSettingsError(format, poolSize, winners, extraQualifiers) {

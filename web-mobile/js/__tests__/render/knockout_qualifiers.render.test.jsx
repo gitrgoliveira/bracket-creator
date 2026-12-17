@@ -342,7 +342,16 @@ describe('Settings team size and kind', () => {
     await typeIn(inputOf(view.container, 'Team size'), '1');
     await settle();
     expect(draftKnockout).not.toHaveBeenCalled();
-    expect(view.getByTestId('kq-not-ready').textContent).toContain('Enter a Team size of at least 2');
+    expect(view.getByTestId('kq-not-ready').textContent).toContain('Team size must be a whole number ≥ 2.');
+  });
+
+  it('asks nothing while Team size is above 30 and shows the team-size cap hint', async () => {
+    const view = await mountSettingsOf(mixed({ kind: 'team', teamSize: 3, players: [] }));
+    draftKnockout.mockClear();
+    await typeIn(inputOf(view.container, 'Team size'), '31');
+    await settle();
+    expect(draftKnockout).not.toHaveBeenCalled();
+    expect(view.getByTestId('kq-not-ready').textContent).toContain('Team size must be between 2 and 30');
   });
 });
 

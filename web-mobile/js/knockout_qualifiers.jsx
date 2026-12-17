@@ -9,8 +9,8 @@
 
 import { PillGroup } from './competition_fields.jsx';
 import {
-  LABEL_EXTRA_QUALIFIERS, LABEL_POOL_SIZE, LABEL_POOL_WINNERS, LABEL_TEAM_SIZE,
-  MIN_TEAM_SIZE, POOL_SIZE_MODE_MAX, teamSizeError,
+  LABEL_EXTRA_QUALIFIERS, LABEL_POOL_SIZE, LABEL_POOL_WINNERS,
+  POOL_SIZE_MODE_MAX, teamSizeError,
 } from './competition_shape.jsx';
 import { useDebouncedRequest } from './debounced_request.jsx';
 import { andList } from './list_phrase.jsx';
@@ -20,6 +20,8 @@ import {
 } from './qualifier_preview.jsx';
 import { useStableId } from './stable_id.jsx';
 import { isNoConnection } from './write_result.jsx';
+
+const MAX_TEAM_SIZE = window.MAX_TEAM_SIZE;
 
 const CHOICES = [EXTRA_QUALIFIERS_STANDARD, EXTRA_QUALIFIERS_LARGER_POOLS, EXTRA_QUALIFIERS_FILL_BRACKET];
 
@@ -125,7 +127,8 @@ export function KnockoutQualifiersField({
   // A stored 0 for the winners means the server's default, so it is sent.
   const poolReady = Number.isInteger(poolSize) && poolSize >= 1 && Number.isInteger(poolWinners) && poolWinners >= 0;
   // Idle while teamSize is unusable for a team competition so the server does not answer 400.
-  const ready = poolReady && !teamSizeError(shape.kind, shape.teamSize);
+  const teamErr = teamSizeError(shape.kind, shape.teamSize, MAX_TEAM_SIZE);
+  const ready = poolReady && !teamErr;
   const request = { ...shape, participants: basis.people, seeds: basis.kind === "entered" ? (seeds || []).join(",") : "" };
   const { answer, loading, error, settled, retry } = useDebouncedRequest({
     key: JSON.stringify([request, password]),
@@ -192,7 +195,7 @@ export function KnockoutQualifiersField({
       {!ready && (
         <div className="field__hint" data-testid="kq-not-ready">
           {poolReady
-            ? `Enter a ${LABEL_TEAM_SIZE} of at least ${MIN_TEAM_SIZE} to see what each choice gives.`
+            ? `${teamErr} Then each choice shows what it gives.`
             : `Enter ${LABEL_POOL_SIZE} and ${LABEL_POOL_WINNERS} to see what each choice gives.`}
         </div>
       )}

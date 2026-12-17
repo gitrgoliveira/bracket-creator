@@ -580,7 +580,13 @@ describe('poolSettingsError', () => {
   });
 
   it('flags winners above 2 when a non-standard extraQualifiers choice is picked', () => {
-    expect(MOST_EXTRA_QUALIFIER_WINNERS).toBe(2);
+    const goSrc = readFileSync(
+      resolve(__dirname, '..', '..', '..', 'internal', 'helper', 'draw_pool_knockout.go'),
+      'utf8',
+    );
+    const m = goSrc.match(/const MostExtraQualifierWinners = (\d+)/);
+    expect(m).not.toBeNull();
+    expect(MOST_EXTRA_QUALIFIER_WINNERS).toBe(Number(m[1]));
     const msg = 'Winners per pool must be 1 or 2 for Oversized send +1 and Fit the knockout. Lower it, or pick Standard.';
     expect(poolSettingsError(FORMAT_MIXED, 4, 3, 'larger-pools')).toBe(msg);
     expect(poolSettingsError(FORMAT_MIXED, 4, 3, 'fill-bracket')).toBe(msg);

@@ -127,7 +127,7 @@ func TestSeededDrawKeepsTwoDojoMatesOutOfTheFirstRound(t *testing.T) {
 // evenly as it can be, even where that lets its members meet earlier in the
 // knockout, since a pool match between them is certain and a knockout one is not
 // (operator ruling 2026-12-17). The swaps are pairwise, so in rare seeded draws
-// one pair too many is left; none of these rosters is one.
+// a pair too many is left; none of these rosters is one.
 func TestDojoMatesShareAPoolOnlyWhenTheyMust(t *testing.T) {
 	for _, setting := range []string{QualifierModeStandard, QualifierModeLargerPools, QualifierModeFillBracket} {
 		for _, minSize := range []int{3, 4} {

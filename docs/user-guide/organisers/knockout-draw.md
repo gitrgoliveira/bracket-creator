@@ -186,16 +186,16 @@ The count you assign is also not always the count the draw uses. A competition i
 
 ## Dojo-mates in the first round
 
-The draw avoids opening a knockout with two competitors from the same dojo. After the places are worked out, it checks each first-round match. Where the pairing is between two members of one dojo, it exchanges one of them with a competitor elsewhere in the draw. It chooses a partner as far away as the shape allows, so the two meet as late as possible rather than merely not first.
+In a **Knockout only** competition, the draw avoids opening with two competitors from the same dojo. After the places are worked out, it checks each first-round match. Where the pairing is between two members of one dojo, it exchanges one of them with a competitor elsewhere in the draw. It chooses a partner as far away as the shape allows, so the two meet as late as possible rather than merely not first.
 
-This matters most for a **Knockout only** competition. There is no pool phase to separate dojo-mates beforehand, and the draw follows the order your roster is in. Rosters are usually entered a dojo at a time, and without this the first round can be almost entirely dojo against dojo.
+There is no pool phase to separate dojo-mates beforehand, and the draw follows the order your roster is in. Rosters are usually entered a dojo at a time, and without this the first round can be almost entirely dojo against dojo.
 
 Two things it never does:
 
 - It does not move a **seeded** competitor. Seed places are worked out from the ranks you set, and a shared dojo is not a reason to override them.
 - It does not force an exchange that would create the same problem somewhere else. Where the draw is too tight to fix a pairing, the pairing stands.
 
-In a **Pools + Knockout** competition the pools have already spread each dojo. There is usually nothing left to correct by the time the bracket is drawn. Refer to [The pool draw](pool-draw.md) for how that spreading works.
+A **Pools + Knockout** bracket gets no such check. Dojo-mates are kept apart only when the pools are filled, and that is not a guarantee: two can still meet in the first round. Refer to [The pool draw](pool-draw.md) for how that works.
 
 ## Review the draw
 
@@ -268,7 +268,7 @@ So if the seeds hold, the semi-finals are **seed 1 against seed 3** and **seed 2
 
 Fewer than four seeds is a normal configuration, and so is none at all. The rule applies to whichever ranks you have set, in rank order. With three seeds one quarter has no seed in it. With no seeds the draw is built from crossing and block shape alone. A competition without seeds produces no warning.
 
-Some configurations cannot satisfy every constraint at once. One example is four seeds on a single shiai-jo with five pools and two qualifiers each, where seeds 1 and 4 share a quarter. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. Two seeds never share a pool. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused.
+Some configurations cannot satisfy every constraint at once. One example is four seeds on a single shiai-jo with five pools and two qualifiers each, where seeds 1 and 4 share a quarter. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused. Those competitors share a pool with a better seed.
 
 Seeding also decides who receives a bye, as described in [Byes](#byes).
 

@@ -529,7 +529,7 @@ The second section, **Change the draw (optional)**, is there for when a pairing 
 
 To swap any two unseeded competitors yourself, click **Swap competitors on Pools** (for a **Knockout only** competition, **Swap competitors on the Bracket**). It opens the preview tab with the Swap competitors mode already on. Refer to [Swap competitors on the preview tabs](#swap-competitors-on-the-preview-tabs).
 
-Below the button, the app suggests up to five swaps of two unseeded competitors that keep dojo-mates apart for longer, each with what it changes and a **Swap** button. The draw already keeps dojos apart as well as it can, so there is often no suggestion, and the line under the card's title says so.
+Below the button, the app suggests up to five swaps of two unseeded competitors that keep dojo-mates apart for longer, each with what it changes and a **Swap** button. The draw already keeps dojos apart, so there is often no suggestion, and the line under the card's title says so.
 
 The app judges a swap one dojo at a time, by all of that dojo's pairs together. It takes where each pair can first meet, earliest first, before the swap and after it, and compares the two lists from the earliest meeting: the first difference decides whether that dojo is better or worse off. So two competitors of one dojo trading places changes nothing for that dojo, and a dojo whose earliest meeting moves later is better off even if one of its other pairs now meets a little earlier. A swap is suggested only when no dojo is worse off and at least one is better off. A swap that helps one dojo but leaves another worse off counts as worse.
 

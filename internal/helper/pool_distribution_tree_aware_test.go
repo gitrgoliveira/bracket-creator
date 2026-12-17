@@ -915,13 +915,18 @@ func TestImproveDojoMeetings_MatchesUncachedReference(t *testing.T) {
 		// is no longer confined to the accepted-swap-then-reused-later
 		// path the old architecture had.
 		{"deep-oversubscription, two accepted swaps", drawGoldenDojoRoster(48, 24, drawGoldenDojoName), drawGoldenPoolSize, drawGoldenDojoPoolWinners, 2},
-		// The one case here where the "never earlier" guard refuses a swap the
-		// objective alone would take.
+		// The "never earlier" guard refuses a swap the objective alone would
+		// take, once for each of the two dojos that trade.
 		{"an earlier meeting is refused", []Player{
 			{Name: "P0", Dojo: "D5", Seed: 1}, {Name: "P1", Dojo: "D4", Seed: 2},
 			{Name: "P2", Dojo: "D0"}, {Name: "P3", Dojo: "D0"}, {Name: "P4", Dojo: "D0"},
 			{Name: "P5", Dojo: "D2"}, {Name: "P6", Dojo: "D3"}, {Name: "P7", Dojo: "D1"},
 			{Name: "P8", Dojo: "D3"}, {Name: "P9", Dojo: "D5"},
+		}, 3, 1, 1},
+		{"an earlier meeting is refused for the other dojo", []Player{
+			{Name: "P0", Dojo: "D0"}, {Name: "P1", Dojo: "D1"}, {Name: "P2", Dojo: "D2"},
+			{Name: "P3", Dojo: "D2"}, {Name: "P4", Dojo: "D0"}, {Name: "P5", Dojo: "D3"},
+			{Name: "P6", Dojo: "D3"}, {Name: "P7", Dojo: "D0"}, {Name: "P8", Dojo: "D1"},
 		}, 3, 1, 1},
 	}
 

@@ -38,6 +38,7 @@ func buildPoolPhaseDojoTree(players []Player, poolSize int, isMax bool, numCourt
 	seeded, unseeded := partitionSeeded(players)
 
 	seedIdx := placeSeedIndices(seeded, numPools, clampCourts(drawCourts), len(players))
+	seedPoolIdx := make(map[int]int, len(seeded))
 	for si, idx := range seedIdx {
 		if idx < 0 {
 			continue
@@ -46,9 +47,11 @@ func buildPoolPhaseDojoTree(players []Player, poolSize int, isMax bool, numCourt
 		poolIdx := idx % numPools
 		p.PoolPosition = int64(len(pools[poolIdx].Players) + 1)
 		pools[poolIdx].Players = append(pools[poolIdx].Players, p)
+		seedPoolIdx[p.Seed] = poolIdx
 	}
 
-	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, qualifierMode{ExtraQualifiers: QualifierModeStandard})
+	mode := qualifierMode{ExtraQualifiers: QualifierModeStandard, SeedPoolIndex: seedPoolIdx}
+	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, mode)
 	ids, _ := newDojoIDCacheFor(players)
 	if err := assignUnseededByDojoTree(pools, targetSizes, unseeded, qualifierSlots, ids); err != nil {
 		return nil, 0, err

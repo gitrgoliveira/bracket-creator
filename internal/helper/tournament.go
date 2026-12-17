@@ -552,7 +552,7 @@ func PoolCount(numPlayers, poolSize int, isMax bool) int {
 // metric, then an all-qualifier best-effort tie-break (see
 // improveDojoMeetings' own doc comment for the full tier list), touches
 // only unseeded-for-unseeded swaps, and is a no-op on the
-// unique-dojo and single-dojo cases the old repair also left untouched
+// unique-dojo case the old repair also left untouched
 // (see BuildPoolPhaseTreeAware's own doc comment for the full pipeline).
 //
 // poolWinners is fixed at defaultPoolWinners (2, the documented

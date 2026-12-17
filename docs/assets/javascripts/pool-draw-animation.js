@@ -84,7 +84,7 @@
       {
         "id": "crowded-dojo",
         "label": "Six pools of four",
-        "blurb": "The same twenty-four entrants, ten of them from Ashford. Ten members cannot fit into six pools one apiece, so some of them must share, and the draw spreads them two, two, two, two, one and one.",
+        "blurb": "The same twenty-four names in different dojos, ten of them from Ashford. Ten members cannot fit into six pools one apiece, so some of them must share, and the draw spreads them two, two, two, two, one and one.",
         "poolSize": 4,
         "poolSizeIsMaximum": true,
         "courts": 1,
@@ -127,10 +127,10 @@
           ["Fenn", "Innes", "Oakes", "Yates"]
         ],
         "exchanges": [
-          {"a": "Abbott", "b": "Dalton"},
-          {"a": "Dalton", "b": "Naylor"},
-          {"a": "Hale", "b": "Vance"},
-          {"a": "Ellis", "b": "Pike"}
+          {"a": "Abbott", "b": "Dalton", "why": "Coalport's first meeting in the knockout now comes later."},
+          {"a": "Dalton", "b": "Naylor", "why": "Naylor and Wren no longer share a pool. Coalport could meet earlier again, but different pools come first."},
+          {"a": "Hale", "b": "Vance", "why": "Coalport's first meeting in the knockout now comes later."},
+          {"a": "Ellis", "b": "Pike", "why": "Eastleigh's first meeting in the knockout now comes later."}
         ],
         "pools": [
           ["Naylor", "Vance", "Quinn", "Rowe"],
@@ -507,9 +507,8 @@
         a: ex.a,
         b: ex.b,
         why: (i === 0 ? closing + " " : "") + ex.a + " and " + ex.b +
-          " trade pools, so that fewer dojo-mates share a pool or a dojo's first meeting " +
-          "in the knockout comes later. " +
-          "Exchanging is the last thing the draw does."
+          " trade pools. " + ex.why +
+          (i === preset.exchanges.length - 1 ? " Exchanging is the last thing the draw does." : "")
       };
     });
   }

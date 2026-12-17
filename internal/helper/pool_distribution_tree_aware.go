@@ -132,13 +132,11 @@ import (
 //     all-unique-dojo roster. See improveDojoMeetings' own doc comment.
 //  5. ReorderPoolsForCourts runs last, exactly as BuildPoolPhase's does.
 //
-// numCourts is used ONLY in step 1 (to derive drawCourts, the modulus seed
-// placement and ReorderPoolsForCourts both need) and step 5 (the actual
-// court assignment). Steps 2 through 4 -- the whole of WHO goes WHERE --
-// never read a court index: the knockout tree's region/crossing structure
-// is the same shape whatever the shiaijo count (poolQualifierPaths, Phase
-// 1), so distribution is computed once and courts are laid onto the result
-// afterwards, never the other way round.
+// numCourts gives drawCourts, which shapes the knockout the pools are scored
+// against (six pools get other places on four shiaijo than on one), spreads
+// the seeds, and lays the pools onto courts in step 5. Only the seeds are
+// given a pool for its shiaijo: steps 3 and 4 look only at places in the
+// knockout.
 //
 // poolWinners is the one addition to BuildPoolPhase's own parameter list:
 // the tree shape poolQualifierPaths reads depends on how many qualifiers
@@ -779,14 +777,14 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 // meet itself in the knockout for an unseeded player of a different dojo in
 // another pool. It is legal when it lowers tier (a), whatever that does to a
 // knockout meeting, so that dojo-mates share a pool only when the dojo has more
-// members than there are pools (operator ruling 2026-12-17). Otherwise neither exchanged dojo's earliest
-// WINNER-PATH meeting may get EARLIER, which is a hard precondition alongside
-// the objective (the all-qualifier tier (d) does NOT get the same veto, see
-// `better`'s call site). NO three-way rotation: a
-// pairwise stall simply stops the loop, which can leave a seeded roster one
-// pair short of the most even spread in rare draws (see the file-level doc comment for
-// the measured dominance this simplification still achieves over the old
-// pairwise+rotation repair it replaces).
+// members than there are pools (operator ruling 2026-12-17). Otherwise neither
+// exchanged dojo's earliest WINNER-PATH meeting may get EARLIER, which is a
+// hard precondition alongside the objective (the all-qualifier tier (d) does
+// NOT get the same veto, see `better`'s call site). NO three-way rotation: a
+// pairwise stall simply stops the loop, which in rare draws leaves a seeded
+// roster a pair, seldom more, short of the most even spread (see the
+// file-level doc comment for the measured dominance this simplification still
+// achieves over the old pairwise+rotation repair it replaces).
 //
 // Takes only `pools` and `qualifierSlots` (bc-drwx item 11): the
 // `targetSizes` parameter this function used to also take was never read in
@@ -1289,15 +1287,16 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // draw will use) and permutes the per-pool answer back into PRE-reorder
 // index space, which is the space every caller in this file operates in.
 //
-// mode (bc-dojo Phase 4) selects WHICH of the three skeleton builders does
+// mode (bc-dojo Phase 4) selects WHICH of the skeleton builders does
 // that scoring: production runs a different knockout builder per
 // state.Competition.ExtraQualifiers, and the tree scored against must be
 // the tree that mode actually cuts (see the file-level comment). The seed-pool
 // map, and the overrides for larger-pools mode, are both derived from
 // POST-reorder sizes/indices here, matching what production's own real-pool
 // derivation (extraQualifierPools, SelectFillBracketDrafts) reads off the
-// ACTUAL stored pools -- which are always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
-// return only after ReorderPoolsForCourts has run.
+// ACTUAL stored pools -- which are always POST-reorder, since
+// BuildPoolPhase/BuildPoolPhaseFillBracket return only after
+// ReorderPoolsForCourts has run.
 //
 // A mode's skeleton builder returning nil (BuildKnockoutDrawFillBracket has no
 // draw for some pools) degrades to
@@ -1925,12 +1924,9 @@ func assignUnseededByDojoTree(pools []Pool, targetSizes []int, unseeded []Player
 	}
 
 	numPools := len(pools)
-	// dojoFootprintOptimum (bc-drwx items 3 and 11, then bc-pnum's int-id
-	// rewrite): shared with improveDojoMeetings so the two can never
-	// independently drift on what "how many of this dojo, in total" means,
-	// and indexed by dense id so two spellings of one dojo count toward the
-	// SAME cap. `unseeded` is the extra slice: at this point those players
-	// are not in `pools` yet.
+	// Indexed by dense id so two spellings of one dojo count toward the SAME
+	// cap. `unseeded` is the extra slice: at this point those players are not
+	// in `pools` yet.
 	dojoOptimum := dojoFootprintOptimum(pools, unseeded, numPools, ids)
 
 	counts := make([][]int, numPools)

@@ -19,8 +19,9 @@ package helper
 // from pool and rank indices alone, but the place inside the block goes by
 // seed: the byes go to the best-seeded pools (byePrecedenceLess) and the
 // others close up around them, and on one shiaijo, at one winner per pool, the
-// block is the whole draw. A skeleton without seeds therefore showed the distributor another pool's
-// place, and dojo-mates it had kept apart met in the first round.
+// block is the whole draw. A skeleton without seeds therefore showed the
+// distributor another pool's place, and dojo-mates it had kept apart met in
+// the first round.
 // TestPoolsAreFilledForTheKnockoutThatIsDrawn holds every setting to this.
 
 // poolQualifierPaths builds a skeleton knockout draw from pool target SIZES
@@ -52,7 +53,7 @@ func poolQualifierPaths(targetSizes []int, seedPoolIdx map[int]int, poolWinners,
 }
 
 // buildQualifierSkeleton builds the placeholder []Pool poolQualifierPaths and
-// its two mode-specific siblings below all build a skeleton draw from: one
+// its mode-specific siblings below all build a skeleton draw from: one
 // pool per target size, named exactly as assignPlayersToPools would name it
 // once cut, holding that many zero-value Players and nobody else, with each
 // seeded pool's best seed on the first of them (minSeedRankPerPool). Shared so
@@ -96,7 +97,7 @@ func buildQualifierSkeleton(targetSizes []int, seedPoolIdx map[int]int) []Pool {
 
 // qualifierSlotsFromLeaves extracts, for pool i, the knockout leaf slot of
 // each qualifying rank in ranks(i) -- shared by poolQualifierPaths and its
-// two mode-specific siblings so all three read a built draw's leaves the
+// mode-specific siblings so all of them read a built draw's leaves the
 // same way (skeleton pool name + GetOrdinal(rank), looked up in
 // TreeToLeafArray's slot map).
 func qualifierSlotsFromLeaves(draw *KnockoutDraw, skeleton []Pool, ranks func(poolIdx int) int) [][]int {

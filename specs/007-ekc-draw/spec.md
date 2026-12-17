@@ -1560,13 +1560,18 @@ change if the operator rules differently.
   of pools looks at dojo. Everyone else is placed one at a time, towards the part of the
   knockout that holds the fewest of their dojo (`assignUnseededByDojoTree`). A last pass
   then exchanges unseeded competitors between pools where that spreads a dojo more evenly
-  or has dojo-mates meet later (`improveDojoMeetings`). Both steps read the knockout from a
+  or has dojo-mates meet later (`improveDojoMeetings`). Different pools come first: a swap
+  that leaves fewer pairs of dojo-mates sharing a pool is taken even when dojo-mates then
+  meet earlier in the knockout. Any other swap may not make a dojo's first meeting between
+  pool winners earlier. Both steps read the knockout from a
   draw of unfilled pools, made by the builders that make the real one
   (`draw_qualifier_paths.go`), so a change to the layout here reaches them.
   - That draw holds the seeds, as the real one does: the byes go to the best-seeded pools,
     so without the seeds a pool would be given a place it does not get.
   - It is not a guarantee. A dojo with more members than there are pools
-    has to share one, and a meeting through a crossed 2nd (R4) is best effort.
+    has to share one, and a meeting through a crossed 2nd (R4) is best effort. The swaps
+    are of two competitors, so in rare draws with seeds an avoidable pair, seldom
+    more, is left.
   - The user guide describes it in `docs/user-guide/organisers/pool-draw.md`.
 - **Pool Draw and Pool Matches sheet layout.** Pool composition logic is unchanged;
   Phase 2a realigns the engine to the CLI's existing convention rather than inventing a

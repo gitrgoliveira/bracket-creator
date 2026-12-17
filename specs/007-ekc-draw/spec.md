@@ -508,12 +508,12 @@ explained by the two layers together, and none needs a third rule:
 
 | Draw | Region | Occupants | Bye | Taken by | Layer 1 says | Layer 2 says |
 | --- | --- | --- | --- | --- | --- | --- |
-| Female | A, C, D | 2 pools each | no | n/a | even, no bye | not consulted |
+| Female | A, C, D | 2 pools each | no | n/a | full (2 or 4), no bye | not consulted |
 | Female | B | 1 pool | yes | P3 | D2: fewest pools → shallow | only occupant |
 | Male | A | 5 pools | yes | P1 | 3 + 2 → one named bye, one late pair | first pool |
 | Male | B | 5 pools | yes | P6 | 3 + 2 → one named bye, one late pair | first pool |
-| Male | C, D | 4 pools each | no | n/a | even, no bye | not consulted |
-| Team | A, C | 4 occupants | no | n/a | even, no bye | not consulted |
+| Male | C, D | 4 pools each | no | n/a | full (2 or 4), no bye | not consulted |
+| Team | A, C | 4 occupants | no | n/a | full (2 or 4), no bye | not consulted |
 | Team | B | 3 occupants | yes | P3 1st | short → one bye | first home 1st |
 | Team | D | 3 occupants | yes | P7 1st | short → one bye | only home 1st |
 

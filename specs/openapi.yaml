@@ -4193,7 +4193,8 @@ paths:
         Everyone is in the knockout, or the competition has no knockout fed from
         pools: 200 with an empty list. Organiser only, in self-run too. The names are
         never hidden here, and no public answer carries this list. The viewer
-        answers carry the count alone (`UnseatedCount`), for the organiser.
+        answers carry the count alone (`UnseatedCount`): for the organiser in an
+        officiated tournament, for every caller in a self-run one.
       security:
         - TournamentPassword: []
       parameters:
@@ -10589,7 +10590,8 @@ paths:
         daihyosen bouts) so kept pool matches keep their "Match N of M" total.
         Every kept match keeps its court-wide `queuePosition`, and a bracket keeps every round (empty
         where nothing of it is kept), so round names read as on the full
-        bracket. Public, no auth.
+        bracket. In a self-run tournament each entry also carries the `unseated`
+        count, described on CompetitionDetail. Public, no auth.
       parameters:
         - $ref: '#/components/parameters/OptionalTournamentPassword'
         - $ref: '#/components/parameters/RevealKey'
@@ -10672,6 +10674,8 @@ paths:
                         playerCount:
                           type: integer
                           description: The size of the whole roster, before the cut.
+                        unseated:
+                          $ref: '#/components/schemas/UnseatedCount'
         '500':
           $ref: '#/components/responses/InternalError'
 

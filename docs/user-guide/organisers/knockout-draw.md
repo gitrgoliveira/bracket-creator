@@ -10,7 +10,9 @@ It describes the **Pools + Knockout** format, pools followed by a knockout. A **
 
 The rest of this page assumes you already know how many competitors each pool sends up. This section is about where that number comes from.
 
-By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. It can be at most **Players per pool**, or one more than that when **Pool size is a** is set to **minimum**, because a pool can then hold one extra player. Pool size can also be set to a **minimum** number of players rather than a maximum. Pools can then come out different sizes. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers** in a **Pools + Knockout** competition. The app shows what each one gives for your number of people, and the knockout it makes. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers).
+By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. **Pool size is a** can be set to **maximum** or **minimum**. With a minimum, pools can come out different sizes, one or more players over it.
+
+**Winners per pool** can be at most **Players per pool**, or one more than that when the pool size is a minimum, because a pool can then hold one extra player. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers** in a **Pools + Knockout** competition. The app shows what each one gives for your number of people, and the knockout it makes. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers).
 
 ### Standard
 

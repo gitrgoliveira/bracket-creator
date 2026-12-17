@@ -4872,12 +4872,13 @@ paths:
       tags: [competitions]
       summary: Export the results workbook
       description: >-
-        Downloads a workbook with the competition's results as literal values:
-        played scores, standings, winners and decision suffixes. It is distinct
-        from `GET .../export`, which is the blank formula template. A knockout
-        that leaves people out and can still be rebuilt is refused, as on
-        `GET .../export`. One that can no longer be rebuilt is printed with a
-        note naming the pools, never a person. The file is named
+        Downloads a workbook with the competition's results. Scores, decision
+        marks and knockout results are written as values. The pool standings,
+        the Rank column and the Ranking lists stay live formulas over those
+        scores. It is distinct from `GET .../export`, which is the blank formula
+        template. A knockout that leaves people out and can still be rebuilt is
+        refused, as on `GET .../export`. One that can no longer be rebuilt is
+        printed with a note naming the pools, never a person. The file is named
         `results-<id>.xlsx`.
       security:
         - TournamentPassword: []

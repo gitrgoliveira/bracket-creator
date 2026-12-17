@@ -362,6 +362,8 @@ A **Pools + Knockout** competition shows a **Knockout qualifiers** table under *
 
 Each row shows the pools the choice makes, who goes through, the byes, and the number of fights in all, so you can compare the three. Tap a row to pick it. Under the table is the knockout that the picked choice makes, drawn as a tree. Pool winners are blue, runners-up are orange, and third places are green. A dashed line is a bye.
 
+![The Knockout qualifiers table for 22 people at a minimum of 3 players per pool and one winner per pool. Each row shows the pools, who goes through, the byes and the fights. Fit the knockout is picked, and the knockout it makes is drawn under the table.](../../screenshots/mobile-knockout-qualifiers.png)
+
 The table and the tree come from the draw itself, made for the number of people named above the table:
 
 - **On the Add competition form**: your [**Expected participants**](#expected-participants-and-the-estimate-on-a-new-competition). While that is empty, the form shows an example and says so.

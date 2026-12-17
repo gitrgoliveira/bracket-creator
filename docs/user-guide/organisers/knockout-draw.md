@@ -232,7 +232,7 @@ The later starts go to pool winners, in this order:
 
 1. The winner of a **seeded pool**, taking the seeds in the order you set them (seed 1 first).
 2. The winner of an **oversized pool**, meaning any pool larger than the smallest pool in the competition, largest first, then in pool order.
-3. The winner of **any remaining pool**. Pools stand in order down the block, and the even split decides which of their places start later.
+3. The winner of **any remaining pool**. Pools stand in order down the block, and the even split decides which of their places start later. If one of those places would go to a runner-up, the first pool winner in this list who would otherwise fight in the first round takes it. That winner can then stand out of pool order on the bracket.
 
 The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more. Two cases leave it out. A block of 9 to 16 pool winners stands in pool order, as it does on the championship sheets. Under **Oversized send +1**, the extra qualifier is what a larger pool gets instead.
 

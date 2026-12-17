@@ -453,7 +453,11 @@ Within a block, precedence for each structural bye slot:
 3. **Remaining home 1st places**, in pool order. Pool order is also the printed order:
    the block is laid in it, and the even split (**D4**) says which of those places are
    short. So in a block of 17 the 14th and 15th pools meet in round 1 while the 16th
-   and 17th do not. Only criteria 1 and 2 move a winner to a shorter path.
+   and 17th do not. Only criteria 1 and 2 move a winner to another WINNER's shorter
+   path. A short path the layout gives a crossed-in finisher goes to the first winner in
+   this list who fights round 1, who then stands out of pool order: with 30 pools, two
+   qualifiers each and two shiaijo, pool J's winner takes the place pool AD's 2nd would
+   have had, last in its block.
 4. **Crossed-in 2nd places**, ranked by their own pool's precedence (seed, then size,
    then pool order); then **crossed-in 3rd places** likewise, then any further
    crossed-in ranks in rank order.

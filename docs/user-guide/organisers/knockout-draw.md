@@ -61,7 +61,7 @@ It takes **Winners per pool** of 1 or 2, and needs enough entrants for two pools
 
 #### Sizes that carry a bye
 
-A few small sizes cannot fill the bracket without a pool three over the minimum. They get a bye instead, given out as described in [Byes](#byes). With no seeds, and up to 250 entrants, they are:
+A few small sizes cannot fill the bracket without a pool three over the minimum. They get a bye instead, given out as described in [Byes](#byes). With no seeds, a minimum pool size of up to 8, and up to 250 entrants, they are:
 
 | Minimum pool size | Entrants | Byes |
 |---|---|---|
@@ -71,7 +71,7 @@ A few small sizes cannot fill the bracket without a pool three over the minimum.
 | 8 | 24 and 42 | 1 |
 | 8 | 41 | 2 |
 
-Seeds can remove them, because a seeded pool can send its second place. Minimum pool sizes of 2, 3 and 4 have no such size.
+Larger minimums have more such sizes. Seeds can remove them, because a seeded pool can send its second place. Minimum pool sizes of 2, 3 and 4 have no such size.
 
 ### With two winners per pool
 

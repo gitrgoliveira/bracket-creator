@@ -954,7 +954,8 @@ put them. Each 3rd, in pool order, goes to the least full block of the two quart
 pool's 1st and 2nd are not in, so it meets neither before a semifinal; between equally full
 blocks the half without its own 1st is preferred (rule 2 above), and two 3rds that each got
 their own 1st's half trade places. In round 1 a 3rd faces a 1st where there is one to face,
-else a 2nd. A draw too small for four quarters has two blocks, and between equally full ones the
+else a 2nd. In a rare large draw no 1st or 2nd is left to face, and two 3rds meet in round 1.
+A draw too small for four quarters has two blocks, and between equally full ones the
 3rd stands in its own 1st's, who has the bye. The owner is `draw_thirds.go`.
 
 ### D4. Block internal shape: split evenly
@@ -968,7 +969,7 @@ and each half again, down to the shapes the sheets show. So:
 > the rest need `k`.
 
 **Derivation.** Every block decoded from the EKC sheets, 2025 and 2026, splits this way,
-and WKC brackets are full powers of two:
+and six of the eight WKC events decoded are full powers of two (D6a):
 
 | `q` | halves | sheet |
 |---|---|---|

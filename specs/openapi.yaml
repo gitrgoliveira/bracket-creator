@@ -4866,6 +4866,62 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/competitions/{id}/export-results:
+    get:
+      tags: [competitions]
+      summary: Export the results workbook
+      description: >-
+        Downloads a workbook with the competition's results as literal values:
+        played scores, standings, winners and decision suffixes. It is distinct
+        from `GET .../export`, which is the blank formula template. A knockout
+        that leaves people out and can still be rebuilt is refused, as on
+        `GET .../export`. One that can no longer be rebuilt is printed with a
+        note naming the pools, never a person. The file is named
+        `results-<id>.xlsx`.
+      security:
+        - TournamentPassword: []
+      parameters:
+        - $ref: '#/components/parameters/CompetitionId'
+      responses:
+        '200':
+          description: Excel file with the results.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: The competition id is malformed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: |
+            `knockout_leaves_out`: a saved knockout it would print leaves people
+            out and can still be rebuilt, so nothing is printed. `competitions`
+            says which, and how many are missing, never who. Rebuild each one first
+            (`POST /api/competitions/{id}/knockout/rebuild`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnockoutLeavesOut'
+        '422':
+          description: >-
+            The competition cannot be exported: a Swiss competition has no
+            static bracket, or its settings cannot form a draw. The error names
+            the fix.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/print/{type}:
     post:
       tags: [competitions]

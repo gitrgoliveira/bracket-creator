@@ -367,7 +367,7 @@ Each row shows the pools the choice makes, who goes through, the byes, and the n
 The table and the tree come from the draw itself, made for the number of people named above the table:
 
 - **On the Add competition form**: your [**Expected participants**](#expected-participants-and-the-estimate-on-a-new-competition). While that is empty, the form shows an example and says so.
-- **In Settings**: the people entered. When the competition uses check-in and somebody has checked in, it is the people checked in.
+- **In Settings**: the people entered. When the competition uses check-in and somebody has checked in, it is the people checked in. Until anyone is entered, it is your Expected participants, or an example while that is empty.
 
 If that number changes before the draw, the table changes with it.
 
@@ -601,6 +601,14 @@ Pool finishers move into the knockout bracket on their own. As soon as a pool's 
 
 ![The Bracket tab of a knockout of ten competitors, part-way through. The first column holds only the two first-round bouts, M1 and M2; everyone else first appears in a quarterfinal. M1 to M4 are scored, each winner ticked and joined to the row they fill. Quarterfinal M5 is marked NOW, the winners of M3 and M4 already face each other in semifinal M7, and the Final waits for the winners of M7 and M8.](../../screenshots/knockout-bracket-in-play.png)
 
+Other pages cover the rest of match play:
+
+- For the four competition formats and the Swiss round-by-round flow, refer to [Formats](formats.md).
+- For team lineups and team scoring rules, refer to [Team tournaments](team-tournaments.md).
+- For how to enter scores and navigate between matches, refer to [Score a match](../court-operators/scoring-a-match.md).
+- For kiken, fusenpai, daihyosen, and other special decisions, refer to [Recording decisions](../court-operators/recording-decisions.md).
+- For naginata divisions, refer to [Naginata](naginata.md); for a kata competition in any art, refer to [Engi](engi.md).
+
 ### When a knockout leaves people out
 
 Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses **Oversized send +1** with some pool winners missing from the knockout. Updating the app does not change a draw that is already saved. The competition's **Overview** then shows a notice such as "9 pool winners have no place in this knockout" and says who they are: by name once their pool is finished, or by pool until then. The competition's card on the dashboard says how many, and tapping the card opens the Overview. Only organisers see either one.
@@ -614,21 +622,13 @@ If the app cannot check, because the connection is down for example, the Overvie
 - A team's lineup for a knockout match moves with the team.
 - The old knockout is kept in the competition's folder, as `bracket.json.replaced-` and the date and time.
 
-Starting the first knockout match closes that door, so the app asks first, on every screen that can start or score one. **Don't start** leaves the match in the queue, so you can rebuild the knockout. **Start anyway** starts it, and the same device does not ask again for that competition. With **Finish + Start Next**, the finished match is saved either way. A device that is offline asks too, and the start is sent when the link is back.
+Once the first knockout match starts, the knockout can no longer be rebuilt, so the app asks first, on every screen that can start or score one. **Don't start** leaves the match in the queue, so you can rebuild the knockout. **Start anyway** starts it, and the same device does not ask again for that competition. With **Finish + Start Next**, the finished match is saved either way. A device that is offline asks too, and the start is sent when the link is back.
 
 A knockout that leaves people out is not printed while it can still be rebuilt. The downloads on **Export & print**, and every PDF that shows the knockout, ask you to rebuild it first. After **Rebuild the knockout**, look at the new one, then download again. **Cancel** downloads nothing. Tags, name sheets and registration sheets show no knockout, so they always print.
 
 In a [self-run](operating-modes.md#self-run-mode) tournament, participants start their own matches, so the public score sheet asks them the same question. It tells them how many are missing, never who. Only you can rebuild the knockout, so check the dashboard before its first match.
 
 Once a knockout match has started, the notice still names the people who are missing, but the knockout can no longer be rebuilt. The workbooks and PDFs then print it with a note on the knockout pages. The note names the pools, never a person: "This knockout was drawn without 9 pool winners: Pool H, I, J, K, L, M, N, O and P".
-
-Other pages cover the rest of match play:
-
-- For the four competition formats and the Swiss round-by-round flow, refer to [Formats](formats.md).
-- For team lineups and team scoring rules, refer to [Team tournaments](team-tournaments.md).
-- For how to enter scores and navigate between matches, refer to [Score a match](../court-operators/scoring-a-match.md).
-- For kiken, fusenpai, daihyosen, and other special decisions, refer to [Recording decisions](../court-operators/recording-decisions.md).
-- For naginata divisions, refer to [Naginata](naginata.md); for a kata competition in any art, refer to [Engi](engi.md).
 
 ## Results and awards
 

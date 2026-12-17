@@ -14,7 +14,8 @@ import (
 // 3rds are new. A draw at two per pool is four quarters of whole blocks, and a
 // pool's 1st and 2nd use two of them, so its 3rd goes to one of the other two:
 // it can meet neither of them before a semifinal. In round 1 a 3rd faces a pool
-// winner where there is one to face, else a 2nd.
+// winner where there is one to face, else a 2nd; in a rare large draw none is
+// left and two 3rds meet.
 //
 // The two settings share this layout and differ in which pools send a 3rd
 // (extraQualifierPools) and in how many pools are cut (poolTargetSizes,

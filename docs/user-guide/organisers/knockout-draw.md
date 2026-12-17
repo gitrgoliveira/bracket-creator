@@ -35,7 +35,7 @@ It takes **Winners per pool** of 1 or 2. The rest of this section is about 1; re
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
 
-On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, and from the quarter-finals on eight.
+On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, from the quarter-finals on eight, and from the round before that on sixteen.
 
 The extra qualifiers take all the first-round places there are. When there are more of them than places, those left over start in the second round, alongside the pool winners. None of them needs fewer wins than a pool winner in the same block.
 
@@ -80,7 +80,7 @@ Seeds can remove them, because a seeded pool can send its second place. Minimum 
 - **Oversized send +1**: each pool larger than the minimum also sends its third place.
 - **Fit the knockout**: the pool sizes are chosen so that winners, runners-up and some third places fill the bracket. The third places come from seeded pools first, then from pools larger than the minimum.
 
-Winners and runners-up stand where Standard puts them. A third place goes into a quarter of the bracket that holds neither of its own pool's other qualifiers. Where the bracket has four quarters, two competitors from one pool can therefore meet no earlier than the semi-finals. In the first round, a third place faces a pool winner where there is one to face, and otherwise a runner-up.
+Winners and runners-up stand where Standard puts them. A third place goes into a quarter of the bracket that holds neither of its own pool's other qualifiers. Where the bracket has four quarters, two competitors from one pool can therefore meet no earlier than the semi-finals. In the first round, a third place faces a pool winner where there is one to face, and otherwise a runner-up. In a few larger draws, no winner or runner-up is left to face, and two third places meet in the first round.
 
 Under **Oversized send +1**, the extra third places can make the bracket one round longer. For example, 26 entrants at a minimum of 3 make eight pools. Their 16 winners and runners-up would fill a bracket of 16, but two third places make it a bracket of 32.
 

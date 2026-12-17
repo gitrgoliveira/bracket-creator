@@ -238,11 +238,11 @@ func TestPoolSizeCeiling(t *testing.T) {
 	t.Run("the skeleton refuses an oversized pool at the allocation", func(t *testing.T) {
 		// Reachable only by a caller that skipped poolTargetSizes, which is
 		// exactly why the bound is asserted here too.
-		assert.Nil(t, buildQualifierSkeleton([]int{4, MaxPoolSize + 1}),
+		assert.Nil(t, buildQualifierSkeleton([]int{4, MaxPoolSize + 1}, nil),
 			"a pool over the ceiling must refuse the shape, not allocate it")
-		assert.Nil(t, poolQualifierPaths([]int{4, MaxPoolSize + 1}, 1, 1))
+		assert.Nil(t, poolQualifierPaths([]int{4, MaxPoolSize + 1}, nil, 1, 1))
 
-		ok := buildQualifierSkeleton([]int{4, MaxPoolSize})
+		ok := buildQualifierSkeleton([]int{4, MaxPoolSize}, nil)
 		require.Len(t, ok, 2)
 		assert.Len(t, ok[1].Players, MaxPoolSize)
 	})

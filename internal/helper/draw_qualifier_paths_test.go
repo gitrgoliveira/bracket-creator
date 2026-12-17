@@ -15,11 +15,8 @@ import (
 // every slot each pool's placeholder actually landed on, across pool counts
 // 3..8, winners 1..2 and courts 1/2/4.
 //
-// The roster is unseeded on purpose: poolQualifierPaths' skeleton has no
-// seed information (see draw_qualifier_paths.go's doc comment on why), so
-// this only exercises the part of the crossing structure the seam claims to
-// reproduce exactly -- pool count, size and poolWinners -- and not the
-// seed-dependent bye placement it explicitly does not promise.
+// The roster is unseeded, so this is the crossing structure alone: pool count,
+// size and poolWinners. TestPoolsAreFilledForTheKnockoutThatIsDrawn adds seeds.
 func TestPoolQualifierPaths_MatchesRealPipeline(t *testing.T) {
 	total := 0
 	for numPools := 3; numPools <= 8; numPools++ {
@@ -46,7 +43,7 @@ func TestPoolQualifierPaths_MatchesRealPipeline(t *testing.T) {
 						targetSizes[i] = len(p.Players)
 					}
 
-					got := poolQualifierPaths(targetSizes, winners, drawCourts)
+					got := poolQualifierPaths(targetSizes, nil, winners, drawCourts)
 					require.Len(t, got, numPools)
 
 					total++
@@ -105,9 +102,9 @@ func TestPoolPositionName_MatchesAssignPlayersToPools(t *testing.T) {
 // BuildKnockoutDraw itself defines, so the seam degrades the same way its
 // underlying draw does rather than panicking or silently returning garbage.
 func TestPoolQualifierPaths_EmptyCases(t *testing.T) {
-	assert.Nil(t, poolQualifierPaths(nil, 1, 2))
-	assert.Nil(t, poolQualifierPaths([]int{4, 4}, 0, 2))
-	assert.Nil(t, poolQualifierPaths([]int{4, 4}, -1, 2))
+	assert.Nil(t, poolQualifierPaths(nil, nil, 1, 2))
+	assert.Nil(t, poolQualifierPaths([]int{4, 4}, nil, 0, 2))
+	assert.Nil(t, poolQualifierPaths([]int{4, 4}, nil, -1, 2))
 }
 
 // TestMinSeedRankPerPool_Deterministic pins minSeedRankPerPool's contract
@@ -170,7 +167,7 @@ func TestPoolQualifierPathsFillBracket_SharedSeedPoolUsesMinRank(t *testing.T) {
 // slot) would not notice a shift among labels that both moved together.
 func TestPoolQualifierPaths_RedOnShiftedSlots(t *testing.T) {
 	targetSizes := []int{4, 4, 4, 4}
-	got := poolQualifierPaths(targetSizes, 1, 2)
+	got := poolQualifierPaths(targetSizes, nil, 1, 2)
 	require.Len(t, got, 4)
 
 	// Cross-check against the real pipeline rather than a hand-picked

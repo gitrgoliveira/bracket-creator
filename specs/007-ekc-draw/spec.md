@@ -1563,12 +1563,9 @@ change if the operator rules differently.
   or has dojo-mates meet later (`improveDojoMeetings`). Both steps read the knockout from a
   draw of unfilled pools, made by the builders that make the real one
   (`draw_qualifier_paths.go`), so a change to the layout here reaches them.
-  - That draw carries the seeds in *Fit the knockout*, and in *Oversized send +1* at two
-    winners per pool. In *Standard*, and in *Oversized send +1* at one winner, it carries
-    none. With seeds set, a pool can then stand elsewhere in the real bracket, and its
-    dojo-mates can meet earlier than these steps worked out. That happens mostly on one or
-    two shiaijo, and with eight seeds on four as well.
-  - It is not a guarantee in any setting. A dojo with more members than there are pools
+  - That draw holds the seeds, as the real one does: the byes go to the best-seeded pools,
+    so without the seeds a pool would be given a place it does not get.
+  - It is not a guarantee. A dojo with more members than there are pools
     has to share one, and a meeting through a crossed 2nd (R4) is best effort.
   - The user guide describes it in `docs/user-guide/organisers/pool-draw.md`.
 - **Pool Draw and Pool Matches sheet layout.** Pool composition logic is unchanged;

@@ -199,9 +199,9 @@ type qualifierMode struct {
 	MinPoolSize int
 	// SeedPoolIndex maps a seed's RANK to the pool index it lands in
 	// (PRE-reorder space, the same space targetSizes is in), as already
-	// computed by this call's own seed-placement step. Only fill-bracket
-	// mode reads it (SelectFillBracketDrafts drafts seeded pools in seed
-	// order); the other two modes ignore it.
+	// computed by this call's own seed-placement step. Every mode reads it:
+	// the byes go to the best-seeded pools, and fill-bracket mode also drafts
+	// seeded pools first (SelectFillBracketDrafts).
 	SeedPoolIndex map[int]int
 	// Deal is which shiaijo the leftover pools go to (fillBracketDeal). Only
 	// fill-bracket mode has any but the usual.
@@ -490,10 +490,6 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// Step 2: seeds first, byte-identical to today's pipeline (see
 	// placeSeedIndices' own doc comment for how that is verified).
 	seedIdx := placeSeedIndices(seeded, numPools, clampCourts(drawCourts), len(players))
-	// SeedPoolIndex is only ever consulted by fill-bracket mode
-	// (poolQualifierPathsFillBracket), but it is cheap enough (at most one
-	// entry per seed) to build unconditionally rather than threading a
-	// mode check through this loop too.
 	seedPoolIdx := make(map[int]int, len(seeded))
 	for si, idx := range seedIdx {
 		// idx is only ever negative when placeSeedIndices ran out of roster
@@ -1306,9 +1302,8 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // mode (bc-dojo Phase 4) selects WHICH of the three skeleton builders does
 // that scoring: production runs a different knockout builder per
 // state.Competition.ExtraQualifiers, and the tree scored against must be
-// the tree that mode actually cuts (see the file-level comment). overrides
-// for larger-pools mode, and the seed-pool map for fill-bracket mode, are
-// both derived from POST-reorder sizes/indices here, matching what
+// the tree that mode actually cuts (see the file-level comment). The seed-pool
+// map, and the overrides for larger-pools mode, are both derived from POST-reorder sizes/indices here, matching what
 // production's own real-pool derivation (extraQualifierPools,
 // SelectFillBracketDrafts) reads off the ACTUAL stored pools -- which are
 // always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
@@ -1344,11 +1339,11 @@ func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode
 		postSlots = poolQualifierPathsThirds(postSizes, mode, postSeedPoolIdx, numCourts)
 	case mode.ExtraQualifiers == QualifierModeLargerPools:
 		overrides := extraQualifierOverridesFromSizes(postSizes, mode.MinPoolSize, poolWinners)
-		postSlots = poolQualifierPathsPerPool(postSizes, poolWinners, overrides, numCourts)
+		postSlots = poolQualifierPathsPerPool(postSizes, postSeedPoolIdx, poolWinners, overrides, numCourts)
 	case mode.ExtraQualifiers == QualifierModeFillBracket:
 		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, drawnCourts(numPools, numCourts, mode.Deal), numCourts)
 	default:
-		postSlots = poolQualifierPaths(postSizes, poolWinners, numCourts)
+		postSlots = poolQualifierPaths(postSizes, postSeedPoolIdx, poolWinners, numCourts)
 	}
 	if postSlots == nil {
 		return nil

@@ -7,32 +7,25 @@ package helper
 // this many qualifiers each, which knockout leaf slot does pool i's Nth
 // qualifier land on?"
 //
-// The answer only needs pool COUNT, pool SIZE and poolWinners -- never a
-// court index, and never who is actually in a pool. route() (draw.go) and
-// its supporting arithmetic (subdivideCourts, assignHalvedBlocks,
-// applyRegionDepthPreference, blockForRank) read only player COUNTS and
-// pool/rank INDICES to decide which block a qualifier is routed to; nothing
-// there reads a player's seed. So a SKELETON draw, built from placeholder
-// pools that carry nobody, reproduces the exact same crossing pattern
-// (R4a/b/c, D3, D5 in specs/007-ekc-draw/spec.md) the real per-competition
-// draw will use once pools are filled -- which is what lets the region-aware
-// distributor score a candidate pool before either the roster or the courts
-// are decided.
+// The answer needs each pool's SIZE, how many it sends up, and which pools
+// hold SEEDS -- never who else is in a pool. All of that is fixed before an
+// unseeded player is placed: the seeds go first, and nothing moves them
+// afterwards. So a SKELETON draw, built from placeholder pools of the real
+// sizes with the seeds on them, is the draw the competition will get, and the
+// region-aware distributor can score a candidate pool by the place it will
+// really have.
 //
-// What a skeleton draw cannot reproduce exactly is which occupant a block's
-// STRUCTURAL BYE favours once the real pools turn out to carry seeds:
-// byePrecedenceLess (draw.go) reads poolSeedRank, which a placeholder pool
-// never has, so a seeded pool's exact leaf slot can shift by one bye
-// compared with this skeleton's all-unseeded one. That only ever perturbs
-// the fine position INSIDE a block, never which block/region a qualifier is
-// routed to, and it is an accepted approximation for the dojo-spread
-// heuristic this feeds (the distributor's own seed placement is untouched
-// and byte-identical to today's pipeline; this seam is only ever consulted
-// for UNSEEDED players). See the Phase 3 scorecard for whether that
-// approximation costs anything measurable.
+// The seeds have to be there. route() (draw.go) sends a qualifier to its block
+// from pool and rank indices alone, but the place inside the block goes by
+// seed: the byes go to the best-seeded pools (byePrecedenceLess) and the
+// others close up around them, and on one shiaijo a block is the whole half.
+// A skeleton without seeds therefore showed the distributor another pool's
+// place, and dojo-mates it had kept apart met in the first round.
+// TestPoolsAreFilledForTheKnockoutThatIsDrawn holds every setting to this.
 
 // poolQualifierPaths builds a skeleton knockout draw from pool target SIZES
-// alone and returns, for each pool (by its 0-based position in targetSizes,
+// and the seeds' pools (seedPoolIdx, seed RANK -> index into targetSizes)
+// and returns, for each pool (by its 0-based position in targetSizes,
 // the same order BuildKnockoutDraw's `pools` argument is in), the knockout
 // leaf slot of every qualifier that pool sends up: rank 1 (the pool winner)
 // through min(poolWinners, that pool's own size).
@@ -46,11 +39,11 @@ package helper
 //
 // Returns nil for no pools or poolWinners <= 0, matching BuildKnockoutDraw's
 // own nil case.
-func poolQualifierPaths(targetSizes []int, poolWinners, numCourts int) [][]int {
+func poolQualifierPaths(targetSizes []int, seedPoolIdx map[int]int, poolWinners, numCourts int) [][]int {
 	if len(targetSizes) == 0 || poolWinners <= 0 {
 		return nil
 	}
-	skeleton := buildQualifierSkeleton(targetSizes)
+	skeleton := buildQualifierSkeleton(targetSizes, seedPoolIdx)
 	draw := BuildKnockoutDraw(skeleton, poolWinners, numCourts)
 	if draw == nil {
 		return nil
@@ -61,23 +54,24 @@ func poolQualifierPaths(targetSizes []int, poolWinners, numCourts int) [][]int {
 // buildQualifierSkeleton builds the placeholder []Pool poolQualifierPaths and
 // its two mode-specific siblings below all build a skeleton draw from: one
 // pool per target size, named exactly as assignPlayersToPools would name it
-// once cut, holding that many zero-value Players and nobody else. Shared so
-// the three skeleton builders cannot drift on naming or sizing.
+// once cut, holding that many zero-value Players and nobody else, with each
+// seeded pool's best seed on the first of them (minSeedRankPerPool). Shared so
+// the skeleton builders cannot drift on naming, sizing or seeds.
 //
 // Returns nil when any pool would exceed MaxPoolSize, which every caller
 // already treats as "this shape is not supported" (their own documented nil
 // return). poolTargetSizes refuses such a pool first, with an error naming the
 // size, so this is the bound at the allocation rather than the one the
 // operator ever sees.
-func buildQualifierSkeleton(targetSizes []int) []Pool {
+func buildQualifierSkeleton(targetSizes []int, seedPoolIdx map[int]int) []Pool {
 	skeleton := make([]Pool, len(targetSizes))
 	for i, size := range targetSizes {
 		if size < 0 {
 			size = 0
 		}
 		// The skeleton holds one placeholder seat per pool seat, because the
-		// draw builder reads pool LENGTHS (poolLoad, playersPerBlock) and the
-		// fill-bracket mode writes a seed onto the first of them, so the
+		// draw builder reads pool LENGTHS (poolLoad, playersPerBlock) and a
+		// seeded pool's seed goes onto the first of them, so the
 		// allocation cannot be replaced by a count. Bound it here, where it
 		// happens: poolTargetSizes has already refused a pool this size and
 		// told the operator why, so reaching this is a caller that skipped
@@ -90,6 +84,12 @@ func buildQualifierSkeleton(targetSizes []int) []Pool {
 			PoolName: poolPositionName(i),
 			Players:  make([]Player, size),
 		}
+	}
+	for idx, rank := range minSeedRankPerPool(seedPoolIdx) {
+		if idx < 0 || idx >= len(skeleton) || len(skeleton[idx].Players) == 0 {
+			continue
+		}
+		skeleton[idx].Players[0].Seed = rank
 	}
 	return skeleton
 }
@@ -142,11 +142,11 @@ func qualifierSlotsFromLeaves(draw *KnockoutDraw, skeleton []Pool, ranks func(po
 // will end up holding.
 //
 // Returns nil when BuildKnockoutDrawPerPool has nothing to draw.
-func poolQualifierPathsPerPool(targetSizes []int, defaultWinners int, overrides map[int]int, numCourts int) [][]int {
+func poolQualifierPathsPerPool(targetSizes []int, seedPoolIdx map[int]int, defaultWinners int, overrides map[int]int, numCourts int) [][]int {
 	if len(targetSizes) == 0 || defaultWinners <= 0 {
 		return nil
 	}
-	skeleton := buildQualifierSkeleton(targetSizes)
+	skeleton := buildQualifierSkeleton(targetSizes, seedPoolIdx)
 	draw := BuildKnockoutDrawPerPool(skeleton, defaultWinners, overrides, numCourts)
 	if draw == nil {
 		return nil
@@ -188,31 +188,11 @@ func minSeedRankPerPool(seedPoolIdx map[int]int) map[int]int {
 	return out
 }
 
-// buildSeededSkeleton is buildQualifierSkeleton with each seeded pool's best seed
-// on its first placeholder.
-//
-// It records the MINIMUM seed rank per pool (bc-dojo-least-conflicted-pool
-// FIX 2), via minSeedRankPerPool -- see that function's own doc comment
-// for why a plain `skeleton[idx].Players[0].Seed = rank` range-assign is
-// wrong here. At one winner per pool only fill-bracket needs it: the standard
-// skeleton carries no seeds, and larger-pools' overrides map is consumed by
-// keyed lookup, never by a range-assign into a shared slot.
-func buildSeededSkeleton(targetSizes []int, seedPoolIdx map[int]int) []Pool {
-	skeleton := buildQualifierSkeleton(targetSizes)
-	for idx, rank := range minSeedRankPerPool(seedPoolIdx) {
-		if idx < 0 || idx >= len(skeleton) || len(skeleton[idx].Players) == 0 {
-			continue
-		}
-		skeleton[idx].Players[0].Seed = rank
-	}
-	return skeleton
-}
-
 // poolQualifierPathsThirds is poolQualifierPaths for the draws that send some
 // pools' 3rds (draw_thirds.go), over the pools and the draw DrawPoolKnockout will
 // choose. Returns nil when there is nothing to draw.
 func poolQualifierPathsThirds(targetSizes []int, mode qualifierMode, seedPoolIdx map[int]int, numCourts int) [][]int {
-	skeleton := buildSeededSkeleton(targetSizes, seedPoolIdx)
+	skeleton := buildQualifierSkeleton(targetSizes, seedPoolIdx)
 	draw, sends, err := DrawPoolKnockout(skeleton, mode.MinPoolSize, 2, mode.ExtraQualifiers, numCourts)
 	if err != nil || draw == nil {
 		return nil
@@ -248,7 +228,7 @@ func poolQualifierPathsFillBracket(targetSizes []int, minSize int, seedPoolIdx m
 	if len(targetSizes) == 0 {
 		return nil
 	}
-	skeleton := buildSeededSkeleton(targetSizes, seedPoolIdx)
+	skeleton := buildQualifierSkeleton(targetSizes, seedPoolIdx)
 
 	draftIdx, err := selectFillBracketDraftIndices(skeleton, minSize, poolCourt, numCourts)
 	if err != nil {

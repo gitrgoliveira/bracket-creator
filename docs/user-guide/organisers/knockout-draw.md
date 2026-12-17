@@ -288,16 +288,17 @@ These three examples show the shapes the rules produce. In each of them the qual
 
 Pools are allocated in order: 1 to 5 on shiai-jo A, 6 to 10 on B, 11 to 14 on C, 15 to 18 on D.
 
-| Shiai-jo | Pools | First round |
+| Shiai-jo | Pools | First match of each competitor |
 |---|---|---|
-| A | 1 to 5 | Pool 1 byes; 2 v 3; 4 v 5 |
-| B | 6 to 10 | Pool 6 byes; 7 v 8; 9 v 10 |
-| C | 11 to 14 | 11 v 12; 13 v 14 |
-| D | 15 to 18 | 15 v 16; 17 v 18 |
+| A | 1 to 5 | Pool 1 byes; 2 v 3 (first round); 4 v 5 (second round) |
+| B | 6 to 10 | Pool 6 byes; 7 v 8 (first round); 9 v 10 (second round) |
+| C | 11 to 14 | 11 v 12; 13 v 14 (both second round) |
+| D | 15 to 18 | 15 v 16; 17 v 18 (both second round) |
 
 What this shows:
 
-- **Nothing crosses at one qualifier per pool.** Every first-round match is between two pools of the same shiai-jo.
+- **Nothing crosses at one qualifier per pool.** Every one of these matches is between two pools of the same shiai-jo.
+- **Only two matches are in the first round.** Rounds count back from the final, so the A and B half is one round deeper. The competitors in 4 v 5, 9 v 10 and everything on C and D start one round later, as in [the block of five above](#byes).
 - **Byes are a property of the block, not of the seeding.** Shiai-jo A and B hold five pools each, which do not fill eight slots, so each grants a bye. Shiai-jo C and D hold four each, which fill four slots. On C and D nobody receives a bye, however the seeds are set.
 - **Blocks can differ in depth even on four shiai-jo.** A five-pool block needs three rounds to produce its survivor where a four-pool block needs two. The A and B half of the draw is therefore one round deeper than the C and D half.
 

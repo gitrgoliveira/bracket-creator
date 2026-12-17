@@ -304,18 +304,17 @@ What this shows:
 
 ### Seven pools, one qualifier per pool, four shiai-jo
 
-Pools split 2 / 1 / 2 / 2. Shiai-jo A holds pools 1 and 2, B holds pool 3, C holds pools 4 and 5, D holds pools 6 and 7. Three pools are seeded: 1, 3 and 4.
+Pools split 2 / 2 / 2 / 1. Shiai-jo A holds pools 1 and 2, B holds pools 3 and 4, C holds pools 5 and 6, D holds pool 7. No pool is seeded.
 
-- Pool 1 v pool 2 on shiai-jo A. The winner goes through to the first semi-final.
-- Pool 3, the only pool on shiai-jo B and a seeded one, byes straight into that semi-final.
-- Pool 4 v pool 5 on shiai-jo C, and pool 6 v pool 7 on shiai-jo D. Those two winners meet in the second semi-final.
+- Pool 1 v pool 2 on shiai-jo A, and pool 3 v pool 4 on shiai-jo B. Those two winners meet in the first semi-final.
+- Pool 5 v pool 6 on shiai-jo C. The winner goes through to the second semi-final.
+- Pool 7, the only pool on shiai-jo D, byes straight into that second semi-final.
 
 What this shows:
 
-- **Unequal pools per shiai-jo are normal.** The A and B half of the draw holds three competitors, the C and D half holds four.
-- **The bye belongs to the block, and goes to a seeded pool.** Shiai-jo B's block holds one competitor, who has nobody to fight there, so it carries the half's only bye. That bye lands on a seeded pool's winner.
-- **The shallow block goes to the shiai-jo with the fewest pools.** Shiai-jo B has one pool, fewer than any other. Its occupant reaches the semi-final without playing, while shiai-jo A's occupants play a match first.
-- **Three seeds is a normal configuration.** The three seeded pools sit on three different shiai-jo.
+- **Unequal pools per shiai-jo are normal.** The A and B half of the draw holds four competitors, the C and D half holds three.
+- **The bye belongs to the block.** Shiai-jo D's block holds one competitor, who has nobody to fight there, so it carries the draw's only bye. Seeds do not move it.
+- **The last shiai-jo has the fewest pools.** The earlier shiai-jo take one pool more when the pools do not divide evenly, so seven pools on four shiai-jo split 2 / 2 / 2 / 1. The occupant of shiai-jo D reaches the semi-final without playing, while every other pool winner plays a match first.
 
 ### Seven pools, two qualifiers per pool, four shiai-jo
 

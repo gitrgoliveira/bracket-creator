@@ -83,7 +83,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 		for _, seeds := range seedCounts {
 			t.Run(fmt.Sprintf("standard with %d seeds on %d shiaijo", seeds, courts), func(t *testing.T) {
 				t.Parallel()
-				for _, numPools := range sweepSizes(max(2, courts), 70) {
+				for _, numPools := range sweepSizes(max(2, courts), 70, 3, 5) {
 					for winners := 1; winners <= 3; winners++ {
 						pools, drawCourts, err := BuildPoolPhaseTreeAwareWithMode(seededPlayers(3*numPools+2, seeds), 3, false, courts, winners, QualifierModeStandard)
 						require.NoError(t, err)
@@ -126,7 +126,7 @@ func TestTopFourSeedsMeetNoEarlierThanTheyShould(t *testing.T) {
 
 				t.Run(fmt.Sprintf("oversized, minimum %d with %d seeds on %d shiaijo", minSize, seeds, courts), func(t *testing.T) {
 					t.Parallel()
-					for _, entrants := range sweepSizes(max(2, courts)*minSize, 71*minSize-1) {
+					for _, entrants := range sweepSizes(max(2, courts)*minSize, 71*minSize-1, 3*minSize+2, 7*minSize+2) {
 						if entrants%minSize == 0 {
 							continue // no oversized pool: the standard draw
 						}

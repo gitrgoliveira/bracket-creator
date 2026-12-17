@@ -991,8 +991,10 @@ interleaved so that round 1 mixes ranks. **R6** then decides who holds the short
 while an occupant on a long path outranks one on a short path, the best of them trades
 places with the nearest it outranks (`grantShorterPaths`). Pool order alone never moves
 anyone, and neither does load in a uniform block of 9 to 16, which the sheets lay
-consecutively (**R6(c)**). In *Oversized send +1* load never counts: the extra 2nd is what
-the larger pool gets (operator ruling, 2026-08-19), and the extras take the round-1 places first.
+consecutively (**R6(c)**). In *Oversized send +1* load never counts: the extra qualifier is
+what the larger pool gets (operator ruling, 2026-08-19). With one winner per pool the extras
+take the round-1 places first. With two per pool load does not count in *Fit the knockout*
+either, since both settings share one layout (`buildThirdsDraw`).
 Last, the seeds **D6** places are moved apart without changing anybody's path length
 (`separateSeeds`).
 

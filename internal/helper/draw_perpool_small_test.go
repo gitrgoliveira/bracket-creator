@@ -369,7 +369,7 @@ func TestPerPoolDrawsEverySize(t *testing.T) {
 				}
 				late := map[int]bool{}
 				for _, seeds := range seedCounts {
-					for _, entrants := range sweepSizes(minSize+1, 300) {
+					for _, entrants := range sweepSizes(minSize+1, 300, 7*minSize+6) {
 						if entrants%minSize == 0 {
 							continue // no oversized pool, so no extra qualifier
 						}

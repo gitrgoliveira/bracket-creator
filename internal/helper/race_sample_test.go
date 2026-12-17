@@ -18,8 +18,10 @@ const raceSizeShare = 16
 // choice, the same on every run, in ascending order. A fixed stride is not used
 // because the rules turn on a size's remainder by the minimum pool size, and a
 // stride would always land on the same remainders and skip whole families.
-// Every size is still drawn and checked by make go/test.
-func sweepSizes(from, to int) []int {
+// always names sizes inside the range that it must visit too: the few a rule
+// makes an exception for, which a sample would miss. Every size is still drawn
+// and checked by make go/test.
+func sweepSizes(from, to int, always ...int) []int {
 	if to < from {
 		return nil
 	}
@@ -32,12 +34,17 @@ func sweepSizes(from, to int) []int {
 	}
 	keep := max(1, len(all)/raceSizeShare)
 	idx := rand.New(rand.NewPCG(0x5eed, uint64(from)<<32|uint64(to))).Perm(len(all))[:keep]
-	slices.Sort(idx)
-	out := make([]int, 0, keep)
+	out := make([]int, 0, keep+len(always))
 	for _, i := range idx {
 		out = append(out, all[i])
 	}
-	return out
+	for _, n := range always {
+		if from <= n && n <= to {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 func TestSweepSizes_AllWithoutRaceAndAFixedShareWithIt(t *testing.T) {
@@ -54,6 +61,10 @@ func TestSweepSizes_AllWithoutRaceAndAFixedShareWithIt(t *testing.T) {
 	}
 	if len(slices.Compact(slices.Clone(got))) != len(got) {
 		t.Fatalf("sweepSizes repeats a size: %v", got)
+	}
+	if got := sweepSizes(10, 209, 9, 11, 11, 12, 210); !slices.Contains(got, 11) || !slices.Contains(got, 12) ||
+		slices.Contains(got, 9) || slices.Contains(got, 210) || len(slices.Compact(slices.Clone(got))) != len(got) {
+		t.Fatalf("sweepSizes with named sizes gave %v, want 11 and 12 once each and nothing outside the range", got)
 	}
 	if got := sweepSizes(5, 4); got != nil {
 		t.Fatalf("an empty range gave %v", got)

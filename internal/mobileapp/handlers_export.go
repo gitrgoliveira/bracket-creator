@@ -116,7 +116,9 @@ func recordTagsPrintout(store *state.Store, hub Broadcaster, kind, compID, addre
 //
 // This streams a RESULTS-populated workbook (played scores, decision marks and
 // knockout results written as values; the pool standings, Rank column and
-// Ranking lists stay live formulas) built by internal/export.
+// Ranking lists stay live formulas, except that a pool the sheet would rank
+// differently from the app has its ranks written as values, with a note) built
+// by internal/export.
 // It is deliberately DISTINCT from the sibling GET .../export, which renders a
 // blank formula template that feeds the PDF pipeline; registering the same path
 // twice would panic Gin at startup. Read-only: it loads state and writes

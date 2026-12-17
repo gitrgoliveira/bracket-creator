@@ -548,7 +548,7 @@ func PoolCount(numPlayers, poolSize int, isMax bool) int {
 // pass (improveDojoMeetings) that closes the one residual the forward pass
 // alone cannot see. That exchange pass is a different animal from the
 // deleted post-fill repair: it is scored on a four-tier lexicographic
-// objective led by a total spread-cap excess delta, then the winner-path
+// objective led by the pairs of dojo-mates sharing a pool, then the winner-path
 // metric, then an all-qualifier best-effort tie-break (see
 // improveDojoMeetings' own doc comment for the full tier list), touches
 // only unseeded-for-unseeded swaps, and is a no-op on the

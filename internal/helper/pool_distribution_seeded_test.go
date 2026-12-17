@@ -2,6 +2,7 @@ package helper
 
 import (
 	"fmt"
+	"math/rand/v2"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -117,6 +118,46 @@ func TestSeededDrawKeepsTwoDojoMatesOutOfTheFirstRound(t *testing.T) {
 						}
 					}
 				})
+			}
+		}
+	}
+}
+
+// TestDojoMatesShareAPoolOnlyWhenTheyMust: a dojo is spread over the pools as
+// evenly as it can be, even where that lets its members meet earlier in the
+// knockout, since a pool match between them is certain and a knockout one is not
+// (operator ruling 2026-12-17). The swaps are pairwise, so in rare seeded draws
+// one pair too many is left; none of these rosters is one.
+func TestDojoMatesShareAPoolOnlyWhenTheyMust(t *testing.T) {
+	for _, setting := range []string{QualifierModeStandard, QualifierModeLargerPools, QualifierModeFillBracket} {
+		for _, minSize := range []int{3, 4} {
+			for _, winners := range []int{1, 2} {
+				for _, seeds := range []int{0, 4} {
+					for _, dojos := range []int{8, 16, 30} {
+						t.Run(fmt.Sprintf("%q/min=%d/winners=%d/seeds=%d/dojos=%d", setting, minSize, winners, seeds, dojos), func(t *testing.T) {
+							for _, n := range sweepSizes(5*minSize, 100, 5*minSize) {
+								rng := rand.New(rand.NewPCG(uint64(n), uint64(dojos)))
+								players := seededRoster(n, seeds)
+								members := map[string]int{}
+								for i := range players {
+									players[i].Dojo = fmt.Sprintf("Dojo%02d", rng.IntN(dojos))
+									members[players[i].Dojo]++
+								}
+								pools, _ := filledPools(t, players, minSize, winners, setting, 1)
+								for _, pool := range pools {
+									sharing := map[string]int{}
+									for _, p := range pool.Players {
+										sharing[p.Dojo]++
+									}
+									for dojo, total := range members {
+										fewest, most := total/len(pools), (total+len(pools)-1)/len(pools)
+										assert.True(t, sharing[dojo] >= fewest && sharing[dojo] <= most, "%d entrants: %s holds %d of %s, which has %d members over %d pools", n, pool.PoolName, sharing[dojo], dojo, total, len(pools))
+									}
+								}
+							}
+						})
+					}
+				}
 			}
 		}
 	}

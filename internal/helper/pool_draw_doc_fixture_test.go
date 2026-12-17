@@ -2,9 +2,7 @@ package helper
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
-	"sort"
 	"strings"
 	"testing"
 
@@ -140,7 +138,8 @@ func TestPoolDrawDocWalkthroughMatchesTheDraw(t *testing.T) {
 				"recorded pools after the descent")
 
 			// Stage two: the exchange pass, which the widget reports rather
-			// than replays, so the exchanges it names have to be the real ones.
+			// than works out, so the exchanges it names have to end on the
+			// pools the pass leaves, seat for seat.
 			exchanged := make([]Pool, len(descended))
 			for i := range descended {
 				exchanged[i] = Pool{
@@ -149,7 +148,7 @@ func TestPoolDrawDocWalkthroughMatchesTheDraw(t *testing.T) {
 				}
 			}
 			improveDojoMeetings(exchanged, slots, ids)
-			assert.Equal(t, docDrawSwaps(preset, descended, exchanged), preset.Exchanges,
+			assert.Equal(t, docDrawNames(exchanged), docDrawReplay(t, docDrawNames(descended), preset.Exchanges),
 				"recorded exchanges")
 
 			// And the whole draw, the pools the page finally shows.
@@ -164,54 +163,26 @@ func TestPoolDrawDocWalkthroughMatchesTheDraw(t *testing.T) {
 	}
 }
 
-// docDrawSwaps reports the exchange pass's effect the way the page states it:
-// the pairs of competitors that traded pools. It fails the test rather than
-// guessing if the movement is not a set of clean pairs, since the page has no
-// way to describe anything else.
-func docDrawSwaps(preset docDrawPreset, before, after []Pool) []docDrawSwap {
-	poolOf := func(pools []Pool) map[string]int {
-		m := make(map[string]int)
-		for i, p := range pools {
-			for _, pl := range p.Players {
-				m[pl.Name] = i
+// docDrawReplay trades the recorded pairs, in order, the way the page does: each
+// competitor takes the other's seat.
+func docDrawReplay(t *testing.T, pools [][]string, swaps []docDrawSwap) [][]string {
+	t.Helper()
+	seat := func(name string) *string {
+		for _, pool := range pools {
+			for i := range pool {
+				if pool[i] == name {
+					return &pool[i]
+				}
 			}
 		}
-		return m
+		t.Fatalf("the recorded exchanges name %s, who is in no pool", name)
+		return nil
 	}
-	from, to := poolOf(before), poolOf(after)
-
-	moved := make([]string, 0, 4)
-	for name, was := range from {
-		if to[name] != was {
-			moved = append(moved, name)
-		}
+	for _, swap := range swaps {
+		a, b := seat(swap.A), seat(swap.B)
+		*a, *b = *b, *a
 	}
-	sort.Strings(moved)
-
-	swaps := make([]docDrawSwap, 0, len(moved)/2)
-	taken := make(map[string]bool, len(moved))
-	for _, a := range moved {
-		if taken[a] {
-			continue
-		}
-		for _, b := range moved {
-			if b == a || taken[b] {
-				continue
-			}
-			if from[a] == to[b] && from[b] == to[a] {
-				taken[a], taken[b] = true, true
-				swaps = append(swaps, docDrawSwap{A: a, B: b})
-				break
-			}
-		}
-	}
-	for _, name := range moved {
-		if !taken[name] {
-			panic(fmt.Sprintf("preset %s: %s moved pools without a partner, which the page "+
-				"cannot describe as an exchange", preset.ID, name))
-		}
-	}
-	return swaps
+	return pools
 }
 
 // The pool draw allocates a placeholder seat per pool seat while it works out

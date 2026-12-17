@@ -128,14 +128,16 @@
         ],
         "exchanges": [
           {"a": "Abbott", "b": "Dalton"},
-          {"a": "Grady", "b": "Pike"}
+          {"a": "Dalton", "b": "Naylor"},
+          {"a": "Hale", "b": "Vance"},
+          {"a": "Ellis", "b": "Pike"}
         ],
         "pools": [
-          ["Dalton", "Hale", "Quinn", "Rowe"],
-          ["Barrow", "Pike", "Mercer", "Vance"],
-          ["Abbott", "Keane", "Naylor", "Wren"],
-          ["Ellis", "Sharpe", "Tate", "Usher"],
-          ["Chase", "Judd", "Lowry", "Grady"],
+          ["Naylor", "Vance", "Quinn", "Rowe"],
+          ["Barrow", "Grady", "Mercer", "Hale"],
+          ["Abbott", "Keane", "Dalton", "Wren"],
+          ["Pike", "Sharpe", "Tate", "Usher"],
+          ["Chase", "Judd", "Lowry", "Ellis"],
           ["Fenn", "Innes", "Oakes", "Yates"]
         ]
       }
@@ -484,12 +486,13 @@
 
   // exchangeSteps turns the recorded exchanges into steps of their own. The
   // widget replays the descent, but it does not re-run the exchange pass that
-  // follows it: those exchanges are recorded alongside the roster and pinned
-  // against the application by a Go test, so what the board ends on is the
-  // draw the application makes, not an approximation of it.
+  // follows it: those exchanges are recorded alongside the roster, and a Go
+  // test checks that they end on the application's pools, seat for seat, so
+  // what the board ends on is the draw the application makes, not an
+  // approximation of it.
   function exchangeSteps(preset, placedCount) {
     var closing = "Every competitor is placed. The draw now looks at the finished sheet for " +
-      "an exchange that would keep a dojo apart for longer.";
+      "an exchange that would keep dojo-mates apart better.";
     if (!preset.exchanges.length) {
       return [{
         kind: "settled",
@@ -504,7 +507,8 @@
         a: ex.a,
         b: ex.b,
         why: (i === 0 ? closing + " " : "") + ex.a + " and " + ex.b +
-          " trade pools, which pushes their dojos' first meeting later in the knockout. " +
+          " trade pools, so that fewer dojo-mates share a pool or a dojo's first meeting " +
+          "in the knockout comes later. " +
           "Exchanging is the last thing the draw does."
       };
     });

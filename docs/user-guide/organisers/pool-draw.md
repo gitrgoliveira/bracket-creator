@@ -39,14 +39,15 @@ With more seeded ranks than pools, the extra seed takes the next pool with room 
 
 The dojo is the only thing the draw keeps apart. Sharing a name is not a conflict. Two competitors can share a name only when their dojos differ. A second entry with both the same name and the same dojo is refused as a duplicate of the same person. Namesakes are two different people, and they may fight in the same pool. The sheet tells them apart by dojo and by competitor number.
 
-Once every competitor has a pool, the draw examines the finished result and exchanges competitors between pools where that keeps dojos apart longer, and only then. Every exchange keeps to these rules:
+Once every competitor has a pool, the draw examines the finished result and exchanges competitors between pools where that keeps dojo-mates apart better, and only then. Every exchange keeps to these rules:
 
 - An exchange is taken only when it helps.
-- A dojo's first meeting against a pool's own winner may never get earlier because of one.
+- Different pools come first. An exchange that leaves fewer dojo-mates sharing a pool is taken even when they could then meet earlier in the knockout, because a pool match between them is certain and a knockout one is not.
+- Any other exchange may never make a dojo's first meeting between pool winners earlier.
 - Pool sizes never change.
 - A seeded competitor is never moved.
 
-Where a second qualifier's crossing is involved, described below, keeping that meeting apart is a best effort rather than a guarantee. An exchange may occasionally let one such meeting move earlier, when doing so still leaves every winner-path meeting the same or later. On a roster where no dojo can be kept apart any better, the pools come out exactly as placed.
+Where a second qualifier's crossing is involved, described below, keeping that meeting apart is a best effort rather than a guarantee. An exchange may occasionally let one such meeting move earlier, as long as it keeps to the rules above. On a roster where no dojo can be kept apart any better, the pools come out exactly as placed.
 
 ### Watch a draw being made
 
@@ -64,11 +65,11 @@ Once a dojo has one member in every pool, some of its members must share. The dr
 
 Two of its members meeting in a pool is arithmetic, not a shortcoming. A dojo with more members than pools cannot avoid it. The draw's job is to make it as rare as the numbers allow.
 
-Setting seeds does not cost you any of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A roster spreads its dojos just as well seeded as unseeded.
+Setting seeds does not cost you any of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A seeded roster almost always spreads its dojos as evenly as an unseeded one. In rare draws, the fixed seeds leave one pair of dojo-mates sharing a pool that they could have avoided. The **Draw review** card, described below, shows it.
 
 ## Dojo-mates and the knockout
 
-Keeping dojo-mates out of one pool is only half the job. Two members of one dojo in different pools can still be drawn to meet in the very first knockout match, if their pools feed neighbouring slots. Because every placement is made against the knockout tree, the draw pushes that first dojo-mate meeting as late as the bracket allows. In particular, it keeps that meeting out of the first round wherever any arrangement of the pools could.
+Keeping dojo-mates out of one pool is only half the job. Two members of one dojo in different pools can still be drawn to meet in the very first knockout match, if their pools feed neighbouring slots. Because every placement is made against the knockout tree, the draw pushes that first dojo-mate meeting as late as it can. Different pools still come first: the draw never puts two dojo-mates in one pool just to stop them meeting early in the knockout.
 
 With two qualifiers per pool the second place crosses to a partner region. A crossed second meeting a dojo-mate there is chance the draw cannot rule out. It still makes a best effort. Where two pools serve a competitor equally well, the draw prefers the one whose crossing lands its qualifiers furthest from the rest of the dojo. Beyond that, the limits are the sheet's own arithmetic, and they are worth knowing at the desk:
 

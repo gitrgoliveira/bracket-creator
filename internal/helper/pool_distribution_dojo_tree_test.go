@@ -263,7 +263,7 @@ func TestDojoTreeDescent_DojoOptimumGuard(t *testing.T) {
 }
 
 // TestProduction_DeepOversubscription_SpreadTierClosesLastSeat is the
-// pinned regression for improveDojoMeetings' tier (a) (cap excess, this
+// pinned regression for improveDojoMeetings' tier (a) (pool sharing, this
 // file's own top-of-file... see pool_distribution_tree_aware.go's
 // improveDojoMeetings doc comment for the tier's full rationale): the
 // "dojo/deep-oversubscription" shape (draw_shapes_golden_test.go, 24
@@ -275,7 +275,7 @@ func TestDojoTreeDescent_DojoOptimumGuard(t *testing.T) {
 // PLACEMENT can route around that. The exchange pass, running AFTER every
 // player already has a seat, can: it trades a member of the over-cap pool
 // for a member of a different dojo sitting in an at-cap-minus-one pool,
-// which strictly reduces total excess with no forward-only guard's
+// which strictly reduces pool sharing with no forward-only guard's
 // blindness to contend with. Operator ruling: "provably irreducible" was
 // wrong for the shipped (descent-alone) placement ORDER specifically, not
 // for this problem in general -- the OLD (pre-descent) fill+repair

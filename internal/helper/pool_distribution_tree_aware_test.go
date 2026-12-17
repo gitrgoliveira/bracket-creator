@@ -691,24 +691,11 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 	count := dojoCounter(func(poolIdx int, id int) int {
 		return countDojoInPool(pools[poolIdx], idOfID[id], keys)
 	})
-	// Normalized via DojoKey (bc-drwx item 3), matching the real function,
-	// so this reference's only remaining difference from it is the caching
-	// this test exists to isolate (see this function's own doc comment).
-	footprint := make(map[string]int, len(roster))
-	for _, p := range roster {
-		footprint[keys.of(p.Dojo)]++
-	}
 	numPools := len(pools)
-	optimum := func(dojo string) int {
-		return (footprint[keys.of(dojo)] + numPools - 1) / numPools
+	sharingPairs := func(count int) int {
+		return count * (count - 1) / 2
 	}
-	excessOf := func(dojo string, count int) int {
-		if over := count - optimum(dojo); over > 0 {
-			return over
-		}
-		return 0
-	}
-	totalExcess := func() int {
+	totalSharing := func() int {
 		total := 0
 		counts := map[string]int{}
 		for i := range pools {
@@ -718,14 +705,14 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 			for _, pl := range pools[i].Players {
 				counts[keys.of(pl.Dojo)]++
 			}
-			for d, c := range counts {
-				total += excessOf(d, c)
+			for _, c := range counts {
+				total += sharingPairs(c)
 			}
 		}
 		return total
 	}
-	objective := func() (excess, roundOnes, negSum, allQualNegSum int) {
-		excess = totalExcess()
+	objective := func() (sharing, roundOnes, negSum, allQualNegSum int) {
+		sharing = totalSharing()
 		seen := map[string]bool{}
 		for i := range pools {
 			for _, pl := range pools[i].Players {
@@ -745,7 +732,7 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 				}
 			}
 		}
-		return excess, roundOnes, negSum, allQualNegSum
+		return sharing, roundOnes, negSum, allQualNegSum
 	}
 	better := func(ea, r1a, nsa, aqa, eb, r1b, nsb, aqb int) bool {
 		if ea != eb {
@@ -761,7 +748,7 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 	}
 
 	for pass := 0; pass < len(roster)*numPools+1; pass++ {
-		curExc, curR1, curNS, curAQ := objective()
+		curShare, curR1, curNS, curAQ := objective()
 		improved := false
 		for i := 0; i < numPools && !improved; i++ {
 			for ai := 0; ai < len(pools[i].Players) && !improved; ai++ {
@@ -771,8 +758,8 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 				}
 				aID := ids.of(a.Dojo)
 				hasMeetingSignal := earliestDojoMeeting(pools, pairRound, aID, count) != math.MaxInt
-				hasExcessSignal := excessOf(a.Dojo, countDojoInPool(pools[i], a.Dojo, keys)) > 0
-				if !hasMeetingSignal && !hasExcessSignal {
+				hasSharingSignal := countDojoInPool(pools[i], a.Dojo, keys) > 1
+				if !hasMeetingSignal && !hasSharingSignal {
 					continue
 				}
 				for j := 0; j < numPools && !improved; j++ {
@@ -789,10 +776,10 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 						cAj := countDojoInPool(pools[j], a.Dojo, keys)
 						cBj := countDojoInPool(pools[j], b.Dojo, keys)
 						cBi := countDojoInPool(pools[i], b.Dojo, keys)
-						beforeExc := excessOf(a.Dojo, cAi) + excessOf(a.Dojo, cAj) + excessOf(b.Dojo, cBi) + excessOf(b.Dojo, cBj)
-						afterExc := excessOf(a.Dojo, cAi-1) + excessOf(a.Dojo, cAj+1) + excessOf(b.Dojo, cBi+1) + excessOf(b.Dojo, cBj-1)
-						deltaExc := afterExc - beforeExc
-						if deltaExc > 0 {
+						beforeShare := sharingPairs(cAi) + sharingPairs(cAj) + sharingPairs(cBi) + sharingPairs(cBj)
+						afterShare := sharingPairs(cAi-1) + sharingPairs(cAj+1) + sharingPairs(cBi+1) + sharingPairs(cBj-1)
+						deltaShare := afterShare - beforeShare
+						if deltaShare > 0 {
 							continue
 						}
 						beforeA := earliestDojoMeeting(pools, pairRound, aID, count)
@@ -804,7 +791,7 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 						afterB := earliestDojoMeeting(pools, pairRound, bID, count)
 						afterAQA := earliestDojoMeeting(pools, allQualPairRound, aID, count)
 						afterAQB := earliestDojoMeeting(pools, allQualPairRound, bID, count)
-						newExc, newR1, newNS := curExc+deltaExc, curR1, curNS
+						newShare, newR1, newNS := curShare+deltaShare, curR1, curNS
 						for _, d := range [2][2]int{{beforeA, afterA}, {beforeB, afterB}} {
 							bef, aft := d[0], d[1]
 							if bef != math.MaxInt {
@@ -830,9 +817,8 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 								newAQ -= aft
 							}
 						}
-						if afterA >= beforeA && afterB >= beforeB &&
-							afterAQA >= beforeAQA && afterAQB >= beforeAQB &&
-							better(newExc, newR1, newNS, newAQ, curExc, curR1, curNS, curAQ) {
+						if (deltaShare < 0 || (afterA >= beforeA && afterB >= beforeB)) &&
+							better(newShare, newR1, newNS, newAQ, curShare, curR1, curNS, curAQ) {
 							improved = true
 							break
 						}
@@ -860,7 +846,7 @@ func referenceImproveDojoMeetings(pools []Pool, targetSizes []int, qualifierSlot
 // identical starting pools, across a namesake-free roster, clustered-dojo
 // rosters (poolWinners 1 and 2), a multi-dojo interleaved roster, and a
 // roster where one dojo heavily oversubscribes the per-pool optimum (the
-// shape that exercises tier (a) excess).
+// shape that exercises tier (a), dojo-mates sharing a pool).
 func TestImproveDojoMeetings_MatchesUncachedReference(t *testing.T) {
 	dojoGrouped := func(nDojos, groupSize int) []Player {
 		var out []Player
@@ -929,6 +915,14 @@ func TestImproveDojoMeetings_MatchesUncachedReference(t *testing.T) {
 		// is no longer confined to the accepted-swap-then-reused-later
 		// path the old architecture had.
 		{"deep-oversubscription, two accepted swaps", drawGoldenDojoRoster(48, 24, drawGoldenDojoName), drawGoldenPoolSize, drawGoldenDojoPoolWinners, 2},
+		// The one case here where the "never earlier" guard refuses a swap the
+		// objective alone would take.
+		{"an earlier meeting is refused", []Player{
+			{Name: "P0", Dojo: "D5", Seed: 1}, {Name: "P1", Dojo: "D4", Seed: 2},
+			{Name: "P2", Dojo: "D0"}, {Name: "P3", Dojo: "D0"}, {Name: "P4", Dojo: "D0"},
+			{Name: "P5", Dojo: "D2"}, {Name: "P6", Dojo: "D3"}, {Name: "P7", Dojo: "D1"},
+			{Name: "P8", Dojo: "D3"}, {Name: "P9", Dojo: "D5"},
+		}, 3, 1, 1},
 	}
 
 	runCase := func(t *testing.T, players []Player, poolSize, poolWinners, numCourts int) {

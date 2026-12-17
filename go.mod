@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	fyne.io/systray v1.12.2
 	github.com/gin-gonic/gin v1.12.0
-	github.com/godbus/dbus/v5 v5.1.0
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/google/uuid v1.6.0
 	github.com/muesli/mango-cobra v1.3.0
 	github.com/muesli/roff v0.1.0

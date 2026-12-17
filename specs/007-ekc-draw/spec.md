@@ -118,8 +118,9 @@ a non-power-of-two court count; see the pinned defaults for that.
   uniform at every draw size, no small-draw special case. Implemented as
   `crossNeighbourCourt` (court^1); the A->B / D->C direction is the unwitnessed
   symmetric involution, labelled an extrapolation (oversized pools always sit
-  mid-list, so no sheet ever shows an outer-court source). Every crossed 2nd takes a
-  round-1 FIGHTING slot, never a bye (`seatCrossed`).
+  mid-list, so no sheet ever shows an outer-court source). A crossed 2nd takes a
+  round-1 FIGHTING slot while there is one; any left over start in round 2 (D4,
+  `seatCrossed`).
 
 Two recorded residues: the 2026 Ladies sheet allocates pools 9/8/8/9 where
 `AssignPoolsToCourts` front-loads 9/9/8/8, so replaying that exact sheet feeds the

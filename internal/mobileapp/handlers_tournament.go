@@ -429,13 +429,14 @@ func courtRefusal(err error) error {
 // so the two never differ.
 func respondTournamentRefusal(c *gin.Context, err error) {
 	var fr *fieldRefusal
-	if errors.As(err, &fr) && fr.Field != "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": fr.Error(), "field": fr.Field, "message": fr.Message})
-		return
-	}
 	var ve *ValidationError
-	if errors.As(err, &ve) && ve.Field != "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": ve.Error(), "field": ve.Field, "message": ve.Message})
+	if errors.As(err, &fr) {
+		ve = &fr.ValidationError
+	} else if !errors.As(err, &ve) {
+		ve = nil
+	}
+	if ve != nil && ve.Field != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "field": ve.Field, "message": ve.Message})
 		return
 	}
 	c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

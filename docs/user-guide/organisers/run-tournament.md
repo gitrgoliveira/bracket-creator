@@ -48,7 +48,7 @@ The first visit to a server that holds no tournament opens **Welcome to Bracket 
 
 What other devices see while no tournament exists:
 
-- A public page takes you to the form on its own. Once the tournament is created on another device, that page goes back to the public page it opened.
+- A public page takes you to the form on its own. Once the tournament is created on another device, that page goes back to the public page it opened. Anything typed in the form on that device and not yet created is lost.
 - A court display keeps showing its own empty board.
 - With the desktop app, only the computer running Bracket Creator gets the form. Every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists.
 - With the `mobile-app` command, any device that can reach the address may create the tournament, unless the server was started with a locked password.
@@ -93,7 +93,12 @@ A mistake in a field shows right under that field, which is marked in red and ta
 
 If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form. If the first attempt did reach the server, the second one is taken as the same tournament, not as a second one.
 
-Keep the same admin password when you press it again, because the second try is only taken as the same tournament with the same password. If the form says "This server already has a tournament", your first attempt may have landed, or another device may have created the tournament first. Reload the page and sign in with that tournament's password. If your own first attempt landed, add your logo and sponsors again on **Edit details**. If another device created it, none of what you typed was saved and the reload clears the form, so note your details first, ask whoever created it for the admin password, and enter the details on **Edit details**. The tournament type cannot be changed there. On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field; type the one the server was started with.
+Keep the same admin password when you press it again, because the second try is only taken as the same tournament with the same password.
+
+- If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
+    - If your own password works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If it does not, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
+- On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
 
 ### When an image does not save
 

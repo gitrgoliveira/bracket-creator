@@ -11022,6 +11022,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .tform .field__error { margin-top: 6px; margin-bottom: 4px; }
 /* An optional section's body, 16px under its header; a closed one stays
    mounted and hidden. */
+.tform-section__heading { margin: 0; font: inherit; }
 .tform-section__body { margin-top: 16px; }
 .tform-section__body[hidden] { display: none; }
 /* One contact row: its label and value boxes and the remove button, with any
@@ -11033,22 +11034,21 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .held-file__thumb { height: 40px; width: 40px; object-fit: contain; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }
 .held-file__thumb--wide { width: 72px; }
 .held-file__text { flex: 1; min-width: 0; }
-.held-file__name { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.held-file__meta { font-size: 12px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.held-note { font-size: 12px; color: var(--ink-2); margin: 0 0 12px; }
+.held-file__name { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+.held-file__meta { font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
 /* The new tournament form: a stack of cards like Edit details, then the one
    primary button. */
 .tform-create { max-width: 600px; margin-top: 40px; }
 .tform-create .edit-stack { gap: 16px; }
-.tform-create__intro h2 { margin-bottom: 8px; }
+.tform-create__intro h1 { font-size: 1.5em; margin: 0.83em 0 8px; }
 .tform-create__intro p { color: var(--ink-3); margin-bottom: 24px; }
 /* The dashboard notice after a create whose logo or sponsor did not save. It
    stays until closed (it is not a toast). */
 .upload-failed { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-bottom: 16px; font-size: 13.5px; }
 .upload-failed__icon { flex-shrink: 0; margin-top: 1px; }
 .upload-failed__body { flex: 1; min-width: 0; }
-.upload-failed__title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
-.upload-failed__list { margin: 6px 0 10px 18px; padding: 0; line-height: 1.5; }
+.upload-failed__title { font-weight: 600; font-size: 14px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.upload-failed__list { margin: 6px 0 10px 18px; padding: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .upload-failed__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .upload-failed__close { flex-shrink: 0; }
 

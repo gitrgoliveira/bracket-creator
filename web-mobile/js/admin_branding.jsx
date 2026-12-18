@@ -223,9 +223,19 @@ export function BrandingManager({
     if (onHeldLogoChange) onHeldLogoChange(file);
   };
 
+  // Removing the held logo takes the Remove button with it: the focus goes to
+  // the picker, where another can be chosen.
+  const focusPickerRef = useRef(false);
+  useEffect(() => {
+    if (heldLogo || !focusPickerRef.current) return;
+    focusPickerRef.current = false;
+    if (fileRef.current) fileRef.current.focus();
+  }, [heldLogo]);
+
   const removeHeldLogo = () => {
     setPickError(null);
     if (fileRef.current) fileRef.current.value = "";
+    focusPickerRef.current = true;
     if (onHeldLogoChange) onHeldLogoChange(null);
   };
 

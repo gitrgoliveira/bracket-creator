@@ -37,6 +37,8 @@ afterAll(() => { unmount(); });
 describe('the first-run tournament form', () => {
   it('names every field by its visible label', () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
+    // The page's one h1, so a screen reader's heading list starts here.
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome to Bracket Creator' })).toBeInTheDocument();
     expect(screen.getByLabelText('Tournament Name').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
     expect(screen.getByLabelText('Number of days')).toHaveValue(1);

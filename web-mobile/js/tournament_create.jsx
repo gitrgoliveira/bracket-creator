@@ -261,7 +261,7 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
           <form className="edit-stack" onSubmit={submit} noValidate>
             <div className="card card--pad-lg">
               <div className="tform-create__intro">
-                <h2>Welcome to Bracket Creator</h2>
+                <h1>Welcome to Bracket Creator</h1>
                 <p>Set up your new tournament to get started.</p>
               </div>
               {mistake && !mistake.field && (

@@ -465,7 +465,7 @@ function CreateUploadFailedNotice({ tournamentName, failures, onOpenEditDetails,
   if (!failures || failures.length === 0) return null;
   const n = failures.length;
   return (
-    <div className="alert alert--warn upload-failed" role="status" data-testid="create-uploads-failed">
+    <div className="alert alert--warn upload-failed" role="alert" data-testid="create-uploads-failed">
       <span className="upload-failed__icon"><Icon name="triangle-alert" size={18} /></span>
       <div className="upload-failed__body">
         <div className="upload-failed__title">

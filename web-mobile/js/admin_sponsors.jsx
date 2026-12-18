@@ -23,7 +23,7 @@
 
 import { useUnsavedInput } from './app_version.jsx';
 import { imageFileProblem, useRegisterInput, HeldFileRow } from './admin_branding.jsx';
-import { publicURLProblem, inputErrorProps, InputError } from './tournament_form.jsx';
+import { publicURLProblem, inputErrorProps, InputError, useFocusAfterRemoval } from './tournament_form.jsx';
 
 const { useState, useRef, useEffect } = React;
 
@@ -100,11 +100,11 @@ function SponsorFields({ name, link, onName, onLink, onFile, logoRef, linkRef, p
 }
 
 function NoSponsors() {
-  return <div className="field__hint" style={{ marginBottom: 16, opacity: 0.7 }}>No sponsors yet.</div>;
+  return <div className="field__hint" style={{ marginBottom: 16 }}>No sponsors yet.</div>;
 }
 
 function SponsorCapReached() {
-  return <div className="field__hint" style={{ opacity: 0.7 }}>Sponsor cap reached. Remove one to add another.</div>;
+  return <div className="field__hint">Sponsor cap reached. Remove one to add another.</div>;
 }
 
 function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSponsorDraftChange, error, errorField, fieldRefs }) {
@@ -115,6 +115,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
   const [problem, setProblem] = useState(null);
   const fileRef = useRef(null);
   const linkRef = useRef(null);
+  const { rootRef, removed } = useFocusAfterRemoval(list, ".held-file button", "#sponsor-name");
   useRegisterInput(fieldRefs, "sponsorLogo", fileRef);
   useRegisterInput(fieldRefs, "sponsorLink", linkRef);
   useUnsavedInput(!sponsorDraftIsEmpty(draft));
@@ -154,7 +155,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
   };
 
   return (
-    <div>
+    <div ref={rootRef}>
       {list.length === 0 ? <NoSponsors /> : (
         <div style={{ marginBottom: 16 }}>
           {list.map((s) => (
@@ -166,7 +167,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
               wide
               alt={`${s.name} logo`}
               removeLabel={`Remove ${s.name}`}
-              onRemove={() => onHeldSponsorsChange(list.filter((held) => held.key !== s.key))}
+              onRemove={() => { removed(list.indexOf(s)); onHeldSponsorsChange(list.filter((held) => held.key !== s.key)); }}
             />
           ))}
         </div>

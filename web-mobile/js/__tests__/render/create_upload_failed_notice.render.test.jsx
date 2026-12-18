@@ -118,6 +118,11 @@ describe('Dashboard: the notice after a create whose images did not save (FR6)',
     expect(container.querySelector('.page-head').nextElementSibling).toBe(notice);
   });
 
+  it('is an alert, so a screen reader says it as the dashboard opens', async () => {
+    await mount();
+    expect(screen.getByTestId('create-uploads-failed').getAttribute('role')).toBe('alert');
+  });
+
   it('says "1 image was" for one failure', async () => {
     await mount({ failures: [FAILURES[0]] });
     expect(screen.getByTestId('create-uploads-failed').querySelector('.upload-failed__title').textContent)

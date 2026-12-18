@@ -133,6 +133,12 @@ describe('FormSection', () => {
     expect(body.hidden).toBe(false);
   });
 
+  it('is a heading, so a screen reader can jump to each optional section', () => {
+    const { getByRole } = render(<SectionHarness initialOpen={false} />);
+    const heading = getByRole('heading', { level: 3, name: /Sponsors/ });
+    expect(heading.querySelector('button.disclosure')).toBe(getByRole('button', { name: /Sponsors/ }));
+  });
+
   it('keeps a closed body mounted, so what was typed is still there when it opens again', () => {
     const { container, getByRole } = render(<SectionHarness initialOpen />);
     const box = container.querySelector('#demo-draft');
@@ -198,6 +204,22 @@ describe('PublicInfoSection', () => {
     expect(onChange).toHaveBeenLastCalledWith('contacts', [...contacts, { label: '', value: '', _key: 5 }]);
     fireEvent.click(getByRole('button', { name: 'Remove contact 1' }));
     expect(onChange).toHaveBeenLastCalledWith('contacts', []);
+  });
+
+  it('moves the focus on when a contact is removed, so the keyboard does not start again from the top', () => {
+    function Host() {
+      const [contacts, setContacts] = React.useState([
+        { label: 'A', value: '1', _key: 0 }, { label: 'B', value: '2', _key: 1 }, { label: 'C', value: '3', _key: 2 },
+      ]);
+      return <PublicInfoSection values={publicValues({ contacts })} onChange={(_f, next) => setContacts(next)} form="create" idPrefix="first-run" open onToggle={noop} fieldRefs={{}} />;
+    }
+    const { getByRole } = render(<Host />);
+    // A middle row: the Remove button that takes its place.
+    fireEvent.click(getByRole('button', { name: 'Remove contact 2' }));
+    expect(document.activeElement).toBe(getByRole('button', { name: 'Remove contact 2' }));
+    // The last row: no next row, so Add contact.
+    fireEvent.click(getByRole('button', { name: 'Remove contact 2' }));
+    expect(document.activeElement).toBe(getByRole('button', { name: '+ Add contact' }));
   });
 
   it('says links use this device address on both forms while Public URL is blank', () => {

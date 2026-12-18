@@ -121,6 +121,13 @@ describe('Branding, held', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:held-3');
   });
 
+  it('puts the focus on the picker when the held logo is removed', async () => {
+    render(<HeldBranding />);
+    await choose(screen.getByLabelText(/^Choose a logo/), [image('one.png')]);
+    await click(screen.getByRole('button', { name: 'Remove the chosen logo' }));
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Choose a logo/));
+  });
+
   it('refuses a wrong type or an over-size file beside the picker and keeps the earlier logo', async () => {
     const onHeld = vi.fn();
     const showToast = vi.fn();
@@ -216,6 +223,22 @@ describe('Sponsors, held', () => {
     render(<HeldSponsorsHost start={start} onList={onList} />);
     await click(screen.getByRole('button', { name: 'Remove B' }));
     expect(onList).toHaveBeenLastCalledWith([start[0], start[2]]);
+  });
+
+  it('moves the focus on when a held sponsor is removed', async () => {
+    const start = ['A', 'B', 'C'].map((name, i) => ({ key: i + 1, name, link: '', file: image(`${name}.png`) }));
+    render(<HeldSponsorsHost start={start} />);
+    // A middle row: the Remove button that takes its place.
+    await click(screen.getByRole('button', { name: 'Remove B' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove C' }));
+    // The last row: no next row, so the Sponsor name box.
+    await click(screen.getByRole('button', { name: 'Remove C' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Sponsor name'));
+  });
+
+  it('keeps the no-sponsors line at full strength so it can be read', () => {
+    render(<HeldSponsorsHost />);
+    expect(screen.getByText('No sponsors yet.').style.opacity).toBe('');
   });
 
   it('says beside the logo field that a sponsor needs both, with a way out', async () => {

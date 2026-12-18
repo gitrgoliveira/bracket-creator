@@ -259,6 +259,28 @@ export function useFocusField(fieldRefs) {
   }, []);
 }
 
+// useFocusAfterRemoval: a removed row takes the focus with it, so a keyboard or
+// screen reader user would start again from the top of the page. `items` is the
+// list the rows show. Put `rootRef` on an element around the rows and the
+// fallback control, give each row's Remove button `removeSelector`, and call
+// `removed(i)` as row i is taken out: focus then goes to the Remove button that
+// took its place, else to `fallbackSelector` (the control that adds one).
+export function useFocusAfterRemoval(items, removeSelector, fallbackSelector) {
+  const rootRef = React.useRef(null);
+  const pendingRef = React.useRef(null);
+  React.useEffect(() => {
+    const i = pendingRef.current;
+    if (i === null) return;
+    pendingRef.current = null;
+    const root = rootRef.current;
+    if (!root) return;
+    const target = root.querySelectorAll(removeSelector)[i] || root.querySelector(fallbackSelector);
+    if (target) target.focus();
+  }, [items, removeSelector, fallbackSelector]);
+  const removed = React.useCallback((i) => { pendingRef.current = i; }, []);
+  return { rootRef, removed };
+}
+
 // useSectionsOpen: which optional sections are open, the toggle a header
 // calls, and openSection for a mistake or a warning in a closed one.
 export function useSectionsOpen(initial) {
@@ -468,13 +490,15 @@ export function FormSection({ id, title, sub, open, onToggle, idPrefix, children
   const bodyId = `${idPrefix}-section-${id}`;
   return (
     <div className="card card--pad-lg tform" data-section={id}>
-      <button type="button" className="disclosure" aria-expanded={!!open} aria-controls={bodyId} onClick={() => onToggle(id)}>
-        <span className="disclosure__text">
-          <span className="card__title">{title}</span>
-          {sub ? <span className="card__sub">{sub}</span> : null}
-        </span>
-        <Icon name={open ? "chevron-down" : "chevron-right"} size={16} className="disclosure__toggle" />
-      </button>
+      <h3 className="tform-section__heading">
+        <button type="button" className="disclosure" aria-expanded={!!open} aria-controls={bodyId} onClick={() => onToggle(id)}>
+          <span className="disclosure__text">
+            <span className="card__title">{title}</span>
+            {sub ? <span className="card__sub">{sub}</span> : null}
+          </span>
+          <Icon name={open ? "chevron-down" : "chevron-right"} size={16} className="disclosure__toggle" />
+        </button>
+      </h3>
       <div className="tform-section__body" id={bodyId} hidden={!open}>{children}</div>
     </div>
   );
@@ -501,8 +525,10 @@ function ContactsField({ contacts, onChange, shared }) {
     set([...contacts, { label: "", value: "", _key: key }]);
   };
   const listProps = fieldProps("contacts", shared);
+  const { rootRef, removed } = useFocusAfterRemoval(contacts, "[data-contact-remove]", "[data-contact-add]");
+  const remove = (i) => { removed(i); set(contacts.filter((_, j) => j !== i)); };
   return (
-    <div className="field" style={{ marginBottom: 0 }}>
+    <div className="field" style={{ marginBottom: 0 }} ref={rootRef}>
       <label className="field__label">Contacts</label>
       <div className="field__hint" style={{ marginBottom: 8 }}>{`Add contact methods for attendees (max ${MAX_CONTACTS}).`}</div>
       {/* One label for many inputs: each input and its remove button carry
@@ -515,7 +541,7 @@ function ContactsField({ contacts, onChange, shared }) {
             <div className="tform-contact__row">
               <input {...fieldProps(labelField, shared)} className="input" aria-label={`Contact ${i + 1} label`} style={{ flex: "0 0 120px" }} maxLength={TOURNAMENT_MAX_LEN.contactLabel} value={ct.label || ""} onChange={(e) => edit(i, "label", e.target.value)} placeholder="Label" />
               <input {...fieldProps(valueField, shared)} className="input" aria-label={`Contact ${i + 1} value`} style={{ flex: 1 }} maxLength={TOURNAMENT_MAX_LEN.contactValue} value={ct.value || ""} onChange={(e) => edit(i, "value", e.target.value)} placeholder="Value (email, phone, URL, etc.)" />
-              <button type="button" className="btn" aria-label={`Remove contact ${i + 1}`} style={{ padding: "4px 10px" }} onClick={() => set(contacts.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
+              <button type="button" className="btn" data-contact-remove aria-label={`Remove contact ${i + 1}`} style={{ padding: "4px 10px" }} onClick={() => remove(i)}><Icon name="x" size={14} /></button>
             </div>
             <FieldErrorLine field={labelField} idPrefix={idPrefix} errorField={errorField} error={error} />
             <FieldErrorLine field={valueField} idPrefix={idPrefix} errorField={errorField} error={error} />
@@ -526,6 +552,7 @@ function ContactsField({ contacts, onChange, shared }) {
         <button
           type="button"
           id={listProps.id}
+          data-contact-add
           ref={registerRef(fieldRefs, "contacts")}
           aria-describedby={listProps["aria-describedby"]}
           className="btn"

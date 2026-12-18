@@ -276,6 +276,20 @@ describe('PauseDialog: the Shiaijo row', () => {
       fireEvent.click(box('C'));
       expect(line()).toBe('Already drawn, keeps its times: Men, Women, Teams.');
     });
+
+    it('keeps only the original shiaijo when a stored pause has nothing ticked', () => {
+      const onA = { ...lunch, courts: ['A'] };
+      open({ courts, original: onA, draft: onA, pauses: [onA], drawnCompetitions: drawn.slice(0, 2) });
+      expect(line()).toBe('Already drawn, keeps its times: Men.');
+      fireEvent.click(box('A'));
+      expect(line()).toBe('Already drawn, keeps its times: Men.');
+    });
+
+    it('lists no drawn competition for a new pause with nothing ticked', () => {
+      open({ courts, drawnCompetitions: drawn });
+      fireEvent.click(box('All'));
+      expect(line()).toBeUndefined();
+    });
   });
 });
 

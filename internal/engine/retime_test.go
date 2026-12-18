@@ -307,6 +307,61 @@ func TestRetime_TheBronzeMatchPushingTheFinalPastMidnightIsRefused(t *testing.T)
 	assert.Equal(t, before, storedTimes(t, store, comp))
 }
 
+// On another shiaijo from the final, the bronze match skips that shiaijo's own
+// pauses, after the rounds' own wrap check. A pause holding only the bronze's
+// shiaijo that runs through midnight sends the bronze to the next day at a time
+// after the start, so only the bronze's own start can tell it left the day.
+func TestRetime_TheBronzeMatchOnAnotherShiaijoPastMidnightIsRefused(t *testing.T) {
+	courts := []string{"A", "B"}
+	eng, store, _ := setupTestEngine(t)
+	tourn := retimeTournament(courts)
+	require.NoError(t, store.SaveTournament(tourn))
+	single := false
+	createTestCompetition(t, store, "retime", state.CompFormatKnockout, 4, func(c *state.Competition) {
+		c.Courts = courts
+		c.Date = "01-07-2026"
+		c.StartTime = "09:00"
+		c.TwoThirdPlaces = &single
+	})
+	saveTestParticipants(t, store, "retime", []string{"Fighter 1", "Fighter 2", "Fighter 3", "Fighter 4"})
+	require.NoError(t, eng.GenerateDraw("retime"))
+	comp, err := store.LoadCompetition("retime")
+	require.NoError(t, err)
+	bracket, err := store.LoadBracket(comp.ID)
+	require.NoError(t, err)
+	require.NotNil(t, bracket.ThirdPlaceMatch, "a single third place draws a bronze match")
+	require.Len(t, bracket.Rounds, 2)
+	require.Len(t, bracket.Rounds[0], 2)
+	require.NotEqual(t, bracket.Rounds[0][0].Court, bracket.Rounds[0][1].Court, "the two semi-finals run in parallel on separate shiaijo")
+
+	// A fresh draw puts the bronze on the final's shiaijo; reassign it to the
+	// other shiaijo (as UpdateMatchCourt does).
+	finalCourt := bracket.Rounds[1][0].Court
+	bronzeCourt := "B"
+	if finalCourt == "B" {
+		bronzeCourt = "A"
+	}
+	bracket.ThirdPlaceMatch.Court = bronzeCourt
+	require.NoError(t, store.SaveBracket(comp.ID, bracket))
+
+	out, err := eng.RetimePreview(comp, movedTo(comp, comp.Date, "00:00"))
+	require.NoError(t, err, "with no pause in the way the same move is not refused")
+	assert.True(t, out.AnyChange)
+
+	// Start the pause at the final's slot on the bronze's shiaijo only, so both
+	// semi-finals and the final stay on day 1 while the bronze is pushed into
+	// the next day (at a clock time after StartTime "00:00").
+	_, slot := SlotMinutes(comp, tourn)
+	require.NoError(t, store.SaveTournament(retimeTournament(courts,
+		state.Pause{Name: "Overnight", Start: fmt.Sprintf("%02d:%02d", slot/60, slot%60), Length: "24h", Courts: []string{bronzeCourt}})))
+	before := storedTimes(t, store, comp)
+	_, err = eng.RetimePreview(comp, movedTo(comp, comp.Date, "00:00"))
+	assert.ErrorIs(t, err, ErrRetimePastMidnight)
+	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "00:00"))
+	assert.ErrorIs(t, err, ErrRetimePastMidnight)
+	assert.Equal(t, before, storedTimes(t, store, comp))
+}
+
 // A competition with no shiaijo of its own is drawn on the tournament's
 // (InheritedDrawCourts), so its re-time reads the league's slots on them too.
 func TestRetime_ALeagueOnTheTournamentsShiaijoCanBeRetimed(t *testing.T) {

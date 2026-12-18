@@ -15159,6 +15159,15 @@ components:
                       end:
                         type: string
                         description: HH:MM
+                      courts:
+                        type: array
+                        description: >
+                          The competition's shiaijo this pause holds, in the
+                          competition's order. Left out when the pause holds
+                          all of them. A pause holding none of them is not
+                          listed.
+                        items:
+                          type: string
             warnings:
               type: array
               description: >

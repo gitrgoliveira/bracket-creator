@@ -32,12 +32,14 @@ export function withPause(pauses, original, next) {
 
 /**
  * The drawn competitions a pause form lists, those on a shiaijo the pause had
- * when the form opened (original) or has now (pause), as they are to be saved:
- * every one for a pause for all shiaijo, then or now. Each drawn competition
- * is { name, courts }, its real shiaijo.
+ * when the form opened (original) or has now (pause): every one when
+ * pause.courts is undefined or original has no courts (absent or empty). An
+ * empty pause.courts list means no shiaijo is ticked, so only the shiaijo
+ * original held count. Each drawn competition is { name, courts }, its real
+ * shiaijo.
  */
 export function drawnOnPause(drawnCompetitions, original, pause) {
-  const forAll = !pause?.courts?.length || (original && !original.courts?.length);
+  const forAll = !pause?.courts || (original && !original.courts?.length);
   const held = new Set([...(pause?.courts || []), ...(original?.courts || [])]);
   return (drawnCompetitions || []).filter((c) => forAll || (c.courts || []).some((court) => held.has(court)));
 }

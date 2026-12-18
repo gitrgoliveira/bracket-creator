@@ -711,4 +711,21 @@ describe('Overview estimate helpers (p2-overview)', () => {
       'No pauses on its shiaijo that day; Late lunch: Shiaijo D is no longer in the tournament, matches will not stop',
     );
   });
+
+  it('formatPausesRow puts missing start or length ahead of a removed shiaijo', () => {
+    const c = { date: '05-06-2026', courts: ['A', 'D'] };
+    const t = (pauses) => ({ date: '05-06-2026', durationDays: 1, courts: ['A', 'B'], pauses });
+    expect(formatPausesRow(t([{ name: 'Late lunch', start: '', length: '30m', day: 0, courts: ['D'] }]), c)).toBe(
+      'No pauses that day; Late lunch: no start time, matches will not stop',
+    );
+    expect(formatPausesRow(t([{ name: 'Late lunch', start: '12:00', length: '', day: 0, courts: ['D'] }]), c)).toBe(
+      'No pauses that day; Late lunch: no length, matches will not stop',
+    );
+    expect(formatPausesRow(t([{ name: 'Late lunch', start: '12:00', length: '30m', day: 0, courts: ['D'] }]), c)).toBe(
+      'No pauses that day; Late lunch: Shiaijo D is no longer in the tournament, matches will not stop',
+    );
+    expect(formatPausesRow(t([{ name: 'Late lunch', start: '12:00', length: '30m', day: 0, courts: ['D'], matchesGoOn: true }]), c)).toBe(
+      'No pauses that day; Late lunch: Shiaijo D is no longer in the tournament, matches will not stop',
+    );
+  });
 });

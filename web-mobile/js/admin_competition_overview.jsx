@@ -334,15 +334,15 @@ export function formatPausesRow(tournament, c) {
     const p = relevant[i];
     const name = (p.name || "").trim() || "Pause";
     const held = perShiaijo ? heldOnOwn(p) : [];
-    if (perShiaijo && held.length === 0) {
+    const status = computePauseRowStatus(p, i, relevant, durationDays, tournCourts);
+    if (perShiaijo && held.length === 0 && status.type !== 'missing_start' && status.type !== 'missing_length') {
       // It names only shiaijo of the competition's that the tournament no
       // longer has: it stops none of its matches.
       const gone = missingPauseCourts(p, tournCourts).filter(court => ownCourts.includes(court));
       unused.push(`${name}: Shiaijo ${andList(gone)} ${gone.length === 1 ? "is" : "are"} no longer in the tournament, matches will not stop`);
       continue;
     }
-    const where = perShiaijo ? onlyOnShiaijo({ courts: held }, ownCourts) : "";
-    const status = computePauseRowStatus(p, i, relevant, durationDays, tournCourts);
+    const where = perShiaijo && held.length > 0 ? onlyOnShiaijo({ courts: held }, ownCourts) : "";
     if (status.type === 'matches_go_on') {
       unused.push(`${name}${where}: matches go on`);
     } else if (!status.warn) {

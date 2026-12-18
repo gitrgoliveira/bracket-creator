@@ -416,9 +416,11 @@ func freshTimes(pool []state.MatchResult, bracket *state.Bracket, comp *state.Co
 	bracketEnds := assignKnockoutSlots(newBracket.Rounds, clock, knockoutWaitsFrom(poolEnds, &waitsFor, floor))
 	wraps = wraps || (len(bracketEnds.courts) > 0 && startsNextDay(bracketEnds, true))
 	if newBracket.ThirdPlaceMatch != nil {
-		// The bronze pushes the final one slot later, past any pause, after the
-		// check above; that push can leave the day too.
-		if finalStart := scheduleBronze(newBracket, clock); !finalStart.IsZero() && !finalStart.Before(nextDay) {
+		// On the final's shiaijo the bronze pushes the final one slot later,
+		// past any pause; on its own shiaijo the bronze skips that shiaijo's
+		// pauses. Either start can leave the day after the rounds check above.
+		finalStart, bronzeStart := scheduleBronzeOn(newBracket, clock)
+		if (!finalStart.IsZero() && !finalStart.Before(nextDay)) || (!bronzeStart.IsZero() && !bronzeStart.Before(nextDay)) {
 			wraps = true
 		}
 	}

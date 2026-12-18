@@ -274,6 +274,8 @@ const CHECK_MODULES = [
   'timer_pool.jsx',
   'toast_queue.jsx',
   'told_taps.jsx',
+  // bc-tfrm: the tournament form's shared sections, both forms import them.
+  'tournament_form.jsx',
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',
   'unsaved_entries.jsx',

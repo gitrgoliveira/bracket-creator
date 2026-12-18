@@ -41,6 +41,7 @@ import './admin_pools.jsx';
 import './admin_schedule.jsx';
 import './admin_competition.jsx';
 import './admin_announcement.jsx';
+import './tournament_form.jsx';
 import './admin_sponsors.jsx';
 import './admin_branding.jsx';
 import './admin_setup.jsx';

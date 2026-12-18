@@ -1,21 +1,204 @@
-// Sponsors admin section: embedded in the Edit Tournament page (mp-c38).
-// Shows existing sponsor logos with delete controls and an upload form.
+// Sponsors: the body of the Sponsors section on the tournament forms (mp-c38,
+// bc-tfrm). It draws no card or head of its own: the form wraps it in the
+// shared FormSection (tournament_form.jsx) with SPONSORS_TITLE and
+// SPONSORS_SUB, so both forms show the same header.
 //
-// Endpoints (via window.API.uploadSponsor / window.API.deleteSponsor):
-//   POST   /api/sponsors        multipart {name, link?, file}
-//   DELETE /api/sponsors/:index
-// Live list is seeded from tournament.sponsors on first render and then
-// maintained in local state: updates come from API responses, not the
-// parent prop. This keeps unsaved tournament-form edits above intact
-// when a sponsor is added or deleted (no page reload needed).
+// Two modes:
+//   - Edit details (default): a sponsor uploads on Add sponsor and is removed
+//     on its own, with toasts, through
+//       POST   /api/sponsors        multipart {name, link?, file}
+//       DELETE /api/sponsors/:index
+//     The live list is seeded from tournament.sponsors on first render and then
+//     kept in local state: updates come from API responses, not the parent
+//     prop, so unsaved edits in the rest of the form stay intact.
+//   - held (the new tournament form): there is no tournament and no password
+//     yet, so nothing is uploaded and no toast is shown. The list
+//     (`heldSponsors`, each { key, name, link, file }) and the sponsor being filled
+//     in (`sponsorDraft`, { name, link, file }, EMPTY_SPONSOR_DRAFT to start)
+//     are the parent's, so Create Tournament can take a complete draft as added
+//     (withSponsorAdded) and refuse a half-filled one (sponsorDraftProblem)
+//     beside its field.
+//     `errorField` and `fieldRefs` name two of its boxes: "sponsorLogo" and
+//     "sponsorLink". The parent clears its own `error` as the draft changes.
 
 import { useUnsavedInput } from './app_version.jsx';
+import { imageFileProblem, useRegisterInput, HeldFileRow, inputErrorProps, InputError } from './admin_branding.jsx';
+import { publicURLProblem } from './tournament_form.jsx';
 
-const { useState, useRef } = React;
+const { useState, useRef, useEffect } = React;
 
-function SponsorsManager({ tournament, password, showToast, maxSponsors }) {
-  const cap = maxSponsors || 6;
+// The server's cap (state.MaxSponsors).
+export const MAX_SPONSORS = 6;
 
+export const SPONSORS_TITLE = "Sponsors";
+export const SPONSORS_SUB = `Logos shown on the public viewer page only. Up to ${MAX_SPONSORS} sponsors, PNG or JPEG up to 1 MB each.`;
+
+export const EMPTY_SPONSOR_DRAFT = Object.freeze({ name: "", link: "", file: null });
+
+const trimmed = (v) => String(v || "").trim();
+
+// withSponsorAdded: the held list with a complete draft added to it. `key` tells
+// two rows apart in the list only.
+export function withSponsorAdded(list, draft) {
+  const key = list.reduce((max, s) => Math.max(max, s.key), 0) + 1;
+  return [...list, { key, name: trimmed(draft.name), link: trimmed(draft.link), file: draft.file }];
+}
+
+// sponsorDraftIsEmpty: nothing filled in, so there is no sponsor to take.
+export function sponsorDraftIsEmpty(draft) {
+  return !draft || (!trimmed(draft.name) && !trimmed(draft.link) && !draft.file);
+}
+
+// sponsorDraftProblem: why a draft cannot be taken as a sponsor, as
+// { field, message }, or null when it is complete. A missing name or logo is
+// shown beside the logo field (it needs both); a link follows the server's
+// rule (state.ValidateSponsor: http or https, a host, no sign-in in it).
+export function sponsorDraftProblem(draft) {
+  const name = trimmed(draft && draft.name);
+  const link = trimmed(draft && draft.link);
+  const file = draft && draft.file;
+  if (!file) {
+    return {
+      field: "sponsorLogo",
+      message: name
+        ? `Choose a logo for ${name}, or clear its name. A sponsor needs both.`
+        : "Type a name and choose a logo. A sponsor needs both.",
+    };
+  }
+  if (!name) return { field: "sponsorLogo", message: `Type a sponsor name for ${file.name}, or press Clear. A sponsor needs both.` };
+  if (link && (publicURLProblem(link) || /^https?:\/\/[^/?#]*@/i.test(link))) {
+    return { field: "sponsorLink", message: "The link must be a full web address, such as https://acme.example. Correct it or clear it." };
+  }
+  return null;
+}
+
+// SponsorFields: the boxes a sponsor is filled in with, the same on both forms.
+// `problemOf(field)` is the mistake to show beside a field, if any.
+function SponsorFields({ name, link, onName, onLink, onFile, logoRef, linkRef, problemOf }) {
+  const linkProblem = problemOf ? problemOf("sponsorLink") : null;
+  const logoProblem = problemOf ? problemOf("sponsorLogo") : null;
+  return (
+    <>
+      <div className="field">
+        <label className="field__label" htmlFor="sponsor-name">Sponsor name</label>
+        <input id="sponsor-name" className="input" value={name} onChange={(e) => onName(e.target.value)} placeholder="Acme Corp" maxLength={80} />
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="sponsor-link">Link (optional)</label>
+        <input id="sponsor-link" ref={linkRef} className="input" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://acme.example" maxLength={500} {...inputErrorProps("sponsor-link", linkProblem)} />
+        <InputError inputId="sponsor-link" message={linkProblem} />
+        <div className="field__hint">Opens in a new tab on the viewer surface.</div>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor="sponsor-logo">Logo (PNG or JPEG, ≤1 MB)</label>
+        <input id="sponsor-logo" ref={logoRef} type="file" accept="image/png,image/jpeg" onChange={onFile} {...inputErrorProps("sponsor-logo", logoProblem)} />
+        <InputError inputId="sponsor-logo" message={logoProblem} />
+        <div className="field__hint">Landscape (wide) image recommended: logos display as a small strip.</div>
+      </div>
+    </>
+  );
+}
+
+function NoSponsors() {
+  return <div className="field__hint" style={{ marginBottom: 16, opacity: 0.7 }}>No sponsors yet.</div>;
+}
+
+function SponsorCapReached() {
+  return <div className="field__hint" style={{ opacity: 0.7 }}>Sponsor cap reached. Remove one to add another.</div>;
+}
+
+function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSponsorDraftChange, error, errorField, fieldRefs }) {
+  const list = heldSponsors || [];
+  const draft = sponsorDraft || EMPTY_SPONSOR_DRAFT;
+  // A mistake met here, as a file is chosen or Add sponsor is pressed; the
+  // form's own (Create Tournament met a half-filled draft) comes as `error`.
+  const [problem, setProblem] = useState(null);
+  const fileRef = useRef(null);
+  const linkRef = useRef(null);
+  useRegisterInput(fieldRefs, "sponsorLogo", fileRef);
+  useRegisterInput(fieldRefs, "sponsorLink", linkRef);
+  useUnsavedInput(!sponsorDraftIsEmpty(draft));
+
+  // The picker's own text is the only sign of which logo the draft holds, so it
+  // never names a file the draft does not (added, cleared, or refused).
+  useEffect(() => {
+    if (!draft.file && fileRef.current) fileRef.current.value = "";
+  }, [draft.file]);
+
+  const changeDraft = (change) => {
+    setProblem(null);
+    onSponsorDraftChange({ ...draft, ...change });
+  };
+
+  const chooseFile = (e) => {
+    const file = (e.target.files && e.target.files[0]) || null;
+    const refused = imageFileProblem(file);
+    changeDraft({ file: refused ? null : file });
+    if (refused) {
+      setProblem({ field: "sponsorLogo", message: refused });
+      e.target.value = "";
+    }
+  };
+
+  const add = () => {
+    const found = sponsorDraftProblem(draft);
+    setProblem(found);
+    if (found) return;
+    onHeldSponsorsChange(withSponsorAdded(list, draft));
+    onSponsorDraftChange(EMPTY_SPONSOR_DRAFT);
+  };
+
+  const problemOf = (field) => {
+    if (problem && problem.field === field) return problem.message;
+    return errorField === field && error ? error : null;
+  };
+
+  return (
+    <div>
+      {list.length === 0 ? <NoSponsors /> : (
+        <div style={{ marginBottom: 16 }}>
+          {list.map((s) => (
+            <HeldFileRow
+              key={s.key}
+              file={s.file}
+              title={s.name}
+              meta="Uploaded when you create the tournament"
+              wide
+              alt={`${s.name} logo`}
+              removeLabel={`Remove ${s.name}`}
+              onRemove={() => onHeldSponsorsChange(list.filter((held) => held.key !== s.key))}
+            />
+          ))}
+        </div>
+      )}
+      {list.length >= MAX_SPONSORS ? <SponsorCapReached /> : (
+        // No <form> here: this section can sit inside the new tournament form,
+        // and Enter in a sponsor's box must not create the tournament.
+        <div onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); add(); } }}>
+          <SponsorFields
+            name={draft.name}
+            link={draft.link}
+            onName={(name) => changeDraft({ name })}
+            onLink={(link) => changeDraft({ link })}
+            onFile={chooseFile}
+            logoRef={fileRef}
+            linkRef={linkRef}
+            problemOf={problemOf}
+          />
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            {!sponsorDraftIsEmpty(draft) && (
+              <button type="button" className="btn" aria-label="Clear this sponsor" onClick={() => changeDraft(EMPTY_SPONSOR_DRAFT)}>Clear</button>
+            )}
+            <button type="button" className="btn" onClick={add}>Add sponsor</button>
+          </div>
+          <div className="field__hint" style={{ marginTop: 8 }}>A sponsor filled in here and not added yet is added when you create the tournament.</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UploadedSponsors({ tournament, password, showToast }) {
   // Manage the sponsor list in local state so upload/delete don't
   // force window.location.reload(): that would wipe any unsaved edits
   // in the tournament form above. We seed from the tournament prop on
@@ -31,8 +214,6 @@ function SponsorsManager({ tournament, password, showToast, maxSponsors }) {
   useUnsavedInput(name.trim() !== "" || link.trim() !== "");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
-
-  const reachedCap = sponsors.length >= cap;
 
   const handleUpload = async (e) => {
     e.preventDefault();
@@ -75,18 +256,8 @@ function SponsorsManager({ tournament, password, showToast, maxSponsors }) {
   };
 
   return (
-    <div className="card card--pad-lg">
-      <div className="card__title">Sponsors</div>
-      <div className="field__hint" style={{ marginBottom: 12 }}>
-        Logos shown on the public viewer page only, not on the TV lobby boards or scoring displays. Up to {cap} sponsors;
-        PNG or JPEG up to 1 MB each.
-      </div>
-
-      {sponsors.length === 0 ? (
-        <div className="field__hint" style={{ marginBottom: 16, opacity: 0.7 }}>
-          No sponsors yet.
-        </div>
-      ) : (
+    <div>
+      {sponsors.length === 0 ? <NoSponsors /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
           {sponsors.map((s, i) => (
             <div key={s.file} style={{
@@ -118,45 +289,9 @@ function SponsorsManager({ tournament, password, showToast, maxSponsors }) {
         </div>
       )}
 
-      {reachedCap ? (
-        <div className="field__hint" style={{ opacity: 0.7 }}>
-          Sponsor cap reached. Remove one to add another.
-        </div>
-      ) : (
+      {sponsors.length >= MAX_SPONSORS ? <SponsorCapReached /> : (
         <form onSubmit={handleUpload} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div className="field">
-            <label className="field__label" htmlFor="sponsor-name">Sponsor name</label>
-            <input
-              id="sponsor-name"
-              className="input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Acme Corp"
-              maxLength={80}
-            />
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="sponsor-link">Link (optional)</label>
-            <input
-              id="sponsor-link"
-              className="input"
-              value={link}
-              onChange={(e) => setLink(e.target.value)}
-              placeholder="https://acme.example"
-              maxLength={500}
-            />
-            <div className="field__hint">Opens in a new tab on the viewer surface.</div>
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="sponsor-logo">Logo (PNG or JPEG, ≤1 MB)</label>
-            <input
-              id="sponsor-logo"
-              ref={fileRef}
-              type="file"
-              accept="image/png,image/jpeg"
-            />
-            <div className="field__hint">Landscape (wide) image recommended: logos display as a small strip.</div>
-          </div>
+          <SponsorFields name={name} link={link} onName={setName} onLink={setLink} logoRef={fileRef} />
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <button type="submit" className="btn btn--primary" disabled={busy}>
               {busy ? "Uploading…" : "Add sponsor"}
@@ -168,5 +303,6 @@ function SponsorsManager({ tournament, password, showToast, maxSponsors }) {
   );
 }
 
-window.SponsorsManager = SponsorsManager;
-export { SponsorsManager };
+export function SponsorsManager({ held, ...props }) {
+  return held ? <HeldSponsors {...props} /> : <UploadedSponsors {...props} />;
+}

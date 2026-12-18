@@ -156,6 +156,9 @@ function validateSwissSettings(format, swissRounds) {
 // BrandingManager, so the dirty-tracking snapshot here can't drift from the
 // shape BrandingManager emits (mp-sspn). Importing keeps the defaults in one place.
 import { normalizeTheme } from './branding_theme.jsx';
+import { FormSection, useSectionsOpen, SECTION_BRANDING, SECTION_SPONSORS } from './tournament_form.jsx';
+import { BrandingManager, BRANDING_TITLE, BRANDING_SUB } from './admin_branding.jsx';
+import { SponsorsManager, SPONSORS_TITLE, SPONSORS_SUB } from './admin_sponsors.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
 import { prefersReducedMotion } from './ui.jsx';
@@ -320,6 +323,8 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   const hasPublicInfo = !!(publicURL || venueAddress || venueMapURL || openingTime ||
     closingTime || websiteURL || awardsNote || infoNotes || (contacts && contacts.length));
   const [publicOpen, setPublicOpen] = useState(hasPublicInfo);
+  // Edit details opens with its Branding and Sponsors showing.
+  const sections = useSectionsOpen({ [SECTION_BRANDING]: true, [SECTION_SPONSORS]: true });
   // bc-qrpr, bc-qrfw: the Public URL as typed is judged for paper: a local
   // address only works on this network (the paper warning), and printouts
   // made with another address are listed (the reprint list). The status is
@@ -812,14 +817,14 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             included in the tournament PUT payload when Save is clicked.
             Sits above the action bar because the colors/title it edits ARE
             committed by "Save changes"; the logo self-saves on upload. */}
-        {window.BrandingManager && (
-          <window.BrandingManager
+        <FormSection id={SECTION_BRANDING} title={BRANDING_TITLE} sub={BRANDING_SUB} idPrefix="edit" open={sections.open[SECTION_BRANDING]} onToggle={sections.toggle}>
+          <BrandingManager
             tournament={tournament}
             password={password}
             showToast={showToast}
             onThemeChange={setTheme}
           />
-        )}
+        </FormSection>
         <div className="card card--pad-lg">
           <CheckboxField
             label="Show the logo on the lobby display"
@@ -833,13 +838,13 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             sponsors list (seeded from the tournament prop, updated locally
             from the API response on upload/delete) so unsaved edits in the
             tournament form above survive a sponsor change: no page reload. */}
-        {window.SponsorsManager && (
-          <window.SponsorsManager
+        <FormSection id={SECTION_SPONSORS} title={SPONSORS_TITLE} sub={SPONSORS_SUB} idPrefix="edit" open={sections.open[SECTION_SPONSORS]} onToggle={sections.toggle}>
+          <SponsorsManager
             tournament={tournament}
             password={password}
             showToast={showToast}
           />
-        )}
+        </FormSection>
         <div className="card card--pad-lg">
           <div className="card__head"><div className="card__title">Access &amp; security</div></div>
           {locked ? (

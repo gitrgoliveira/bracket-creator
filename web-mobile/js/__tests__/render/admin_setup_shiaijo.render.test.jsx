@@ -396,7 +396,7 @@ describe('Edit Tournament: its sections', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { container, getByRole } = await mountEdit(makeTournament({ pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0 }] }), onSave);
     const titles = [...container.querySelectorAll('.card__title')].map((el) => el.textContent);
-    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names (default)', 'Branding', 'Access & security']);
+    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names (default)', 'Branding', 'Sponsors', 'Access & security']);
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Save changes' })); });
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('pauses');
   });

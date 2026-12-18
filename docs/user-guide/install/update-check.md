@@ -24,7 +24,7 @@ A release found to have a serious fault is withdrawn: its page on GitHub says wh
 * **Open 2.8.1 release**, naming the release to install, opens that release's page. When no newer release is out yet, the button reads **Open releases** and opens the list of releases.
 * **Hide for now** hides the warning until the page is loaded again. It cannot be dismissed for good, because a withdrawn release can harm a tournament.
 
-Read the reason before the next draw or the next event. Installing a release means stopping the app, which disconnects every court, screen and phone, so do it while no match is running. Every result stays in the tournament folder.
+Read the reason before the next draw or the next event. Installing a release means stopping the app, which disconnects every court, screen and phone, so do it while no match is running. Every result stays in the tournament folder. Take a backup first, then follow [Upgrading](install.md#upgrading).
 
 ## What is sent
 
@@ -47,7 +47,7 @@ The check is on unless you switch it off. With it off, the app sends nothing to 
 When you opened Bracket Creator with a double-click, its icon in the system tray or menu bar has an entry for the check. The entry reads **Check for updates: On** or **Check for updates: Off**, and selecting it changes one to the other.
 
 * Switching it off works at once, with no restart. The notice is gone from the next organiser page you open.
-* Switching it on looks for a newer release straight away, unless the app looked in the last 10 minutes.
+* Switching it on looks for a newer release straight away, unless the app looked in the last 10 minutes. In that case it shows what it last found, and looks again at the next planned check.
 * This computer remembers the choice for the next time you open Bracket Creator. It is not part of any tournament folder.
 
 ### With a start option

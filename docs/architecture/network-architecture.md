@@ -59,10 +59,11 @@ browser.
 | Limits | 10 s for a whole check, 1 MiB for an answer |
 | Switched off by | `--no-update-check`, `NO_UPDATE_CHECK=true`, or the tray entry in launch mode |
 
-The check runs in the background and nothing waits for it. A failure is one log line and changes
-no page. The last good answer stays in memory, and pages read it from `GET /api/update`, which
-answers only a signed-in organiser. Each organiser page reads it as it opens, so nothing is pushed
-over SSE. A build with no release number (a branch, a commit or changed files) asks nothing.
+The check runs in the background and nothing waits for it. A failure is one log line and leaves
+the last good answer in place. When only the running release's notes cannot be read, the newest
+release is still kept, and the check is tried again. The answer is held in memory, and pages
+read it from `GET /api/update`, which answers only a signed-in organiser. Each organiser page reads
+it as it opens, so nothing is pushed over SSE. A build with no release number (a branch, a commit or changed files) asks nothing.
 
 The lean container images have no certificate store, so the binary carries the public certificate
 roots and uses them only where the system has none. Refer to

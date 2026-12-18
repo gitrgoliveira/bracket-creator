@@ -20,8 +20,6 @@ const Stub = (name) => {
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  SponsorsManager: Stub('SponsorsManager'),
-  BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
   API: {
     updateCompetitionAwards: vi.fn(),

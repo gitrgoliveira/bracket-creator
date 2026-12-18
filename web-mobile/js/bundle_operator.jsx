@@ -45,6 +45,9 @@ import './tournament_form.jsx';
 import './admin_sponsors.jsx';
 import './admin_branding.jsx';
 import './admin_setup.jsx';
+// The new tournament form (bc-tfrm) sets window.CreateTournament, which
+// app.jsx's first render reads on a server with no tournament.
+import './tournament_create.jsx';
 import './admin_shiaijo.jsx';
 import './admin_registration_desk.jsx';
 import './admin_backup.jsx';

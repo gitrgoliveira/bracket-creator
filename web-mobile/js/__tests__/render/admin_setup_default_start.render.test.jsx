@@ -21,8 +21,6 @@ function addMinutes(t, mins) {
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  BrandingManager: Stub('BrandingManager'),
-  SponsorsManager: Stub('SponsorsManager'),
   isNonPublicOrigin: () => false,
   buildCompetition: (cfg) => ({ ...cfg }),
   addMinutes,

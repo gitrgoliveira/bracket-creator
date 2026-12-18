@@ -20,8 +20,6 @@ const confirmDialog = vi.fn();
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  BrandingManager: Stub('BrandingManager'),
-  SponsorsManager: Stub('SponsorsManager'),
   isNonPublicOrigin: () => false,
   buildCompetition: (cfg) => ({ ...cfg }),
   addMinutes: (t) => t,
@@ -170,6 +168,11 @@ describe('Tournament default for competitor names', () => {
     expect('confirmPublicNames' in onSave.mock.calls[2][0]).toBe(false);
   });
 
+  it('says a change also sets every competition that is not Swiss', async () => {
+    const { container } = await mountEditor(makeTournament(), vi.fn());
+    expect(container.querySelector('[data-section="names"]').textContent).toContain('also sets every competition that is not Swiss');
+  });
+
   it('shows no public names setting in a self-run tournament', async () => {
     const { container } = await mountEditor(makeTournament({ mode: 'self-run' }), vi.fn());
     expect(pill(container, 'Numbers only')).toBeUndefined();
@@ -180,14 +183,14 @@ describe('Tournament default for competitor names', () => {
   it('warns on the awards note that free text is shown as typed, while a competition hides names', async () => {
     const hiding = makeTournament({ competitions: [{ id: 'a', name: 'Men', format: 'knockout', publicNames: 'person' }] });
     const first = await mountEditor(hiding, vi.fn());
-    // The Public information section opens by default only with data in it.
-    await act(async () => { fireEvent.click(first.container.querySelector('button.disclosure')); });
     expect(first.container.querySelector('[data-testid="awards-free-text-warning"]')).toBeTruthy();
     first.unmount();
 
     const showing = await mountEditor(makeTournament(), vi.fn());
-    await act(async () => { fireEvent.click(Array.from(showing.container.querySelectorAll('button.disclosure'))[0]); });
     expect(showing.container.querySelector('[data-testid="awards-free-text-warning"]')).toBeNull();
+    // Choosing to hide names warns at once, before any save.
+    await act(async () => { fireEvent.click(pill(showing.container, 'Numbers only')); });
+    expect(showing.container.querySelector('[data-testid="awards-free-text-warning"]')).toBeTruthy();
   });
 });
 

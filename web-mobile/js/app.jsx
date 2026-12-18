@@ -15,10 +15,9 @@ import {
 import { VersionBanner } from './version_banner.jsx';
 import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing } from './bundle_crossing.jsx';
 import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
-import { useUnsavedInput } from './app_version.jsx';
 import { tapWords } from './match_history_view.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
-import { SELF_RUN_NO_CHECK_IN, tournamentShowsEveryName } from './competition_shape.jsx';
+import { tournamentShowsEveryName } from './competition_shape.jsx';
 import { pushToast } from './toast_queue.jsx';
 import { queueMoveCourts, sharesCourtDay, sharesDay } from './court_queue.jsx';
 import { isWithheldMatchEvent } from './draw_visibility.jsx';
@@ -856,8 +855,9 @@ function App({ launchConfig = null } = {}) {
   const pendingSseAnnouncements = useRef(null);
 
   // Auth-mode discovery (file vs. locked). Fetched once on App mount
-  // from GET /api/auth-config. Starts as null ("loading") so that
-  // CreateTournament can gate its submit until the mode is known: 
+  // from GET /api/auth-config. Starts undefined ("loading"), and the render
+  // below waits for it, so the new tournament form (tournament_create.jsx) is
+  // never drawn before the mode is known:
   // a locked-mode deployment would otherwise render as file-mode
   // and omit X-Tournament-Password on the bootstrap POST. The
   // useEffect below always resolves the null state (success or
@@ -909,6 +909,9 @@ function App({ launchConfig = null } = {}) {
   });
   const ownModeRef = useRef(mode === "admin" ? "viewer" : "admin");
   const crossingAskedRef = useRef(false);
+  // Set as an empty server sends this page to /admin (the effect beside
+  // createFormSought): that crossing takes this history entry's place.
+  const replaceCrossingRef = useRef(false);
   useEffect(() => {
     if (!modeCrossesBundle(mode)) {
       ownModeRef.current = mode;
@@ -918,6 +921,8 @@ function App({ launchConfig = null } = {}) {
     crossingAskedRef.current = true;
     askBeforeCrossing().catch(() => false).then((go) => {
       crossingAskedRef.current = false;
+      const replace = replaceCrossingRef.current;
+      replaceCrossingRef.current = false;
       const now = crossingRef.current;
       if (!modeCrossesBundle(now.mode)) return;
       if (!go) {
@@ -930,7 +935,7 @@ function App({ launchConfig = null } = {}) {
       }
       const here = window.location.pathname;
       const url = crossingUrl(now.mode, here, pathFromState(now.mode, now.viewerScreen, now.viewerCompId, now.adminView, now.viewerTab));
-      handCredentialAcross(url, now.authed ? now.password : "", openTournamentId());
+      handCredentialAcross(url, now.authed ? now.password : "", openTournamentId(), { replace });
       window.location.reload();
     });
   }, [mode, viewerScreen, viewerCompId, adminView, viewerTab, authed, password]);
@@ -1096,6 +1101,31 @@ function App({ launchConfig = null } = {}) {
   // Bracket Creator was stopped from the page that waits (LaunchUnreadWayOut).
   const [launchStopped, setLaunchStopped] = useState(false);
   const listAnsweredRef = useRef(false);
+
+  // bc-tfrm: the new tournament form (tournament_create.jsx) is in the operator
+  // bundle alone, so a public page whose server ANSWERED that it has no
+  // tournament crosses to /admin for it, once per load: told to Stay (writes the
+  // load would lose), the page waits instead of asking again. A read that failed
+  // says nothing about that, a display keeps its own empty board, and in launch
+  // mode a device that may not create the tournament keeps LaunchNotOpen.
+  const onViewerBundle = modeCrossesBundle("admin");
+  const launchBlock = authConfig && authConfig.launch;
+  const mayCreateHere = !launchBlock || launchBlock.canChooseFolder === true;
+  const [createFormSought, setCreateFormSought] = useState(false);
+  const seekCreateForm = onViewerBundle && mode === "viewer" && tournament === null && !listUnread
+    && authConfig !== undefined && mayCreateHere && !createFormSought;
+  useEffect(() => {
+    if (!seekCreateForm) return;
+    replaceCrossingRef.current = true;
+    setCreateFormSought(true);
+    setMode("admin");
+  }, [seekCreateForm]);
+  // A create is out (its image uploads too): the form stays up whatever the
+  // pushes about the tournament it just made bring in (the render below).
+  const [creating, setCreating] = useState(false);
+  // The images that create could not save, for the dashboard's notice, until it
+  // is closed.
+  const [createUploadFailures, setCreateUploadFailures] = useState([]);
 
   // bc-slim: which list the page reads (slimListKind, viewer_window.jsx): the
   // public home reads the window, a single-court display its shiaijo's court
@@ -2475,6 +2505,28 @@ function App({ launchConfig = null } = {}) {
 
   // A mode of the other bundle is on its way (the full load above).
   if (modeCrossesBundle(mode)) return <window.LoadingSpinner text="Loading..." />;
+  const createForm = () => (
+    <window.CreateTournament
+      authConfig={authConfig}
+      onCreating={setCreating}
+      onCreated={(t, p, failures) => {
+        // Learned first: the sign-in below is kept for the tournament just
+        // made, and learning it later runs the stored-credential step the
+        // mount effect holds, which would sign the organiser straight out.
+        learnTournamentId(t.id);
+        setCreating(false);
+        setCreateUploadFailures(failures);
+        setTournament(t);
+        setAuthed(true);
+        // The prompt a signed-out /admin asked for is answered by this password.
+        authPromptRef.current = false;
+        setAuthPrompt(false);
+        setMode("admin");
+        setPassword(p);
+      }}
+    />
+  );
+  if (creating) return createForm();
   if (loading && !selectedCompData) return <window.LoadingSpinner text="Loading..." />;
   // bc-hnam: data read as another audience is never shown; it is being read
   // again as this one (the reload effect above).
@@ -2529,8 +2581,7 @@ function App({ launchConfig = null } = {}) {
   // said is empty. Any other device, and a first read that failed, sees the
   // "not open yet" page, which reads again by itself until there is a
   // tournament. A `mobile-app` page keeps its boot as it was.
-  const launchBlock = authConfig && authConfig.launch;
-  if (tournament === null && launchBlock && (listUnread || launchBlock.canChooseFolder !== true)) {
+  if (tournament === null && launchBlock && (listUnread || !mayCreateHere)) {
     return (
       <LaunchNotOpen
         reason={listUnread ? "unread" : "notCreated"}
@@ -2545,21 +2596,12 @@ function App({ launchConfig = null } = {}) {
   }
 
   if (tournament === null) {
-    return (
-      <CreateTournament
-        authConfig={authConfig}
-        onCreated={(t, p) => {
-          // Learned first: the sign-in below is kept for the tournament just
-          // made, and learning it later runs the stored-credential step the
-          // mount effect holds, which would sign the organiser straight out.
-          learnTournamentId(t.id);
-          setTournament(t);
-          setAuthed(true);
-          setMode("admin");
-          setPassword(p);
-        }}
-      />
-    );
+    if (!onViewerBundle) return createForm();
+    // A public page never holds the form: it waits out a failed read, or the
+    // tournament being made elsewhere when the crossing above was refused; until
+    // then it is about to cross.
+    if (!listUnread && !createFormSought) return <window.LoadingSpinner text="Loading..." />;
+    return <LaunchNotOpen reason={listUnread ? "unread" : "notCreated"} onTick={() => loadRef.current()} />;
   }
 
   if (mode === "admin" && authed) {
@@ -2577,6 +2619,8 @@ function App({ launchConfig = null } = {}) {
           setView={setAdminView}
           showToast={showToast}
           authConfig={authConfig}
+          createUploadFailures={createUploadFailures}
+          onDismissCreateUploadFailures={() => setCreateUploadFailures([])}
         />
         {courtAddressAsked && (
           <CourtAddressModal
@@ -2903,24 +2947,6 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
   );
 }
 
-// validateCreateTournament: pure validation for the CreateTournament form.
-// Returns "" when all fields are valid, or the first error message string.
-// Extracted so it can be unit-tested without mounting the full component.
-export function validateCreateTournament({ name, pass, date, durationDays, courts, maxCourts }) {
-  const trimmedName = typeof name === "string" ? name.trim() : "";
-  if (!trimmedName) return "Tournament Name is required.";
-  if (!pass) return "Admin Password is required.";
-  if (!date || (typeof window.dmyToIso === "function" && !window.dmyToIso(date))) {
-    return "Date is required.";
-  }
-  const daysError = window.tournamentDaysError(durationDays);
-  if (daysError) return daysError;
-  if (!Number.isInteger(courts) || courts < 1 || courts > (maxCourts || window.MAX_COURTS)) {
-    return `Number of courts must be a whole number between 1 and ${maxCourts || window.MAX_COURTS}.`;
-  }
-  return "";
-}
-
 // LaunchUnreadWayOut: under the "Waiting for the tournament" page of the
 // organiser's own computer, where a folder that can never be read would
 // otherwise leave no next step: the open folder, the way back to the folder
@@ -2955,257 +2981,6 @@ function LaunchUnreadWayOut({ launch, stopped, onStopped }) {
     </div>
   );
 }
-
-function CreateTournament({ onCreated, authConfig }) {
-  // In locked mode the server requires X-Tournament-Password on the
-  // bootstrap POST and discards the body's `password` field. The form's
-  // single password input is repurposed: in file mode it's the new
-  // admin password to set; in locked mode it's the env-var password
-  // the operator already supplied via TOURNAMENT_PASSWORD_HASH (now
-  // the live admin credential). After a successful bootstrap we cache
-  // that same value as the localStorage admin password: in locked
-  // mode the cached value IS what subsequent admin requests use to
-  // authenticate against the bcrypt hash. Pre-fix the form sent no
-  // header, the server discarded the typed password, and the SPA
-  // immediately tried to authenticate with a value the env-var hash
-  // didn't match → instant 401.
-  // authConfig starts as null ("loading") and resolves after the first
-  // fetchAuthConfig round-trip. While null, treat as unlocked (file mode
-  // rendering): the submit button is disabled until null resolves so
-  // the operator can't accidentally omit X-Tournament-Password.
-  const locked = authConfig?.mode === "locked";
-  const [name, setName] = useState("");
-  // Initialize date in canonical DD-MM-YYYY format, not ISO YYYY-MM-DD.
-  // toISOString() emits ISO; without this conversion the picker boundary
-  // (dmyToIso below) reads it as malformed and renders empty, AND the
-  // submit body would send ISO to POST /api/tournament: which now
-  // rejects non-DMY dates with 400 "date must be DD-MM-YYYY".
-  const [date, setDate] = useState(() => {
-    const today = new Date();
-    return `${String(today.getDate()).padStart(2, '0')}-${String(today.getMonth() + 1).padStart(2, '0')}-${today.getFullYear()}`;
-  });
-  const [durationDays, setDurationDays] = useState(1);
-  const [venue, setVenue] = useState("");
-  const [courts, setCourts] = useState(2);
-  const [pass, setPass] = useState("");
-  // Tournament mode (mp-7h7): "officiated" (default) or "self-run".
-  // Chosen once at creation; read-only after that. Default officiated
-  // means existing deployments are unaffected.
-  const [mode, setMode] = useState("officiated");
-  // A tournament being created is unsaved input: it holds a new build's
-  // automatic reload (app_version.jsx).
-  useUnsavedInput(name.trim() !== "" || venue.trim() !== "" || pass !== "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  // submit's catch sets setSaving(false) post-await; on success the
-  // parent calls onCreated which unmounts CreateTournament. The catch
-  // branch only fires on error, so the unmount race is narrow but real
-  // (parent navigates away on a different signal during the in-flight
-  // fetch). Gate via mountedRef for symmetry with the admin sweep.
-  const mountedRef = useRef(true);
-  useEffect(() => () => { mountedRef.current = false; }, []);
-
-  const isSelfRun = mode === "self-run";
-
-  // bc-dclk: on the computer running a launch, an empty folder shows this form
-  // and nothing else, so the way back to the folder page (and, where no tray
-  // icon can show, the Stop button) is offered here as on the dashboard.
-  const launch = authConfig && authConfig.launch;
-  const canOpenAnother = !!(launch && launch.canChooseFolder === true);
-  const stopOffered = useStopOffered(canOpenAnother);
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setError("");
-    // Trim before the empty-check so whitespace-only ("   ") doesn't
-    // pass the truthy gate. The backend POST /tournament now trims too
-    // (handlers_tournament.go), but trimming here avoids the
-    // "  My Tournament  " round-trip producing a canonical name that
-    // diverges from what the user just typed.
-    const trimmedName = name.trim();
-    const trimmedVenue = venue.trim();
-    // Explicit validation now that noValidate disables native HTML5
-    // browser blocking. validateCreateTournament covers name, password,
-    // date, number of days and courts range in one pass.
-    const validationErr = validateCreateTournament({ name, pass, date, durationDays, courts, maxCourts: window.MAX_COURTS });
-    if (validationErr) {
-      setError(validationErr);
-      return;
-    }
-    setSaving(true);
-    try {
-      const config = {
-        name: trimmedName, date, durationDays, venue: trimmedVenue,
-        password: pass,
-        courts: Array.from({ length: courts }, (_, i) => String.fromCharCode(65 + i)),
-        mode,
-      };
-      // In locked mode, the typed password IS the env-var admin
-      // credential: pass it as authPassword so api_client sends
-      // X-Tournament-Password. In file mode authPassword is undefined
-      // and the header is omitted (the bootstrap branch in middleware
-      // lets it through unauthenticated).
-      const t = await window.API.createTournament(config, locked ? pass : undefined);
-      if (!mountedRef.current) return;
-      onCreated(t, pass);
-    } catch (err) {
-      if (mountedRef.current) {
-        setError(err.message || "Failed to create tournament");
-        setSaving(false);
-      }
-    }
-  };
-
-  // Same render-NaN-as-"" pattern as admin_setup.jsx so clearing the
-  // courts input doesn't trigger React's "Received NaN for the value
-  // attribute" warning. decideNumericUpdate lives in admin_helpers.jsx,
-  // which loads before app.js per index.html.
-  const decideNumericUpdate = window.decideNumericUpdate;
-
-  if (saving) {
-    return <window.LoadingSpinner text="Creating tournament..." />;
-  }
-
-  return (
-    <div className="page" style={{ maxWidth: 600, marginTop: 40 }}>
-      <div className="card card--pad-lg">
-        <h2 style={{ marginBottom: 8 }}>Welcome to Bracket Creator</h2>
-        <p style={{ color: "var(--ink-3)", marginBottom: 24 }}>Set up your new tournament to get started.</p>
-        <form onSubmit={submit} noValidate>
-          <div className="field">
-            <label className="field__label" htmlFor="first-run-name">Tournament Name</label>
-            {/* The form is noValidate (inline banner reports errors instead of
-                native tooltips); `required` stays for assistive-tech semantics. */}
-            <input id="first-run-name" className="input" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. London Cup 2026" required />
-          </div>
-          <div className="row">
-            <div className="field"><label className="field__label" htmlFor="first-run-date">Start date (Day 1)</label>
-              {/* Picker bounds mirror admin_setup.jsx + admin_competition.jsx. */}
-              {/* validateAndNormalizeDate enforces MIN_YEAR–MAX_YEAR; without */}
-              {/* these bounds the user could pick 1850 and only learn on submit. */}
-              <input id="first-run-date" className="input" type="date" min={`${window.MIN_YEAR}-01-01`} max={`${window.MAX_YEAR}-12-31`} value={window.dmyToIso(date)} onChange={(e) => setDate(window.isoToDmy(e.target.value))} required />
-              <div className="field__hint">{window.TOURNAMENT_START_HINT}</div>
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="first-run-days">Number of days</label>
-              <input
-                id="first-run-days"
-                className="input"
-                type="number"
-                min="1"
-                max={window.MAX_TOURNAMENT_DURATION_DAYS}
-                step="1"
-                value={Number.isFinite(durationDays) ? durationDays : ""}
-                onChange={(e) => setDurationDays(decideNumericUpdate(e.target.value, 1).value)}
-                style={{ maxWidth: 100 }}
-                required
-              />
-              <div className="field__hint">{window.TOURNAMENT_DAYS_HINT}</div>
-            </div>
-          </div>
-          <div className="field"><label className="field__label" htmlFor="first-run-venue">Venue</label><input id="first-run-venue" className="input" value={venue} onChange={(e) => setVenue(e.target.value)} /></div>
-          <div className="field">
-            <label className="field__label" htmlFor="first-run-courts">Number of Shiaijo (courts)</label>
-            <input
-              id="first-run-courts"
-              className="input"
-              type="number"
-              min="1"
-              max={window.MAX_COURTS}
-              step="1"
-              value={Number.isFinite(courts) ? courts : ""}
-              onChange={(e) => setCourts(decideNumericUpdate(e.target.value, 1).value)}
-              required
-            />
-            <div className="field__hint">{`Enter a number (1-${window.MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>
-            {/* Same standing note as the edit-tournament form: this is where a
-                shiaijo count is typed for the very first time, and it used to
-                say nothing about the per-competition count rule. See
-                shiaijoVenueHint (admin_helpers.jsx). */}
-            <div className="field__hint" data-testid="venue-shiaijo-hint">{window.shiaijoVenueHint(courts)}</div>
-          </div>
-          {/* Tournament mode selector (mp-7h7). Chosen once at creation;
-              immutable after that. Default is officiated (existing behaviour). */}
-          <div className="field">
-            <label className="field__label" id="first-run-mode-label">Tournament type</label>
-            <div role="group" aria-labelledby="first-run-mode-label" style={{ display: "flex", gap: 8, marginTop: 4 }}>
-              <button
-                type="button"
-                className={`btn${mode === "officiated" ? " btn--primary" : ""}`}
-                aria-pressed={mode === "officiated"}
-                onClick={() => setMode("officiated")}
-                style={{ flex: 1 }}
-              >
-                Officiated
-              </button>
-              <button
-                type="button"
-                className={`btn${mode === "self-run" ? " btn--primary" : ""}`}
-                aria-pressed={mode === "self-run"}
-                onClick={() => setMode("self-run")}
-                style={{ flex: 1 }}
-              >
-                Self-run
-              </button>
-            </div>
-            <div className="field__hint" style={{ marginTop: 6 }}>
-              {mode === "officiated"
-                ? "An operator manages scoring and bracket progression. All admin actions require the admin password. This is the standard setup."
-                : `No dedicated operator. Participants self-report scores. Scoring is public, and so are starting and completing a competition. Anyone can add and edit participants. ${SELF_RUN_NO_CHECK_IN} Organiser setup, corrections and destructive actions such as deleting and importing need the admin password, and deleting a competition asks for it again. Cannot be changed after creation.`}
-            </div>
-          </div>
-          <div className="field">
-            <label className="field__label" htmlFor="first-run-password">{locked ? "Admin Password (from TOURNAMENT_PASSWORD_HASH)" : "Admin Password"}</label>
-            <input
-              id="first-run-password"
-              className="input"
-              type="password"
-              value={pass}
-              onChange={(e) => setPass(e.target.value)}
-              placeholder={locked ? "Enter the env-var password" : "Choose a password"}
-              required
-            />
-            <div className="field__hint">
-              {locked && isSelfRun
-                ? "This server is in locked mode. Enter the password whose bcrypt hash is in TOURNAMENT_PASSWORD_HASH: it authorises this bootstrap and every organiser action afterwards."
-                : locked
-                  ? "This server is running in locked mode. Enter the password whose bcrypt hash is in TOURNAMENT_PASSWORD_HASH: it's used both to authorize this bootstrap and as your admin credential afterwards."
-                  : isSelfRun
-                    ? "Used to authorise tournament setup. In self-run mode, scoring is public so participants don't need this."
-                    : "This password will be required to manage the tournament."}
-            </div>
-          </div>
-          {error && (
-            <div
-              data-testid="create-tournament-error"
-              role="alert"
-              className="alert alert--error"
-              style={{ marginBottom: 8, marginTop: 12 }}
-            >
-              {error}
-            </div>
-          )}
-          <button type="submit" className="btn btn--primary btn--lg btn--full" style={{ marginTop: 8 }}>
-            Create Tournament
-          </button>
-        </form>
-      </div>
-      {canOpenAnother && (
-        <div className="create-away" data-testid="create-tournament-away">
-          <div className="field__hint">
-            {typeof launch.folder === "string" && launch.folder
-              ? <>This tournament will be kept in <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
-              : "Not the folder you meant?"}
-          </div>
-          <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
-          {stopOffered && <StopLaunchButton />}
-        </div>
-      )}
-      <VersionFooter />
-    </div>
-  );
-}
-
 
 // fetchVersionOnce: the one fetch of the build's version for the page, shared by
 // every VersionFooter mounted while it is out.

@@ -65,12 +65,11 @@ describe('the tournament Edit details form', () => {
           onViewerMode={noop} authConfig={{ mode: 'file' }} password="pw" showToast={noop} />
       );
     });
-    expect(screen.getByLabelText('Name').value).toBe('Spring Taikai');
+    expect(screen.getByLabelText('Tournament Name').value).toBe('Spring Taikai');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
     expect(screen.getByLabelText('Number of days').value).toBe('2');
     expect(screen.getByLabelText('Venue').value).toBe('Kendo Hall');
     expect(screen.getByLabelText('Number of Shiaijo (courts)').value).toBe('2');
-    // The public block opens by default because the tournament has public data.
     expect(screen.getByLabelText('Public URL').value).toBe('https://example.test');
     expect(screen.getByLabelText('Venue address').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Map link').tagName).toBe('INPUT');
@@ -81,7 +80,7 @@ describe('the tournament Edit details form', () => {
     expect(screen.getByLabelText('Notes').tagName).toBe('TEXTAREA');
     expect(screen.getByLabelText('Contact 1 value').value).toBe('a@b.test');
     expect(screen.getByRole('button', { name: 'Remove contact 1' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Admin password').type).toBe('password');
+    expect(screen.getByLabelText('Admin Password').type).toBe('password');
     // bc-cmpw: the separate destructive-ops password is gone from the form.
     expect(screen.queryByLabelText(/destructive-ops password/i)).toBeNull();
   });

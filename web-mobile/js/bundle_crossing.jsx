@@ -25,16 +25,19 @@ export function modeCrossesBundle(mode) {
 // page about to load, never in the URL or window.name, so that page is signed
 // in even where localStorage throws (storage turned off). handCredentialAcross
 // writes it into the entry of `url`, a new one, or this one again when the
-// address bar already shows it; the caller then reloads. The page that loads
+// address bar already shows it or `replace` is asked (the crossing of a server
+// with no tournament: Back must not land on the public page, which would cross
+// again); the caller then reloads. The page that loads
 // takes it at once and clears the entry (takeCrossingCredential), so a later
 // back or forward signs nobody in. The tournament it signs in to rides beside
 // it (null when the page knew none), since the server may open another one
 // while the page loads (crossingSignsIn, bc-dclk FR15).
 const CROSSING_CREDENTIAL = "bcCrossingCredential";
 
-export function handCredentialAcross(url, password, tournamentId) {
+export function handCredentialAcross(url, password, tournamentId, { replace = false } = {}) {
   const state = password ? { [CROSSING_CREDENTIAL]: { password, tournamentId } } : null;
   if (url === window.location.pathname) window.history.replaceState(state, "");
+  else if (replace) window.history.replaceState(state, "", url);
   else window.history.pushState(state, "", url);
 }
 

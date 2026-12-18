@@ -204,7 +204,7 @@ const TOURNAMENT_WRITE_KINDS = Object.freeze(["tournament"]);
 // refusal the Edit Tournament form says in its banner can take it down.
 const SETTINGS_SAVED_OFFLINE_TOAST = "tournament-settings-saved-offline";
 
-function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChange, tweaks, password, view: propView, setView: propSetView, showToast, authConfig }) {
+function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChange, tweaks, password, view: propView, setView: propSetView, showToast, authConfig, createUploadFailures, onDismissCreateUploadFailures }) {
   const [internalView, setInternalView] = useState({ kind: "dashboard" });
   const view = propView || internalView;
   const setView = propSetView || setInternalView;
@@ -1330,6 +1330,8 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
         onUpdate={onUpdate}
         showToast={showToast}
         authConfig={authConfig}
+        createUploadFailures={createUploadFailures}
+        onDismissCreateUploadFailures={onDismissCreateUploadFailures}
       />
       {announceOpen && <window.AnnouncementModal
         password={password}

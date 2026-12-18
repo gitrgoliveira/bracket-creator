@@ -5,6 +5,7 @@
 import { screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { openOperatorOutage, expectOnlyOutageNoise } from '../helpers/operator_outage.jsx';
+import '../../tournament_create.jsx';
 
 let page;
 let errorSpy;

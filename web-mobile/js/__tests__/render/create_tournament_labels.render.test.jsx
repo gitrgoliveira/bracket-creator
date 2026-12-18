@@ -4,13 +4,14 @@
 // input, so getByLabel found none of them and a screen reader announced
 // unnamed text boxes.
 //
-// CreateTournament is not exported: the real App renders it when the server
-// has no tournament (fetchTournament answers null), so the App is mounted with
-// that answer.
+// The real App renders the form (tournament_create.jsx, through
+// window.CreateTournament) when the server has no tournament (fetchTournament
+// answers null), so the App is mounted with that answer.
 import React from 'react';
 import { act, screen, within, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
+import '../../tournament_create.jsx';
 
 const STUBBED_GLOBALS = {
   API: {

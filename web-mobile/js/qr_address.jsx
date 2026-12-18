@@ -513,7 +513,9 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
                 <div className="qr-banner__actions qr-banner__actions--moved">
                     <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                     <button type="button" className="btn" onClick={onTestPhone}>{TEST_PHONE_LABEL}</button>
-                    <button type="button" className="btn" onClick={confirm} disabled={busy}>{ADDRESS_RIGHT_LABEL}</button>
+                    {/* aria-disabled, not disabled: a disabled button drops the keyboard
+                        focus it holds. */}
+                    <button type="button" className="btn" onClick={confirm} aria-disabled={busy || undefined}>{ADDRESS_RIGHT_LABEL}</button>
                 </div>
                 <p className="qr-banner__aside">{MOVED_ASIDE_BEFORE}<strong>{ADDRESS_RIGHT_LABEL}</strong>{MOVED_ASIDE_AFTER}</p>
                 {error && <p className="qr-banner__error" role="alert" data-testid="qr-moved-error">{error}</p>}
@@ -615,7 +617,9 @@ export function ReprintList({ qr, publicURL, competitions, className = 'qr-page-
                 {clearable && <p className="qr-banner__aside" data-testid="qr-reprint-clear-aside">{REPRINT_CLEAR_ASIDE}</p>}
                 {clearable ? (
                     <div className="qr-banner__actions">
-                        <button type="button" className="btn" onClick={clear} disabled={busy}>{REPRINTED_LABEL}</button>
+                        {/* aria-disabled, not disabled: a disabled button drops the keyboard
+                            focus it holds. */}
+                        <button type="button" className="btn" onClick={clear} aria-disabled={busy || undefined}>{REPRINTED_LABEL}</button>
                         {showPaper && onEditDetails && (
                             <button type="button" className="btn" onClick={() => onEditDetails(EDIT_PUBLIC_URL)}>{EDIT_DETAILS_LABEL}</button>
                         )}

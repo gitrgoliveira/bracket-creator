@@ -883,7 +883,7 @@ If you lower the number of shiai-jo, a pause that names a shiai-jo the tournamen
 
 A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Unticking only the missing shiai-jo keeps the pause for the shiai-jo it still names. The exception is a pause that names every shiai-jo the tournament has: unticking the missing one then ticks **All**, and the pause is saved for every shiai-jo, including any you add later. If the pause names only missing shiai-jo, tick the ones it should hold as well, or click **Remove**. Pressing **All** instead makes it a pause for every shiai-jo, including any you add later, so use it only if that is what you want.
 
-A pause never stops you lowering the number of shiai-jo. Add the shiai-jo back and the pause applies there again. Spectators see no such line.
+A pause never stops you lowering the number of shiai-jo. Add the shiai-jo back and the pause applies there again. Spectators do not see the line above the calendar.
 
 ### Expected participants and the estimate on a new competition
 

@@ -43,7 +43,8 @@ function makeCompetition(overrides = {}) {
 }
 
 const byText = (container, text) =>
-  Array.from(container.querySelectorAll('button')).find((b) => b.textContent.trim() === text);
+  container.querySelector(`input[type="radio"][aria-label="${text}"]`)
+  || Array.from(container.querySelectorAll('button')).find((b) => b.textContent.trim() === text);
 
 async function clickThenSave(container, label) {
   await act(async () => { fireEvent.click(byText(container, label)); });
@@ -69,9 +70,8 @@ describe('bc-qual: the Settings page can save the Standard qualifier mode', () =
   });
 
   it('clears extraQualifiers alongside the switch to maximum pool sizing', async () => {
-    // The "Knockout qualifiers" radio is hidden under maximum sizing, so this
-    // is the one transition where the operator cannot fix the value by hand
-    // afterwards: the pair must leave the screen already consistent.
+    // Only Standard works with a maximum, so the pair must leave the screen
+    // already consistent.
     const onUpdate = vi.fn().mockResolvedValue(undefined);
     const { container } = await mountSettings(makeCompetition(), onUpdate);
 

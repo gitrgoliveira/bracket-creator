@@ -28,15 +28,18 @@ type lineupSlotWrite struct {
 	records         []domain.TeamLineup
 }
 
-// swapLineups is the lineup part of a swap's plan: the slots it writes, the
-// competition's RoundLineupsGiven after it (given, set when givenChanged),
-// and the teams whose lineups moved, whose carried lineups are worked out
-// again once the slots are written.
-type swapLineups struct {
-	slots        []lineupSlotWrite
-	given        map[string][]string
-	givenChanged bool
-	teams        []string
+// lineupMoves is what happens to the teams' lineups when a drawn match they
+// play changes (a swap, or a knockout rebuilt over the same pools): the slots
+// it writes, the competition's RoundLineupsGiven after it (given, set when
+// givenChanged), the teams whose lineups moved, whose carried lineups are
+// worked out again once the slots are written, and how many live lineups moved
+// and how many were removed.
+type lineupMoves struct {
+	slots          []lineupSlotWrite
+	given          map[string][]string
+	givenChanged   bool
+	teams          []string
+	moved, removed int
 }
 
 // teamMatchMap maps each of a team's matches at its old place (old, in match
@@ -91,32 +94,41 @@ func seatedMatches(matches []state.TeamMatch, teamID string) []string {
 // moveLineups fills the plan's lineup part for a swap of the teams a and b,
 // from the draw before (snap) and after (the plan's own pools, pool matches
 // and bracket, so it runs after exchangePlaces). It is pure, like
-// the rest of the plan: the dry run answers the same counts. Nothing for an
-// individual competition.
+// the rest of the plan: the dry run answers the same counts.
 func (p *swapPlan) moveLineups(snap swapSnapshot, a, b string) {
-	comp := snap.comp
+	p.lineups = planLineupMoves(snap.comp, snap.lineups,
+		state.DrawMatchesFrom(snap.poolMatches, snap.bracket),
+		state.DrawMatchesFrom(p.poolMatches, p.bracket), []string{a, b})
+	p.answer.LineupsMoved, p.answer.LineupsRemoved = p.lineups.moved, p.lineups.removed
+}
+
+// planLineupMoves works out, for each of teams, where the lineups saved for its
+// matches go when the draw changes from drawBefore to drawAfter. Nothing for an
+// individual competition.
+func planLineupMoves(comp *state.Competition, lineups map[string]domain.TeamLineup, drawBefore, drawAfter []state.DrawMatch, teams []string) lineupMoves {
+	var out lineupMoves
 	if !comp.IsTeam() {
-		return
+		return out
 	}
 	knockout := comp.IsKnockoutEnabled()
-	before := state.TeamMatches(state.DrawMatchesFrom(snap.poolMatches, snap.bracket), knockout)
-	after := state.TeamMatches(state.DrawMatchesFrom(p.poolMatches, p.bracket), knockout)
+	before := state.TeamMatches(drawBefore, knockout)
+	after := state.TeamMatches(drawAfter, knockout)
 
 	// The records of each slot, sorted by storage order so the plan is the
 	// same on every run.
 	slotRecords := map[[2]string][]domain.TeamLineup{}
-	keys := slices.Sorted(maps.Keys(snap.lineups))
+	keys := slices.Sorted(maps.Keys(lineups))
 	for _, k := range keys {
-		l := snap.lineups[k]
-		if l.MatchID != "" && (l.TeamID == a || l.TeamID == b) {
+		l := lineups[k]
+		if l.MatchID != "" && slices.Contains(teams, l.TeamID) {
 			slot := [2]string{l.TeamID, l.MatchID}
 			slotRecords[slot] = append(slotRecords[slot], l)
 		}
 	}
 
-	given := snap.comp.RoundLineupsGiven
+	given := comp.RoundLineupsGiven
 	var nextGiven map[string][]string
-	for _, team := range []string{a, b} {
+	for _, team := range teams {
 		moves := teamMatchMap(seatedMatches(before, team), seatedMatches(after, team))
 		moved := false
 		for _, from := range slices.Sorted(maps.Keys(moves)) {
@@ -127,17 +139,17 @@ func (p *swapPlan) moveLineups(snap swapSnapshot, a, b string) {
 			moved = true
 			to := moves[from]
 			live := slices.ContainsFunc(records, func(l domain.TeamLineup) bool { return !l.IsRemoved() })
-			p.lineups.slots = append(p.lineups.slots, lineupSlotWrite{teamID: team, matchID: from})
+			out.slots = append(out.slots, lineupSlotWrite{teamID: team, matchID: from})
 			if to == "" {
 				if live {
-					p.answer.LineupsRemoved++
+					out.removed++
 				}
 				continue
 			}
 			if live {
-				p.answer.LineupsMoved++
+				out.moved++
 			}
-			out := make([]domain.TeamLineup, 0, len(records))
+			moving := make([]domain.TeamLineup, 0, len(records))
 			for _, l := range records {
 				l = l.Clone()
 				l.MatchID = to
@@ -149,12 +161,12 @@ func (p *swapPlan) moveLineups(snap swapSnapshot, a, b string) {
 				if mapped, ok := moves[l.StartedFrom]; ok && l.StartedFrom != "" {
 					l.StartedFrom = mapped
 				}
-				out = append(out, l)
+				moving = append(moving, l)
 			}
-			p.lineups.slots = append(p.lineups.slots, lineupSlotWrite{teamID: team, matchID: to, records: out})
+			out.slots = append(out.slots, lineupSlotWrite{teamID: team, matchID: to, records: moving})
 		}
 		if moved {
-			p.lineups.teams = append(p.lineups.teams, team)
+			out.teams = append(out.teams, team)
 		}
 
 		// The round-lineup settlement's settled pairs move the same way, so it
@@ -193,37 +205,37 @@ func (p *swapPlan) moveLineups(snap swapSnapshot, a, b string) {
 		}
 	}
 	if nextGiven != nil {
-		p.lineups.given, p.lineups.givenChanged = nextGiven, true
+		out.given, out.givenChanged = nextGiven, true
 	}
+	return out
 }
 
-// saveLineups stages the plan's lineup part in tx, after the draw files: the
-// slots, then the competition's settled pairs, then each moved team's carried
-// lineups worked out again over the new match order (FollowLineupSave), so a
-// carried lineup reads the lineup in force where the team now plays. A
-// carried lineup the domain refuses as worked out stays as stored and is
-// logged; any other failure fails the swap, so every lineup stays where it
-// was.
-func (p *swapPlan) saveLineups(e *Engine, tx state.StoreTx, comp *state.Competition) error {
-	for _, w := range p.lineups.slots {
+// save stages the moves in tx, after the draw files: the slots, then the
+// competition's settled pairs, then each moved team's carried lineups worked
+// out again over the new match order (FollowLineupSave), so a carried lineup
+// reads the lineup in force where the team now plays. A carried lineup the
+// domain refuses as worked out stays as stored and is logged; any other failure
+// fails the write, so every lineup stays where it was.
+func (l lineupMoves) save(e *Engine, tx state.StoreTx, comp *state.Competition) error {
+	for _, w := range l.slots {
 		if err := tx.ReplaceTeamLineupSlot(comp.ID, w.teamID, w.matchID, 0, w.records, comp.TeamSize); err != nil {
 			return fmt.Errorf("moving team %s's lineup of %s: %w", w.teamID, w.matchID, err)
 		}
 	}
-	if p.lineups.givenChanged {
+	if l.givenChanged {
 		next := *comp
-		next.RoundLineupsGiven = p.lineups.given
+		next.RoundLineupsGiven = l.given
 		if err := tx.SaveCompetition(&next); err != nil {
 			return fmt.Errorf("saving the settled round-lineup pairs: %w", err)
 		}
 	}
-	for _, team := range p.lineups.teams {
+	for _, team := range l.teams {
 		if _, err := e.FollowLineupSave(tx, comp, domain.TeamLineup{TeamID: team}, nil); err != nil {
 			var derived *DerivedLineupError
 			if !errors.As(err, &derived) {
 				return err
 			}
-			log.Printf("WARN engine: competition %s: after a draw swap: %v", comp.ID, err)
+			log.Printf("WARN engine: competition %s: after its draw changed: %v", comp.ID, err)
 		}
 	}
 	return nil

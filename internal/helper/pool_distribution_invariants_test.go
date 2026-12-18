@@ -332,7 +332,7 @@ func dojoMeetingVsCeiling(t *testing.T, numPools, dojoGroupSize int) (earliest, 
 // count (logged below, informational, never asserted) is higher -- that
 // gap IS the accepted residue, on both rosters. Measured under the
 // PRODUCTION pipeline (BuildPoolPhaseTreeAware: the dojo-tree descent,
-// assignUnseededByDojoTree, followed by the winner-path pairwise exchange,
+// assignUnseededByDojoTree, followed by the winner-path exchange,
 // improveDojoMeetings -- see pool_distribution_tree_aware.go's own
 // top-of-file doc comment for the two-stage design and
 // pool_distribution_dojo_tree_test.go for the descent stage's own

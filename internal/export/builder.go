@@ -122,12 +122,13 @@ func BuildResultsWorkbook(store *state.Store, eng *engine.Engine, compID string)
 	// pool under the shiaijo it was scored on.
 	courtOfPool := engine.PoolCourtByName(matchResults)
 
-	// EliminationDraw owns the leaf order -- pool winners, or the frozen
-	// bracket's own leaves for a pure knockout competition -- and is shared
-	// with the stored-draw export so the two exports of one competition
-	// render the identical bracket, with numbering that matches the stored
-	// bracket overlayBracketScores fills in (mp-ndfu).
-	draw := engine.EliminationDraw(comp, pools, bracket, numCourts)
+	// The saved knockout, shared with the stored-draw export so the two exports
+	// of one competition print the identical bracket, each block under the match
+	// number overlayBracketScores fills it in by (mp-ndfu).
+	draw, err := engine.EliminationDraw(comp, pools, bracket, numCourts)
+	if err != nil {
+		return nil, fmt.Errorf("export: %w", err)
+	}
 
 	// Kachinuki Detail sheet's bout log (GAP 6): bout-by-bout log for
 	// kachinuki team competitions. Same opt-in semantics as the stored-draw
@@ -179,7 +180,7 @@ func BuildResultsWorkbook(store *state.Store, eng *engine.Engine, compID string)
 	// The second return value (the knockout-only numbered roster) is the
 	// stored-draw export's own extra (its Tags sheet); this results
 	// export has no such extra and discards it.
-	poolsByCourt, _, err := eng.RenderCompetitionWorkbook(f, comp, pools, bracket, courts, courtOfPool, draw, kachinukiMatches, representativeBouts)
+	poolsByCourt, _, err := eng.RenderCompetitionWorkbook(f, comp, pools, bracket, courts, courtOfPool, draw, kachinukiMatches, representativeBouts, engine.ExportOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("export: %w", err)
 	}

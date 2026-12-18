@@ -48,66 +48,57 @@ func TestBuildPoolFedDraw_FillBracket_ZeroDrafts_MatchesDirectBuilder(t *testing
 	pools := uniformTestPools(16, 3) // already a power of two: nothing to draft
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersFillBracket, PoolWinners: 1, PoolSize: 3}
 
-	got, outOfScope, reason := buildPoolFedDraw(comp, pools, 4)
-	require.False(t, outOfScope)
-	require.Empty(t, reason)
+	got, _, err := buildPoolFedDraw(comp, pools, 4)
+	require.NoError(t, err)
 	require.NotNil(t, got)
 
-	want := helper.BuildKnockoutDrawFillBracket(pools, nil, 4)
+	want := helper.BuildKnockoutDrawFillBracket(pools, 3, nil, 4)
 	assert.Equal(t, want, got, "fill-bracket mode must call helper.BuildKnockoutDrawFillBracket, not a different builder")
 }
 
-// TestBuildPoolFedDraw_FillBracket_OutOfScope_NeverFallsBackToUniform pins
-// the LP-3a review item (b) discipline extended to fill-bracket: 3 pools,
-// all exactly at the minimum size (none oversized), needs
-// NextPow2(3)-3 = 1 drafted 2nd to fill a 4-leaf bracket, but there are ZERO
-// oversized pools to draft from -- helper.SelectFillBracketDrafts correctly
-// errors, and buildPoolFedDraw must report that as outOfScope=true and MUST
-// NOT substitute the uniform builder's output.
+// TestBuildPoolFedDraw_FillBracket_NeverFallsBackToUniform pins the LP-3a
+// review item (b) discipline extended to fill-bracket: where its own builder has
+// no draw (three shiaijo, which no halving shares evenly), buildPoolFedDraw
+// reports the error and MUST NOT substitute the uniform builder's output.
 //
-// Fault injection (manually verified, reverted after): changing
-// buildPoolFedDraw's fill-bracket branch to
-// `if d := helper.BuildKnockoutDrawFillBracket(pools, nil, numCourts); d !=
-// nil { return d, false }; return helper.BuildKnockoutDraw(pools,
-// poolWinners, numCourts), false` (the silent-fallback shape this test
-// exists to forbid) turns this test red: got is no longer nil and
-// outOfScope is false.
-func TestBuildPoolFedDraw_FillBracket_OutOfScope_NeverFallsBackToUniform(t *testing.T) {
-	pools := uniformTestPools(3, 3) // no oversized pool anywhere
+// Fault injection (manually verified, reverted after): returning
+// helper.BuildKnockoutDraw(pools, poolWinners, numCourts) in place of that error
+// turns this test red: got is no longer nil and err is nil.
+func TestBuildPoolFedDraw_FillBracket_NeverFallsBackToUniform(t *testing.T) {
+	pools := uniformTestPools(6, 3)
 	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersFillBracket, PoolWinners: 1, PoolSize: 3}
 
-	got, outOfScope, reason := buildPoolFedDraw(comp, pools, 2)
-	assert.True(t, outOfScope, "a draft with no oversized pool to source it from is out of scope")
-	assert.Nil(t, got, "an out-of-scope shape must return no draw, never the uniform builder's output")
-	// Third review: the specific cause is threaded up, in operator terms,
-	// not just a bare "out of scope" boolean.
-	assert.Contains(t, reason, "oversized pool(s) exist")
+	got, _, err := buildPoolFedDraw(comp, pools, 3)
+	assert.Nil(t, got, "a shape with no draw must return none, never the uniform builder's output")
+	assert.ErrorContains(t, err, "1, 2, 4, 8 or 16 shiaijo")
 
-	uniform := helper.BuildKnockoutDraw(pools, 1, 2)
+	uniform := helper.BuildKnockoutDraw(pools, 1, 3)
 	require.NotNil(t, uniform, "sanity: the uniform builder does handle this shape")
 }
 
-// TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2 mirrors
-// TestStartCompetition_LargerPools_RejectsPoolWinnersAtLeast2: fill-bracket
-// shares larger-pools' poolWinners==1 gate in state.ValidateExtraQualifiers
-// (bc-qual LP-4 extends the fill-bracket case from reject-always to the
-// same conditions), so a competition configured with PoolWinners=2 must
-// fail clean, before any pools or bracket are persisted.
-//
-// Fault injection (manually verified, reverted after): reverting
-// ValidateExtraQualifiers' fill-bracket case to unconditional rejection (the
-// pre-LP-4 state) turns this test's error message assertion red (it would
-// say "is not yet supported" rather than mention pool winners) but the
-// overall pass/fail stays red-safe either way; the sibling
-// TestStartCompetition_FillBracket_FormsPoolsAndZeroByeBracket test is what
-// actually pins that fill-bracket now succeeds when this gate is satisfied.
-func TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2(t *testing.T) {
+// TestBuildPoolFedDraw_FillBracket_PoolsThatCannotFillItHaveByes: pools drawn
+// under other settings are still drawn in full, with byes, not refused.
+func TestBuildPoolFedDraw_FillBracket_PoolsThatCannotFillItHaveByes(t *testing.T) {
+	pools := uniformTestPools(3, 3) // no pool has a 2nd to give
+	comp := &state.Competition{ExtraQualifiers: state.ExtraQualifiersFillBracket, PoolWinners: 1, PoolSize: 3}
+
+	draw, sends, err := buildPoolFedDraw(comp, pools, 2)
+	require.NoError(t, err)
+	assert.Equal(t, []int{1, 1, 1}, sends)
+	assert.ElementsMatch(t, []string{"Pool A-1st", "Pool B-1st", "Pool C-1st", ""}, helper.SlotArray(draw.Root))
+}
+
+// TestStartCompetition_FillBracket_RejectsThreePoolWinners mirrors
+// TestStartCompetition_LargerPools_RejectsThreePoolWinners: both settings share
+// state.ValidateExtraQualifiers' gate, so the draw fails clean, before any pools
+// or bracket are persisted.
+func TestStartCompetition_FillBracket_RejectsThreePoolWinners(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
-	compID := "fill-bracket-winners2"
+	compID := "fill-bracket-winners3"
 
 	createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
 		c.PoolSizeMode = "min"
-		c.PoolWinners = 2
+		c.PoolWinners = 3
 		c.ExtraQualifiers = state.ExtraQualifiersFillBracket
 		c.Courts = []string{"A", "B"}
 	})
@@ -116,10 +107,10 @@ func TestStartCompetition_FillBracket_RejectsPoolWinnersAtLeast2(t *testing.T) {
 	})
 
 	err := eng.StartCompetition(compID)
-	require.Error(t, err, "fill-bracket with PoolWinners=2 must be rejected, not silently drawn")
+	require.Error(t, err, "fill-bracket with PoolWinners=3 must be rejected, not silently drawn")
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
-	assert.Contains(t, ve.Error(), "pool winners")
+	assert.Contains(t, ve.Error(), "3 winners per pool is too many")
 
 	comp, err := store.LoadCompetition(compID)
 	require.NoError(t, err)
@@ -268,99 +259,138 @@ func TestExportCompetitionXlsx_FillBracket_DraftedQualifierHasLiveFormula(t *tes
 	assert.True(t, foundDraftedFormula, "expected a live CONCATENATE(\"Pool <X>-2nd \",'Pool Matches'!<cell>) formula for a drafted 2nd qualifier")
 }
 
-// TestStartCompetition_FillBracket_HalfCapacityRefusal_ObservedPipelineState
-// answers a review question about bc-qual LP-4's rework, reported rather
-// than redesigned per the review's own instruction ("do not redesign the
-// pipeline; just report"): a half-capacity refusal (rule 3's opposite-half
-// pairing cannot be satisfied for this specific pool/court shape -- see
-// TestFillBracketFormationAndBuilderAgree, internal/helper, which sweeps
-// and counts these) is discovered INSIDE generatePoolPreviewBracket, which
-// runs AFTER generatePools has already called SavePools/SavePoolMatches
-// (competition.go's runDrawPipeline, unchanged by this rework: "Generate
-// Pools, Bracket, or Swiss round-1 ... write to other files ... via their
-// own per-comp lock acquisitions, so they run OUTSIDE the
-// UpdateCompetitionChanged transform below"). This test observes, rather
-// than assumes, the resulting on-disk state for a real StartCompetition
-// call: pools.csv/pool-matches.csv ARE persisted (5 pools, matching
-// FillBracketPoolCount's own P) even though the overall call fails,
-// bracket.json is NOT written, and the competition's Status is NEVER
-// advanced past CompStatusSetup (the atomic status commit, further down in
-// runDrawPipeline, is never reached).
-//
-// 18 entrants at minimum pool size 3, 4 shiaijo, UNSEEDED, is one of the
-// residual half-routing pairs (see TestFillBracketFormationAndBuilderAgree's
-// pinned per-regime lists, internal/helper, and the identical n/courts pair
-// in the CLI-level TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope,
-// cmd/). Under the WKC-derived seeded-first rule the SAME roster with four
-// seeds routes fine -- the refusal is a property of the unseeded regime,
-// which is exactly what the error's "seed more pools" remedy says.
-//
-// This is a PRE-EXISTING pipeline characteristic (runDrawPipeline's own doc
-// comment already states "A failure mid-pipeline leaves partial state on
-// disk"), not something bc-qual LP-4 introduces: the identical shape exists
-// for larger-pools' own out-of-scope path
-// (TestStartCompetition_LargerPools_OutOfScopeSingleCourt_ReturnsValidationError
-// above only checked the bracket side of this, not pools.csv/Status; this
-// test checks all three explicitly). A retry (calling StartCompetition
-// again with nothing else changed) re-runs the whole pipeline from Setup
-// and deterministically regenerates the same 5 pools, self-healing the
-// pools.csv/pool-matches.csv content -- but this test does not exercise a
-// retry, since the review asked for a report of the OBSERVED behaviour,
-// not a redesign or a fix.
-func TestStartCompetition_FillBracket_HalfCapacityRefusal_ObservedPipelineState(t *testing.T) {
+// TestStartCompetition_FillBracket_SeedsCrowdingOneHalf: 50 entrants at minimum
+// pool size 5 on 8 shiaijo with six seeds would make ten pools of exactly five,
+// so the six seeds would be the only pools with a 2nd to draft for six places,
+// and four of them stand in one half. Eight pools fill the knockout.
+func TestStartCompetition_FillBracket_SeedsCrowdingOneHalf(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
-	compID := "fill-bracket-half-capacity-refusal"
+	compID := "fill-bracket-seeds-in-one-half"
 
-	createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
+	createTestCompetition(t, store, compID, state.CompFormatMixed, 5, func(c *state.Competition) {
 		c.PoolSizeMode = "min"
 		c.PoolWinners = 1
 		c.ExtraQualifiers = state.ExtraQualifiersFillBracket
-		c.Courts = []string{"A", "B", "C", "D"} // 18 entrants at min 3, 4 shiaijo: P=5, D=3, a half-capacity refusal shape
+		c.Courts = courtLabels(8)
 	})
-
-	var players []domain.Player
-	for i := 0; i < 18; i++ {
-		players = append(players, domain.Player{
-			Name: fmt.Sprintf("Player%03d", i),
-			Dojo: fmt.Sprintf("Dojo%03d", i), // unique: dojo-conflict avoidance never perturbs placement
-		})
+	roster := knockoutParityRoster(50)
+	require.NoError(t, store.SaveParticipants(compID, roster))
+	seeds := make([]domain.SeedAssignment, 6)
+	for i := range seeds {
+		seeds[i] = domain.SeedAssignment{Name: roster[i].Name, SeedRank: i + 1}
 	}
-	require.NoError(t, store.SaveParticipants(compID, players))
+	require.NoError(t, store.SaveSeeds(compID, seeds))
+	require.NoError(t, eng.StartCompetition(compID))
+
+	pools, err := store.LoadPools(compID)
+	require.NoError(t, err)
+	assert.Len(t, pools, 8)
+	bracket, err := store.LoadBracket(compID)
+	require.NoError(t, err)
+	require.Len(t, bracket.Rounds[0], 4)
+	for _, m := range bracket.Rounds[0] {
+		assert.NotEmpty(t, m.SideA)
+		assert.NotEmpty(t, m.SideB)
+	}
+}
+
+// TestStartCompetition_FillBracket_OnePoolIsRefused: the one roster with no
+// knockout to fill. The refusal says what to change, and nothing is stored.
+func TestStartCompetition_FillBracket_OnePoolIsRefused(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	compID := "fill-bracket-one-pool"
+	createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
+		c.PoolWinners = 1
+		c.ExtraQualifiers = state.ExtraQualifiersFillBracket
+	})
+	require.NoError(t, store.SaveParticipants(compID, knockoutParityRoster(5)))
 
 	err := eng.StartCompetition(compID)
-	require.Error(t, err, "a half-capacity refusal must fail the overall call")
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve, "must surface as a ValidationError (-> HTTP 400)")
-	// Third review: the operator sees the SPECIFIC cause, not a generic
-	// "out of scope" -- SelectFillBracketDrafts' own error is threaded
-	// through buildPoolFedDraw/generatePoolPreviewBracket unmodified.
-	assert.Contains(t, err.Error(), "opposite half of the bracket")
-	assert.Contains(t, err.Error(), "seed more pools",
-		"the operator-facing remedy must survive the buildPoolFedDraw threading")
+	assert.ErrorContains(t, err, "a knockout needs at least 2 pools, but 5 participants at 3 players per pool make 1; lower the players per pool, or add participants")
 
-	// Observed state 1: pools.csv/pool-matches.csv ARE on disk, formed by
-	// generatePools before generatePoolPreviewBracket ever ran.
-	pools, perr := store.LoadPools(compID)
-	require.NoError(t, perr)
-	assert.Lenf(t, pools, 5, "generatePools persisted pools despite the overall call failing later (FillBracketPoolCount's own P for 18 entrants at min 3)")
-	poolMatches, merr := store.LoadPoolMatches(compID)
-	require.NoError(t, merr)
-	assert.NotEmpty(t, poolMatches, "pool-matches.csv was also persisted before the failure")
+	pools, err := store.LoadPools(compID)
+	require.NoError(t, err)
+	assert.Empty(t, pools)
+	comp, err := store.LoadCompetition(compID)
+	require.NoError(t, err)
+	assert.Equal(t, state.CompStatusSetup, comp.Status)
+}
 
-	// Observed state 2: bracket.json was NOT written (generatePoolPreviewBracket
-	// returned its error before calling SaveBracket).
-	bracket, berr := store.LoadBracket(compID)
-	require.NoError(t, berr)
-	if bracket != nil {
-		assert.Empty(t, bracket.Rounds, "no bracket rounds must be persisted for a rejected fill-bracket draw")
-		assert.Nil(t, bracket.ThirdPlaceMatch)
+// TestFillBracketPoolsRunWhereTheirWinnersDo: where Fit the knockout shares the
+// pools over the shiaijo its own way, the pool schedule, the bracket and every
+// sheet of the workbook follow it. 36 entrants with four seeds on eight shiaijo
+// make 12 pools of three, shared evenly between the halves; 18 entrants on four
+// keep the usual shares and move only the spare competitors.
+func TestFillBracketPoolsRunWhereTheirWinnersDo(t *testing.T) {
+	for _, tc := range []struct {
+		entrants, courts, seeds int
+		poolsOnShiaijo          []int
+	}{
+		{36, 8, 4, []int{2, 1, 2, 1, 1, 2, 1, 2}},
+		{84, 16, 4, []int{2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 2, 2, 2}},
+		{18, 4, 0, []int{2, 1, 1, 1}},
+	} {
+		t.Run(fmt.Sprintf("%d entrants on %d shiaijo", tc.entrants, tc.courts), func(t *testing.T) {
+			t.Parallel()
+			eng, store, _ := setupTestEngine(t)
+			const compID = "fit-shares"
+			createTestCompetition(t, store, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
+				c.PoolWinners = 1
+				c.ExtraQualifiers = state.ExtraQualifiersFillBracket
+				c.Courts = courtLabels(tc.courts)
+			})
+			roster := knockoutParityRoster(tc.entrants)
+			require.NoError(t, store.SaveParticipants(compID, roster))
+			seeds := make([]domain.SeedAssignment, tc.seeds)
+			for i := range seeds {
+				seeds[i] = domain.SeedAssignment{Name: roster[i].Name, SeedRank: i + 1}
+			}
+			require.NoError(t, store.SaveSeeds(compID, seeds))
+			require.NoError(t, eng.StartCompetition(compID))
+
+			matches, err := store.LoadPoolMatches(compID)
+			require.NoError(t, err)
+			bracket, err := store.LoadBracket(compID)
+			require.NoError(t, err)
+			pools, err := store.LoadPools(compID)
+			require.NoError(t, err)
+
+			courtOf := map[string]string{}
+			for _, m := range bracket.Rounds[0] {
+				courtOf[m.SideA], courtOf[m.SideB] = m.Court, m.Court
+			}
+			onShiaijo := map[string]int{}
+			entrantsOn := map[string]int{}
+			for _, p := range pools {
+				court := engine_poolCourt(t, matches, p.PoolName)
+				assert.Equal(t, court, courtOf[p.PoolName+"-1st"], "%s's winner stays on its shiaijo", p.PoolName)
+				onShiaijo[court]++
+				entrantsOn[court] += len(p.Players)
+			}
+			for i, want := range tc.poolsOnShiaijo {
+				assert.Equal(t, want, onShiaijo[helper.CourtLabel(i)], "pools on shiaijo %s", helper.CourtLabel(i))
+			}
+
+			// A pool with one bout moved away has no one shiaijo, so the workbook
+			// prints it where it was drawn.
+			split := pools[len(pools)/2].PoolName
+			away := helper.CourtLabel(tc.courts - 1)
+			require.NotEqual(t, away, engine_poolCourt(t, matches, split))
+			require.NoError(t, eng.UpdateMatchCourt(compID, split+"-0", away, CourtMove{}))
+			assertWorkbookMatchesBracket(t, eng, store, compID)
+
+			raw, err := eng.ExportCompetitionXlsx(compID)
+			require.NoError(t, err)
+			f, err := excelize.OpenReader(bytes.NewReader(raw))
+			require.NoError(t, err)
+			defer f.Close()
+			for court, want := range entrantsOn {
+				rows, err := f.GetRows(helper.SheetNamesToPrint + " " + court)
+				require.NoError(t, err)
+				assert.Equal(t, want, len(rows)-helper.CompetitionTagRows, "names printed for shiaijo %s", court)
+			}
+		})
 	}
-
-	// Observed state 3: the competition's Status never advanced past Setup
-	// (the atomic CompStatusDrawReady commit, further down runDrawPipeline,
-	// is never reached because generatePoolPreviewBracket's error returns
-	// out of the whole pipeline first).
-	comp, cerr := store.LoadCompetition(compID)
-	require.NoError(t, cerr)
-	assert.Equal(t, state.CompStatusSetup, comp.Status, "Status is left at Setup even though pools.csv already reflects a formed draw")
 }

@@ -564,7 +564,7 @@ func validateNewCompetition(comp *state.Competition) error {
 	}
 	// Knockout qualifiers (bc-qual LP-5a): "" is always valid;
 	// larger-pools/fill-bracket additionally require minimum-players-per-pool
-	// sizing and poolWinners == 1. normalizePoolConfig above already zeroed
+	// sizing and one or two winners per pool. normalizePoolConfig above already zeroed
 	// ExtraQualifiers for league/knockout, so this only ever rejects a
 	// genuinely invalid combination for "mixed" (or a hand-crafted request
 	// for another format). EffectivePoolWinners() resolves an unset/<=0
@@ -3023,6 +3023,9 @@ func RegisterCompetitionHandlers(r *gin.RouterGroup, store *state.Store, eng *en
 	// Publish draw and Unpublish (bc-drpb): organiser-only in self-run too
 	// (isSelfRunMainGatedConfigRoute), where they answer 409.
 	registerDrawVisibilityHandlers(r, store, eng, hub)
+
+	// Who a saved knockout leaves out, and laying it out again.
+	registerUnseatedHandlers(r, eng, hub)
 
 	// Organiser-only in self-run (isSelfRunMainGatedConfigRoute), like DELETE
 	// /draw above: it discards recorded results. It does NOT delete the

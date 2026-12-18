@@ -50,6 +50,9 @@ func tagReveal(comp *state.Competition, tourn *state.Tournament) *helper.TagReve
 //     discarded. ErrBlankLayoutTooFew or ErrBlankLayoutUnbuildable when it
 //     cannot be sized or laid out.
 //
+// The knockout is the saved one, as it was drawn, whatever the layout rules say
+// today (EliminationDraw).
+//
 // Its pool counting formulas (W/L/T/IV/PW/PL/RANK) are live: AttachPoolMatches
 // points each match's sides INTO its own pool's Players slice, the pointer
 // identity helper.PrintPoolMatches links a player's formulas by (mp-x0u9 was
@@ -68,6 +71,10 @@ type ExportOptions struct {
 	// no Public URL: the organiser's "Print QR codes on the tags" left
 	// unticked, the CLI's --no-qr. Nothing else in the workbook changes.
 	NoQR bool
+	// KnockoutNotPrinted says the caller prints none of the sheets that show the
+	// knockout (the name tags, the registration sheets), so a knockout that
+	// leaves people out does not refuse the export (KnockoutLeavesOutError).
+	KnockoutNotPrinted bool
 }
 
 // ExportCompetitionXlsxWith is ExportCompetitionXlsx with the caller's
@@ -190,12 +197,13 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 		return nil, 0, "", err
 	}
 
-	// Elimination leaves for the knockout phase, shared with the results workbook
-	// (EliminationDraw) so both exports of one competition render the identical
-	// bracket: pool winners for pooled formats, or the stored bracket's leaves for
-	// a pure knockout competition (mp-ndfu, mp-0yd8). RenderCompetitionWorkbook's
-	// own gate then drops the phantom bracket a league's placeholder finals imply.
-	draw := EliminationDraw(comp, pools, bracket, numCourts)
+	// The saved knockout, shared with the results workbook (EliminationDraw) so
+	// both exports of one competition print the bracket that is being fought
+	// (mp-ndfu, mp-0yd8).
+	draw, err := EliminationDraw(comp, pools, bracket, numCourts)
+	if err != nil {
+		return nil, 0, "", err
+	}
 
 	// Kachinuki Detail sheet's bout log. Opt-in: WriteKachinukiDetailSheet
 	// no-ops on empty input, so this is safe for a fixed-format competition.
@@ -223,7 +231,7 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 	// no-ops) -- internal/export.BuildResultsWorkbook resolves through the
 	// SAME derivation, so the two exports of one competition agree on
 	// whether that sheet exists at all.
-	_, namesToPrintPlayers, err := e.RenderCompetitionWorkbook(f, comp, pools, bracket, courts, courtOfPool, draw, kachinukiMatches, representativeBouts)
+	_, namesToPrintPlayers, err := e.RenderCompetitionWorkbook(f, comp, pools, bracket, courts, courtOfPool, draw, kachinukiMatches, representativeBouts, opts)
 	if err != nil {
 		return nil, 0, "", err
 	}
@@ -273,7 +281,9 @@ func (e *Engine) ExportCompetitionXlsxWith(id string, opts ExportOptions) (data 
 // those codes point at (pdf.SourceWorkbook.CompetitionID, TagCodes, TagAddress),
 // so a caller that printed the Tags PDF records one printout per workbook
 // pdf.TagCodesPrinted names. Skips and errors are ExportTournamentWorkbooks'
-// own (see its contract).
+// own (see its contract). A competition whose knockout must be rebuilt before it
+// is printed refuses the whole export, never a skip: one *KnockoutLeavesOutError
+// names every such competition.
 func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions, compIDs ...string) ([]pdf.SourceWorkbook, []SkippedCompetition, error) {
 	ids := compIDs
 	if len(ids) == 0 {
@@ -289,6 +299,7 @@ func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions
 
 	sources := make([]pdf.SourceWorkbook, 0, len(ids))
 	var skipped []SkippedCompetition
+	var refused *KnockoutLeavesOutError
 	for _, id := range ids {
 		comp, err := e.store.LoadCompetition(id)
 		if err != nil {
@@ -304,6 +315,9 @@ func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions
 		}
 
 		data, tagCodes, tagAddress, err := e.ExportCompetitionXlsxWith(id, opts)
+		if addLeftOut(&refused, err) {
+			continue
+		}
 		if err != nil {
 			// A competition this pipeline cannot render is SKIPPED, never
 			// fatal: one such competition must not make an otherwise
@@ -332,6 +346,9 @@ func (e *Engine) ExportTournamentWorkbooksWith(tmpDir string, opts ExportOptions
 			TagCodes:      tagCodes,
 			TagAddress:    tagAddress,
 		})
+	}
+	if refused != nil {
+		return nil, nil, refused
 	}
 	return sources, skipped, nil
 }

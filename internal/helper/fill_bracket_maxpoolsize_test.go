@@ -16,7 +16,7 @@ import (
 // []Player of that size per pool.
 func TestBuildPoolPhaseFillBracketTreeAware_RefusesMinSizeAtMaxPoolSize(t *testing.T) {
 	players := makeUniquePlayers(6)
-	_, _, err := BuildPoolPhaseFillBracketTreeAware(players, MaxPoolSize, 1)
+	_, _, err := BuildPoolPhaseFillBracketTreeAware(players, MaxPoolSize, 1, 1)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "pool size must be less than")
 }

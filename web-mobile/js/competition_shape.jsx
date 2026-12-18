@@ -18,14 +18,12 @@
 //     nothing to lock on a form that hasn't created anything yet) and stay
 //     out of this module; the OR of "is this field meaningful for this
 //     config" (owned here) with "is it currently editable on THIS screen"
-//     (owned by the caller) is applied at the call site, same split as
-//     qualifier_preview.jsx's winnersInputDisabled comment describes for
-//     the draw-ready half.
+//     (owned by the caller) is applied at the call site.
 //
 // Split from qualifier_preview.jsx on purpose, not merged into it: that
-// module already owns the "Knockout qualifiers" radio + "Winners per pool"
-// coupling and the live preview arithmetic, which is its own well-bounded
-// problem (bc-qual LP-5a). This module owns the REST of the competition
+// module owns the words of the three "Knockout qualifiers" choices, and
+// knockout_qualifiers.jsx their table and tree (the two read the server's
+// answer, never arithmetic of their own). This module owns the REST of the competition
 // config form -- kind, format, pool shape, Swiss rounds, league
 // tie-breaking, per-phase durations -- so a reader hunting for one piece of
 // shared copy has exactly two places to check, not a growing pile in one
@@ -676,12 +674,8 @@ export const LABEL_EXTRA_QUALIFIERS = "Knockout qualifiers";
 // `=== "min"` equality lights NEITHER pill for a stored "" while the draw
 // quietly runs minimum sizing.
 //
-// Also passed to extraQualifiersRadioVisible (qualifier_preview.jsx), whose
-// gate is a strict `poolMode === "min"`: unresolved, it hides the
-// "Knockout qualifiers" radio on exactly the records the SERVER would
-// accept a non-standard qualifier setting for. The predicate keeps its
-// strict contract and the call sites hand it a resolved value, rather than
-// this rule being respelled inside it.
+// The Knockout qualifiers table (knockout_qualifiers.jsx) is handed the
+// resolved value too.
 // LABEL_COURTS: the shiaijo picker's caption. A bare literal on BOTH screens
 // until now -- the one shared control label that never made it into this
 // module, because the picker itself (window.courtPillOptions) is not shared
@@ -693,10 +687,6 @@ export const LABEL_COURTS = "Assigned shiaijo (courts)";
 // hint at all, so an operator editing an existing competition got less help
 // than one creating it. Now both render it.
 export const HINT_TEAM_SIZE = "Standard kendo team is 5 (Senpou, Jihou, Chuken, Fukushou, Taishou).";
-
-// HINT_POOL_WINNERS_LOCKED: shown under "Winners per pool" while the knockout
-// qualifiers setting has pinned it to 1. Verbatim in both files before this.
-export const HINT_POOL_WINNERS_LOCKED = "Set to 1 by the knockout qualifiers setting below.";
 
 export const LABEL_POOL_SIZE_MODE = "Pool size is a";
 export const POOL_SIZE_MODE_MAX = "max";
@@ -715,8 +705,9 @@ export function resolvePoolSizeMode(poolSizeMode) {
 
 // --- poolSettingsError ----------------------------------------------------
 //
-// The ONE owner of the mixed-format pool-settings rule (poolSize >= 3,
-// poolWinners >= 1, both whole numbers), taken verbatim from the create
+// The ONE owner of the mixed-format pool-settings rule (poolSize >= 2,
+// poolWinners >= 1, both whole numbers, and poolWinners <= 2 for
+// non-standard extraQualifiers), taken verbatim from the create
 // form's admin_setup.jsx `validatePoolSettings` so the two thresholds
 // cannot drift apart. Knockout has no pools and league runs a
 // single round-robin without a user-configured size, so both are exempt;
@@ -743,27 +734,32 @@ export function resolvePoolSizeMode(poolSizeMode) {
 // already blocks the identical combination client-side with the friendlier
 // copy below. This function closes that parity gap.
 //
-// The poolSize >= 3 floor here is DELIBERATELY stricter than the server's:
+// The poolSize >= 2 floor here is DELIBERATELY stricter than the server's:
 // validateMixedPoolSize (internal/mobileapp/handlers_competition.go)
 // rejects only poolSize <= 0, and the engine's own bound is looser still
 // (internal/engine/pools.go: "pool size must be at least 1"). The gap is
-// intentional, not a drift to close -- 3 is a PRODUCT floor (the smallest
-// pool a round-robin is worth running), while the server stays at its
+// intentional, not a drift to close -- 2 is a PRODUCT floor (the smallest
+// pool with a fight in it, and what the Knockout qualifiers table sets for 5
+// people so that they make two pools), while the server stays at its
 // actual functional minimum so a hand-edited or imported config.md is not
 // retroactively made invalid by a UI-only rule it never agreed to. A
 // maintainer tightening either bound should re-read the other side's
 // comment first: they are meant to stay apart, not converge.
 // MIN_POOL_SIZE / MIN_POOL_WINNERS: the same two floors the check below
 // enforces, exported so the `min=` attributes and decideNumericUpdate
-// clamps on both screens read them instead of repeating a bare 3 and 1.
+// clamps on both screens read them instead of repeating a bare 2 and 1.
 // Before this, both screens' comments claimed "poolSettingsError owns both
 // thresholds" -- true of the MESSAGE and not of the input floors, which
 // were literals four call sites over from the constant they had to match.
 // Same pattern as MIN_TEAM_SIZE below.
-export const MIN_POOL_SIZE = 3;
+export const MIN_POOL_SIZE = 2;
 export const MIN_POOL_WINNERS = 1;
+// Form refusal for the winners-per-pool limit, pinned against
+// helper.MostExtraQualifierWinners (internal/helper/draw_pool_knockout.go)
+// by competition_shape.node.test.jsx so the two cannot drift.
+export const MOST_EXTRA_QUALIFIER_WINNERS = 2;
 
-export function poolSettingsError(format, poolSize, winners) {
+export function poolSettingsError(format, poolSize, winners, extraQualifiers) {
   if (format !== FORMAT_MIXED) return null;
   // Interpolate the field's own caption rather than restating it, the way
   // swissSettingsError already does with LABEL_SWISS_ROUNDS: spelled as a
@@ -774,6 +770,9 @@ export function poolSettingsError(format, poolSize, winners) {
   }
   if (!Number.isInteger(winners) || winners < MIN_POOL_WINNERS) {
     return `${LABEL_POOL_WINNERS} must be a whole number ≥ ${MIN_POOL_WINNERS}.`;
+  }
+  if (extraQualifiers && winners > MOST_EXTRA_QUALIFIER_WINNERS) {
+    return `${LABEL_POOL_WINNERS} must be 1 or ${MOST_EXTRA_QUALIFIER_WINNERS} for Oversized send +1 and Fit the knockout. Lower it, or pick Standard.`;
   }
   return null;
 }

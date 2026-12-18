@@ -365,7 +365,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // court's (non-empty) list no longer holds it (the effect in useCourtStart,
     // admin_shiaijo_start.jsx), when any competitor's eligibility changes in that competition (the
     // competitor_status_updated handler just below), which is what restoring a
-    // withdrawn competitor broadcasts, or when the operator starts a match
+    // withdrawn competitor broadcasts, when its draw is made again (a rebuilt
+    // knockout), or when the operator starts a match
     // (startMatch). Next changing by itself does not drop it. A refusal that
     // still applies comes straight back on the next tap. Before this it was a
     // bare string nothing cleared, so "kiken-voluntary at Pool A-2" outlived
@@ -488,9 +489,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                         feedGate.restart();
                         return;
                     }
-                    if (event.type === "competitor_status_updated") {
+                    if (event.type === "competitor_status_updated" || event.type === "draw_generated") {
                         // Eligibility moved in that competition (a withdrawal
-                        // cleared, a competitor reinstated): a Start refused
+                        // cleared, a competitor reinstated), or its knockout
+                        // was rebuilt to hold everyone: a Start refused
                         // there may now succeed, so the refusal stops claiming
                         // otherwise. An event naming no competition clears too.
                         const cid = event.data && event.data.competitionId;

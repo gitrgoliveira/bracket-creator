@@ -179,8 +179,8 @@ describe('competition CREATE vs SETTINGS: control parity (bc-symm Phase 5)', () 
 
 // ── Task 2: copy-drift guard ─────────────────────────────────────────────
 //
-// Precedent: qualifier_preview.test.jsx's "radio copy has a single home"
-// describe block, same failure shape it exists for. A screen that re-spells a
+// Precedent: qualifier_preview.test.jsx reads the screens' sources for the
+// choices' names, same failure shape it exists for. A screen that re-spells a
 // shared label/hint INLINE compiles fine, renders identically to the shared
 // version today, and then silently drifts the first time only one of the two
 // copies gets edited -- the render tests that pin visible text would stay
@@ -197,9 +197,8 @@ describe('competition CREATE vs SETTINGS: copy has a single home (bc-symm Phase 
   // object literal, and it went stale exactly the way a hand-written list
   // does: its own comment claimed "exactly these 21" while the literal below
   // it named 29 and the module exported 34. The five it had drifted past --
-  // LABEL_COURTS, LABEL_POOL_SIZE_MODE, HINT_TEAM_SIZE,
-  // HINT_POOL_WINNERS_LOCKED, HINT_KIND_ONLY_INDIVIDUAL -- were the four
-  // newest hoists plus one, i.e. the most drift-prone constants in the file
+  // LABEL_COURTS, LABEL_POOL_SIZE_MODE, HINT_TEAM_SIZE and
+  // HINT_KIND_ONLY_INDIVIDUAL among them -- were the newest hoists, i.e. the most drift-prone constants in the file
   // and the ones this guard was least able to protect. Nothing was wrong
   // with any of them; they had simply been forgotten, and a forgotten entry
   // is silent: re-inlining "Assigned shiaijo (courts)" on one screen left
@@ -340,11 +339,13 @@ describe('competition CREATE vs SETTINGS: copy has a single home (bc-symm Phase 
   //   (competition_fields.jsx), which both screens draw (bc-rrsh), so
   //   neither screen names it; the order markers below pin that both draw
   //   the field. LABEL_ENGI_SHAPE and HINT_ENGI_SHAPE are the same case,
-  //   rendered by the shared EngiShapeField (bc-solo). HINT_ENGI_SHAPE_ROWS
+  //   rendered by the shared EngiShapeField (bc-solo), and so is
+  //   LABEL_EXTRA_QUALIFIERS, by KnockoutQualifiersField. HINT_ENGI_SHAPE_ROWS
   //   is settings only: it says a change leaves the roster alone, and the
   //   create form has no roster.
   const RENDER_EXEMPT = {
     LABEL_POOL_SHAPE: new Set(['setup', 'settings']),
+    LABEL_EXTRA_QUALIFIERS: new Set(['setup', 'settings']),
     LABEL_ENGI_SHAPE: new Set(['setup', 'settings']),
     HINT_ENGI_SHAPE: new Set(['setup', 'settings']),
     HINT_ENGI_SHAPE_ROWS: new Set(['setup']),
@@ -437,7 +438,7 @@ describe('competition CREATE vs SETTINGS: control ORDER parity (bc-symm Phase 6)
     { key: 'Pool size mode ("Pool size is a")', pattern: '{LABEL_POOL_SIZE_MODE}' },
     { key: 'Pool size', pattern: '{LABEL_POOL_SIZE}' },
     { key: 'Pool winners', pattern: '{LABEL_POOL_WINNERS}' },
-    { key: 'Extra qualifiers', pattern: '{LABEL_EXTRA_QUALIFIERS}' },
+    { key: 'Extra qualifiers', pattern: '<KnockoutQualifiersField' },
     { key: 'Swiss rounds', pattern: 'label={LABEL_SWISS_ROUNDS}' },
     { key: 'Two joint 3rd places', pattern: '{LABEL_TWO_THIRD_PLACES}' },
     { key: 'Assigned shiaijo (courts)', pattern: '{LABEL_COURTS}' },
@@ -662,22 +663,19 @@ describe('competition CREATE vs SETTINGS: shared rules are asked, not re-derived
   // through CheckboxField, so a new hand-rolled one is the regression to
   // catch.
   //
-  // The two allowances are real controls that are NOT shared: the
-  // "Knockout qualifiers" radio (each pill carries its own coupling side
-  // effect on poolWinners, and its preview line differs by surface) and the
-  // shiaijo picker (driven by window.courtPillOptions, whose flagged-orphan
-  // state exists only on the settings screen). Both are one `radio-group`
-  // each, which is what the count pins -- add a third and this fails until
-  // it is either shared or deliberately allowed here.
+  // The one allowance is a real control that is NOT shared: the shiaijo
+  // picker (driven by window.courtPillOptions, whose flagged-orphan state
+  // exists only on the settings screen). Add a second `radio-group` and this
+  // fails until it is either shared or deliberately allowed here.
   it('renders every shared control through the shared field components', () => {
     for (const [name, src] of SCREENS) {
       const rawGroups = (src.match(/className="radio-group"/g) || []).length;
       expect(
         rawGroups,
-        `${name} hand-writes ${rawGroups} radio-group(s); only 2 are sanctioned ` +
-        '(Knockout qualifiers, Assigned shiaijo). Render option-list controls ' +
+        `${name} hand-writes ${rawGroups} radio-group(s); only 1 is sanctioned ` +
+        '(Assigned shiaijo). Render option-list controls ' +
         'with <PillGroup> from competition_fields.jsx instead.'
-      ).toBe(2);
+      ).toBe(1);
 
       // Number and text inputs: the competition forms render all of theirs
       // through NumberField / TextField. admin_setup.jsx also contains the

@@ -145,7 +145,7 @@ func TestByeGoesToTheHighestPrecedenceOccupantSweep(t *testing.T) {
 							}
 							best := occ[0]
 							for _, o := range occ[1:] {
-								if byePrecedenceLess(o, best, pools) {
+								if byePrecedenceLess(o, best) {
 									best = o
 								}
 							}

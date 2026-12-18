@@ -416,7 +416,7 @@ test.describe('pools: a tie over the extra qualifier place of an oversized pool'
     await enterTournament(page, { name: 'Pools Tiebreak Cup', courts: CUP_COURTS });
     compId = await createCompetition(page, {
       name: 'Extra Place Pools', kind: 'individual', format: 'mixed', poolSizeMode: 'minimum', poolSize: MIN_POOL,
-      extraQualifiers: 'larger-pools', courts: [EXTRA_COURT],
+      poolWinners: 1, extraQualifiers: 'larger-pools', courts: [EXTRA_COURT],
     });
     await pasteRoster(page, compId, ROSTER_7);
     await generateDraw(page, compId);
@@ -633,7 +633,7 @@ test.describe('pools: a tie over the 2nd place a Fit the knockout draw drafted',
     await enterTournament(page, { name: 'Pools Tiebreak Cup', courts: CUP_COURTS });
     compId = await createCompetition(page, {
       name: 'Fit Knockout Pools', kind: 'individual', format: 'mixed', poolSizeMode: 'minimum', poolSize: MIN_POOL,
-      extraQualifiers: 'fill-bracket', courts: [FILL_COURT],
+      poolWinners: 1, extraQualifiers: 'fill-bracket', courts: [FILL_COURT],
     });
     await pasteRoster(page, compId, ROSTER_9);
     await openParticipants(page, compId);

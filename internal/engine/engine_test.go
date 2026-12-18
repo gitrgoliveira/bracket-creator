@@ -728,7 +728,7 @@ func TestStartCompetition_NoParticipants(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "no participants")
+	assert.Contains(t, err.Error(), "nobody to draw")
 }
 
 func TestStartCompetition_InvalidSeedName(t *testing.T) {
@@ -2419,11 +2419,55 @@ func TestStartCompetition_DateChangedDuringStartIsRefused(t *testing.T) {
 
 	err := eng.StartCompetition(compID)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "changed during start")
-	assert.Contains(t, err.Error(), "Date")
+	assert.Contains(t, err.Error(), "settings changed while the draw was being made")
 
 	stored, err := store.LoadCompetition(compID)
 	require.NoError(t, err)
 	assert.Equal(t, state.CompStatusSetup, stored.Status, "a refused commit leaves the competition in setup")
 	assert.Equal(t, "02-11-2026", stored.Date, "the concurrent Date save is kept")
+}
+
+// TestStartCompetition_ExtraQualifiersChangedDuringStartIsRefused pins the
+// drift direction for ExtraQualifiers in mixed format: ExtraQualifiers drives
+// how many qualifiers each pool sends and the knockout skeleton, so a change
+// saved between the draw's load and its commit would leave a bracket drawn
+// under the old choice. The commit refuses it and the competition stays in
+// setup.
+func TestStartCompetition_ExtraQualifiersChangedDuringStartIsRefused(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	compID := "extra-qualifiers-drift"
+
+	require.NoError(t, store.SaveCompetition(&state.Competition{
+		ID:              compID,
+		Name:            "Extra Qualifiers Drift",
+		Kind:            "individual",
+		Format:          state.CompFormatMixed,
+		PoolSize:        3,
+		PoolSizeMode:    "min",
+		PoolWinners:     1,
+		ExtraQualifiers: state.ExtraQualifiersNone,
+		RoundRobin:      true,
+		Courts:          []string{"A"},
+		Date:            "01-11-2026",
+		StartTime:       "10:30",
+		Status:          state.CompStatusSetup,
+	}))
+	saveTestParticipants(t, store, compID, []string{"Alice", "Bob", "Charlie", "Dave", "Eve", "Frank"})
+
+	eng.beforeStartCommit = func(id string) {
+		_, err := store.UpdateCompetitionChanged(id, func(c *state.Competition) (*state.Competition, error) {
+			c.ExtraQualifiers = state.ExtraQualifiersLargerPools
+			return c, nil
+		})
+		require.NoError(t, err)
+	}
+
+	err := eng.StartCompetition(compID)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "settings changed while the draw was being made")
+
+	stored, err := store.LoadCompetition(compID)
+	require.NoError(t, err)
+	assert.Equal(t, state.CompStatusSetup, stored.Status, "a refused commit leaves the competition in setup")
+	assert.Equal(t, state.ExtraQualifiersLargerPools, stored.ExtraQualifiers, "the concurrent ExtraQualifiers save is kept")
 }

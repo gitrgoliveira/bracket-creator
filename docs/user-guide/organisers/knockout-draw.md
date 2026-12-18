@@ -1,6 +1,6 @@
 # The knockout draw
 
-In a competition with a pool phase, the knockout bracket is not redrawn once the pools finish. It is built when you generate the draw. Every qualifying place has a slot waiting for it before a single pool match is played. The preview shows you which pool feeds which slot.
+In a competition with a pool phase, the knockout bracket is not redrawn once the pools finish. It is built when you generate the draw. Every qualifier has a place in the knockout before a single pool match is played, and the app does not save a draw where one is missing. The preview shows you which pool feeds which slot.
 
 This page explains how those slots are worked out, so you can verify a bracket before publishing it. For the phase before this one, how the pools themselves are drawn, refer to [The pool draw](pool-draw.md).
 
@@ -10,7 +10,9 @@ It describes the **Pools + Knockout** format, pools followed by a knockout. A **
 
 The rest of this page assumes you already know how many competitors each pool sends up. This section is about where that number comes from.
 
-By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. It can be at most **Players per pool**, or one more than that when **Pool size is a** is set to **minimum**, because a pool can then hold one extra player. Pool size can also be set to a **minimum** number of players rather than a maximum. Pools can then come out different sizes. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers**, which only appears for **Pools + Knockout** competitions under that pool-size setting. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers) for where this lives in the app.
+By default, every pool sends the same number of qualifiers, set by **Winners per pool** in competition setup. **Pool size is a** can be set to **maximum** or **minimum**. With a minimum, pools can come out different sizes, one or more players over it.
+
+**Winners per pool** can be at most **Players per pool**, or one more than that when the pool size is a minimum, because a pool can then hold one extra player. In that mode, two further options let some pools send an extra qualifier instead of leaving the difference as byes. Choose between the three under **Knockout qualifiers** in a **Pools + Knockout** competition. The app shows what each one gives for your number of people, and the knockout it makes. Refer to [Knockout qualifiers](run-tournament.md#knockout-qualifiers).
 
 ### Standard
 
@@ -24,39 +26,69 @@ Every pool sends the same number of qualifiers. If those qualifiers don't fill e
 
 Same pools; 4-person pools send their top 2 (at the default minimum of 3; in general, any pool larger than the minimum sends one extra).
 
-![Oversized send +1: the 4-person pool also sends its second place, which never takes a bye](../../screenshots/qualifiers-oversized.svg)
+![Oversized send +1: the 4-person pool also sends its second place, which fights in the first round](../../screenshots/qualifiers-oversized.svg)
 
-A pool with more members than the smallest pool in the competition sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It always fights in the first round: it never receives a bye. This offsets the extra pool matches that pool's members had to play to qualify.
+A pool with more members than the minimum pool size sends one additional qualifier, on top of the usual number. The extra qualifier is placed in a different part of the bracket from its own pool's other qualifier. It fights in the first round wherever there is a place for it. This offsets the extra pool matches that pool's members had to play to qualify.
 
 The [oversized-pool bye priority](#byes) does not apply under this option. Being oversized earns a pool's winner no priority for an ordinary bye; the extra qualifier is the pool's compensation instead.
 
-Requires **Winners per pool** set to 1. It works at any size, including a competition on a single shiai-jo:
+It takes **Winners per pool** of 1 or 2. The rest of this section is about 1; refer to [With two winners per pool](#with-two-winners-per-pool) for 2. It works on a single shiai-jo as well as on several:
 
 - Where there is more than one shiai-jo, the extra qualifier is drawn onto a neighbouring one.
 - Where there is only one, it stays in that shiai-jo's bracket but in the opposite half from its own pool's winner.
 
-Either way the two qualifiers from the same pool cannot meet before the final, and the extra qualifier always fights in the first round.
+On one or two shiai-jo, the two qualifiers from the same pool can only meet in the final. On four or more, neighbouring shiai-jo share a half of the bracket, so the two can meet earlier: from the semi-finals on four, from the quarter-finals on eight, and from the round before that on sixteen.
+
+The extra qualifiers take the first-round places of the block they are in. When that block has fewer such places than extras, those left over start in the second round, alongside the pool winners. None of them needs fewer wins than a pool winner in the same block.
+
+Versions 2.0.0 to 2.8.0 could leave pool winners out of a knockout drawn with this option. Refer to [When a knockout leaves people out](run-tournament.md#when-a-knockout-leaves-people-out).
 
 ### Fit the knockout
 
-Fewer, fatter pools; the bracket fills exactly, no byes.
+Pools sized to fill the bracket: no byes, except at a few small sizes.
 
 ![Fit the knockout: the same entrants cut as fewer, fatter pools so the bracket fills exactly](../../screenshots/qualifiers-fit.svg)
 
-Pool sizes are chosen so that pool winners, plus a handful of drafted second places, exactly fill the bracket. Nobody gets a bye, and every qualifier fights in the first round. This is how the sport's largest international championships cut their pools.
+Pool sizes are chosen so that pool winners, plus a handful of drafted second places, exactly fill the bracket. Nobody gets a bye, and every qualifier fights in the first round, except at the [few sizes with a bye](#sizes-that-carry-a-bye). Most draws studied from the sport's largest international championships fill their bracket this way.
 
 The drafted second places come from your **seeded pools, in seed order**. A pool larger than the minimum can also supply one when there are not enough seeds. Seeding therefore does more under this option than place your favourites. It decides which pools send a second qualifier, and it can change how the pools are cut. A drafted second place is always placed in the opposite half of the bracket from its own pool's winner. The two can only meet again in the final.
 
-Requires **Winners per pool** set to 1. Some entrant counts cannot be built this way:
+To make that possible, the draw can move the larger pools to other places on the sheet. It can also give a later shiai-jo one pool more than an earlier one, so that both halves of the bracket have enough second places to send.
 
-- Most often this is an unseeded competition whose pools cannot supply the drafted second places the bracket needs.
-- It also happens for a small set of counts at four shiai-jo where the drafts cannot be split across the two halves of the bracket.
+At some sizes, pools of the minimum size and one more cannot supply enough second places. The draw then makes one pool fewer and the pools bigger, so that the bracket still fills. As few pools as possible go two over the minimum. For example, 33 entrants at a minimum of 3, with no seeds, make seven pools of 4 and one of 5. The eight winners fill a bracket of eight. A pool two over the minimum is this app's own rule, not one taken from a championship draw.
 
-If your entrant count hits this, the app explains what's wrong. Any one of these resolves it:
+Small fields that do not divide into pools of the minimum size or one more also go further over it. For example, 11 entrants at a minimum of 4 make a pool of 6 and a pool of 5.
 
-- Seed one or two more pools.
-- Add or remove one entrant.
-- Change the shiai-jo count.
+It takes **Winners per pool** of 1 or 2, and needs enough entrants for two pools. One pool has no knockout to fill, so the app refuses that draw and says what to change. This section is about one winner per pool; refer to [With two winners per pool](#with-two-winners-per-pool) for 2.
+
+#### Sizes that carry a bye
+
+A few small sizes cannot fill the bracket without a pool three over the minimum. They get a bye instead, given out as described in [Byes](#byes). With no seeds, a minimum pool size of up to 8, and up to 250 entrants, they are:
+
+| Minimum pool size | Entrants | Byes |
+|---|---|---|
+| 5 | 15 | 1 |
+| 6 | 18 | 1 |
+| 7 | 21 and 37 | 1 |
+| 8 | 24 and 42 | 1 |
+| 8 | 41 | 2 |
+
+Larger minimums have more such sizes. Seeds can remove them, because a seeded pool can send its second place. Minimum pool sizes of 2, 3 and 4 have no such size.
+
+### With two winners per pool
+
+**Oversized send +1** and **Fit the knockout** also work with **Winners per pool** set to 2. Every pool then sends its winner and its runner-up, and the extra qualifiers are **third places**:
+
+- **Oversized send +1**: each pool larger than the minimum also sends its third place.
+- **Fit the knockout**: the pool sizes are chosen so that winners, runners-up and some third places fill the bracket. The third places come from seeded pools first, then from pools larger than the minimum.
+
+Winners and runners-up stay in the half of the bracket Standard gives them. Who they meet first, and who has a bye, can differ. A third place goes into a quarter of the bracket that holds neither of its own pool's other qualifiers. Where the bracket has four quarters, two competitors from one pool can therefore meet no earlier than the semi-finals. In the first round, a third place faces a pool winner where there is one to face, and otherwise a runner-up. In a few larger draws, no winner or runner-up is left to face, and two third places meet in the first round.
+
+Under **Oversized send +1**, the extra third places can make the bracket one round longer. For example, 26 entrants at a minimum of 3 make eight pools. Their 16 winners and runners-up would fill a bracket of 16, but two third places make it a bracket of 32.
+
+Under **Fit the knockout**, no pool is made more than two over the minimum to save a bye. Where that cannot fill the bracket, it gets the fewest byes it can. A minimum of 2 never needs one. At a minimum of 3, with no seeds and up to 160 entrants, only 21, 41, 42 and 81 to 85 entrants do. Larger minimums have more such sizes.
+
+Three or more winners per pool work with Standard only.
 
 ### Worked examples: how many qualify
 
@@ -84,7 +116,7 @@ At this size, two of the 34 pools are oversized. Oversized send +1 keeps all 34 
 
 ## Shiai-jo blocks
 
-Each shiai-jo gets its own block of the bracket, and it gets exactly one. Pools are allocated to shiai-jo in order: the first pools to shiai-jo A, the next to B, and so on. The qualifiers from those pools fill that shiai-jo's block. On fewer than four shiai-jo, and with two or more qualifiers per pool, that block is subdivided further so the draw keeps the shape a larger competition would have. Refer to [One or two shiai-jo](#one-or-two-shiai-jo).
+Each shiai-jo gets its own block of the bracket, and it gets exactly one. Pools are allocated to shiai-jo in order: the first pools to shiai-jo A, the next to B, and so on. Refer to [Pools onto shiai-jo](pool-draw.md#pools-onto-shiai-jo) for how many each one runs. The qualifiers from those pools fill that shiai-jo's block. On fewer than four shiai-jo, and with two or more qualifiers per pool, that block is subdivided further so the draw keeps the shape a larger competition would have. Refer to [One or two shiai-jo](#one-or-two-shiai-jo).
 
 A block is a real branch of the bracket, not just a run of names printed next to each other. Everything inside a block plays itself out and produces one survivor, and that survivor then meets the survivor of another block. This is what makes a shiai-jo's pages self-contained. An official running shiai-jo C can pick up the pages for shiai-jo C, and every match printed on them belongs to shiai-jo C.
 
@@ -126,7 +158,7 @@ Two things limit the splitting:
 - A block is only split again while every block would still hold two competitors on average. A block left holding a single competitor gets a bye whatever the order in [Byes](#byes) says. A bye handed out by the shape of the split, rather than chosen, is not one the draw should be creating.
 - The splitting is done by repeated halving rather than by cutting the pool list into four in one go. That way the two halves of the draw stay the ones a two-shiai-jo competition would have.
 
-At **one qualifier per pool** nothing is split at all. Nothing crosses between shiai-jo when each pool sends up a single competitor. There is no partner structure to imitate, so each shiai-jo's block is left whole. That also lets the bye be chosen from every pool winner on that shiai-jo rather than from whichever half the split happened to leave with an odd number.
+At **one qualifier per pool** nothing is split at all. Nothing crosses between shiai-jo when each pool sends up a single competitor. There is no partner structure to imitate, so each shiai-jo's block is left whole. That also lets the byes be chosen from every pool winner on that shiai-jo rather than half by half.
 
 Partnering is also part of why the number of shiai-jo a competition uses is restricted. That restriction has its own section: [How many shiai-jo a competition can use](#how-many-shiai-jo-a-competition-can-use).
 
@@ -154,16 +186,16 @@ The count you assign is also not always the count the draw uses. A competition i
 
 ## Dojo-mates in the first round
 
-The draw avoids opening a knockout with two competitors from the same dojo. After the places are worked out, it checks each first-round match. Where the pairing is between two members of one dojo, it exchanges one of them with a competitor elsewhere in the draw. It chooses a partner as far away as the shape allows, so the two meet as late as possible rather than merely not first.
+In a **Knockout only** competition, the draw avoids opening with two competitors from the same dojo. After the places are worked out, it checks each first-round match. Where the pairing is between two members of one dojo, it exchanges one of them with a competitor elsewhere in the draw. It chooses a partner as far away as the shape allows, so the two meet as late as possible rather than merely not first.
 
-This matters most for a **Knockout only** competition. There is no pool phase to separate dojo-mates beforehand, and the draw follows the order your roster is in. Rosters are usually entered a dojo at a time, and without this the first round can be almost entirely dojo against dojo.
+There is no pool phase to separate dojo-mates beforehand, and the draw follows the order your roster is in. Rosters are usually entered a dojo at a time, and without this the first round can be almost entirely dojo against dojo.
 
 Two things it never does:
 
 - It does not move a **seeded** competitor. Seed places are worked out from the ranks you set, and a shared dojo is not a reason to override them.
 - It does not force an exchange that would create the same problem somewhere else. Where the draw is too tight to fix a pairing, the pairing stands.
 
-In a **Pools + Knockout** competition the pools have already spread each dojo. There is usually nothing left to correct by the time the bracket is drawn. Refer to [The pool draw](pool-draw.md) for how that spreading works.
+A **Pools + Knockout** bracket gets no such check. Dojo-mates are kept apart only when the pools are filled, and that is not a guarantee: two can still meet in the first round. Refer to [The pool draw](pool-draw.md) for how that works.
 
 ## Review the draw
 
@@ -192,21 +224,25 @@ Everything else about the prefix works the same as the pooled-format rule. You c
 
 Byes are decided **inside each block**, never across the draw as a whole.
 
-- A block that fills its slots exactly (two, four, eight or sixteen competitors) gets **no bye at all**, whatever seeds you have set. There is nothing to award.
-- A block with an **odd** number of competitors has **exactly one** bye to award. That is a place that skips the first round and meets the winner of a first-round bout.
-- In any block that does not fill its slots, some competitors start a round later than the others. The Bracket page shows each of them first in the match they fight, as the European Championship sheets print them.
+- A block whose size is a power of two (2, 4, 8, 16, 32 and so on) fills its slots exactly and gets **no bye at all**, whatever seeds you have set. There is nothing to award.
+- Any other block is **split as evenly as its number allows**, and each half is split again, as the European Championship sheets do it. Some competitors then start one round later than the others, and nobody starts two rounds later.
+- The number who start later is the number of empty slots. A block of six sits in eight slots, so two start in the second round and four fight in the first.
 
-Where a block has a bye, it goes to a pool winner, in this order:
+Inside a block, then, **nobody needs more than one win more than anyone else** to come out of it. With 17 pools on one shiai-jo and one qualifier each, 15 pool winners need four wins for the title. The two who meet in the first round need five. The blocks themselves can hold different numbers, so two shiai-jo can still differ, as the [first worked example](#18-pools-one-qualifier-per-pool-four-shiai-jo) shows.
+
+The later starts go to pool winners, in this order:
 
 1. The winner of a **seeded pool**, taking the seeds in the order you set them (seed 1 first).
 2. The winner of an **oversized pool**, meaning any pool larger than the smallest pool in the competition, largest first, then in pool order.
-3. The winner of **any remaining pool**, in pool order.
+3. The winner of **any remaining pool**. Pools stand in order down the block, and the even split decides which of their places start later. If one of those places would go to a runner-up, the first pool winner in this list who would otherwise fight in the first round takes it. That winner can then stand out of pool order on the bracket.
 
-The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more.
+The second criterion is fatigue compensation. In a round-robin pool of four, a competitor fights three matches to qualify, where a pool of three fights two. A knockout bye evens out both the total match count and the rest between matches. It ranks below seeding because seeding protects the competitive shape of the draw, which matters more. Two cases leave it out. A block of 9 to 16 pool winners stands in pool order, as it does on the championship sheets. Under **Oversized send +1**, and under **Fit the knockout** with two winners per pool, the extra qualifiers take its place. A third case follows the order above only in part. With two winners per pool, a block of five or six in the lower part of its half of the bracket follows the championship team sheets, unless it holds a third qualifier. If such a block has three pool winners, the byes go to the first and third of them in the order above. If the second won a seeded pool, it takes the third's bye.
 
-A block does not have to hold a pool winner. From two qualifiers per pool upwards there are more qualifiers than there are pools. A block can then be filled entirely by qualifiers that crossed in from other shiai-jo. Its bye then goes to the best of those instead: runners-up first, ranked by their own pool's place in the bye order, then third qualifiers. The same thing happens where a bye lands in a part of a block that holds no pool winner. It can also happen because keeping a pool's own qualifiers apart outranks this order.
+With one exception, the first criterion holds everywhere: the winner of a seeded pool never needs more wins than the winner of an unseeded pool in the same block. The exception is **Oversized send +1** on one shiai-jo with three seeds, in a draw of 55, 62, 69, 76, 83 entrants and so on, every size seven players higher than the last. Those draws have 7 pools, 6 of them one player larger than the smallest, and the smallest pool holds 7 players or more. There, the third seed's pool sends no extra qualifier, and the third seed may need one more win than an unseeded winner.
 
-Every match is placed in the round its distance from the final gives it, as the European Championship sheets print them. So in a block of five only two competitors fight in the first round. The bye goes to one of the other three, who then meets that winner. The remaining two meet each other in the same round, both one step from the block's final. None of the three appears in the first column. Only the one place is awarded by the order above. A block of six sits in eight slots the same way: four competitors fight in the first round and two start in the second. Nothing else is allocated and there is nothing for you to choose.
+A block does not have to hold a pool winner. From two qualifiers per pool upwards there are more qualifiers than there are pools. A block can then be filled entirely by qualifiers that crossed in from other shiai-jo. Its byes then go to the best of those instead: runners-up first, ranked by their own pool's place in the bye order, then third qualifiers. The same thing happens where a bye lands in a part of a block that holds no pool winner. It can also happen because keeping a pool's own qualifiers apart outranks this order.
+
+Every match is placed in the round its distance from the final gives it, as the European Championship sheets print them. So in a block of five only two competitors fight in the first round. One of the other three has the bye and meets that winner. The remaining two meet each other in the same round, both one step from the block's final. None of the three appears in the first column. The Bracket page shows each of them first in the match they fight. There is nothing for you to choose.
 
 ![The Bracket page for a knockout of five competitors on one shiai-jo. The Quarterfinals column holds only the one first-round bout, M1. In the Semifinals, M2 is between two competitors who start there, and M3 puts the third against the winner of M1, whose line joins the row the winner will fill. The Final is M4.](../../screenshots/knockout-bracket-five.png)
 
@@ -232,7 +268,7 @@ So if the seeds hold, the semi-finals are **seed 1 against seed 3** and **seed 2
 
 Fewer than four seeds is a normal configuration, and so is none at all. The rule applies to whichever ranks you have set, in rank order. With three seeds one quarter has no seed in it. With no seeds the draw is built from crossing and block shape alone. A competition without seeds produces no warning.
 
-Some configurations cannot satisfy every constraint at once, for example four seeds across two shiai-jo and five pools. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. Two seeds never share a pool. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused.
+Some configurations cannot satisfy every constraint at once. One example is four seeds on a single shiai-jo with five pools and two qualifiers each, where seeds 1 and 4 share a quarter. The draw always happens: the deepest constraint that cannot be met gives way, for the lowest-priority seed first. You are told what was relaxed. The competition page shows a banner, **Seeding: the draw could not honour every rule**, and the command line prints the same as a `Warning:` line. If you set more seeds than there are pools, the surplus ranks are ignored with a warning rather than refused. Those competitors share a pool with a better seed.
 
 Seeding also decides who receives a bye, as described in [Byes](#byes).
 
@@ -252,33 +288,33 @@ These three examples show the shapes the rules produce. In each of them the qual
 
 Pools are allocated in order: 1 to 5 on shiai-jo A, 6 to 10 on B, 11 to 14 on C, 15 to 18 on D.
 
-| Shiai-jo | Pools | First round |
+| Shiai-jo | Pools | First match of each competitor |
 |---|---|---|
-| A | 1 to 5 | Pool 1 byes; 2 v 3; 4 v 5 |
-| B | 6 to 10 | Pool 6 byes; 7 v 8; 9 v 10 |
-| C | 11 to 14 | 11 v 12; 13 v 14 |
-| D | 15 to 18 | 15 v 16; 17 v 18 |
+| A | 1 to 5 | Pool 1 byes; 2 v 3 (first round); 4 v 5 (second round) |
+| B | 6 to 10 | Pool 6 byes; 7 v 8 (first round); 9 v 10 (second round) |
+| C | 11 to 14 | 11 v 12; 13 v 14 (both second round) |
+| D | 15 to 18 | 15 v 16; 17 v 18 (both second round) |
 
 What this shows:
 
-- **Nothing crosses at one qualifier per pool.** Every first-round match is between two pools of the same shiai-jo.
-- **Byes are a property of the block, not of the seeding.** Shiai-jo A and B hold five pools each, an odd number, so each grants exactly one bye. Shiai-jo C and D hold four each, an even number. On C and D nobody receives a bye, however the seeds are set.
+- **Nothing crosses at one qualifier per pool.** Every one of these matches is between two pools of the same shiai-jo.
+- **Only two matches are in the first round.** Rounds count back from the final, so the A and B half is one round deeper. The competitors in 4 v 5, 9 v 10 and everything on C and D start one round later, as in [the block of five above](#byes).
+- **Byes are a property of the block, not of the seeding.** Shiai-jo A and B hold five pools each, which do not fill eight slots, so each grants a bye. Shiai-jo C and D hold four each, which fill four slots. On C and D nobody receives a bye, however the seeds are set.
 - **Blocks can differ in depth even on four shiai-jo.** A five-pool block needs three rounds to produce its survivor where a four-pool block needs two. The A and B half of the draw is therefore one round deeper than the C and D half.
 
 ### Seven pools, one qualifier per pool, four shiai-jo
 
-Pools split 2 / 1 / 2 / 2. Shiai-jo A holds pools 1 and 2, B holds pool 3, C holds pools 4 and 5, D holds pools 6 and 7. Three pools are seeded: 1, 3 and 4.
+Pools split 2 / 2 / 2 / 1. Shiai-jo A holds pools 1 and 2, B holds pools 3 and 4, C holds pools 5 and 6, D holds pool 7. No pool is seeded.
 
-- Pool 1 v pool 2 on shiai-jo A. The winner goes through to the first semi-final.
-- Pool 3, the only pool on shiai-jo B and a seeded one, byes straight into that semi-final.
-- Pool 4 v pool 5 on shiai-jo C, and pool 6 v pool 7 on shiai-jo D. Those two winners meet in the second semi-final.
+- Pool 1 v pool 2 on shiai-jo A, and pool 3 v pool 4 on shiai-jo B. Those two winners meet in the first semi-final.
+- Pool 5 v pool 6 on shiai-jo C. The winner goes through to the second semi-final.
+- Pool 7, the only pool on shiai-jo D, byes straight into that second semi-final.
 
 What this shows:
 
-- **Unequal pools per shiai-jo are normal.** The A and B half of the draw holds three competitors, the C and D half holds four.
-- **The bye belongs to the block, and goes to a seeded pool.** Shiai-jo B's block holds one competitor, an odd number, so it carries the half's only bye. That bye lands on a seeded pool's winner.
-- **The shallow block goes to the shiai-jo with the fewest pools.** Shiai-jo B has one pool, fewer than any other. Its occupant reaches the semi-final without playing, while shiai-jo A's occupants play a match first.
-- **Three seeds is a normal configuration.** The three seeded pools sit on three different shiai-jo.
+- **Unequal pools per shiai-jo are normal.** The A and B half of the draw holds four competitors, the C and D half holds three.
+- **The bye belongs to the block.** Shiai-jo D's block holds one competitor, who has nobody to fight there, so it carries the draw's only bye. Seeds do not move it.
+- **The last shiai-jo has the fewest pools.** The earlier shiai-jo take one pool more when the pools do not divide evenly, so seven pools on four shiai-jo split 2 / 2 / 2 / 1. The occupant of shiai-jo D reaches the semi-final without playing, while every other pool winner plays a match first.
 
 ### Seven pools, two qualifiers per pool, four shiai-jo
 

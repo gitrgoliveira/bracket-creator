@@ -44,7 +44,7 @@
     <text x="460" y="110" font-weight="600">8-slot knockout, one bye fewer</text>
     <text x="460" y="132">The extra qualifier goes to a different</text>
     <text x="460" y="152">part of the bracket from its pool's</text>
-    <text x="460" y="172">winner, and always fights in the first</text>
-    <text x="460" y="192">round: it never takes a bye.</text>
+    <text x="460" y="172">winner, and fights in the first round</text>
+    <text x="460" y="192">wherever there is a place for it.</text>
   </g>
 </svg>

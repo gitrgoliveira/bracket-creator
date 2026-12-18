@@ -244,3 +244,68 @@ describe('the barred-match notice asks before the first result of a drawn compet
     expect(window.API.recordDecision).toHaveBeenCalledTimes(1);
   });
 });
+
+// A saved knockout that leaves pool winners out: the first knockout match asks
+// on every host, whatever started it.
+describe('every admin host asks before the first knockout match of a knockout that leaves winners out', () => {
+  const koMatch = (id, status = 'scheduled') => ({ ...poolMatch(id, status), phase: 'bracket', poolName: '' });
+  const short = (over = {}) => ({
+    ...competition('pools'), bracket: { rounds: [[koMatch('m-r1-0'), koMatch('m-r1-1')]] },
+    unseated: { count: 9, winners: true, canRebuild: true }, ...over,
+  });
+  const KEPT = 'Not started: 9 pool winners have no place in the knockout. Ask the organiser to rebuild it first.';
+
+  for (const [host, view] of HOSTS) {
+    it(`${host}: Don't start sends nothing and says why; Start anyway is asked once`, async () => {
+      const { showToast, onEditScore } = await mountHost(view, [short()]);
+      window.confirmDialog.mockResolvedValue(false);
+      const m = koMatch('m-r1-0');
+      let caught;
+      await act(async () => {
+        try { await onEditScore('c2', m.id, { status: 'running' }, m); } catch (e) { caught = e; }
+      });
+      expect(window.confirmDialog.mock.calls.map(([q]) => [q.title, q.confirmLabel, q.cancelLabel]))
+        .toEqual([['9 pool winners have no place', 'Start anyway', "Don't start"]]);
+      expect(window.API.recordScore).not.toHaveBeenCalled();
+      expect(caught.message).toBe(KEPT);
+      expect(showToast.mock.calls).toEqual([[KEPT]]);
+      expect(wasToasted(caught)).toBe(true);
+
+      window.confirmDialog.mockResolvedValue(true);
+      await act(async () => { await onEditScore('c2', m.id, { status: 'running' }, m); });
+      const m2 = koMatch('m-r1-1');
+      await act(async () => { await onEditScore('c2', m2.id, { status: 'completed', ipponsA: ['M'] }, m2); });
+      expect(window.confirmDialog).toHaveBeenCalledTimes(2);
+      expect(window.API.recordScore).toHaveBeenCalledTimes(2);
+    });
+  }
+
+  it.each([
+    ['a pool match', short(), poolMatch('Pool 1-0')],
+    ['a knockout that holds everyone', short({ unseated: undefined }), koMatch('m-r1-0')],
+    ['a knockout already under way', short({ bracket: { rounds: [[koMatch('m-r1-0', 'completed'), koMatch('m-r1-1')]] } }), koMatch('m-r1-1')],
+  ])('%s asks nothing', async (_name, c, m) => {
+    const { onEditScore } = await mountHost({ kind: 'scoreEditor' }, [c]);
+    await act(async () => { await onEditScore('c2', m.id, { status: 'running' }, m); });
+    expect(window.confirmDialog).not.toHaveBeenCalled();
+    expect(window.API.recordScore).toHaveBeenCalledTimes(1);
+  });
+
+  it('the open competition is judged on its detail, which carries the count beside its config', async () => {
+    const { normalizeCompetitionDetail } = await import('../../api_serializers.jsx');
+    const { unseated, bracket, ...config } = short();
+    window.API.fetchCompetitionDetails = vi.fn().mockResolvedValue(normalizeCompetitionDetail({ config, unseated, bracket, pools: [], poolMatches: [], standings: {} }));
+    await mountHost({ kind: 'competition', id: 'c2', section: 'bracket' }, [short({ unseated: undefined })]);
+    await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(firstResultAsks('c2', 'm-r1-0')).toBe(true);
+  });
+
+  it('Record fusensho from the barred-match notice asks too, and says why nothing was sent', async () => {
+    await mountHost({ kind: 'scoreEditor' }, [short()]);
+    window.confirmDialog.mockResolvedValue(false);
+    await act(async () => { render(<BarredMatchNotice match={{ ...koMatch('m-r1-0'), ineligibleSides: { b: 'kiken-voluntary' } }} password="pw" />); });
+    await act(async () => { fireEvent.click(screen.getByTestId('barred-match-record-fusensho')); });
+    expect(window.API.recordDecision).not.toHaveBeenCalled();
+    expect(screen.getByTestId('barred-match-notice').textContent).toContain(KEPT);
+  });
+});

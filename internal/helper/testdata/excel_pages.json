@@ -1644,18 +1644,18 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
-            "Pool C-1st",
             "Pool D-1st",
+            "Pool C-1st",
+            "Pool B-1st",
             "Pool E-1st"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
-        "Pool C-1st",
         "Pool D-1st",
+        "Pool C-1st",
+        "Pool B-1st",
         "Pool E-1st"
       ]
     },
@@ -2238,9 +2238,9 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
-            "Pool C-1st",
             "Pool D-1st",
+            "Pool C-1st",
+            "Pool B-1st",
             "Pool E-1st",
             "Pool F-1st"
           ]
@@ -2248,9 +2248,9 @@
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
-        "Pool C-1st",
         "Pool D-1st",
+        "Pool C-1st",
+        "Pool B-1st",
         "Pool E-1st",
         "Pool F-1st"
       ]
@@ -2678,13 +2678,13 @@
             "Pool A-1st",
             "Pool D-2nd",
             "Pool F-3rd",
-            "Pool C-4th",
             "Pool B-1st",
+            "Pool C-4th",
             "Pool E-2nd",
             "Pool C-1st",
-            "Pool F-2nd",
             "Pool D-3rd",
             "Pool A-4th",
+            "Pool F-2nd",
             "Pool E-3rd",
             "Pool B-4th"
           ]
@@ -2696,13 +2696,13 @@
             "Pool D-1st",
             "Pool A-2nd",
             "Pool C-3rd",
-            "Pool F-4th",
             "Pool E-1st",
+            "Pool F-4th",
             "Pool B-2nd",
             "Pool F-1st",
-            "Pool C-2nd",
             "Pool A-3rd",
             "Pool D-4th",
+            "Pool C-2nd",
             "Pool B-3rd",
             "Pool E-4th"
           ]
@@ -2712,25 +2712,25 @@
         "Pool A-1st",
         "Pool D-2nd",
         "Pool F-3rd",
-        "Pool C-4th",
         "Pool B-1st",
+        "Pool C-4th",
         "Pool E-2nd",
         "Pool C-1st",
-        "Pool F-2nd",
         "Pool D-3rd",
         "Pool A-4th",
+        "Pool F-2nd",
         "Pool E-3rd",
         "Pool B-4th",
         "Pool D-1st",
         "Pool A-2nd",
         "Pool C-3rd",
-        "Pool F-4th",
         "Pool E-1st",
+        "Pool F-4th",
         "Pool B-2nd",
         "Pool F-1st",
-        "Pool C-2nd",
         "Pool A-3rd",
         "Pool D-4th",
+        "Pool C-2nd",
         "Pool B-3rd",
         "Pool E-4th"
       ]
@@ -2748,13 +2748,13 @@
             "Pool A-1st",
             "Pool D-2nd",
             "Pool F-3rd",
-            "Pool C-4th",
             "Pool B-1st",
+            "Pool C-4th",
             "Pool E-2nd",
             "Pool C-1st",
-            "Pool F-2nd",
             "Pool D-3rd",
             "Pool A-4th",
+            "Pool F-2nd",
             "Pool E-3rd",
             "Pool B-4th"
           ]
@@ -2766,13 +2766,13 @@
             "Pool D-1st",
             "Pool A-2nd",
             "Pool C-3rd",
-            "Pool F-4th",
             "Pool E-1st",
+            "Pool F-4th",
             "Pool B-2nd",
             "Pool F-1st",
-            "Pool C-2nd",
             "Pool A-3rd",
             "Pool D-4th",
+            "Pool C-2nd",
             "Pool B-3rd",
             "Pool E-4th"
           ]
@@ -2782,25 +2782,25 @@
         "Pool A-1st",
         "Pool D-2nd",
         "Pool F-3rd",
-        "Pool C-4th",
         "Pool B-1st",
+        "Pool C-4th",
         "Pool E-2nd",
         "Pool C-1st",
-        "Pool F-2nd",
         "Pool D-3rd",
         "Pool A-4th",
+        "Pool F-2nd",
         "Pool E-3rd",
         "Pool B-4th",
         "Pool D-1st",
         "Pool A-2nd",
         "Pool C-3rd",
-        "Pool F-4th",
         "Pool E-1st",
+        "Pool F-4th",
         "Pool B-2nd",
         "Pool F-1st",
-        "Pool C-2nd",
         "Pool A-3rd",
         "Pool D-4th",
+        "Pool C-2nd",
         "Pool B-3rd",
         "Pool E-4th"
       ]
@@ -2818,8 +2818,8 @@
             "Pool A-1st",
             "Pool E-2nd",
             "Pool F-3rd",
-            "Pool C-4th",
             "Pool B-1st",
+            "Pool C-4th",
             "Pool D-4th"
           ]
         },
@@ -2830,8 +2830,8 @@
             "Pool C-1st",
             "Pool F-2nd",
             "Pool E-3rd",
-            "Pool A-4th",
             "Pool D-1st",
+            "Pool A-4th",
             "Pool B-4th"
           ]
         },
@@ -2840,10 +2840,10 @@
           "courtLabel": "C",
           "leaves": [
             "Pool E-1st",
-            "Pool A-2nd",
-            "Pool C-3rd",
-            "Pool F-4th",
             "Pool B-2nd",
+            "Pool C-3rd",
+            "Pool A-2nd",
+            "Pool F-4th",
             "Pool D-3rd"
           ]
         },
@@ -2852,10 +2852,10 @@
           "courtLabel": "D",
           "leaves": [
             "Pool F-1st",
-            "Pool C-2nd",
-            "Pool A-3rd",
-            "Pool E-4th",
             "Pool D-2nd",
+            "Pool A-3rd",
+            "Pool C-2nd",
+            "Pool E-4th",
             "Pool B-3rd"
           ]
         }
@@ -2864,26 +2864,26 @@
         "Pool A-1st",
         "Pool E-2nd",
         "Pool F-3rd",
-        "Pool C-4th",
         "Pool B-1st",
+        "Pool C-4th",
         "Pool D-4th",
         "Pool C-1st",
         "Pool F-2nd",
         "Pool E-3rd",
-        "Pool A-4th",
         "Pool D-1st",
+        "Pool A-4th",
         "Pool B-4th",
         "Pool E-1st",
-        "Pool A-2nd",
-        "Pool C-3rd",
-        "Pool F-4th",
         "Pool B-2nd",
+        "Pool C-3rd",
+        "Pool A-2nd",
+        "Pool F-4th",
         "Pool D-3rd",
         "Pool F-1st",
-        "Pool C-2nd",
-        "Pool A-3rd",
-        "Pool E-4th",
         "Pool D-2nd",
+        "Pool A-3rd",
+        "Pool C-2nd",
+        "Pool E-4th",
         "Pool B-3rd"
       ]
     },
@@ -4950,14 +4950,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool F-2nd",
             "Pool H-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
-            "Pool G-2nd",
             "Pool I-3rd",
-            "Pool E-4th"
+            "Pool B-1st",
+            "Pool E-4th",
+            "Pool D-4th",
+            "Pool G-2nd",
+            "Pool C-1st"
           ]
         },
         {
@@ -4965,14 +4965,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool H-2nd",
             "Pool F-3rd",
             "Pool A-4th",
-            "Pool I-2nd",
-            "Pool G-3rd",
+            "Pool E-1st",
+            "Pool C-4th",
             "Pool B-4th",
-            "Pool C-4th"
+            "Pool G-3rd",
+            "Pool I-2nd"
           ]
         },
         {
@@ -4980,13 +4980,13 @@
           "courtLabel": "A",
           "leaves": [
             "Pool F-1st",
-            "Pool G-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool E-3rd",
+            "Pool G-1st",
+            "Pool I-4th",
             "Pool H-4th",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool I-4th",
             "Pool C-2nd"
           ]
         },
@@ -4995,54 +4995,54 @@
           "courtLabel": "A",
           "leaves": [
             "Pool H-1st",
-            "Pool I-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool C-3rd",
+            "Pool I-1st",
             "Pool F-4th",
-            "Pool E-2nd",
-            "Pool B-3rd",
             "Pool G-4th",
-            "Pool C-3rd"
+            "Pool B-3rd",
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool F-2nd",
         "Pool H-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
-        "Pool G-2nd",
         "Pool I-3rd",
+        "Pool B-1st",
         "Pool E-4th",
+        "Pool D-4th",
+        "Pool G-2nd",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool H-2nd",
         "Pool F-3rd",
         "Pool A-4th",
-        "Pool I-2nd",
-        "Pool G-3rd",
-        "Pool B-4th",
+        "Pool E-1st",
         "Pool C-4th",
+        "Pool B-4th",
+        "Pool G-3rd",
+        "Pool I-2nd",
         "Pool F-1st",
-        "Pool G-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool E-3rd",
+        "Pool G-1st",
+        "Pool I-4th",
         "Pool H-4th",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool I-4th",
         "Pool C-2nd",
         "Pool H-1st",
-        "Pool I-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool C-3rd",
+        "Pool I-1st",
         "Pool F-4th",
-        "Pool E-2nd",
-        "Pool B-3rd",
         "Pool G-4th",
-        "Pool C-3rd"
+        "Pool B-3rd",
+        "Pool E-2nd"
       ]
     },
     "P09-W4-C2": {
@@ -5056,14 +5056,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool F-2nd",
             "Pool H-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
-            "Pool G-2nd",
             "Pool I-3rd",
-            "Pool E-4th"
+            "Pool B-1st",
+            "Pool E-4th",
+            "Pool D-4th",
+            "Pool G-2nd",
+            "Pool C-1st"
           ]
         },
         {
@@ -5071,14 +5071,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool H-2nd",
             "Pool F-3rd",
             "Pool A-4th",
-            "Pool I-2nd",
-            "Pool G-3rd",
+            "Pool E-1st",
+            "Pool C-4th",
             "Pool B-4th",
-            "Pool C-4th"
+            "Pool G-3rd",
+            "Pool I-2nd"
           ]
         },
         {
@@ -5086,13 +5086,13 @@
           "courtLabel": "B",
           "leaves": [
             "Pool F-1st",
-            "Pool G-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool E-3rd",
+            "Pool G-1st",
+            "Pool I-4th",
             "Pool H-4th",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool I-4th",
             "Pool C-2nd"
           ]
         },
@@ -5101,54 +5101,54 @@
           "courtLabel": "B",
           "leaves": [
             "Pool H-1st",
-            "Pool I-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool C-3rd",
+            "Pool I-1st",
             "Pool F-4th",
-            "Pool E-2nd",
-            "Pool B-3rd",
             "Pool G-4th",
-            "Pool C-3rd"
+            "Pool B-3rd",
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool F-2nd",
         "Pool H-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
-        "Pool G-2nd",
         "Pool I-3rd",
+        "Pool B-1st",
         "Pool E-4th",
+        "Pool D-4th",
+        "Pool G-2nd",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool H-2nd",
         "Pool F-3rd",
         "Pool A-4th",
-        "Pool I-2nd",
-        "Pool G-3rd",
-        "Pool B-4th",
+        "Pool E-1st",
         "Pool C-4th",
+        "Pool B-4th",
+        "Pool G-3rd",
+        "Pool I-2nd",
         "Pool F-1st",
-        "Pool G-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool E-3rd",
+        "Pool G-1st",
+        "Pool I-4th",
         "Pool H-4th",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool I-4th",
         "Pool C-2nd",
         "Pool H-1st",
-        "Pool I-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool C-3rd",
+        "Pool I-1st",
         "Pool F-4th",
-        "Pool E-2nd",
-        "Pool B-3rd",
         "Pool G-4th",
-        "Pool C-3rd"
+        "Pool B-3rd",
+        "Pool E-2nd"
       ]
     },
     "P09-W4-C4": {
@@ -5162,14 +5162,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool F-2nd",
             "Pool H-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
-            "Pool G-2nd",
             "Pool I-3rd",
-            "Pool E-4th"
+            "Pool B-1st",
+            "Pool E-4th",
+            "Pool D-4th",
+            "Pool G-2nd",
+            "Pool C-1st"
           ]
         },
         {
@@ -5177,14 +5177,14 @@
           "courtLabel": "B",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool H-2nd",
             "Pool F-3rd",
             "Pool A-4th",
-            "Pool I-2nd",
-            "Pool G-3rd",
+            "Pool E-1st",
+            "Pool C-4th",
             "Pool B-4th",
-            "Pool C-4th"
+            "Pool G-3rd",
+            "Pool I-2nd"
           ]
         },
         {
@@ -5192,13 +5192,13 @@
           "courtLabel": "C",
           "leaves": [
             "Pool F-1st",
-            "Pool G-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool E-3rd",
+            "Pool G-1st",
+            "Pool I-4th",
             "Pool H-4th",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool I-4th",
             "Pool C-2nd"
           ]
         },
@@ -5207,54 +5207,54 @@
           "courtLabel": "D",
           "leaves": [
             "Pool H-1st",
-            "Pool I-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool C-3rd",
+            "Pool I-1st",
             "Pool F-4th",
-            "Pool E-2nd",
-            "Pool B-3rd",
             "Pool G-4th",
-            "Pool C-3rd"
+            "Pool B-3rd",
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool F-2nd",
         "Pool H-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
-        "Pool G-2nd",
         "Pool I-3rd",
+        "Pool B-1st",
         "Pool E-4th",
+        "Pool D-4th",
+        "Pool G-2nd",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool H-2nd",
         "Pool F-3rd",
         "Pool A-4th",
-        "Pool I-2nd",
-        "Pool G-3rd",
-        "Pool B-4th",
+        "Pool E-1st",
         "Pool C-4th",
+        "Pool B-4th",
+        "Pool G-3rd",
+        "Pool I-2nd",
         "Pool F-1st",
-        "Pool G-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool E-3rd",
+        "Pool G-1st",
+        "Pool I-4th",
         "Pool H-4th",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool I-4th",
         "Pool C-2nd",
         "Pool H-1st",
-        "Pool I-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool C-3rd",
+        "Pool I-1st",
         "Pool F-4th",
-        "Pool E-2nd",
-        "Pool B-3rd",
         "Pool G-4th",
-        "Pool C-3rd"
+        "Pool B-3rd",
+        "Pool E-2nd"
       ]
     },
     "P10-W1-C1": {
@@ -5315,9 +5315,9 @@
           "courtLabel": "B",
           "leaves": [
             "Pool F-1st",
-            "Pool G-1st",
-            "Pool H-1st",
             "Pool I-1st",
+            "Pool H-1st",
+            "Pool G-1st",
             "Pool J-1st"
           ]
         }
@@ -5329,9 +5329,9 @@
         "Pool D-1st",
         "Pool E-1st",
         "Pool F-1st",
-        "Pool G-1st",
-        "Pool H-1st",
         "Pool I-1st",
+        "Pool H-1st",
+        "Pool G-1st",
         "Pool J-1st"
       ]
     },
@@ -5873,14 +5873,14 @@
           "leaves": [
             "Pool D-1st",
             "Pool I-2nd",
-            "Pool F-3rd",
+            "Pool H-3rd",
             "Pool A-4th",
             "Pool E-1st",
             "Pool J-2nd",
-            "Pool G-3rd",
+            "Pool C-4th",
             "Pool B-4th",
-            "Pool H-3rd",
-            "Pool C-4th"
+            "Pool F-3rd",
+            "Pool G-3rd"
           ]
         },
         {
@@ -5905,14 +5905,14 @@
           "leaves": [
             "Pool I-1st",
             "Pool D-2nd",
-            "Pool A-3rd",
-            "Pool F-4th",
+            "Pool B-3rd",
+            "Pool H-4th",
             "Pool J-1st",
             "Pool E-2nd",
-            "Pool B-3rd",
+            "Pool F-4th",
             "Pool G-4th",
             "Pool C-3rd",
-            "Pool H-4th"
+            "Pool A-3rd"
           ]
         }
       ],
@@ -5929,14 +5929,14 @@
         "Pool H-2nd",
         "Pool D-1st",
         "Pool I-2nd",
-        "Pool F-3rd",
+        "Pool H-3rd",
         "Pool A-4th",
         "Pool E-1st",
         "Pool J-2nd",
-        "Pool G-3rd",
-        "Pool B-4th",
-        "Pool H-3rd",
         "Pool C-4th",
+        "Pool B-4th",
+        "Pool F-3rd",
+        "Pool G-3rd",
         "Pool F-1st",
         "Pool A-2nd",
         "Pool D-3rd",
@@ -5949,14 +5949,14 @@
         "Pool C-2nd",
         "Pool I-1st",
         "Pool D-2nd",
-        "Pool A-3rd",
-        "Pool F-4th",
+        "Pool B-3rd",
+        "Pool H-4th",
         "Pool J-1st",
         "Pool E-2nd",
-        "Pool B-3rd",
+        "Pool F-4th",
         "Pool G-4th",
         "Pool C-3rd",
-        "Pool H-4th"
+        "Pool A-3rd"
       ]
     },
     "P10-W4-C2": {
@@ -5987,14 +5987,14 @@
           "leaves": [
             "Pool D-1st",
             "Pool I-2nd",
-            "Pool F-3rd",
+            "Pool H-3rd",
             "Pool A-4th",
             "Pool E-1st",
             "Pool J-2nd",
-            "Pool G-3rd",
+            "Pool C-4th",
             "Pool B-4th",
-            "Pool H-3rd",
-            "Pool C-4th"
+            "Pool F-3rd",
+            "Pool G-3rd"
           ]
         },
         {
@@ -6019,14 +6019,14 @@
           "leaves": [
             "Pool I-1st",
             "Pool D-2nd",
-            "Pool A-3rd",
-            "Pool F-4th",
+            "Pool B-3rd",
+            "Pool H-4th",
             "Pool J-1st",
             "Pool E-2nd",
-            "Pool B-3rd",
+            "Pool F-4th",
             "Pool G-4th",
             "Pool C-3rd",
-            "Pool H-4th"
+            "Pool A-3rd"
           ]
         }
       ],
@@ -6043,14 +6043,14 @@
         "Pool H-2nd",
         "Pool D-1st",
         "Pool I-2nd",
-        "Pool F-3rd",
+        "Pool H-3rd",
         "Pool A-4th",
         "Pool E-1st",
         "Pool J-2nd",
-        "Pool G-3rd",
-        "Pool B-4th",
-        "Pool H-3rd",
         "Pool C-4th",
+        "Pool B-4th",
+        "Pool F-3rd",
+        "Pool G-3rd",
         "Pool F-1st",
         "Pool A-2nd",
         "Pool D-3rd",
@@ -6063,14 +6063,14 @@
         "Pool C-2nd",
         "Pool I-1st",
         "Pool D-2nd",
-        "Pool A-3rd",
-        "Pool F-4th",
+        "Pool B-3rd",
+        "Pool H-4th",
         "Pool J-1st",
         "Pool E-2nd",
-        "Pool B-3rd",
+        "Pool F-4th",
         "Pool G-4th",
         "Pool C-3rd",
-        "Pool H-4th"
+        "Pool A-3rd"
       ]
     },
     "P10-W4-C4": {
@@ -6085,14 +6085,14 @@
           "leaves": [
             "Pool A-1st",
             "Pool G-2nd",
-            "Pool I-3rd",
-            "Pool D-4th",
+            "Pool J-3rd",
+            "Pool F-4th",
             "Pool B-1st",
             "Pool H-2nd",
-            "Pool J-3rd",
+            "Pool D-4th",
             "Pool E-4th",
             "Pool C-1st",
-            "Pool F-4th"
+            "Pool I-3rd"
           ]
         },
         {
@@ -6101,14 +6101,14 @@
           "leaves": [
             "Pool D-1st",
             "Pool I-2nd",
-            "Pool G-3rd",
-            "Pool A-4th",
+            "Pool H-3rd",
+            "Pool C-4th",
             "Pool E-1st",
             "Pool J-2nd",
-            "Pool H-3rd",
+            "Pool A-4th",
             "Pool B-4th",
             "Pool F-1st",
-            "Pool C-4th"
+            "Pool G-3rd"
           ]
         },
         {
@@ -6147,24 +6147,24 @@
       "treeLeaves": [
         "Pool A-1st",
         "Pool G-2nd",
-        "Pool I-3rd",
-        "Pool D-4th",
+        "Pool J-3rd",
+        "Pool F-4th",
         "Pool B-1st",
         "Pool H-2nd",
-        "Pool J-3rd",
+        "Pool D-4th",
         "Pool E-4th",
         "Pool C-1st",
-        "Pool F-4th",
+        "Pool I-3rd",
         "Pool D-1st",
         "Pool I-2nd",
-        "Pool G-3rd",
-        "Pool A-4th",
+        "Pool H-3rd",
+        "Pool C-4th",
         "Pool E-1st",
         "Pool J-2nd",
-        "Pool H-3rd",
+        "Pool A-4th",
         "Pool B-4th",
         "Pool F-1st",
-        "Pool C-4th",
+        "Pool G-3rd",
         "Pool G-1st",
         "Pool A-2nd",
         "Pool D-3rd",
@@ -6248,9 +6248,9 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
-            "Pool I-1st",
             "Pool J-1st",
+            "Pool I-1st",
+            "Pool H-1st",
             "Pool K-1st"
           ]
         }
@@ -6263,9 +6263,9 @@
         "Pool E-1st",
         "Pool F-1st",
         "Pool G-1st",
-        "Pool H-1st",
-        "Pool I-1st",
         "Pool J-1st",
+        "Pool I-1st",
+        "Pool H-1st",
         "Pool K-1st"
       ]
     },
@@ -6574,14 +6574,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -6617,14 +6617,14 @@
         "Pool F-1st",
         "Pool I-3rd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
         "Pool D-2nd",
         "Pool A-3rd",
@@ -6674,14 +6674,14 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -6717,14 +6717,14 @@
         "Pool F-1st",
         "Pool I-3rd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
         "Pool D-2nd",
         "Pool A-3rd",
@@ -6774,14 +6774,14 @@
           "courtLabel": "C",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -6817,14 +6817,14 @@
         "Pool F-1st",
         "Pool I-3rd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
         "Pool D-2nd",
         "Pool A-3rd",
@@ -6846,16 +6846,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
+            "Pool I-2nd",
             "Pool J-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
+            "Pool B-1st",
             "Pool H-2nd",
+            "Pool D-4th",
             "Pool K-3rd",
             "Pool E-4th",
-            "Pool I-2nd",
-            "Pool F-4th"
+            "Pool F-4th",
+            "Pool C-1st"
           ]
         },
         {
@@ -6863,16 +6863,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
             "Pool A-4th",
-            "Pool F-1st",
+            "Pool E-1st",
             "Pool K-2nd",
             "Pool H-3rd",
             "Pool B-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool C-4th",
+            "Pool F-1st"
           ]
         },
         {
@@ -6880,16 +6880,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
+            "Pool C-2nd",
             "Pool D-3rd",
-            "Pool J-4th",
-            "Pool I-1st",
+            "Pool H-1st",
             "Pool B-2nd",
+            "Pool J-4th",
             "Pool E-3rd",
             "Pool K-4th",
-            "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool F-3rd",
+            "Pool I-1st"
           ]
         },
         {
@@ -6897,64 +6897,64 @@
           "courtLabel": "A",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
             "Pool G-4th",
+            "Pool K-1st",
             "Pool E-2nd",
             "Pool B-3rd",
             "Pool H-4th",
-            "Pool F-2nd",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool I-4th",
+            "Pool F-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
+        "Pool I-2nd",
         "Pool J-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
+        "Pool B-1st",
         "Pool H-2nd",
+        "Pool D-4th",
         "Pool K-3rd",
         "Pool E-4th",
-        "Pool I-2nd",
         "Pool F-4th",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
         "Pool A-4th",
-        "Pool F-1st",
+        "Pool E-1st",
         "Pool K-2nd",
         "Pool H-3rd",
         "Pool B-4th",
         "Pool I-3rd",
         "Pool C-4th",
+        "Pool F-1st",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
+        "Pool C-2nd",
         "Pool D-3rd",
-        "Pool J-4th",
-        "Pool I-1st",
+        "Pool H-1st",
         "Pool B-2nd",
+        "Pool J-4th",
         "Pool E-3rd",
         "Pool K-4th",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool I-1st",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
         "Pool G-4th",
+        "Pool K-1st",
         "Pool E-2nd",
         "Pool B-3rd",
         "Pool H-4th",
-        "Pool F-2nd",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool I-4th",
+        "Pool F-2nd"
       ]
     },
     "P11-W4-C2": {
@@ -6968,16 +6968,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
+            "Pool I-2nd",
             "Pool J-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
+            "Pool B-1st",
             "Pool H-2nd",
+            "Pool D-4th",
             "Pool K-3rd",
             "Pool E-4th",
-            "Pool I-2nd",
-            "Pool F-4th"
+            "Pool F-4th",
+            "Pool C-1st"
           ]
         },
         {
@@ -6985,16 +6985,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
             "Pool A-4th",
-            "Pool F-1st",
+            "Pool E-1st",
             "Pool K-2nd",
             "Pool H-3rd",
             "Pool B-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool C-4th",
+            "Pool F-1st"
           ]
         },
         {
@@ -7002,16 +7002,16 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
+            "Pool C-2nd",
             "Pool D-3rd",
-            "Pool J-4th",
-            "Pool I-1st",
+            "Pool H-1st",
             "Pool B-2nd",
+            "Pool J-4th",
             "Pool E-3rd",
             "Pool K-4th",
-            "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool F-3rd",
+            "Pool I-1st"
           ]
         },
         {
@@ -7019,64 +7019,64 @@
           "courtLabel": "B",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
             "Pool G-4th",
+            "Pool K-1st",
             "Pool E-2nd",
             "Pool B-3rd",
             "Pool H-4th",
-            "Pool F-2nd",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool I-4th",
+            "Pool F-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
+        "Pool I-2nd",
         "Pool J-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
+        "Pool B-1st",
         "Pool H-2nd",
+        "Pool D-4th",
         "Pool K-3rd",
         "Pool E-4th",
-        "Pool I-2nd",
         "Pool F-4th",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
         "Pool A-4th",
-        "Pool F-1st",
+        "Pool E-1st",
         "Pool K-2nd",
         "Pool H-3rd",
         "Pool B-4th",
         "Pool I-3rd",
         "Pool C-4th",
+        "Pool F-1st",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
+        "Pool C-2nd",
         "Pool D-3rd",
-        "Pool J-4th",
-        "Pool I-1st",
+        "Pool H-1st",
         "Pool B-2nd",
+        "Pool J-4th",
         "Pool E-3rd",
         "Pool K-4th",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool I-1st",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
         "Pool G-4th",
+        "Pool K-1st",
         "Pool E-2nd",
         "Pool B-3rd",
         "Pool H-4th",
-        "Pool F-2nd",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool I-4th",
+        "Pool F-2nd"
       ]
     },
     "P11-W4-C4": {
@@ -7090,16 +7090,16 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
+            "Pool I-2nd",
             "Pool J-3rd",
-            "Pool D-4th",
-            "Pool C-1st",
+            "Pool B-1st",
             "Pool H-2nd",
+            "Pool D-4th",
             "Pool K-3rd",
             "Pool E-4th",
-            "Pool I-2nd",
-            "Pool F-4th"
+            "Pool F-4th",
+            "Pool C-1st"
           ]
         },
         {
@@ -7107,16 +7107,16 @@
           "courtLabel": "B",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
             "Pool A-4th",
-            "Pool F-1st",
+            "Pool E-1st",
             "Pool K-2nd",
             "Pool H-3rd",
             "Pool B-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool C-4th",
+            "Pool F-1st"
           ]
         },
         {
@@ -7124,16 +7124,16 @@
           "courtLabel": "C",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
+            "Pool C-2nd",
             "Pool D-3rd",
-            "Pool J-4th",
-            "Pool I-1st",
+            "Pool H-1st",
             "Pool B-2nd",
+            "Pool J-4th",
             "Pool E-3rd",
             "Pool K-4th",
-            "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool F-3rd",
+            "Pool I-1st"
           ]
         },
         {
@@ -7141,64 +7141,64 @@
           "courtLabel": "D",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
             "Pool G-4th",
+            "Pool K-1st",
             "Pool E-2nd",
             "Pool B-3rd",
             "Pool H-4th",
-            "Pool F-2nd",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool I-4th",
+            "Pool F-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
+        "Pool I-2nd",
         "Pool J-3rd",
-        "Pool D-4th",
-        "Pool C-1st",
+        "Pool B-1st",
         "Pool H-2nd",
+        "Pool D-4th",
         "Pool K-3rd",
         "Pool E-4th",
-        "Pool I-2nd",
         "Pool F-4th",
+        "Pool C-1st",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
         "Pool A-4th",
-        "Pool F-1st",
+        "Pool E-1st",
         "Pool K-2nd",
         "Pool H-3rd",
         "Pool B-4th",
         "Pool I-3rd",
         "Pool C-4th",
+        "Pool F-1st",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
+        "Pool C-2nd",
         "Pool D-3rd",
-        "Pool J-4th",
-        "Pool I-1st",
+        "Pool H-1st",
         "Pool B-2nd",
+        "Pool J-4th",
         "Pool E-3rd",
         "Pool K-4th",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool I-1st",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
         "Pool G-4th",
+        "Pool K-1st",
         "Pool E-2nd",
         "Pool B-3rd",
         "Pool H-4th",
-        "Pool F-2nd",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool I-4th",
+        "Pool F-2nd"
       ]
     },
     "P12-W1-C1": {
@@ -7264,9 +7264,9 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
-            "Pool I-1st",
             "Pool J-1st",
+            "Pool I-1st",
+            "Pool H-1st",
             "Pool K-1st",
             "Pool L-1st"
           ]
@@ -7280,9 +7280,9 @@
         "Pool E-1st",
         "Pool F-1st",
         "Pool G-1st",
-        "Pool H-1st",
-        "Pool I-1st",
         "Pool J-1st",
+        "Pool I-1st",
+        "Pool H-1st",
         "Pool K-1st",
         "Pool L-1st"
       ]
@@ -7578,14 +7578,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
             "Pool J-3rd",
+            "Pool B-1st",
             "Pool C-1st",
-            "Pool H-2nd",
             "Pool K-3rd",
+            "Pool L-3rd",
             "Pool I-2nd",
-            "Pool L-3rd"
+            "Pool H-2nd"
           ]
         },
         {
@@ -7593,14 +7593,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
+            "Pool E-1st",
             "Pool F-1st",
-            "Pool K-2nd",
             "Pool H-3rd",
+            "Pool I-3rd",
             "Pool L-2nd",
-            "Pool I-3rd"
+            "Pool K-2nd"
           ]
         },
         {
@@ -7608,14 +7608,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -7623,54 +7623,54 @@
           "courtLabel": "A",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool K-1st",
             "Pool L-1st",
-            "Pool E-2nd",
             "Pool B-3rd",
+            "Pool C-3rd",
             "Pool F-2nd",
-            "Pool C-3rd"
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
         "Pool J-3rd",
+        "Pool B-1st",
         "Pool C-1st",
-        "Pool H-2nd",
         "Pool K-3rd",
-        "Pool I-2nd",
         "Pool L-3rd",
+        "Pool I-2nd",
+        "Pool H-2nd",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
+        "Pool E-1st",
         "Pool F-1st",
-        "Pool K-2nd",
         "Pool H-3rd",
-        "Pool L-2nd",
         "Pool I-3rd",
+        "Pool L-2nd",
+        "Pool K-2nd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool K-1st",
         "Pool L-1st",
-        "Pool E-2nd",
         "Pool B-3rd",
+        "Pool C-3rd",
         "Pool F-2nd",
-        "Pool C-3rd"
+        "Pool E-2nd"
       ]
     },
     "P12-W3-C2": {
@@ -7684,14 +7684,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
             "Pool J-3rd",
+            "Pool B-1st",
             "Pool C-1st",
-            "Pool H-2nd",
             "Pool K-3rd",
+            "Pool L-3rd",
             "Pool I-2nd",
-            "Pool L-3rd"
+            "Pool H-2nd"
           ]
         },
         {
@@ -7699,14 +7699,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
+            "Pool E-1st",
             "Pool F-1st",
-            "Pool K-2nd",
             "Pool H-3rd",
+            "Pool I-3rd",
             "Pool L-2nd",
-            "Pool I-3rd"
+            "Pool K-2nd"
           ]
         },
         {
@@ -7714,14 +7714,14 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -7729,54 +7729,54 @@
           "courtLabel": "B",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool K-1st",
             "Pool L-1st",
-            "Pool E-2nd",
             "Pool B-3rd",
+            "Pool C-3rd",
             "Pool F-2nd",
-            "Pool C-3rd"
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
         "Pool J-3rd",
+        "Pool B-1st",
         "Pool C-1st",
-        "Pool H-2nd",
         "Pool K-3rd",
-        "Pool I-2nd",
         "Pool L-3rd",
+        "Pool I-2nd",
+        "Pool H-2nd",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
+        "Pool E-1st",
         "Pool F-1st",
-        "Pool K-2nd",
         "Pool H-3rd",
-        "Pool L-2nd",
         "Pool I-3rd",
+        "Pool L-2nd",
+        "Pool K-2nd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool K-1st",
         "Pool L-1st",
-        "Pool E-2nd",
         "Pool B-3rd",
+        "Pool C-3rd",
         "Pool F-2nd",
-        "Pool C-3rd"
+        "Pool E-2nd"
       ]
     },
     "P12-W3-C4": {
@@ -7790,14 +7790,14 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool B-1st",
             "Pool G-2nd",
             "Pool J-3rd",
+            "Pool B-1st",
             "Pool C-1st",
-            "Pool H-2nd",
             "Pool K-3rd",
+            "Pool L-3rd",
             "Pool I-2nd",
-            "Pool L-3rd"
+            "Pool H-2nd"
           ]
         },
         {
@@ -7805,14 +7805,14 @@
           "courtLabel": "B",
           "leaves": [
             "Pool D-1st",
-            "Pool E-1st",
             "Pool J-2nd",
             "Pool G-3rd",
+            "Pool E-1st",
             "Pool F-1st",
-            "Pool K-2nd",
             "Pool H-3rd",
+            "Pool I-3rd",
             "Pool L-2nd",
-            "Pool I-3rd"
+            "Pool K-2nd"
           ]
         },
         {
@@ -7820,14 +7820,14 @@
           "courtLabel": "C",
           "leaves": [
             "Pool G-1st",
-            "Pool H-1st",
             "Pool A-2nd",
             "Pool D-3rd",
+            "Pool H-1st",
             "Pool I-1st",
-            "Pool B-2nd",
             "Pool E-3rd",
+            "Pool F-3rd",
             "Pool C-2nd",
-            "Pool F-3rd"
+            "Pool B-2nd"
           ]
         },
         {
@@ -7835,54 +7835,54 @@
           "courtLabel": "D",
           "leaves": [
             "Pool J-1st",
-            "Pool K-1st",
             "Pool D-2nd",
             "Pool A-3rd",
+            "Pool K-1st",
             "Pool L-1st",
-            "Pool E-2nd",
             "Pool B-3rd",
+            "Pool C-3rd",
             "Pool F-2nd",
-            "Pool C-3rd"
+            "Pool E-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool B-1st",
         "Pool G-2nd",
         "Pool J-3rd",
+        "Pool B-1st",
         "Pool C-1st",
-        "Pool H-2nd",
         "Pool K-3rd",
-        "Pool I-2nd",
         "Pool L-3rd",
+        "Pool I-2nd",
+        "Pool H-2nd",
         "Pool D-1st",
-        "Pool E-1st",
         "Pool J-2nd",
         "Pool G-3rd",
+        "Pool E-1st",
         "Pool F-1st",
-        "Pool K-2nd",
         "Pool H-3rd",
-        "Pool L-2nd",
         "Pool I-3rd",
+        "Pool L-2nd",
+        "Pool K-2nd",
         "Pool G-1st",
-        "Pool H-1st",
         "Pool A-2nd",
         "Pool D-3rd",
+        "Pool H-1st",
         "Pool I-1st",
-        "Pool B-2nd",
         "Pool E-3rd",
-        "Pool C-2nd",
         "Pool F-3rd",
+        "Pool C-2nd",
+        "Pool B-2nd",
         "Pool J-1st",
-        "Pool K-1st",
         "Pool D-2nd",
         "Pool A-3rd",
+        "Pool K-1st",
         "Pool L-1st",
-        "Pool E-2nd",
         "Pool B-3rd",
+        "Pool C-3rd",
         "Pool F-2nd",
-        "Pool C-3rd"
+        "Pool E-2nd"
       ]
     },
     "P12-W4-C1": {
@@ -7896,17 +7896,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool G-2nd",
-            "Pool J-3rd",
-            "Pool D-4th",
-            "Pool B-1st",
             "Pool H-2nd",
-            "Pool K-3rd",
-            "Pool E-4th",
-            "Pool C-1st",
+            "Pool J-3rd",
+            "Pool F-4th",
             "Pool I-2nd",
+            "Pool B-1st",
+            "Pool C-1st",
+            "Pool K-3rd",
+            "Pool D-4th",
             "Pool L-3rd",
-            "Pool F-4th"
+            "Pool E-4th",
+            "Pool G-2nd"
           ]
         },
         {
@@ -7914,17 +7914,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool J-2nd",
-            "Pool G-3rd",
-            "Pool A-4th",
-            "Pool E-1st",
             "Pool K-2nd",
-            "Pool H-3rd",
-            "Pool B-4th",
-            "Pool F-1st",
+            "Pool G-3rd",
+            "Pool C-4th",
             "Pool L-2nd",
+            "Pool E-1st",
+            "Pool F-1st",
+            "Pool H-3rd",
+            "Pool A-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool B-4th",
+            "Pool J-2nd"
           ]
         },
         {
@@ -7932,17 +7932,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool G-1st",
-            "Pool A-2nd",
-            "Pool D-3rd",
-            "Pool J-4th",
-            "Pool H-1st",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool K-4th",
-            "Pool I-1st",
+            "Pool D-3rd",
+            "Pool L-4th",
             "Pool C-2nd",
+            "Pool H-1st",
+            "Pool I-1st",
+            "Pool E-3rd",
+            "Pool J-4th",
             "Pool F-3rd",
-            "Pool L-4th"
+            "Pool K-4th",
+            "Pool A-2nd"
           ]
         },
         {
@@ -7950,69 +7950,69 @@
           "courtLabel": "A",
           "leaves": [
             "Pool J-1st",
-            "Pool D-2nd",
-            "Pool A-3rd",
-            "Pool G-4th",
-            "Pool K-1st",
             "Pool E-2nd",
-            "Pool B-3rd",
-            "Pool H-4th",
-            "Pool L-1st",
+            "Pool A-3rd",
+            "Pool I-4th",
             "Pool F-2nd",
+            "Pool K-1st",
+            "Pool L-1st",
+            "Pool B-3rd",
+            "Pool G-4th",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool H-4th",
+            "Pool D-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool G-2nd",
-        "Pool J-3rd",
-        "Pool D-4th",
-        "Pool B-1st",
         "Pool H-2nd",
-        "Pool K-3rd",
-        "Pool E-4th",
-        "Pool C-1st",
-        "Pool I-2nd",
-        "Pool L-3rd",
+        "Pool J-3rd",
         "Pool F-4th",
+        "Pool I-2nd",
+        "Pool B-1st",
+        "Pool C-1st",
+        "Pool K-3rd",
+        "Pool D-4th",
+        "Pool L-3rd",
+        "Pool E-4th",
+        "Pool G-2nd",
         "Pool D-1st",
-        "Pool J-2nd",
-        "Pool G-3rd",
-        "Pool A-4th",
-        "Pool E-1st",
         "Pool K-2nd",
-        "Pool H-3rd",
-        "Pool B-4th",
-        "Pool F-1st",
-        "Pool L-2nd",
-        "Pool I-3rd",
+        "Pool G-3rd",
         "Pool C-4th",
+        "Pool L-2nd",
+        "Pool E-1st",
+        "Pool F-1st",
+        "Pool H-3rd",
+        "Pool A-4th",
+        "Pool I-3rd",
+        "Pool B-4th",
+        "Pool J-2nd",
         "Pool G-1st",
-        "Pool A-2nd",
-        "Pool D-3rd",
-        "Pool J-4th",
-        "Pool H-1st",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool K-4th",
-        "Pool I-1st",
-        "Pool C-2nd",
-        "Pool F-3rd",
+        "Pool D-3rd",
         "Pool L-4th",
+        "Pool C-2nd",
+        "Pool H-1st",
+        "Pool I-1st",
+        "Pool E-3rd",
+        "Pool J-4th",
+        "Pool F-3rd",
+        "Pool K-4th",
+        "Pool A-2nd",
         "Pool J-1st",
-        "Pool D-2nd",
-        "Pool A-3rd",
-        "Pool G-4th",
-        "Pool K-1st",
         "Pool E-2nd",
-        "Pool B-3rd",
-        "Pool H-4th",
-        "Pool L-1st",
+        "Pool A-3rd",
+        "Pool I-4th",
         "Pool F-2nd",
+        "Pool K-1st",
+        "Pool L-1st",
+        "Pool B-3rd",
+        "Pool G-4th",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool H-4th",
+        "Pool D-2nd"
       ]
     },
     "P12-W4-C2": {
@@ -8026,17 +8026,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool G-2nd",
-            "Pool J-3rd",
-            "Pool D-4th",
-            "Pool B-1st",
             "Pool H-2nd",
-            "Pool K-3rd",
-            "Pool E-4th",
-            "Pool C-1st",
+            "Pool J-3rd",
+            "Pool F-4th",
             "Pool I-2nd",
+            "Pool B-1st",
+            "Pool C-1st",
+            "Pool K-3rd",
+            "Pool D-4th",
             "Pool L-3rd",
-            "Pool F-4th"
+            "Pool E-4th",
+            "Pool G-2nd"
           ]
         },
         {
@@ -8044,17 +8044,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool D-1st",
-            "Pool J-2nd",
-            "Pool G-3rd",
-            "Pool A-4th",
-            "Pool E-1st",
             "Pool K-2nd",
-            "Pool H-3rd",
-            "Pool B-4th",
-            "Pool F-1st",
+            "Pool G-3rd",
+            "Pool C-4th",
             "Pool L-2nd",
+            "Pool E-1st",
+            "Pool F-1st",
+            "Pool H-3rd",
+            "Pool A-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool B-4th",
+            "Pool J-2nd"
           ]
         },
         {
@@ -8062,17 +8062,17 @@
           "courtLabel": "B",
           "leaves": [
             "Pool G-1st",
-            "Pool A-2nd",
-            "Pool D-3rd",
-            "Pool J-4th",
-            "Pool H-1st",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool K-4th",
-            "Pool I-1st",
+            "Pool D-3rd",
+            "Pool L-4th",
             "Pool C-2nd",
+            "Pool H-1st",
+            "Pool I-1st",
+            "Pool E-3rd",
+            "Pool J-4th",
             "Pool F-3rd",
-            "Pool L-4th"
+            "Pool K-4th",
+            "Pool A-2nd"
           ]
         },
         {
@@ -8080,69 +8080,69 @@
           "courtLabel": "B",
           "leaves": [
             "Pool J-1st",
-            "Pool D-2nd",
-            "Pool A-3rd",
-            "Pool G-4th",
-            "Pool K-1st",
             "Pool E-2nd",
-            "Pool B-3rd",
-            "Pool H-4th",
-            "Pool L-1st",
+            "Pool A-3rd",
+            "Pool I-4th",
             "Pool F-2nd",
+            "Pool K-1st",
+            "Pool L-1st",
+            "Pool B-3rd",
+            "Pool G-4th",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool H-4th",
+            "Pool D-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool G-2nd",
-        "Pool J-3rd",
-        "Pool D-4th",
-        "Pool B-1st",
         "Pool H-2nd",
-        "Pool K-3rd",
-        "Pool E-4th",
-        "Pool C-1st",
-        "Pool I-2nd",
-        "Pool L-3rd",
+        "Pool J-3rd",
         "Pool F-4th",
+        "Pool I-2nd",
+        "Pool B-1st",
+        "Pool C-1st",
+        "Pool K-3rd",
+        "Pool D-4th",
+        "Pool L-3rd",
+        "Pool E-4th",
+        "Pool G-2nd",
         "Pool D-1st",
-        "Pool J-2nd",
-        "Pool G-3rd",
-        "Pool A-4th",
-        "Pool E-1st",
         "Pool K-2nd",
-        "Pool H-3rd",
-        "Pool B-4th",
-        "Pool F-1st",
-        "Pool L-2nd",
-        "Pool I-3rd",
+        "Pool G-3rd",
         "Pool C-4th",
+        "Pool L-2nd",
+        "Pool E-1st",
+        "Pool F-1st",
+        "Pool H-3rd",
+        "Pool A-4th",
+        "Pool I-3rd",
+        "Pool B-4th",
+        "Pool J-2nd",
         "Pool G-1st",
-        "Pool A-2nd",
-        "Pool D-3rd",
-        "Pool J-4th",
-        "Pool H-1st",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool K-4th",
-        "Pool I-1st",
-        "Pool C-2nd",
-        "Pool F-3rd",
+        "Pool D-3rd",
         "Pool L-4th",
+        "Pool C-2nd",
+        "Pool H-1st",
+        "Pool I-1st",
+        "Pool E-3rd",
+        "Pool J-4th",
+        "Pool F-3rd",
+        "Pool K-4th",
+        "Pool A-2nd",
         "Pool J-1st",
-        "Pool D-2nd",
-        "Pool A-3rd",
-        "Pool G-4th",
-        "Pool K-1st",
         "Pool E-2nd",
-        "Pool B-3rd",
-        "Pool H-4th",
-        "Pool L-1st",
+        "Pool A-3rd",
+        "Pool I-4th",
         "Pool F-2nd",
+        "Pool K-1st",
+        "Pool L-1st",
+        "Pool B-3rd",
+        "Pool G-4th",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool H-4th",
+        "Pool D-2nd"
       ]
     },
     "P12-W4-C4": {
@@ -8156,17 +8156,17 @@
           "courtLabel": "A",
           "leaves": [
             "Pool A-1st",
-            "Pool G-2nd",
-            "Pool J-3rd",
-            "Pool D-4th",
-            "Pool B-1st",
             "Pool H-2nd",
-            "Pool K-3rd",
-            "Pool E-4th",
-            "Pool C-1st",
+            "Pool J-3rd",
+            "Pool F-4th",
             "Pool I-2nd",
+            "Pool B-1st",
+            "Pool C-1st",
+            "Pool K-3rd",
+            "Pool D-4th",
             "Pool L-3rd",
-            "Pool F-4th"
+            "Pool E-4th",
+            "Pool G-2nd"
           ]
         },
         {
@@ -8174,17 +8174,17 @@
           "courtLabel": "B",
           "leaves": [
             "Pool D-1st",
-            "Pool J-2nd",
-            "Pool G-3rd",
-            "Pool A-4th",
-            "Pool E-1st",
             "Pool K-2nd",
-            "Pool H-3rd",
-            "Pool B-4th",
-            "Pool F-1st",
+            "Pool G-3rd",
+            "Pool C-4th",
             "Pool L-2nd",
+            "Pool E-1st",
+            "Pool F-1st",
+            "Pool H-3rd",
+            "Pool A-4th",
             "Pool I-3rd",
-            "Pool C-4th"
+            "Pool B-4th",
+            "Pool J-2nd"
           ]
         },
         {
@@ -8192,17 +8192,17 @@
           "courtLabel": "C",
           "leaves": [
             "Pool G-1st",
-            "Pool A-2nd",
-            "Pool D-3rd",
-            "Pool J-4th",
-            "Pool H-1st",
             "Pool B-2nd",
-            "Pool E-3rd",
-            "Pool K-4th",
-            "Pool I-1st",
+            "Pool D-3rd",
+            "Pool L-4th",
             "Pool C-2nd",
+            "Pool H-1st",
+            "Pool I-1st",
+            "Pool E-3rd",
+            "Pool J-4th",
             "Pool F-3rd",
-            "Pool L-4th"
+            "Pool K-4th",
+            "Pool A-2nd"
           ]
         },
         {
@@ -8210,69 +8210,69 @@
           "courtLabel": "D",
           "leaves": [
             "Pool J-1st",
-            "Pool D-2nd",
-            "Pool A-3rd",
-            "Pool G-4th",
-            "Pool K-1st",
             "Pool E-2nd",
-            "Pool B-3rd",
-            "Pool H-4th",
-            "Pool L-1st",
+            "Pool A-3rd",
+            "Pool I-4th",
             "Pool F-2nd",
+            "Pool K-1st",
+            "Pool L-1st",
+            "Pool B-3rd",
+            "Pool G-4th",
             "Pool C-3rd",
-            "Pool I-4th"
+            "Pool H-4th",
+            "Pool D-2nd"
           ]
         }
       ],
       "treeLeaves": [
         "Pool A-1st",
-        "Pool G-2nd",
-        "Pool J-3rd",
-        "Pool D-4th",
-        "Pool B-1st",
         "Pool H-2nd",
-        "Pool K-3rd",
-        "Pool E-4th",
-        "Pool C-1st",
-        "Pool I-2nd",
-        "Pool L-3rd",
+        "Pool J-3rd",
         "Pool F-4th",
+        "Pool I-2nd",
+        "Pool B-1st",
+        "Pool C-1st",
+        "Pool K-3rd",
+        "Pool D-4th",
+        "Pool L-3rd",
+        "Pool E-4th",
+        "Pool G-2nd",
         "Pool D-1st",
-        "Pool J-2nd",
-        "Pool G-3rd",
-        "Pool A-4th",
-        "Pool E-1st",
         "Pool K-2nd",
-        "Pool H-3rd",
-        "Pool B-4th",
-        "Pool F-1st",
-        "Pool L-2nd",
-        "Pool I-3rd",
+        "Pool G-3rd",
         "Pool C-4th",
+        "Pool L-2nd",
+        "Pool E-1st",
+        "Pool F-1st",
+        "Pool H-3rd",
+        "Pool A-4th",
+        "Pool I-3rd",
+        "Pool B-4th",
+        "Pool J-2nd",
         "Pool G-1st",
-        "Pool A-2nd",
-        "Pool D-3rd",
-        "Pool J-4th",
-        "Pool H-1st",
         "Pool B-2nd",
-        "Pool E-3rd",
-        "Pool K-4th",
-        "Pool I-1st",
-        "Pool C-2nd",
-        "Pool F-3rd",
+        "Pool D-3rd",
         "Pool L-4th",
+        "Pool C-2nd",
+        "Pool H-1st",
+        "Pool I-1st",
+        "Pool E-3rd",
+        "Pool J-4th",
+        "Pool F-3rd",
+        "Pool K-4th",
+        "Pool A-2nd",
         "Pool J-1st",
-        "Pool D-2nd",
-        "Pool A-3rd",
-        "Pool G-4th",
-        "Pool K-1st",
         "Pool E-2nd",
-        "Pool B-3rd",
-        "Pool H-4th",
-        "Pool L-1st",
+        "Pool A-3rd",
+        "Pool I-4th",
         "Pool F-2nd",
+        "Pool K-1st",
+        "Pool L-1st",
+        "Pool B-3rd",
+        "Pool G-4th",
         "Pool C-3rd",
-        "Pool I-4th"
+        "Pool H-4th",
+        "Pool D-2nd"
       ]
     }
   }

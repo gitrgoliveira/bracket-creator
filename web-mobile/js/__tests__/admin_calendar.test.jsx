@@ -721,6 +721,12 @@ describe('admin_calendar pure layout helper', () => {
       expect(pauseLabelLane(blocks, 3, 1000, 1060)).toBe(0);
       expect(pauseLabelLane([{ ...blocks[0], maxCourtIdx: 2 }], 3, 750, 810)).toBeNull();
     });
+
+    it('uses a partially covered lane when at least 10 free minutes remain, and returns null under 10', () => {
+      const fullOtherLanes = { startMins: 570, endMins: 900, minCourtIdx: 1, maxCourtIdx: 2 };
+      expect(pauseLabelLane([{ startMins: 570, endMins: 765, minCourtIdx: 0, maxCourtIdx: 0 }, fullOtherLanes], 3, 750, 810)).toBe(0);
+      expect(pauseLabelLane([{ startMins: 570, endMins: 801, minCourtIdx: 0, maxCourtIdx: 0 }, fullOtherLanes], 3, 750, 810)).toBeNull();
+    });
   });
 
   describe('fitBlockLines', () => {

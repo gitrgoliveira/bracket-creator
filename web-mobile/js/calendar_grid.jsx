@@ -5,7 +5,7 @@
 // that change anything. What sits where is calendar_layout.jsx's.
 
 import {
-  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLabelLane, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
+  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLabelStretch, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
@@ -239,12 +239,14 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   const text = pauseBandText(b);
                   const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
                   return runs.map((run) => {
-                    // The band's words sit in the first lane of the band no block
-                    // covers during the pause, so a block never hides them. The
-                    // scale made the pause tall enough for them to show whole.
+                    // The band's words sit in the lane with the longest free
+                    // stretch during the pause, so a block never hides them.
+                    // The scale made that stretch tall enough for them to show whole.
                     const candidates = runLanes(run);
                     const fit = part ? pauseLabelFit(dayBlocks, courts.length, bStart, bEnd, candidates, text, laneWidth) : null;
-                    const labelLane = fit ? fit.lane : pauseLabelLane(dayBlocks, courts.length, bStart, bEnd, candidates);
+                    const stretch = fit ?? pauseLabelStretch(dayBlocks, courts.length, bStart, bEnd, candidates);
+                    const labelLane = stretch ? stretch.lane : null;
+                    const partial = labelLane !== null && (stretch.from > bStart || stretch.to < bEnd);
                     const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';
                     return (
                       <Band
@@ -270,6 +272,10 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                             className="cal-pause-band__label"
                             style={{
                               marginLeft: `${(labelLane - run.first) * laneWidth}px`,
+                              ...(partial ? {
+                                alignSelf: 'flex-start',
+                                marginTop: `${scale.px(stretch.from) - scale.px(bStart)}px`,
+                              } : {}),
                               // Its words wrap inside the free columns of its own run.
                               ...(part ? { maxWidth: `${Math.max(0, fit.span * laneWidth - 16)}px` } : {}),
                             }}

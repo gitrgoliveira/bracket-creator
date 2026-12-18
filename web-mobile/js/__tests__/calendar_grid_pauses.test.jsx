@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { pauseLabelFit, pauseLabelLane, pauseNeeds, timeScale } from '../calendar_layout.jsx';
+import { pauseLabelFit, pauseLabelLane, pauseLabelStretch, pauseNeeds, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -55,23 +55,61 @@ describe('pauseLabelLane with candidate lanes', () => {
   });
 });
 
+describe('pauseLabelStretch', () => {
+  it('picks the longest free stretch on a single partially covered lane', () => {
+    const blocks = [{ startMins: 700, endMins: 735, minCourtIdx: 0, maxCourtIdx: 0 }];
+    expect(pauseLabelStretch(blocks, 1, 720, 780, [0])).toEqual({ lane: 0, from: 735, to: 780 });
+  });
+
+  it('picks an empty lane over a partially covered one, and breaks ties by earlier lane', () => {
+    const partial0 = [{ startMins: 700, endMins: 735, minCourtIdx: 0, maxCourtIdx: 0 }];
+    expect(pauseLabelStretch(partial0, 2, 720, 780, [0, 1])).toEqual({ lane: 1, from: 720, to: 780 });
+    expect(pauseLabelStretch(partial0, 2, 720, 780)).toEqual({ lane: 1, from: 720, to: 780 });
+
+    expect(pauseLabelStretch([], 2, 720, 780, [0, 1])).toEqual({ lane: 0, from: 720, to: 780 });
+    const equal45 = [
+      { startMins: 700, endMins: 735, minCourtIdx: 0, maxCourtIdx: 0 },
+      { startMins: 765, endMins: 800, minCourtIdx: 1, maxCourtIdx: 1 },
+    ];
+    expect(pauseLabelStretch(equal45, 2, 720, 780, [0, 1])).toEqual({ lane: 0, from: 735, to: 780 });
+  });
+
+  it('returns null when every free stretch is under 10 minutes, or shorter than a short pause', () => {
+    expect(pauseLabelStretch([{ startMins: 700, endMins: 771, minCourtIdx: 0, maxCourtIdx: 0 }], 1, 720, 780, [0])).toBeNull();
+    expect(pauseLabelStretch([{ startMins: 700, endMins: 770, minCourtIdx: 0, maxCourtIdx: 0 }], 1, 720, 780, [0]))
+      .toEqual({ lane: 0, from: 770, to: 780 });
+
+    expect(pauseLabelStretch([], 1, 720, 725, [0])).toEqual({ lane: 0, from: 720, to: 725 });
+    expect(pauseLabelStretch([{ startMins: 720, endMins: 721, minCourtIdx: 0, maxCourtIdx: 0 }], 1, 720, 725, [0])).toBeNull();
+  });
+});
+
 describe('pauseLabelFit', () => {
   const text = 'Equipment check 15:00 to 15:15';
   it('needs one line when the words fit the column', () => {
-    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, lines: 1, height: 16 });
+    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, from: 900, to: 960, lines: 1, height: 16 });
   });
   it('needs the lines its words wrap to in a narrow column', () => {
     const fit = pauseLabelFit([], 4, 900, 915, [1], text, 120);
     expect(fit.lane).toBe(1);
+    expect(fit.from).toBe(900);
+    expect(fit.to).toBe(915);
     expect(fit.lines).toBe(Math.ceil((text.length * 6.5) / (120 - 16)));
     expect(fit.height).toBe(fit.lines * 14 + 2);
   });
-  it('wraps inside the free columns of the run and gives null when a block covers them all', () => {
+  it('wraps inside the free columns of the stretch and gives null when no stretch reaches 10 minutes', () => {
     const over = { startMins: 910, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
     expect(pauseLabelFit([over], 4, 900, 915, [1, 2], text, 120).lane).toBe(2);
-    expect(pauseLabelFit([{ ...over, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120).lane).toBeNull();
+    expect(pauseLabelFit([{ ...over, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120))
+      .toMatchObject({ lane: 1, from: 900, to: 910, span: 2 });
+    expect(pauseLabelFit([{ ...over, startMins: 906, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120).lane).toBeNull();
     // A block that starts when the pause ends does not cover it.
     expect(pauseLabelFit([{ ...over, startMins: 915 }], 4, 900, 915, [1, 2], text, 120).lane).toBe(1);
+  });
+  it('returns the free stretch from and to when a block partially overlaps', () => {
+    const partial = { startMins: 700, endMins: 735, minCourtIdx: 0, maxCourtIdx: 0 };
+    expect(pauseLabelFit([partial], 2, 720, 780, [0], text, 120))
+      .toMatchObject({ lane: 0, from: 735, to: 780, span: 1 });
   });
 });
 
@@ -114,5 +152,13 @@ describe('pauseNeeds', () => {
   it('asks nothing for a band every block covers', () => {
     const block = { day: 1, startMins: 800, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
     expect(pauseNeeds({ days: [{ day: 1, breaks: [equipment(900)] }], blocks: [block], courts: ['A', 'B'], laneWidth: 110 })).toEqual([]);
+  });
+  it('asks room for the free stretch rather than the whole pause when partially covered', () => {
+    const partPause = { name: 'Equipment check', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['B'] };
+    const block = { day: 1, startMins: 700, endMins: 765, minCourtIdx: 1, maxCourtIdx: 1 };
+    const needs = pauseNeeds({ days: [{ day: 1, breaks: [partPause] }], blocks: [block], courts: ['A', 'B'], laneWidth: 110 });
+    expect(needs).toHaveLength(1);
+    expect(needs[0]).toMatchObject({ start: 765, end: 780 });
+    expect(needs[0].px).toBeGreaterThan(15);
   });
 });

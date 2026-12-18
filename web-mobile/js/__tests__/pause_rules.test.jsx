@@ -259,6 +259,36 @@ describe('computePauseRowStatus with the tournament\'s shiaijo', () => {
     expect(status(pauses, 1)).toBe('Together with Lunch at 12:30: matches stop 12:30 to 14:00 on Shiaijo C.');
   });
 
+  it('adds start times whenever another pause shares that name, not only the pause being edited', () => {
+    const twoOtherLunches = [
+      { name: 'Break', start: '12:15', length: '1h', courts: ['A', 'B'] },
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+      { name: 'Lunch', start: '12:30', length: '1h', courts: ['B'] },
+    ];
+    expect(status(twoOtherLunches, 0)).toBe(
+      'Together with Lunch at 12:00: matches stop 12:00 to 13:15 on Shiaijo A. Together with Lunch at 12:30: matches stop 12:15 to 13:30 on Shiaijo B.');
+
+    const caseAndTrimShared = [
+      { name: 'Break', start: '12:15', length: '1h', courts: ['A'] },
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+      { name: '  lunch  ', start: '12:30', length: '1h', courts: ['A'] },
+    ];
+    expect(status(caseAndTrimShared, 0)).toBe(
+      'Together with Lunch at 12:00, lunch at 12:30: matches stop 12:00 to 13:30 on Shiaijo A.');
+
+    const uniqueOther = [
+      { name: 'Break', start: '12:15', length: '1h', courts: ['A'] },
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+    ];
+    expect(status(uniqueOther, 0)).toBe('Together with Lunch: matches stop 12:00 to 13:15 on Shiaijo A.');
+
+    const sameAsEdited = [
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+      { name: 'Lunch', start: '12:30', length: '1h', courts: ['A'] },
+    ];
+    expect(status(sameAsEdited, 0)).toBe('Together with Lunch at 12:30: matches stop 12:00 to 13:30 on Shiaijo A.');
+  });
+
   it('keeps "(after midnight)" and "on Day N" in each sentence', () => {
     const pauses = [
       { name: 'Late', start: '23:00', length: '1h30m', day: 2, courts: ['A', 'B'] },

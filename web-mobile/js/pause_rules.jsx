@@ -159,12 +159,15 @@ const WILL_NOT_STOP = 'Matches will not stop for this pause';
 // shiaijo (all), nothing for one that holds every one of them.
 const onShiaijo = (held, all) => (held.length === all.length ? '' : ` on Shiaijo ${andList(held)}`);
 
-// What the sentence calls another pause. Two lunches are often both called
-// Lunch, so one named like this pause also says when it starts.
-function otherName(other, pause) {
+// What the sentence calls another pause. Two pauses often share a name (two
+// staggered lunches both called Lunch), so one that shares its name with any
+// other pause also says when it starts.
+function otherName(other, allPauses) {
   const name = (other.name || '').trim();
   if (!name) return 'another pause';
-  return name.toLowerCase() === (pause.name || '').trim().toLowerCase() ? `${name} at ${other.start}` : name;
+  const low = name.toLowerCase();
+  const shared = allPauses.some((p) => p !== other && (p.name || '').trim().toLowerCase() === low);
+  return shared ? `${name} at ${other.start}` : name;
 }
 
 /**
@@ -285,7 +288,7 @@ export function computePauseRowStatus(pause, index, allPauses, durationDays = 1,
     const pastMidnight = to > 1440 ? ' (after midnight)' : '';
     const conflictDay = withPauses.length > 0 ? withPauses[0].conflictDay : 0;
     const dayClause = (daysCount > 1 && conflictDay > 0) ? ` on Day ${conflictDay}` : '';
-    const names = withPauses.map((o) => otherName(o.pause, pause)).join(', ');
+    const names = withPauses.map((o) => otherName(o.pause, allPauses)).join(', ');
     const lead = names ? `Together with ${names}: matches` : 'Matches';
     return `${lead} stop ${formatClock(from)} to ${formatClock(to)}${pastMidnight}${onShiaijo(held, tournamentCourts)}${dayClause}.`;
   };

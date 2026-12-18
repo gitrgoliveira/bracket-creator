@@ -1,5 +1,5 @@
 // T3 regression guard: the Tie and Fusensho action buttons in
-// admin_scoring_team.jsx must NOT embed TermAS children. TermAS
+// admin_scoring_team_bout_row.jsx (the team editor's family) must NOT embed TermAS children. TermAS
 // stopPropagation()s click events so tapping the word opens the glossary
 // tooltip instead of recording the score.
 //

@@ -815,7 +815,7 @@ export function boutSideView({ isKachinuki, isDaihyosen, existingName, lineupNam
 // pickManualBoutName: the write behind a name typed or picked on a bout row
 // with no lineup slot to route through -- a beyond-teamSize kachinuki bout,
 // or any row forced onto the manual path (see the call site's own doc
-// comment, above the `pickManual` factory in TeamScoreEditorModal, for
+// comment, above the `pickManual` factory in admin_scoring_team_bout_row.jsx, for
 // exactly which rows that covers). Hoisted to module scope so this exact
 // rename-vs-substitute contract is pinned directly, and so it is built ONCE
 // rather than once per bout row on every render -- it used to be a closure

@@ -388,7 +388,7 @@ Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.j
 
 - **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover: a resting red fill read as an alert). A button has no filled or active state; what has been scored shows in the centre.
 - **The centre** (`.sb-center > .sb-center__marks`) shows the scored marks as `.sb-slot` buttons in `.sb-slots--shiro` and `.sb-slots--aka`, either side of `.sb-vs`. A scored mark is `.sb-slot--filled`, and tapping it removes it. `.sb-draw-toggle` sits below; while it is on, `.sb-vs--quiet` hides the "VS". Fouls show in `.sb-fouls`.
-- **The team editor** ([admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx)) reuses `.sb-match`, `.sb-side--{shiro,aka}`, `.sb-name` and `.sb-center`/`.sb-vs` as its header only. Its ippon buttons are `.ipt-btn.ipt-btn--sm` on each bout row.
+- **The team editor** ([admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx)) reuses `.sb-match`, `.sb-side--{shiro,aka}`, `.sb-name` and `.sb-center`/`.sb-vs` as its header only ([admin_scoring_team_frame.jsx](web-mobile/js/admin_scoring_team_frame.jsx)). Its ippon buttons are `.ipt-btn.ipt-btn--sm` on each bout row ([admin_scoring_team_bout_row.jsx](web-mobile/js/admin_scoring_team_bout_row.jsx)).
 - **The engi editor** has its own `.engi-side` cards and `.engi-counter__btn` flag counters, since it counts flags rather than ippon.
 
 Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-entry surface, rather than inventing a parallel button or side style.

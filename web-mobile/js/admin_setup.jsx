@@ -1,6 +1,8 @@
 // Tournament-edit, competition-create, and bulk-import pages. See
 // web-mobile/admin_split_plan.md.
 
+import { UpdateNotice } from './admin_update_notice.jsx';
+
 const { useState, useEffect, useRef } = React;
 
 const validateAndNormalizeDate = window.validateAndNormalizeDate;
@@ -524,6 +526,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page" style={{ maxWidth: 720 }}>
+        <UpdateNotice />
         <Breadcrumbs items={[
           { label: tournament.name, onClick: handleCancel },
           { label: "Edit details" }
@@ -1403,6 +1406,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page" style={{ maxWidth: 760 }}>
+        <UpdateNotice />
         <Breadcrumbs items={[
           { label: tournament.name, onClick: onDashboard || onCancel },
           onCalendar && { label: "Competition calendar", onClick: onCalendar },
@@ -1869,6 +1873,7 @@ function AdminImportPage({ tournament, onBack, onImported, onLogout, onViewerMod
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page">
+        <UpdateNotice />
         <Breadcrumbs items={[{ label: tournament?.name || "Tournament", onClick: onBack }, { label: "Import competitions" }]} />
         <div className="page-head"><h1 className="page-head__title">Import competitions</h1></div>
 

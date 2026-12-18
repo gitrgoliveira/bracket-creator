@@ -8143,6 +8143,58 @@ tbody .kq-row .kq-name {
   color: var(--ink-2);
 }
 
+/* The update notice (admin_update_notice.jsx): first in the page body of the
+   organiser pages, in the flow and never pinned. Neutral grey, as .alert--info;
+   --withdrawn is the amber warning. */
+.update-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+/* The empty box a dismissed notice leaves until a double tap's second tap has
+   landed (useBounceHold, tap_guard.jsx): the notice's own margin, so nothing
+   moves until it goes. */
+.update-notice-held { margin: 0 0 20px; }
+.update-notice__icon { flex-shrink: 0; color: var(--ink-3); display: inline-flex; }
+.update-notice__text { flex: 1 1 22rem; min-width: 0; max-width: 72ch; }
+.update-notice__title { font-weight: 600; color: var(--ink-1); }
+.update-notice__title--block { display: block; }
+.update-notice__actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; margin-left: auto; }
+.update-notice__link:hover { text-decoration: none; }
+/* At 14px the arrow needs a heavier line than the icon set's 1.8. */
+.update-notice__link svg { stroke-width: 2; }
+/* Withdrawn: amber, the caution colour. The operator has something to do next
+   and nothing is lost yet, so not --danger. */
+.update-notice--withdrawn {
+  background: var(--warn-soft);
+  border-color: var(--warn-border);
+  color: var(--warn-ink);
+}
+.update-notice--withdrawn .update-notice__icon { color: var(--warn); }
+.update-notice--withdrawn .update-notice__title { color: var(--warn-ink); }
+.update-notice--withdrawn .btn--ghost { color: var(--warn-ink); }
+.update-notice--withdrawn .btn--ghost:hover { background: color-mix(in oklch, var(--warn-border) 60%, transparent); }
+/* A thumb on a tablet or phone: the two controls keep the 44px floor. */
+@media (pointer: coarse) {
+  .update-notice__actions .btn { min-height: 44px; padding-inline: 16px; font-size: 14px; }
+}
+/* Phone: the controls go on one row under the words, never squeezed. */
+@media (max-width: 560px) {
+  .update-notice { align-items: flex-start; }
+  .update-notice__text { flex-basis: calc(100% - 40px); }
+  .update-notice__actions { width: 100%; }
+  .update-notice__actions .btn { flex: 1 1 auto; white-space: nowrap; }
+}
+
 /* Export PDFs: LibreOffice missing (ExportPdfModal, admin_shell.jsx). Composes
    .alert .alert--warn (amber: an action is needed, nothing is lost); only the
    stacking is its own. The link is the standard button, left-aligned, and the
@@ -10771,7 +10823,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: var(--red-tint); /* fallback, approximate red-10% over bg */
   background: color-mix(in oklch, var(--red) 10%, var(--bg));
   border: 1px solid color-mix(in oklch, var(--red) 35%, transparent);
-  border-radius: var(--r-md);
+  border-radius: var(--r);
   padding: 8px 12px;
   font-size: 12px;
   font-weight: 600;
@@ -10801,7 +10853,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   max-width: calc(100% - 32px);
   background: var(--bg);
   border: 1px solid color-mix(in oklch, var(--ink-1) 25%, transparent);
-  border-radius: var(--r-md);
+  border-radius: var(--r);
   box-shadow: 0 4px 16px color-mix(in oklch, var(--ink-1) 18%, transparent);
   padding: 10px 14px;
   font-size: 14px;

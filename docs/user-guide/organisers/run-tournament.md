@@ -846,7 +846,7 @@ Every estimate and every new schedule works around the pauses whose **Matches st
 
 A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The form names the drawn competitions on a shiai-jo the pause had or now has, under *Already drawn, keeps its times*.
 
-To give a drawn competition times that follow a changed pause, [move it](#moving-a-competition-on-the-calendar) to another start time, or change its **Start time** in **Settings**. Either one re-times its matches by the current pauses. To keep the same start time, move the competition to another start time and then back to its start. You can also discard the draw and draw again. **Auto-schedule competition** is not a way to do this, because it does not look at pauses.
+To give a drawn competition times that follow a changed pause, [move it](#moving-a-competition-on-the-calendar) to another start time, or change its **Start time** in **Settings**. Either one re-times its matches by the current pauses, but a drawn league keeps its order and its shiai-jo, so its other shiai-jo may wait during a pause on one of them ([see Staggered lunch](#staggered-lunch)). To keep the same start time, move the competition to another start time and then back to its start. You can also discard the draw and draw again. **Auto-schedule competition** is not a way to do this, because it does not look at pauses.
 
 A tournament saved by an earlier version is converted when the server starts. A restored backup that still carries the old settings is converted as the restore finishes. The old settings become pauses:
 
@@ -870,6 +870,8 @@ Repair its `config.md` file, then restart the server, and the conversion runs ag
 To let the shiai-jo break for lunch one group after another, add one pause for each group. Untick the other shiai-jo in each. For example, give `Lunch` at 12:00 for 1h to **A** and **B**, and a second `Lunch` at 13:00 for 1h to **C** and **D**. Matches go on at C and D while A and B eat, and the reverse after.
 
 Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
+
+That holds for a league drawn after the pause was set. A drawn league you move keeps its order and its shiai-jo, so its other shiai-jo can wait during the pause too. Discard the draw and draw it again to have them keep fighting.
 
 A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with each match planned at 5 minutes (what the default 3:00 gives), starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end and starts at 13:00, and the final waits for both semi-finals and starts at 13:05. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
 
@@ -971,6 +973,7 @@ A competition that is already drawn moves by day and start time only, and keeps 
 - A pause you added or changed.
 - Another competition you moved.
 - A draw made by an earlier version of the app.
+- A league, which keeps its order and its shiai-jo when moved, so a pause on one shiai-jo can hold back its matches on the others.
 
 The message then says so, and those matches get new times too. If no match would change its time, the move is saved without asking. The competition and its matches are saved together, or not at all. Changing the **Date** or **Start time** in the competition's **Settings** does the same, with the same message before you save.
 

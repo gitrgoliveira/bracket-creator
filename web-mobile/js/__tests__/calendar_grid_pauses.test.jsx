@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { pauseLabelLane } from '../calendar_layout.jsx';
+import { pauseLabelFit, pauseLabelLane } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -52,5 +52,25 @@ describe('pauseLabelLane with candidate lanes', () => {
 
     const allCovered = [{ startMins: 700, endMins: 800, minCourtIdx: 1, maxCourtIdx: 2 }];
     expect(pauseLabelLane(allCovered, 4, 720, 780, [1, 2])).toBeNull();
+  });
+});
+
+describe('pauseLabelFit', () => {
+  const text = 'Equipment check 15:00 to 15:15';
+  it('keeps the time\'s height when the words fit in it', () => {
+    const fit = pauseLabelFit([], 4, 900, 960, [1], text, 400);
+    expect(fit).toMatchObject({ lane: 1, lines: 1, height: 60 });
+  });
+  it('grows a short pause in a narrow column to the lines its words need', () => {
+    const fit = pauseLabelFit([], 4, 900, 915, [1], text, 120);
+    expect(fit.lane).toBe(1);
+    expect(fit.lines).toBe(Math.ceil((text.length * 6.5) / (120 - 16)));
+    expect(fit.height).toBe(fit.lines * 14 + 2);
+    expect(fit.height).toBeGreaterThan(15);
+  });
+  it('looks for a lane free for the grown box, not just the pause, and gives null when none is', () => {
+    const after = { startMins: 915, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
+    expect(pauseLabelFit([after], 4, 900, 915, [1, 2], text, 120).lane).toBe(2);
+    expect(pauseLabelFit([{ ...after, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120).lane).toBeNull();
   });
 });

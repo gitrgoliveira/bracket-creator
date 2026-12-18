@@ -441,6 +441,45 @@ export function pauseLabelSpan(blocks, labelLane, lastLane, start, end) {
   return n;
 }
 
+// What a pause band's words take: a line's height (the band's own CSS), the
+// band's two borders, and a width each character is reckoned to need (a little
+// over the 11 px type's average, so the box is never short).
+const PAUSE_LINE_PX = 14;
+const PAUSE_BORDER_PX = 2;
+const PAUSE_CHAR_PX = 6.5;
+// The side space the label leaves inside its columns.
+const PAUSE_LABEL_SIDE_PX = 16;
+
+/**
+ * Where a pause band's words go and how tall the box must be to show them whole
+ * ({ lane, span, lines, height }, lane null when a block covers every candidate
+ * lane). A band is never shorter than its time, but a short pause in a narrow
+ * column has words that wrap to more lines than its time is tall, so the box
+ * grows and the words are looked for a lane no block covers for the box's whole
+ * height, not just the pause.
+ */
+export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, laneWidth) {
+  const timeHeight = (end - start) * PX_PER_MINUTE;
+  let windowEnd = end;
+  let fit = { lane: null, span: 0, lines: 1, height: timeHeight };
+  // Each pass can only move the window's end later, and a lane's span only
+  // narrows, so a few passes settle it.
+  for (let pass = 0; pass < 4; pass += 1) {
+    const lane = pauseLabelLane(blocks, laneCount, start, windowEnd, candidates);
+    if (lane === null) return { ...fit, lane: null };
+    const lastLane = candidates[candidates.length - 1];
+    const span = pauseLabelSpan(blocks, lane, lastLane, start, windowEnd);
+    const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
+    const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
+    const height = Math.max(timeHeight, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX);
+    fit = { lane, span, lines, height };
+    const neededEnd = start + height / PX_PER_MINUTE;
+    if (neededEnd <= windowEnd) break;
+    windowEnd = neededEnd;
+  }
+  return fit;
+}
+
 /**
  * The runs of neighbouring lanes a pause is drawn over, [{ first, last }] in
  * lane order: one run over every lane for a pause with no shiaijo of its own,

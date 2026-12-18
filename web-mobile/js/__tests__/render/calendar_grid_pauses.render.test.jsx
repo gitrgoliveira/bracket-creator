@@ -46,6 +46,27 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     expect(onPause).toHaveBeenCalledWith(lunchB);
   });
 
+  it('grows a short part band to hold its whole words, and cuts nothing', () => {
+    const { container } = buildGrid({
+      courts: ['A', 'B', 'C', 'D'],
+      breaks: [{ name: 'Equipment check', start: '15:00', end: '15:15', startMins: 900, endMins: 915, courts: ['B'] }],
+    });
+    const band = container.querySelector('.cal-pause-band');
+    const label = band.querySelector('.cal-pause-band__label');
+    expect(label.textContent).toContain('Equipment check 15:00 to 15:15');
+    expect(label.style.webkitLineClamp).toBe('');
+    expect(band.style.height).toBe('auto');
+    expect(parseFloat(band.style.minHeight)).toBeGreaterThanOrEqual(15);
+  });
+
+  it('keeps a pause for every shiaijo at its time\'s height', () => {
+    const { container } = buildGrid({
+      courts: ['A', 'B'],
+      breaks: [{ name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780 }],
+    });
+    expect(container.querySelector('.cal-pause-band').style.height).toBe('60px');
+  });
+
   it('draws no band at all for a pause with courts: []', () => {
     const { container } = buildGrid({
       courts: ['A', 'B'],

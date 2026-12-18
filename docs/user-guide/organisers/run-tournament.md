@@ -810,7 +810,7 @@ Two rules of the plan decide when a match can start:
 - **A knockout match waits for the matches that feed it.** It never starts before them, wherever they are fought. In pools and knockout it also waits for the last match of each pool its competitors come from, even when that pool is on another shiai-jo.
 - **A league is dealt so nobody fights twice at once or twice in a row.** A small league on several shiai-jo can therefore take longer than an even share of the matches, with or without a pause.
 
-A competition that is not drawn yet can therefore show a later finish than before the update, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
+These rules can make a competition that is not drawn yet show a later finish than an earlier version of the app did, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
 
 Three kinds share the matches evenly between the shiai-jo, because laying them out is not possible or not worth the time:
 

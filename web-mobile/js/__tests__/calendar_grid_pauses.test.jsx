@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { pauseLabelFit, pauseLabelLane, pauseLabelStretch, pauseNeeds, timeScale } from '../calendar_layout.jsx';
+import { pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNeeds, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -82,6 +82,22 @@ describe('pauseLabelStretch', () => {
     expect(pauseLabelStretch([], 1, 720, 725, [0])).toEqual({ lane: 0, from: 720, to: 725 });
     expect(pauseLabelStretch([{ startMins: 720, endMins: 721, minCourtIdx: 0, maxCourtIdx: 0 }], 1, 720, 725, [0])).toBeNull();
   });
+
+  it('counts a placeholder by its minimum drawn height when choosing the free stretch', () => {
+    const placeholder = { startMins: 700, endMins: 710, isPlaceholder: true, minCourtIdx: 0, maxCourtIdx: 0 };
+    expect(pauseLabelStretch([placeholder], 2, 720, 780, [0, 1])).toEqual({ lane: 1, from: 720, to: 780 });
+    expect(pauseLabelStretch([placeholder], 2, 720, 780, [0])).toEqual({ lane: 0, from: 752, to: 780 });
+    expect(pauseLabelStretch([{ ...placeholder, isPlaceholder: false }], 2, 720, 780, [0]))
+      .toEqual({ lane: 0, from: 720, to: 780 });
+  });
+});
+
+describe('pauseLabelSpan', () => {
+  it('counts a placeholder\'s minimum drawn height as covering a neighbouring lane', () => {
+    const placeholder = { startMins: 700, endMins: 710, isPlaceholder: true, minCourtIdx: 1, maxCourtIdx: 1 };
+    expect(pauseLabelSpan([placeholder], 0, 2, 720, 780)).toBe(1);
+    expect(pauseLabelSpan([{ ...placeholder, isPlaceholder: false }], 0, 2, 720, 780)).toBe(3);
+  });
 });
 
 describe('pauseLabelFit', () => {
@@ -110,6 +126,11 @@ describe('pauseLabelFit', () => {
     const partial = { startMins: 700, endMins: 735, minCourtIdx: 0, maxCourtIdx: 0 };
     expect(pauseLabelFit([partial], 2, 720, 780, [0], text, 120))
       .toMatchObject({ lane: 0, from: 735, to: 780, span: 1 });
+  });
+
+  it('considers every lane when candidates is omitted', () => {
+    expect(pauseLabelFit([], 4, 900, 960, undefined, text, 400))
+      .toMatchObject({ lane: 0, from: 900, to: 960, span: 4 });
   });
 });
 

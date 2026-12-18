@@ -430,6 +430,18 @@ export function fitBlockLines(root) {
   });
 }
 
+// The minutes a block's box covers: its own, and for a placeholder its least
+// height (PLACEHOLDER_MIN_PX) running past its end. At one pixel a minute or
+// denser, so a free stretch by these minutes is free as drawn.
+const blockMinutes = (b) => [
+  b.startMins,
+  b.isPlaceholder ? Math.max(b.endMins, b.startMins + PLACEHOLDER_MIN_PX / PX_PER_MINUTE) : b.endMins,
+];
+
+const candidateLanes = (laneCount, candidates) => (Array.isArray(candidates)
+  ? candidates
+  : Array.from({ length: laneCount }, (_, i) => i));
+
 /**
  * The lane and free minute stretch { lane, from, to } a pause band's name goes
  * in: among candidates (or every lane 0..laneCount-1 when omitted), the lane
@@ -440,12 +452,10 @@ export function fitBlockLines(root) {
 export function pauseLabelStretch(blocks, laneCount, start, end, candidates) {
   if (end <= start) return null;
   const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
-  const lanes = Array.isArray(candidates)
-    ? candidates
-    : Array.from({ length: laneCount }, (_, i) => i);
+  const lanes = candidateLanes(laneCount, candidates);
   let best = null;
   for (const lane of lanes) {
-    const stretch = longestFreeStretch(blocks, lane, start, end, (b) => [b.startMins, b.endMins]);
+    const stretch = longestFreeStretch(blocks, lane, start, end);
     const len = stretch.to - stretch.from;
     if (len >= need && (!best || len > best.to - best.from)) {
       best = { lane, from: stretch.from, to: stretch.to };
@@ -479,8 +489,10 @@ export function pauseLineName(p) {
  * block. Always at least the label's own lane.
  */
 export function pauseLabelSpan(blocks, labelLane, lastLane, start, end) {
-  const free = (i) => !(blocks || []).some((b) => b.startMins < end && start < b.endMins
-    && b.minCourtIdx <= i && i <= b.maxCourtIdx);
+  const free = (i) => !(blocks || []).some((b) => {
+    const [bs, be] = blockMinutes(b);
+    return bs < end && start < be && b.minCourtIdx <= i && i <= b.maxCourtIdx;
+  });
   let n = 1;
   while (labelLane + n <= lastLane && free(labelLane + n)) n += 1;
   return n;
@@ -498,16 +510,18 @@ const PAUSE_LABEL_SIDE_PX = 16;
 /**
  * Where a pause band's words go and how tall the box must be to show them whole
  * ({ lane, from, to, span, lines, height }, lane null when no candidate lane
- * has a reachable free stretch). The words wrap inside the columns no block
- * covers during the stretch, so a short stretch in a narrow column can need
- * more lines than its time is tall: the calendar then makes that stretch taller
- * (timeScale) rather than cut them.
+ * has a reachable free stretch; candidates may be omitted for every lane
+ * 0..laneCount-1). The words wrap inside the columns no block covers during the
+ * stretch, so a short stretch in a narrow column can need more lines than its
+ * time is tall: the calendar then makes that stretch taller (timeScale) rather
+ * than cut them.
  */
 export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, laneWidth) {
-  const stretch = pauseLabelStretch(blocks, laneCount, start, end, candidates);
+  const lanes = candidateLanes(laneCount, candidates);
+  const stretch = pauseLabelStretch(blocks, laneCount, start, end, lanes);
   if (!stretch) return { lane: null, span: 0, lines: 1, height: 0 };
   const { lane, from, to } = stretch;
-  const span = pauseLabelSpan(blocks, lane, candidates[candidates.length - 1], from, to);
+  const span = pauseLabelSpan(blocks, lane, lanes[lanes.length - 1], from, to);
   const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
   const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
   return { lane, from, to, span, lines, height: lines * PAUSE_LINE_PX + PAUSE_BORDER_PX };
@@ -536,8 +550,8 @@ export const runLanes = (run) => Array.from({ length: run.last - run.first + 1 }
 /**
  * The room the pauses on some shiaijo need for their words, as timeScale's
  * needs: for each band over a run of lanes on a day, the height its words take
- * where no block covers them. blocks are the day's placed blocks (their minutes
- * and lanes are all it reads).
+ * where no block covers them. blocks are the day's placed blocks (their minutes,
+ * lanes and whether they are placeholders are all it reads).
  */
 export function pauseNeeds({ days, blocks, courts, laneWidth }) {
   return (days || []).flatMap((day) => {
@@ -572,12 +586,12 @@ export const PAUSE_REACHABLE_MINS = 10;
 
 // The longest stretch { from, to } of [start, end) that no block covers on lane.
 // A block covers every lane from its first shiaijo to its last, and the minutes
-// spanOf(b) gives as [start, end]. On equal lengths the earlier stretch wins.
-function longestFreeStretch(blocks, lane, start, end, spanOf) {
+// blockMinutes(b) gives. On equal lengths the earlier stretch wins.
+function longestFreeStretch(blocks, lane, start, end) {
   const covered = (blocks || [])
     .filter((b) => b.minCourtIdx <= lane && lane <= b.maxCourtIdx)
     .map((b) => {
-      const [bs, be] = spanOf(b);
+      const [bs, be] = blockMinutes(b);
       return [Math.max(start, bs), Math.min(end, be)];
     })
     .filter(([s, e]) => s < e)
@@ -617,10 +631,9 @@ export function coveredPauses(calendar, hourRange) {
       const start = p.startMins ?? p.StartMins;
       const end = p.endMins ?? p.EndMins;
       const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
-      const drawnSpan = (b) => [b.effectiveStart, b.effectiveStart + b.height / PX_PER_MINUTE];
       const shows = pauseLaneRuns(p, courts).some((run) => {
         for (let lane = run.first; lane <= run.last; lane++) {
-          const stretch = longestFreeStretch(onDay, lane, start, end, drawnSpan);
+          const stretch = longestFreeStretch(onDay, lane, start, end);
           if (stretch.to - stretch.from >= need) return true;
         }
         return false;

@@ -149,4 +149,38 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     expect(bands[1].style.right).toBe('auto');
     expect(bands[1].querySelector('.cal-pause-band__label').style.marginLeft).toBe(`${layout.laneWidth}px`);
   });
+
+  it('names a pause for every shiaijo only in a lane free for all of it', () => {
+    const lunch = { name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780 };
+    const comp = (id, court, start, end) => ({
+      id,
+      name: id,
+      placement: {
+        placed: true,
+        day: 1,
+        courts: [court],
+        lengthSource: 'estimate',
+        windows: { [court]: { start, end } },
+      },
+    });
+
+    const oneFree = buildGrid({
+      courts: ['A', 'B'],
+      breaks: [lunch],
+      competitions: [comp('a', 'A', 600, 750)],
+    });
+    const label = oneFree.container.querySelector('.cal-pause-band .cal-pause-band__label');
+    expect(label).not.toBeNull();
+    expect(label.style.marginTop).toBe('');
+    expect(label.style.marginLeft).toBe(`${oneFree.layout.laneWidth}px`);
+
+    const noneWhole = buildGrid({
+      courts: ['A', 'B'],
+      breaks: [lunch],
+      competitions: [comp('a', 'A', 600, 750), comp('b', 'B', 600, 765)],
+    });
+    const band = noneWhole.container.querySelector('.cal-pause-band');
+    expect(band.querySelector('.cal-pause-band__label')).toBeNull();
+    expect(band.querySelector('.sr-only')?.textContent).toContain('Lunch 12:00 to 13:00');
+  });
 });

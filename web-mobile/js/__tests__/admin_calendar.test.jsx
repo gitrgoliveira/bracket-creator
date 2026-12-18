@@ -23,6 +23,7 @@ import {
   cascadeBlocks,
   CASCADE_PX,
   pauseLabelLane,
+  pauseLabelStretch,
   pauseLineName,
   fitBlockLines,
   calendarLayout,
@@ -216,6 +217,17 @@ describe('coveredPauses', () => {
       competitions: [comp('p', 1, ['A'], 720, 730, { lengthSource: 'minimum' })],
     };
     expect(names(cal)).toEqual(['P0']);
+  });
+
+  it('agrees with pauseLabelStretch when a placeholder\'s drawn height covers a following pause', () => {
+    const cal = {
+      courts: ['A'],
+      days: [{ day: 1, breaks: [brk(0, 720, 745, { courts: ['A'] })] }],
+      competitions: [comp('p', 1, ['A'], 700, 710, { lengthSource: 'minimum' })],
+    };
+    expect(names(cal)).toEqual(['P0']);
+    const blocks = [{ startMins: 700, endMins: 710, isPlaceholder: true, minCourtIdx: 0, maxCourtIdx: 0 }];
+    expect(pauseLabelStretch(blocks, 1, 720, 745, [0])).toBeNull();
   });
 
   it('finds nothing with no competitions or no pauses', () => {

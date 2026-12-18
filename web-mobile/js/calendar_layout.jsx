@@ -430,10 +430,24 @@ export function fitBlockLines(root) {
   });
 }
 
+// The boxes a line's words are drawn in, as the browser lays them out: the
+// line's own box is the block's whole width, but its words fill only the start
+// of it. Cut at the line's bottom, since a line clamped to fewer lines still
+// has its cut words laid out.
+function wordRects(el) {
+  const box = el.getBoundingClientRect();
+  if (typeof Node === 'undefined' || !(el instanceof Node) || !el.ownerDocument?.createRange) return [box];
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getClientRects !== 'function') return [box];
+  const rects = Array.from(range.getClientRects()).filter((r) => r.right > r.left && r.top < box.bottom);
+  return rects.length > 0 ? rects : [box];
+}
+
 /**
  * Leaves out the name of a pause strip inside a block where the block's own
- * lines run: the name sits at the strip's right edge and the lines take the
- * block's whole width, so words would be printed over words. Measured as
+ * words run: the name sits at the strip's right edge, so it is left out only
+ * where a word of a line is printed under it, across and down. Measured as
  * drawn, since how far a block's text runs down depends on its width.
  */
 export function fitStripNames(root) {
@@ -445,8 +459,8 @@ export function fitStripNames(root) {
     const mine = nameEl.getBoundingClientRect();
     const under = Array.from(content.children).some((el) => {
       if (el.offsetHeight === 0) return false;
-      const r = el.getBoundingClientRect();
-      return r.top < mine.bottom && r.bottom > mine.top;
+      return wordRects(el).some((r) => r.top < mine.bottom && r.bottom > mine.top
+        && r.left < mine.right && r.right > mine.left);
     });
     if (under) nameEl.style.visibility = 'hidden';
   });
@@ -680,13 +694,22 @@ function longestFreeStretch(blocks, lane, start, end) {
   return best;
 }
 
+// Whether a cover (a placed block or a later band) lies over a pause's
+// minutes in any of its lanes.
+const coversPause = (cover, start, end, lanes) => {
+  const [cs, ce] = blockMinutes(cover);
+  return cs < end && start < ce && lanes.some((l) => cover.minCourtIdx <= l && l <= cover.maxCourtIdx);
+};
+
 /**
  * The pauses no press can reach on the calendar, each once, as its calendar
  * break (the first day's): on every day it falls on, competitions cover every
  * column it holds, so no free stretch of PAUSE_REACHABLE_MINS (or the whole
- * pause) shows anywhere on its band. Judged on every day of the tournament,
+ * pause) shows anywhere on its band. A later pause's opaque band covers an
+ * earlier one as a competition does. Judged on every day of the tournament,
  * not only the days on screen, and on exact minutes. Each carries `days`, the
- * days it falls on.
+ * days it falls on, and `behind`, what hides it: { competitions, pauses } (the
+ * names of the later pauses over it).
  */
 export function coveredPauses(calendar, hourRange) {
   const courts = calendar?.courts || [];
@@ -698,27 +721,38 @@ export function coveredPauses(calendar, hourRange) {
   const seen = new Map();
   for (const day of days) {
     const onDay = blocks.filter((b) => b.day === day.day);
-    for (const p of day.breaks || []) {
-      const start = p.startMins ?? p.StartMins;
-      const end = p.endMins ?? p.EndMins;
+    const breaks = day.breaks || [];
+    breaks.forEach((p, i) => {
+      const start = pauseStart(p);
+      const end = pauseEnd(p);
       const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
-      const shows = pauseLaneRuns(p, courts).some((run) => {
-        for (let lane = run.first; lane <= run.last; lane++) {
-          const stretch = longestFreeStretch(onDay, lane, start, end);
-          if (stretch.to - stretch.from >= need) return true;
-        }
-        return false;
-      });
+      const runs = pauseLaneRuns(p, courts);
+      // Bands drawn after this one paint over it, as competitions do.
+      const later = breaks.slice(i + 1);
+      const covers = [...onDay, ...laterBandCovers(later, courts)];
+      const shows = runs.some((run) => runLanes(run).some((lane) => {
+        const stretch = longestFreeStretch(covers, lane, start, end);
+        return stretch.to - stretch.from >= need;
+      }));
+      const lanes = runs.flatMap(runLanes);
+      const behind = {
+        competitions: onDay.some((b) => coversPause(b, start, end, lanes)),
+        pauses: later
+          .filter((b) => laterBandCovers([b], courts).some((c) => coversPause(c, start, end, lanes)))
+          .map(pauseLineName),
+      };
       const was = seen.get(p.index);
       if (was) {
         was.shows = was.shows || shows;
         was.pause.days.push(day.day);
+        was.behind.competitions = was.behind.competitions || behind.competitions;
+        was.behind.pauses = [...new Set([...was.behind.pauses, ...behind.pauses])];
       } else {
-        seen.set(p.index, { pause: { ...p, days: [day.day] }, shows });
+        seen.set(p.index, { pause: { ...p, days: [day.day] }, shows, behind: { ...behind, pauses: [...new Set(behind.pauses)] } });
       }
-    }
+    });
   }
-  return [...seen.values()].filter((s) => !s.shows).map((s) => s.pause);
+  return [...seen.values()].filter((s) => !s.shows).map((s) => ({ ...s.pause, behind: s.behind }));
 }
 
 /**

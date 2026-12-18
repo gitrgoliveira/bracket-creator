@@ -522,6 +522,32 @@ describe('AdminCalendarPage render tests', () => {
       expect(container.querySelectorAll('.cal-pause-band')).toHaveLength(4);
     });
 
+    it('names a pause a later pause covers above the calendar, and Change it opens that pause', async () => {
+      const covered = { ...CALENDAR, days: [{ day: 1, date: '16-05-2026', breaks: [
+        { index: 0, name: 'Staff drinks', start: '18:00', end: '18:30', startMins: 1080, endMins: 1110, courts: ['A', 'B'] },
+        { index: 1, name: 'Closing party', start: '17:50', end: '18:40', startMins: 1070, endMins: 1120, courts: ['A', 'B'] },
+      ] }] };
+      window.API.fetchCalendar.mockResolvedValue(covered);
+      render(
+        <AdminCalendarPage
+          tournament={{ ...TOURNAMENT, courts: COURTS, pauses: [
+            { name: 'Staff drinks', start: '18:00', length: '30m', day: 1, courts: ['A', 'B'] },
+            { name: 'Closing party', start: '17:50', length: '50m', day: 1, courts: ['A', 'B'] },
+          ] }}
+          password="pass"
+          onBack={() => {}}
+          onSaveSettings={vi.fn()}
+        />
+      );
+      await waitFor(() => expect(screen.getByText('Open')).toBeInTheDocument());
+      const lines = screen.getByTestId('cal-covered-pauses');
+      expect([...lines.querySelectorAll('.cal-unused-pause')].map((l) => l.textContent)).toEqual([
+        'Staff drinks 18:00 to 18:30 is behind Closing party on Shiaijo A and B. Change it',
+      ]);
+      fireEvent.click(within(lines).getByRole('button', { name: 'Change it: Staff drinks 18:00 to 18:30' }));
+      expect(screen.getByLabelText('Pause name')).toHaveValue('Staff drinks');
+    });
+
     it('tells a screen reader only the pauses on a competition\'s shiaijo, naming them when it stops only some', async () => {
       await renderIt();
       const open = screen.getByRole('button', { name: /^Open, / }).getAttribute('aria-label');

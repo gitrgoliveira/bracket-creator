@@ -121,14 +121,17 @@ export function unusedPauseText(p) {
 }
 
 /**
- * The line above the calendar for a pause competitions hide (coveredPauses'
- * entry p), so it can still be opened. On a tournament of several days it
- * names the day of a pause that falls on one only.
+ * The line above the calendar for a pause competitions or later pauses hide
+ * (coveredPauses' entry p), so it can still be opened: it says what it is
+ * behind. On a tournament of several days it names the day of a pause that
+ * falls on one only.
  */
 export function coveredPauseText(p, dayCount) {
   const day = dayCount > 1 && p.days?.length === 1 ? ` on Day ${p.days[0]}` : '';
   const on = Array.isArray(p.courts) ? ` on Shiaijo ${andList(p.courts)}` : '';
-  return `${pauseTimedName(p)}${day} is behind the competitions${on}.`;
+  const { competitions, pauses } = p.behind;
+  const by = competitions || pauses.length === 0 ? ['the competitions', ...pauses] : pauses;
+  return `${pauseTimedName(p)}${day} is behind ${andList(by)}${on}.`;
 }
 
 /**

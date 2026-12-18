@@ -921,7 +921,7 @@ The calendar can also show the following:
 - **A competition of unknown length.** With nobody registered and no expected number, the calendar plans a competition for 10 entries. If its settings give no estimate for 10, for example because it needs at least 12 in a pool, it is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
 - **Settings that could not be read.** A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's `config.md` file rather than think it was never created.
 - **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, that its day is outside the tournament, or that it names a [shiai-jo the tournament no longer has](#a-pause-for-a-shiai-jo-that-is-gone). **Change it** opens that pause so you can correct it.
-- **A pause hidden behind competitions**, in a line such as *Lunch 12:00 to 13:00 is behind the competitions on Shiaijo B.* **Change it** opens that pause, so you can still reach a pause no band shows.
+- **A pause hidden behind competitions or another pause**, in a line such as *Lunch 12:00 to 13:00 is behind the competitions on Shiaijo B.* or *Staff drinks 18:00 to 18:30 is behind Closing party on Shiaijo A and B.* **Change it** opens that pause, so you can still reach a pause no band shows.
 
 ### Show the calendar to spectators
 

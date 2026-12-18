@@ -13165,6 +13165,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   text-overflow: ellipsis;
 }
 
+/* A block with room for its time line wraps it, so the finish is never cut off
+   ("11:00 to about 13:30" in a narrow column). A short block shows it only
+   lifted, in one line. */
+.cal-block:not(.cal-block--short) .cal-block__time {
+  white-space: normal;
+}
+
 .cal-block__meta {
   font-size: 11px;
   line-height: 1.3;
@@ -13213,6 +13220,10 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* A pause on some of the block's shiaijo: its edges inside the block are drawn. */
+/* A strip with no room for its name carries it in a title, so it takes the hover. */
+.cal-block-pause-strip--unnamed {
+  pointer-events: auto;
+}
 .cal-block-pause-strip--left {
   border-left: 1px solid var(--ink-4);
 }

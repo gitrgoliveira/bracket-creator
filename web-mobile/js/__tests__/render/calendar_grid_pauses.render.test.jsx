@@ -184,6 +184,11 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     expect(named.textContent).toContain('Lunch 12:00 to 13:00');
     expect(named.style.marginLeft).toBe('0px');
     expect(named.style.marginTop).not.toBe('');
+    // Its words sit in the middle of the stretch that stays free, not at its top edge.
+    expect(parseFloat(named.style.height)).toBeGreaterThan(0);
+    expect(named.style.display).toBe('flex');
+    expect(named.style.alignItems).toBe('center');
+    expect(label.style.height).toBe('');
 
     const allCovered = buildGrid({
       courts: ['A', 'B'],

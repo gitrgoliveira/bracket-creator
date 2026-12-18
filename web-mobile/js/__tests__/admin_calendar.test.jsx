@@ -137,7 +137,8 @@ describe('pauseLineName', () => {
 });
 
 describe('coveredPauseText', () => {
-  const lunch = { index: 0, name: 'Lunch', start: '13:00', end: '14:00', days: [1] };
+  const behind = { competitions: true, pauses: [] };
+  const lunch = { index: 0, name: 'Lunch', start: '13:00', end: '14:00', days: [1], behind };
   it('names the pause, its time and its shiaijo', () => {
     expect(coveredPauseText({ ...lunch, courts: ['C', 'D'] }, 1)).toBe('Lunch 13:00 to 14:00 is behind the competitions on Shiaijo C and D.');
     expect(coveredPauseText(lunch, 1)).toBe('Lunch 13:00 to 14:00 is behind the competitions.');
@@ -146,6 +147,13 @@ describe('coveredPauseText', () => {
   it('names the day of a pause that falls on one day of several', () => {
     expect(coveredPauseText({ ...lunch, days: [2], courts: ['A'] }, 2)).toBe('Lunch 13:00 to 14:00 on Day 2 is behind the competitions on Shiaijo A.');
     expect(coveredPauseText({ ...lunch, days: [1, 2] }, 2)).toBe('Lunch 13:00 to 14:00 is behind the competitions.');
+  });
+  it('names the later pauses that hide it, with the competitions when they do too', () => {
+    const under = (b, extra = {}) => coveredPauseText({ ...lunch, behind: b, ...extra }, 1);
+    expect(under({ competitions: false, pauses: ['Closing party'] })).toBe('Lunch 13:00 to 14:00 is behind Closing party.');
+    expect(under({ competitions: false, pauses: ['Closing party', 'Prize giving'] }, { courts: ['A'] }))
+      .toBe('Lunch 13:00 to 14:00 is behind Closing party and Prize giving on Shiaijo A.');
+    expect(under({ competitions: true, pauses: ['Closing party'] })).toBe('Lunch 13:00 to 14:00 is behind the competitions and Closing party.');
   });
 });
 
@@ -169,7 +177,7 @@ describe('coveredPauses', () => {
       competitions: [comp('ab', 1, ['A', 'B'], 540, 900)],
     };
     expect(names(cal)).toEqual(['P0']);
-    expect(coveredPauses(cal, HOURS)[0]).toMatchObject({ index: 0, courts: ['A', 'B'], days: [1] });
+    expect(coveredPauses(cal, HOURS)[0]).toMatchObject({ index: 0, courts: ['A', 'B'], days: [1], behind: { competitions: true, pauses: [] } });
   });
 
   it('counts a block over every column between its first and last shiaijo', () => {
@@ -229,6 +237,32 @@ describe('coveredPauses', () => {
     expect(names(cal)).toEqual(['P0']);
     const blocks = [{ startMins: 700, endMins: 710, isPlaceholder: true, minCourtIdx: 0, maxCourtIdx: 0 }];
     expect(pauseLabelStretch(blocks, 1, 720, 745, [0])).toBeNull();
+  });
+
+  it('finds a pause a later pause covers, and names that pause', () => {
+    const cal = (breaks) => ({ courts: ['A', 'B'], days: [{ day: 1, breaks }], competitions: [] });
+    const lunch = brk(0, 720, 780, { name: 'Lunch', courts: ['A'] });
+    const party = brk(1, 700, 800, { name: 'Closing party' });
+    // The later one is drawn on top, so only the earlier one is hidden.
+    const hidden = coveredPauses(cal([lunch, party]), HOURS);
+    expect(hidden.map((p) => p.name)).toEqual(['Lunch']);
+    expect(hidden[0].behind).toEqual({ competitions: false, pauses: ['Closing party'] });
+    expect(names(cal([party, lunch]))).toEqual([]);
+    // A band matches go on through is transparent, and one on other shiaijo or other minutes covers nothing.
+    expect(names(cal([lunch, { ...party, matchesGoOn: true }]))).toEqual([]);
+    expect(names(cal([lunch, { ...party, courts: ['B'] }]))).toEqual([]);
+    expect(names(cal([lunch, { ...party, startMins: 780, endMins: 800 }]))).toEqual([]);
+  });
+
+  it('says a pause is behind both the competitions and a later pause when both cover it', () => {
+    const cal = {
+      courts: ['A'],
+      days: [{ day: 1, breaks: [brk(0, 720, 780), brk(1, 750, 800)] }],
+      competitions: [comp('a', 1, ['A'], 700, 750)],
+    };
+    const hidden = coveredPauses(cal, HOURS);
+    expect(hidden.map((p) => p.name)).toEqual(['P0']);
+    expect(hidden[0].behind).toEqual({ competitions: true, pauses: ['P1'] });
   });
 
   it('finds nothing with no competitions or no pauses', () => {
@@ -805,11 +839,14 @@ describe('admin_calendar pure layout helper', () => {
   });
 
   describe('fitStripNames', () => {
-    const rect = (top, bottom) => ({ top, bottom });
-    const child = (top, bottom, offsetHeight = bottom - top) => ({ offsetHeight, getBoundingClientRect: () => rect(top, bottom) });
-    const nameAt = (top, bottom, children) => ({
+    // A box is [top, bottom, left, right]; a name sits at the strip's right edge.
+    const rect = (top, bottom, left = 0, right = 200) => ({ top, bottom, left, right });
+    const child = (top, bottom, offsetHeight = bottom - top, left = 0, right = 200) => ({
+      offsetHeight, getBoundingClientRect: () => rect(top, bottom, left, right),
+    });
+    const nameAt = (top, bottom, children, left = 100, right = 180) => ({
       style: { visibility: 'hidden' },
-      getBoundingClientRect: () => rect(top, bottom),
+      getBoundingClientRect: () => rect(top, bottom, left, right),
       closest: () => ({ querySelector: () => ({ children }) }),
     });
     const run = (nameEl) => fitStripNames({ querySelectorAll: () => [nameEl] });
@@ -822,6 +859,35 @@ describe('admin_calendar pure layout helper', () => {
       const clear = nameAt(75, 90, lines);
       run(clear);
       expect(clear.style.visibility).toBe('');
+    });
+    it('shows a name at the right of a short line that shares its height', () => {
+      const short = nameAt(40, 55, [child(29, 70, 41, 0, 60)]);
+      run(short);
+      expect(short.style.visibility).toBe('');
+      const meets = nameAt(40, 55, [child(29, 70, 41, 0, 120)]);
+      run(meets);
+      expect(meets.style.visibility).toBe('hidden');
+    });
+    it('measures the words a line draws, not its whole box', () => {
+      const words = (...rects) => {
+        const el = document.createElement('div');
+        el.textContent = 'Men';
+        Object.defineProperty(el, 'offsetHeight', { value: 40 });
+        el.getBoundingClientRect = () => rect(29, 70);
+        const range = { selectNodeContents() {}, getClientRects: () => rects };
+        el.ownerDocument.createRange = () => range;
+        return el;
+      };
+      try {
+        const clear = nameAt(40, 55, [words(rect(29, 43, 0, 50))]);
+        run(clear);
+        expect(clear.style.visibility).toBe('');
+        const under = nameAt(40, 55, [words(rect(29, 43, 0, 50), rect(43, 57, 90, 150))]);
+        run(under);
+        expect(under.style.visibility).toBe('hidden');
+      } finally {
+        delete document.createRange;
+      }
     });
     it('ignores a line the block has left out', () => {
       const gone = nameAt(40, 55, [child(0, 15), child(40, 55, 0)]);

@@ -95,7 +95,7 @@ export const PAUSE_LABEL_MIN_PX = 15;
 // A block's border (styles.css, .cal-block--draw and its kin): what is inside
 // the block is placed from inside that border.
 const BLOCK_BORDER_PX = 1.5;
-// The least width the name of a pause on some of a block's shiaijo needs.
+// The least width the name of a pause strip needs.
 const PART_LABEL_MIN_PX = 56;
 
 /**
@@ -122,8 +122,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
     const right = run ? Math.min(block.left + block.width, (run.last + 1) * laneWidth) - block.left : block.width;
     if (right <= left) return null;
     // Whether the name meets the block's own lines is measured as drawn (fitStripNames).
-    const labelled = height >= PAUSE_LABEL_MIN_PX
-      && (run ? right - left >= PART_LABEL_MIN_PX : block.width >= 140);
+    const labelled = height >= PAUSE_LABEL_MIN_PX && right - left >= PART_LABEL_MIN_PX;
     // A part strip's edges inside the block are drawn; the block's frame draws the others.
     const edges = run
       ? `${left > 0 ? ' cal-block-pause-strip--left' : ''}${right < block.width ? ' cal-block-pause-strip--right' : ''}`
@@ -131,7 +130,9 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
     return (
       <div
         key={key}
-        className={`cal-block-pause-strip${edges}`}
+        className={`cal-block-pause-strip${edges}${labelled ? '' : ' cal-block-pause-strip--unnamed'}`}
+        // A strip with no room for its name says it on hover.
+        title={labelled ? undefined : pauseBandText(p)}
         style={{
           top: `${scale.px(stripStart) - scale.px(block.effectiveStart)}px`,
           height: `${height}px`,
@@ -272,9 +273,13 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                             className="cal-pause-band__label"
                             style={{
                               marginLeft: `${(labelLane - run.first) * laneWidth}px`,
+                              // Part of the band is covered: its words sit in the middle of the free stretch.
                               ...(partial ? {
                                 alignSelf: 'flex-start',
                                 marginTop: `${scale.px(fit.from) - scale.px(bStart)}px`,
+                                height: `${scale.px(fit.to) - scale.px(fit.from)}px`,
+                                display: 'flex',
+                                alignItems: 'center',
                               } : {}),
                               // Its words wrap inside the free columns of its own run.
                               maxWidth: `${Math.max(0, fit.span * laneWidth - 16)}px`,

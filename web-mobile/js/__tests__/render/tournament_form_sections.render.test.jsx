@@ -3,6 +3,9 @@
 // with real React.
 import React from 'react';
 import { render, fireEvent, act, within } from '@testing-library/react';
+import { readFileSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import {
   TournamentMainFields, OptionalHeading, FormSection, PublicInfoSection, CompetitorNamesSection,
@@ -204,6 +207,26 @@ describe('PublicInfoSection', () => {
     expect(onChange).toHaveBeenLastCalledWith('contacts', [...contacts, { label: '', value: '', _key: 5 }]);
     fireEvent.click(getByRole('button', { name: 'Remove contact 1' }));
     expect(onChange).toHaveBeenLastCalledWith('contacts', []);
+  });
+
+  it('sizes a contact row by its stylesheet classes, so a phone keeps the value box and Remove on the card', () => {
+    const contacts = [{ label: 'Desk', value: '1', _key: 0 }];
+    const { getByLabelText, getByRole } = render(<PublicInfoSection values={publicValues({ contacts })} onChange={noop} form="create" idPrefix="first-run" open onToggle={noop} fieldRefs={{}} />);
+    const label = getByLabelText('Contact 1 label');
+    const value = getByLabelText('Contact 1 value');
+    expect(label.classList.contains('tform-contact__label')).toBe(true);
+    expect(value.classList.contains('tform-contact__value')).toBe(true);
+    expect(getByRole('button', { name: 'Remove contact 1' }).classList.contains('tform-contact__remove')).toBe(true);
+    // No inline size to override the rules: jsdom has no layout, so the rules are read.
+    expect(label.getAttribute('style')).toBeNull();
+    expect(value.getAttribute('style')).toBeNull();
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
+    const rule = (sel) => new RegExp(`${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    // An input's automatic minimum width is its own width, which is what ran the row off a phone.
+    expect(rule('.tform-contact__label')).toMatch(/min-width:\s*0/);
+    expect(rule('.tform-contact__value')).toMatch(/min-width:\s*0/);
+    expect(rule('.tform-contact__row')).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule('.tform-contact__remove')).toMatch(/flex:\s*0 0 auto/);
   });
 
   it('moves the focus on when a contact is removed, so the keyboard does not start again from the top', () => {

@@ -539,9 +539,9 @@ function ContactsField({ contacts, onChange, shared }) {
         return (
           <div key={ct._key ?? i} className="tform-contact">
             <div className="tform-contact__row">
-              <input {...fieldProps(labelField, shared)} className="input" aria-label={`Contact ${i + 1} label`} style={{ flex: "0 0 120px" }} maxLength={TOURNAMENT_MAX_LEN.contactLabel} value={ct.label || ""} onChange={(e) => edit(i, "label", e.target.value)} placeholder="Label" />
-              <input {...fieldProps(valueField, shared)} className="input" aria-label={`Contact ${i + 1} value`} style={{ flex: 1 }} maxLength={TOURNAMENT_MAX_LEN.contactValue} value={ct.value || ""} onChange={(e) => edit(i, "value", e.target.value)} placeholder="Value (email, phone, URL, etc.)" />
-              <button type="button" className="btn" data-contact-remove aria-label={`Remove contact ${i + 1}`} style={{ padding: "4px 10px" }} onClick={() => remove(i)}><Icon name="x" size={14} /></button>
+              <input {...fieldProps(labelField, shared)} className="input tform-contact__label" aria-label={`Contact ${i + 1} label`} maxLength={TOURNAMENT_MAX_LEN.contactLabel} value={ct.label || ""} onChange={(e) => edit(i, "label", e.target.value)} placeholder="Label" />
+              <input {...fieldProps(valueField, shared)} className="input tform-contact__value" aria-label={`Contact ${i + 1} value`} maxLength={TOURNAMENT_MAX_LEN.contactValue} value={ct.value || ""} onChange={(e) => edit(i, "value", e.target.value)} placeholder="Value (email, phone, URL, etc.)" />
+              <button type="button" className="btn tform-contact__remove" data-contact-remove aria-label={`Remove contact ${i + 1}`} onClick={() => remove(i)}><Icon name="x" size={14} /></button>
             </div>
             <FieldErrorLine field={labelField} idPrefix={idPrefix} errorField={errorField} error={error} />
             <FieldErrorLine field={valueField} idPrefix={idPrefix} errorField={errorField} error={error} />

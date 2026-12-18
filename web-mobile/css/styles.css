@@ -11028,7 +11028,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* One contact row: its label and value boxes and the remove button, with any
    mistake about the row under it. */
 .tform-contact { margin-bottom: 6px; }
-.tform-contact__row { display: flex; gap: 8px; }
+/* An input keeps its own width as its minimum, so without min-width: 0 the
+   two boxes pushed the remove button off a phone's card. The value box wraps
+   under the label when the card is too narrow for both. */
+.tform-contact__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tform-contact__label { flex: 0 1 120px; min-width: 0; }
+.tform-contact__value { flex: 1 1 140px; min-width: 0; }
+.tform-contact__remove { flex: 0 0 auto; padding: 4px 10px; }
 /* A logo or sponsor held until Create Tournament: the branding preview row. */
 .held-file { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
 .held-file__thumb { height: 40px; width: 40px; object-fit: contain; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }

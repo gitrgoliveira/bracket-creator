@@ -285,7 +285,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // the operator changed on a match that is not running, until Start or Save
   // correction sends it. A running match's count is the board's (bc-evts stage 5),
   // so it holds nothing to keep, and what it agrees with is worked out from the
-  // pending taps (the agreement effect below).
+  // pending taps (the agreement effect in useTeamSheetSync, admin_scoring_team_sync.jsx).
   useAdoptFromServer({
     signature: initialEnchoPeriods,
     apply: () => {

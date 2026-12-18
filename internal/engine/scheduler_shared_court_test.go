@@ -93,7 +93,7 @@ func TestSharedCourt_KnockoutDrawnSecondStartsAtFirstPlannedEnd(t *testing.T) {
 }
 
 // A floor on one court never moves the knockout on another court of the same
-// competition (assignBracketMatchSlots sends a court with no entry in its map
+// competition (assignKnockoutSlots sends a court with no entry in its map
 // to the latest start in it, which would otherwise be the floor).
 func TestSharedCourt_KnockoutFloorOnOneCourtLeavesTheOtherAlone(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)

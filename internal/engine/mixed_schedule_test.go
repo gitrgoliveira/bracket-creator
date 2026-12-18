@@ -55,7 +55,7 @@ func TestGenerateDraw_Mixed_KnockoutScheduledAfterPools(t *testing.T) {
 	for name, courts := range map[string][]string{"one court": {"A"}, "two courts": {"A", "B"}} {
 		t.Run(name, func(t *testing.T) {
 			pm, b, comp, tourn := drawSchedule(t, state.CompFormatMixed, courts, kosc6)
-			ends := poolPhaseEndByCourt(pm, comp, tourn)
+			ends := storedPoolEnds(pm, newDayClock(comp, tourn), false).courts
 			require.NotEmpty(t, ends)
 			ko := numberedKnockoutTimes(b)
 			require.NotEmpty(t, ko)
@@ -126,7 +126,7 @@ func TestInjectTiebreaker_MovesTheKnockoutPastTheNewBout(t *testing.T) {
 	require.NoError(t, err)
 	tourn, err := store.LoadTournament()
 	require.NoError(t, err)
-	end := poolPhaseEndByCourt(pm, comp, tourn)["A"]
+	end := storedPoolEnds(pm, newDayClock(comp, tourn), false).courts["A"]
 	b, err := store.LoadBracket(id)
 	require.NoError(t, err)
 	times := numberedKnockoutTimes(b)["A"]
@@ -271,7 +271,7 @@ func TestPoolScheduleEdit_CourtMoveMovesTheKnockout(t *testing.T) {
 		require.NoError(t, err)
 		tourn, err := store.LoadTournament()
 		require.NoError(t, err)
-		end := poolPhaseEndByCourt(pool(t, store, id), comp, tourn)[other]
+		end := storedPoolEnds(pool(t, store, id), newDayClock(comp, tourn), false).courts[other]
 		for _, ts := range numberedKnockoutTimes(bracket(t, store, id))[other] {
 			assert.Falsef(t, ts.Before(end), "court %s knockout at %s before the moved bout ends at %s", other, ts.Format("15:04"), end.Format("15:04"))
 		}

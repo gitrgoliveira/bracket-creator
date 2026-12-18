@@ -291,7 +291,7 @@ func TestUpdateMatchCourt_WaitingPoolBoutPushesOwnKnockout(t *testing.T) {
 	require.NoError(t, err)
 	pms, err = store.LoadPoolMatches(compID)
 	require.NoError(t, err)
-	end := poolPhaseEndByCourt(pms, comp, tourn)["B"]
+	end := storedPoolEnds(pms, newDayClock(comp, tourn), false).courts["B"]
 	bAfter, err := store.LoadBracket(compID)
 	require.NoError(t, err)
 	ko := numberedKnockoutTimes(bAfter)["B"]

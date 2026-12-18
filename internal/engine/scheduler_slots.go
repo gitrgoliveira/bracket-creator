@@ -391,9 +391,13 @@ func (e clockEnds) latest(floor time.Time) time.Time {
 //
 // Each court's cursor starts at the later of the clock's start and
 // courtStart[court]; a court absent from the map starts at the clock's start.
-// Subsequent matches start at the previous match's end. A match whose start
-// would fall inside a pause holding its own shiaijo is pushed past that pause
-// before its ScheduledAt is recorded (clock.skip). T150, T151.
+// Subsequent matches start at the previous match's end. When a match belongs
+// to a pool (poolOfMatch non-empty) and carries a round (Round >= 0), a round
+// barrier keeps it from starting before every earlier round of that pool has
+// ended on any shiaijo, so a pause on one shiaijo of a multi-shiaijo pool
+// never lets another shiaijo drift ahead into later rounds. A match whose
+// start would fall inside a pause holding its own shiaijo is pushed past that
+// pause before its ScheduledAt is recorded (clock.skip). T150, T151.
 //
 // Mutates `matches` in place: the slice header is passed by value, but
 // element writes via indexing reach the caller's underlying array. Returns
@@ -405,6 +409,12 @@ func (e clockEnds) latest(floor time.Time) time.Time {
 func assignPoolMatchSlotsFrom(matches []state.MatchResult, clock dayClock, courtStart map[string]time.Time) ([]state.MatchResult, clockEnds) {
 	var ends clockEnds
 	courtCursor := map[string]time.Time{}
+	type poolRound struct {
+		round    int
+		roundEnd time.Time
+		barrier  time.Time
+	}
+	poolState := map[string]*poolRound{}
 	for i := range matches {
 		court := matches[i].Court
 		cursor, ok := courtCursor[court]
@@ -414,11 +424,33 @@ func assignPoolMatchSlotsFrom(matches []state.MatchResult, clock dayClock, court
 				cursor = t
 			}
 		}
+		pool := poolOfMatch(matches[i].ID)
+		var pr *poolRound
+		if pool != "" && matches[i].Round >= 0 {
+			r := matches[i].Round
+			pr = poolState[pool]
+			if pr == nil {
+				pr = &poolRound{round: r}
+				poolState[pool] = pr
+			} else if r > pr.round {
+				if !pr.roundEnd.IsZero() && (pr.barrier.IsZero() || pr.roundEnd.After(pr.barrier)) {
+					pr.barrier = pr.roundEnd
+				}
+				pr.round = r
+				pr.roundEnd = time.Time{}
+			}
+			if !pr.barrier.IsZero() && pr.barrier.After(cursor) {
+				cursor = pr.barrier
+			}
+		}
 		cursor = clock.skip(court, cursor)
 		matches[i].ScheduledAt = cursor.Format(scheduleClockLayout)
 		cursor = cursor.Add(clock.slot(false))
 		courtCursor[court] = cursor
-		ends.note(court, poolOfMatch(matches[i].ID), cursor)
+		if pr != nil && (pr.roundEnd.IsZero() || cursor.After(pr.roundEnd)) {
+			pr.roundEnd = cursor
+		}
+		ends.note(court, pool, cursor)
 	}
 	return matches, ends
 }
@@ -459,17 +491,6 @@ func storedPoolEnds(matches []state.MatchResult, clock dayClock, afterMidnight b
 			start = start.AddDate(0, 0, 1)
 		}
 		ends.note(m.Court, poolOfMatch(m.ID), start.Add(clock.slot(false)))
-	}
-	return ends
-}
-
-// poolPhaseEndByCourt returns, per court, the clock time the stored pool phase
-// ends: the latest stored ScheduledAt plus one pool slot (storedPoolEnds, read
-// as stored). bc-kosc.
-func poolPhaseEndByCourt(matches []state.MatchResult, comp *state.Competition, tournament *state.Tournament) map[string]time.Time {
-	ends := storedPoolEnds(matches, newDayClock(comp, tournament), false).courts
-	if ends == nil {
-		return map[string]time.Time{}
 	}
 	return ends
 }
@@ -520,12 +541,6 @@ func knockoutWaitsFrom(pools clockEnds, comp *state.Competition, floor map[strin
 	}
 	w.courts = out
 	return w
-}
-
-// knockoutCourtStart is the per-shiaijo start of a knockout timed after the
-// STORED pool phase poolMatches and the floor (knockoutWaitsFrom's courts).
-func knockoutCourtStart(poolMatches []state.MatchResult, comp *state.Competition, tournament *state.Tournament, floor map[string]time.Time) map[string]time.Time {
-	return knockoutWaitsFrom(storedPoolEnds(poolMatches, newDayClock(comp, tournament), false), comp, floor).courts
 }
 
 // sideLabels is the two sides a knockout match was drawn with: PlaceholderA/B
@@ -746,12 +761,6 @@ func moveKnockoutPastPools(tx state.StoreTx, compID string, poolMatches []state.
 		return nil
 	}
 	return tx.SaveBracket(compID, bracket)
-}
-
-// assignBracketMatchSlots times a knockout from per-shiaijo starts alone
-// (assignKnockoutSlots with no pool ends): a knockout-only draw, or a test.
-func assignBracketMatchSlots(rounds [][]state.BracketMatch, clock dayClock, courtStart map[string]time.Time) clockEnds {
-	return assignKnockoutSlots(rounds, clock, knockoutWaits{courts: courtStart})
 }
 
 // assignKnockoutSlots is the bracket analogue of assignPoolMatchSlotsFrom

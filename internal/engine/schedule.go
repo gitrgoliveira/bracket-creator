@@ -418,7 +418,7 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 // the slowest court will likely run over the mean. The buffer is applied to
 // MATCH time only (matchMin), not to pause dead-time, which has no runtime
 // variance to pad, matching EstimateSchedule's semantics. The post-draw slot
-// assigners (assignPoolMatchSlotsFrom / assignBracketMatchSlots) do NOT apply
+// assigners (assignPoolMatchSlotsFrom / assignKnockoutSlots) do NOT apply
 // the buffer at all because a real, assigned schedule needs no extra padding.
 // So do NOT assert RAW cross-regime equality, but the buffered relationship
 // (EstimateForCounts ≈ slot duration × (1 + buffer/100)) IS valid, and is exactly what
@@ -431,8 +431,8 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 // matches on the same advancing cursor, pools-then-knockout, which is the
 // realistic order (knockout seeding needs pool results). The post-draw path
 // sequences the phases per court the same way: the knockout slot assigner
-// (assignBracketMatchSlots) starts each court's cursor at the end of that
-// court's stored pool schedule (poolPhaseEndByCourt, bc-kosc), while a
+// (assignKnockoutSlots) starts each court's cursor at the end of that
+// court's stored pool schedule (storedPoolEnds, bc-kosc), while a
 // knockout-only competition keeps the day start. A post-draw estimate must
 // therefore SEQUENCE the two phases rather than max() them.
 //

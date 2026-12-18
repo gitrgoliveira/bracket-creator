@@ -68,7 +68,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 		return nil, err
 	}
 
-	results, _ := layoutPoolMatches(comp, pools, drawCourts, hasRounds, newDayClock(comp, tournament), courtFloor)
+	results, _ := layoutAndTimePoolMatches(comp, pools, drawCourts, hasRounds, newDayClock(comp, tournament), courtFloor)
 	numberPoolMatchesInPlayingOrder(results)
 	return results, e.store.SavePoolMatches(comp.ID, results)
 }
@@ -212,7 +212,7 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 	return false
 }
 
-// layoutPoolMatches lays the pools' matches out and times them as the draw
+// layoutAndTimePoolMatches lays the pools' matches out and times them as the draw
 // stores them: each with its pool's shiaijo (drawCourts is what formPools
 // returned, reused rather than recomputed because the allocation, the seed
 // spread and the deinterleave are one layout), a single pool on several
@@ -223,7 +223,7 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 // numbers and saves the matches) and the template's blankDraw both call it, so
 // the Pool Matches sheet prints the order and the shiaijo the draw would.
 // Returns the matches and where the day was left.
-func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool, clock dayClock, courtFloor map[string]time.Time) ([]state.MatchResult, clockEnds) {
+func layoutAndTimePoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool, clock dayClock, courtFloor map[string]time.Time) ([]state.MatchResult, clockEnds) {
 	var results []state.MatchResult
 	courtAssign := helper.AssignPoolsToCourts(len(pools), drawCourts)
 	if fitsOnePerPool(comp) {

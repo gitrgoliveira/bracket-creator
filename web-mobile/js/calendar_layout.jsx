@@ -399,19 +399,23 @@ export function fitBlockLines(root) {
 }
 
 /**
- * The lane a pause band's name goes in: the first one no block covers during
- * the pause, or the first lane when every lane is covered (each block then
- * names the pause in its own strip).
+ * The lane a pause band's name goes in: the first candidate lane no block covers
+ * during the pause, or the first candidate when every candidate is covered
+ * (each block then names the pause in its own strip). When candidates is
+ * omitted, every lane 0..laneCount-1 is considered.
  */
-export function pauseLabelLane(blocks, laneCount, start, end) {
+export function pauseLabelLane(blocks, laneCount, start, end, candidates) {
   const covered = new Set();
   for (const b of blocks || []) {
     if (b.startMins < end && start < b.endMins) {
       for (let i = b.minCourtIdx; i <= b.maxCourtIdx; i++) covered.add(i);
     }
   }
-  for (let i = 0; i < laneCount; i++) if (!covered.has(i)) return i;
-  return 0;
+  const lanes = Array.isArray(candidates)
+    ? candidates
+    : Array.from({ length: laneCount }, (_, i) => i);
+  for (const i of lanes) if (!covered.has(i)) return i;
+  return lanes.length > 0 ? lanes[0] : 0;
 }
 
 /**

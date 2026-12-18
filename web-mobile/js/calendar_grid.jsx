@@ -5,7 +5,7 @@
 // that change anything. What sits where is calendar_layout.jsx's.
 
 import { PX_PER_MINUTE, formatDayDate, pauseLabelLane, withContentKeys } from './calendar_layout.jsx';
-import { overlaps } from './calendar_rules.jsx';
+import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
 
 const { useState, useEffect } = React;
@@ -69,11 +69,18 @@ export function CalendarPagingBar({ paging, onPrev, onNext }) {
 
 /**
  * The pauses a block holds. One that matches go on through holds no time in
- * the block, so it has no strip and is not among them.
+ * the block, so it has no strip and is not among them. A pause that names
+ * specific shiaijo counts only when it holds at least one of the block's own
+ * shiaijo (when the block lists none, any non-empty or all-shiaijo pause still
+ * counts; an empty courts list holds none).
  */
 export function pausesInBlock(breaks, block) {
+  const compCourts = block?.comp?.placement?.courts || [];
   return (breaks || []).filter((b) => !b.matchesGoOn
-    && overlaps({ start: pauseStart(b), end: pauseEnd(b) }, { start: block.startMins, end: block.endMins }));
+    && overlaps({ start: pauseStart(b), end: pauseEnd(b) }, { start: block.startMins, end: block.endMins })
+    && (compCourts.length > 0
+      ? compCourts.some((c) => windowHolds(b, c))
+      : (!Array.isArray(b.courts) || b.courts.length > 0)));
 }
 
 // The least height a strip needs for one line of its 11 px label and its two
@@ -100,6 +107,24 @@ export function BlockPauseStrips({ pauses, block }) {
       </div>
     );
   });
+}
+
+// Contiguous runs of lane indices in courts that pause b holds. Returns null
+// when b has no courts field so the caller keeps the full-width band.
+function heldLaneRuns(b, courts) {
+  if (!Array.isArray(b.courts)) return null;
+  const runs = [];
+  let start = -1;
+  for (let i = 0; i < courts.length; i++) {
+    if (windowHolds(b, courts[i])) {
+      if (start === -1) start = i;
+    } else if (start !== -1) {
+      runs.push({ start, length: i - start });
+      start = -1;
+    }
+  }
+  if (start !== -1) runs.push({ start, length: courts.length - start });
+  return runs;
 }
 
 /**
@@ -185,29 +210,46 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   </div>
                 ))}
 
-                {/* Day pause bands across all lanes (under blocks) */}
-                {withPauseKeys(day.breaks).map(({ key, item: b }) => {
+                {/* Day pause bands (under blocks) */}
+                {withPauseKeys(day.breaks).flatMap(({ key, item: b }) => {
                   const bStart = pauseStart(b);
                   const bEnd = pauseEnd(b);
-                  // The band's name sits in the first lane no block covers
-                  // during the pause, so a block never hides it.
-                  const labelLane = pauseLabelLane(dayBlocks, courts.length, bStart, bEnd);
-                  return (
-                    <Band
-                      key={key}
-                      type={onPause ? 'button' : undefined}
-                      onClick={onPause ? (e) => { e.stopPropagation(); onPause(b); } : undefined}
-                      className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${onPause ? ' cal-pause-band--edit' : ''}`}
-                      style={{
-                        top: `${(bStart - hourRange.startHour * 60) * PX_PER_MINUTE}px`,
-                        height: `${(bEnd - bStart) * PX_PER_MINUTE}px`,
-                      }}
-                    >
-                      <span className="cal-pause-band__label" style={{ marginLeft: `${labelLane * laneWidth}px` }}>
-                        {b.name} {b.start} to {b.end}{b.matchesGoOn ? ' · matches go on' : ''}
-                      </span>
-                    </Band>
-                  );
+                  const baseStyle = {
+                    top: `${(bStart - hourRange.startHour * 60) * PX_PER_MINUTE}px`,
+                    height: `${(bEnd - bStart) * PX_PER_MINUTE}px`,
+                  };
+                  const runs = heldLaneRuns(b, courts);
+                  const bands = runs === null
+                    ? [{ bandKey: key, runStart: 0, candidates: undefined, style: baseStyle }]
+                    : runs.map(({ start, length }) => ({
+                      bandKey: `${key}@${start}`,
+                      runStart: start,
+                      candidates: Array.from({ length }, (_, i) => start + i),
+                      style: {
+                        ...baseStyle,
+                        left: `${start * laneWidth}px`,
+                        width: `${length * laneWidth}px`,
+                        right: 'auto',
+                      },
+                    }));
+                  return bands.map(({ bandKey, runStart, candidates, style }) => {
+                    // The band's name sits in the first lane of the band no
+                    // block covers during the pause, so a block never hides it.
+                    const labelLane = pauseLabelLane(dayBlocks, courts.length, bStart, bEnd, candidates);
+                    return (
+                      <Band
+                        key={bandKey}
+                        type={onPause ? 'button' : undefined}
+                        onClick={onPause ? (e) => { e.stopPropagation(); onPause(b); } : undefined}
+                        className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${onPause ? ' cal-pause-band--edit' : ''}`}
+                        style={style}
+                      >
+                        <span className="cal-pause-band__label" style={{ marginLeft: `${(labelLane - runStart) * laneWidth}px` }}>
+                          {b.name} {b.start} to {b.end}{b.matchesGoOn ? ' · matches go on' : ''}
+                        </span>
+                      </Band>
+                    );
+                  });
                 })}
 
                 {renderUnder && renderUnder(day)}

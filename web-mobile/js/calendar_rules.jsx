@@ -61,7 +61,7 @@ export function pauseDayIndex(days, date) {
 }
 
 /** Whether pause window b holds shiaijo court (see the header). */
-function windowHolds(b, court) {
+export function windowHolds(b, court) {
   return !Array.isArray(b.courts) || b.courts.includes(court);
 }
 

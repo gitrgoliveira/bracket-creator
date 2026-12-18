@@ -163,14 +163,14 @@ func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string
 	switch c.Format {
 	case state.CompFormatMixed, state.CompFormatLeague:
 		// The draw's own pool phase (formPools, createPoolMatches,
-		// layoutPoolMatches), refusals included, minus the numbering and the
+		// layoutAndTimePoolMatches), refusals included, minus the numbering and the
 		// store.
 		pools, drawCourts, err := formPools(&c, places)
 		if err != nil {
 			return nil, blankUnbuildable(n, err.Error())
 		}
 		hasRounds := createPoolMatches(&c, pools)
-		layout.poolMatches, _ = layoutPoolMatches(&c, pools, drawCourts, hasRounds, newDayClock(&c, tourn), courtFloor)
+		layout.poolMatches, _ = layoutAndTimePoolMatches(&c, pools, drawCourts, hasRounds, newDayClock(&c, tourn), courtFloor)
 		numberPoolMatchesInPlayingOrder(layout.poolMatches)
 		AttachPoolMatches(pools, layout.poolMatches)
 		layout.pools = pools

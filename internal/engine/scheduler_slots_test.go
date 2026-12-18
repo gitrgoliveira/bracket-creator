@@ -420,7 +420,7 @@ func TestAssignSlotsBracketByesSkipCursor(t *testing.T) {
 			{ID: "m-r1-2", Court: "A", Status: state.MatchStatusScheduled},
 		},
 	}
-	assignBracketMatchSlots(rounds, newDayClock(comp, tournament), nil)
+	assignKnockoutSlots(rounds, newDayClock(comp, tournament), knockoutWaits{})
 
 	// Bye, then two real matches. All three get a time slot, but
 	// the bye does not advance the cursor: 09:00 (bye), 09:00, 09:06.
@@ -544,7 +544,7 @@ func TestAssignSlots_EmptyReturnsStartAnchorNotZero(t *testing.T) {
 		assert.Empty(t, poolEnds.courts)
 		assert.Empty(t, poolEnds.pools)
 		assert.True(t, poolEnds.latest(clock.start).Equal(dayStart), "empty pool slots end at the clock's start")
-		brkEnds := assignBracketMatchSlots(nil, clock, nil)
+		brkEnds := assignKnockoutSlots(nil, clock, knockoutWaits{})
 		assert.Empty(t, brkEnds.courts)
 		assert.True(t, brkEnds.latest(clock.start).Equal(dayStart), "empty bracket slots end at the clock's start")
 		_, _, leagueEnds := dealLeague(nil, nil, clock, nil)
@@ -555,7 +555,7 @@ func TestAssignSlots_EmptyReturnsStartAnchorNotZero(t *testing.T) {
 }
 
 // TestScheduleBronze_PlacesBronzeBeforeFinalOnSharedCourt pins the fix for the
-// court-queue ordering bug: assignBracketMatchSlots only walks Rounds, so the
+// court-queue ordering bug: assignKnockoutSlots only walks Rounds, so the
 // naginata bronze (a sibling of Rounds) kept a blank ScheduledAt and sorted
 // AFTER the final everywhere. scheduleBronze must give it the final's slot and
 // push the final one match-duration later, so bronze-then-final holds.
@@ -568,7 +568,7 @@ func TestScheduleBronze_PlacesBronzeBeforeFinalOnSharedCourt(t *testing.T) {
 		},
 		ThirdPlaceMatch: &state.BracketMatch{ID: "m-bronze", Court: "A", Status: state.MatchStatusScheduled},
 	}
-	assignBracketMatchSlots(bracket.Rounds, newDayClock(comp, nil), nil)
+	assignKnockoutSlots(bracket.Rounds, newDayClock(comp, nil), knockoutWaits{})
 	finalBefore := bracket.Rounds[1][0].ScheduledAt
 	require.NotEmpty(t, finalBefore)
 
@@ -596,7 +596,7 @@ func TestScheduleBronze_DifferentCourtInheritsFinalTimeOnly(t *testing.T) {
 		},
 		ThirdPlaceMatch: &state.BracketMatch{ID: "m-bronze", Court: "B", Status: state.MatchStatusScheduled},
 	}
-	assignBracketMatchSlots(bracket.Rounds, newDayClock(comp, nil), nil)
+	assignKnockoutSlots(bracket.Rounds, newDayClock(comp, nil), knockoutWaits{})
 	finalBefore := bracket.Rounds[1][0].ScheduledAt
 
 	scheduleBronze(bracket, newDayClock(comp, nil))
@@ -625,44 +625,44 @@ func TestAssignBracketSlots_StartAfterPoolPhase(t *testing.T) {
 	}
 
 	rounds := build()
-	assignBracketMatchSlots(rounds, newDayClock(comp, tournament), map[string]time.Time{"A": parseClockHHMM("09:24")})
+	assignKnockoutSlots(rounds, newDayClock(comp, tournament), knockoutWaits{courts: map[string]time.Time{"A": parseClockHHMM("09:24")}})
 	assert.Equal(t, "09:24", rounds[0][0].ScheduledAt, "bye takes the court start")
 	assert.Equal(t, "09:24", rounds[0][1].ScheduledAt)
 	assert.Equal(t, "09:30", rounds[0][2].ScheduledAt, "bye consumed nothing")
 	assert.Equal(t, "09:24", rounds[0][3].ScheduledAt, "a court with no pool bout waits for the latest pool end")
 
 	rounds = build()
-	assignBracketMatchSlots(rounds, newDayClock(comp, tournament), map[string]time.Time{"A": parseClockHHMM("08:00")})
+	assignKnockoutSlots(rounds, newDayClock(comp, tournament), knockoutWaits{courts: map[string]time.Time{"A": parseClockHHMM("08:00")}})
 	assert.Equal(t, "09:00", rounds[0][1].ScheduledAt, "an earlier court start never pulls before the day start")
 
 	rounds = build()
-	assignBracketMatchSlots(rounds, newDayClock(comp, tournament), nil)
+	assignKnockoutSlots(rounds, newDayClock(comp, tournament), knockoutWaits{})
 	assert.Equal(t, "09:00", rounds[0][1].ScheduledAt, "nil keeps today's behaviour")
 	assert.Equal(t, "09:06", rounds[0][2].ScheduledAt)
 }
 
-func TestPoolPhaseEndByCourt(t *testing.T) {
+func TestStoredPoolEnds(t *testing.T) {
 	tournament := &state.Tournament{ClockToElapsedMultiplier: 1.5}
 
 	t.Run("latest per court, skips blank and unparseable rows", func(t *testing.T) {
 		comp := &state.Competition{PoolMatchDurationSeconds: 240, Courts: []string{"A", "B"}}
 		per := perMatchElapsedMinutes(comp, tournament, false)
 		require.Equal(t, 6, per)
-		ends := poolPhaseEndByCourt([]state.MatchResult{
+		ends := storedPoolEnds([]state.MatchResult{
 			{Court: "A", ScheduledAt: "09:00"},
 			{Court: "A", ScheduledAt: "09:06"},
 			{Court: "A", ScheduledAt: ""},
 			{Court: "B", ScheduledAt: "bogus"},
-		}, comp, tournament)
+		}, newDayClock(comp, tournament), false).courts
 		assert.Equal(t, map[string]time.Time{"A": parseClockHHMM("09:12")}, ends)
 	})
 
 	t.Run("a hand-moved later time wins", func(t *testing.T) {
 		comp := &state.Competition{PoolMatchDurationSeconds: 240}
-		ends := poolPhaseEndByCourt([]state.MatchResult{
+		ends := storedPoolEnds([]state.MatchResult{
 			{Court: "A", ScheduledAt: "14:00"},
 			{Court: "A", ScheduledAt: "09:00"},
-		}, comp, tournament)
+		}, newDayClock(comp, tournament), false).courts
 		assert.Equal(t, parseClockHHMM("14:06"), ends["A"])
 	})
 
@@ -670,7 +670,7 @@ func TestPoolPhaseEndByCourt(t *testing.T) {
 		comp := &state.Competition{Kind: "team", TeamSize: 5, PoolMatchDurationSeconds: 240}
 		per := perMatchElapsedMinutes(comp, tournament, false)
 		require.Greater(t, per, 6)
-		ends := poolPhaseEndByCourt([]state.MatchResult{{Court: "A", ScheduledAt: "09:00"}}, comp, tournament)
+		ends := storedPoolEnds([]state.MatchResult{{Court: "A", ScheduledAt: "09:00"}}, newDayClock(comp, tournament), false).courts
 		assert.Equal(t, parseClockHHMM("09:00").Add(time.Duration(per)*time.Minute), ends["A"])
 	})
 }
@@ -968,6 +968,112 @@ func TestAssignPoolSlots_FollowTheirOwnShiaijosPauses(t *testing.T) {
 	assert.Equal(t, parseClockHHMM("13:10"), ends.latest(clock.start))
 }
 
+// A single pool dealt across several shiaijo keeps rounds in step with a
+// barrier: when a pause holds shiaijo B during round 1, shiaijo A does not
+// advance into round 2 until round 1 has ended on B, so no competitor is
+// scheduled in two matches at once. Matches without rounds (Round -1) and Swiss
+// matches (no pool) keep independent shiaijo cursors.
+func TestAssignPoolSlots_MultiShiaijoPoolRoundBarrier(t *testing.T) {
+	t.Run("single pool across two shiaijo waits at round barrier", func(t *testing.T) {
+		comp := &state.Competition{StartTime: "11:50", PoolMatchDurationSeconds: 600, Courts: []string{"A", "B"}}
+		tourn := &state.Tournament{
+			Courts:                   []string{"A", "B"},
+			ClockToElapsedMultiplier: 1.0,
+			Pauses:                   []state.Pause{{Name: "Lunch", Start: "12:00", Length: "20m", Courts: []string{"B"}}},
+		}
+		clock := newDayClock(comp, tourn)
+		slot := clock.slot(false)
+		require.Equal(t, 10*time.Minute, slot)
+
+		matches := []state.MatchResult{
+			{ID: "Pool A-0", Court: "A", Round: 0, SideAID: "p1", SideBID: "p2"},
+			{ID: "Pool A-1", Court: "B", Round: 0, SideAID: "p3", SideBID: "p4"},
+			{ID: "Pool A-2", Court: "A", Round: 1, SideAID: "p1", SideBID: "p3"},
+			{ID: "Pool A-3", Court: "B", Round: 1, SideAID: "p2", SideBID: "p5"},
+			{ID: "Pool A-4", Court: "A", Round: 2, SideAID: "p1", SideBID: "p4"},
+			{ID: "Pool A-5", Court: "B", Round: 2, SideAID: "p3", SideBID: "p5"},
+			{ID: "Pool A-6", Court: "A", Round: 3, SideAID: "p1", SideBID: "p5"},
+			{ID: "Pool A-7", Court: "B", Round: 3, SideAID: "p2", SideBID: "p4"},
+			{ID: "Pool A-8", Court: "A", Round: 4, SideAID: "p2", SideBID: "p3"},
+			{ID: "Pool A-9", Court: "B", Round: 4, SideAID: "p4", SideBID: "p5"},
+		}
+		matches, _ = assignPoolMatchSlotsFrom(matches, clock, nil)
+
+		want := []string{
+			"11:50", "11:50",
+			"12:00", "12:20",
+			"12:30", "12:30",
+			"12:40", "12:40",
+			"12:50", "12:50",
+		}
+		for i, w := range want {
+			assert.Equalf(t, w, matches[i].ScheduledAt, "match %s (round %d, court %s)", matches[i].ID, matches[i].Round, matches[i].Court)
+		}
+
+		// No competitor appears in two overlapping matches.
+		type span struct {
+			id         string
+			start, end time.Time
+		}
+		byPlayer := map[string][]span{}
+		for _, m := range matches {
+			s := parseClockHHMM(m.ScheduledAt)
+			e := s.Add(slot)
+			for _, pid := range []string{m.SideAID, m.SideBID} {
+				for _, prev := range byPlayer[pid] {
+					assert.Falsef(t, s.Before(prev.end) && prev.start.Before(e),
+						"competitor %s overlaps between %s (%s-%s) and %s (%s-%s)",
+						pid, prev.id, prev.start.Format("15:04"), prev.end.Format("15:04"),
+						m.ID, s.Format("15:04"), e.Format("15:04"))
+				}
+				byPlayer[pid] = append(byPlayer[pid], span{id: m.ID, start: s, end: e})
+			}
+		}
+
+		// A's later rounds start no earlier than B's earlier rounds end.
+		for _, b := range matches {
+			if b.Court != "B" {
+				continue
+			}
+			bEnd := parseClockHHMM(b.ScheduledAt).Add(slot)
+			for _, a := range matches {
+				if a.Court != "A" || a.Round <= b.Round {
+					continue
+				}
+				aStart := parseClockHHMM(a.ScheduledAt)
+				assert.Falsef(t, aStart.Before(bEnd),
+					"A's round %d (%s at %s) started before B's round %d (%s ended at %s)",
+					a.Round, a.ID, a.ScheduledAt, b.Round, b.ID, bEnd.Format("15:04"))
+			}
+		}
+	})
+
+	t.Run("Round -1 and Swiss matches have no round barrier", func(t *testing.T) {
+		comp := &state.Competition{StartTime: "11:50", PoolMatchDurationSeconds: 600, Courts: []string{"A", "B"}}
+		clock := newDayClock(comp, lunchOn("B"))
+
+		noRounds := []state.MatchResult{
+			{ID: "Pool A-0", Court: "A", Round: -1},
+			{ID: "Pool A-1", Court: "B", Round: -1},
+			{ID: "Pool A-2", Court: "A", Round: -1},
+			{ID: "Pool A-3", Court: "B", Round: -1},
+		}
+		noRounds, _ = assignPoolMatchSlotsFrom(noRounds, clock, nil)
+		assert.Equal(t, "12:00", noRounds[2].ScheduledAt, "Round -1 on A runs through B's pause")
+		assert.Equal(t, "13:00", noRounds[3].ScheduledAt)
+
+		swiss := []state.MatchResult{
+			{ID: "Swiss-R1-0", Court: "A", Round: 1},
+			{ID: "Swiss-R1-1", Court: "B", Round: 1},
+			{ID: "Swiss-R2-0", Court: "A", Round: 2},
+			{ID: "Swiss-R2-1", Court: "B", Round: 2},
+		}
+		swiss, _ = assignPoolMatchSlotsFrom(swiss, clock, nil)
+		assert.Equal(t, "12:00", swiss[2].ScheduledAt, "Swiss on A runs through B's pause")
+		assert.Equal(t, "13:00", swiss[3].ScheduledAt)
+	})
+}
+
 // The ends keep the day a stored "HH:MM" loses: a pool running past midnight
 // ends on the next day of the clock.
 func TestAssignPoolSlots_EndsKeepTheDayPastMidnight(t *testing.T) {
@@ -1002,7 +1108,7 @@ func TestAssignBracketSlots_FollowTheirOwnShiaijosPauses(t *testing.T) {
 	// final is pushed one slot to 12:00 and then past A's lunch.
 	b := build("A")
 	clock := newDayClock(comp, lunchOn("A"))
-	ends := assignBracketMatchSlots(b.Rounds, clock, nil)
+	ends := assignKnockoutSlots(b.Rounds, clock, knockoutWaits{})
 	assert.Equal(t, "11:40", b.Rounds[0][0].ScheduledAt)
 	assert.Equal(t, "11:40", b.Rounds[0][1].ScheduledAt)
 	assert.Equal(t, "11:50", b.Rounds[1][0].ScheduledAt)
@@ -1016,7 +1122,7 @@ func TestAssignBracketSlots_FollowTheirOwnShiaijosPauses(t *testing.T) {
 	// Lunch on B only: the same final is pushed to 12:00 and stays there.
 	b = build("A")
 	clock = newDayClock(comp, lunchOn("B"))
-	assignBracketMatchSlots(b.Rounds, clock, nil)
+	assignKnockoutSlots(b.Rounds, clock, knockoutWaits{})
 	scheduleBronze(b, clock)
 	assert.Equal(t, "12:00", b.Rounds[1][0].ScheduledAt, "B's lunch does not hold A")
 
@@ -1024,7 +1130,7 @@ func TestAssignBracketSlots_FollowTheirOwnShiaijosPauses(t *testing.T) {
 	comp.StartTime = "11:50"
 	b = build("B")
 	clock = newDayClock(comp, lunchOn("B"))
-	assignBracketMatchSlots(b.Rounds, clock, nil)
+	assignKnockoutSlots(b.Rounds, clock, knockoutWaits{})
 	assert.Equal(t, "12:00", b.Rounds[1][0].ScheduledAt)
 	assert.True(t, scheduleBronze(b, clock).IsZero(), "the final is not pushed from another shiaijo")
 	assert.Equal(t, "13:00", b.ThirdPlaceMatch.ScheduledAt, "the bronze skips its own shiaijo's lunch")

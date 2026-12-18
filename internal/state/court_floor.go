@@ -55,7 +55,7 @@ type CourtWindow struct {
 // in minutes since midnight for compID on each court it holds matches on.
 // It reads pool matches and bracket matches (including any 3rd-place match) in
 // ONE walk. A bracket bye (a completed match with an empty side) contributes its
-// start time but zero duration, mirroring assignBracketMatchSlots.
+// start time but zero duration, mirroring assignKnockoutSlots.
 // An end past midnight is not wrapped: it reads >= 1440. Returns an empty/nil map
 // if the competition has no slots.
 func (s *Store) CourtWindows(compID string, minutes SlotMinutes) (map[string]CourtWindow, error) {

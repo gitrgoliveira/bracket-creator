@@ -354,7 +354,7 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 				Status: state.MatchStatusScheduled,
 				Court:  court,
 				// ScheduledAt is populated below by
-				// assignBracketMatchSlots, uniform start times
+				// assignKnockoutSlots, uniform start times
 				// were retired in T150.
 			}
 
@@ -484,7 +484,7 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 			Court:        bronzeDefaultCourt(finalCourt, comp.Courts),
 		}
 		// Give the bronze a real time slot just before the final on its court:
-		// assignBracketMatchSlots above only walked Rounds, so the bronze would
+		// assignKnockoutSlots above only walked Rounds, so the bronze would
 		// otherwise stay blank and sort AFTER the final everywhere. Must run
 		// after the bronze's court is set above.
 		scheduleBronze(bracket, clock)

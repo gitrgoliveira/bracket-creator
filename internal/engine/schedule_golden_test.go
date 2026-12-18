@@ -723,7 +723,7 @@ func TestScheduleGolden(t *testing.T) {
 		case state.CompFormatKnockout:
 			bracket := buildKnockoutBracket(gc.PlayerCount, comp.Courts, gc.Bronze)
 			clock := newDayClock(comp, tourn)
-			koEnd := assignBracketMatchSlots(bracket.Rounds, clock, floorTimeMap).latest(clock.start)
+			koEnd := assignKnockoutSlots(bracket.Rounds, clock, knockoutWaits{courts: floorTimeMap}).latest(clock.start)
 			if gc.Bronze && bracket.ThirdPlaceMatch != nil {
 				scheduleBronze(bracket, clock)
 			}
@@ -779,8 +779,8 @@ func TestScheduleGolden(t *testing.T) {
 				qualifiers = 2
 			}
 			bracket := buildKnockoutBracket(qualifiers, comp.Courts, gc.Bronze)
-			koCourtStart := knockoutCourtStart(poolMatches, comp, tourn, floorTimeMap)
-			koEnd := assignBracketMatchSlots(bracket.Rounds, clock, koCourtStart).latest(clock.start)
+			storedEnds := storedPoolEnds(poolMatches, clock, true)
+			koEnd := assignKnockoutSlots(bracket.Rounds, clock, knockoutWaitsFrom(storedEnds, comp, floorTimeMap)).latest(clock.start)
 			if gc.Bronze && bracket.ThirdPlaceMatch != nil {
 				scheduleBronze(bracket, clock)
 			}

@@ -122,7 +122,7 @@ Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL
 
 **Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked: never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20); the gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots; a label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
-Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 17); treat them as drift to fold back, not as license to invent more.
+Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
 
 | Size | Use |
 |---|---|
@@ -224,11 +224,11 @@ Reuse these queries rather than inventing new ones. Reduced motion is handled se
 |---|---|---|
 | Connectors | 0 | SVG lines under bracket cards |
 | Cards | 1 | `.bc-match` |
-| Body tabs | 9 | Sticky secondary nav |
-| Viewer tabs | 10 | Sticky primary nav |
+| Viewer tabs | 9 | `.viewer__tabs` |
+| Viewer head | 10 | `.viewer__head` |
 | Top bar | 30 | `.topbar-stack` |
 | Popovers | 50 | `.court-popover` |
-| Sticky action rows | 60 | Admin tab/action sticky bar |
+| Picker lists | 60 | `.pmf__dropdown`, `.lineup-name__dropdown` |
 | Tooltip | 200 | `.tw-tooltip` |
 | Announcement cards | 900 | `.announcement-overlay` |
 | Modals | 1000 | `.modal-backdrop`, including the score editor overlays, the public match card and the lineup panel |
@@ -348,13 +348,13 @@ The one rule that spans **every** surface showing a matchup: scoreboard, score e
 | **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal (use `--shiro-edge` only on dark TV/overlay surfaces) | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
 | **Aka** (Red) | `--red-soft` tint, or solid `--red` when emphasized | `--red` | no badge: the tint carries it. Same `sr-only` rule | **right** (horizontal) / **top** (bracket tree) |
 
-The hatch on Shiro is load-bearing, and more so now that the badge is gone: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue that lets the text badge go. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side.
+The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue besides position. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side.
 
 **Color area scales with the component** (Principle 2):
 
-- **Full scoreboard** ([display.jsx](web-mobile/js/display.jsx)): flood the whole half: tinted background, 6px top bar. No side label: the SHIRO/AKA headings went with bc-sccl, position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
-- **Score editor / bracket card / pool row / schedule row**: these are dense and were the weak spot: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge: bc-sccl removed every one. Don't rely on a hairline.
-- **Smallest rows**: the tinted segment IS the minimum: the compact schedule's 14×14 `A`/`S` squares were removed with every other badge (bc-sccl) and the row's two names are tinted instead. Below that, stop shrinking the cue and give the side real area.
+- **Full scoreboard** ([display.jsx](web-mobile/js/display.jsx)): flood the whole half: tinted background, 6px top bar. No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
+- **Score editor / bracket card / pool row / schedule row**: these are dense: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge. Don't rely on a hairline.
+- **Smallest rows**: the tinted segment IS the minimum: the compact schedule row tints its two names and carries no `A`/`S` square. Below that, stop shrinking the cue and give the side real area.
 
 **Never** swap side order by seeding: geometry is the rule (see Match cards). And the text label (`sr-only`, or visible on the watchlist hero) and position are redundant with color on purpose: color is never the *only* signal, so the distinction holds for color-blind operators and washed-out projectors. The surfaces that carry no text at all are exactly the TV board and the bracket card, each by its own ruling (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
 
@@ -398,7 +398,7 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Running strip chip: `.running-strip__chip`
 
-[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (recoloured off red: running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
+[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
 
 ### Tournament-card add: `.tcard--add`
 
@@ -519,7 +519,7 @@ Shared primitives live in [web-mobile/js/ui.jsx](web-mobile/js/ui.jsx) and are a
 
 ### Build pipeline
 
-`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`), The `//go:embed web-mobile/...` lines in `main.go` then embed `dist/`, `index.html`, the two icons and `vendor/fonts` in the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
+`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`). The `//go:embed web-mobile/...` lines in `main.go` then embed `dist/`, `index.html`, the two icons and `vendor/fonts` in the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
 
 ## 8. Bracket generator (`web/`)
 

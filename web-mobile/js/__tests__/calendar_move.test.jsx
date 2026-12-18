@@ -179,6 +179,17 @@ describe('dropTarget', () => {
     expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
       .toEqual({ day: 1, startMins: 780, courts: ['B'] });
   });
+  it('judges the start against snapCourts while returning the hovered shiaijo', () => {
+    const scoped = {
+      ...geometry,
+      days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks: [{ startMins: 720, endMins: 780, courts: ['A'] }] }],
+    };
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'], snapCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 780, courts: ['B'] });
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 730, courts: ['B'] });
+  });
   it('has no start when a late pause leaves none before midnight', () => {
     const late = { ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 2000, breaks: [{ startMins: 23 * 60 + 40, endMins: 24 * 60 }] }] };
     const t = dropTarget({ geometry: late, blockLeft: 0, blockTop: 100 + (23 * 60 + 45 - 8 * 60), pointerX: 20, pointerY: 400, blockCourts: ['A'] });

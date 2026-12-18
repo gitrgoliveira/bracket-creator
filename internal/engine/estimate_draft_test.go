@@ -358,6 +358,78 @@ func TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts(t *testi
 	assert.NotContains(t, names, "Court C break")
 }
 
+// TestEstimateDraft_BreaksCourtInheritanceAndDefaults checks draft break filtering
+// for inherited competition shiaijo, pauses naming removed shiaijo, and raw
+// tournaments with no shiaijo set.
+func TestEstimateDraft_BreaksCourtInheritanceAndDefaults(t *testing.T) {
+	cases := []struct {
+		name        string
+		tournCourts []string
+		compCourts  []string
+		want        []string
+		pauses      []state.Pause
+	}{
+		{
+			name:        "competition with no courts inherits tournament courts",
+			tournCourts: []string{"A", "B", "C"},
+			compCourts:  nil,
+			want:        []string{"Lunch", "Court C break"},
+			pauses: []state.Pause{
+				{Name: "Lunch", Start: "12:00", Length: "1h"},
+				{Name: "Court C break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			},
+		},
+		{
+			name:        "pause naming only removed shiaijo holds none",
+			tournCourts: []string{"A", "B"},
+			compCourts:  []string{"A", "B"},
+			want:        []string{"Lunch"},
+			pauses: []state.Pause{
+				{Name: "Lunch", Start: "12:00", Length: "1h"},
+				{Name: "Removed court break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			},
+		},
+		{
+			name:        "raw tournament with empty courts defaults to A",
+			tournCourts: nil,
+			compCourts:  nil,
+			want:        []string{"Court A break"},
+			pauses: []state.Pause{
+				{Name: "Court A break", Start: "13:00", Length: "30m", Courts: []string{"A"}},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			eng, _, _ := setupTestEngine(t)
+			tourn := &state.Tournament{
+				Name:         "TournBreaks",
+				Date:         "01-05-2026",
+				DurationDays: 1,
+				Courts:       tc.tournCourts,
+				Pauses:       tc.pauses,
+			}
+			comp := &state.Competition{
+				Format:    state.CompFormatKnockout,
+				Kind:      "individual",
+				Courts:    tc.compCourts,
+				StartTime: "09:00",
+				Date:      "01-05-2026",
+			}
+
+			draft, err := eng.EstimateDraft(comp, tourn, 8)
+			require.NoError(t, err)
+
+			names := make([]string, len(draft.Timing.Breaks))
+			for i, b := range draft.Timing.Breaks {
+				names[i] = b.Name
+			}
+			assert.Equal(t, tc.want, names)
+		})
+	}
+}
+
 // TestEstimateDraft_Bounds verifies validation on entry counts and nil competition.
 func TestEstimateDraft_Bounds(t *testing.T) {
 	eng, _, _ := setupTestEngine(t)

@@ -108,6 +108,9 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 		return DraftEstimate{}, validationErrorf("Participants must be a whole number from 1 to %d.", MaxEstimateParticipants)
 	}
 
+	// Normalize tournament defaults so PauseHolds sees defaulted shiaijo when Courts is empty.
+	_, normTourn := normalizedEstimateInputs(comp, tournament)
+
 	est, poolMatches, knockoutMatches, err := estimateForPlayers(comp, tournament, participants, nil)
 	if err != nil {
 		return DraftEstimate{}, err
@@ -120,7 +123,7 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 		Timing: DraftTiming{
 			Multiplier:   tournamentMultiplier(tournament),
 			AllowancePct: tournamentAllowancePct(tournament),
-			Breaks:       draftBreaks(tournament, comp.Date, InheritedDrawCourts(comp.Courts, tournament)),
+			Breaks:       draftBreaks(normTourn, comp.Date, InheritedDrawCourts(comp.Courts, normTourn)),
 		},
 	}, nil
 }

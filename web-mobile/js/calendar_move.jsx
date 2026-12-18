@@ -86,11 +86,13 @@ export function snapStart(mins, breaks, courts) {
  * }
  * block: { left, top } the dragged block's top left corner on screen,
  *        { courts } its shiaijo labels, { minCourtIdx }
+ * snapCourts: optional shiaijo the start is judged against (defaults to the
+ *             hovered courts; used for a drawn competition that keeps its own)
  *
  * Returns { day, startMins, courts } or null when the block is not over a day;
  * startMins is null when no start fits there (snapStart).
  */
-export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, blockCourts }) {
+export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, blockCourts, snapCourts }) {
   const days = geometry?.days || [];
   const over = days.find((d) => pointerX >= d.left && pointerX < d.right && pointerY >= d.top - 40 && pointerY <= d.bottom + 40);
   if (!over) return null;
@@ -100,7 +102,7 @@ export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, 
   const currentMin = indices.length ? Math.min(...indices) : 0;
   const wantedMin = Math.round((blockLeft - over.left) / laneWidth);
   const courts = shiftLanes(blockCourts, allCourts, wantedMin - currentMin);
-  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks, courts);
+  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks, snapCourts ?? courts);
   return { day: over.day, startMins, courts };
 }
 

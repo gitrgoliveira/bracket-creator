@@ -499,6 +499,7 @@ export function AdminCalendarPage({
       const target = dropTarget({
         geometry: readGeometry(), blockLeft: x - st.grabX, blockTop: y - st.grabY,
         pointerX: x, pointerY: y, blockCourts: comp.placement.courts || [],
+        snapCourts: isDrawn(comp) ? comp.placement.courts || [] : undefined,
       });
       const hint = target ? drawnDragHint(comp, target.courts) : '';
       if (target && isDrawn(comp)) target.courts = comp.placement.courts || [];

@@ -382,11 +382,12 @@ flowchart LR
     net["Network<br/>PORT · BIND_ADDRESS"] --> app["mobile-app<br/>startup"]
     data["Data<br/>TOURNAMENT_DATA_DIR"] --> app
     auth["Auth<br/>LOCK_PASSWORD<br/>TOURNAMENT_PASSWORD_HASH"] --> app
-    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>TRUSTED_PROXIES<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
+    lim["Limits and features<br/>SSE_MAX_CLIENTS<br/>TRUSTED_PROXIES<br/>NO_UPDATE_CHECK<br/>ENABLE_TOURNAMENT_SCHEDULE"] --> app
 ```
 
 Each variable has a command-line flag where the table lists one; a flag given on the command
-line wins over its variable.
+line wins over its variable. The update check is the exception: the flag or the variable alone
+switches it off.
 
 | Variable | Flag | Default | Purpose |
 |---|---|---|---|
@@ -397,6 +398,8 @@ line wins over its variable.
 | `TOURNAMENT_PASSWORD_HASH` | (none) | (none) | bcrypt hash for locked mode (root-owned, never in the image) |
 | `SSE_MAX_CLIENTS` | (none) | 5000 | SSE subscriber cap |
 | `TRUSTED_PROXIES` | (none) | (none: no proxy trusted) | IP addresses and CIDR ranges of the proxies allowed to name a visitor's address (`X-Forwarded-For`, `X-Real-IP`) for the per-address rate limit; the Compose files set it to Caddy's fixed address on their network, `172.30.42.2` |
+| `NO_UPDATE_CHECK` | `--no-update-check` | false | never ask GitHub whether a newer release exists (refer to [The one outside call](network-architecture.md#the-one-outside-call)) |
+| `UPDATE_CHECK_URL` | (none) | GitHub's releases API | for development only: where the update check reads releases, accepted only on this computer (refer to [Try the update notice](../dev-guide/contributing.md#try-the-update-notice)) |
 | `ENABLE_TOURNAMENT_SCHEDULE` | (none) | off | feature flag for the schedule UI |
 
 Generate the bcrypt hash with `bracket-creator hash-password`. In cloud deployments the secrets
@@ -407,7 +410,7 @@ are written to a protected, root-owned file on the instance, never baked into th
 - **Stateless app, stateful disk**: the container can be recreated freely. Only the data volume
   matters. Auto-restart + a persistent disk = self-healing after reboots.
 - **Zero-dependency runtime**: no DB, no cache, no message broker. Only the binary, a TLS proxy,
-  and a disk.
+  and a disk. The daily update check needs the internet, and nothing depends on its answer.
 - **Graceful shutdown** (30 s): lets in-flight writes finish and SSE streams close cleanly before
   a container restart. It then takes the closing backup copy if the data changed since the newest
   daily copy.

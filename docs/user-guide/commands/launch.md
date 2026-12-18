@@ -3,10 +3,14 @@
 Running `bracket-creator` with no command opens the tournament app the way a double-click does. It is what the Start-menu entry, the Mac app and the Linux application menu start.
 
 ```
-bracket-creator
+bracket-creator [--no-update-check]
 ```
 
-It takes no flags and no arguments: a word after it that is not a command is an error. `bracket-creator --help` lists the commands.
+| Flag | Default | Description |
+|------|---------|-------------|
+| `--no-update-check` | unset (or `$NO_UPDATE_CHECK=true`) | Never ask GitHub whether a newer release exists. Refer to [Check for updates](../install/update-check.md). |
+
+It takes no arguments: a word after it that is not a command is an error. `bracket-creator --help` lists the commands.
 
 ## What it does
 
@@ -54,6 +58,7 @@ The **Court address** button on the organiser page shows the address the devices
 | **Open organiser page** | Opens the organiser page in the browser, or the folder page while no folder is open. |
 | **Show court address (QR)** | Opens the organiser page with the Court address window showing. |
 | **Open tournament folder** | Opens the open tournament's folder in the file manager. |
+| **Check for updates: On** or **Off** | Selecting it switches the [check for a newer release](../install/update-check.md) on or off. Greyed, it reads **Check for updates: Off (start option)** when the flag or the variable switched the check off. |
 | **Quit Bracket Creator** | Stops the app. While matches are running it reads, for example, **Quit (2 matches running: courts disconnect)**. |
 
 ## Stopping a copy with no icon
@@ -77,6 +82,7 @@ A copy that shows the icon has no Stop button: its **Quit Bracket Creator** does
 | `PORT` | The first port tried, instead of 8080. From a port outside 8080 to 8099, the twenty ports from it are tried. |
 | `TRUSTED_PROXIES` | As for [mobile-app](mobile-app.md#environment-variables). |
 | `SSE_MAX_CLIENTS` | The most devices that can follow live updates at once, 5000 unless set. |
+| `NO_UPDATE_CHECK` | As for [mobile-app](mobile-app.md#environment-variables). It wins over the icon's menu. |
 
 `TOURNAMENT_DATA_DIR` and `BIND_ADDRESS` are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. `LOCK_PASSWORD` counts as set unless it is empty or one of `0`, `f`, `F`, `false`, `FALSE` or `False`. If it is set, or `TOURNAMENT_PASSWORD_HASH` is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with `bracket-creator mobile-app --lock-password`.
 
@@ -86,7 +92,7 @@ Bracket Creator keeps two files of its own on each computer, outside every tourn
 
 | File | Windows | macOS | Linux |
 |---|---|---|---|
-| Recent tournaments | `%APPDATA%\bracket-creator\launcher.json` | `~/Library/Application Support/bracket-creator/launcher.json` | `~/.config/bracket-creator/launcher.json` |
+| Recent tournaments, and whether the check for updates is off | `%APPDATA%\bracket-creator\launcher.json` | `~/Library/Application Support/bracket-creator/launcher.json` | `~/.config/bracket-creator/launcher.json` |
 | Launch log | `%LOCALAPPDATA%\bracket-creator\launch.log` | `~/Library/Caches/bracket-creator/launch.log` | `~/.cache/bracket-creator/launch.log` |
 
 The launch log records what each start did. A double-click has no window to print to, so this file is where to look when Bracket Creator does not open.

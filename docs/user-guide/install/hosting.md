@@ -51,6 +51,17 @@ Do not strip or rewrite the `Cache-Control`, `ETag`, `Content-Encoding` and `Var
 
 `make go/build` builds the front end first, with `make frontend/build`, and then the binary. The front end build needs Node.js, because it runs a pinned esbuild through `npx`. It also downloads the four Preact files once, and again only when the saved copies do not match their checksums. A packager without `npx` stages esbuild first and passes it in: `make frontend/build ESBUILD=/path/to/esbuild`. The binary holds the whole front end, so rebuild it after any change to the web files.
 
+## Update check
+
+The server asks GitHub once a day whether a newer release exists, and tells the organiser on the admin pages. It needs outgoing HTTPS to `api.github.com`. Where that is blocked, the check fails quietly and the app works as usual. The lean images carry their own certificate roots, so there is nothing to mount.
+
+To stop the app contacting GitHub, set `NO_UPDATE_CHECK=true`:
+
+- **Docker baseline:** set it in `app.env`, then run `docker compose up -d`.
+- **GCP and Oracle:** Terraform writes `app.env` when it creates the instance. Add the line to `/opt/app/app.env` on the instance, then run `sudo docker compose up -d` in `/opt/app`. An instance Terraform creates again starts without the line.
+
+Refer to [Check for updates](update-check.md) for what the request carries and what the organiser sees.
+
 ## Backups
 
 The app keeps its daily backup copies in the `backups/` folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to [Backup and restore](../organisers/backup-and-restore.md).

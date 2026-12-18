@@ -44,6 +44,30 @@ flowchart TB
 > (In production HTTPS comes from the proxy, so browser secure-context features work even though
 > the app itself serves plain HTTP.)
 
+### The one outside call
+
+The app makes one call beyond its own network: it asks GitHub's releases API which release is the
+newest, so organisers learn of a newer or a withdrawn version. The server makes the call, never a
+browser.
+
+| Aspect | Value |
+|---|---|
+| Destination | `https://api.github.com/repos/gitrgoliveira/bracket-creator` (outgoing 443) |
+| Requests in one check | `GET /releases/latest`, then, when the server runs an exact release, `GET /releases/tags/<tag>` for that release's notes |
+| Sent | `User-Agent: bracket-creator/<version>` and an `Accept` header; nothing about the tournament |
+| When | 5 s after startup, then every 24 hours. After a failure: 10 minutes, then twice as long each time, up to 24 hours |
+| Limits | 10 s for a whole check, 1 MiB for an answer |
+| Switched off by | `--no-update-check`, `NO_UPDATE_CHECK=true`, or the tray entry in launch mode |
+
+The check runs in the background and nothing waits for it. A failure is one log line and changes
+no page. The last good answer stays in memory, and pages read it from `GET /api/update`, which
+answers only a signed-in organiser. Each organiser page reads it as it opens, so nothing is pushed
+over SSE. A build with no release number (a branch, a commit or changed files) asks nothing.
+
+The lean container images have no certificate store, so the binary carries the public certificate
+roots and uses them only where the system has none. Refer to
+[Check for updates](../user-guide/install/update-check.md) for what the organiser sees.
+
 ## 2. Protocols on the wire
 
 Two channels share the one HTTPS origin:

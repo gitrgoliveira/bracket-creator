@@ -140,6 +140,8 @@ would pull it into `audit-ci`'s scope.
                      zone, and the frame helpers (see its closing note on editors)
     lib/editor.mjs   the score editor's selector, its Start match and two-tap
                      Finish, and the individual board's ippon and commit buttons
+    lib/fake_releases.mjs
+                     stands in for GitHub's releases for the update notice
     lib/card.mjs     the landing page's card captures, each a region of a page
     lib/scope.mjs    which groups a set of changed files reaches (SINCE=)
     lib/seed.mjs     runs scripts/setup_tournament.py for the demo tournament
@@ -227,6 +229,27 @@ capturing computer: the folder page's home folder and today's date (shown as
 `/Users/organiser` and 20 Jun 2026), and the Court address window's network
 addresses (shown as the docs' example, `192.168.1.10`). The recipe file says
 which fields, and asserts the real home folder never reaches the picture.
+
+## The update check
+
+Every server the harness starts, and every one an e2e journey starts, runs with
+`NO_UPDATE_CHECK=1` (`lib/server.mjs`). With the check on, each would ask GitHub
+for the newest release, and an organiser capture would change as soon as one
+shipped.
+
+The `update` group (`recipes/update.mjs`) is the one exception, since the notice
+is its subject:
+
+    make docs/screenshots FAMILY=update
+
+It starts two more servers with the check on, one for `update-notice` and one
+for `update-warning`, and points each at a fake releases server on this computer
+(`lib/fake_releases.mjs`) through `UPDATE_CHECK_URL`. The fake reads the running
+version from the request and answers one patch above it, so raising
+`DOCS_CAPTURE_VERSION` needs no change here. The app makes its first check 5
+seconds after it starts, so this group's seed takes a little over 10 seconds.
+Only a build stamped with a release asks at all, which `make docs/screenshots`
+makes; the seed says so when no answer comes.
 
 ## The rule that shapes the seeding
 

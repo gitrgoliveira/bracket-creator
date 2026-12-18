@@ -29,6 +29,8 @@ services:
       - LOCK_PASSWORD=false
       # When LOCK_PASSWORD=true, supply a bcrypt hash of the password here:
       # - TOURNAMENT_PASSWORD_HASH=
+      # Set to 'true' so the app never asks GitHub whether a newer release exists
+      - NO_UPDATE_CHECK=false
     ports:
       # Exposes the live tournament manager on host port 8081.
       - "8081:8080"
@@ -61,6 +63,8 @@ services:
   #     - LOCK_PASSWORD=false
   #     # When LOCK_PASSWORD=true, supply a bcrypt hash of the password here:
   #     # - TOURNAMENT_PASSWORD_HASH=
+  #     # Set to 'true' so the app never asks GitHub whether a newer release exists
+  #     - NO_UPDATE_CHECK=false
   #   ports:
   #     # Exposes the PDF-capable live tournament manager on host port 8082.
   #     - "8082:8080"

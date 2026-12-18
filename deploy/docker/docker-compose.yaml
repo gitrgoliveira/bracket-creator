@@ -16,6 +16,7 @@ services:
   app:
     image: ghcr.io/gitrgoliveira/bracket-creator-mobile-pdf:latest
     restart: unless-stopped
+    # Passwords, limits and the update check (NO_UPDATE_CHECK) are set there.
     env_file:
       - app.env
     environment:

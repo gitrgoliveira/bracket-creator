@@ -50,6 +50,9 @@ The same binary ships three things:
 - the legacy one-shot Excel web form (`serve`);
 - the real-time tournament app (`mobile-app`).
 
+The tournament app makes one outside call: it asks GitHub which release is the newest (refer to
+[The one outside call](network-architecture.md#the-one-outside-call)).
+
 All web assets are embedded at build time, so there is
 nothing to install beyond the binary itself. Besides its live state, the tournament app exports
 a competition's results as an Excel workbook and prints PDFs on demand.
@@ -205,7 +208,7 @@ The handler files fall into these groups:
 - **Matches and scoring:** match, score events, decision, daihyosen, eligibility, match history.
 - **Teams and people:** participants, registration, lineup, team members.
 - **Public surfaces:** viewer, display, time, version, auth config.
-- **Tournament and files:** tournament, announcements, backup and restore, export, print, import, branding, sponsors, reset.
+- **Tournament and files:** tournament, announcements, backup and restore, export, print, import, branding, sponsors, reset, update check.
 
 Handlers call the engine for anything rule-bound, and also use the store directly. The viewer
 endpoints read from it, and the score handlers open the transaction themselves ([Write path](#5-write-path-recording-a-score-acid-broadcast)).
@@ -217,6 +220,11 @@ handlers. It checks on startup and then every hour. It writes a copy to the data
 `backups/` directory when the newest one is at least a day old and the tournament has changed.
 A clean shutdown takes one more copy when the tournament has changed since the newest one,
 however recent that is.
+
+The update check (`internal/update`) also runs beside the handlers. `cmd` starts one checker for
+the process, not one for each open folder, and passes it to the router. It keeps GitHub's last
+good answer in memory. The organiser-only `GET /api/update` reads that answer and never waits for
+the network.
 
 Server hardening (constants in `cmd/mobile_app.go`):
 

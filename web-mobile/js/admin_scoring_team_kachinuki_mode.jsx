@@ -406,12 +406,13 @@ export function useKachinukiBoutMode({
   // A removal lowers maxSubPos or manualMaxPos, but positionCount is floored at
   // teamSize, so subsRaw must never be trimmed BELOW the new positionCount:
   // otherwise the state array falls short of positions.length (pinned by the
-  // floor), the render-only extension (above) patches the gap every render
-  // without ever committing, updateSub(idx) then silently misses the regrown
-  // rows, and the [subs] disarm effect thrashes on a fresh identity each render
-  // (mp-gmcg review F1). Resize to exactly the post-removal positionCount, via
-  // the SAME clampPositionCount that sizes positionCount above — trailing rows
-  // the floor still shows are re-seeded from the server baseline.
+  // floor), reconcileRowsToPositions (admin_scoring_team_rows.jsx) patches the
+  // gap every render without ever committing, updateSub(idx) then silently
+  // misses the regrown rows, and the effects keyed on subs there see a fresh
+  // identity each render (mp-gmcg review F1). Resize to exactly the
+  // post-removal positionCount, via the SAME clampPositionCount that sizes
+  // positionCount (admin_scoring_team.jsx) — trailing rows the floor still
+  // shows are re-seeded from the server baseline.
   const resizeSubsTo = (prev, target) => {
     const kept = prev.slice(0, target);
     return kept.length >= target ? kept : [...kept, ...serverSubs.slice(kept.length, target)];

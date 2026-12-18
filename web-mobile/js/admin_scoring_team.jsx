@@ -611,7 +611,8 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // roster comes from compMeta.players. rosterFor expects the team object (with
   // metadata array); resolveLineupTeamId matches by name.
   //
-  // bc-pnum: sideKey below (sideLookupKey, competitor_identity.jsx) prefers
+  // bc-pnum (the lookup itself is sideTeam in admin_scoring_team_members.jsx):
+  // sideKey (sideLookupKey, competitor_identity.jsx) prefers
   // side.id over side.name -- a real id decides, since a UUID never
   // coincidentally equals another team's display name. `pid` mirrors that
   // same id-else-name preference for each
@@ -629,7 +630,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // name path must stay reachable for an id-less `side` to recover via
   // that lookup at all. This is left as a string compare rather than
   // switched to the id-decides-then-stop object form for the same reason
-  // as the sibling sideAKey/sideBKey composite below.
+  // as the sibling sideAKey/sideBKey composite in that module.
   const allPlayers =
     (compMeta?.players?.length ? compMeta.players : null)
     || (compMeta?.config?.players)
@@ -734,7 +735,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
 
   // mp-gmcg: reopen a completed kachinuki match (POST .../reopen): status
   // back to running, winner/decision cleared, bout log kept; and (bc-tmfn)
-  // the same door for Clear withdrawal and reopen (RecordedWithdrawal below).
+  // the same door for Clear withdrawal and reopen (RecordedWithdrawal, admin_scoring_team_panels.jsx).
   // This POST is a direct API call, NOT a score write, so it does NOT flow
   // through the host's onEditScore channel. Neither door closes the editor:
   // the hosts resolve the open match from live data (the Scores tab, the

@@ -86,7 +86,7 @@ export function TeamBoutRow({
   // Same lineup→competitor resolution buildPatch uses (DRY).
   const { aName: playerAName, bName: playerBName, aMemberId: playerAMemberId, bMemberId: playerBMemberId } = playerNamesForBout(idx);
   // bc-pnum: the squad member label riding beside each side's name
-  // (squadLabelFor, passed in as a prop from admin_scoring_team.jsx). bc-dnst: on
+  // (squadLabelFor, defined in admin_scoring_team_labels.jsx and passed in as a prop). bc-dnst: on
   // a fixed-order numbered position with no resolved fighter yet,
   // fall back to the seeded BLANK MEMBER's own label (slotLabelFor)
   // -- the number belongs to that member, not to the row, so an
@@ -112,8 +112,8 @@ export function TeamBoutRow({
   // not positions, and legitimately repeat the fighter who stays on.
   //
   // bc-dnst: roster entries are now a mix of squad-member objects
-  // and plain legacy-name strings (rosterForSide, passed in as a prop
-  // from admin_scoring_team.jsx). An entry
+  // and plain legacy-name strings (rosterForSide, defined in
+  // admin_scoring_team_members.jsx and passed in as a prop). An entry
   // is dropped when its id appears in lineup.memberIds at another
   // position, or its name matches a NON-BLANK name at another
   // position; a blank-named object entry is compared by id only
@@ -151,7 +151,7 @@ export function TeamBoutRow({
   // bc-dnst: pickManual also takes the picked squad-member object
   // (LineupNameInput's second onSelect argument) and stores its id
   // on the sub as `${sideKey}MemberIdOverride`, alongside the name.
-  // playerNamesForBout (passed in as a prop from admin_scoring_team.jsx)
+  // playerNamesForBout (defined in admin_scoring_team_labels.jsx, passed in as a prop)
   // reads it ahead of the name-based
   // overrideId lookup, which cannot resolve a BLANK squad slot (an
   // empty name matches nothing uniquely) -- storing the id directly

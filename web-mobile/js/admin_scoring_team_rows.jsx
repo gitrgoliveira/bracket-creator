@@ -512,7 +512,7 @@ export function useTeamSheetRows({
   // representative-bout panel say so. Neither promises "and reopen" or
   // "back on the court": the server may return the match to the queue
   // instead of straight to running (a fusensho, or a chained fusenpai whose
-  // bar moves on, see RecordedWithdrawal above), so the one thing both
+  // bar moves on, see RecordedWithdrawal, admin_scoring_shared.jsx), so the one thing both
   // sentences can truthfully say is that the button fights the tie, not
   // where it lands first.
   const decisionNoun = decisionWord(m.decision) || "withdrawal";

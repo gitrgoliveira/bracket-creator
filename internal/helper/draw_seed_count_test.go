@@ -151,29 +151,11 @@ func TestStructuralRulesHoldAtEverySeedCount(t *testing.T) {
 						assert.Equal(t, len(TreeLeafLabels(draw.Root))-1, totalMatches,
 							"every match must appear in exactly one round")
 
-						// D4: the block's named-bye count follows its layout
-						// mode (blockLayoutArithmetic), whoever R6 picked to
-						// receive one. Vacancy blocks are pinned by
-						// TestEKC2025MenTeamByes instead.
+						// D4: a block is even whoever R6 gives the shorter
+						// paths to.
 						for b, block := range drawByeUnits(draw) {
-							leaves := TreeLeafLabels(block)
-							q := len(leaves)
-							if q <= 1 {
-								continue
-							}
-							wantByes, _, skip := blockLayoutArithmetic(leaves)
-							if skip {
-								continue
-							}
-							slots := TreeToLeafArray(block)
-							byes := 0
-							for i := 0; i+1 < len(slots); i += 2 {
-								if (slots[i] == "") != (slots[i+1] == "") {
-									byes++
-								}
-							}
-							assert.Equalf(t, wantByes, byes,
-								"block %d: %d occupants must grant %d named byes at any seed count", b, q, wantByes)
+							assertBlockIsEven(t, block, fmt.Sprintf("block %d", b))
+							assertSeedsAreNotPassedOver(t, block, pools, fmt.Sprintf("block %d", b))
 						}
 					})
 				}

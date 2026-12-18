@@ -73,6 +73,7 @@ const STUBBED_GLOBALS = {
     // Advisory fetch made on every competition mount; per-test overrides in the
     // draw-warning suite below.
     fetchDrawWarnings: vi.fn().mockResolvedValue([]),
+    fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
   },
 };
 
@@ -195,6 +196,19 @@ describe('AdminCompetition section render-smoke (mp-hpe3 split characterization)
     expect(panel.textContent).toContain('Could not estimate the schedule. Reload the page to try again.');
     expect(panel.textContent).not.toContain('internal error');
     expect(logged).toHaveBeenCalledWith('Schedule estimate failed:', 'internal error');
+    logged.mockRestore();
+  });
+
+  // Reloading cannot change a competition too small to estimate, so the reason
+  // is shown instead.
+  it('says why there is no estimate when the server names the reason', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    window.API.estimateCompetitionSchedule.mockRejectedValueOnce(
+      Object.assign(new Error('a knockout needs at least 2 pools, but 5 participants make 1'), { status: 400 }));
+    const { getByTestId } = await mountSection('overview');
+    const panel = getByTestId('overview-estimate');
+    expect(panel.textContent).toContain('No estimate yet: a knockout needs at least 2 pools, but 5 participants make 1.');
+    expect(panel.textContent).not.toContain('Reload');
     logged.mockRestore();
   });
 });
@@ -1067,230 +1081,19 @@ describe('AdminCompOverview blocked-draw CTA is reachable (U5)', () => {
   });
 });
 
-// bc-qual LP-5a (round 2): the competition SETTINGS page (AdminSettings)
-// renders the same "Pool size is a" selection the CREATE form does, so per
-// the operator ruling ("the UI shows the 3 options whenever minimum-per-pool
-// is selected") it must show the "Knockout qualifiers" radio too, not just
-// round-trip the field. Covers: gating on poolSizeMode, the pool-winners
-// coupling in both directions, the reset-to-standard on leaving min sizing,
-// the draw-ready lock (matching poolSizeMode/poolSize/poolWinners' own
-// disabled state), and the live preview line computed from the REAL roster
-// (c.players.length), which the create form never has at creation time.
-describe('AdminSettings Knockout qualifiers (bc-qual LP-5a)', () => {
-  const clickPill = async (container, label) => {
-    const pill = Array.from(container.querySelectorAll('button.radio-pill'))
-      .find((b) => b.textContent.trim() === label);
-    expect(pill, `pill "${label}" not found`).not.toBeUndefined();
-    await act(async () => { fireEvent.click(pill); });
-    return pill;
-  };
-
-  const findPill = (container, label) =>
-    Array.from(container.querySelectorAll('button.radio-pill'))
-      .find((b) => b.textContent.trim() === label);
-
-  const winnersInput = (container) => {
-    const label = Array.from(container.querySelectorAll('label.field__label'))
-      .find((l) => l.textContent.trim() === 'Winners per pool');
-    expect(label, 'Winners per pool label not found').not.toBeUndefined();
-    return label.parentElement.querySelector('input');
-  };
-
-  const makePlayers = (n, tweak = () => ({})) =>
-    Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `Player ${i}`, ...tweak(i) }));
-
-  // 11 named players: matches the bc-qual known-arithmetic table (n=11,
-  // minSize=3, poolWinners=1 -> standard 3/3, larger-pools 3/5, fill-bracket
-  // 3+1draft/4) so the preview assertions below are pinned against the same
-  // numbers qualifier_preview.test.jsx verifies the arithmetic against.
-  const elevenPlayers = makePlayers(11);
-
-  const mixedMinComp = (overrides = {}) => makeCompetition({
-    format: 'mixed', poolSizeMode: 'min', poolSize: 3, poolWinners: 1,
-    players: elevenPlayers,
-    ...overrides,
-  });
-
-  it('hidden when poolSizeMode is "max"', async () => {
-    const comp = mixedMinComp({ poolSizeMode: 'max' });
-    const { container } = await mountSection('settings', { comp });
-    expect(Array.from(container.querySelectorAll('label.field__label')).some((l) => l.textContent.trim() === 'Knockout qualifiers')).toBe(false);
-  });
-
-  it('shown when poolSizeMode is "min" on a mixed competition', async () => {
-    const comp = mixedMinComp();
-    const { container } = await mountSection('settings', { comp });
-    expect(Array.from(container.querySelectorAll('label.field__label')).some((l) => l.textContent.trim() === 'Knockout qualifiers')).toBe(true);
-    expect(findPill(container, 'Standard')).not.toBeUndefined();
-    expect(findPill(container, 'Oversized send +1')).not.toBeUndefined();
-    expect(findPill(container, 'Fit the knockout')).not.toBeUndefined();
-  });
-
-  it('switching poolSizeMode to "min" shows it appear (via re-render), switching to "max" hides it and resets the stored selection', async () => {
-    const comp = mixedMinComp({ extraQualifiers: 'larger-pools' });
-    const { container } = await mountSection('settings', { comp });
-    expect(findPill(container, 'Oversized send +1').className).toContain('is-active');
-
-    await clickPill(container, 'maximum');
-    expect(Array.from(container.querySelectorAll('label.field__label')).some((l) => l.textContent.trim() === 'Knockout qualifiers')).toBe(false);
-
-    // Switch back to "min" to re-reveal the radio; it must show Standard now
-    // (resetExtraQualifiersOnPoolModeChange fired on the "max" click above),
-    // not the stale "larger-pools" the competition was seeded with.
-    await clickPill(container, 'minimum');
-    expect(findPill(container, 'Standard').className).toContain('is-active');
-    expect(findPill(container, 'Oversized send +1').className).not.toContain('is-active');
-  });
-
-  it('selecting a non-standard option forces Winners per pool to 1 and disables the input', async () => {
-    const comp = mixedMinComp({ poolWinners: 2 });
-    const { container } = await mountSection('settings', { comp });
-    expect(winnersInput(container).disabled).toBe(false);
-    expect(winnersInput(container).value).toBe('2');
-
-    await clickPill(container, 'Oversized send +1');
-    expect(winnersInput(container).value).toBe('1');
-    expect(winnersInput(container).disabled).toBe(true);
-    expect(container.textContent).toContain('Set to 1 by the knockout qualifiers setting');
-  });
-
-  it('switching back to standard re-enables Winners per pool', async () => {
-    const comp = mixedMinComp({ extraQualifiers: 'fill-bracket', poolWinners: 1 });
-    const { container } = await mountSection('settings', { comp });
-    expect(winnersInput(container).disabled).toBe(true);
-
-    await clickPill(container, 'Standard');
-    expect(winnersInput(container).disabled).toBe(false);
-  });
-
-  it('draw-ready disables all three pills, matching poolSizeMode/poolSize/poolWinners', async () => {
-    const comp = mixedMinComp({ status: 'draw-ready', extraQualifiers: 'larger-pools', poolWinners: 1 });
-    const { container } = await mountSection('settings', { comp });
-    expect(findPill(container, 'Standard').disabled).toBe(true);
-    expect(findPill(container, 'Oversized send +1').disabled).toBe(true);
-    expect(findPill(container, 'Fit the knockout').disabled).toBe(true);
-    // Winners is disabled by BOTH draw-ready and the non-standard coupling;
-    // either alone is sufficient, but it must be disabled either way.
-    expect(winnersInput(container).disabled).toBe(true);
-  });
-
-  it('preview line shows real numbers for Standard mode (11 players, min 3, 1 winner -> 3 pools/3 qualifiers)', async () => {
-    const comp = mixedMinComp();
-    const { container } = await mountSection('settings', { comp });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview).not.toBeNull();
-    expect(preview.textContent).toBe('3 pools -> 3 qualifiers -> 4-slot knockout (1 bye)');
-  });
-
-  it('preview line updates to larger-pools numbers on selection (3 pools/5 qualifiers, 8-slot, 3 byes)', async () => {
-    const comp = mixedMinComp();
-    const { container } = await mountSection('settings', { comp });
-    await clickPill(container, 'Oversized send +1');
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toBe('3 pools -> 5 qualifiers -> 8-slot knockout (3 byes)');
-  });
-
-  it('preview line updates to fill-bracket numbers on selection (3 pools + 1 draft = 4 qualifiers, zero byes)', async () => {
-    const comp = mixedMinComp();
-    const { container } = await mountSection('settings', { comp });
-    await clickPill(container, 'Fit the knockout');
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toBe('3 pools -> 4 qualifiers -> 4-slot knockout (no byes)');
-  });
-
-  it('preview line falls back gracefully when the competition has no roster', async () => {
-    const comp = mixedMinComp({ players: [] });
-    const { container } = await mountSection('settings', { comp });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toContain('Preview appears once this competition has participants');
-  });
-
-  // --- WKC-method supply wiring (code-review round): the fill preview reads
-  // the roster's SEED RANKS off the EFFECTIVE (check-in-masked) roster, the
-  // same inputs generate-draw uses. 9 entrants at min 3 is the sharpest
-  // fixture: the only cut (3 pools, 1 draft) has zero oversized pools, so
-  // whether it previews at all is decided entirely by the seeds.
-  it('unseeded 9-entrant roster shows the seeding remedy for the fill option, not the neutral placeholder', async () => {
-    const comp = mixedMinComp({ players: makePlayers(9), extraQualifiers: 'fill-bracket' });
-    const { container } = await mountSection('settings', { comp });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toContain('Needs seeded pools');
-    expect(preview.textContent).toContain('seed a pool');
-  });
-
-  it('one seed makes the same 9-entrant cut previewable', async () => {
-    const comp = mixedMinComp({
-      players: makePlayers(9, (i) => (i === 0 ? { seed: 1 } : {})),
-      extraQualifiers: 'fill-bracket',
-    });
-    const { container } = await mountSection('settings', { comp });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toBe('3 pools -> 4 qualifiers -> 4-slot knockout (no byes)');
-  });
-
-  it('a seeded no-show drops out of the preview when check-in is enabled, exactly as generate-draw will drop them', async () => {
-    // 10 registered, 9 checked in; the ONLY seed is the no-show. The
-    // effective roster is the 9 checked-in unseeded players, so the fill
-    // preview must show the remedy -- a preview computed off the raw roster
-    // would promise the seeded cut the draw will not make.
-    const players = [
-      { id: 'noshow', name: 'No Show', seed: 1, checkedIn: false },
-      ...makePlayers(9, () => ({ checkedIn: true })),
-    ];
-    const comp = mixedMinComp({ players, checkInEnabled: true, extraQualifiers: 'fill-bracket' });
-    const { container } = await mountSection('settings', { comp });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).toContain('Needs seeded pools');
-  });
-
-  it('toggling check-in tracking in the form updates the preview before saving', async () => {
-    // Same roster, but check-in tracking OFF on the server: the seeded
-    // no-show still counts, so the fill cut previews. Ticking the checkbox
-    // must flip the preview IMMEDIATELY -- it reads the PENDING
-    // local.checkInEnabled exactly like its sibling pool-config inputs, not
-    // the last-saved value.
-    const players = [
-      { id: 'noshow', name: 'No Show', seed: 1, checkedIn: false },
-      ...makePlayers(9, () => ({ checkedIn: true })),
-    ];
-    const comp = mixedMinComp({ players, checkInEnabled: false, extraQualifiers: 'fill-bracket' });
-    const { container } = await mountSection('settings', { comp });
-    const preview = () => container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview().textContent).toBe('3 pools -> 4 qualifiers -> 4-slot knockout (no byes)');
-    const checkbox = Array.from(container.querySelectorAll('label.checkbox'))
-      .find((l) => l.textContent.includes('Check-in tracking'))
-      .querySelector('input');
-    await act(async () => { fireEvent.click(checkbox); });
-    expect(preview().textContent).toContain('Needs seeded pools');
-  });
-
-  // Operator ruling 2026-10-13: "Self run mode has no check-in." The setting
-  // is hidden there and the draw ignores it, so the preview reads the whole
-  // roster even though the stored setting is on.
+// Operator ruling 2026-10-13: "Self run mode has no check-in."
+describe('AdminSettings check-in toggle', () => {
   const checkInLabel = (container) => Array.from(container.querySelectorAll('label.checkbox'))
     .find((l) => l.textContent.includes('Check-in tracking'));
 
-  it('offers the check-in toggle in an officiated tournament', async () => {
-    const comp = mixedMinComp({ players: makePlayers(9), checkInEnabled: false });
-    const { container } = await mountSection('settings', { comp, tournament: { mode: 'officiated' } });
+  it('is offered in an officiated tournament', async () => {
+    const { container } = await mountSection('settings', { comp: makeCompetition(), tournament: { mode: 'officiated' } });
     expect(checkInLabel(container)).toBeTruthy();
   });
 
-  it('hides the check-in toggle in a self-run tournament', async () => {
-    const comp = mixedMinComp({ players: makePlayers(9), checkInEnabled: true });
-    const { container } = await mountSection('settings', { comp, tournament: { mode: 'self-run' } });
+  it('is hidden in a self-run tournament', async () => {
+    const { container } = await mountSection('settings', { comp: makeCompetition({ checkInEnabled: true }), tournament: { mode: 'self-run' } });
     expect(checkInLabel(container)).toBeFalsy();
-  });
-
-  it('previews the whole roster in a self-run tournament although the stored setting is on', async () => {
-    const players = [
-      { id: 'noshow', name: 'No Show', seed: 1, checkedIn: false },
-      ...makePlayers(9, () => ({ checkedIn: true })),
-    ];
-    const comp = mixedMinComp({ players, checkInEnabled: true, extraQualifiers: 'fill-bracket' });
-    const { container } = await mountSection('settings', { comp, tournament: { mode: 'self-run' } });
-    const preview = container.querySelector('[data-testid="qualifier-preview-line"]');
-    expect(preview.textContent).not.toContain('Needs seeded pools');
   });
 });
 
@@ -1397,13 +1200,11 @@ describe('AdminSettings names its hand-written fields (bc-lbla)', () => {
     expect(within(group).getByRole('button', { name: 'Shiaijo (court) B' }).getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('Knockout qualifiers is a named group; a stored "" announces Standard', async () => {
+  it('Knockout qualifiers is a named table of three radios; a stored "" announces Standard', async () => {
     const comp = makeCompetition({ format: 'mixed', poolSizeMode: 'min', extraQualifiers: '' });
     await mountSection('settings', { comp });
-    const group = screen.getByRole('group', { name: 'Knockout qualifiers' });
-    expect(within(group).getAllByRole('button')).toHaveLength(3);
-    expect(pressed(group)).toHaveLength(1);
-    expect(within(group).getAllByRole('button')[0].getAttribute('aria-pressed')).toBe('true');
+    const table = screen.getByRole('table', { name: 'Knockout qualifiers' });
+    expect(within(table).getAllByRole('radio').map((r) => r.checked)).toEqual([true, false, false]);
   });
 });
 

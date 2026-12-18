@@ -57,6 +57,7 @@ function defaultStubbedGlobals() {
       updateCompetitionAwards: vi.fn().mockResolvedValue(null),
       completeCompetition: vi.fn().mockResolvedValue({ status: 'completed' }),
       fetchDrawWarnings: vi.fn().mockResolvedValue([]),
+      fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
       // saveNow runs a post-save clash check before navigating away.
       getScheduleClashes: vi.fn().mockResolvedValue([]),
     },

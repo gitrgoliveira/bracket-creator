@@ -13,6 +13,7 @@ describe('organiser writes send the admin password only', () => {
     ['invalidateCompetition', () => API.invalidateCompetition('c1', 'main'), 'POST', '/api/competitions/c1/invalidate'],
     ['discardDraw', () => API.discardDraw('c1', 'main'), 'DELETE', '/api/competitions/c1/draw'],
     ['quarantineBracket', () => API.quarantineBracket('c1', 'main'), 'POST', '/api/competitions/c1/bracket/quarantine'],
+    ['rebuildKnockout', () => API.rebuildKnockout('c1', 'main'), 'POST', '/api/competitions/c1/knockout/rebuild'],
     ['completeCompetition', () => API.completeCompetition('c1', 'main'), 'POST', '/api/competitions/c1/complete'],
     ['addParticipant', () => API.addParticipant('c1', { name: 'X', dojo: 'D' }, 'main'), 'POST', '/api/competitions/c1/participants'],
     ['replaceParticipant', () => API.replaceParticipant('c1', 'p1', { name: 'X', dojo: 'D' }, 'main'), 'PUT', '/api/competitions/c1/participants/p1'],

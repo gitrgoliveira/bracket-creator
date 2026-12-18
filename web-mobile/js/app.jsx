@@ -22,6 +22,7 @@ import { SELF_RUN_NO_CHECK_IN, tournamentShowsEveryName } from './competition_sh
 import { pushToast } from './toast_queue.jsx';
 import { queueMoveCourts, sharesCourtDay, sharesDay } from './court_queue.jsx';
 import { isWithheldMatchEvent } from './draw_visibility.jsx';
+import { notePublicCompetitions } from './first_result_confirm.jsx';
 import { useCourtPaceLookup, PACE_TICK_MS } from './court_pace.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 // bc-hnam: which credential the page reads with, keyed by the route.
@@ -1721,6 +1722,19 @@ function App({ launchConfig = null } = {}) {
   // The open competition's detail. Declared ahead of the SSE effect below,
   // whose handlers write it.
   const [selectedCompData, setSelectedCompData] = useState(null);
+  // In a self-run tournament the participants start the matches from the public
+  // score sheet, so every public page tells what it holds of who a saved
+  // knockout leaves out, for the question before the first knockout match
+  // (notePublicCompetitions, first_result_confirm.jsx). The open competition's
+  // detail goes first: it can be older than the list when both arrive with the
+  // tournament's mode.
+  const notesPublic = mode === "viewer" && !!tournament && tournament.mode === "self-run";
+  const publicList = homeTournament && homeTournament.competitions;
+  useEffect(() => {
+    if (!notesPublic || !selectedCompData || !selectedCompData.config) return;
+    notePublicCompetitions([{ ...selectedCompData.config, bracket: selectedCompData.bracket }]);
+  }, [notesPublic, selectedCompData]);
+  useEffect(() => { if (notesPublic) notePublicCompetitions(publicList); }, [notesPublic, publicList]);
   // The audience now, for a detail read still out when it changes (bc-hnam).
   // Its own useRef plus layout effect, as latest_ref.jsx says for a ref an
   // effect with a dependency list reads.

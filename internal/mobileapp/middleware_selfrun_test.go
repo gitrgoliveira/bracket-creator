@@ -281,6 +281,7 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		{http.MethodPost, "/api/competitions/some-id/pools/Pool%20A/tiebreak-round"},
 		// The caller picks N, so an anonymous caller could make the server build large synthetic draws on demand.
 		{http.MethodGet, "/api/schedule/draft-estimate"},
+		{http.MethodGet, "/api/schedule/draft-knockout"},
 		// The calendar is the organiser planning view, and each call places every competition once (one estimate per competition).
 		{http.MethodGet, "/api/schedule/calendar"},
 		{http.MethodGet, "/api/schedule/calendar/preview"},
@@ -294,6 +295,10 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 		// start, as their OpenAPI entries say, in self-run too.
 		{http.MethodGet, "/api/competitions/some-id/draw/swap-suggestions"},
 		{http.MethodGet, "/api/competitions/some-id/dojo-separation"},
+		// Who a saved knockout leaves out, with their names, and laying it
+		// out again.
+		{http.MethodGet, "/api/competitions/some-id/knockout/unseated"},
+		{http.MethodPost, "/api/competitions/some-id/knockout/rebuild"},
 	}
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodPost, "/api/competitions/:id/draw/swap"),
 		"POST /api/competitions/:id/draw/swap must be organiser-only in self-run")
@@ -304,6 +309,8 @@ func TestSelfRun_SelfRunMode_CompetitionConfigRoutes_RequireMainPassword(t *test
 	}
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/schedule/draft-estimate"),
 		"GET /api/schedule/draft-estimate must be organiser-only in self-run")
+	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/schedule/draft-knockout"),
+		"GET /api/schedule/draft-knockout must be organiser-only in self-run")
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/schedule/calendar"),
 		"GET /api/schedule/calendar must be organiser-only in self-run")
 	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/schedule/calendar/preview"),

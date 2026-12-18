@@ -115,6 +115,10 @@ type StoreTx interface {
 	SavePoolMatches(compID string, matches []MatchResult) error
 	LoadBracket(compID string) (*Bracket, error)
 	SaveBracket(compID string, b *Bracket) error
+	// SetBracketAside keeps the stored bracket.json under another name and
+	// clears its matches' history and score logs, before a new bracket over
+	// the same pools reuses their ids.
+	SetBracketAside(compID string) (string, error)
 	LoadCompetitorStatus(compID string) (map[string]domain.CompetitorStatus, error)
 	SetCompetitorStatus(compID string, status domain.CompetitorStatus) error
 	LoadTeamLineups(compID string) (map[string]domain.TeamLineup, error)

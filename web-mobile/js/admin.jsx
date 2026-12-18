@@ -33,7 +33,7 @@ import { dismissToastById } from './toast_queue.jsx';
 import { onDocumentSettled } from './document_versions.jsx';
 import { PUBLIC_NAMES_APPLY_CONFIRM, confirmPublicNamesApply } from './public_names_fields.jsx';
 import { useLatestRef } from './latest_ref.jsx';
-import { noteFirstResultCompetitions, FIRST_RESULT_CANCELLED } from './first_result_confirm.jsx';
+import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
 import { startAllHiddenDrawsNote, DRAW_PUBLISHED_TOAST, DRAW_UNPUBLISHED_TOAST } from './draw_visibility.jsx';
 // bc-slim FR16, FR17: the tournament stored on the tablet, and the stream's
 // place that a read belongs to.
@@ -667,11 +667,12 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       if (e.courtForceCancelled) {
         throw markToasted(e);
       }
-      // bc-drev D4 b: the operator answered Not yet to "Start <competition>?"
-      // (first_result_confirm.jsx). Nothing was sent; it is their choice, not
+      // bc-drev D4 b: the operator answered Not yet to "Start <competition>?",
+      // or Don't start to the question about pool winners the knockout leaves
+      // out (first_result_confirm.jsx). Nothing was sent; it is their choice, not
       // a failure, so the toast is not an error.
       if (e.firstResultCancelled) {
-        showToast(FIRST_RESULT_CANCELLED);
+        showToast(e.message);
         throw markToasted(e);
       }
       showToast(e.message, "error");
@@ -1614,6 +1615,7 @@ function storedCompetitionInDetail(prev, cid, stored, sent) {
     // data-issues notice vanishes until a refetch.
     dataIssues: prev.config.dataIssues,
     awardsVersion: prev.config.awardsVersion,
+    unseated: prev.config.unseated,
   });
   // A competitor's number is composed when the competition is read, never
   // stored, so the PUT's answer carries none: the number shown stays, by id,

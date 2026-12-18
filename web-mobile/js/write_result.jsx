@@ -28,7 +28,7 @@
 // which happened to be the one guarding a hard prerequisite. A predicate a
 // caller must remember to re-derive is a predicate that drifts.
 
-import { confirmFirstResult, firstResultAsks, writeRecordsResult, FIRST_RESULT_CANCELLED } from './first_result_confirm.jsx';
+import { askFirstResult, firstResultAsks, writeRecordsResult } from './first_result_confirm.jsx';
 
 // writeDidNotLand: the write is NOT stored. Two shapes, one meaning --
 // `queued` (never reached the server, held for retry) and `applied:false` (the
@@ -1387,8 +1387,8 @@ export function downstreamKnockoutReopenedNotice(matches) {
 // drawn competition asks whether to start it (confirmFirstResult,
 // first_result_confirm.jsx, bc-drev D4 b): the start, finish or decision of
 // every editor on every host comes through here. Kept back, nothing is sent and
-// the thrown error carries `.firstResultCancelled = true` and
-// FIRST_RESULT_CANCELLED as its message.
+// the thrown error carries `.firstResultCancelled = true` and firstResultKept's
+// sentence as its message.
 export async function attemptScoreWrite({
     recordScore, confirmDialog, compId, matchId, result, password, match, label = '', matchName = '', onRefusal, onDownstreamReopened, onForced, allowCourtForce = false,
 }) {
@@ -1409,12 +1409,10 @@ export async function attemptScoreWrite({
     const started = label || matchLabel(match) || matchLabel(matchId);
     // Awaited only when it asks: a write that asks nothing still reaches
     // recordScore in the same tick (score_write_same_tick.test.jsx).
-    if (writeRecordsResult(result) && firstResultAsks(compId) && !(await confirmFirstResult({
-        confirmDialog, compId, label: matchName || started, starts: result.status === 'running' && !result.decision,
-    }))) {
-        const kept = new Error(FIRST_RESULT_CANCELLED);
-        kept.firstResultCancelled = true;
-        throw kept;
+    if (writeRecordsResult(result) && firstResultAsks(compId, matchId)) {
+        await askFirstResult({
+            confirmDialog, compId, matchId, label: matchName || started, starts: result.status === 'running' && !result.decision,
+        });
     }
     // The refusal the organiser may confirm past, with how to ask and which
     // flag the resend carries; null for any other refusal.

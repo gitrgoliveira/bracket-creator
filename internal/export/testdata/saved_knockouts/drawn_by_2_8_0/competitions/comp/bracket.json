@@ -1,0 +1,234 @@
+{
+  "rounds": [
+    [
+      {
+        "id": "m-r1-0",
+        "sideA": "Pool A-1st",
+        "sideB": "",
+        "winner": "Pool A-1st",
+        "status": "completed",
+        "court": "A",
+        "scheduledAt": "09:45",
+        "isOverridden": false,
+        "hidden": true,
+        "placeholderA": "Pool A-1st",
+        "placeholderWinner": "Pool A-1st"
+      },
+      {
+        "id": "m-r1-1",
+        "sideA": "Pool B-1st",
+        "sideB": "Pool D-2nd",
+        "winner": "",
+        "status": "scheduled",
+        "court": "A",
+        "scheduledAt": "09:45",
+        "isOverridden": false,
+        "matchNumber": 1,
+        "displayRound": 4,
+        "feeders": [
+          "",
+          ""
+        ],
+        "placeholderA": "Pool B-1st",
+        "placeholderB": "Pool D-2nd"
+      },
+      {
+        "id": "m-r1-2",
+        "sideA": "Pool D-1st",
+        "sideB": "",
+        "winner": "Pool D-1st",
+        "status": "completed",
+        "court": "B",
+        "scheduledAt": "09:45",
+        "isOverridden": false,
+        "hidden": true,
+        "placeholderA": "Pool D-1st",
+        "placeholderWinner": "Pool D-1st"
+      },
+      {
+        "id": "m-r1-3",
+        "sideA": "Pool C-1st",
+        "sideB": "Pool A-2nd",
+        "winner": "",
+        "status": "scheduled",
+        "court": "B",
+        "scheduledAt": "09:45",
+        "isOverridden": false,
+        "matchNumber": 2,
+        "displayRound": 4,
+        "feeders": [
+          "",
+          ""
+        ],
+        "placeholderA": "Pool C-1st",
+        "placeholderB": "Pool A-2nd"
+      },
+      {
+        "id": "m-r1-4",
+        "sideA": "Pool E-1st",
+        "sideB": "Pool F-1st",
+        "winner": "",
+        "status": "scheduled",
+        "court": "C",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "matchNumber": 6,
+        "displayRound": 2,
+        "feeders": [
+          "",
+          ""
+        ],
+        "placeholderA": "Pool E-1st",
+        "placeholderB": "Pool F-1st"
+      },
+      {
+        "id": "m-r1-5",
+        "sideA": "",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "D",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true
+      },
+      {
+        "id": "m-r1-6",
+        "sideA": "",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "D",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true
+      },
+      {
+        "id": "m-r1-7",
+        "sideA": "",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "D",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true
+      }
+    ],
+    [
+      {
+        "id": "m-r2-0",
+        "sideA": "Pool A-1st",
+        "sideB": "Winner of r4-m1",
+        "winner": "",
+        "status": "scheduled",
+        "court": "A",
+        "scheduledAt": "09:50",
+        "isOverridden": false,
+        "matchNumber": 3,
+        "displayRound": 3,
+        "feeders": [
+          "",
+          "m-r1-1"
+        ],
+        "placeholderA": "Pool A-1st",
+        "placeholderB": "Winner of r4-m1"
+      },
+      {
+        "id": "m-r2-1",
+        "sideA": "Pool D-1st",
+        "sideB": "Winner of r4-m3",
+        "winner": "",
+        "status": "scheduled",
+        "court": "B",
+        "scheduledAt": "09:50",
+        "isOverridden": false,
+        "matchNumber": 4,
+        "displayRound": 3,
+        "feeders": [
+          "",
+          "m-r1-3"
+        ],
+        "placeholderA": "Pool D-1st",
+        "placeholderB": "Winner of r4-m3"
+      },
+      {
+        "id": "m-r2-2",
+        "sideA": "Winner of r4-m4",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "C",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true,
+        "placeholderA": "Winner of r4-m4"
+      },
+      {
+        "id": "m-r2-3",
+        "sideA": "",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "D",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true
+      }
+    ],
+    [
+      {
+        "id": "m-r3-0",
+        "sideA": "Winner of r3-m0",
+        "sideB": "Winner of r3-m1",
+        "winner": "",
+        "status": "scheduled",
+        "court": "B",
+        "scheduledAt": "09:55",
+        "isOverridden": false,
+        "matchNumber": 5,
+        "displayRound": 2,
+        "feeders": [
+          "m-r2-0",
+          "m-r2-1"
+        ],
+        "placeholderA": "Winner of r3-m0",
+        "placeholderB": "Winner of r3-m1"
+      },
+      {
+        "id": "m-r3-1",
+        "sideA": "Winner of r3-m2",
+        "sideB": "",
+        "winner": "",
+        "status": "completed",
+        "court": "C",
+        "scheduledAt": "09:15",
+        "isOverridden": false,
+        "hidden": true,
+        "placeholderA": "Winner of r3-m2"
+      }
+    ],
+    [
+      {
+        "id": "m-r4-0",
+        "sideA": "Winner of r2-m0",
+        "sideB": "Winner of r2-m1",
+        "winner": "",
+        "status": "scheduled",
+        "court": "B",
+        "scheduledAt": "10:00",
+        "isOverridden": false,
+        "matchNumber": 7,
+        "displayRound": 1,
+        "feeders": [
+          "m-r3-0",
+          "m-r1-4"
+        ],
+        "placeholderA": "Winner of r2-m0",
+        "placeholderB": "Winner of r2-m1"
+      }
+    ]
+  ],
+  "preview": true,
+  "timesSettled": true
+}

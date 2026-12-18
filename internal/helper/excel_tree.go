@@ -87,6 +87,12 @@ func RenderTreePages(f *excelize.File, subtrees []*Node, plan CourtPlan, pools [
 	courts := courtsPrefix(plan.Courts, clampCourts(plan.Draw.NumCourts()))
 	numCourts := len(courts)
 	hasPools := len(pools) > 0
+	// A draw rebuilt from a stored bracket holds no pools, so it has no
+	// allocation of its own.
+	poolCourt := plan.Draw.PoolCourt(len(pools))
+	if poolCourt == nil {
+		poolCourt = AssignPoolsToCourts(len(pools), numCourts)
+	}
 	templateIdx, err := f.GetSheetIndex(SheetTree)
 	if err != nil {
 		return fmt.Errorf("find tree template sheet: %w", err)
@@ -120,7 +126,7 @@ func RenderTreePages(f *excelize.File, subtrees []*Node, plan CourtPlan, pools [
 
 		lastRow := TreePageLastRow(depth, startRow)
 		if hasPools {
-			poolStart, poolEnd := PoolBoundsForSubtree(len(pools), numCourts, len(subtrees), i)
+			poolStart, poolEnd := PoolBoundsForSubtree(poolCourt, numCourts, len(subtrees), i)
 			// The page's own shiaijo block, narrowed to the pools with a
 			// qualifier actually printed on this page, so a roster overlay can
 			// never describe competitors the page does not carry.

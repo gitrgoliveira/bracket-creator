@@ -36,9 +36,9 @@ import (
 //	             excelize and scanned cell by cell
 //
 // Both are production entry points and neither is reimplemented. The only thing
-// they share is the competition on disk; the Excel side re-derives its draw
-// through EliminationDraw exactly as an operator's export does, so a
-// re-derivation that no longer matches the persisted bracket shows up here.
+// they share is the competition on disk; the Excel side reads the saved bracket
+// through EliminationDraw exactly as an operator's export does, so a sheet that
+// no longer matches it shows up here.
 //
 // The read-back is modelled on internal/helper/excel_pages_golden_test.go,
 // which scans rendered "Tree N" sheets rather than recomputing them. It is
@@ -702,8 +702,8 @@ func knockoutParityRoster(n int) []domain.Player {
 }
 
 // TestExcelWorkbookMatchesEngineBracket_Knockout is the same parity check on the
-// STANDALONE knockout path, which derives its tree from the persisted bracket
-// (EliminationDraw -> KnockoutLeavesFromBracket) rather than from pools.
+// STANDALONE knockout path, whose saved bracket holds competitors rather than
+// pool places.
 //
 // The ragged sizes are the point. A non-power-of-two roster's leaf array carries
 // "" bye slots, and a tree builder that does not collapse an all-empty half

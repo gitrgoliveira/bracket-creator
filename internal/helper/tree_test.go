@@ -2,8 +2,8 @@ package helper
 
 import (
 	"fmt"
+	"math"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -1065,15 +1065,12 @@ func TestBracketNoSamePoolFirstRoundMatch(t *testing.T) {
 	}
 }
 
-// TestByesGoToPoolWinners is R6 as a sweep: at 1 and 2 qualifiers per pool
-// EVERY named round-1 bye goes to a pool WINNER, because a region always holds
-// at least one home 1st and criteria 1-3 rank all of them above any crossed-in
-// rank. The old draw broke this at 3 and 4 qualifiers, where a 2nd or 3rd byed
-// while pool winners played round 1 (measured at 2, 6, 7, 8, 9, 11 and 12
-// pools). At 3+ qualifiers a bye can still legitimately fall to a crossed-in
-// rank (R7's degradation ladder) when a region holds no home 1st at all, so
-// that case asserts the weaker, correct property: a region with a home 1st
-// never byes anything else.
+// TestByesGoToPoolWinners is R6 as a sweep: a named round-1 bye never goes to a
+// finisher while a better one of the same block has to fight round 1. The old draw broke this at 3 and 4 qualifiers, where a 2nd or 3rd
+// byed while pool winners played round 1 (measured at 2, 6, 7, 8, 9, 11 and 12
+// pools). From 3 qualifiers up a bye can still legitimately fall to a crossed-in
+// rank (R7's degradation ladder), when a block holds fewer pool winners than
+// byes.
 func TestByesGoToPoolWinners(t *testing.T) {
 	for _, numCourts := range []int{1, 2, 4} {
 		for nPools := 2; nPools <= 12; nPools++ {
@@ -1083,17 +1080,19 @@ func TestByesGoToPoolWinners(t *testing.T) {
 					draw := BuildKnockoutDraw(pools, poolWinners, numCourts)
 					require.NotNil(t, draw)
 
-					for c, region := range draw.Regions {
-						slots := TreeToLeafArray(region)
-						hasHomeWinner := false
+					for c, block := range drawByeUnits(draw) {
+						slots := TreeToLeafArray(block)
+						wins := winsToTop(block)
+						_, most := winsRange(wins)
+						best, bestRank := "", int64(math.MaxInt64)
 						perPool := map[string]int{}
-						for _, l := range TreeLeafLabels(region) {
-							if leafRank(l) == 1 {
-								hasHomeWinner = true
+						for _, l := range TreeLeafLabels(block) {
+							if r := leafRank(l); wins[l] == most && r < bestRank {
+								best, bestRank = l, r
 							}
 							perPool[leafPool(l)]++
 						}
-						// A region holding two qualifiers of one pool may have
+						// A block holding two qualifiers of one pool may have
 						// had to hand the bye to a lower finisher to keep them
 						// out of a round-1 match: R5 outranks R6's precedence.
 						crowded := false
@@ -1116,11 +1115,8 @@ func TestByesGoToPoolWinners(t *testing.T) {
 							if bye == "" {
 								continue
 							}
-							if hasHomeWinner {
-								assert.Equal(t, int64(1), leafRank(bye),
-									"shiaijo %s holds a home winner, so its bye cannot go to %s (R6)",
-									CourtLabel(c), bye)
-							}
+							assert.LessOrEqual(t, leafRank(bye), bestRank,
+								"block %d sends %s into round 1, so its bye cannot go to %s (R6)", c, best, bye)
 						}
 					}
 				})
@@ -1135,10 +1131,9 @@ func TestByesGoToPoolWinners(t *testing.T) {
 // A block is usually a shiaijo's region, which is why D4 was first written in
 // terms of a region. Where planBlocks subdivides (1 or 2 shiaijo carrying
 // enough qualifiers to fill four blocks), the pool set is cut into two or four
-// blocks that act as partner courts, each its own ladder with its own greedy
-// layer and its own structural bye, and a printable region is their parent.
-// Reading the arithmetic off a region there would count two blocks' byes
-// against one block's parity.
+// blocks that act as partner courts, each its own ladder with its own byes, and
+// a printable region is their parent. Reading the arithmetic off a region there
+// would count two blocks' byes against one block's size.
 func drawByeUnits(draw *KnockoutDraw) []*Node {
 	return draw.blocks
 }
@@ -1220,79 +1215,17 @@ func TestBlockByeNeverSkipsAHigherFinisher(t *testing.T) {
 	}
 }
 
-// blockLayoutArithmetic is D4's per-block arithmetic, template-aware (R6(c)).
-// It restates templateSlots' firing condition from the block's leaf labels ON
-// PURPOSE: the condition is the documented scope of the sheet evidence, so a
-// drift between the two is a real finding rather than test noise.
-//
-// Greedy blocks grant q%2 named round-1 byes and hold floor(q/2) real pairs in
-// the first slot layer (a pair beside a phantom pair is fought a round later);
-// a 6-occupant template block grants 2 and plays 2 round-1 matches. The q=5 template
-// block (a VACANCY block) is reported skip=true: its bye pair collapses into a
-// shallow leaf-leaf match that a flat leaf array cannot reconstruct, so its
-// layout is pinned bout-for-bout by TestEKC2025MenTeamByes on the rounds view
-// instead of arithmetically here.
-func blockLayoutArithmetic(leaves []string) (byes, matches int, skip bool) {
-	q := len(leaves)
-	homes := 0
-	for _, l := range leaves {
-		if strings.HasSuffix(l, "-1st") {
-			homes++
-		}
-	}
-	crossed := q - homes
-	if (q == 5 || q == 6) && homes >= 2 && homes <= 3 && crossed >= 2 && crossed <= 3 {
-		if q == 5 {
-			return 0, 0, true
-		}
-		return 2, 2, false
-	}
-	// LP-2's uniform big-block template (uniformBigBlockSlots, draw.go):
-	// every occupant a home 1st, 9-16 of them, split into a floor(q/2) TOP
-	// half and a ceil(q/2) BOTTOM half, each its own 8-slot sub-block
-	// (bigBlockHalfRoles). Per half of h occupants the template holds two
-	// 4-slot quadrants; for h in {6,7,8} each quadrant that is short a real
-	// occupant grants that occupant a NAMED bye rather than phantom-pairing
-	// it, so byes = 8-h and matches = h-4 (h=6 is the exact arithmetic
-	// templateSlots' own h=6 case already uses, two quadrants of one bye
-	// plus one match each; h=7 and h=8 add a quadrant with no bye at all).
-	//
-	// h=4 and h=5 halves instead contain a LEAF-LEAF quadrant: two occupants
-	// who BOTH skip round 1 individually and meet EACH OTHER in round 2.
-	// TreeToLeafArray cannot reconstruct that -- the same class of gap as
-	// the q=5 vacancy case just above (leafPadTarget pads a narrow side at
-	// its TAIL, so two equal-width risen leaves collapse together instead of
-	// each keeping its own gap) -- so it reads as one fake round-1 match
-	// plus one uncounted phantom pair rather than two named byes. It is
-	// measurable only via the rise-aware SlotArray/rounds view, which is
-	// what TestEKC2025LadiesIndividual and TestEKC2025MenIndividual
-	// (draw_ekc_2025_individual_test.go) pin bout-for-bout for q = 9, 10, 11
-	// and 12 instead. So a block with an h=4 or h=5 half (q in {9,10,11}) is
-	// skipped here too.
-	if q >= 9 && q <= 16 && crossed == 0 {
-		top, bottom := q/2, q-q/2
-		if top <= 5 || bottom <= 5 {
-			return 0, 0, true
-		}
-		return (8 - top) + (8 - bottom), (top - 4) + (bottom - 4), false
-	}
-	return q % 2, q / 2, false
-}
-
-// TestBlockByeCountMatchesTheLayout pins D4's arithmetic directly, per block
-// and per layout mode. Greedy: q mod 2 NAMED round-1 byes, floor(q/2) real
-// pairs in the first slot layer, every other empty slot phantom-paired and
-// never printed. Template
-// (R6(c), the Men Team sheets): every empty slot pairs with a real occupant,
-// so a 6-occupant block grants TWO named byes -- its sub-block heads -- and
-// plays two round-1 matches. Recursive halving disagrees with both from q=6 up.
+// TestBlockWinsMatchTheLayout pins D4's arithmetic per block: of q competitors
+// in 2^k slots, 2^k-q need k-1 wins to come out of the block and the rest k. It
+// holds for the R6(c) template blocks too, where a vacancy leaves three of five
+// competitors a shorter path.
 //
 // The block is the unit, not the printable region: the two coincide wherever
 // the pool set is not subdivided, and where it is, a region spans two or four
 // blocks that each carry their own layout. The sweep runs past the 4
 // qualifiers the shape golden covers, to 6, where a block holds several
 // qualifiers of one pool on FOUR shiaijo as well as on one or two.
-func TestBlockByeCountMatchesTheLayout(t *testing.T) {
+func TestBlockWinsMatchTheLayout(t *testing.T) {
 	for _, numCourts := range []int{1, 2, 4} {
 		for nPools := 1; nPools <= 12; nPools++ {
 			for poolWinners := 1; poolWinners <= 6; poolWinners++ {
@@ -1300,30 +1233,8 @@ func TestBlockByeCountMatchesTheLayout(t *testing.T) {
 					pools, _ := makePools(nPools)
 					draw := BuildKnockoutDraw(pools, poolWinners, numCourts)
 					require.NotNil(t, draw)
-
-					for c, block := range drawByeUnits(draw) {
-						q := len(TreeLeafLabels(block))
-						slots := TreeToLeafArray(block)
-						matches, byes := 0, 0
-						for i := 0; i+1 < len(slots); i += 2 {
-							a, b := slots[i], slots[i+1]
-							switch {
-							case a != "" && b != "":
-								matches++
-							case a != "" || b != "":
-								byes++
-							}
-						}
-						if q == 1 {
-							// A one-occupant block has no first slot layer at all.
-							continue
-						}
-						wantByes, wantMatches, skip := blockLayoutArithmetic(TreeLeafLabels(block))
-						if skip {
-							continue
-						}
-						assert.Equalf(t, wantByes, byes, "block %d: %d occupants must grant %d named byes", c, q, wantByes)
-						assert.Equalf(t, wantMatches, matches, "block %d: %d occupants must hold %d real first-layer pairs", c, q, wantMatches)
+					for b, block := range drawByeUnits(draw) {
+						assertBlockIsEven(t, block, fmt.Sprintf("block %d", b))
 					}
 				})
 			}

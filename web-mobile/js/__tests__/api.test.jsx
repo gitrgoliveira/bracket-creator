@@ -1797,6 +1797,32 @@ describe('API Utils', () => {
       });
     });
 
+    describe('draftKnockout', () => {
+      it('asks with the shape, the seed ranks and the shiaijo as a count', async () => {
+        const payload = { participants: 34, choices: [] };
+        global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload });
+        const answer = await API.draftKnockout({
+          participants: 34, seeds: '1,2', kind: 'individual', teamSize: 0, poolSize: 3,
+          poolSizeMode: 'min', poolWinners: 1, roundRobin: true, twoThirdPlaces: true,
+          naginata: false, courts: ['A', 'B'],
+        }, 'pw');
+        expect(answer).toEqual(payload);
+        const [url, init] = global.fetch.mock.calls[0];
+        expect(url.split('?')[0]).toBe('/api/schedule/draft-knockout');
+        expect(Object.fromEntries(new URLSearchParams(url.split('?')[1]))).toEqual({
+          participants: '34', seeds: '1,2', kind: 'individual', teamSize: '0', poolSize: '3',
+          poolSizeMode: 'min', poolWinners: '1', roundRobin: 'true', twoThirdPlaces: 'true',
+          naginata: 'false', courts: '2',
+        });
+        expect(init.headers['X-Tournament-Password']).toBe('pw');
+      });
+
+      it('throws the sentence the server refused with', async () => {
+        global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: 'There are more seeds than participants.' }) });
+        await expect(API.draftKnockout({ participants: 1, seeds: '1,2' }, 'pw')).rejects.toThrow('There are more seeds than participants.');
+      });
+    });
+
     describe('estimateDraft', () => {
       it('GETs /api/schedule/draft-estimate with shape params as strings and returns the payload', async () => {
         const payload = { totalDurationMinutes: 120, perCourtMinutes: [120], ceremonyMinutes: 0 };

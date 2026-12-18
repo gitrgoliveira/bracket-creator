@@ -515,7 +515,7 @@ func TestEstimateMatchCounts_ParityWithRealBuilders(t *testing.T) {
 									var realErr error
 
 									if eq == QualifierModeFillBracket {
-										realPools, _, realErr = BuildPoolPhaseFillBracket(synth, poolSize, 1)
+										realPools, _, realErr = BuildPoolPhaseFillBracket(synth, poolSize, 1, 1)
 										if realErr == nil {
 											draftIdx, derr := SelectFillBracketDraftIndices(realPools, poolSize, 1)
 											if derr != nil {
@@ -641,7 +641,7 @@ func TestEstimateMatchCounts_CourtCountDoesNotChangeCounts(t *testing.T) {
 				var realErr error
 
 				if tc.extraQualifiers == QualifierModeFillBracket {
-					realPools, _, realErr = BuildPoolPhaseFillBracket(synth, tc.poolSize, courts)
+					realPools, _, realErr = BuildPoolPhaseFillBracket(synth, tc.poolSize, courts, 1)
 					require.NoError(t, realErr)
 					draftIdx, derr := SelectFillBracketDraftIndices(realPools, tc.poolSize, courts)
 					require.NoError(t, derr)
@@ -786,27 +786,79 @@ func TestKnockoutRounds(t *testing.T) {
 	}
 }
 
-// TestEstimateMixed_DraftFillBracketNoSeeds pins the draft estimate for a
-// fill-bracket shape that an unseeded roster cannot draw: 17 entrants in pools
-// of at least 3 need seeded pools to supply the drafted 2nd places. The stored
-// competition's estimate refuses it (the organiser can seed); the draft, which
-// has nothing to seed yet, estimates the seeded draw: 5 pools, an 8-place
-// bracket, 7 knockout matches.
-func TestEstimateMixed_DraftFillBracketNoSeeds(t *testing.T) {
+// TestEstimateMixed_FitWithoutSeeds: 17 entrants in pools of at least 3 fill the
+// knockout from four pools, one of five and three of four, so 10 + 3x6 pool
+// matches and 3 in the knockout; five entrants make one pool, and no draw.
+func TestEstimateMixed_FitWithoutSeeds(t *testing.T) {
 	in := EstimateMatchCountsInput{
 		Format:          "mixed",
 		PlayerCount:     17,
 		PoolSize:        3,
 		PoolWinners:     1,
+		RoundRobin:      true,
 		ExtraQualifiers: QualifierModeFillBracket,
 	}
-	_, _, err := EstimateMatchCounts(in)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "seed more pools")
-
-	in.Draft = true
 	poolMatches, knockoutMatches, err := EstimateMatchCounts(in)
 	require.NoError(t, err)
-	assert.Positive(t, poolMatches)
-	assert.Equal(t, 7, knockoutMatches)
+	assert.Equal(t, 28, poolMatches)
+	assert.Equal(t, 3, knockoutMatches)
+
+	in.PlayerCount = 5
+	_, _, err = EstimateMatchCounts(in)
+	var countErr *EstimateCountError
+	require.ErrorAs(t, err, &countErr)
+	assert.ErrorContains(t, err, "a knockout needs at least 2 pools")
+}
+
+// TestEstimateMixed_FollowsTheShiaijoCount holds the estimate to the draw
+// made on the same number of shiaijo: Fit the knockout with 2 winners per pool
+// and seeds forms a different number of pools on 1 and on 4 shiaijo.
+func TestEstimateMixed_FollowsTheShiaijoCount(t *testing.T) {
+	const players, poolSize, winners = 18, 3, 2
+	seedRanks := []int{1, 2, 3, 4}
+
+	poolsOn := func(courts int) []Pool {
+		synth := make([]Player, players)
+		for i := range synth {
+			synth[i] = Player{Name: fmt.Sprintf("est%d", i), Dojo: fmt.Sprintf("d%d", i)}
+		}
+		for i, r := range seedRanks {
+			synth[i].Seed = r
+		}
+		pools, _, err := BuildPoolPhaseFillBracket(synth, poolSize, courts, winners)
+		require.NoError(t, err)
+		return pools
+	}
+
+	counts := map[int]int{}
+	for _, courts := range []int{1, 4} {
+		pools := poolsOn(courts)
+		want := 0
+		for _, p := range pools {
+			want += poolMatchesPerPool(len(p.Players), true)
+		}
+		counts[courts] = len(pools)
+
+		sends, _, err := poolSends(pools, poolSize, winners, QualifierModeFillBracket, courts)
+		require.NoError(t, err)
+		finalists := 0
+		for _, n := range sends {
+			finalists += n
+		}
+
+		poolMatches, knockoutMatches, err := EstimateMatchCounts(EstimateMatchCountsInput{
+			Format:          "mixed",
+			PlayerCount:     players,
+			PoolSize:        poolSize,
+			PoolWinners:     winners,
+			RoundRobin:      true,
+			ExtraQualifiers: QualifierModeFillBracket,
+			SeedRanks:       seedRanks,
+			NumCourts:       courts,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, want, poolMatches, "pool matches on %d shiaijo", courts)
+		assert.Equal(t, bracketMatchCount(finalists), knockoutMatches, "knockout matches on %d shiaijo", courts)
+	}
+	require.NotEqual(t, counts[1], counts[4], "the shiaijo count must change the pool count for this test to mean anything")
 }

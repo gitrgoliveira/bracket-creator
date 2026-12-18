@@ -79,7 +79,7 @@ func (e *Engine) EstimateScheduleForCompetition(compID string) (ScheduleEstimate
 		return ScheduleEstimate{}, err
 	}
 
-	est, _, _, err := estimateForPlayers(comp, tournament, playerCount, seedRanks, false)
+	est, _, _, err := estimateForPlayers(comp, tournament, playerCount, seedRanks)
 	if err != nil {
 		return ScheduleEstimate{}, err
 	}
@@ -99,7 +99,7 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 		return DraftEstimate{}, validationErrorf("Participants must be a whole number from 1 to %d.", MaxEstimateParticipants)
 	}
 
-	est, poolMatches, knockoutMatches, err := estimateForPlayers(comp, tournament, participants, nil, true)
+	est, poolMatches, knockoutMatches, err := estimateForPlayers(comp, tournament, participants, nil)
 	if err != nil {
 		return DraftEstimate{}, err
 	}
@@ -117,12 +117,10 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 }
 
 // estimateForPlayers derives match counts and a ScheduleEstimate for n players.
-func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int, draft bool) (est ScheduleEstimate, poolMatches, knockoutMatches int, err error) {
+func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int) (est ScheduleEstimate, poolMatches, knockoutMatches int, err error) {
 	if n == 0 {
 		return EstimateForCounts(0, 0, comp, tournament), 0, 0, nil
 	}
-
-	rosterBuilding := draft || comp.Status == state.CompStatusSetup || comp.Status == ""
 
 	poolWinners := comp.EffectivePoolWinners()
 	in := helper.EstimateMatchCountsInput{
@@ -136,7 +134,7 @@ func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n
 		ExtraQualifiers:  comp.ExtraQualifiers,
 		SeedRanks:        seedRanks,
 		SingleThirdPlace: comp.RequiresSingleThirdPlace(),
-		Draft:            rosterBuilding,
+		NumCourts:        estimateCourtCount(comp, tournament),
 	}
 	poolCount, knockoutCount, err := helper.EstimateMatchCounts(in)
 	if err != nil {

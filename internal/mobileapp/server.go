@@ -322,6 +322,7 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	RegisterDrawReviewHandlers(adminSmallBody, store, eng, hub)
 	RegisterRevealLinkHandlers(adminSmallBody, store)
 	RegisterDraftEstimateHandlers(adminSmallBody, store, eng)
+	RegisterDraftKnockoutHandlers(adminSmallBody, store, eng)
 	RegisterCalendarHandlers(adminSmallBody, store, eng)
 	RegisterParticipantHandlers(adminSmallBody, store, eng, hub)
 	RegisterMatchHandlers(adminSmallBody, eng, store, store, hub, verifier, store)

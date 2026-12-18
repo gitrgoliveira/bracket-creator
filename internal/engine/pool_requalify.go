@@ -236,7 +236,7 @@ func occupantChanges(name, id string, rf resolvedFinisher) bool {
 // rankOfLabel returns the rank a pool's label stands for ("Pool A-2nd" -> 2).
 func rankOfLabel(poolName, label string, ranksNeeded int) int {
 	for rank := 1; rank <= ranksNeeded; rank++ {
-		if qualifierLabel(poolName, rank) == label {
+		if helper.QualifierLabel(poolName, rank) == label {
 			return rank
 		}
 	}
@@ -270,7 +270,7 @@ func (e *Engine) tiedQualifyingLabels(tx state.StoreTx, compID string, comp *sta
 	for _, p := range pendingTieBreaks(comp, poolName, cut, poolStandings, existing, court, daihyosen) {
 		for _, pos := range p.positions {
 			if pos+1 <= ranksNeeded {
-				tied[qualifierLabel(poolName, pos+1)] = true
+				tied[helper.QualifierLabel(poolName, pos+1)] = true
 			}
 		}
 	}

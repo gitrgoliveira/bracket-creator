@@ -19,6 +19,8 @@ import { acceptTap } from './tap_guard.jsx';
 import { CourtAddressModal } from './court_address.jsx';
 import { goToFolderPage } from './launch_api.jsx';
 import { StopLaunchButton, useStopOffered } from './launch_folder.jsx';
+import { competitionUnseatedTitle } from './unseated_confirm.jsx';
+import { askToRebuildBeforePrinting, leftOutOfExport } from './data_integrity.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 // Printed QR address safety: the one owner of every judgement and part the
 // dashboard and the Export PDFs dialog show about it (import-only).
@@ -681,13 +683,13 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             <span className="dot"></span> Currently running
           </div>
           <div className="tlist" style={{ marginBottom: 24 }}>
-            {running.map((c) => <CompCard key={c.id} c={c} onOpen={() => onOpenCompetition(c.id, "scores")} onStart={() => onStartCompetition(c.id)} tournament={t} showToast={showToast} />)}
+            {running.map((c) => <CompCard key={c.id} c={c} onOpen={(section) => onOpenCompetition(c.id, section || "scores")} onStart={() => onStartCompetition(c.id)} tournament={t} showToast={showToast} />)}
           </div>
         </>)}
 
         <div className="section-title">All competitions</div>
         <div className="tlist">
-          {comps.map((c) => <CompCard key={c.id} c={c} onOpen={() => onOpenCompetition(c.id, initialSectionFor(c.status))} onStart={() => onStartCompetition(c.id)} onSetDrawVisibility={(publish) => onSetDrawVisibility(c.id, publish)} tournament={t} showToast={showToast} />)}
+          {comps.map((c) => <CompCard key={c.id} c={c} onOpen={(section) => onOpenCompetition(c.id, section || initialSectionFor(c.status))} onStart={() => onStartCompetition(c.id)} onSetDrawVisibility={(publish) => onSetDrawVisibility(c.id, publish)} tournament={t} showToast={showToast} />)}
           {/* This section only renders when competitions exist (the empty-tournament
               case is handled by the first-run empty state above), so the dashed
               tile stays a quiet "add another", not the promoted first-run CTA. */}
@@ -832,8 +834,8 @@ function skippedCompetitionNames(skipped, comps) {
 // LibreOffice is installed the retry is one press (the server looks for it on
 // every request, so no restart is needed).
 //
-// The print endpoint SKIPS competitions it cannot export (Swiss, or a
-// bracket/settings mismatch) rather than aborting the whole booklet, and
+// The print endpoint SKIPS competitions it cannot export (Swiss, or no draw and
+// no size to lay a blank one out for) rather than aborting the whole booklet, and
 // reports them via the X-Skipped-Competitions response header (a partial
 // success) or, when EVERY competition was skipped, a 422 whose body carries
 // the same list. Both cases render a PERSISTENT warning inside the modal
@@ -918,6 +920,15 @@ function ExportPdfModal({ tournament, password, comps, qr, onClose, onEditTourna
       setSkipped(err.skipped || []);
       if (pdfNeedsLibreOffice(err)) {
         setNeedsLibreOffice(true);
+        return;
+      }
+      // A knockout that leaves people out is rebuilt before it is printed.
+      const leftOut = leftOutOfExport(err);
+      if (leftOut) {
+        await askToRebuildBeforePrinting({
+          competitions: leftOut, named: true, password,
+          say: (msg, kind) => { if (showToast) showToast(msg, kind); else if (kind === "error") alert(msg); },
+        });
         return;
       }
       const shown = shownMessage(err, "PDF export failed: ");
@@ -1043,6 +1054,11 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
   const showDrawVisibility = c.status === "draw-ready" && !(tournament && tournament.mode === "self-run");
   const drawHidden = drawHiddenFromPublic(tournament, c);
 
+  // The saved knockout leaves people out: the card says how many, and opens the
+  // Overview, where the organiser rebuilds it. Its buttons go where they say.
+  const unseatedTitle = competitionUnseatedTitle(c);
+  const openCard = () => onOpen(unseatedTitle ? "overview" : undefined);
+
   // Start on a hidden draft asks first (the same confirm as the draw preview
   // header's, confirmStartHiddenDraw); Cancel leaves it hidden and not
   // started. Any other start goes at once, in the same tap.
@@ -1080,11 +1096,11 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
         className="tcard"
         role="button"
         tabIndex={0}
-        onClick={onOpen}
+        onClick={openCard}
         // Only fire when focus is on the card itself, not on a nested
         // <button> inside .tcard__actions; otherwise Enter on
         // "Start competition" would also trigger onOpen.
-        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onOpen(); } }}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCard(); } }}
       >
         <div className="tcard__head">
           <div>
@@ -1107,6 +1123,11 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
                 data-testid="card-draw-visibility"
               >
                 <Icon name={drawVisibilityIcon(tournament, c)} size={12} />{drawVisibilityCardLine(tournament, c)}
+              </div>
+            )}
+            {unseatedTitle && (
+              <div className="tcard__unseated" data-testid="card-unseated">
+                <Icon name="alert-circle" size={12} />{unseatedTitle} in the knockout
               </div>
             )}
           </div>

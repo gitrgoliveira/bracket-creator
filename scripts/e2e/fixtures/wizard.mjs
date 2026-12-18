@@ -16,8 +16,8 @@ const FORMAT = {
 };
 const TEAM_MATCH_TYPE = { fixed: 'Regular', kachinuki: 'Kachinuki (winner stays on)' };
 const POOL_SIZE_MODE = { maximum: 'maximum', minimum: 'minimum' };
-// The "Knockout qualifiers" pills (competition_shape.jsx extraQualifiersLabel),
-// which only a minimum pool size offers.
+// The "Knockout qualifiers" rows (knockout_qualifiers.jsx), by the name of each
+// row's radio. The last two need a minimum pool size.
 const EXTRA_QUALIFIERS = { standard: 'Standard', 'larger-pools': 'Oversized send +1', 'fill-bracket': 'Fit the knockout' };
 // The "Competitor names on public pages" pills (public_names_fields.jsx
 // PUBLIC_NAMES_OPTIONS), keyed by the stored value. The competition settings
@@ -88,10 +88,9 @@ async function setNumber(page, label, value) {
 //   teamMatchType  'fixed' | 'kachinuki' (team only)
 //   poolSizeMode   'maximum' | 'minimum' (mixed only)
 //   poolSize, poolWinners  numbers (mixed only)
-//   extraQualifiers 'standard' | 'larger-pools' | 'fill-bracket': the "Knockout
-//                  qualifiers" pills (mixed with a minimum pool size only).
-//                  Either non-standard choice sets Winners per pool to 1 and
-//                  locks it, so give poolWinners with 'standard' only
+//   extraQualifiers 'standard' | 'larger-pools' | 'fill-bracket': the row
+//                  of the "Knockout qualifiers" table (mixed only; the last
+//                  two need a minimum pool size)
 //   courts         e.g. ['A', 'B']: exactly these shiaijo end up selected
 //   numberPrefix   up to 3 characters
 //   twoThirdPlaces boolean: "Award two joint 3rd places" (on by default;
@@ -130,12 +129,11 @@ export async function createCompetition(page, opts = {}) {
   if (poolSize !== undefined) await setNumber(page, 'Players per pool', poolSize);
   if (poolWinners !== undefined) await setNumber(page, 'Winners per pool', poolWinners);
   if (extraQualifiers) {
-    await choose(page, 'Knockout qualifiers', EXTRA_QUALIFIERS[extraQualifiers]);
-    if (extraQualifiers !== 'standard') {
-      // The wizard locks the field at 1: oversized pools send one more than that.
-      await expect(input(page, 'Winners per pool')).toHaveValue('1');
-      await expect(input(page, 'Winners per pool')).toBeDisabled();
-    }
+    // The radio is in the row and has no size of its own: tap the row.
+    const radio = page.getByRole('radio', { name: EXTRA_QUALIFIERS[extraQualifiers], exact: true });
+    await expect(radio).toBeEnabled();
+    await page.getByTestId(`kq-row-${extraQualifiers}`).tap();
+    await expect(radio).toBeChecked();
   }
   if (twoThirdPlaces !== undefined) {
     await page.getByRole('checkbox', { name: 'Award two joint 3rd places' }).setChecked(twoThirdPlaces);

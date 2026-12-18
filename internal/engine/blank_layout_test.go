@@ -545,7 +545,9 @@ func TestBlankLayout_RefusesWhatTheDrawRefuses(t *testing.T) {
 		courts []string
 		opts   func(*state.Competition)
 	}{
-		{"knockout cannot be drawn", []string{"A"}, func(c *state.Competition) { c.ExtraQualifiers = state.ExtraQualifiersFillBracket }},
+		{"knockout cannot be drawn", []string{"A"}, func(c *state.Competition) {
+			c.ExtraQualifiers, c.PoolWinners = state.ExtraQualifiersFillBracket, 3
+		}},
 		{"court count the draw refuses", []string{"A", "B", "C"}, nil},
 	}
 	for _, tc := range cases {

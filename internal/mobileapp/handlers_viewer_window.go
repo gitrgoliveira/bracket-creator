@@ -87,6 +87,12 @@ func buildViewerWindowPayload(store *state.Store, names *publicNames, aud audien
 			poolTotals = countPoolMatchTotals(l.poolMatches)
 		}
 		payload := l.payload(tournament)
+		// The score sheet opens from the public home in a self-run tournament,
+		// and asks before the first knockout match. In an officiated one the
+		// home has no use for the count, whoever reads it.
+		if !tournament.IsSelfRun() {
+			delete(payload, "unseated")
+		}
 		cutPayloadToWindow(payload, l.comp, func(id string) bool { return kept.Keeps(l.comp.ID, id) })
 		payload["matchCounts"] = counts
 		payload["poolMatchTotals"] = poolTotals

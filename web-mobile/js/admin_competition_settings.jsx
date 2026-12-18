@@ -9,18 +9,10 @@ import { Icon } from './icon.jsx';
 import { EstimateHeadline, timeToMinutes } from './admin_schedule_utils.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
 import { formatPerShiaijoRow, formatPausesRow } from './admin_competition_overview.jsx';
-// bc-qual LP-5a: the "Knockout qualifiers" preview arithmetic AND the
-// pool-size/winners form-coupling rules are shared with admin_setup.jsx
-// (the competition CREATE form renders the same "Pool size is a" /
-// "Knockout qualifiers" radios); both screens import the same functions
-// from qualifier_preview.jsx rather than each carrying its own copy.
 import {
-  EXTRA_QUALIFIERS_STANDARD, EXTRA_QUALIFIERS_LARGER_POOLS, EXTRA_QUALIFIERS_FILL_BRACKET,
-  computeQualifierPreview, formatQualifierPreviewLine, effectiveDrawPlayers,
-  extraQualifiersRadioVisible, resetExtraQualifiersOnPoolModeChange,
-  winnersForExtraQualifiersChange, winnersInputDisabled,
-  extraQualifiersLabel, extraQualifiersHint,
+  EXTRA_QUALIFIERS_STANDARD, effectiveDrawPlayers, extraQualifiersLabel, resetExtraQualifiersOnPoolModeChange,
 } from './qualifier_preview.jsx';
+import { KnockoutQualifiersField } from './knockout_qualifiers.jsx';
 // bc-symm Phase 3: option lists, copy and coupling rules shared with the
 // competition CREATE form (admin_setup.jsx's AdminCreateCompetition), so the
 // two screens cannot drift apart. See competition_shape.jsx's header for the
@@ -36,7 +28,7 @@ import {
   LABEL_KNOCKOUT_DURATION, HINT_KNOCKOUT_DURATION,
   poolDurationLabel, poolDurationHint, poolDurationVisible, knockoutDurationVisible,
   LABEL_TWO_THIRD_PLACES, HINT_TWO_THIRD_PLACES,
-  LABEL_POOL_SIZE, LABEL_POOL_WINNERS, LABEL_EXTRA_QUALIFIERS,
+  LABEL_POOL_SIZE, LABEL_POOL_WINNERS,
   LABEL_TEAM_SIZE, LABEL_TEAM_MATCH_TYPE, TEAM_MATCH_TYPE_OPTIONS,
   LABEL_ZEKKEN, LABEL_ENGI, HINT_ENGI_SHAPE_ROWS, engiShapeError, engiShapeLabel,
   teamFieldsVisible, zekkenApplies, engiApplies, teamSizeError,
@@ -48,7 +40,7 @@ import {
   LABEL_POOL_SIZE_MODE, POOL_SIZE_MODE_OPTIONS,
   twoThirdPlacesVisible, teamMatchTypeActive, twoThirdPlacesForNaginata, effectiveTwoThirdPlaces,
   MIN_POOL_SIZE, MIN_POOL_WINNERS, MIN_SWISS_ROUNDS,
-  HINT_ZEKKEN, HINT_ENGI, HINT_KIND_ONLY_INDIVIDUAL, HINT_TEAM_SIZE, HINT_POOL_WINNERS_LOCKED,
+  HINT_ZEKKEN, HINT_ENGI, HINT_KIND_ONLY_INDIVIDUAL, HINT_TEAM_SIZE,
   LABEL_NAGINATA, HINT_NAGINATA,
   LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies,
   LABEL_NUMBER_PREFIX, cutNumberPrefix, numberPrefixHint, LABEL_COURTS,
@@ -219,24 +211,16 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // instead of returning to the dashboard.
   const [clashWarnings, setClashWarnings] = useState(null);
 
-  // Knockout-qualifiers preview (bc-qual): computed off the EFFECTIVE draw
-  // roster -- server-confirmed c.players (settings edits don't change the
-  // roster) masked by the same check-in opt-in rule the engine applies
-  // (effectiveDrawPlayers), read against the PENDING local.checkInEnabled so
-  // the preview tracks the form exactly like its sibling pool-config inputs;
-  // generate-draw both counts entrants and drops absent players' seeds AFTER
-  // check-in filtering, so a preview computed off the raw list promises a
-  // cut the draw will not make whenever a seeded participant is a no-show.
-  // Seed RANKS, not a count: fill-bracket's supply rule only credits a rank
-  // low enough to land its own pool; seededRanks (admin_helpers) is the one
-  // owner of "which ranks has this roster actually got" -- the same reader
-  // the seeding blocker validates with. Memoized because this walks the
-  // roster and runs the full formation scan, and AdminSettings re-renders on
-  // every keystroke of any settings field.
-  const qualifierPreview = useMemo(() => {
-    const drawPlayers = effectiveDrawPlayers(c.players, checkInApplies(tournament, local.checkInEnabled));
-    return computeQualifierPreview(drawPlayers.length, local.poolSize, local.poolWinners, seededRanks(drawPlayers));
-  }, [c.players, tournament, local.checkInEnabled, local.poolSize, local.poolWinners]);
+  // The people and the seeds the draw would use, for the Knockout qualifiers
+  // table: the roster as the draw filters it by check-in, read against the
+  // PENDING check-in setting like its sibling fields, since a no-show takes
+  // their seed with them.
+  const checkInOn = checkInApplies(tournament, local.checkInEnabled);
+  const { drawCount, drawSeeds, drawsCheckedIn } = useMemo(() => {
+    const people = effectiveDrawPlayers(c.players, checkInOn);
+    return { drawCount: people.length, drawSeeds: seededRanks(people), drawsCheckedIn: checkInOn && people.some((p) => p.checkedIn) };
+  }, [c.players, checkInOn]);
+  const applyPoolFix = (fix) => Object.entries(fix).forEach(([field, v]) => update(field, v));
 
   // Schedule estimate (mp-zoh Phase 4): fetch per-competition estimate and
   // display it inline near the duration inputs. Re-fetches whenever the
@@ -847,8 +831,8 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // operator verbatim -- while the create form already refused the identical
   // combination client-side with the friendlier copy poolSettingsError
   // returns.
-  const poolFieldsChanged = local.poolSize !== c.poolSize || local.poolWinners !== c.poolWinners;
-  const poolSettingsErr = poolSettingsError(local.format, local.poolSize, local.poolWinners);
+  const poolFieldsChanged = local.poolSize !== c.poolSize || local.poolWinners !== c.poolWinners || (local.extraQualifiers || "") !== (c.extraQualifiers || "");
+  const poolSettingsErr = poolSettingsError(local.format, local.poolSize, local.poolWinners, local.extraQualifiers);
   const blockingPoolSettingsErr = !!poolSettingsErr && (formatChanged || poolFieldsChanged);
 
   // The Swiss twin of the pool gate directly above, and it exists for the
@@ -1262,34 +1246,24 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           {/* Locked from the draw on, started included (bc-rrsh r5):
               poolSizeMode, poolSize, poolWinners and the qualifiers shape
               the draw, and the server refuses a change once started. */}
-          {/* bc-qual LP-5a: leaving minimum-players-per-pool sizing
-              hides the "Knockout qualifiers" radio below; reset its
-              value to standard so it can't persist as a stale
-              non-standard selection under a mode it's no longer
-              valid for (same reset admin_setup.jsx's create form
-              applies on the same transition). */}
+          {/* Only Standard knockout qualifiers work with a maximum, so a
+              change to it goes back to Standard (same as admin_setup.jsx). */}
           <PillGroup label={LABEL_POOL_SIZE_MODE} options={POOL_SIZE_MODE_OPTIONS}
             isActive={(v) => resolvePoolSizeMode(local.poolSizeMode) === v}
             onChange={(v) => { update("poolSizeMode", v); if (v === POOL_SIZE_MODE_MAX) update("extraQualifiers", resetExtraQualifiersOnPoolModeChange(POOL_SIZE_MODE_MAX, local.extraQualifiers)); }}
             disabled={lockedAfterDraw} hint={lockedHint} />
           <div className="row">
             {/* Same NaN-as-"" + gated-save pattern as Team size above. */}
-            {/* min=3 is a PRODUCT floor, not the backend's, which this */}
-            {/* comment used to assert: the engine rejects only poolSize <= 0 */}
-            {/* (engine/pools.go). 3 is the smallest pool a round-robin is */}
-            {/* worth running; the server stays looser on purpose so a */}
-            {/* hand-edited or imported config is not retroactively invalid. */}
-            {/* Shared with the create form via poolSettingsError. */}
+            {/* The floor is this form's, not the server's: see MIN_POOL_SIZE */}
+            {/* (competition_shape.jsx), shared with the create form. */}
             <NumberField label={LABEL_POOL_SIZE} min={MIN_POOL_SIZE} value={local.poolSize}
               onChange={(raw) => updateNumber("poolSize", raw, MIN_POOL_SIZE)}
               disabled={lockedAfterDraw} />
-            {/* bc-qual LP-5a: same coupling hint as the create form. Once */}
-            {/* locked, the pair's one "Locked after draw." note sits under */}
-            {/* the row instead (bc-rrsh r7 C2). */}
+            {/* Once locked, the pair's one "Locked after draw." note sits */}
+            {/* under the row (bc-rrsh r7 C2). */}
             <NumberField label={LABEL_POOL_WINNERS} min={MIN_POOL_WINNERS} value={local.poolWinners}
               onChange={(raw) => updateNumber("poolWinners", raw, MIN_POOL_WINNERS)}
-              disabled={lockedAfterDraw || winnersInputDisabled(local.extraQualifiers)}
-              hint={!lockedAfterDraw && winnersInputDisabled(local.extraQualifiers) ? HINT_POOL_WINNERS_LOCKED : ""} />
+              disabled={lockedAfterDraw} />
           </div>
           {lockedAfterDraw && (
             <div className="field">
@@ -1320,62 +1294,25 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
             </div>
           )}
 
-          {/* Knockout qualifiers (bc-qual LP-5a): only meaningful under
-              minimum-players-per-pool sizing (poolSizeMode === "min"); see
-              extraQualifiersRadioVisible. Same three options, same copy,
-              and the same draw-ready lock as poolSizeMode/poolSize/
-              poolWinners immediately above (this field is in the
-              server-side outputAffectingChanged set alongside them).
-              Federation-neutral copy per operator ruling: no federation
-              names anywhere in this UI. */}
-          {/* Resolved, not raw: extraQualifiersRadioVisible's gate is a
-              strict `poolMode === "min"`, so an unresolved "" hid the radio
-              on exactly the records the SERVER would accept a non-standard
-              qualifier setting for (its own test is `isMax := ... == "max"`).
-              The predicate keeps its strict contract; the call site hands it
-              a resolved value. */}
-          {extraQualifiersRadioVisible(local.format, resolvePoolSizeMode(local.poolSizeMode)) && (() => {
-            const activeShape = local.extraQualifiers === EXTRA_QUALIFIERS_LARGER_POOLS
-              ? qualifierPreview.largerPools
-              : local.extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET
-                ? qualifierPreview.fillBracket
-                : qualifierPreview.standard;
-            const previewLine = formatQualifierPreviewLine(activeShape);
-            return (
-              <div className="field">
-                <label className="field__label" id="settings-extra-qualifiers-label">{LABEL_EXTRA_QUALIFIERS}</label>
-                <div className="radio-group" role="group" aria-labelledby="settings-extra-qualifiers-label">
-                  <PillButton
-                    active={!local.extraQualifiers}
-                    onClick={() => update("extraQualifiers", EXTRA_QUALIFIERS_STANDARD)}
-                    disabled={lockedAfterDraw}
-                  >{extraQualifiersLabel(EXTRA_QUALIFIERS_STANDARD)}</PillButton>
-                  <PillButton
-                    active={local.extraQualifiers === EXTRA_QUALIFIERS_LARGER_POOLS}
-                    onClick={() => {
-                      update("extraQualifiers", EXTRA_QUALIFIERS_LARGER_POOLS);
-                      update("poolWinners", winnersForExtraQualifiersChange(EXTRA_QUALIFIERS_LARGER_POOLS, local.poolWinners));
-                    }}
-                    disabled={lockedAfterDraw}
-                  >{extraQualifiersLabel(EXTRA_QUALIFIERS_LARGER_POOLS)}</PillButton>
-                  <PillButton
-                    active={local.extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET}
-                    onClick={() => {
-                      update("extraQualifiers", EXTRA_QUALIFIERS_FILL_BRACKET);
-                      update("poolWinners", winnersForExtraQualifiersChange(EXTRA_QUALIFIERS_FILL_BRACKET, local.poolWinners));
-                    }}
-                    disabled={lockedAfterDraw}
-                  >{extraQualifiersLabel(EXTRA_QUALIFIERS_FILL_BRACKET)}</PillButton>
-                </div>
-                <div className="field__hint">
-                  {extraQualifiersHint(local.extraQualifiers, local.poolSize)}{lockedNote}
-                </div>
-                <div className="field__hint" data-testid="qualifier-preview-line">
-                  {previewLine || "Preview appears once this competition has participants."}
-                </div>
-              </div>
-            );
-          })()}
+          <KnockoutQualifiersField
+            value={local.extraQualifiers || EXTRA_QUALIFIERS_STANDARD}
+            onChange={(v) => update("extraQualifiers", v)}
+            shape={{
+              kind: local.kind, teamSize: teamFieldsVisible(local.kind) ? local.teamSize : 0, poolSize: local.poolSize,
+              poolSizeMode: resolvePoolSizeMode(local.poolSizeMode), poolWinners: local.poolWinners ?? 0,
+              roundRobin: local.roundRobin, twoThirdPlaces: local.twoThirdPlaces, naginata: local.naginata,
+              courts: (local.courts || []).length || undefined,
+            }}
+            entered={drawCount}
+            seeds={drawSeeds}
+            expected={local.expectedParticipants}
+            checkInApplies={checkInOn}
+            checkedIn={drawsCheckedIn}
+            onFix={applyPoolFix}
+            password={password}
+            locked={lockedAfterDraw}
+            lockedNote={lockedNote}
+          />
         </>
       )}
       {/* T190 (FR-050a): swissRounds settings editor. Only rendered */}

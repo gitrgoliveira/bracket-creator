@@ -33,14 +33,13 @@ Provide **exactly one**:
       warning names the fix, for example setting its expected number of
       participants. A competition with no draw that can be sized prints as
       empty places instead, with no names, seeds or numbers.
-    - A competition whose stored bracket no longer matches its current
-      settings cannot be rendered until the draw is regenerated or
-      the settings are restored. That happens, for example, when the qualifier count was changed after the
-      bracket was built.
 
     Each skipped competition is named in a warning on the console. Every
     other competition still prints as usual. By default the command still exits successfully, even if every competition was skipped. Pass
     `--fail-on-skip-all` to make a scripted run detect that case.
+
+!!! note "A knockout that leaves people out must be rebuilt first"
+    Versions 2.0.0 to 2.8.0 could save a knockout with [some pool winners missing](../organisers/run-tournament.md#when-a-knockout-leaves-people-out). With `--tournament-data`, every type that shows the knockout then stops with an error that names the competition, and no PDF is made. Rebuild the knockout in the tournament app, then run the command again. Once a knockout match has started, it prints with a note that names the pools.
 
 ## Types
 

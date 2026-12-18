@@ -53,8 +53,37 @@ async function _drawReviewRead(path, password, what) {
     return body;
 }
 
+// _readDraft GETs one of the two reads about a competition that is not saved,
+// sending the named members of `shape` that hold a value and its shiaijo as a
+// count. A refusal throws the server's sentence, else `fallback`.
+async function _readDraft(path, shape, keys, password, signal, fallback) {
+    const src = shape || {};
+    const params = new URLSearchParams();
+    keys.forEach((k) => {
+        const v = src[k];
+        if (v !== undefined && v !== null && v !== "" && !Number.isNaN(v)) {
+            params.append(k, v);
+        }
+    });
+    const courts = Array.isArray(src.courts) ? src.courts.length : Number(src.courts);
+    if (Number.isFinite(courts) && courts > 0) {
+        params.append('courts', courts);
+    }
+    const qs = params.toString();
+    const res = await apiFetch(qs ? `${path}?${qs}` : path, {
+        headers: requestHeaders({ password, always: true }),
+        signal,
+    });
+    if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || fallback);
+    }
+    return res.json();
+}
+
 // _downloadWorkbook GETs an admin-gated .xlsx through the direct door and
-// returns its Blob; a non-2xx throws the server's own sentence, else `fallback`.
+// returns its Blob; a non-2xx throws the server's own sentence, else `fallback`
+// (_exportRefused).
 // A download changes nothing, so a dropped connection says "Not sent".
 async function _downloadWorkbook(path, password, fallback) {
     const res = await _directFetch(path, {
@@ -62,10 +91,22 @@ async function _downloadWorkbook(path, password, fallback) {
         headers: requestHeaders({ password })
     }, NOT_SENT_NO_CONNECTION);
     if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || fallback);
+        throw await _exportRefused(res, fallback);
     }
     return res.blob();
+}
+
+// _exportRefused is the Error of a refused export: the server's sentence, and
+// the body's `code` when it names one, with the `competitions` to rebuild first
+// (leftOutOfExport, data_integrity.jsx).
+async function _exportRefused(res, fallback) {
+    const body = await res.json().catch(() => ({}));
+    const e = new Error(body.error || fallback);
+    e.status = res.status;
+    e.skipped = Array.isArray(body.skipped) ? body.skipped : [];
+    if (typeof body.code === 'string' && body.code) e.code = body.code;
+    if (Array.isArray(body.competitions)) e.competitions = body.competitions;
+    return e;
 }
 
 // _withQrOption appends the export's `qr` query value (qr_address.jsx's
@@ -233,12 +274,7 @@ export const competitionsApi = {
             headers: requestHeaders({ password })
         }, NOT_SENT_NO_CONNECTION); // generating PDFs changes nothing
         if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            const e = new Error(err.error || "Failed to generate PDFs");
-            e.skipped = Array.isArray(err.skipped) ? err.skipped : [];
-            e.status = res.status;
-            if (typeof err.code === 'string' && err.code) e.code = err.code;
-            throw e;
+            throw await _exportRefused(res, "Failed to generate PDFs");
         }
         const skipped = parseSkippedCompetitionsHeader(res.headers.get('X-Skipped-Competitions'));
         const blob = await res.blob();
@@ -408,6 +444,34 @@ export const competitionsApi = {
         }
         return body;
     },
+    // fetchUnseated: GET /competitions/:id/knockout/unseated. Who qualified and
+    // has no place in the saved knockout: { missing: [{ pool, rank, place, name,
+    // dojo, id }], canRebuild }. Throws when it could not be asked: an answer
+    // that names nobody says the knockout is whole, so a failure must not read
+    // as one.
+    async fetchUnseated(id, password) {
+        const res = await apiFetch(`/api/competitions/${id}/knockout/unseated`, {
+            headers: requestHeaders({ password })
+        });
+        if (!res.ok) throw new Error("Could not check who the knockout leaves out");
+        return res.json();
+    },
+    // rebuildKnockout: POST /competitions/:id/knockout/rebuild. Lays a knockout
+    // that leaves people out again, from the pools, and keeps the old file
+    // (`keptAs`). 409 when nobody is missing, or once a knockout match has been
+    // fought. The new matches use the old ones' ids, hence the forgetting.
+    async rebuildKnockout(id, password) {
+        const res = await _directFetch(`/api/competitions/${id}/knockout/rebuild`, {
+            method: 'POST',
+            headers: requestHeaders({ password, always: true })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(body.error || "The knockout could not be rebuilt");
+        }
+        _forgetShownMatches(id);
+        return body;
+    },
     // completeCompetition: POST /competitions/:id/complete. The only trigger
     // for a bracket-based competition (knockout, or mixed once its knockout is
     // running) to reach status "completed": MaybeAutoCompletePools only
@@ -431,41 +495,22 @@ export const competitionsApi = {
     },
     // Stateless estimate for a competition not yet saved, GET /api/schedule/draft-estimate.
     async estimateDraft(shape, password, signal) {
-        const params = new URLSearchParams();
-        const src = shape || {};
-        const keys = [
+        return _readDraft('/api/schedule/draft-estimate', shape, [
             'format', 'participants', 'kind', 'teamSize', 'teamMatchType',
             'poolSize', 'poolSizeMode', 'poolWinners', 'roundRobin',
             'extraQualifiers', 'twoThirdPlaces', 'naginata', 'swissRounds',
             'poolMatchDurationSeconds', 'knockoutMatchDurationSeconds',
             'startTime', 'date',
-        ];
-        keys.forEach((k) => {
-            const v = src[k];
-            if (v !== undefined && v !== null && v !== "" && !Number.isNaN(v)) {
-                params.append(k, v);
-            }
-        });
-        let courtsNum;
-        if (Array.isArray(src.courts)) {
-            courtsNum = src.courts.length;
-        } else if (src.courts !== undefined && src.courts !== null) {
-            courtsNum = Number(src.courts);
-        }
-        if (Number.isFinite(courtsNum) && courtsNum > 0) {
-            params.append('courts', courtsNum);
-        }
-        const qs = params.toString();
-        const url = qs ? `/api/schedule/draft-estimate?${qs}` : '/api/schedule/draft-estimate';
-        const res = await apiFetch(url, {
-            headers: requestHeaders({ password, always: true }),
-            signal,
-        });
-        if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Could not work out an estimate right now.");
-        }
-        return res.json();
+        ], password, signal, "Could not work out an estimate right now.");
+    },
+    // What each Knockout qualifiers choice gives a competition not yet saved or
+    // not yet drawn, GET /api/schedule/draft-knockout. shape.seeds is the list
+    // of seed ranks.
+    async draftKnockout(shape, password, signal) {
+        return _readDraft('/api/schedule/draft-knockout', shape, [
+            'participants', 'seeds', 'kind', 'teamSize', 'poolSize', 'poolSizeMode',
+            'poolWinners', 'roundRobin', 'twoThirdPlaces', 'naginata',
+        ], password, signal, "Could not work out the knockout right now.");
     },
     async estimateCompetitionSchedule(compID, password, signal) {
         const res = await apiFetch(`/api/competitions/${compID}/schedule/estimate`, {
@@ -474,7 +519,7 @@ export const competitionsApi = {
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to estimate schedule");
+            throw Object.assign(new Error(err.error || "Failed to estimate schedule"), { status: res.status });
         }
         return res.json();
     },

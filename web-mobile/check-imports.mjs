@@ -201,6 +201,7 @@ const CHECK_MODULES = [
   'data.jsx',
   'data_integrity.jsx',
   'date_order.jsx',
+  'debounced_request.jsx',
   'dialog_focus.jsx',
   'display.jsx',
   'display_helpers.jsx',
@@ -216,6 +217,7 @@ const CHECK_MODULES = [
   'held_writes_panel.jsx',
   'icon.jsx',
   'ineligible_match.jsx',
+  'knockout_qualifiers.jsx',
   'landed_taps.jsx',
   'latest_ref.jsx',
   'launch_api.jsx',
@@ -271,6 +273,7 @@ const CHECK_MODULES = [
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',
   'unsaved_entries.jsx',
+  'unseated_confirm.jsx',
   'viewer.jsx',
   'viewer_alerts.jsx',
   'viewer_awards.jsx',

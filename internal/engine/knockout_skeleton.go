@@ -5,22 +5,15 @@ import (
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
-// Knockout elimination-skeleton derivation, shared by both workbook builders so a
-// pure-knockout competition (no pools, so the pool-fed draw returns nothing)
-// still renders a bracket. The results export (internal/export) overlays scores
-// onto it; the stored-draw export (Engine.ExportCompetitionXlsx) prints it
-// empty. Both MUST derive it the same way or the two exports of one competition
-// would disagree (mp-ndfu). This lives in engine, the layer that owns bracket
-// generation, because internal/export already imports engine (the reverse import
-// would be a cycle).
-//
-// EliminationDraw is the single entry point both builders call.
+// How a knockout is laid out, for the draw that saves it (bracket.go) and for the
+// workbooks. EliminationDraw (printed_knockout.go) is the one entry point both
+// workbook builders call, so the two exports of one competition print one
+// knockout (mp-ndfu). It lives in engine because internal/export imports engine
+// (the reverse import would be a cycle).
 
 // isPureKnockout reports whether comp runs a standalone elimination bracket with
-// no pool phase -- the case where the pool-fed draw yields nothing and the
-// leaves must come from the stored bracket instead. Both
-// the bracket-load guard (export.go) and knockoutLeaves gate on this exact
-// condition, so it lives in one predicate rather than two hand-copied literals.
+// no pool phase, whose saved first round holds competitors rather than pool
+// places. One predicate rather than several hand-copied literals.
 //
 // Goes through comp.EffectiveFormat() rather than comp.Format directly: an
 // unset Format ("") is standalone knockout too (runDrawPipeline's generation
@@ -32,8 +25,7 @@ func isPureKnockout(comp *state.Competition, pools []helper.Pool) bool {
 }
 
 // knockoutLeaves returns the first-round leaf order for a competition with NO
-// pool phase to draw from. Its only caller is EliminationDraw, and only after
-// that function's own poolDraw returned nil.
+// pool phase to draw from. Its only caller is EliminationDraw.
 //
 // A pure knockout competition has no pools, so its leaves come from the frozen
 // bracket's own first-round order (KnockoutLeavesFromBracket, which cannot
@@ -69,193 +61,43 @@ func sideKey(id string) string {
 	return helper.CompetitorKey(id, "", "")
 }
 
-// poolDraw builds the pool-fed court-first draw, or nil when the competition
-// has no pool phase to draw from.
-//
-// Re-derivation at EXPORT time (this function's only caller, EliminationDraw)
-// is best-effort by contract (see EliminationDraw's doc comment: it "equals
-// the persisted bracket only while [pools, poolWinners, courts] are
-// unchanged since the draw"), so a larger-pools shape that buildPoolFedDraw
-// cannot build (outOfScope) degrades to nil here -- "nothing to render",
-// the same contract every other empty/undrawable case on this path already
-// has -- rather than an error this function has no way to report. The one
-// invariant that MUST hold is bc-qual LP-3a review item (b)'s: never
-// silently substitute the UNIFORM builder for a failed per-pool one, which
-// would render an Excel sheet that seats the wrong number of qualifiers per
-// pool and drops the crossing without telling anyone. buildPoolFedDraw
-// enforces that by construction: its larger-pools branch only ever calls
-// BuildKnockoutDrawPerPool, never BuildKnockoutDraw as a fallback.
-func poolDraw(comp *state.Competition, pools []helper.Pool, numCourts int) *helper.KnockoutDraw {
-	if len(pools) == 0 {
-		return nil
-	}
-	draw, _, _ := buildPoolFedDraw(comp, pools, numCourts)
-	return draw
-}
-
 // buildPoolFedDraw is the SINGLE place a pool-fed knockout draw is built from
 // a state.Competition plus its currently loaded pools, honoring
 // comp.ExtraQualifiers (bc-qual LP-3c, extended to fill-bracket in LP-4).
-// Both callers (poolDraw above, for export re-derivation, and
-// generatePoolPreviewBracket in bracket.go, for the generate-draw /
-// preview-bracket persist path) go through this so they cannot
-// independently drift on which builder a given competition uses -- the same
-// invariant mp-ndfu already enforces for the plain uniform builder.
+// Both callers (generatePoolPreviewBracket in bracket.go, for the draw that is
+// saved, and newPoolFedDraw in printed_knockout.go, for a page that prints one no
+// bracket holds) go through this so they cannot
+// independently drift on which builder a given competition uses. The choice of
+// builder is helper.DrawPoolKnockout's, which the command line asks as well.
 //
-// Standard mode ("" / state.ExtraQualifiersNone) is exactly the pre-bc-qual
-// call: helper.BuildKnockoutDraw with one poolWinners for every pool. This
-// branch is untouched by bc-qual (same function, same arguments), which is
-// what keeps every existing uniform-mode draw byte-identical to before.
+// sends is how many finishers each pool sends on, in pool order, worked out from
+// the pools alone so that the finished bracket can be checked against it.
 //
-// state.ExtraQualifiersLargerPools instead builds a pool-index ->
-// qualifier-count override map from comp.QualifiersForPool (state's single
-// owner of the oversized-pool arithmetic, bc-qual LP-3b) and calls
-// helper.BuildKnockoutDrawPerPool. A pool whose QualifiersForPool differs
-// from the uniform poolWinners is included in the map; every other pool is
-// omitted, which BuildKnockoutDrawPerPool's own perPoolWinners already
-// treats identically to an explicit entry equal to the default
-// (draw_perpool.go).
-//
-// state.ExtraQualifiersFillBracket (bc-qual LP-4) resolves the draft
-// selection via helper.SelectFillBracketDraftIndices and calls
-// helper.BuildKnockoutDrawFillBracket.
-//
-// outOfScope is true exactly when a non-standard mode was requested and its
-// builder returned nil for a shape it marks out of scope (draw_perpool.go's
-// or fill_bracket.go's file comments). Callers MUST NOT treat that nil as
-// "nothing to draw" and fall back to the uniform builder -- see poolDraw and
-// generatePoolPreviewBracket's own handling of it.
-//
-// reason names the SPECIFIC cause in operator terms when one is available
-// (bc-qual LP-4, third review): fill-bracket's own SelectFillBracketDrafts
-// error already names the shortfall and its remedy ("the draw needs N
-// drafted 2nd(s)... seed more pools...") rather than a generic "out of
-// scope", so this is threaded up rather than discarded -- an operator
-// hitting the data-dependent residual case (see
-// helper.FillBracketDraftCapacity's and
-// TestFillBracketFormationAndBuilderAgree's doc comments for how rare that
-// now is) gets told WHY, not just that it failed. reason is empty when no
-// finer-grained cause exists (larger-pools' BuildKnockoutDrawPerPool has no
-// error channel of its own, only nil), in which case
-// generatePoolPreviewBracket's caller falls back to its existing generic
-// message.
-func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts int) (draw *helper.KnockoutDraw, outOfScope bool, reason string) {
-	poolWinners := comp.EffectivePoolWinners()
-	switch comp.ExtraQualifiers {
-	case state.ExtraQualifiersLargerPools:
-		overrides := extraQualifierOverrides(comp, pools, poolWinners)
-		d := helper.BuildKnockoutDrawPerPool(pools, poolWinners, overrides, numCourts)
-		return d, d == nil, ""
-	case state.ExtraQualifiersFillBracket:
-		// helper.SelectFillBracketDraftIndices owns the whole draft
-		// pipeline (D, capacity, seeded-first selection), shared with
-		// cmd/create-pools.go so the CLI and app paths cannot drift. state
-		// has no per-pool equivalent of QualifiersForPool for this mode --
-		// see that method's doc comment -- so it re-derives from the whole
-		// pool set every time, exactly as extraQualifierOverrides does for
-		// larger-pools. Both of its failure modes collapse to outOfScope
-		// with the error as the operator-facing reason: its own messages
-		// name the cause (the data-dependent "seed more pools" shortfall,
-		// threaded unmodified -- the engine tests grep it end to end; and
-		// the per-court arithmetic check, expected to be effectively
-		// unreachable for a power-of-two court count).
-		draftIdx, err := helper.SelectFillBracketDraftIndices(pools, comp.PoolSize, numCourts)
-		if err != nil {
-			return nil, true, err.Error()
-		}
-		d := helper.BuildKnockoutDrawFillBracket(pools, draftIdx, numCourts)
-		if d == nil {
-			return nil, true, "the per-court placement could not be built despite draft selection succeeding"
-		}
-		return d, false, ""
-	default:
-		return helper.BuildKnockoutDraw(pools, poolWinners, numCourts), false, ""
-	}
-}
-
-// extraQualifierOverrides builds the pool-index -> qualifier-count map
-// helper.BuildKnockoutDrawPerPool expects, from comp.QualifiersForPool
-// (state's single owner of the oversized-pool arithmetic; see its doc
-// comment for the exact oversized test). A pool is included only when its
-// count differs from the uniform poolWinners -- an entry that repeats the
-// default would be redundant, not wrong (BuildKnockoutDrawPerPool's
-// perPoolWinners falls back to the default for anything absent from the
-// map), but omitting it keeps the map as small as the "overrides" name implies.
-func extraQualifierOverrides(comp *state.Competition, pools []helper.Pool, poolWinners int) map[int]int {
-	var overrides map[int]int
-	for i, p := range pools {
-		if w := comp.QualifiersForPool(p); w != poolWinners {
-			if overrides == nil {
-				overrides = make(map[int]int, len(pools))
-			}
-			overrides[i] = w
-		}
-	}
-	return overrides
-}
-
-// EliminationDraw returns the knockout tree AND its per-shiaijo regions for a
-// competition's workbook export. It is the single owner of that derivation, so
-// the stored-draw export (Engine.ExportCompetitionXlsx) and the results
-// export (internal/export) of one competition always render the identical
-// bracket (mp-ndfu).
-//
-// The two paths are NOT the same in where that bracket comes from, and the
-// difference matters:
-//
-//   - PURE KNOCKOUT reads the frozen bracket (KnockoutLeavesFromBracket), so the
-//     printed sheet is the persisted bracket even if seeds.csv has since drifted.
-//   - POOL-FED (mixed) RE-DERIVES it, from the CURRENT pools, pool-winner count
-//     and comp.Courts. It equals the persisted bracket only while those three
-//     inputs are unchanged since the draw.
-//
-// So the re-derived draw is the shape of the knockout, and it is the right
-// source for the CLI, which has no stored bracket and no named shiaijo.
-//
-// It is NOT the authority on which shiaijo a bout runs on. A match's court is
-// DATA, not geometry: the operator reassigns matches between the tournament's
-// courts at will (Engine.UpdateMatchCourt), and comp.Courts itself is editable
-// while the competition runs. Anything that derives a court from this draw is
-// therefore stale the moment the operator moves a bout, and is wrong from the
-// start for a competition whose shiaijo are not the first N (a competition
-// assigned C and D is the recommended way to share a 4-shiaijo venue).
-//
-// Callers rendering a LIVE competition must read the court off the stored match
-// and only fall back to the draw's regions when there is no stored bracket.
-// This predates the court-first draw: the pre-Phase-4 export derived courts from
-// comp.Courts the same way.
-//
-// The knockout rebuild goes through helper.BuildSlotTree, NOT CreateBalancedTree.
-// KnockoutLeavesFromBracket hands back the frozen bracket's pow2 first round, so
-// a ragged roster's leaf array carries "" bye slots, and only BuildSlotTree
-// collapses an all-empty half instead of giving it a node. CreateBalancedTree
-// gave every "" a leaf, so the sheet drew and numbered a junction for each
-// phantom pair: at 5 entrants, 7 printed junctions for a 4-bout bracket, with
-// Match 2 between two empty slots and every number after it off the bracket's
-// own (bc-cse). That is the same collapse the pool-fed draw applies in
-// buildRegion, so both formats now rebuild a leaf array the one way, and the
-// tree this yields is the tree generateKnockout itself cut into regions
-// (CreateBalancedTree over the unpadded entrant list) -- BuildSlotTree is
-// TreeToLeafArray's inverse -- so the printed pages, the printed numbers and the
-// stored bracket all describe one draw. It is also what cmd/create-knockout
-// prints, since it builds from the entrant list and never pads.
-//
-// Returns nil when there is nothing to render.
-func EliminationDraw(comp *state.Competition, pools []helper.Pool, bracket *state.Bracket, numCourts int) *helper.KnockoutDraw {
-	if draw := poolDraw(comp, pools, numCourts); draw != nil {
-		return draw
-	}
-	leaves, keys := knockoutLeaves(comp, pools, bracket)
-	return knockoutDrawFromLeaves(leaves, keys, numCourts)
+// err is fill-bracket's alone, for a single pool or a shiaijo count that is not
+// 1, 2, 4, 8 or 16. Callers MUST NOT treat it as "nothing to draw" or fall back
+// to the uniform builder. Every mode draws every size.
+func buildPoolFedDraw(comp *state.Competition, pools []helper.Pool, numCourts int) (draw *helper.KnockoutDraw, sends []int, err error) {
+	return helper.DrawPoolKnockout(pools, comp.PoolSize, comp.EffectivePoolWinners(), comp.ExtraQualifiers, numCourts)
 }
 
 // knockoutDrawFromLeaves is the knockout draw over a pow2 first-round leaf list
-// ("" for a bye slot), the one way a leaf list becomes a draw: through
-// helper.BuildSlotTree, which collapses an all-bye half (see EliminationDraw),
-// with each competitor's identity stamped on its leaf. keys is parallel to
-// leaves. EliminationDraw calls it over a stored bracket's first round, and the
+// ("" for a bye slot), the one way a leaf list becomes a draw, with each
+// competitor's identity stamped on its leaf. keys is parallel to leaves.
+// EliminationDraw calls it over a saved bracket's first round, and the
 // blank layout over the slot list a draw of its empty places would store
 // (blankDraw), so both print one shape for one entrant count.
+//
+// It goes through helper.BuildSlotTree, NOT CreateBalancedTree: a ragged
+// roster's first round carries "" bye slots, and only BuildSlotTree collapses an
+// all-empty half instead of giving it a node. CreateBalancedTree drew and
+// numbered a junction for each phantom pair: at 5 entrants, 7 printed junctions
+// for a 4-bout bracket, with every number after Match 2 off the bracket's own
+// (bc-cse). BuildSlotTree is TreeToLeafArray's inverse, so the printed pages, the
+// printed numbers and the stored bracket all describe one draw.
+//
+// Its regions are the drawn shiaijo, NOT the ones the bouts run on: the operator
+// moves matches between shiaijo (Engine.UpdateMatchCourt), so a live
+// competition's sheets read the shiaijo off the stored match (LiveCourtPlan).
 //
 // Returns nil for no leaves, or when every slot is a bye: the callers treat a
 // nil draw as "nothing to render".
@@ -278,8 +120,8 @@ func knockoutDrawFromLeaves(leaves, keys []string, numCourts int) *helper.Knocko
 	return draw
 }
 
-// KnockoutLeavesFromBracket reconstructs the pow2 leaf ordering the engine used to
-// build a pure-knockout bracket, read straight from the frozen bracket's first
+// KnockoutLeavesFromBracket is the pow2 leaf ordering a saved knockout holds now,
+// read straight from the frozen bracket's first
 // round: each round-1 match contributes SideA then SideB, in order, with "" for a
 // bye. Feeding THIS order to the export skeleton is what keeps the printed
 // "Round N - Match N" numbering equal to the stored bracket's MatchNumber even
@@ -288,7 +130,7 @@ func knockoutDrawFromLeaves(leaves, keys []string, numCourts int) *helper.Knocko
 // (state.Bracket.NumberMatches vs helper.AssignMatchNumbers), but only over the
 // same SHAPE: the leaf order alone is not enough, the rebuild must also collapse
 // the "" slots below, or the numbering walks over a tree with extra nodes in it
-// (see EliminationDraw). Returns nil for a nil/empty bracket (e.g. a knockout
+// (see knockoutDrawFromLeaves). Returns nil for a nil/empty bracket (e.g. a knockout
 // competition not yet started).
 func KnockoutLeavesFromBracket(bracket *state.Bracket) []string {
 	if bracket == nil || len(bracket.Rounds) == 0 {

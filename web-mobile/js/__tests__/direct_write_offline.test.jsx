@@ -34,6 +34,7 @@ const DIRECT_WRITES = {
   publishDraw: () => API.publishDraw('c1', PW),
   unpublishDraw: () => API.unpublishDraw('c1', PW),
   quarantineBracket: () => API.quarantineBracket('c1', PW),
+  rebuildKnockout: () => API.rebuildKnockout('c1', PW),
   completeCompetition: () => API.completeCompetition('c1', PW),
   importCompetitions: () => API.importCompetitions(new FormData(), PW),
   deleteCompetition: () => API.deleteCompetition('c1', PW, PW),

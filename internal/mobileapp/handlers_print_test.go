@@ -470,7 +470,8 @@ func TestSkippedCompetitionsHeaderValue_ASCIIOnly(t *testing.T) {
 func TestSentinelReasonsContainNoDelimiterPipe(t *testing.T) {
 	sentinels := []error{
 		engine.ErrSwissExportUnsupported,
-		engine.ErrBracketDrawMismatch,
+		engine.ErrBlankLayoutTooFew,
+		engine.ErrBlankLayoutUnbuildable,
 	}
 	for _, sentinel := range sentinels {
 		assert.NotContainsf(t, sentinel.Error(), "|",

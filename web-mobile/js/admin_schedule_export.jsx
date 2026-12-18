@@ -4,6 +4,7 @@ import { shownMessage } from './write_result.jsx';
 import { competitionHasRecordedResult } from './recorded_result.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { canShuffleUnseeded } from './competition_shape.jsx';
+import { askToRebuildBeforePrinting, leftOutOfExport } from './data_integrity.jsx';
 import {
   MovedBanner, PaperWarning, ReprintList, TagsQrGroup, PhoneTestDialog, REVEAL_LINK_NOTE_HERE,
   tagsCarryCodes, revealNoteCompetitions, computerMoved, qrOption,
@@ -37,7 +38,7 @@ export function notShuffledWarning({ status, format, rosterShuffled, players }) 
   return null;
 }
 
-export function AdminExport({ c, t, password, showToast, poolMatches, bracket, onEditTournament }) {
+export function AdminExport({ c, t, password, showToast, poolMatches, bracket, onEditTournament, onRefreshCompetition }) {
   // The competition detail nests its real fields (roster, format, courts,
   // pool settings) under `c.config`; some other call sites pass an already
   // flattened object. Read from `c.config` when present, else from `c`, so
@@ -88,6 +89,17 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
     else if (kind === "error") alert(msg);
   };
 
+  // rebuildFirst: the server prints no knockout that leaves people out while it
+  // can still be rebuilt, so the refusal becomes the question. Once rebuilt, the
+  // operator looks at it and downloads again. False for any other failure.
+  const rebuildFirst = async (err) => {
+    const competitions = leftOutOfExport(err);
+    if (!competitions) return false;
+    await askToRebuildBeforePrinting({ competitions, password, say: notify });
+    onRefreshCompetition?.();
+    return true;
+  };
+
   // downloadResults pulls the RESULTS-populated workbook (played scores,
   // standings, winners, decisions) from the admin-gated export-results
   // endpoint. Unlike downloadXlsx below (the blank template), this reflects
@@ -99,7 +111,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
       downloadBlob(await window.API.exportResults(cid, password), `results-${cid}.xlsx`);
       notify("Results workbook downloaded.");
     } catch (err) {
-      notify(shownMessage(err, "Results export failed: "), "error");
+      if (!(await rebuildFirst(err))) notify(shownMessage(err, "Results export failed: "), "error");
     } finally {
       setResultsBusy(false);
     }
@@ -124,6 +136,7 @@ export function AdminExport({ c, t, password, showToast, poolMatches, bracket, o
       // The server records the printout it drew codes on; read the list again.
       if (showQrGroup && codesOn) qr.refresh();
     } catch (err) {
+      if (await rebuildFirst(err)) return;
       // Said on the tab, not in a passing alert, so the fix it names stays in
       // view while the operator goes to make it. A request that got no answer
       // says the one "not sent" sentence (write_result.jsx).

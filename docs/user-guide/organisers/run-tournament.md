@@ -356,12 +356,26 @@ What you cannot do is draw or start it. **Generate draw** and **Start competitio
 
 ### Knockout qualifiers
 
-For a **Pools + Knockout** competition with **Pool size is a** set to **minimum**, a **Knockout qualifiers** control appears alongside **Players per pool** and **Winners per pool**. It appears on both the competition create form and its Settings page. It offers three options: **Standard** (every pool sends the same number of qualifiers), **Oversized send +1**, and **Fit the knockout**. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool) for what each one does, with worked examples.
+A **Pools + Knockout** competition shows a **Knockout qualifiers** table under **Players per pool** and **Winners per pool**. It is on the Add competition form and in the competition's Settings. Its three rows are the three choices: **Standard**, **Oversized send +1** and **Fit the knockout**. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool) for what each one does, with worked examples.
 
-Selecting either of the two non-standard options sets **Winners per pool** to 1 and disables the field, because both require it. Switching back to Standard makes the field editable again. Below the options, a preview line updates as you adjust pool size and roster. It reads something like "34 pools -> 36 qualifiers -> 64-slot knockout (28 byes)" for whichever option is selected. The preview depends on where you see it:
+Each row shows the pools the choice makes, who goes through, the byes, and the number of fights in all, so you can compare the three. Tap a row to pick it. Under the table is the knockout that the picked choice makes, drawn as a tree. Pool winners are blue, runners-up are orange, and third places are green. A dashed line is a bye.
 
-- On the create form the preview is a placeholder until the competition has participants.
-- On the Settings page it previews against the real roster. There it is locked once the competition reaches `draw-ready`, alongside the rest of the pool configuration.
+![The Knockout qualifiers table for 22 people at a minimum of 3 players per pool and one winner per pool. Each row shows the pools, who goes through, the byes and the fights. Fit the knockout is picked, and the knockout it makes is drawn under the table.](../../screenshots/mobile-knockout-qualifiers.png)
+
+The table and the tree come from the draw itself, made for the number of people named above the table:
+
+- **On the Add competition form**: your [**Expected participants**](#expected-participants-and-the-estimate-on-a-new-competition). While that is empty, the form shows an example and says so.
+- **In Settings**: the people entered. When the competition uses check-in and somebody has checked in, it is the people checked in. Until anyone is entered, it is your Expected participants, or an example while that is empty.
+
+If that number changes before the draw, the table changes with it.
+
+A choice that cannot be drawn is greyed out and says why. Where a change to the pool settings makes it work, a button makes that change. The usual reasons are:
+
+- **Pool size is a** is set to **maximum**. **Oversized send +1** and **Fit the knockout** need a minimum. If a minimum makes pools of the same sizes, the form names it.
+- There are too many **Winners per pool** for **Oversized send +1** and **Fit the knockout**, which take 1 or 2.
+- The people make only one pool. A knockout needs at least two.
+
+The numbers come from the server. Without a connection the form says so and shows none, and you can still pick a row. Once the draw is made, the choice is locked and the table is gone: the **Pools** and **Bracket** pages show the real draw.
 
 ### Adding participants
 
@@ -511,7 +525,7 @@ The second section, **Change the draw (optional)**, is there for when a pairing 
 
 To swap any two unseeded competitors yourself, click **Swap competitors on Pools** (for a **Knockout only** competition, **Swap competitors on the Bracket**). It opens the preview tab with the Swap competitors mode already on. Refer to [Swap competitors on the preview tabs](#swap-competitors-on-the-preview-tabs).
 
-Below the button, the app suggests up to five swaps of two unseeded competitors that keep dojo-mates apart for longer, each with what it changes and a **Swap** button. The draw already keeps dojos apart as well as it can, so there is often no suggestion, and the line under the card's title says so.
+Below the button, the app suggests up to five swaps of two unseeded competitors that keep dojo-mates apart for longer, each with what it changes and a **Swap** button. The draw already keeps dojos apart, so there is often no suggestion, and the line under the card's title says so.
 
 The app judges a swap one dojo at a time, by all of that dojo's pairs together. It takes where each pair can first meet, earliest first, before the swap and after it, and compares the two lists from the earliest meeting: the first difference decides whether that dojo is better or worse off. So two competitors of one dojo trading places changes nothing for that dojo, and a dojo whose earliest meeting moves later is better off even if one of its other pairs now meets a little earlier. A swap is suggested only when no dojo is worse off and at least one is better off. A swap that helps one dojo but leaves another worse off counts as worse.
 
@@ -559,7 +573,7 @@ Two or more competitors can be level on every ranking criterion. The app then sc
 
 - **Winners per pool**.
 - The extra place an oversized pool sends under **Oversized send +1**.
-- The second place of each pool that **Fit the knockout** drafts to fill the bracket.
+- The extra place that **Fit the knockout** takes from some pools to fill the bracket. It is the second place, or the third with two **Winners per pool**.
 
 A tie wholly below them gets no bout and shares its place.
 
@@ -590,6 +604,27 @@ Other pages cover the rest of match play:
 - For how to enter scores and navigate between matches, refer to [Score a match](../court-operators/scoring-a-match.md).
 - For kiken, fusenpai, daihyosen, and other special decisions, refer to [Recording decisions](../court-operators/recording-decisions.md).
 - For naginata divisions, refer to [Naginata](naginata.md); for a kata competition in any art, refer to [Engi](engi.md).
+
+### When a knockout leaves people out
+
+Versions 2.0.0 to 2.8.0 could draw a **Pools + Knockout** competition that uses **Oversized send +1** with some pool winners missing from the knockout. Updating the app does not change a draw that is already saved. The competition's **Overview** then shows a notice such as "9 pool winners have no place in this knockout" and says who they are: by name once their pool is finished, or by pool until then. The competition's card on the dashboard says how many, and tapping the card opens the Overview. Only organisers see either one.
+
+If the app cannot check, because the connection is down for example, the Overview says so and offers **Try again**.
+
+**Rebuild the knockout** lays the knockout out again from the pools, with a place for everyone who qualified:
+
+- Every pool and every pool result stays as it is, and the qualifiers of finished pools take their places.
+- The knockout looks different from one you have already printed or posted. Who meets whom, the shiai-jo and the times are worked out again, so print it again.
+- A team's lineup for a knockout match moves with the team.
+- The old knockout is kept in the competition's folder, as `bracket.json.replaced-` and the date and time.
+
+Once the first knockout match starts, the knockout can no longer be rebuilt, so the app asks first, on every screen that can start or score one. **Don't start** leaves the match in the queue, so you can rebuild the knockout. **Start anyway** starts it, and the same device does not ask again for that competition. With **Finish + Start Next**, the finished match is saved either way. A device that is offline asks too, and the start is sent when the link is back.
+
+A knockout that leaves people out is not printed while it can still be rebuilt. The downloads on **Export & print**, and every PDF that shows the knockout, ask you to rebuild it first. After **Rebuild the knockout**, look at the new one, then download again. **Cancel** downloads nothing. Tags, name sheets and registration sheets show no knockout, so they always print.
+
+In a [self-run](operating-modes.md#self-run-mode) tournament, participants start their own matches, so the public score sheet asks them the same question. It tells them how many are missing, never who. Only you can rebuild the knockout, so check the dashboard before its first match.
+
+Once a knockout match has started, the notice still names the people who are missing, but the knockout can no longer be rebuilt. The workbooks and PDFs then print it with a note on the knockout pages. The note names the pools, never a person: "This knockout was drawn without 9 pool winners: Pool H, I, J, K, L, M, N, O and P".
 
 ## Results and awards
 
@@ -625,12 +660,13 @@ Two Excel downloads are available from the competition's **Export & print** tab:
 - **Download blank template (.xlsx)**: always offered. An empty bracket workbook with linked formulas for hand scoring at events without a network connection. Once the draw is generated, it holds that draw, the same one Export PDFs prints. Checking someone in or out never changes a draw already generated.
 - **Download results (.xlsx)**: shown once a result is recorded, meaning a match is running or finished. A bye the draw resolved by itself does not count. A workbook with played scores, pool standings, winners, and decisions filled in. Covers pools, league, and knockout formats. Swiss competitions have no static bracket; follow the current standings instead.
 
-The results workbook keeps the scores and decisions as values. The pool standings (wins, losses, ties and points, or the team columns), the Rank column and the Ranking lists stay live formulas over those scores. You can therefore check the sheet against the app. Where the sheet's own rank would differ from the app's, the workbook writes the app's rank and ranking as values instead. A note beside the Ranking says why. That happens in two cases:
+The results workbook keeps the scores and decisions as values. The pool standings (wins, losses, ties and points, or the team columns), the Rank column and the Ranking lists stay live formulas over those scores. You can therefore check the sheet against the app. Where the sheet's own rank would differ from the app's, the workbook writes the app's rank and ranking as values instead. A note beside the Ranking says why. That can happen in three cases:
 
 - A chusen, a tie-break bout or a representative bout decided the pool's order.
 - Competitors are level on every count.
+- A match was decided by kiken, fusenpai, fusensho or hantei, which the formulas can count differently from the app.
 
-A pool decided by kiken, fusenpai or hantei is ranked by what the formulas count for that result. That can differ from the app, so check such a pool against the app.
+The wins, losses, ties and points always stay what the formulas count. A match decided in one of those ways can change them without changing the rank, and then there is no note. Check every pool with such a match against the app.
 
 Every Names to Print sheet opens with one page of three tags holding the competition's name. This holds in both workbooks and in the name sheets of Export PDFs. The tags are to cut out and glue on the scoreboard, one for each side. The competitors' name tags follow from the next page. A shiai-jo may have no Names to Print sheet, because nobody on it has a name to print (a shiai-jo that runs only knockout bouts). It gets no tags, and the blank template has none either.
 

@@ -354,6 +354,8 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodPost + " /api/competitions/:id/publish-draw",                            // bc-drpb: showing a draft's draw on the public pages, organiser (a self-run caller who signs in gets the route's own 409)
 		http.MethodPost + " /api/competitions/:id/unpublish-draw",                          // bc-drpb: hiding it again, organiser
 		http.MethodPost + " /api/competitions/:id/bracket/quarantine",                      // bc-cmpw: setting aside a damaged bracket file, organiser repair
+		http.MethodGet + " /api/competitions/:id/knockout/unseated",                        // who a saved knockout leaves out, with their names, organiser
+		http.MethodPost + " /api/competitions/:id/knockout/rebuild",                        // laying that knockout out again, organiser repair
 		http.MethodDelete + " /api/competitions/:id/overrides",                             // bc-cmpw: resetting manual ranking overrides, organiser correction
 		http.MethodPut + " /api/competitions/:id/awards",                                   // bc-cmpw: fighting-spirit awards, organiser
 		http.MethodGet + " /api/competitions/:id/reveal-links",                             // the reveal keys unlock competitor names on the public pages, organiser only
@@ -407,6 +409,7 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodDelete + " /api/branding/logo",                                      // mp-scf: tournament logo removal, organiser setup, not operational play
 		// The caller picks N, so an anonymous caller could make the server build large synthetic draws on demand.
 		http.MethodGet + " /api/schedule/draft-estimate",
+		http.MethodGet + " /api/schedule/draft-knockout",
 		http.MethodGet + " /api/schedule/calendar",           // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
 		http.MethodGet + " /api/schedule/calendar/preview",   // the calendar is the organiser planning view, and each call places every competition once (one estimate per competition), so an anonymous self-run caller must not be able to trigger it
 		http.MethodGet + " /api/courts/:court/control",       // bc-sseq FR9: who runs each shiaijo is the court consoles', organiser only

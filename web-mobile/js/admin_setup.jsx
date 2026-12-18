@@ -128,8 +128,8 @@ function calendarStackEnd(calendar, date, courts, tournamentCourts) {
 // __tests__/admin_setup.test.jsx already depend on.
 //
 // Exported for vitest at __tests__/admin_setup.test.jsx.
-function validatePoolSettings(format, poolSize, winners) {
-  const error = poolSettingsError(format, poolSize, winners);
+function validatePoolSettings(format, poolSize, winners, extraQualifiers) {
+  const error = poolSettingsError(format, poolSize, winners, extraQualifiers);
   return { ok: !error, error };
 }
 
@@ -159,18 +159,8 @@ import { normalizeTheme } from './admin_branding.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
 import { prefersReducedMotion } from './ui.jsx';
-// bc-qual LP-5a: the qualifier-preview arithmetic AND the pool-size/winners
-// form-coupling rules are shared with admin_competition_settings.jsx (the
-// competition Settings page renders the same "Knockout qualifiers" radio),
-// so both screens import the same functions from this one module rather
-// than each carrying its own copy. See qualifier_preview.jsx's own doc
-// comment on the coupling helpers for the shared rationale.
-import {
-  EXTRA_QUALIFIERS_STANDARD, EXTRA_QUALIFIERS_LARGER_POOLS, EXTRA_QUALIFIERS_FILL_BRACKET,
-  extraQualifiersRadioVisible, resetExtraQualifiersOnPoolModeChange,
-  winnersForExtraQualifiersChange, winnersInputDisabled,
-  extraQualifiersLabel, extraQualifiersHint,
-} from './qualifier_preview.jsx';
+import { EXTRA_QUALIFIERS_STANDARD, resetExtraQualifiersOnPoolModeChange } from './qualifier_preview.jsx';
+import { KnockoutQualifiersField } from './knockout_qualifiers.jsx';
 // bc-symm: option lists, copy and coupling rules shared with the
 // competition Settings page (admin_competition_settings.jsx), so the two
 // screens cannot drift apart. See competition_shape.jsx's header for the
@@ -183,7 +173,7 @@ import {
   LABEL_KNOCKOUT_DURATION, HINT_KNOCKOUT_DURATION,
   poolDurationLabel, poolDurationHint, poolDurationVisible, knockoutDurationVisible,
   LABEL_TWO_THIRD_PLACES, HINT_TWO_THIRD_PLACES, twoThirdPlacesVisible,
-  LABEL_POOL_SIZE, LABEL_POOL_WINNERS, LABEL_EXTRA_QUALIFIERS,
+  LABEL_POOL_SIZE, LABEL_POOL_WINNERS,
   LABEL_TEAM_SIZE, LABEL_TEAM_MATCH_TYPE, TEAM_MATCH_TYPE_OPTIONS,
   LABEL_ZEKKEN, LABEL_ENGI, engiShapeError,
   teamFieldsVisible, zekkenApplies, engiApplies, teamMatchTypeActive, twoThirdPlacesForNaginata,
@@ -191,9 +181,9 @@ import {
   MIN_POOL_SIZE, MIN_POOL_WINNERS, MIN_SWISS_ROUNDS,
   FORMAT_MIXED, FORMAT_SWISS, POOL_SIZE_MODE_MAX,
   LABEL_POOL_SIZE_MODE, POOL_SIZE_MODE_OPTIONS,
-  HINT_ZEKKEN, HINT_ENGI, HINT_TEAM_SIZE, HINT_POOL_WINNERS_LOCKED,
+  HINT_ZEKKEN, HINT_ENGI, HINT_TEAM_SIZE,
   LABEL_NAGINATA, HINT_NAGINATA,
-  LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, SELF_RUN_NO_CHECK_IN,
+  LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies, SELF_RUN_NO_CHECK_IN,
   LABEL_NUMBER_PREFIX, HINT_NUMBER_PREFIX, cutNumberPrefix, LABEL_COURTS,
 } from './competition_shape.jsx';
 import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField } from './competition_fields.jsx';
@@ -968,9 +958,8 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
   const [poolMode, setPoolMode] = useState(COMPETITION_DEFAULTS.poolSizeMode);
   const [poolSize, setPoolSize] = useState(COMPETITION_DEFAULTS.poolSize);
   const [winners, setWinners] = useState(COMPETITION_DEFAULTS.poolWinners);
-  // Knockout qualifiers (bc-qual LP-5a): "" (standard, default), "larger-pools",
-  // or "fill-bracket". Only meaningful under poolMode === "min"; see
-  // extraQualifiersRadioVisible / resetExtraQualifiersOnPoolModeChange above.
+  // Knockout qualifiers: "" (standard, default), "larger-pools" or
+  // "fill-bracket"; the last two need poolMode "min".
   const [extraQualifiers, setExtraQualifiers] = useState(EXTRA_QUALIFIERS_STANDARD);
   // T190 (FR-050a): Swiss round count. Default 4 is the canonical
   // Swiss tournament size for ~16 players (log2 of typical field): 
@@ -1165,6 +1154,17 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
     poolMatchDurationSeconds: poolDurationVisible(format) ? poolMatchDurationSeconds : undefined,
     knockoutMatchDurationSeconds: knockoutDurationVisible(format) ? knockoutMatchDurationSeconds : undefined,
   };
+  // What the draw reads of the form, for the Knockout qualifiers table.
+  const knockoutShape = {
+    kind, teamSize: effectiveTeamSize, poolSize, poolSizeMode: poolMode, poolWinners: winners,
+    roundRobin, twoThirdPlaces, naginata,
+    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
+  };
+  const applyPoolFix = (fix) => {
+    if (fix.poolSizeMode) setPoolMode(fix.poolSizeMode);
+    if (fix.poolSize) setPoolSize(fix.poolSize);
+    if (fix.poolWinners) setWinners(fix.poolWinners);
+  };
   const { estimate, loading: estimateLoading, error: estimateError, retry: retryEstimate } = useDraftEstimate(draftShape, password);
 
   // bc-pnum G2/R6: pre-fill the prefix field with the SAME value a save
@@ -1242,7 +1242,7 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
     // string through setError. See validatePoolSettings comment for the
     // failure modes (NaN, fractional, negative: all sneak past the
     // `value || 3` fallback in buildEmptyCompetition).
-    const poolResult = validatePoolSettings(format, poolSize, winners);
+    const poolResult = validatePoolSettings(format, poolSize, winners, extraQualifiers);
     if (!poolResult.ok) {
       setError(poolResult.error);
       return;
@@ -1346,11 +1346,8 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
     if (namesApply && publicNamesHasLinks(publicNames) && revealUntil) c.revealUntil = revealUntil;
     // Knockout qualifiers (bc-qual LP-5a). Set after construction:
     // buildCompetition (data.jsx) takes no such argument. Only meaningful
-    // for "mixed" (pools + knockout); the radio itself only renders under
-    // poolMode === "min", and
-    // resetExtraQualifiersOnPoolModeChange keeps the stored value at
-    // standard ("") whenever poolMode isn't "min", so this is never a
-    // non-standard value outside the shape ValidateExtraQualifiers accepts.
+    // for "mixed" (pools + knockout); resetExtraQualifiersOnPoolModeChange
+    // keeps it at standard ("") whenever poolMode isn't "min".
     if (format === FORMAT_MIXED) {
       c.extraQualifiers = extraQualifiers;
     }
@@ -1557,7 +1554,7 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
                 {/* engine rejects only poolSize <= 0 (engine/pools.go, "pool */}
                 {/* size must be at least 1"), and poolWinners has no lower */}
                 {/* bound at all -- EffectivePoolWinners() reads <= 0 as */}
-                {/* "unset, use 2". So 3 and 1 are the UI declining to author */}
+                {/* "unset, use 2". So 2 and 1 are the UI declining to author */}
                 {/* a degenerate pool, not a server rule being mirrored, and */}
                 {/* the server stays deliberately looser for hand-edited and */}
                 {/* imported configs. poolSettingsError (competition_shape.jsx) */}
@@ -1567,49 +1564,18 @@ function AdminCreateCompetition({ tournament, onCancel, onCreate, onLogout, onVi
                 <NumberField label={LABEL_POOL_SIZE} min={MIN_POOL_SIZE} value={poolSize}
                   onChange={(raw) => setPoolSize(decideNumericUpdate(raw, MIN_POOL_SIZE).value)} />
                 <NumberField label={LABEL_POOL_WINNERS} min={MIN_POOL_WINNERS} value={winners}
-                  onChange={(raw) => setWinners(decideNumericUpdate(raw, MIN_POOL_WINNERS).value)}
-                  disabled={winnersInputDisabled(extraQualifiers)}
-                  hint={winnersInputDisabled(extraQualifiers) ? HINT_POOL_WINNERS_LOCKED : ""} />
+                  onChange={(raw) => setWinners(decideNumericUpdate(raw, MIN_POOL_WINNERS).value)} />
               </div>
 
-              {/* Knockout qualifiers (bc-qual LP-5a): only meaningful under
-                  minimum-players-per-pool sizing (poolMode === "min"); see
-                  extraQualifiersRadioVisible. Federation-neutral copy per
-                  operator ruling: no federation names anywhere in this UI. */}
-              {extraQualifiersRadioVisible(format, poolMode) && (
-                <div className="field">
-                  <label className="field__label" id="create-extra-qualifiers-label">{LABEL_EXTRA_QUALIFIERS}</label>
-                  <div className="radio-group" role="group" aria-labelledby="create-extra-qualifiers-label">
-                    <PillButton
-                      active={extraQualifiers === EXTRA_QUALIFIERS_STANDARD}
-                      onClick={() => setExtraQualifiers(EXTRA_QUALIFIERS_STANDARD)}
-                    >{extraQualifiersLabel(EXTRA_QUALIFIERS_STANDARD)}</PillButton>
-                    <PillButton
-                      active={extraQualifiers === EXTRA_QUALIFIERS_LARGER_POOLS}
-                      onClick={() => { setExtraQualifiers(EXTRA_QUALIFIERS_LARGER_POOLS); setWinners((w) => winnersForExtraQualifiersChange(EXTRA_QUALIFIERS_LARGER_POOLS, w)); }}
-                    >{extraQualifiersLabel(EXTRA_QUALIFIERS_LARGER_POOLS)}</PillButton>
-                    <PillButton
-                      active={extraQualifiers === EXTRA_QUALIFIERS_FILL_BRACKET}
-                      onClick={() => { setExtraQualifiers(EXTRA_QUALIFIERS_FILL_BRACKET); setWinners((w) => winnersForExtraQualifiersChange(EXTRA_QUALIFIERS_FILL_BRACKET, w)); }}
-                    >{extraQualifiersLabel(EXTRA_QUALIFIERS_FILL_BRACKET)}</PillButton>
-                  </div>
-                  <div className="field__hint">
-                    {extraQualifiersHint(extraQualifiers, poolSize)}
-                  </div>
-                  {/* No live preview here, only the placeholder: this is the
-                      CREATE form and the competition has no roster yet
-                      (participants are added in a separate step after
-                      creation, see the sampleRoster:null comment at the
-                      buildCompetition call below). computeQualifierPreview's
-                      documented n<=0 guard returns all-null shapes, so
-                      computing it would be unreachable arithmetic that reads
-                      as live behaviour. The SETTINGS page renders the real
-                      preview from the same helpers once a roster exists. */}
-                  <div className="field__hint" data-testid="qualifier-preview-line">
-                    Preview appears once this competition has participants.
-                  </div>
-                </div>
-              )}
+              <KnockoutQualifiersField
+                value={extraQualifiers}
+                onChange={setExtraQualifiers}
+                shape={knockoutShape}
+                expected={expectedParticipants}
+                checkInApplies={checkInApplies(tournament, checkInEnabled)}
+                onFix={applyPoolFix}
+                password={password}
+              />
             </>
           )}
 

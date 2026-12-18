@@ -198,6 +198,13 @@ export const families = {
   },
 };
 
+// The form's Knockout qualifiers table is busy until the server has answered for
+// the settings on screen.
+const qualifiersAnswered = async (page) => {
+  await page.getByTestId('kq-tree').waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('.field.kq[aria-busy="false"]').waitFor({ state: 'visible', timeout: 15000 });
+};
+
 export const recipes = [
   {
     name: 'mobile-create-competition',
@@ -213,6 +220,30 @@ export const recipes = [
       // competition_shape.jsx:1202); the committed shot has "Pools +
       // Knockout" selected.
       await clickPill(page, 'Format', 'Pools + Knockout');
+      // The Knockout qualifiers table asks the server for its rows.
+      await qualifiersAnswered(page);
+    },
+  },
+
+  {
+    // The Knockout qualifiers table with the tree of the picked choice, for the
+    // guide's section of that name: 22 people at a minimum of 3, whose knockout
+    // of eight fits the tree's box whole.
+    name: 'mobile-knockout-qualifiers',
+    family: 'setup',
+    viewport: { width: 1180, height: 1400 },
+    capture: { selector: '.field.kq' },
+    waitFor: 'text=Add competition',
+    auth: 'admin',
+    route: '/admin/create-competition',
+    drive: async ({ page }) => {
+      await clickPill(page, 'Format', 'Pools + Knockout');
+      await clickPill(page, 'Pool size is a', 'minimum');
+      await fillFieldByLabel(page, 'Winners per pool', '1');
+      await fillFieldByLabel(page, 'Expected participants', '22');
+      await qualifiersAnswered(page);
+      await page.getByTestId('kq-row-fill-bracket').click();
+      await qualifiersAnswered(page);
     },
   },
 

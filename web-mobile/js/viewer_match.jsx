@@ -490,6 +490,13 @@ export function MatchViewerModal({ match, onClose, tournament, compId: defaultCo
           onClose();
           return res;
         } catch (err) {
+          // Don't start, on the question before the first knockout match
+          // (first_result_confirm.jsx): the participant's own choice, so it is
+          // said and nothing failed. The sheet stays open as it was.
+          if (err && err.firstResultCancelled) {
+            pushToast(err.message);
+            return;
+          }
           // A non-queued failure (direct 4xx validation/conflict, or an unexpected
           // exception). ScoreEditorModal doesn't render generic submit errors, so
           // surface it as an error toast (above every modal) rather than silently

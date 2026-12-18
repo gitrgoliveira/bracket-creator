@@ -16,7 +16,7 @@ bracket-creator create-pools [flags]
 | `--players` | `-p` | `3` | Minimum players per pool. Mutually exclusive with `--max-players`. |
 | `--max-players` | `-m` | (none) | Maximum players per pool. Mutually exclusive with `--players`. |
 | `--pool-winners` | `-w` | `2` | Players that qualify from each pool; refer to [Qualifiers per pool](#qualifiers-per-pool) |
-| `--extra-qualifiers` | (none) | `""` | Send extra qualifiers from oversized pools, or fit pool sizes exactly to the bracket; refer to [Extra qualifiers](#extra-qualifiers) |
+| `--extra-qualifiers` | (none) | `""` | Send extra qualifiers from oversized pools, or cut pool sizes to fill the bracket with as few byes as possible; refer to [Extra qualifiers](#extra-qualifiers) |
 | `--round-robin` | `-r` | `false` | Everyone fights everyone in every pool. Without it, each competitor fights the two beside them in a ring (in a pool of 2 or 3, that is everyone) |
 | `--team-matches` | `-t` | `0` | Players per team (0 = individual tournament) |
 | `--with-zekken-name` | `-z` | `false` | Use second CSV column as zekken display name |
@@ -90,8 +90,8 @@ Higher values continue the same rotation, but a bracket has only four quarters. 
 
 Byes follow from the size of each block, not the total field:
 
-- A block with an even number of competitors gets none.
-- A block with an odd number gets exactly one, awarded first to a seeded pool's winner.
+- A block whose size is a power of two (2, 4, 8, 16, 32 and so on) gets none.
+- Any other block is split as evenly as its number allows. Some competitors then start one round later than the others, seeded pools' winners first. Nobody starts two rounds later.
 
 Refer to [The knockout draw](../organisers/knockout-draw.md) for the full rules and worked examples.
 
@@ -102,10 +102,10 @@ Refer to [The knockout draw](../organisers/knockout-draw.md) for the full rules 
 | Value | Behaviour |
 |-------|-----------|
 | `""` (default) | Standard: every pool sends `--pool-winners` qualifiers; unfilled bracket slots become byes. |
-| `larger-pools` | A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo, on top of the usual number. It always fights in the first round and never byes. |
-| `fill-bracket` | Pools are cut so that pool winners, plus a handful of drafted second places, exactly fill the bracket with no byes. The drafts come from seeded pools in seed order (`--seeds`), with pools larger than the minimum as the fallback when there are not enough seeds. |
+| `larger-pools` | A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo or, on one shiai-jo, placed in the opposite half from its own pool's winner, on top of the usual number. It fights in the first round; when its block has fewer first-round places than extra qualifiers, the rest start in the second. |
+| `fill-bracket` | Pools are cut so that pool winners, plus a handful of drafted second places, fill the bracket, with no byes except at a few small sizes. The drafts come from seeded pools in seed order (`--seeds`), with pools larger than the minimum as the fallback when there are not enough seeds. |
 
-Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1`; the command refuses any other combination. Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also covers when each mode can and cannot build a draw for a given entrant count and shiai-jo count.
+Both `larger-pools` and `fill-bracket` require `-p` (minimum pool size, not `-m`) and `-w 1` or `-w 2`; the command refuses any other combination. The table describes `-w 1`. With `-w 2`, every pool sends its first and second places and the extra qualifiers are third places; refer to [With two winners per pool](../organisers/knockout-draw.md#with-two-winners-per-pool). Refer to [How many qualify from each pool](../organisers/knockout-draw.md#how-many-qualify-from-each-pool) for the full explanation and worked examples. It also lists the few sizes that carry a bye under `fill-bracket`.
 
 Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviour:
 
@@ -113,6 +113,14 @@ Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviou
 bracket-creator create-pools \
   -f participants.csv -o tournament.xlsx \
   -p 3 -w 1 -c 4 --extra-qualifiers larger-pools
+```
+
+Minimum pool size 3, two qualifiers per pool, with pool sizes that fill the bracket:
+
+```bash
+bracket-creator create-pools \
+  -f participants.csv -o tournament.xlsx \
+  -p 3 -w 2 -c 2 --extra-qualifiers fill-bracket
 ```
 
 ## Seeding

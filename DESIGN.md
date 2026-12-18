@@ -177,7 +177,7 @@ Two semantic ring tokens, both `0 0 0 3px var(--accent-soft)` today. They carry 
 | Token | Use |
 |---|---|
 | `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.input/.textarea/.select`, `.radio-pill`, `.lined-textarea`, `.ipt-btn`). Buttons use the separate `outline: 2px solid var(--accent)` convention, not this. |
-| `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.sched-row--running`, `.vsched-item--running`): part of the navy running-signal language (§5). |
+| `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.vsched-item--running`): part of the navy running-signal language (§5). The schedule row `.tw-match--running` / `--highlight` draws its own 2px `--accent-soft` ring with the same navy border, not this token. |
 
 `.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so there's no keyframe left tied to it either.
 
@@ -192,7 +192,7 @@ Durations remain literals (de facto tokens, fold new work toward these):
 | Duration (de facto) | Use |
 |---|---|
 | `120ms` | Color/border transitions on buttons, chips, badges |
-| `140ms` | Card hovers (tcard, pool, sched-row) |
+| `140ms` | Card hovers (tcard, pool) |
 | `160ms` | Match-decision modal entrance (`decision-prompt-in`) |
 | `300ms` | Progress bars, toast slide-in |
 
@@ -269,7 +269,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
 | Running strip chip | `.running-strip__chip` | Court chips in the running banner |
 | Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
-| Schedule rows | `.sched-row` (admin), `.vsched-item` (viewer) | Schedule list items |
+| Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
 | "My Match" hero | `.my-match` | Competition-overview hero card |
 | Watchlist hero | `.wl-hero` | Viewer-home watchlist hero card (bc-wlhc). Its own block, NOT a variant of `.my-match`, which `ViewerOverview` still uses |
@@ -407,9 +407,9 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 [styles.css](web-mobile/css/styles.css). The dashed-border action tile at the end of the competition-list grid (Add competition, Import competitions, Backup and restore, Posters, Open another tournament). Use this pattern when adding an action tile inline with a list of cards.
 
-### Schedule rows: `.sched-row` (admin), `.vsched-item` (viewer)
+### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)
 
-Grid: `60px (court) | 70px (time) | 1fr (matchup) | auto (actions)`. `--running` adds the **navy `--accent` ring** (running state, not red); `--done` drops opacity to 0.7. Court chips reuse `--accent-soft`.
+[styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
 
 ### Podium: `.podium-step--{1,2,3}`
 
@@ -467,7 +467,7 @@ If you add new viewer surfaces, design for the 480px-shell mobile case first and
 
 When any match is running, three things must be true simultaneously:
 1. `.running-strip` appears in the topbar stack with one chip per running court
-2. The relevant `.bc-match`, `.sched-row`, `.vsched-item` carry the `--running` modifier
+2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier
 3. A `.dot--running` (static navy dot, see Principle 3) sits next to the status badge
 
 If only one or two surface the signal, it's a bug.

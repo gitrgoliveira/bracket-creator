@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { courtsOutsideTournament, courtPillOptions, orphanedShiaijoError } from '../admin_helpers.jsx';
+import { courtsOutsideTournament, courtsInTournament, courtPillOptions, orphanedShiaijoError } from '../admin_helpers.jsx';
 
 // Mirrors internal/engine/court_validation_test.go (CourtsOutsideTournament /
 // ValidateCourtsInTournament). A competition's shiaijo are a SUBSET of the
@@ -27,6 +27,24 @@ describe('courtsOutsideTournament', () => {
   cases.forEach(({ name, tourn, sel, want }) => {
     it(name, () => {
       expect(courtsOutsideTournament(sel, tourn)).toEqual(want);
+    });
+  });
+});
+
+describe('courtsInTournament', () => {
+  const cases = [
+    { name: 'drops a letter the tournament lacks', tourn: ['A', 'B', 'C'], sel: ['A', 'B', 'C', 'D'], want: ['A', 'B', 'C'] },
+    { name: 'keeps competition order while dropping missing letters', tourn: ['A', 'B', 'C'], sel: ['C', 'D', 'A', 'E'], want: ['C', 'A'] },
+    { name: 'returns empty when every assigned letter was dropped', tourn: ['A', 'B'], sel: ['D'], want: [] },
+    { name: 'keeps all when the tournament lists none', tourn: [], sel: ['A', 'B'], want: ['A', 'B'] },
+    { name: 'handles non-array competition courts', tourn: ['A'], sel: null, want: [] },
+    { name: 'handles non-array tournament courts', tourn: undefined, sel: ['A', 'B'], want: ['A', 'B'] },
+    { name: 'handles both non-array', tourn: null, sel: undefined, want: [] },
+  ];
+
+  cases.forEach(({ name, tourn, sel, want }) => {
+    it(name, () => {
+      expect(courtsInTournament(sel, tourn)).toEqual(want);
     });
   });
 });

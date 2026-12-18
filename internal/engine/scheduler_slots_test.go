@@ -1048,6 +1048,28 @@ func TestAssignPoolSlots_MultiShiaijoPoolRoundBarrier(t *testing.T) {
 		}
 	})
 
+	t.Run("barrier applies with no pause", func(t *testing.T) {
+		comp := &state.Competition{StartTime: "10:00", PoolMatchDurationSeconds: 600, Courts: []string{"A", "B"}}
+		tourn := &state.Tournament{Courts: []string{"A", "B"}, ClockToElapsedMultiplier: 1.0}
+		clock := newDayClock(comp, tourn)
+		require.Equal(t, 10*time.Minute, clock.slot(false))
+
+		matches := []state.MatchResult{
+			{ID: "Pool A-0", Court: "A", Round: 0, SideAID: "p1", SideBID: "p2"},
+			{ID: "Pool A-1", Court: "B", Round: 0, SideAID: "p3", SideBID: "p4"},
+			{ID: "Pool A-2", Court: "A", Round: 0, SideAID: "p5", SideBID: "p6"},
+			{ID: "Pool A-3", Court: "A", Round: 1, SideAID: "p1", SideBID: "p3"},
+			{ID: "Pool A-4", Court: "B", Round: 1, SideAID: "p2", SideBID: "p5"},
+			{ID: "Pool A-5", Court: "A", Round: 1, SideAID: "p4", SideBID: "p6"},
+		}
+		matches, _ = assignPoolMatchSlotsFrom(matches, clock, nil)
+
+		want := []string{"10:00", "10:00", "10:10", "10:20", "10:20", "10:30"}
+		for i, w := range want {
+			assert.Equalf(t, w, matches[i].ScheduledAt, "match %s (round %d, court %s)", matches[i].ID, matches[i].Round, matches[i].Court)
+		}
+	})
+
 	t.Run("Round -1 and Swiss matches have no round barrier", func(t *testing.T) {
 		comp := &state.Competition{StartTime: "11:50", PoolMatchDurationSeconds: 600, Courts: []string{"A", "B"}}
 		clock := newDayClock(comp, lunchOn("B"))

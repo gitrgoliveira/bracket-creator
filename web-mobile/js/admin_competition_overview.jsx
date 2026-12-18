@@ -6,7 +6,7 @@
 
 import { formatEstimateMinutes, finishClock, timeToMinutes } from './admin_schedule_utils.jsx';
 import { pastMidnight, pauseDayIndex } from './calendar_rules.jsx';
-import { blockMinutes, parseClock, formatClock, computePauseRowStatus } from './pause_rules.jsx';
+import { blockMinutes, parseClock, formatClock, computePauseRowStatus, pauseCourts, onlyOnShiaijo } from './pause_rules.jsx';
 // seededRanks: the one owner of "which seed ranks has this roster actually
 // got" (integer > 0 normalization), shared with the seeding blocker and the
 // settings preview so this stat, the checklist and the preview cannot
@@ -308,7 +308,13 @@ export function formatPausesRow(tournament, c) {
   // every-day pauses.
   const compDay = pauseDayIndex(days, c?.date);
 
-  const relevant = pauses.filter(p => (p && (p.day === 0 || p.day === compDay)));
+  const compCourts = Array.isArray(c?.courts) ? c.courts : [];
+  const tournCourts = Array.isArray(tournament?.courts) ? tournament.courts : [];
+  const ownCourts = compCourts.length > 0 ? compCourts : tournCourts;
+
+  const relevant = pauses
+    .filter(p => (p && (p.day === 0 || p.day === compDay)))
+    .filter(p => ownCourts.length === 0 || pauseCourts(p, ownCourts).length > 0);
 
   const usable = [];
   // Pauses the estimate does not work around: matches go on through them by
@@ -326,7 +332,7 @@ export function formatPausesRow(tournament, c) {
       const durMin = blockMinutes(p.length);
       const endClock = formatClock(startMin + durMin);
       usable.push({
-        text: `${name} ${p.start} to ${endClock}`,
+        text: `${name} ${p.start} to ${endClock}${onlyOnShiaijo(p, ownCourts)}`,
         startMin,
       });
     } else {

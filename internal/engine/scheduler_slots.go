@@ -395,9 +395,11 @@ func (e clockEnds) latest(floor time.Time) time.Time {
 // to a pool (poolOfMatch non-empty) and carries a round (Round >= 0), a round
 // barrier keeps it from starting before every earlier round of that pool has
 // ended on any shiaijo, so a pause on one shiaijo of a multi-shiaijo pool
-// never lets another shiaijo drift ahead into later rounds. A match whose
-// start would fall inside a pause holding its own shiaijo is pushed past that
-// pause before its ScheduledAt is recorded (clock.skip). T150, T151.
+// never lets another shiaijo drift ahead into later rounds. The barrier applies
+// with no pause too, so a round with more matches than shiaijo never lets an
+// idle shiaijo start the next round early and double-book a competitor. A match
+// whose start would fall inside a pause holding its own shiaijo is pushed past
+// that pause before its ScheduledAt is recorded (clock.skip). T150, T151.
 //
 // Mutates `matches` in place: the slice header is passed by value, but
 // element writes via indexing reach the caller's underlying array. Returns

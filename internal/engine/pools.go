@@ -278,8 +278,11 @@ func layoutAndTimePoolMatches(comp *state.Competition, pools []helper.Pool, draw
 	// courts so that simultaneous matches never share a participant. When a
 	// round has more matches than courts (e.g. 6 players / 2 courts gives 3
 	// matches per round), the extra match is queued on the same court and runs
-	// sequentially; the runtime simultaneity gate (checkSimultaneousMatchTx)
-	// prevents double-booking at match start.
+	// after the court's earlier match. assignPoolMatchSlotsFrom then holds
+	// every match back until every earlier round of the pool has ended on any
+	// shiaijo, pause or no pause, so no competitor is timed in two matches at
+	// once; the runtime simultaneity gate (checkSimultaneousMatchTx) stays the
+	// backstop at match start.
 	if len(pools) == 1 && len(comp.Courts) > 1 {
 		sort.SliceStable(results, func(i, j int) bool {
 			return results[i].Round < results[j].Round

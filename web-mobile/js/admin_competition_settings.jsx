@@ -46,7 +46,7 @@ import {
   LABEL_NUMBER_PREFIX, cutNumberPrefix, numberPrefixHint, LABEL_COURTS,
 } from './competition_shape.jsx';
 import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField } from './competition_fields.jsx';
-import { seededRanks } from './admin_helpers.jsx';
+import { seededRanks, courtsInTournament } from './admin_helpers.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { andList } from './list_phrase.jsx';
@@ -964,6 +964,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // that would create this, and refuses to draw while it stands.
   const courtOptions = window.courtPillOptions(tournament.courts, local.courts);
   const orphanedCourtsErr = window.orphanedShiaijoError(tournament.courts, local.courts);
+  const qualifierCourts = courtsInTournament(local.courts, tournament.courts);
 
   // The single disabled-condition for BOTH Save buttons (header and footer).
   // Derived once on purpose: the footer button used to repeat the expression
@@ -1305,7 +1306,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
               kind: local.kind, teamSize: teamFieldsVisible(local.kind) ? local.teamSize : 0, poolSize: local.poolSize,
               poolSizeMode: resolvePoolSizeMode(local.poolSizeMode), poolWinners: local.poolWinners ?? 0,
               roundRobin: local.roundRobin, twoThirdPlaces: local.twoThirdPlaces, naginata: local.naginata,
-              courts: (local.courts || []).length > 0 ? local.courts : undefined,
+              courts: qualifierCourts.length > 0 ? qualifierCourts : undefined,
             }}
             entered={drawCount}
             seeds={drawSeeds}

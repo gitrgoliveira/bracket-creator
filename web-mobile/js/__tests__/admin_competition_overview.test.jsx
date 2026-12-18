@@ -607,4 +607,35 @@ describe('Overview estimate helpers (p2-overview)', () => {
       'No pauses that day; Zero length break: no length, matches will not stop; Unreadable length break: no length, matches will not stop; No start break: no start time, matches will not stop',
     );
   });
+
+  it('formatPausesRow skips pauses holding none of the competition shiaijo and notes partial pauses', () => {
+    const t = {
+      date: '05-06-2026',
+      durationDays: 1,
+      courts: ['A', 'B'],
+      pauses: [
+        { name: 'Opening ceremony', start: '09:30', length: '30m', day: 0 },
+        { name: 'Lunch', start: '12:30', length: '1h', day: 0, courts: ['B'] },
+      ],
+    };
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
+      'Opening ceremony 09:30 to 10:00, Lunch 12:30 to 13:30 (Shiaijo B only)',
+    );
+    expect(formatPausesRow({ ...t, pauses: [t.pauses[1]] }, { date: '05-06-2026', courts: ['A'] })).toBe(
+      'No pauses that day',
+    );
+    expect(formatPausesRow({ ...t, pauses: [t.pauses[0]] }, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
+      'Opening ceremony 09:30 to 10:00',
+    );
+    // Competition without its own courts falls back to tournament.courts.
+    expect(formatPausesRow({ ...t, pauses: [t.pauses[1]] }, { date: '05-06-2026' })).toBe(
+      'Lunch 12:30 to 13:30 (Shiaijo B only)',
+    );
+    expect(formatPausesRow({ ...t, pauses: [t.pauses[1]] }, { date: '05-06-2026', courts: [] })).toBe(
+      'Lunch 12:30 to 13:30 (Shiaijo B only)',
+    );
+    expect(formatPausesRow({ ...t, courts: ['A'], pauses: [t.pauses[1]] }, { date: '05-06-2026' })).toBe(
+      'No pauses that day',
+    );
+  });
 });

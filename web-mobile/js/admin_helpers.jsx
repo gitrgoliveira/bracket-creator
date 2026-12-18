@@ -722,6 +722,15 @@ function courtsOutsideTournament(compCourts, tournamentCourts) {
   });
 }
 
+// Returns the competition's assigned shiaijo that the tournament still has, in
+// the competition's order (the complement of courtsOutsideTournament: an empty
+// tournament list drops nothing).
+function courtsInTournament(compCourts, tournamentCourts) {
+  const sel = Array.isArray(compCourts) ? compCourts : [];
+  const outside = courtsOutsideTournament(sel, tournamentCourts);
+  return sel.filter((cc) => !outside.includes(cc));
+}
+
 // The shiaijo pills a competition-settings screen must render, so that what
 // is SHOWN is exactly what would be SAVED.
 //
@@ -1088,6 +1097,7 @@ export {
   VALID_SHIAIJO_COUNTS,
   formatDrawsBracket,
   courtsOutsideTournament,
+  courtsInTournament,
   inheritedDrawCourts,
   courtPillOptions,
   orphanedShiaijoError,

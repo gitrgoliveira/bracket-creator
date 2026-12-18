@@ -9,6 +9,7 @@ import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCa
 import { formatClockHHMM } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
 import { OfflineBanner } from './offline_banner.jsx';
+import { onlyOnShiaijo } from './pause_rules.jsx';
 import { createRefetchGate, makeReconnectRefetcher } from './refetch_gate.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 
@@ -98,7 +99,8 @@ export const FINISH_UNKNOWN = 'finish time not known yet';
 // The rows of one day, in time order, a pause before a competition that starts
 // with it.
 function dayRows(day, competitions) {
-  const pauses = withContentKeys(day.breaks, (b) => `pause|${b.name}|${b.startMins}`)
+  const heldBreaks = (day.breaks || []).filter((b) => !(Array.isArray(b.courts) && b.courts.length === 0));
+  const pauses = withContentKeys(heldBreaks, (b) => `pause|${b.name}|${b.startMins}`)
     .map(({ key, item }) => ({ key, start: item.startMins, pause: item }));
   const comps = competitions
     .filter((c) => c.placement.day === day.day)
@@ -120,7 +122,7 @@ function CalendarDayList({ calendar }) {
               <li key={key} className="pubcal-row pubcal-row--pause">
                 <span className="pubcal-row__time">{pause.start}</span>
                 <span className="pubcal-row__text">
-                  {pause.name}, until {pause.end}{pause.matchesGoOn ? ' (matches go on)' : ''}
+                  {pause.name}, until {pause.end}{onlyOnShiaijo(pause, calendar.courts)}{pause.matchesGoOn ? ' (matches go on)' : ''}
                 </span>
               </li>
             ) : (

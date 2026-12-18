@@ -169,6 +169,25 @@ describe('the calendar on a phone', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Kids' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\babout\b/i);
   });
+
+  it('names the shiaijo a partial pause holds and leaves out a pause holding none', async () => {
+    window.API.fetchViewerCalendar = vi.fn(async () => ({
+      available: true,
+      days: [
+        { day: 1, date: '19-12-2026', breaks: [
+          { name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810, courts: ['B'] },
+          { name: 'Dropped break', start: '14:00', end: '14:30', startMins: 840, endMins: 870, courts: [] },
+        ] },
+      ],
+      courts: ['A', 'B'],
+      competitions: [comp('m', "Men's Individual", 1, ['A', 'B'], 570, 840)],
+    }));
+    const { container } = render(page());
+    await settle();
+    const pauseTexts = [...container.querySelectorAll('.pubcal-row--pause .pubcal-row__text')].map((e) => e.textContent);
+    expect(pauseTexts).toEqual(['Lunch, until 13:30 (Shiaijo B only)']);
+    expect(screen.queryByText(/Dropped break/)).toBeNull();
+  });
 });
 
 describe('the calendar on a wider screen', () => {

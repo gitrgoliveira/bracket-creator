@@ -123,8 +123,8 @@ describe('the new tournament form', () => {
     await create();
     const [tournament, , failures] = onCreated.mock.calls[0];
     expect(failures).toEqual([
-      { what: 'logo', name: '', fileName: 'logo.png', reason: 'logo must be ≤1 MB' },
-      { what: 'sponsor', name: 'Northside', fileName: 'Northside.png', reason: 'the connection dropped while it was sent' },
+      { id: 'logo', what: 'logo', name: '', fileName: 'logo.png', reason: 'logo must be ≤1 MB' },
+      { id: 'sponsor-1', what: 'sponsor', name: 'Northside', fileName: 'Northside.png', reason: 'the connection dropped while it was sent' },
     ]);
     expect(tournament.theme && tournament.theme.hasLogo).toBeFalsy();
     expect(tournament.sponsors.map((s) => s.name)).toEqual(['Southside']);

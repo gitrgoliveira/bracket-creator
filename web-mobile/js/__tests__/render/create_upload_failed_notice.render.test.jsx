@@ -79,8 +79,8 @@ const tournament = (over = {}) => ({
 });
 
 const FAILURES = [
-  { what: 'logo', name: '', fileName: 'london-cup-logo.jpg', reason: 'the file is larger than 1 MB.' },
-  { what: 'sponsor', name: 'Northside Bogu Repairs', fileName: 'northside.png', reason: 'the connection dropped while it was sent' },
+  { id: 'logo', what: 'logo', name: '', fileName: 'london-cup-logo.jpg', reason: 'the file is larger than 1 MB.' },
+  { id: 'sponsor-1', what: 'sponsor', name: 'Northside Bogu Repairs', fileName: 'northside.png', reason: 'the connection dropped while it was sent' },
 ];
 
 async function mount({ failures = FAILURES, onEditTournament = vi.fn(), onDismiss = vi.fn(), t = tournament() } = {}) {

@@ -84,7 +84,7 @@ describe('creating the first tournament', () => {
     expect(screen.getByTestId('admin-app')).toBeInTheDocument();
     expect(storedCredential()).toEqual({ authed: true, password: PASSWORD });
     // The dashboard's notice: what failed, until it is closed.
-    expect(admin.props.createUploadFailures).toEqual([{ what: 'logo', name: '', fileName: 'logo.png', reason: 'logo must be ≤1 MB' }]);
+    expect(admin.props.createUploadFailures).toEqual([{ id: 'logo', what: 'logo', name: '', fileName: 'logo.png', reason: 'logo must be ≤1 MB' }]);
     await act(async () => { admin.props.onDismissCreateUploadFailures(); });
     expect(admin.props.createUploadFailures).toEqual([]);
   });

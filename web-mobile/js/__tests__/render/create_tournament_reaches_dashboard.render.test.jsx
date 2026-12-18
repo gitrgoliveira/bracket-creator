@@ -2,7 +2,7 @@
 // with the notice that says so. The real App, the real new tournament form and
 // the real AdminApp with its dashboard, joined by the two props and the failure
 // shape the form and the notice share (`createUploadFailures`,
-// `onDismissCreateUploadFailures`, `{what, name, fileName, reason}`); only the
+// `onDismissCreateUploadFailures`, `{id, what, name, fileName, reason}`); only the
 // network (`window.API`) is stubbed. create_tournament_flow pins the form's
 // side, create_upload_failed_notice the dashboard's; this pins that the App
 // hands one to the other under those names.

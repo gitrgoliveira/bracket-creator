@@ -450,7 +450,7 @@ function AllWinnersModal({ comps, onClose }) {
 }
 
 // The notice after a Create Tournament whose logo or sponsor images did not
-// save (FR6). `failures` is [{what: "logo" | "sponsor", name, fileName,
+// save (FR6). `failures` is [{id, what: "logo" | "sponsor", name, fileName,
 // reason}], the shape tournament_create.jsx hands App. Amber, not red: nothing
 // is lost and the organiser has a next step. It is a plain button to Edit
 // details, so "+ Add competition" stays the page's one primary action, and it
@@ -472,7 +472,7 @@ function CreateUploadFailedNotice({ tournamentName, failures, onOpenEditDetails,
           {tournamentName} was created, but {n} {n === 1 ? "image was" : "images were"} not saved
         </div>
         <ul className="upload-failed__list">
-          {failures.map((f, i) => <li key={`${f.what}-${f.fileName}-${i}`}>{uploadFailureLine(f)}</li>)}
+          {failures.map((f) => <li key={f.id}>{uploadFailureLine(f)}</li>)}
         </ul>
         <div>Everything else you filled in was saved. Add these again in Edit details.</div>
         <div className="upload-failed__actions" style={{ marginTop: 10 }}>

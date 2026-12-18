@@ -91,25 +91,27 @@ export function createTournamentBody(values, { date, contacts, theme, logoOnLobb
 
 // uploadHeldImages: the held logo, then each held sponsor in the order shown,
 // one at a time so they are stored in that order. Answers the tournament with
-// what landed and a { what, name, fileName, reason } for each that did not.
+// what landed and an { id, what, name, fileName, reason } for each that did
+// not; `id` is the held image's own, since two sponsors can share a name and a
+// file.
 async function uploadHeldImages(tournament, { logo, sponsors, password }) {
   let t = tournament;
   const failures = [];
-  const failed = (what, name, file, err) => failures.push({
-    what, name, fileName: file.name,
+  const failed = (id, what, name, file, err) => failures.push({
+    id, what, name, fileName: file.name,
     reason: isNoConnection(err) ? "the connection dropped while it was sent" : ((err && err.message) || "the server refused it"),
   });
   if (logo) {
     try {
       await window.API.uploadBrandingLogo({ file: logo, password });
       t = { ...t, theme: { ...t.theme, hasLogo: true } };
-    } catch (err) { failed("logo", "", logo, err); }
+    } catch (err) { failed("logo", "logo", "", logo, err); }
   }
   for (const s of sponsors) {
     try {
       const saved = await window.API.uploadSponsor({ file: s.file, name: s.name, link: s.link, password });
       t = { ...t, sponsors: [...(t.sponsors || []), saved] };
-    } catch (err) { failed("sponsor", s.name, s.file, err); }
+    } catch (err) { failed(`sponsor-${s.key}`, "sponsor", s.name, s.file, err); }
   }
   return { tournament: t, failures };
 }

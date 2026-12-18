@@ -8,11 +8,14 @@ import { isCoarse } from './pointer.mjs';
 const PASSWORD = 'e2e-operator';
 
 // A form field by its visible label (each label is tied to its input with
-// htmlFor, app.jsx). Anchored at the start: "Number of Shiaijo (courts)" and a
-// locked server's "Admin Password (from ...)" carry more than the words.
+// htmlFor, tournament_form.jsx). Anchored at the start: "Number of Shiaijo
+// (courts)" and a locked server's "Admin Password (from ...)" carry more than
+// the words. A label that is also the start of another ("Venue", "Venue
+// address": the closed Public information section stays mounted) is matched
+// whole instead.
 const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 
-// The first-run "Welcome to Bracket Creator" form (app.jsx), shown on a
+// The first-run "Welcome to Bracket Creator" form (tournament_create.jsx), shown on a
 // server with no tournament yet. Creating one signs this page in, so a
 // journey that wants the login form next calls signOut() then login().
 export async function createTournament(page, {
@@ -21,7 +24,7 @@ export async function createTournament(page, {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome to Bracket Creator' })).toBeVisible();
   await field(page, 'Tournament Name').fill(name);
-  await field(page, 'Venue').fill(venue);
+  await page.getByLabel('Venue', { exact: true }).fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
   if (days) await field(page, 'Number of days').fill(String(days));

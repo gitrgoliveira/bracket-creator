@@ -8192,11 +8192,12 @@ tbody .kq-row .kq-name {
 @media (pointer: coarse) {
   .update-notice__actions .btn { min-height: 44px; padding-inline: 16px; font-size: 14px; }
 }
-/* Phone: the controls go on one row under the words, never squeezed. */
+/* Phone: the controls go on one row under the words, never squeezed; on a
+   screen too narrow for both labels the second wraps onto its own row. */
 @media (max-width: 560px) {
   .update-notice { align-items: flex-start; }
   .update-notice__text { flex-basis: calc(100% - 40px); }
-  .update-notice__actions { width: 100%; }
+  .update-notice__actions { width: 100%; flex-wrap: wrap; }
   .update-notice__actions .btn { flex: 1 1 auto; white-space: nowrap; }
 }
 

@@ -1,8 +1,7 @@
 package version
 
 import (
-	// Renamed because this package's tests declare a variable named regexp.
-	goregexp "regexp"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -13,7 +12,7 @@ import (
 // or "dev" (get_build_info.sh) does not match, and nor does a -dirty build
 // (git describe --dirty: an image built with uncommitted changes), whose code
 // no version string describes.
-var releaseVersion = goregexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-f]+)?$`)
+var releaseVersion = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-f]+)?$`)
 
 // Order returns v's place in release order: major, minor, patch, then the
 // commits since that release (0 for the release itself). ok is false for a

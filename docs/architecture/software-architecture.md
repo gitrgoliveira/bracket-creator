@@ -126,7 +126,8 @@ diagram shows the main imports. Besides these:
 - `mobileapp` imports `pdf` and `resources`;
 - `export` imports `state` and `helper`;
 - `main.go` imports `helper` and `resources`;
-- `internal/cmd/version` (the build's version stamp) is imported by `cmd`, `mobileapp` and `backup`;
+- `internal/cmd/version` (the build's version stamp) is imported by `cmd`, `mobileapp`, `backup` and `update`;
+- `internal/update` (asks GitHub which release is the newest) imports only `internal/cmd/version`;
 - every package that works with competitors imports `domain`.
 
 Every arrow points down a layer.
@@ -149,6 +150,7 @@ Its types carry Excel coordinates (`sheetName`, `cell`) tightly coupled to outpu
 | `internal/export` | Builds a results-populated Excel workbook from live tournament-app state (`GET /api/competitions/:id/export-results`) |
 | `internal/state` | File-backed store (`tournament.md`, `competitions/<id>/config.md`, `participants.csv`). Transactions + write-ahead log, per-competition locks |
 | `internal/backup` | Reads and writes tournament backup zip archives and their manifest; used by the `mobile-app backup` and `restore` commands, the backup routes and the scheduled backup |
+| `internal/update` | Asks GitHub, in the background, which release is the newest and whether the running one was withdrawn; it only tells, and never downloads or installs |
 | `internal/excel` | Excel lifecycle + `NewFileFromScratch` |
 | `internal/pdf` | PDF exports (LibreOffice-backed) |
 | `internal/helper` | CSV parsing, pool/match generation, binary-tree brackets, seeding, Excel rendering |

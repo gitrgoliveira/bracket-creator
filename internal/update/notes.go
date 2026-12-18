@@ -16,33 +16,62 @@ const maxReason = 160
 
 var (
 	markdownLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
+	autolink     = regexp.MustCompile(`<((?:https?://|mailto:)[^>\s]*)>`)
+	// emphasis matches the marks around bold, italic and code: runs of "*" or
+	// "_" and backticks.
+	emphasis = regexp.MustCompile("[*_`]+")
 	// sentenceEnd needs a space or the end of the line after the stop, so the
 	// stops inside "2.8.1" do not end a sentence.
 	sentenceEnd = regexp.MustCompile(`[.!?](?:\s|$)`)
+	// abbreviation ends the text before a stop that does not end a sentence.
+	abbreviation = regexp.MustCompile(`(?i)\b(?:e\.g|i\.e)$`)
 )
 
 // withdrawnReason returns why a release was withdrawn, read from its notes:
-// the first sentence after the mark, in plain text. It is empty when the notes
-// do not open with the mark, or give no reason after it.
+// the first sentence of the blockquote that opens with the mark, as plain text
+// (links, bold, italics and code marks removed). The blockquote may wrap over
+// several lines. It is empty when the notes do not open with the mark, or give
+// no reason after it.
 func withdrawnReason(notes string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(notes), "\n")
-	reason, marked := strings.CutPrefix(line, withdrawnMark)
+	lines := strings.Split(strings.TrimSpace(notes), "\n")
+	reason, marked := strings.CutPrefix(strings.TrimSpace(lines[0]), withdrawnMark)
 	if !marked {
 		return ""
 	}
+	for _, line := range lines[1:] {
+		quoted, ok := strings.CutPrefix(strings.TrimSpace(line), ">")
+		if !ok {
+			break
+		}
+		reason += " " + quoted
+	}
 	reason = markdownLink.ReplaceAllString(reason, "$1")
+	reason = autolink.ReplaceAllString(reason, "$1")
+	reason = emphasis.ReplaceAllString(reason, "")
 	reason = strings.Join(strings.Fields(reason), " ")
 	if !strings.ContainsFunc(reason, unicode.IsLetter) {
 		return ""
 	}
-	if end := sentenceEnd.FindStringIndex(reason); end != nil {
-		reason = reason[:end[0]+1]
+	if end := firstSentenceEnd(reason); end >= 0 {
+		reason = reason[:end+1]
 	} else {
 		// The page puts another sentence after the reason.
 		reason += "."
 	}
 	first, size := utf8.DecodeRuneInString(reason)
 	return shorten(string(unicode.ToUpper(first))+reason[size:], maxReason)
+}
+
+// firstSentenceEnd returns the index of the stop that ends the first sentence
+// of s, or -1 when none does. A stop after an abbreviation such as "e.g." does
+// not end it.
+func firstSentenceEnd(s string) int {
+	for _, m := range sentenceEnd.FindAllStringIndex(s, -1) {
+		if s[m[0]] != '.' || !abbreviation.MatchString(s[:m[0]]) {
+			return m[0]
+		}
+	}
+	return -1
 }
 
 // shorten cuts s to at most limit characters, between words where it can, and

@@ -38,8 +38,8 @@ export function useKachinukiBoutMode({
   // (kachinukiVisiblePositions handles the bout-1 bootstrap, the running
   // current-bout selection, the correction show-all branch, and the
   // always-visible daihyosen slot); fixed-format matches keep all positions.
-  // Computed once here and shared by the Record-bout guard below and the
-  // render body.
+  // Computed once here and shared by the Record-bout guard and the sheet's
+  // render (admin_scoring_team.jsx).
   // bc-kfnl (operator ruling 2026-09-24): the advisory line above the live bout,
   // each side's fighter on, fighters left and who is next. The queue is read from
   // the server (engine.KachinukiRoster, the same call that appends the next
@@ -277,8 +277,8 @@ export function useKachinukiBoutMode({
   // wire filter, and the encho target below all agree on which bout is the
   // last one.
   // (kachinukiEndOutcome itself is computed above visiblePositions, which
-  // reads it, and the End confirm, endArmed, is declared with finishArmed,
-  // before the effects that disarm it.)
+  // reads it, and the End confirm, endArmed, is made with finishArmed in
+  // admin_scoring_team.jsx, beside the effects that disarm it.)
   // Last LOCALLY-played numbered bout: the encho target (the tied final
   // pairing keeps fighting on that same bout). Same subBoutHasBeenPlayed
   // primitive as the End derivation above, so Encho always lands on the
@@ -378,7 +378,8 @@ export function useKachinukiBoutMode({
       // _pos, like every other row: a manual bout is always NUMBERED (the
       // daihyosen is never added this way), so its position is its 1-based
       // index. Without it the row has no identity for the position-keyed
-      // reconciliation above and would be dropped back to the server seed.
+      // reconciliation (reconcileRowsToPositions, admin_scoring_team_rows.jsx)
+      // and would be dropped back to the server seed.
       while (out.length < nextPos) {
         out.push({ _pos: out.length + 1, aPts: [], bPts: [], aFouls: 0, bFouls: 0, fusensho: "", draw: false, encho: 0 });
       }

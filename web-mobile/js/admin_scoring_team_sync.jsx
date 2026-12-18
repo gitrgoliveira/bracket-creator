@@ -174,7 +174,8 @@ export function useTeamSheetSync({
   // Mirrors ScoreEditorModal.isDirty: "has the OPERATOR changed anything",
   // measured against what the SERVER holds — not against a mount-time snapshot,
   // which never re-based and so read dirty forever after the first tap. Used by
-  // handleDismiss below to prompt before discarding multi-sub-match edits, and
+  // handleDismiss (admin_scoring_team_frame.jsx) to prompt before discarding
+  // multi-sub-match edits, and
   // as the keep-local-edits gate on the re-seed. Team scoring typically has 3–9
   // sub entries; the JSON serialize approach is fine for that size and keeps
   // the comparison robust against array identity drift from setSubs.

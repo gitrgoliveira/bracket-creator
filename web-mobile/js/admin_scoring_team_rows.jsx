@@ -47,8 +47,8 @@ export function useTeamSheetRows({
   // seedSubAt builds the local sub state for one position index from the
   // CURRENT match prop (existingSub is re-derived each render). Used for
   // the one-time initial seed below AND to extend the rows when the server
-  // appends a kachinuki bout while the modal is open (growth effect after
-  // the subs state declaration).
+  // appends a kachinuki bout while the modal is open (the shape
+  // reconciliation after the subs state declaration).
   const seedSubAt = (idx, rows = existingSub) => {
       const pos = idx === daihyosenIdx ? DAIHYOSEN_POSITION : idx + 1;
       const existing = rows.find(s => s.position === pos);
@@ -73,7 +73,8 @@ export function useTeamSheetRows({
         // the tail, so a tail change silently re-points a row at a different
         // position — and buildPatch derives `position` from the index, so a
         // mis-aligned row is not a display glitch but a wrong row on the wire.
-        // Reconciliation below matches on this and never on the index.
+        // Reconciliation (reconcileRowsToPositions, admin_scoring_team_bouts.jsx)
+        // matches on this and never on the index.
         // Stripped from the wire: buildPatch names every field it sends.
         _pos: pos,
         aPts: reconB.opponentPts,
@@ -142,9 +143,10 @@ export function useTeamSheetRows({
   // The representative bout's row is one group (bout:-1) for the score, the overtime
   // count and the Ht verdict. Taking the count or the verdict from the server agrees with
   // that row, unless this sheet's draft holds an unsaved edit of the row's score (those
-  // adopts take no score). The per-row adopt below agrees with the row when it takes
-  // the row itself. Called from the adopts
-  // declared above, at effect time, when this render's boards are all declared.
+  // adopts take no score). The per-row adopt (useTeamSheetSync,
+  // admin_scoring_team_sync.jsx) agrees with the row when it takes the row
+  // itself. Called from the useAdoptFromServer adopts in admin_scoring_team.jsx,
+  // at effect time, when this render's boards are all declared.
   const agreeRepBoutIfNotHeld = () => {
     if (daihyosenIdx < 0) return;
     const shown = subs[daihyosenIdx];
@@ -157,8 +159,8 @@ export function useTeamSheetRows({
   // them), and this editor FOLLOWING the server (which must not, or a bout
   // recorded on another court would silently discard a half-typed audit note).
   // Array identity cannot distinguish them, so operator writes go through here
-  // and bump a counter the disarm effect keys on; the adopt and the shape
-  // reconciliation above use the bare setSubs. A new operator-driven mutation
+  // and bump a counter the disarm effect keys on; the adopts (admin_scoring_team.jsx,
+  // admin_scoring_team_sync.jsx) and the shape reconciliation above use the bare setSubs. A new operator-driven mutation
   // that reaches for setSubs directly is therefore visibly out of pattern.
   const setSubsByOperator = (updater) => { setSubs(updater); setOperatorEditSeq(n => n + 1); };
   // updateSub is the single choke-point for every edit of the local draft of a
@@ -223,7 +225,8 @@ export function useTeamSheetRows({
   // is taken off every row that picked it here: a representative pick is
   // cleared, a numbered row keeps its fighter's name and loses the id, as the
   // outbox takes it off the queued score writes. Read through a ref, so the
-  // listener (registered above, for the side lists) sees this render's rows.
+  // listener (registered by useSideMembers, admin_scoring_team_members.jsx, for
+  // the side lists) sees this render's rows.
   // On a running match the picks are taps: the outbox takes the id off a queued
   // one itself (mintedStrip), so the sheet has nothing of its own to drop.
   // Set as each render commits (a layout effect), never during render.
@@ -420,7 +423,7 @@ export function useTeamSheetRows({
   // and this label read SHIRO–AKA to match the sheet's left-right order.)
   // bc-dtfn: the arm-then-confirm guards dwell, so the bounce of the arming
   // tap cannot commit (tap_guard.jsx). The confirm itself (finishArmed) is
-  // declared above, before the effects that disarm it.
+  // made in admin_scoring_team.jsx, beside the effects that disarm it.
   // A knockout encounter cannot end in a draw: a tie is resolved by a
   // representative bout (daihyosen), not recorded as hikiwake. So in a KO phase
   // a null teamWinner is never "DRAW": it's "DAIHYOSEN" once there's a scored
@@ -438,15 +441,15 @@ export function useTeamSheetRows({
   // answer as the Recorded line and the header's Kiken/Fus. mark) in the
   // band's own wording, and the decision under it (withdrawalLabel). That is
   // also the result Save correction keeps (keepsWithdrawal writes m.winner).
-  // teamWinner itself is left alone (the Finish gates below read it, and
+  // teamWinner itself is left alone (the Finish gates read it, and
   // Finish is refused while a withdrawal is in force anyway).
   //
   // bc-tmfn: IV/PW no longer "stay the bout-derived figures" while a
   // withdrawal is in force -- every bout the withdrawal left with no result
   // of its own is credited to the OTHER side (a fusensho bout's score), as the header's
   // Kiken/Fus. mark and every other surface (the viewer card's summary row,
-  // the TV headline, the list rows) already read it. The band below reads
-  // the SAME credited totals: `unscoredBouts`, computed once here, is fed
+  // the TV headline, the list rows) already read it. The band
+  // (admin_scoring_team_frame.jsx) reads the SAME credited totals: `unscoredBouts`, computed once here, is fed
   // to unfinishedTeamBoutsMessage's Finish-refusal gate below (which STILL
   // never fires while a withdrawal is in force -- keepsWithdrawal blanks
   // `unfinishedBouts`, not `unscoredBouts`) and to creditedTotals (the ONE
@@ -492,7 +495,8 @@ export function useTeamSheetRows({
     ? teamResultLabel({ teamWinner: withdrawalWinner })
     : teamResultLabel({ teamWinner, isKnockoutPhase, hasAnyScore: teamHasAnyScore, isKachinuki });
   // Block Finish while a KO encounter has no winner: the operator must add and
-  // score a daihyosen first (the affordance below). Pool draws stay finishable.
+  // score a daihyosen first (the affordance in admin_scoring_team_panels.jsx).
+  // Pool draws stay finishable.
   // saveEndsTheMatch is the one input the block and the button's label both
   // read: a running match's Finish ends it, a correction of a finished one
   // does not (its result is already on record), EXCEPT a removed withdrawal,
@@ -539,12 +543,12 @@ export function useTeamSheetRows({
   // again (the server's team finish gate applies to that save), with no
   // credit and no kept winner.
   const keepsWithdrawal = rulingShown && !isKachinuki;
-  // bc-tmfn: the band's IV/PW (ts.iv/ts.pw below, via teamSides) include the
+  // bc-tmfn: the band's IV/PW (ts.iv/ts.pw in admin_scoring_team_frame.jsx, via teamSides) include the
   // credited bouts while keepsWithdrawal holds. bc-cse: withdrawalInForce
   // now DELEGATES to isTeamDefaultWinDecision (team_default_credit.jsx), so
   // this is no longer narrower than all of kiken, fusenpai and fusensho -- it covers
   // fusensho too, which the team editor CAN reach: BarredMatchNotice
-  // (mounted below) records a match-level fusensho for the opponent of a
+  // (mounted in admin_scoring_team_dock.jsx) records a match-level fusensho for the opponent of a
   // competitor already barred elsewhere. keepsWithdrawal stays !isKachinuki
   // because that credit never applies to kachinuki (team_default_credit.jsx's
   // own exclusion); it reuses the SAME condition that already governs the

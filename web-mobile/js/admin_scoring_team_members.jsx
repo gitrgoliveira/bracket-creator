@@ -129,8 +129,9 @@ export function useSideMembers({
   const sideBKey = sideLookupKey(m.sideB);
   const { id: teamAId, known: teamAKnown } = sideTeam(m.sideA);
   const { id: teamBId, known: teamBKnown } = sideTeam(m.sideB);
-  // The sheet's rows as the last render committed them (set beside `subs`
-  // below), for giveSideAnotherTeam, which is declared above them.
+  // The sheet's rows as the last render committed them (set beside `subs` by
+  // useTeamSheetRows, admin_scoring_team_rows.jsx), for giveSideAnotherTeam,
+  // which runs before those rows are made.
   const sheetRowsRef = useRef(null);
   // A side given another team (a knockout feeder corrected elsewhere seats another
   // one) drops what it held of the old team before a list of the new one is taken:
@@ -157,7 +158,7 @@ export function useSideMembers({
     // server never received and cannot clear, so this is the only place it goes. On a
     // running match a pick is a rep.pick tap: one still queued names the old team's
     // member, and the server refuses it (team_member_not_in_team), said by the tap note.
-    // The rows are declared further down; this runs only from the effect below,
+    // The rows are made later, by useTeamSheetRows (admin_scoring_team_rows.jsx); this runs only from the effect below,
     // after the commit's layout effects, so sheetRowsRef holds this render's.
     const { subs, serverSubs, setSubs } = sheetRowsRef.current;
     if (!tapMode && daihyosenIdx >= 0 && subs[daihyosenIdx]?.[`${side}MemberIdOverride`]) {
@@ -386,7 +387,8 @@ export function useSideMembers({
     // ruling put on it, and every typed name is written with no member id.
   }, [m.compId, compMeta, password, teamMembersKey, teamAId, teamBId, teamAKnown, teamBKnown, teamMembersRef]);
 
-  // Set every render below, beside updateSub (the rows' picks of a dropped member).
+  // Set every render by useTeamSheetRows (admin_scoring_team_rows.jsx), beside
+  // updateSub (the rows' picks of a dropped member).
   const dropMemberPicksRef = useRef(null);
   // A member whose add never landed (refused, or discarded by an operator; stage 3
   // review 3, F2) was shown under the id this device minted. The outbox says so

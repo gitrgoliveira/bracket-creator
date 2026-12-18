@@ -168,7 +168,7 @@ export function useTeamSheetWrites({
     const current = () => mountedRef.current && removeBoutTokenRef.current === token;
     let sent;
     try {
-      // Its refusal is said beside the bout (below), claimed so the queue's
+      // Its refusal is said beside the bout, claimed so the queue's
       // own alerts do not say it again, while this sheet can say it (R2).
       sent = window.API.removeKachinukiBout(m.compId, m.id, resolveDecisionPassword(password), { onRefusal: () => current(), seen: m.scoreVersion });
     } catch (e) {

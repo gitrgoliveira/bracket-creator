@@ -522,7 +522,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // Same teardown-race guard as ScoreEditorModal: covers external/
   // parent-driven unmount during in-flight save.
   const mountedRef = useRef(true);
-  // isDirty, worked out further down, for the actions that ask before they
+  // isDirty, worked out by useTeamSheetSync (admin_scoring_team_sync.jsx), for the actions that ask before they
   // replace unsaved entries (R1: a reopen, a requeue, a decision, a
   // representative-bout change the sheet does not save first).
   const unsavedRef = useRef(false);
@@ -603,7 +603,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   useClearPendingWhenNothingHeld(m.compId, m.id, pendingWrite, dropHeldWrite);
   // Any write this device holds for the match, the sheet's own or not: a lineup
   // save from a name box waiting on a member add the server keeps refusing is
-  // one (stage 3 review 3, F6), and the banner below says so, though no submit
+  // one (stage 3 review 3, F6), and the pending banner (admin_scoring_team_dock.jsx) says so, though no submit
   // of this sheet queued it.
   const { held: matchHeld } = useMatchHeldWrite(m.compId, m.id);
 
@@ -708,7 +708,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   });
   // The audit prompt that can take over the footer (a correction's reason),
   // from the reasonPromptKind selector. It also hides the footer's own
-  // nav+actions below. isComplete is the state that makes it meaningful at
+  // nav+actions (admin_scoring_team_dock.jsx). isComplete is the state that makes it meaningful at
   // all, so a stale kind closes itself rather than hanging over a footer it no
   // longer belongs to. Ending a REOPENED match asks for no reason (operator
   // ruling 2026-09-25: a match can be reopened without any reason, and nothing
@@ -743,7 +743,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // match_updated broadcast follows it to running in place, where the
   // operator carries on (the kachinuki Reopen) or scores the rest and
   // finishes it (Clear withdrawal and reopen), and where the ReopenFeedback
-  // below can still show what else the reopen reopened. Closing the kachinuki
+  // (admin_scoring_team_dock.jsx) can still show what else the reopen reopened. Closing the kachinuki
   // editor on success, as it used to, hid that notice at the moment it had
   // something to say. useMatchReopen (admin_scoring_shared.jsx) owns the
   // rest: the server's 409s surface inline verbatim, the court-busy one with
@@ -869,7 +869,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
 
           {/* Individual match rows. In kachinuki mode only the
               current bout is rendered (see visiblePositions /
-              kachinukiVisiblePositions above). The server appends new bouts
+              kachinukiVisiblePositions, admin_scoring_team_kachinuki.jsx). The server appends new bouts
               via engine.MaybeAdvanceKachinuki after each score record, so
               the operator re-opens the modal to score the next bout.
               The .team-bouts-scroll wrapper scopes the bout rows' layout
@@ -984,7 +984,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
           )}
 
           {/* The daihyosen add/remove POSTs report here. It used to live
-              INSIDE the add-daihyosen block above, which returns null for
+              INSIDE the add-daihyosen block (admin_scoring_team_panels.jsx), which returns null for
               kachinuki / pool / already-has-a-daihyosen matches, so a failure
               there set a message the operator never saw. Rendered here, a
               sibling of decisionErr, it shows wherever it is set. A bout

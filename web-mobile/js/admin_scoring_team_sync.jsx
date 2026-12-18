@@ -1,13 +1,13 @@
 // The team score sheet's sync with the server: the board a display of the court
 // is handed (teamBoardOf, teamBoardFor), the stamp helpers the match override and
 // the representative-bout answers share (subsKey, holdsAnswer, predatesAnswer),
-// the per-row rule a draft follows the server by (followsServer), and
+// useMatchOverride (the answer shown until the host catches up), the per-row rule a draft follows the server by (followsServer), and
 // useTeamSheetSync: the dirty flag, the kept draft's Save and Discard, the per-row
 // re-seed, the groups a running board agrees with and the court display's board.
 // Split out of admin_scoring_team.jsx (bc-tsem). A leaf of the family: it imports
 // no other admin_scoring_team_* module.
 
-const { useEffect, useRef, useLayoutEffect } = React;
+const { useState, useEffect, useRef, useLayoutEffect } = React;
 
 import {
   initialEnchoPeriodsForMatch,
@@ -68,6 +68,86 @@ export function holdsAnswer(stamp, at) {
 // match from before that write. It is keepNewerMatches' rule (patch.jsx).
 export function predatesAnswer(match, override) {
   return override.at > 0 && !!match && isOlderRunningCopy(match, override.match.status, override.at, override.match.scoreVersion);
+}
+
+// useMatchOverride: the bout log a server answer handed back, shown over the host's
+// match until the host catches up, with the three effects that clear it and the
+// latest `match` ref. Called first in the editor, where these sat, so every effect
+// keeps its order.
+export function useMatchOverride({ match }) {
+  // mp-gmcg: a successful [× Remove this bout] shrinks the SERVER bout log, and
+  // the parent may not have caught up when this render runs. matchOverride
+  // shadows the prop so the removed bout disappears at once, and is cleared
+  // whenever the parent passes a genuinely new match object (the next Record /
+  // prev / next), after which the prop is authoritative again.
+  //
+  // The original justification said the parent never refreshes this prop at all
+  // ("SSE refreshes the LIST, not this prop"). That stopped being true in
+  // f3ca05bd, which made all four mount sites hold a key and resolve the match
+  // from live data every render; the override is now a latency shim, not a
+  // substitute for a refresh that never comes.
+  //
+  // It is { match, at }: the match the sheet shows, and the stamp of the
+  // answer it came from (0 for an unstamped one), kept together so the two
+  // cannot drift apart.
+  const [matchOverride, setMatchOverride] = useState(null);
+  // Clear the override once the prop actually MOVES off the pre-removal state.
+  // Keyed on the bout log's CONTENT, which is the only version of this that is
+  // both quiet enough and complete:
+  //   - `[match]` (object identity) cleared on every same-content SSE reload,
+  //     so the removed bout flashed back (mp-gmcg review F4).
+  //   - `[match?.id]` alone never cleared on a same-id Record-bout, so a stale
+  //     shorter override shadowed the freshly-grown log.
+  //   - bout-log LENGTH cleared on both of those but not on a same-length edit
+  //     from another device — and since the override shadows the LIVE prop, that
+  //     left the editor showing, and then re-sending, a scoreline the server had
+  //     already moved past. Exactly the divergence bc-tsub exists to remove,
+  //     surviving on the one path that opts out of the live prop.
+  // Content-keying is quiet for a same-content reload (identical string) and
+  // fires for every real change, including that last one. A stamped answer's
+  // override survives a change from a running copy older than it
+  // (predatesAnswer): a push or refetch that read the match before the add or
+  // remove committed, whose log the next autosave would otherwise write back.
+  // The LATEST `match` prop, refreshed as each render commits (a layout effect,
+  // before any handler or awaited request resumes), so adoptServerSubs, resuming
+  // after an awaited request, reads the prop of the latest render rather than of
+  // the one that created its closure. The override effects below read it too.
+  const matchRef = useLatestRef(match);
+  const matchSubsKey = subsKey(match?.subResults);
+  useEffect(() => {
+    const match = matchRef.current;
+    setMatchOverride(prev => (prev && prev.match.id === match?.id && predatesAnswer(match, prev) ? prev : null));
+  }, [match?.id, matchSubsKey, matchRef]);
+  // A stamped answer's override also goes once the prop is at least as new as
+  // that answer, whatever its log reads. The log can read as it did before the
+  // add (another device removed the row before this page refetched), which the
+  // content key cannot tell from no change at all, and the override would then
+  // keep a row the match no longer has. An override from an unstamped answer
+  // (a kachinuki bout removal, `at` 0) is cleared by content alone: its answer
+  // carries the stamp the match had before it.
+  const matchModifiedAt = Number(match?.modifiedAt) || 0;
+  useEffect(() => {
+    setMatchOverride(prev => (prev && holdsAnswer(matchModifiedAt, prev.at) ? null : prev));
+  }, [matchModifiedAt]);
+  // And once the prop's status moves while its log is already the answer's
+  // own. A send-back, requeue or reopen keeps the bout log and is stamped by
+  // the server's clock, which can read older than a device-stamped answer, so
+  // neither rule above sees it: the log did not change and the stamp is below
+  // `at`. Reached when the answer put back the log the prop still holds (Add,
+  // then Remove before the add reached the prop), and the sheet then kept
+  // showing a sent-back match as running. With the log equal, letting the prop
+  // through cannot drop an added row or bring back a removed one, which is all
+  // the override guards; an older running copy is still held back
+  // (predatesAnswer), since its overtime can predate the answer. Keyed on the
+  // status alone: every server-stamped change that clears a verdict moves it,
+  // and the winner is an object rebuilt on every refetch.
+  const matchStatus = match?.status;
+  useEffect(() => {
+    const match = matchRef.current;
+    setMatchOverride(prev => (prev && prev.match.id === match?.id && subsKey(prev.match.subResults) === subsKey(match?.subResults)
+      && !predatesAnswer(match, prev) ? null : prev));
+  }, [matchStatus, matchRef]);
+  return { matchOverride, setMatchOverride, matchRef };
 }
 
 // followsServer: does the sheet of a match that is NOT running take the server's copy

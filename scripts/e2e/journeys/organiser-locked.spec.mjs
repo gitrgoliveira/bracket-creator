@@ -8,7 +8,7 @@
 // The server is started with these options through serverOptionsFor
 // (fixtures/test.mjs).
 //
-// What is asserted: the first-run form says the password is the one behind the
+// What is asserted: the new tournament form says the password is the one behind the
 // hash, the sign-in dialog accepts it, offers no "Forgot password?", and the
 // /reset page shows the operator-disabled message instead of a form. A wrong
 // password is not tried: the refusal is a 401 the browser logs as a console
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { test, expect, serverOptionsFor } from '../fixtures/test.mjs';
 import { journeyShots } from '../fixtures/shots.mjs';
 import { auditLog } from '../fixtures/audit.mjs';
-import { createTournament, login, signOut } from '../fixtures/setup.mjs';
+import { createTournament, login, signOut, waitForCreateForm } from '../fixtures/setup.mjs';
 import { dwell } from '../fixtures/pace.mjs';
 
 const PASSWORD = 'e2e-locked-secret';
@@ -45,9 +45,9 @@ test.describe('organiser locked mode', () => {
   test.afterAll(() => audit.flush());
 
   test('sign-in works with the hashed password and offers no Forgot password', async ({ page }) => {
-    await test.step('the first-run form names the password behind the hash', async () => {
-      await page.goto('/');
-      await expect(page.getByRole('heading', { name: 'Welcome to Bracket Creator' })).toBeVisible();
+    await test.step('the new tournament form names the password behind the hash', async () => {
+      // The public page crosses to /admin for the form; wait for it there.
+      await waitForCreateForm(page);
       await expect(page.getByLabel('Admin Password (from TOURNAMENT_PASSWORD_HASH)')).toBeVisible();
       await expect(page.getByText('This server is running in locked mode.')).toBeVisible();
       await shot(page, 'first-run-locked');

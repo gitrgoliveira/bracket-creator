@@ -134,7 +134,7 @@ async function savePublicURL(api, publicURL) {
 // The sources these captures render (lib/scope.mjs); a Go change selects
 // every family anyway.
 const SOURCES = [
-  'web-mobile/js/qr_address', 'web-mobile/js/qr', 'web-mobile/js/admin_setup', 'web-mobile/js/admin_shell',
+  'web-mobile/js/qr_address', 'web-mobile/js/qr', 'web-mobile/js/admin_setup', 'web-mobile/js/tournament_form', 'web-mobile/js/admin_shell',
   'web-mobile/js/admin_posters', 'web-mobile/js/viewer_utils', 'web-mobile/css/posters.css',
 ];
 
@@ -205,6 +205,9 @@ const EXPORT_PDFS = '.modal[aria-label="Export PDFs"]';
 export const recipes = [
   {
     // The Public URL field with a local address: the paper warning under it.
+    // Edit details opens every section, so the field is on screen as the page
+    // opens; `.field:has(#edit-public-url)` is the field inside Public
+    // information, whichever form draws it.
     name: 'qr-edit-details-local',
     family: 'qrLocal',
     auth: 'admin',

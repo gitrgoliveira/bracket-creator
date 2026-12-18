@@ -42,6 +42,54 @@ Two environment variables tune the API rate limiter for large events:
 
 A built-in limit also applies to each visitor's address. When the app runs behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range the proxy connects from, or every visitor counts as the proxy's one address. Refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
 
+## Create the tournament
+
+The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
+
+The main fields come first, and only these are needed to create the tournament:
+
+- **Tournament Name**.
+- **Start date (Day 1)** and **Number of days**.
+- **Venue**.
+- **Number of Shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
+- **Tournament type**: **Officiated** or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
+- **Admin Password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
+
+Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
+
+- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts.
+- **Competitor names (default)**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- **Branding**: the browser tab title, the accent colors, the tournament logo and **Show the logo on the lobby display**.
+- **Sponsors**: logos for the public viewer page, up to 6, PNG or JPEG up to 1 MB each.
+
+![The new tournament form: the main fields, then the heading Optional over four closed sections, and Create Tournament.](../../screenshots/new-tournament-closed.png)
+
+Select **Create Tournament** to make it. The app signs you in with the password you typed and opens the dashboard.
+
+![The new tournament form with every optional section open, a logo and a sponsor chosen, and a Public URL typed.](../../screenshots/new-tournament-open.png)
+
+### What is kept
+
+Everything you typed is sent in one request, so the tournament starts with its public information, colors and competitor names choice.
+
+A logo or sponsor you choose here is not uploaded yet. It shows as a row with its file name and size, and "uploaded when you create the tournament", with a **Remove** button. The app uploads each one right after the tournament exists, the logo first and then the sponsors in the order shown.
+
+A sponsor needs both a name and a logo. If you filled in both but did not press **Add sponsor**, **Create Tournament** adds it for you. A name with no logo, or a logo with no name, is a mistake shown beside the logo field, and nothing is created until you fix or clear it.
+
+### When something is wrong
+
+A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address, such as the Public URL, the map link and the website link, must start with `http://` or `https://`.
+
+![The new tournament form after Create Tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
+
+If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form. If the first attempt did reach the server, the second one is taken as the same tournament, not as a second one.
+
+### When an image does not save
+
+The tournament is created even when a logo or sponsor does not upload. The dashboard then shows a notice under its heading, for example "Northgate Taikai 2026 was created, but 1 image was not saved". It lists each file with the reason, and says everything else you filled in was saved. Select **Open Edit details** to add the image again there, or close the notice. It stays until you close it, and reloading the page also clears it.
+
+![The dashboard notice after a sponsor logo did not upload: the tournament name, the file and the reason, and the Open Edit details button.](../../screenshots/create-images-not-saved.png)
+
 ## The admin console
 
 Click **Admin** in the navigation bar and enter the admin password. The rules for who can access which features depend on your tournament's operating mode. Refer to [Operating modes](operating-modes.md) for the full access-control rules.
@@ -106,14 +154,24 @@ Refer to [Backup and restore](backup-and-restore.md) for the complete guide on t
 
 ## Tournament details and the public info page
 
-Open **Edit details** from the dashboard to fill in the public information your attendees see:
+Open **Edit details** from the dashboard to change anything you set when you [created the tournament](#create-the-tournament). It is the same form, with the same fields in the same order, and every section is open.
 
-- Venue address and a map link
-- Opening and closing times
-- A website link and an awards note
-- Free-text info notes (rules, transportation, access details)
-- Contact entries
-- In an officiated tournament, **Competitor names on public pages**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+The **Tournament details** card holds the main fields: **Tournament Name**, **Start date (Day 1)** and **Number of days**, **Venue**, **Number of Shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin Password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
+
+![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
+
+Under the heading **Optional**, four sections follow. Each header closes its section, and a closed one keeps what you typed in it.
+
+- **Public information**, which attendees see on the public pages:
+    - Venue address and a map link
+    - Opening and closing times
+    - A website link and an awards note
+    - Free-text info notes (rules, transportation, access details)
+    - Contact entries
+- In an officiated tournament, **Competitor names (default)**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- **Branding** and **Sponsors**. Refer to [Branding and sponsors](#branding-and-sponsors).
+
+A mistake in a field shows right under that field, and the page opens the section that holds it. Web addresses are checked before you save, so a Public URL, map link or website link that does not start with `http://` or `https://` is caught at once.
 
 Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has three effects:
 
@@ -121,7 +179,7 @@ Set the **Public URL** field to the externally reachable address of your app (fo
 - It makes every shareable link work.
 - It populates the public info page in the viewer and on spectator display screens.
 
-A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
+A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When **Public information** is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
 When this computer has moved to another network, the form helps you set the new address:
 
@@ -151,11 +209,13 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 
 ## Branding and sponsors
 
-The same **Edit details** page also has branding and sponsor fields, below tournament details. All fields are optional; the default kendo theme applies when nothing is configured.
+**Branding** and **Sponsors** are the last two sections of the same form, on **Edit details** and on the new tournament form. All fields are optional; the default kendo theme applies when nothing is configured.
 
-- **Logo**: upload an image file shown on the viewer and the admin screens. It also shows on the lobby display when **Show the logo on the lobby display** is ticked on this page. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
+- **Logo**: upload an image file shown on the viewer and the admin screens. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
 - **Sponsors**: upload full-width images that appear on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.
+
+On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names and the colors. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create Tournament**, as [Create the tournament](#what-is-kept) describes.
 
 ## QR-code posters
 

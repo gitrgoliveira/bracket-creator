@@ -54,7 +54,7 @@ export const families = {
     sources: [
       ...VIEWER_SOURCES,
       'web-mobile/js/public_names_fields', 'web-mobile/js/reveal_key', 'web-mobile/js/viewer_reveal',
-      'web-mobile/js/admin_competition_settings', 'web-mobile/js/admin_setup',
+      'web-mobile/js/admin_competition_settings', 'web-mobile/js/admin_setup', 'web-mobile/js/tournament_form',
     ],
     seed: async ({ api }) => {
       // The Public URL is what lets the settings page print the competition's QR
@@ -118,7 +118,9 @@ export const recipes = [
     },
   },
   {
-    // The tournament's default: what new competitions start with.
+    // The tournament's default: what new competitions start with. It is the
+    // Competitor names (default) section of Edit details, open as the page
+    // opens, and `showGroup` scrolls to the choice inside it.
     name: 'public-names-tournament',
     family: 'publicNames',
     route: '/admin/edit-tournament',

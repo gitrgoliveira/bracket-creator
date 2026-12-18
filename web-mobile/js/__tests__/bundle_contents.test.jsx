@@ -54,6 +54,20 @@ describe('the real bundles', () => {
     for (const f of viewer) if (f.startsWith('admin_')) expect(VIEWER_ADMIN_MODULES.has(f), f).toBe(true);
   });
 
+  // bc-tfrm FR12: the tournament forms are the operator's alone. A spectator
+  // never downloads the new tournament form, the shared form sections, or the
+  // branding and sponsor forms; the operator bundle carries all four, and a
+  // viewer module importing one of them would fail the bundle gate.
+  it('keep the tournament forms, branding and sponsors out of the viewer bundle', () => {
+    const viewer = bundleClosure(VIEWER_ENTRY, readReal);
+    const operator = bundleClosure(OPERATOR_ENTRY, readReal);
+    for (const f of ['tournament_form.jsx', 'tournament_create.jsx', 'admin_branding.jsx', 'admin_sponsors.jsx']) {
+      expect(viewer.has(f), `${f} in the viewer bundle`).toBe(false);
+      expect(operator.has(f), `${f} in the operator bundle`).toBe(true);
+      expect(VIEWER_ADMIN_MODULES.has(f), `${f} allowed in the viewer bundle`).toBe(false);
+    }
+  });
+
   it('load the modules both carry in one order, app.jsx last', () => {
     const viewer = entryImports(readReal(VIEWER_ENTRY)).all;
     const operator = entryImports(readReal(OPERATOR_ENTRY)).all;

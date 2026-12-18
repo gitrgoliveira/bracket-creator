@@ -31,7 +31,8 @@ import * as Team from './team.mjs';
 
 export { EDITOR, matchCard, settled };
 
-// The first-run form's "Tournament type" pill, for enterTournament({ mode }).
+// The new tournament form's "Tournament type" pill, for enterTournament({ mode }):
+// createTournament (setup.mjs) waits for the form under /admin before it taps it.
 export const SELF_RUN_MODE = 'Self-run';
 // A tournament with enough shiaijo for each journey test to take one of its own.
 export const SELF_RUN_CUP = { name: 'Self-run Cup', courts: 4, mode: SELF_RUN_MODE };

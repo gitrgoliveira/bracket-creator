@@ -19,36 +19,67 @@
 //
 // The public pages are the other half (boot-every-surface.public.spec.mjs); a
 // stale tab's one reload is stale-build-reload.spec.mjs.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { test, expect } from '../fixtures/test.mjs';
 import { BOOT_ROSTER, SETTLE_MS, watch, boots as bootsOn } from '../fixtures/boot.mjs';
 import { createTournament } from '../fixtures/setup.mjs';
+import { loadedImage, pngBytes } from '../fixtures/organiser.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
 import { openShiaijo } from '../fixtures/shiaijo.mjs';
 
 const CUP = 'Boot Cup';
+const SPONSOR = 'Boot Sponsor';
+const PUBLIC_URL = 'https://boot-cup.example.org';
 const boots = (page, url, ready) => bootsOn(page, url, ready, { bundle: 'bundle_operator' });
 
 const h1 = (name) => (page) => page.getByRole('heading', { level: 1, name });
+
+// The two PNGs the new tournament form holds, written at run time into a
+// throwaway folder; nothing binary is committed.
+let work;
+test.beforeAll(() => {
+  work = fs.mkdtempSync(path.join(os.tmpdir(), 'bc-e2e-boot-'));
+  fs.writeFileSync(path.join(work, 'logo.png'), pngBytes(3, 2));
+  fs.writeFileSync(path.join(work, 'sponsor.png'), pngBytes(5, 4, [20, 90, 200]));
+});
+test.afterAll(() => {
+  if (work) fs.rmSync(work, { recursive: true, force: true });
+});
 
 // One test, one signed-in page: a sign-in lives in the page's own context, so
 // the steps below share it by sharing the test.
 test('every operator surface boots on the operator bundle', async ({ page }) => {
   const ids = {};
+  const logo = path.join(work, 'logo.png');
+  const sponsor = path.join(work, 'sponsor.png');
 
-  await test.step('the first sign-in crosses to the operator bundle in one more load', async () => {
-    // The first-run form is a public page (viewer bundle); creating the
-    // tournament sends the browser to /admin, which runs the operator bundle.
+  await test.step('the empty server crosses to the operator bundle for the new tournament form, in one more load', async () => {
+    // The new tournament form is on the operator page: the public page of a
+    // server with no tournament loads /admin for it (the one extra load), and
+    // creating the tournament there loads nothing more. The Public URL, the
+    // logo and the sponsor are held under Optional and sent with the create.
     const seen = watch(page);
     try {
-      await createTournament(page, { name: CUP, courts: 2 });
+      await createTournament(page, { name: CUP, courts: 2, publicURL: PUBLIC_URL, logo, sponsor: { name: SPONSOR, file: sponsor } });
       await page.waitForTimeout(SETTLE_MS);
     } finally {
       seen.stop();
     }
-    expect(seen.problems, 'the sign-in crossing logged nothing wrong').toEqual([]);
+    expect(seen.problems, 'the crossing and the create logged nothing wrong').toEqual([]);
     expect(seen.loads, 'the viewer page, then the operator page: two loads').toBe(2);
     expect(seen.bundles, 'the viewer bundle first, the operator bundle after it').toEqual(['bundle_viewer', 'bundle_operator']);
+  });
+
+  await test.step('what was held under Optional is there after Create Tournament', async () => {
+    // Nothing failed to save, so the dashboard carries no notice about it.
+    await expect(page.getByText(/not saved/)).toHaveCount(0);
+    expect(await loadedImage(page.locator('.topbar__logo').first())).toMatchObject({ w: 3, h: 2 });
+    await boots(page, '/admin/edit-tournament', h1('Edit tournament details'));
+    await expect(page.locator('#edit-public-url')).toHaveValue(PUBLIC_URL);
+    await expect(page.locator(`img[alt="${SPONSOR}"]`)).toBeVisible();
   });
 
   await test.step('seed the competitions every section is opened on', async () => {

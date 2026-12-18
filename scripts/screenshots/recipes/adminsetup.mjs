@@ -14,6 +14,8 @@
 // just data that happens to be on screen.
 
 import { cardRecipes } from '../lib/card.mjs';
+import { PASSWORD } from '../lib/api.mjs';
+import { rasterise } from './branding.mjs';
 
 // Local helpers, kept here rather than in lib/ui.mjs because each has one
 // caller; a second recipe file growing the same need is the signal to move it.
@@ -90,6 +92,62 @@ const ROSTER_10 = [
   ['Yui Endo', 'Kyoto'], ['Sho Fujii', 'Tokyo'],
 ].map(([name, dojo]) => ({ name, dojo }));
 
+// The two tournament forms (bc-tfrm): the new tournament form an empty server
+// shows under /admin, and Edit details, which draws the same sections. The
+// new tournament captures run on an EMPTY server (a seed that makes nothing),
+// because the form is drawn only for a server that holds no tournament, and
+// each family that creates one has a server of its own, since the create
+// changes what the next capture would see.
+const FORM_SOURCES = [
+  'web-mobile/js/tournament_form', 'web-mobile/js/tournament_create', 'web-mobile/js/admin_setup',
+  'web-mobile/js/admin_branding', 'web-mobile/js/branding_theme', 'web-mobile/js/admin_sponsors',
+  'web-mobile/js/admin_shell', 'web-mobile/js/public_names_fields',
+];
+
+const NEW_TOURNAMENT_NAME = 'Northgate Taikai 2026';
+const NEW_TOURNAMENT_ISO_DATE = '2026-06-20';
+
+// A club crest and a sponsor strip, drawn in the harness's browser and chosen
+// in the form as a file, so no binary sits in the repository.
+const CREST_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240">
+  <circle cx="120" cy="120" r="114" fill="#1f6f4a"/>
+  <circle cx="120" cy="120" r="98" fill="none" stroke="#fff" stroke-width="6"/>
+  <path d="M120 44 L176 150 H64 Z" fill="#fff"/>
+  <path d="M120 84 L150 142 H90 Z" fill="#1f6f4a"/>
+</svg>`;
+const STRIP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="240" viewBox="0 0 1200 240">
+  <rect width="1200" height="240" rx="16" fill="#f6f1e7"/>
+  <rect x="60" y="60" width="120" height="120" rx="12" fill="#7a4b24"/>
+  <text x="220" y="148" font-family="Georgia, serif" font-size="64" font-weight="700" fill="#3b2614">Northside Bogu Repairs</text>
+</svg>`;
+
+const SPONSOR_NAME = 'Northside Bogu Repairs';
+
+// A picture as the file input takes it.
+async function pictureFile(page, svg, name) {
+  const blob = await rasterise(page.context().browser(), svg);
+  return { name, mimeType: 'image/png', buffer: Buffer.from(await blob.arrayBuffer()) };
+}
+
+// The main fields of the new tournament form, by the labels a person reads.
+async function fillMainFields(page, { password = PASSWORD } = {}) {
+  await page.getByLabel('Tournament Name', { exact: true }).fill(NEW_TOURNAMENT_NAME);
+  await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
+  await page.getByLabel('Venue', { exact: true }).fill('Northgate Sports Hall');
+  if (password) await page.getByLabel('Admin Password', { exact: true }).fill(password);
+}
+
+// Open every optional section that is closed, each by its own header.
+async function openAllSections(page) {
+  const headers = page.locator('.tform-create [data-section] button.disclosure');
+  const count = await headers.count();
+  for (let i = 0; i < count; i += 1) {
+    const header = headers.nth(i);
+    if ((await header.getAttribute('aria-expanded')) !== 'true') await header.click();
+    await page.locator(`#${await header.getAttribute('aria-controls')}`).waitFor({ state: 'visible' });
+  }
+}
+
 export const families = {
   // Covers every recipe except the estimate and kachinuki families': one tournament,
   // one competition per capture, all left in setup (or, for the draw
@@ -147,6 +205,45 @@ export const families = {
       await api.competition(EXPECTED_ID, "Men's Individual", {
         date: TOURNAMENT_DATE, courts: ['A', 'B'], startTime: '09:30', expectedParticipants: 24,
       });
+    },
+  },
+
+  // An empty server: the new tournament form, as the first visit meets it.
+  newTournament: {
+    server: 'mobile',
+    sources: FORM_SOURCES,
+    seed: async () => {},
+  },
+
+  // An empty server whose tournament the capture creates, with a sponsor
+  // picture the server cannot read, so the dashboard's notice has a real
+  // refusal to name.
+  newTournamentUploads: {
+    server: 'mobile',
+    sources: FORM_SOURCES,
+    seed: async () => {},
+  },
+
+  // A tournament with its public information, a logo and a sponsor filled in,
+  // for Edit details with every section open.
+  editDetails: {
+    server: 'mobile',
+    sources: FORM_SOURCES,
+    seed: async ({ api, browser }) => {
+      await api.tournament({
+        name: NEW_TOURNAMENT_NAME, date: '20-06-2026', durationDays: 2, venue: 'Northgate Sports Hall',
+        courts: ['A', 'B'],
+        publicURL: 'https://taikai.example.org',
+        venueAddress: '12 Harbour Road, Northgate',
+        venueMapURL: 'https://maps.example.org/northgate-sports-hall',
+        openingTime: '08:30', closingTime: '18:00',
+        websiteURL: 'https://taikai.example.org/info',
+        awardsNote: 'Gold, silver and two bronze per competition',
+        infoNotes: 'Doors open at 08:30. Bring your own armour.',
+        contacts: [{ label: 'Email', value: 'organiser@taikai.example.org' }],
+      });
+      await api.upload('/api/branding/logo', await rasterise(browser, CREST_SVG));
+      await api.upload('/api/sponsors', await rasterise(browser, STRIP_SVG), { name: SPONSOR_NAME });
     },
   },
 
@@ -440,6 +537,98 @@ export const recipes = [
       await page.getByTestId('draft-estimate-kachinuki').filter({ hasText: 'after midnight' })
         .waitFor({ state: 'visible', timeout: 15000 });
       await page.locator('.draft-estimate').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    },
+  },
+
+  {
+    // The first visit to an empty server: the main fields, then the heading
+    // Optional over four closed sections.
+    name: 'new-tournament-closed',
+    family: 'newTournament',
+    viewport: { width: 860, height: 900 },
+    capture: 'fullPage',
+    route: '/admin',
+    waitFor: '#first-run-name',
+    drive: async ({ page }) => {
+      await fillMainFields(page);
+    },
+  },
+
+  {
+    // Every optional section open, with a Public URL typed and a logo and a
+    // sponsor held until Create Tournament.
+    name: 'new-tournament-open',
+    family: 'newTournament',
+    viewport: { width: 860, height: 900 },
+    capture: 'fullPage',
+    route: '/admin',
+    waitFor: '#first-run-name',
+    drive: async ({ page }) => {
+      await fillMainFields(page);
+      await openAllSections(page);
+      await page.getByLabel('Public URL', { exact: true }).fill('https://taikai.example.org');
+      await page.locator('#branding-logo-file').setInputFiles(await pictureFile(page, CREST_SVG, 'northgate-crest.png'));
+      await page.getByText('uploaded when you create the tournament', { exact: false }).first().waitFor({ state: 'visible' });
+      await page.locator('#sponsor-name').fill(SPONSOR_NAME);
+      await page.locator('#sponsor-logo').setInputFiles(await pictureFile(page, STRIP_SVG, 'northside-bogu.png'));
+      await page.getByRole('button', { name: 'Add sponsor', exact: true }).click();
+      await page.getByText('Uploaded when you create the tournament', { exact: true }).waitFor({ state: 'visible' });
+    },
+  },
+
+  {
+    // Create Tournament pressed with the name left empty: the box is red and
+    // the sentence sits under it. The first card only, where the mistake is.
+    name: 'new-tournament-field-error',
+    family: 'newTournament',
+    viewport: { width: 860, height: 900 },
+    capture: { selector: '.tform-create form > .card' },
+    route: '/admin',
+    waitFor: '#first-run-name',
+    drive: async ({ page }) => {
+      await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
+      await page.getByLabel('Admin Password', { exact: true }).fill(PASSWORD);
+      await page.getByRole('button', { name: 'Create Tournament', exact: true }).click();
+      await page.locator('#first-run-name[aria-invalid="true"]').waitFor({ state: 'visible' });
+    },
+  },
+
+  {
+    // The tournament was made, and a sponsor picture the server could not
+    // read was not: the dashboard says which and where to add it again.
+    name: 'create-images-not-saved',
+    family: 'newTournamentUploads',
+    viewport: { width: 1100, height: 900 },
+    capture: { selector: '[data-testid="create-uploads-failed"]' },
+    route: '/admin',
+    waitFor: '#first-run-name',
+    drive: async ({ page }) => {
+      await fillMainFields(page);
+      await openAllSections(page);
+      await page.locator('#sponsor-name').fill(SPONSOR_NAME);
+      // A file that says it is a PNG and holds no picture.
+      await page.locator('#sponsor-logo').setInputFiles({
+        name: 'northside-bogu.png', mimeType: 'image/png', buffer: Buffer.from('this is not a picture'),
+      });
+      await page.getByRole('button', { name: 'Add sponsor', exact: true }).click();
+      await page.getByRole('button', { name: 'Create Tournament', exact: true }).click();
+      await page.locator('[data-testid="create-uploads-failed"]').waitFor({ state: 'visible', timeout: 20000 });
+    },
+  },
+
+  {
+    // Edit details: the same main fields, ending with the admin password, and
+    // the four optional sections, all open.
+    name: 'edit-details-open',
+    family: 'editDetails',
+    auth: 'admin',
+    viewport: { width: 860, height: 900 },
+    capture: 'fullPage',
+    route: '/admin/edit-tournament',
+    waitFor: '#edit-name',
+    assert: async ({ page }) => {
+      const closed = await page.locator('[data-section] button.disclosure[aria-expanded="false"]').count();
+      if (closed) throw new Error(`Edit details opened with ${closed} closed section(s); every one opens`);
     },
   },
 ];

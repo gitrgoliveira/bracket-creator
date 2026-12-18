@@ -19,6 +19,8 @@ Anything you type in the announcement box or the awards note is shown exactly as
 
 Set the choice for one competition in its **Settings**, or for the whole tournament in the tournament details. The tournament's choice is the starting choice for new competitions.
 
+You can make the tournament's choice while you create the tournament: open **Competitor names (default)** under **Optional**. The section is offered for an officiated tournament only and disappears when you choose **Self-run**, where names always show. On the new tournament form it says "Each competition you add starts with this choice." On **Edit details** it says that saving a new choice also sets every competition except a Swiss one.
+
 | Choice | What spectators see | How names are shown |
 | --- | --- | --- |
 | Show names | Names | Nothing to do |

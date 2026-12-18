@@ -448,6 +448,10 @@ a release. Going from a public page to `/admin`, or back, is a full page load. T
 mode changes, such as signing in or Viewer mode, start it from an effect in `app.jsx` that asks
 `modeCrossesBundle` (`bundle_crossing.jsx`, which also carries the sign-in across the load).
 
+Two modules belong to the operator bundle alone, so a spectator never downloads them. `tournament_form.jsx` owns every field both tournament forms share: the main fields, the heading **Optional**, the open and close section card, Public information, Competitor names, the one validator of the main fields and the one check of the web addresses. `tournament_create.jsx` holds the new tournament form built from them, which creates the tournament with one request and then uploads the held logo and sponsors. `admin_branding.jsx` and `admin_sponsors.jsx` are operator only too, since the branding defaults the public pages need sit in the leaf `branding_theme.jsx`.
+
+A public page that finds the server holds no tournament therefore cannot draw the new tournament form. It switches to `/admin`, once per page load and replacing its history entry, so the same crossing loads the operator bundle and Back does not return to the page that crossed. A public page whose first read failed shows "Waiting for the tournament" instead, because an outage is not an empty server.
+
 `app.jsx` is the root shell. It reads the route and switches between the public viewer, the
 operator console and the display surface inside the bundle the page loaded. Every surface
 talks to the server through `api_client.jsx` (the `API` object, which it assembles from the

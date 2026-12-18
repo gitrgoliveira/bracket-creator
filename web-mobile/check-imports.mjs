@@ -152,7 +152,11 @@ const CHECK_MODULES = [
   'admin_scoring_team_dock.jsx',
   'admin_scoring_team_frame.jsx',
   'admin_scoring_team_kachinuki.jsx',
+  'admin_scoring_team_labels.jsx',
   'admin_scoring_team_panels.jsx',
+  'admin_scoring_team_sync.jsx',
+  'admin_scoring_team_taps.jsx',
+  'admin_scoring_team_writes.jsx',
   'admin_shiaijo_calls.jsx',
   'admin_shiaijo_control.jsx',
   'admin_shiaijo_context.jsx',
@@ -410,7 +414,11 @@ export const VIEWER_ADMIN_MODULES = new Set([
   'admin_scoring_team_dock.jsx',
   'admin_scoring_team_frame.jsx',
   'admin_scoring_team_kachinuki.jsx',
+  'admin_scoring_team_labels.jsx',
   'admin_scoring_team_panels.jsx',
+  'admin_scoring_team_sync.jsx',
+  'admin_scoring_team_taps.jsx',
+  'admin_scoring_team_writes.jsx',
 ]);
 
 // relativeImports: every sibling module a module's comment-free source loads,

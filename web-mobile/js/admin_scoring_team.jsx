@@ -16,9 +16,7 @@ import {
   nextFoulOnDecrement,
   TermAS,
   resolveDecisionPassword,
-  makeSubmitDecision,
   initialEnchoPeriodsForMatch,
-  daihyosenEnchoFields,
   useAdoptFromServer,
   useMatchReopen,
   useWithdrawalRemoval,
@@ -30,26 +28,17 @@ import {
   useTapBoard,
   shownMarkIds,
   useOwnStatus,
-  OWN_START,
-  OWN_REP,
-  holdsUnsaved, confirmDiscardUnsaved, REMOVE_REP_BOUT_ANYWAY, usePublishUnsaved,
-  OWN_REFUSED,
-  confirmFirstResultFor,
+  REMOVE_REP_BOUT_ANYWAY,
 } from './admin_scoring_shared.jsx';
-import { firstResultAsks } from './first_result_confirm.jsx';
-import { teamDraftTaps } from './draft_taps.jsx';
 // bc-evts stage 5: a running team match is scored by tap events, one per
 // scoring gesture, handed to the outbox (API.recordTap).
 import {
   makeEvent, IPPON_ADD, IPPON_REMOVE, FOUL_ADD, FOUL_REMOVE, ENCHO_ADD, ENCHO_REMOVE,
   BOUT_DECISION, BOUT_FIGHTER, REP_PICK, DAIHYOSEN_VERDICT,
 } from './score_events.jsx';
-import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
-import { isOlderRunningCopy } from './patch.jsx';
 
 import { useChangedGroups, useKeptInHistoryNote } from './admin_scoring_autosave.jsx';
 import { GROUP_ENCHO, GROUP_RESULT, GROUP_REP_PICK_A, GROUP_REP_PICK_B, boutGroup } from './match_groups.jsx';
-import { Icon } from './icon.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { sideWithColour } from './side_cell.jsx';
 
@@ -57,15 +46,15 @@ import { sideWithColour } from './side_cell.jsx';
 // admin_scoring_shared.jsx does it: write_result.jsx is import-only, and this
 // editor is ES-imported by hosts and tests that never load api_client.
 import { useMatchHeldWrite } from './held_writes_panel.jsx';
-import { notLandedBanner, terminalFailureBanner, writeDidNotLand, writeWasRefused, writeRetryable, writePending, writeHeldOnDeviceOnly, queuedNotice, REP_BOUT_NOT_REMOVED, decisionWord, FETCH_TIMEOUT_MS, TIMED_OUT, withinDeadline } from './write_result.jsx';
+import { terminalFailureBanner, writePending, writeHeldOnDeviceOnly, queuedNotice, REP_BOUT_NOT_REMOVED, decisionWord, FETCH_TIMEOUT_MS, TIMED_OUT, withinDeadline } from './write_result.jsx';
 
-import { realIppons, hanteiTied, hanteiWinnerKey, nameOf, sideSlotOrder, DEFAULT_WIN_IPPON, hanteiDecided } from './result_slot.jsx';
+import { realIppons, hanteiTied, hanteiWinnerKey, nameOf, DEFAULT_WIN_IPPON, hanteiDecided } from './result_slot.jsx';
 import { creditedSideKey, creditedTotals } from './team_default_credit.jsx';
 // bc-dtfn: the one owner of "is this tap the bounce of the previous one".
-import { stampTap, acceptTap, swallowBounce, useArmedConfirm } from './tap_guard.jsx';
+import { useArmedConfirm } from './tap_guard.jsx';
 // The team editor's pure bout, result and kachinuki rules, split out of this file.
-import { renderTeamBoutMiddle, preserveStoredDaihyosenVerdict, teamResultLabel, isKoTieBlocked, unfinishedTeamBouts, unfinishedTeamBoutsMessage, boutWinnerSide, teamEncounterHasResult, teamEncounterIsLevel, fusenshoSideFromSub, subBoutHasBeenPlayed, reconcileRowsToPositions, SQUAD_MEMBER_LABEL_STYLE, pickDaihyosenRepresentative, withoutRepPicks, lineupNoticeKey, lineupNoticeRow } from './admin_scoring_team_bouts.jsx';
-import { isKachinukiBoutMode, isKachinukiBoutRemovable, buildKachinukiEndEntries, deriveKachinukiEndOutcome, kachinukiEnchoAvailable, kachinukiVisiblePositions, resolveKachinukiBoutSides } from './admin_scoring_team_kachinuki.jsx';
+import { teamResultLabel, isKoTieBlocked, unfinishedTeamBouts, unfinishedTeamBoutsMessage, boutWinnerSide, teamEncounterHasResult, teamEncounterIsLevel, fusenshoSideFromSub, subBoutHasBeenPlayed, reconcileRowsToPositions, pickDaihyosenRepresentative, withoutRepPicks, lineupNoticeRow, REPRESENTATIVE_KEY } from './admin_scoring_team_bouts.jsx';
+import { isKachinukiBoutMode, isKachinukiBoutRemovable, buildKachinukiEndEntries, deriveKachinukiEndOutcome, kachinukiEnchoAvailable, kachinukiVisiblePositions } from './admin_scoring_team_kachinuki.jsx';
 // The sheet's footer (the dock), split out of this file.
 import { TeamSheetDock } from './admin_scoring_team_dock.jsx';
 // The kachinuki bout-list actions, the representative bout and the decision
@@ -75,26 +64,30 @@ import { KachinukiBoutControls, RepBoutSection, TeamDecisionPanel } from './admi
 import { TeamBoutRow } from './admin_scoring_team_bout_row.jsx';
 // The sheet's ways out, keyboard and pinned bars, and its head and pinned band.
 import { useTeamSheetChrome, TeamSheetHead, TeamSheetPin } from './admin_scoring_team_frame.jsx';
+// The sheet's sync with the server, and the stamp helpers its override and writes share.
+import { useTeamSheetSync, subsKey, holdsAnswer, predatesAnswer } from './admin_scoring_team_sync.jsx';
+// The sheet's writes: the patch, the submit, the representative bout and the decision.
+import { useTeamSheetWrites } from './admin_scoring_team_writes.jsx';
+// The sheet's tap guards, and its per-bout names, labels and render helpers.
+import { useTeamTapGuards } from './admin_scoring_team_taps.jsx';
+import { teamSheetLabels } from './admin_scoring_team_labels.jsx';
 
 // mp-bkg / mp-13y: resolveMatchLineup and resolveLineupTeamId are now shared
 // across all consumer surfaces (admin scoring modal, viewer, TvDisplay,
 // StreamingOverlay). The implementations live in lineup_resolver.jsx and are
 // imported from there by every consumer.
-import { resolveMatchLineup, resolveLineupTeamId, resolveBoutSideName, resolveBoutSideMemberId, resolveSquadMember, squadMemberIdForUniqueName, squadRosterEntries, resolveBoutSideDisplayName, buildInlineLineupWrite, withLineupPosition, resolveTypedMemberName, memberRefusalNote, alreadyPlacedNote, lineupPositionLabel, POS_KEYS_5 } from './lineup_resolver.jsx';
+import { resolveMatchLineup, resolveLineupTeamId, squadRosterEntries, buildInlineLineupWrite, withLineupPosition, alreadyPlacedNote, lineupPositionLabel } from './lineup_resolver.jsx';
 // The one owner of what a lineup save carries: the one position a name-box pick changes.
 import { changedLineupSave } from './lineup_save.jsx';
 // The one owner of what a list of team members that arrives does to the members
 // shown, and of keeping a member this sheet named or added over a list that predates it.
-import { mergeMembers, newMembersWait, renewedMembersWait, waitForMembers, membersNotReadNotice } from './lineup_draft.jsx';
+import { mergeMembers, newMembersWait, renewedMembersWait, waitForMembers } from './lineup_draft.jsx';
 import { DAIHYOSEN_POSITION } from './pool_ids.jsx';
 // The shared owner of what an operator is told about unreadable data; the
 // editor gets the repair-oriented wording, the pool surfaces get theirs.
 import { matchDataUnreadable, UnreadableEditorNote } from './data_integrity.jsx';
 import { sideLookupKey } from './competitor_identity.jsx';
-// bc-pnum: the ONE primitive that composes a squad member's visible label
-// ("T10.1"); see its header for why this is never restated inline.
-import { squadMemberLabel } from './squad_member_label.jsx';
-import { kachinukiAdvisoryModel, kachinukiNoPairingText, kachinukiRosterKey, kachinukiMembersKey, lastNumberedBout, storedBoutRecorded } from './kachinuki_advisory.jsx';
+import { kachinukiNoPairingText, kachinukiRosterKey, kachinukiMembersKey, lastNumberedBout, storedBoutRecorded } from './kachinuki_advisory.jsx';
 import { pushToast } from './toast_queue.jsx';
 
 // recordedDaihyosenSideOf resolves which SIDE a stored daihyosen hantei names:
@@ -132,21 +125,6 @@ function recordedDaihyosenSideOf(existingDaihyosen, m) {
   return "";
 }
 
-// The daihyosen row's slot key: the key the member resolver answers a representative
-// under, and the slot the sheet lists that row as (positions, below). It names the
-// representative's slot, not a lineup position, and no lineup holds it.
-const REPRESENTATIVE_KEY = "daihyosen";
-
-// followsServer: does the sheet of a match that is NOT running take the server's copy
-// of a bout row (true), or keep the operator's draft of it? It takes it when the
-// operator never touched the row: the row shown is the server's previous copy. A
-// running match's rows are the board's (the server's copy with this device's pending
-// taps), never a draft, so nothing needs following there.
-function followsServer(local, prior) {
-  if (!local) return true;
-  return !!prior && JSON.stringify(local) === JSON.stringify(prior);
-}
-
 // padBoutRows: the board's base with the numbered bout rows at `positions` that the
 // server's copy does not hold yet, empty, so a tap on such a row folds at once. The
 // server makes the row at the first event on it (createsMissingRow), so nothing is
@@ -174,30 +152,6 @@ const REP_BOUT_REMOVE_REFUSALS = new Map([
   ["daihyosen_scored", "Clear the daihyosen score before removing it"],
   ["no_daihyosen", "No daihyosen to remove"],
 ]);
-
-// subsKey: a bout log by its content, the one comparison the match override
-// makes both when the prop moves (the clearing effect) and when a server
-// answer is adopted (adoptServerSubs), so the two cannot disagree about
-// whether the prop already holds a log.
-function subsKey(subResults) {
-  return JSON.stringify(subResults || []);
-}
-
-// holdsAnswer: whether a match stamped `stamp` already holds what a stamped
-// answer (the representative-bout add and remove, stamped `at`) wrote: a push
-// or refetch reached it, or a later write did. The match, not the answer, is
-// then what the sheet shows and what an edit owed at unmount is written with.
-// An unstamped answer (at 0) is never judged by its stamp.
-function holdsAnswer(stamp, at) {
-  return at > 0 && (Number(stamp) || 0) >= at;
-}
-
-// predatesAnswer: whether `match` is a running copy read before a stamped
-// answer the override holds, which a changed log must not clear: it is the
-// match from before that write. It is keepNewerMatches' rule (patch.jsx).
-function predatesAnswer(match, override) {
-  return override.at > 0 && !!match && isOlderRunningCopy(match, override.match.status, override.at, override.match.scoreVersion);
-}
 
 // What a pick is answered with when its side's lineup was never read and the
 // pick's own read fails: with no lineup held, the pick could be neither checked
@@ -449,27 +403,6 @@ function useMatchLineups(compId, matchId) {
   };
 }
 
-// teamBoardOf: the board a display of the court is handed, from a tapBoardOf
-// result: its bout rows, with teamResult stated null so the display works IV
-// and PW out of the rows it is handed, and `unsent` while any tap the board
-// shows is still waiting for the server (bc-dfol).
-function teamBoardOf(board) {
-  return { match: { ...board.match, teamResult: null }, unsent: board.moving.length > 0 };
-}
-
-// teamBoardFor: the team sheet's ONE board builder (bc-dfol, decision
-// ship-disp-1 D2 (c)), used by its overlay effect and by the board the court
-// bridge keeps past the sheet (keepBoardOverlay), so the two can never differ.
-// `fold` is the sheet's fold options (team, kachinuki, the bout rows it pads).
-// Null once a write leaving running or this court is queued (a finish, a
-// decision, a send back or a court move): the board is no longer the match,
-// and its running copy would show it running again on the display (stage 3
-// review 11, Y1; bc-dfol).
-export function teamBoardFor(m, fold) {
-  if (runningExitQueued(m)) return null;
-  return teamBoardOf(tapBoardOf(m, fold));
-}
-
 export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSubmitProp, onSubmitAndNext: onSubmitAndNextProp, startsNext = true, onAfterDecision, prevMatch, nextMatch, onPrev, onNext, password, selfReport, teamMembers, variant = "modal", canClose = true, hostUnsavedRef = null, allowCourtForce = false, readOnly = false, headChip = null }) {
   // mp-gmcg: a successful [× Remove this bout] shrinks the SERVER bout log, and
   // the parent may not have caught up when this render runs. matchOverride
@@ -653,7 +586,7 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // The ONE clamp defining how many bout slots the grid covers: teamSize is
   // the floor, the highest known position (server log or a manually-added
   // row) extends it, kachinukiMaxBouts is the theoretical ceiling. Reused by
-  // removeCurrentBout below to size subsRaw back down after a removal — the
+  // removeCurrentBout (admin_scoring_team_writes.jsx) to size subsRaw back down after a removal — the
   // two must never drift, since a mismatch is exactly the F1 freeze bug
   // (review: this and the removal-time clamp used to be two independent
   // copies of the same formula).
@@ -1700,95 +1633,6 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     }
   };
 
-  // The representative typed on a daihyosen row (bc-dhrp). The name goes through the
-  // SAME resolver a numbered row's typed name goes through (resolveTypedMemberName,
-  // lineup_resolver.jsx: a name the team already has, else the blank member the pick
-  // holds, else a new member), under the guards submitInlineLineup keeps: the members
-  // are read first (membersWaitRef), a side given another team is not written for, the
-  // members the resolver answers are shown, and a members list that could not be read
-  // is warned about in the row. No lineup is written: the REPRESENTATIVE_KEY slot is no
-  // lineup position. Only the resulting member id is stored on the row.
-  const resolveRepresentative = async ({ side, noticeKey, idx, value, priorId, seq }) => {
-    const notify = lineupNotifier(noticeKey);
-    const sideChanged = sideChangedGuard(side, noticeKey);
-    // A newer pick on this side (a list pick, a clear or another typed name) makes this one
-    // stale: it applies nothing and says nothing (the newer pick wins). The members the
-    // resolver wrote on the server are still merged, since they exist whatever pick follows.
-    const superseded = () => repPickSeqRef.current[side] !== seq;
-    // Judged for this side: its wait can fail beside a side that was listed, which
-    // raises no sheet-wide warning (squadUnavailable).
-    const membersUnavailable = squadUnavailable || !membersWaitRef.current[side].listed;
-    // Nothing waits for the members (bc-evts stage 3 review 2, R1): while their read
-    // is out a typed representative is refused at once, since the pick needs the
-    // member's id and against no list the name would be minted again; once a read has
-    // failed it goes on without them, as it always did, and says so below.
-    // A wait a typed bout fighter ended at its own deadline (`expired`) is no read that
-    // is over: the representative is refused as while the read is out (operator
-    // decision V3 keeps this path as it was).
-    if (!membersWaitRef.current[side].ended || membersWaitRef.current[side].expired) {
-      notify("error", membersNotReadNotice(value));
-      return;
-    }
-    if (!mountedRef.current || sideChanged() || superseded()) return;
-    const teamId = sideSeen.current[side].team;
-    // A member write the server refuses later puts the member back as it was and
-    // is said in the row (claimed), while the sheet shows the side.
-    const onMemberRefusal = (failure, err) => {
-      if (!mountedRef.current || sideChanged()) return false;
-      if (err && err.revertMember) wroteSideMembers(side, [err.revertMember]);
-      notify("error", `"${value}" was not added as a team member. ${memberRefusalNote({ code: failure?.code, reason: failure?.reason }, "Pick one from the list instead.")}`);
-      return true;
-    };
-    const typed = await resolveTypedMemberName(m.compId, teamId, REPRESENTATIVE_KEY, value, membersShownRef.current[side], password, { [REPRESENTATIVE_KEY]: priorId }, { onMemberRefusal });
-    if (!mountedRef.current || sideChanged()) return;
-    if (typed.resolverMissing) {
-      if (!superseded()) notify("error", `"${value}" could not be named: the team members are not loaded. Try again in a moment.`);
-      return;
-    }
-    wroteSideMembers(side, typed.squad);
-    if (superseded()) return;
-    if (!typed.memberId) {
-      const failure = typed.failures[0];
-      notify("error", `"${value}" was not picked as the representative. ${memberRefusalNote({ code: failure?.code, reason: failure?.reason }, "Pick one from the list instead.")}`);
-      return;
-    }
-    const member = typed.squad.find(mem => mem && mem.id === typed.memberId) || { id: typed.memberId };
-    pickDaihyosenRepresentative({ idx, side, updateSub: pickSub }, member);
-    // No lineup is saved here, so the lineup's own warning ("Lineup saved, but...")
-    // would be false: say what an unread member list can actually have done.
-    if (membersUnavailable) notify("warn", `"${value}" was picked, but the team member list could not be read first, so they may have been added as a new team member. ${selfReport ? "Ask the tournament organizer to check the team." : "Check the team on the Lineups page."}`);
-  };
-  // A typed representative is named by resolveRepresentative, counted in namesResolving for as
-  // long as it is out (Finish, Save and Close wait on it: see namesResolving above).
-  const submitRepresentative = async (pick) => {
-    setNamesResolving(n => n + 1);
-    try {
-      await resolveRepresentative(pick);
-    } finally {
-      if (mountedRef.current) setNamesResolving(n => n - 1);
-    }
-  };
-
-  // Shared factory (admin_scoring_shared.jsx): same handler as ScoreEditorModal.
-  // Item 7: fusenpai routes through onAfterDecision (host-supplied) to advance
-  // the court, same as ScoreEditorModal. Kiken follows the same rule now too
-  // (operator ruling 2026-09-26): recording a withdrawal changes only the
-  // match it was recorded on. The submit is made at the tap, from this render's
-  // values, rather than during render, since the refs it is handed are read then.
-  const submitDecision = (kind, fields) => makeSubmitDecision({
-    match: m, enchoPeriodCount: encounterEnchoCount, password, mountedRef,
-    // The server copy the board showed (stage 3 m1): the score-events answer's
-    // when the board took it.
-    seenScoreVersion: tapMode ? tapBoard.base.scoreVersion : undefined,
-    setDecisionSubmitting, setDecisionErr, setDecisionPromptKind,
-    onClose, onAfterDecision, isComplete,
-    unsaved: unsavedRef,
-    onDiscard: onDiscardUnsaved,
-    // The server's overtime for the encounter (a kachinuki encounter has none).
-    // On a running match the overtime is a tap, already the board's.
-    serverEnchoPeriodCount: tapMode ? encounterEnchoCount : (kachinukiEncounter ? 0 : initialEnchoPeriods),
-  })(kind, fields);
-
   const existingSub = m.subResults || [];
   // Reopening a saved bout: SubMatchResult.decision "fusensho" marks a
   // per-bout fusensho, and fusenshoSideFromSub works out which side was
@@ -2717,67 +2561,6 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     const kept = prev.slice(0, target);
     return kept.length >= target ? kept : [...kept, ...serverSubs.slice(kept.length, target)];
   };
-  const removeCurrentBout = () => {
-    if (!kachinukiBoutRemovable || kachinukiCurBoutPos <= 0) return;
-    const pos = kachinukiCurBoutPos;
-    // A manual bout the operator added on a match that is not running (position
-    // beyond maxSubPos, the server log's high-water mark) is purely local: pop it,
-    // no round-trip. A [Record bout] append IS persisted (pos <= maxSubPos), and so
-    // is a pairing added by hand on a running match, so it is stripped server-side.
-    if (pos > maxSubPos && !tapMode) {
-      const remaining = manualBouts.filter(p => p !== pos);
-      setManualBouts(remaining);
-      const target = clampPositionCount(maxSubPos, remaining.length ? Math.max(...remaining) : 0);
-      setSubsByOperator(prev => resizeSubsTo(prev, target));
-      dropNoticesFromRow(pos - 1);
-      setEndArmed(false);
-      setFinishArmed(false);
-      setRemoveBoutErr("");
-      return;
-    }
-    setRemoveBoutErr("");
-    // bc-evts (the governing rule): the removal is the outbox's, after
-    // whatever this device queued for the match; nothing waits for it. The
-    // sheet drops the bout at once (the server strips exactly the trailing
-    // bout at `pos`, so the new log ceiling is pos-1; the teamSize floor
-    // stays, clampPositionCount) and adopts the server's log when the answer
-    // comes, unless another removal has been made since (the token). A
-    // refusal puts the server's sheet back and says why.
-    const token = ++removeBoutTokenRef.current;
-    const current = () => mountedRef.current && removeBoutTokenRef.current === token;
-    let sent;
-    try {
-      // Its refusal is said beside the bout (below), claimed so the queue's
-      // own alerts do not say it again, while this sheet can say it (R2).
-      sent = window.API.removeKachinukiBout(m.compId, m.id, resolveDecisionPassword(password), { onRefusal: () => current(), seen: m.scoreVersion });
-    } catch (e) {
-      setRemoveBoutErr(String(e?.message || "Could not remove that bout"));
-      return;
-    }
-    // From the server's copy, never the board, whose pending taps would be shown
-    // twice once folded again. A pairing added by hand on a running match was
-    // written when it was added, so it is removed here too, and the board stops
-    // showing it.
-    const boardBase = tapBoardOf(mHost, teamFold).base;
-    adoptServerSubs((boardBase.subResults || []).filter(s => s.position !== pos), null, boardBase);
-    if (manualBouts.includes(pos)) setManualBouts(prev => prev.filter(p => p !== pos));
-    setSubsByOperator(prev => resizeSubsTo(prev, clampPositionCount(pos - 1, manualMaxPos)));
-    dropNoticesFromRow(pos - 1);
-    setEndArmed(false);
-    setFinishArmed(false);
-    Promise.resolve(sent).then((res) => (writePending(res) ? res.settled : res)).then((updated) => {
-      if (!current()) return;
-      if (updated && updated.discarded === true) { setMatchOverride(null); return; }
-      if (updated && Array.isArray(updated.subResults)) adoptServerSubs(updated.subResults, updated);
-    }, (e) => {
-      if (!current()) return;
-      // The bout is still there: the server's log, and its row, come back.
-      setMatchOverride(null);
-      const kept = (matchRef.current?.subResults || []).reduce((mx, s) => (s.position > mx ? s.position : mx), 0);
-      setSubsByOperator(prev => resizeSubsTo(prev, clampPositionCount(kept, manualMaxPos)));
-      setRemoveBoutErr(String(e?.message || "Could not remove that bout"));
-    });
-  };
   // Any edit disarms every two-step confirm so a stale verdict can never be
   // committed (subs identity changes only through updateSub/addManualBout;
   // daihyosenHantei flips the verdict without touching subs). The audit
@@ -2842,1220 +2625,52 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
     for (let i = cur; i > next; i--) emitBoutTap({ kind: ENCHO_REMOVE, pos });
   };
 
-  // Per-bout competitor names. Single choke point shared by the row
-  // renderer and buildPatch (via resolveKachinukiBoutSides) so display and
-  // persisted identity can never diverge. Priority is format-aware
-  // (resolveBoutSideName): kachinuki numbered bouts are server-bout-log
-  // first (the engine's winner-stays pairing is authoritative; the lineup
-  // only seeds the bootstrapped bout 1), fixed-format and daihyosen rows
-  // are lineup-first as before.
-  const playerNamesForBout = (idx) => {
-    const isDaihyoRow = idx === daihyosenIdx;
-    const pos = isDaihyoRow ? DAIHYOSEN_POSITION : idx + 1;
-    const existing = existingSub.find(s => s.position === pos);
-    const posKey5 = (teamSize === 5 && idx < 5) ? POS_KEYS_5[idx] : null;
-    const posKeyN = String(positions[idx]);
-    const pick = (lineup) => {
-      if (!lineup?.positions) return "";
-      if (posKey5 && lineup.positions[posKey5]) return lineup.positions[posKey5];
-      if (lineup.positions[posKeyN]) return lineup.positions[posKeyN];
-      return "";
-    };
-    // bc-pnum: mirrors `pick` above, but for the squad MEMBER ID riding a
-    // lineup position, so the id can be paired with the name resolved from
-    // the same tier (see resolveBoutSideMemberId below).
-    const pickMemberId = (lineup) => {
-      if (!lineup?.memberIds) return "";
-      if (posKey5 && lineup.memberIds[posKey5]) return lineup.memberIds[posKey5];
-      if (lineup.memberIds[posKeyN]) return lineup.memberIds[posKeyN];
-      return "";
-    };
-    // mp-gmcg: a manually-added bout (no server entry, no lineup key) carries
-    // the operator's player picks on the local sub state (aName/bName). They
-    // take the existing-name slot: for that bout they ARE the authoritative
-    // per-bout identity, exactly like a server bout-log entry.
-    const override = subs[idx] || {};
-    // bc-pnum: the squad member id feeding the row's member label
-    // (squadMemberLabel, via resolveSquadMember at the render sites).
-    // resolveBoutSideMemberId mirrors resolveBoutSideName's own priority so
-    // the id can never label a different fighter than the name shown above.
-    // A manually-typed override has no lineup key to resolve an id from, so
-    // the mirrored priority cannot answer for it. It is still resolved, just
-    // by the only evidence available: the typed name against that team's own
-    // squad, and only when exactly one member carries it
-    // (squadMemberIdForUniqueName). A name two teammates share resolves to
-    // nothing rather than to the first of them.
-    //
-    // This matters beyond the label. The id written here becomes the bout
-    // row's record of who fought, and a row that carries one is immune to a
-    // later rename; a row that carries none has to be matched by a name that
-    // may by then belong to somebody else. Leaving the typed-name path
-    // id-less was the last routine way to create such a row.
-    const overrideId = (side) => squadMemberIdForUniqueName(side === "a" ? squadA : squadB,
-      side === "a" ? override.aName : override.bName);
-    // bc-dnst: ONE rule for both sides, stated once. A squad member PICKED
-    // directly on a manual or beyond-teamSize row (pickManual stores its id
-    // as `${side}MemberIdOverride`) is that row's identity outright: the
-    // name is the picked member's own, EMPTY for a still-blank slot, and the
-    // id wins over every lookup below. Neither half may fall back: the
-    // name-uniqueness lookup can never resolve an empty name, and taking the
-    // server's stored name would pair the OLD fighter's name with the NEW
-    // fighter's id on the wire. A typed name (no id) resolves through the
-    // name path; an untouched row takes the server's or the lineup's own
-    // identity.
-    const sideIdentity = (key) => {
-      const name = override[`${key}Name`] || "";
-      const pickedId = override[`${key}MemberIdOverride`] || "";
-      // bc-dhrp: the representative bout's identity is the operator's pick alone.
-      // Falling through would hand back the STORED id, or the team name, once the
-      // pick was cleared, and the row would show or write it again.
-      if (isDaihyoRow) return { name: "", memberId: pickedId };
-      if (pickedId) return { name, memberId: pickedId };
-      const lineup = key === "a" ? lineupA : lineupB;
-      const existingName = key === "a" ? existing?.sideA : existing?.sideB;
-      const existingMemberId = key === "a" ? existing?.sideAMemberId : existing?.sideBMemberId;
-      return {
-        name: resolveBoutSideName({ isKachinuki, isDaihyosen: isDaihyoRow, existingName: name || existingName, lineupName: pick(lineup), teamNameA: sideAName, teamNameB: sideBName }),
-        memberId: name
-          ? overrideId(key)
-          : resolveBoutSideMemberId({ isKachinuki, isDaihyosen: isDaihyoRow, existingMemberId, lineupMemberId: pickMemberId(lineup) }),
-      };
-    };
-    const a = sideIdentity("a");
-    const b = sideIdentity("b");
-    return { aName: a.name, bName: b.name, aMemberId: a.memberId, bMemberId: b.memberId };
-  };
+  // The tap guards (the bout list, the ippon and foul taps per bout side, the
+  // bout changes keyed by place) live in admin_scoring_team_taps.jsx.
+  const { stampBoutList, swallowBoutListBounce, ipponTapRef, tapIppon, tapFoulIncrement, boutChangeTap } = useTeamTapGuards();
 
-  // bc-pnum: the squad member label beside a bout row's fighter name (the
-  // SAME "T10.1" identifier the Lineups page shows --
-  // squadMemberLabel, squad_member_label.jsx), shared by the editable row
-  // and the read-only (past-bout) row so both resolve identically: squad
-  // member id first (resolveSquadMember, lineup_resolver.jsx), falling back
-  // to an exact name match only when no id resolved. "a" is AKA/squadA/
-  // m.sideA, "b" is SHIRO/squadB/m.sideB, matching this file's side
-  // convention throughout (sideTeam et al). Returns "" (never a stray
-  // label) when the fighter matches no squad member, or the team carries no
-  // competitor number yet.
-  const squadLabelFor = (side, memberId, name) => {
-    const squad = side === "a" ? squadA : squadB;
-    const teamNumber = (side === "a" ? m.sideA : m.sideB)?.number || "";
-    const member = resolveSquadMember(squad, memberId, name);
-    return member ? squadMemberLabel(teamNumber, member.index) : "";
-  };
-
-  // The History disclosure's member resolver (match_history_view.jsx pickText): a
-  // representative pick is stored as a member id, and this sheet holds both teams'
-  // members, so the history can name the representative. The member's name, else its
-  // label (squadMemberLabel, as the rows show); null for an id the side's team does not
-  // hold now (a correction seated another team); undefined while the team's members have
-  // not been read, when the history says only that the side was picked. "a" is AKA,
-  // squadA, m.sideA.
-  const historyMemberLabel = (side, memberId) => {
-    const squad = side === "a" ? squadA : squadB;
-    if (!Array.isArray(squad) || squad.length === 0) return undefined;
-    const member = squad.find(mem => mem && mem.id === memberId);
-    if (!member) return null;
-    return member.name || squadLabelFor(side, memberId);
-  };
-
-  // slotLabelFor: the fallback label for a NUMBERED fixed-order position
-  // whose fighter has not resolved to a squad member yet (squadLabelFor
-  // above returns "" in that case). bc-dnst (operator ruling 2026-09-15):
-  // the number belongs to the SQUAD MEMBER, never to the row or the
-  // position -- squad.go seeds a fresh team with one blank member per
-  // position (an id and an index, no name yet) before any lineup exists,
-  // so an unnamed position is really an unnamed MEMBER that already carries
-  // a number. This looks that member up by its index and shows its label; a
-  // name later typed into the position NAMES that same member
-  // (resolveMemberIdsForPositions, admin_lineup.jsx, renames the blank
-  // member rather than minting a new one), so the number stays attached to
-  // the fighter once named. Kachinuki rows past the first are PAIRINGS, not
-  // positions: winner-stays-on means any surviving member can occupy a given
-  // row, so they have no seeded member to fall back to and show no number
-  // until a fighter is known. Kachinuki bout 1 is position 1 (the caller's
-  // defaultSlotRow): with no lineup the server seats member 1 there by member
-  // number (bc-kno1), which this label shows before the server's seat lands.
-  // It is the one shape where the two can differ: a lineup whose first place
-  // is empty while member 1 is placed elsewhere, where the server fields the
-  // lowest-numbered member not placed (engine.kachinukiFielded) and this shows
-  // no number, until the first write's answer names the fighter. The rule
-  // itself is not copied here.
-  const slotLabelFor = (side, position) => {
-    const squad = side === "a" ? squadA : squadB;
-    const teamNumber = (side === "a" ? m.sideA : m.sideB)?.number || "";
-    // Named or blank: by default member i fights position i (squad.go's
-    // seeded order), so an unplaced position shows its default member's
-    // number even when that member already has a name. Picking a different
-    // member into the box moves THAT member's number onto the row, and a new
-    // name typed here renames the member only while the slot is still blank
-    // (resolveMemberIdsForPositions), otherwise it mints a new number; either
-    // way the number follows the name, which is the ruling.
-    const member = (Array.isArray(squad) ? squad : []).find(mem => mem && mem.index === position);
-    if (!member) return "";
-    // A default member already placed at ANOTHER position of this lineup is
-    // fighting there, so this row has no default left and shows no number
-    // (its number would otherwise appear twice on the sheet).
-    //
-    // ID-ONLY, matching the shared predicate every picker and writer asks.
-    // This used to carry a NAME arm beside the id arm, which the owner
-    // deliberately does not have: two members of one team may share a display
-    // name on a roster predating the uniqueness rule, so the name arm blanked
-    // the number on the row whose default fighter is the FREE same-named
-    // member, while that same row's picker (id-only) still offered him. The
-    // label and the offer must not disagree on one screen, and CLAUDE.md's
-    // id-only rule forbids the name arm beside the id lookup regardless.
-    const lineup = side === "a" ? lineupA : lineupB;
-    const placedElsewhere = Object.values(lineup?.memberIds || {}).includes(member.id);
-    return placedElsewhere ? "" : squadMemberLabel(teamNumber, position);
-  };
-
-  // mp-gmcg: open a past (already-fought) bout for inline correction. Snapshot
-  // its current outcome so renderCorrectionWarning can tell if the operator
-  // FLIPS who won (which invalidates the later bouts' fighters).
-  const openDoneBoutEdit = (idx) => {
-    const t = subTotals[idx];
-    setEditingDoneOriginal({ winner: t ? t.winner : null });
-    stampBoutList(null);
-    setEditingDoneBoutIdx(idx);
-  };
-  // bc-kbrw: opening a fought bout expands it under the finger, so the second
-  // tap of a double tap landed on whatever moved there: another bout, or a
-  // control of the row just opened. For TAP_BOUNCE_MS after a row opens, a
-  // pointer click anywhere in the bout list is swallowed in the capture phase,
-  // before it reaches any row (swallowBounce, tap_guard.jsx). A ref, not
-  // state, so a batched double tap cannot read a stale value. Keyboard
-  // activation is never swallowed: a click synthesized from Enter/Space
-  // carries detail === 0.
-  //
-  // A pick from a bout row's list (bc-flst) guards only the area the list was
-  // drawn over (`boutListGuardBoxRef`, the box LineupNameInput hands to
-  // onListPick): the bounce of the pick lands where the option was, and a tap
-  // elsewhere (another bout, straight after naming a fighter) is a deliberate
-  // one, which the whole-list guard swallowed (the self-run walk's S3). Opening
-  // a fought bout moves every row, so it guards the whole list (box null).
-  // The box's edges are relative to its anchor, the picked name box, read
-  // again when a tap comes, never kept in screen coordinates: a list that
-  // opened upward lay over the sheet, and bringing bout 1 into view scrolled
-  // its M under where the list had been on screen. A bounce never scrolls the
-  // sheet. An anchor no longer in the page drew no list under this tap.
-  const boutListTapRef = useRef(null);
-  const boutListGuardBoxRef = useRef(null);
-  const stampBoutList = (box) => {
-    boutListGuardBoxRef.current = box || null;
-    stampTap(boutListTapRef);
-  };
-  const swallowBoutListBounce = (ev) => {
-    const box = boutListGuardBoxRef.current;
-    if (box) {
-      if (!box.anchor.isConnected) return;
-      const at = box.anchor.getBoundingClientRect();
-      const x = ev.clientX - at.left;
-      const y = ev.clientY - at.top;
-      if (!(x >= box.left && x <= box.right && y >= box.top && y <= box.bottom)) return;
-    }
-    swallowBounce(boutListTapRef)(ev);
-  };
-  // bc-dtip: a bouncing thumb recorded two ippons (or two fouls, the second
-  // awarding an H to the opponent) from one tap. A repeat POINTER tap on the
-  // same bout side within TAP_BOUNCE_MS is ignored; keyed by the row side's
-  // tapKey (`${idx}:${side}`), so the other side and other bouts are never
-  // refused. The keyboard path (scoreCurrentBoutWaza) stays direct. setPts
-  // reads the render's pts; with the guard two accepted taps are at least
-  // TAP_BOUNCE_MS apart, so a render always lands between them.
-  const ipponTapRef = useRef(null);
-  const foulTapRef = useRef(null);
-  const tapIppon = (ev, tapKey, addPt) => {
-    if (acceptTap(ipponTapRef, ev, tapKey)) addPt();
-  };
-  const tapFoulIncrement = (ev, tapKey, onIncrement) => {
-    if (acceptTap(foulTapRef, ev, tapKey)) onIncrement();
-  };
-  // bc-evts stage 3 (bc-dtfn): Add and Remove representative bout, Record
-  // bout and Remove this bout wait for nothing, so the sheet changes at once
-  // and a double tap's second click lands on what took the button's place: a
-  // second Record bout, the Remove beside the representative bout just added.
-  // One stamp per place, shared by a control and its replacement: "rep" for
-  // the representative bout's Add and Remove, "bout" for Record bout and
-  // Remove this bout. A tap after TAP_BOUNCE_MS, or from the keyboard, is a tap.
-  const boutChangeTapRef = useRef(null);
-  const boutChangeTap = (place, change) => (ev) => {
-    if (acceptTap(boutChangeTapRef, ev, place)) change();
-  };
-  const closeDoneBoutEdit = () => { setEditingDoneOriginal(null); setEditingDoneBoutIdx(-1); };
-
-  // mp-gmcg: the non-destructive warning shown beneath a past bout opened for
-  // correction, when the correction has changed who won (the later bouts were
-  // fought on the old result). Collapse is the black-triangle caret, so there is
-  // no Done button. Rendered as its own element in the bout list so it sits
-  // directly beneath the bout being edited without surgery inside the shared
-  // editable-bout block.
-  const renderCorrectionWarning = (idx) => {
-    const orig = editingDoneOriginal;
-    const t = subTotals[idx];
-    const winnerFlipped = !!orig && !!t && t.winner !== orig.winner;
-    if (!winnerFlipped) return null; // nothing to show unless the winner changed
-    return (
-      <p key={`edit-warn-${idx}`} className="alert alert--warn kachinuki-done-edit-warn" data-testid="kachinuki-done-edit-warn">
-        You changed who won bout {idx + 1}. The later bouts were fought based on the old result, so check they still show the right competitors and fix any that are wrong.
-      </p>
-    );
-  };
-
-  // The notice a bout row's name box produced (lineupNotice, keyed by
-  // lineupNoticeKey): under that side's name in the editable row, and after the
-  // read-only row of a recorded kachinuki bout, since a rename or save that
-  // answers after the bout was recorded still has to show somewhere.
-  const renderLineupNotice = (key) => (lineupNotice && lineupNotice.key === key ? (
-    <div
-      className={lineupNotice.tone === "error" ? "alert alert--error" : "alert alert--warn"}
-      role={lineupNotice.tone === "error" ? "alert" : "status"}
-      data-tone={lineupNotice.tone}
-      data-testid="team-editor-lineup-warning">
-      {lineupNotice.text}
-    </div>
-  ) : null);
-
-  // bc-kfnl: the advisory line (see kachinukiRosterReadKey above), placed after
-  // the read-only fought rows and immediately before the live bout. The fighters
-  // on and the queues behind them are the server's split (KachinukiRoster), and
-  // every fighter is named with their team-member number as the rows name them
-  // (kachinuki_advisory.jsx). Muted text, no warning colour: it is a guide.
-  const renderKachinukiAdvisory = () => {
-    if (!kachinukiBoutMode) return null;
-    const roster = kachinukiRosterShown;
-    // bc-kbrc: no live bout, so the line stands in its place: who has nobody
-    // left and that End match finishes the encounter. A guide, like the
-    // advisory, in the same muted style. There is no live bout only when the
-    // roster named such a side, so the words are always there.
-    if (kachinukiNoLiveBout) {
-      return kachinukiNoPairing ? (
-        <div key="kachinuki-no-pairing" className="kachinuki-advisory" data-testid="kachinuki-no-pairing">
-          {kachinukiNoPairing}
-        </div>
-      ) : null;
-    }
-    if (!roster) return null;
-    const model = kachinukiAdvisoryModel({
-      roster,
-      squadA, squadB,
-      teamNumberA: m.sideA?.number || "",
-      teamNumberB: m.sideB?.number || "",
-    });
-    if (!model) return null;
-    return (
-      <div key="kachinuki-advisory" className="kachinuki-advisory" data-testid="kachinuki-advisory">
-        {model.text}
-      </div>
-    );
-  };
-
-  // mp-gmcg: read-only display of a fought kachinuki bout — the SAME
-  // team-sub-match layout as the editable bout row (position, Shiro/Aka names,
-  // centred ippon-mark slots, winner) minus the controls. Reuses the
-  // bout-scoring component's markup + CSS so past bouts read like a regular team
-  // sheet / the TV board rather than a text log. Tapping the row reopens it for
-  // inline correction (openDoneBoutEdit) — the only mid-encounter fix path.
-  const renderReadOnlyBout = (idx) => {
-    const s = subs[idx];
-    const t = subTotals[idx];
-    const { aName, bName, aMemberId, bMemberId } = playerNamesForBout(idx);
-    const aLabel = squadLabelFor("a", aMemberId, aName);
-    const bLabel = squadLabelFor("b", bMemberId, bName);
-    // bc-dnst: this is a SEPARATE render path from the rowSides-based
-    // editable/current row below (renderReadOnlyBout is kachinuki's own
-    // already-fought display), so it needs its own displayed-name
-    // substitution. aName/bName themselves stay untouched (squadLabelFor
-    // above, and the correction-warning path, keep reading the stored/
-    // resolved name); only the rendered text swaps in the squad member's
-    // current name by id.
-    const aDisplayName = resolveBoutSideDisplayName({ squad: squadA, memberId: aMemberId, storedName: aName });
-    const bDisplayName = resolveBoutSideDisplayName({ squad: squadB, memberId: bMemberId, storedName: bName });
-    const nameCls = (side) => "tsm-name__static" + (t.winner === side ? " tsm-name__static--win" : "");
-    const row = (
-      <div className={`team-sub-match team-sub-match--readonly${readOnly ? "" : " team-sub-match--editable"}`} data-testid={`kachinuki-done-bout-${idx}`}
-        role={readOnly ? undefined : "button"} tabIndex={readOnly ? undefined : 0}
-        aria-label={readOnly ? undefined : `Correct bout ${idx + 1}`} aria-expanded={readOnly ? undefined : false}
-        onClick={readOnly ? undefined : () => openDoneBoutEdit(idx)}
-        onKeyDown={readOnly ? undefined : (e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openDoneBoutEdit(idx); } })}>
-        {/* Kachinuki: only the bout number (no FIK position handle — the winner
-            stays on, so a bout is not "position vs same position"). */}
-        <div className="team-sub-match__pos"><Icon name="chevron-right" size={12} className="tsm-caret" /><span className="team-sub-match__pos-num">{idx + 1}</span></div>
-        <div className="team-sub-match__row">
-          <div className="team-sub-match__side team-sub-match__side--shiro">
-            <div className="tsm-name">
-              {bLabel && <span className="tsm-member-label" style={SQUAD_MEMBER_LABEL_STYLE} data-testid={`kachinuki-done-bout-${idx}-member-label-b`}>{bLabel}</span>}
-              <span className={nameCls("b")}>{bDisplayName || "-"}</span>
-            </div>
-          </div>
-          <div className="team-sub-match__center">
-            <div className="tsm-center-marks">
-              <div className="tsm-center-pts tsm-center-pts--shiro">
-                {s.bFouls >= 1 && <span className="tsm-foul-tri" title="Hansoku: 1 foul">▲</span>}
-                {sideSlotOrder("shiro").map(i => <span key={i} className={`editor-side__pt ${s.bPts[i] ? "editor-side__pt--filled" : ""}`}>{s.bPts[i] || "·"}</span>)}
-              </div>
-              <div className="team-sub-match__score">{renderTeamBoutMiddle(s, t, false)}</div>
-              <div className="tsm-center-pts tsm-center-pts--aka">
-                {sideSlotOrder("aka").map(i => <span key={i} className={`editor-side__pt ${s.aPts[i] ? "editor-side__pt--filled" : ""}`}>{s.aPts[i] || "·"}</span>)}
-                {s.aFouls >= 1 && <span className="tsm-foul-tri" title="Hansoku: 1 foul">▲</span>}
-              </div>
-            </div>
-          </div>
-          <div className="team-sub-match__side team-sub-match__side--aka team-sub-match__side--right">
-            <div className="tsm-name">
-              {aLabel && <span className="tsm-member-label" style={SQUAD_MEMBER_LABEL_STYLE} data-testid={`kachinuki-done-bout-${idx}-member-label-a`}>{aLabel}</span>}
-              <span className={nameCls("a")}>{aDisplayName || "-"}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-    // A role="button" has presentational children, so a notice inside the row
-    // would not be announced: it follows the row instead.
-    return (
-      <React.Fragment key={`ro-${idx}`}>
-        {row}
-        {renderLineupNotice(lineupNoticeKey("b", idx))}
-        {renderLineupNotice(lineupNoticeKey("a", idx))}
-      </React.Fragment>
-    );
-  };
-
-  // opts.kachinukiBoutFinal: attach the transient bout-final flag ONLY for
-  // the explicit "Record bout" action (never for autosave, Start, Finish or
-  // corrections). The server advances the kachinuki sequence only on
-  // flagged writes (mobileapp scoreRequestBody).
-  // bc-kclr: which kachinuki rows a patch carries. The patch leaves unplayed
-  // rows out (untouched trailing positions must never reach the wire), but the
-  // server merge (mergeKachinukiSubResults) keeps any stored row a payload
-  // omits, so a bout the operator CLEARED back to 0-0 kept the point it was
-  // cleared of: it came back on reload, on every other surface, and under End
-  // match. So a row goes out, played or not, when it is:
-  //   - the bout being fought (kachinukiCurBoutIdx) or the earlier bout being
-  //     corrected in place (editingDoneBoutIdx): the rows an operator edits.
-  //     This cannot ask what the server holds, because the court feed lags
-  //     the editor: a point autosaved a moment ago is stored while this board's
-  //     copy of the server row (serverSubs) still reads 0-0, and a clear made
-  //     then would read as "nothing to clear". An unscored pairing row is also
-  //     a shape the server already holds after every append, so storing the
-  //     current bout early changes nothing else;
-  //   - any other row whose stored copy still carries a result this board no
-  //     longer shows.
-  const kachinukiRowSent = (idx) =>
-    subBoutHasBeenPlayed(subs[idx]) || idx === kachinukiCurBoutIdx || idx === editingDoneBoutIdx
-    || subBoutHasBeenPlayed(serverSubs[idx]);
-  // bc-mrgc: every patch this editor hands its host names the groups it
-  // changes (useChangedGroups), worked out with the correction reason given at
-  // the prompt (opts.correctionReason) as part of the write.
-  // `seenScoreVersion` (request-only, never sent): on a running match the server
-  // copy the board showed, the score-events answer's when the board took it
-  // (tapBoardOf), so the write's basis claims what this screen showed (stage 3,
-  // m1); the outbox adds this device's pending taps to it (`own`).
-  const boardSeen = tapMode ? { seenScoreVersion: Number(tapBoard.base.scoreVersion) || 0 } : {};
-  const buildPatch = (targetStatus, opts = {}) => {
-    const fields = buildPatchFields(targetStatus, opts);
-    return claimChanged({ ...(opts.correctionReason ? { ...fields, correctionReason: opts.correctionReason } : fields), ...boardSeen });
-  };
-  const buildPatchFields = (targetStatus, opts = {}) => {
-    if (targetStatus === "scheduled") return { winner: null, status: "scheduled", score: null, ipponsA: [], ipponsB: [], subResults: [] };
-    // ONE preserve verdict for this save: the sub-row overlay and the
-    // match-level winner below must agree by construction.
-    const dhKeep = preserveStoredDaihyosenVerdict({ armed: daihyosenHanteiArmed, pickedSide: daihyosenHantei, tied: daihyosenTied, existingDaihyosen });
-    // daihyosenSilent: the genuine-silence discriminator preserveSubHantei
-    // (engine) relies on. That function tells a genuinely silent
-    // writer (nil ipponsA/B - restore the stored verdict) apart from a
-    // deliberate 0-0 withdrawal (explicit [] - let it withdraw) by nil-ness
-    // alone, but this editor used to send explicit [] unconditionally for
-    // EVERY daihyosen row, silent or not - so a stale editor that never
-    // adopted a verdict recorded elsewhere (an SSE gap, or an offline-queue
-    // replay saving an unrelated bout) erased that verdict on its next save,
-    // indistinguishable on the wire from an operator actually cancelling it.
-    // A row is genuinely silent only when BOTH halves hold: the operator has
-    // not moved its SCORE part away from what the SERVER holds (the row
-    // without the two representative picks, `withoutRepPicks`, plus the hantei
-    // arm/pick and the daihyosen encho counter) AND nothing about it is known
-    // locally either (no recorded verdict, no scored points/fouls/draw, no
-    // overtime). A representative pick is not part of that score part: it is
-    // its own change group (repPickA / repPickB, ordered by the server apart
-    // from the bout), so a pick on a bout nobody has scored must leave the
-    // scoreline unstated, or the write would stamp the bout and a device that
-    // had not yet seen a point struck elsewhere would erase it. An editor that
-    // mounted AFTER a verdict/score existed is not silent even if untouched -
-    // it is re-stating what it was shown, which is
-    // the existing, correct behaviour (daihyosenEnchoFields below re-derives
-    // and re-sends it). The first half compares against the live server
-    // baseline, not a mount-time snapshot, so it now agrees with
-    // daihyosenVerdictDirty beside it rather than answering from a different
-    // clock: adopting a row recorded elsewhere is not this operator touching
-    // it, and re-sending what we just adopted is exactly what we want.
-    // Scope: the restore this omission enables only protects a stored
-    // HANTEI verdict - preserveSubHantei bails when the stored row's
-    // `HanteiDecided()` is false, so a rep bout settled by a real strike is
-    // still blanked by a stale silent save. That is unchanged from the
-    // pre-gate explicit-[] behaviour (not a regression this change
-    // introduces), not a gap this gate closes.
-    // On a running match the row is the board's, so a change of it shows as a tap
-    // of this device's still pending on it (the score, the overtime or the
-    // verdict, a pick being its own group): the row is then the operator's, and
-    // stated, never left for the server to restore over the change.
-    const repBoutTapPending = tapMode && tapBoard.moving.some((e) => e.pos === DAIHYOSEN_POSITION && e.kind !== REP_PICK);
-    const daihyosenTouched = hasDaihyosen && (
-      withoutRepPicks(subs[daihyosenIdx]) !== withoutRepPicks(serverSubs[daihyosenIdx]) ||
-      daihyosenVerdictDirty || repBoutTapPending
-    );
-    const daihyosenKnownLocally = hasDaihyosen && (
-      daihyosenHanteiRecorded ||
-      subBoutHasBeenPlayed(subs[daihyosenIdx]) ||
-      enchoPeriodCount > 0
-    );
-    const daihyosenSilent = hasDaihyosen && !daihyosenTouched && !daihyosenKnownLocally;
-    let subResults = subs.map((s, idx) => {
-      const t = subTotals[idx];
-      const isDaihyo = idx === daihyosenIdx;
-      // Hansoku Hs already in pts arrays via applyFoulIncrement: no fold.
-      const aAll = s.aPts.slice(0, MAX_IPPONS_PER_SIDE);
-      const bAll = s.bPts.slice(0, MAX_IPPONS_PER_SIDE);
-      // t.winner already carries the hantei verdict for the daihyosen row
-      // (boutWinnerSide's hanteiSide input), so no per-row overlay is needed.
-      const wKey = t.winner;
-      const w = wKey === "a" ? m.sideA : wKey === "b" ? m.sideB : null;
-      // A per-bout fusensho is written as decision "fusensho", ahead of the
-      // hikiwake/fought mapping. The daihyosen always carries decision="daihyosen".
-      // A bout nobody has fought yet stays decision "": it is not a hikiwake,
-      // and writing one made an untouched row indistinguishable from an
-      // operator-marked Tie on the server and on the next open, which is
-      // what let a team match finish with bouts unfought (bc-tmfn).
-      let decision = "";
-      if (isDaihyo) decision = "daihyosen";
-      else if (s.fusensho) decision = "fusensho";
-      else if (t.winner === null && subBoutHasBeenPlayed(s)) decision = "hikiwake";
-      const teamWinnerName = nameOf(w);
-      // Competition-type-aware sub-bout identity: a kachinuki bout is consumed
-      // per-competitor (advancement + bout-log export), so persist player-name
-      // sides + winner; a fixed-position or daihyosen bout settles at the match
-      // level. It records NO fighter name (bc-dnst): standings match the
-      // match-level side first via isWinForSide, so the row needs none.
-      let sideA, sideB, winner;
-      // bc-pnum: the winner's squad MEMBER ID, stamped from wKey -- the SIDE
-      // the operator picked -- and never from the winner's name. It is the
-      // only channel that survives two opposing fighters sharing a display
-      // name: the server's fallback derivation (ResolveMemberWinnerID) reads
-      // the row's names and rightly refuses that case, so without this the
-      // bout is attributed by a name comparison that cannot tell the two
-      // apart. Consumed by state.SubBoutWinnerSide for IV. Empty when the
-      // row's own id is unknown (a typed-name override, or a bout the server
-      // has not paired yet), which leaves the server's name derivation to
-      // answer exactly as before. Kachinuki and the representative bout only: a
-      // fixed-format bout row names the TEAMS, which are unique by rule.
-      let winnerMemberId = "", sideAMemberId = "", sideBMemberId = "";
-      // playerNamesForBout is a pure lookup, read once for the two rows that carry
-      // fighters: a kachinuki bout's fighters, and the representative's own pick.
-      const fighters = isKachinuki || isDaihyo ? playerNamesForBout(idx) : null;
-      if (isKachinuki && !isDaihyo) {
-        ({ sideA, sideB, winner } = resolveKachinukiBoutSides({ aName: fighters.aName, bName: fighters.bName, wKey, teamWinnerName }));
-      } else {
-        // A fixed-order (or daihyosen) bout settles at the MATCH level, so the
-        // row records no per-fighter identity: the winner is the team, and the
-        // side names stay EMPTY rather than repeating the team's own name.
-        //
-        // They used to hold the team name, and that value was never a
-        // fighter's: every display then had to know it was not a person, and
-        // one that did not (the score sheet, the overlay) showed the team's
-        // name where the competitor goes as soon as a lineup was missing. The
-        // storage is the source of truth, so the row is simply honest about
-        // what it knows (operator ruling 2026-09-17, bc-dnst).
-        //
-        // Nothing needed the copy. Attribution reads the MATCH-level name
-        // first (state.SubBoutWinnerSide: `sub.Winner == sideAName`, with the
-        // `sub.SideA` arm guarded against ""==""), and the JS IV fallback
-        // mirrors it. The server's own quick-score path already writes this
-        // exact shape for the same reason (handlers_match.go).
-        //
-        // The DAIHYOSEN row is the exception and keeps the team names: the
-        // hantei mark is placed on the WINNER's side, and the serializer
-        // decides which side that is by comparing the winner to this row's
-        // own sideA/sideB (placeHt, api_serializers.jsx). Blanking them there
-        // dropped the Ht from the wire, which a test caught. A rep bout is
-        // won by a team, so naming the teams on that row is honest anyway.
-        sideA = isDaihyo ? sideAName : "";
-        sideB = isDaihyo ? sideBName : "";
-        winner = teamWinnerName;
-      }
-      // The two SIDE ids travel with the winner's, because the winner id
-      // alone settles nothing: every consumer compares it against these two,
-      // so a row carrying one and not the others is read exactly like a row
-      // carrying none. The server stamps them when IT appends a pairing,
-      // but the first bout of an encounter is built here, and a browser run
-      // on a real same-name pairing is what showed that gap -- the unit
-      // fixtures had hand-written all three. On the representative row they
-      // are the operator's picks (bc-dhrp), beside the team names above.
-      if (fighters) {
-        sideAMemberId = fighters.aMemberId || "";
-        sideBMemberId = fighters.bMemberId || "";
-        if (winner) winnerMemberId = (wKey === "a" ? fighters.aMemberId : wKey === "b" ? fighters.bMemberId : "") || "";
-      }
-      const entry = {
-        position: isDaihyo ? DAIHYOSEN_POSITION : idx + 1,
-        sideA,
-        sideB,
-        ipponsA: aAll,
-        ipponsB: bAll,
-        hansokuA: s.aFouls,
-        hansokuB: s.bFouls,
-        winner,
-        decision,
-      };
-      // Omitted, not stated empty. On a numbered row an absent key leaves the
-      // stored id and the server's own derivation untouched, which is what "this
-      // writer knows no id" has to mean. On the representative row an absent id
-      // is how a CLEARED pick is sent, by naming that side's pick group: the write
-      // carries that row, so statedGroups adds repPickA and repPickB
-      // (match_groups.jsx) and groupKey reads an absent id as empty. The server
-      // copies the bout row WITHOUT the picks (CopyGroup keeps the destination's)
-      // and moves each side's pick as its own group, so an id left off the row
-      // clears the stored one only when that side's group is named. A typed-name
-      // override resolves to no id at all (playerNamesForBout short-circuits it), so
-      // a substitution never sends the replaced fighter's id under the new name.
-      if (sideAMemberId) entry.sideAMemberId = sideAMemberId;
-      if (sideBMemberId) entry.sideBMemberId = sideBMemberId;
-      if (winnerMemberId) entry.winnerMemberId = winnerMemberId;
-      // bc-kfnl: a row never carries the kachinuki `recorded` mark. The server
-      // is its only writer (the "recorded" merge group, which no client write
-      // names) and ignores it on the wire, so the sheet does not send it.
-      // mp-4pc: encho + hantei are valid ONLY on the daihyosen
-      // (validation.go validateSubBout). daihyosenEnchoFields emits the two
-      // independently: encho is optional for a hantei decision.
-      if (isDaihyo && daihyosenSilent) {
-        // Genuine silence (see daihyosenSilent above): omit the scoreline
-        // entirely rather than stating an explicit []. Must NOT set
-        // decidedByHantei at all, not even false: toBackendMatchResult
-        // (api_serializers.jsx) only forwards ipponsA/ipponsB UNTOUCHED when
-        // decidedByHantei is absent (its `typeof !== "boolean"` early
-        // return) - setting the flag to anything, including false, routes
-        // the row through stripHt(), which maps a missing array back to []
-        // and reintroduces the exact erasure this branch exists to avoid.
-        delete entry.ipponsA;
-        delete entry.ipponsB;
-      } else if (isDaihyo) {
-        // The verdict is always stated, never omitted: the editor adopts what
-        // the server holds, so it is never ruling on something it did not show.
-        // (There used to be a hanteiKnown guard for exactly that blind spot —
-        // an editor mounted before the verdict existed went silent rather than
-        // erase it. Adoption removes the blind spot, so the guard went too.)
-        // ORDER MATTERS below: daihyosenEnchoFields writes the field first and
-        // dhKeep restores a preserved `true` over it. Swapping the two lines
-        // re-opens the regression they exist to prevent (fixing an unrelated
-        // bout score silently flipping a hantei win into a hikiwake). Note the
-        // limit of that restoration: dhKeep puts the BOOLEAN back, and the
-        // serializer turns a boolean into a mark only when the winner names a
-        // side. For an UNATTRIBUTABLE stored verdict (a winner matching
-        // neither side, i.e. rename-drifted or hand-edited data) there is no
-        // side to mark, so the row goes out markless - CLAUDE.md's accepted
-        // no-mark class (ii), and the only shape the server takes, since
-        // validateHanteiMarkPlacement rejects a mark it cannot attribute.
-        // That markless row is also why this protection is one save deep,
-        // not permanent, for the unattributable case: see
-        // preserveStoredDaihyosenVerdict's doc comment above for the decay.
-        Object.assign(entry, daihyosenEnchoFields({ enchoPeriodCount, daihyosenTied, daihyosenHantei }));
-        if (dhKeep) Object.assign(entry, dhKeep);
-      } else if (isKachinuki && s.encho > 0) {
-        // mp-gmcg: numbered-bout encho is the KACHINUKI knockout-tie
-        // resolution (same pair keeps fighting the same bout; daihyosen
-        // does not exist in kachinuki). validateSubBout relaxes the
-        // daihyosen-only encho gate for kachinuki competitions. Hantei
-        // stays daihyosen-only: never emitted here.
-        entry.encho = { periodCount: s.encho };
-      }
-      return entry;
-    });
-    // Kachinuki appends bouts dynamically, so the all-positions map above leaves
-    // untouched trailing positions. Drop them, keeping the daihyosen and every
-    // row kachinukiRowSent names above (see subBoutHasBeenPlayed). Team matches
-    // keep every position; an unplayed one carries decision "" and Finish
-    // refuses until it has a result.
-    if (isKachinuki) {
-      subResults = subResults.filter((_entry, idx) => idx === daihyosenIdx || kachinukiRowSent(idx));
-    }
-    // While an unattributable stored verdict is being preserved (armed,
-    // unpicked), the MATCH-level result must survive too: deriving winner
-    // null + hikiwake here while the sub row keeps its verdict silently
-    // flipped a pool encounter's W/L/T to a draw (knockout saves bounced off
-    // "cannot mark completed with no winner").
-    // A correction that keeps a recorded withdrawal (keepsWithdrawal) keeps its
-    // winner too: the server stores the ruling's winner whatever the bouts
-    // say, so this write names it rather than the bouts' leader, and the
-    // shiaijo page's local bracket advance (maybeAdvanceLocal) cannot move the
-    // team that withdrew into the next round.
-    const winner = keepsWithdrawal ? (m.winner || null)
-      : teamWinner === "a" ? m.sideA : teamWinner === "b" ? m.sideB : (dhKeep ? (m.winner || null) : null);
-    // correctionReason rides a correction to a completed match.
-    const correctionBlock = isComplete && correctionReason ? { correctionReason } : {};
-    // When transitioning to "running" (▶ Start), teamWinner is typically
-    // null (0–0). Don't emit score.type: "hikiwake": toBackendMatchResult
-    // maps score.type to decision, which would persist a draw decision on
-    // a running match. Send score.live: true with no completed-state semantics
-    // so the backend leaves decision empty until the match actually finishes.
-    if (targetStatus === "running") {
-      return {
-        winner: null,
-        status: "running",
-        ipponsA: [],
-        ipponsB: [],
-        score: { type: "ippon", winnerPts: 0, loserPts: 0, fouls: { a: 0, b: 0 }, live: true, corrected: isComplete },
-        subResults,
-        ...enchoBlock(),
-        ...(opts.kachinukiBoutFinal ? { kachinukiBoutFinal: true } : {}),
-      };
-    }
-    // mp-gmcg: [End match] carries a context-derived outcome
-    // (deriveKachinukiEndOutcome). The winner is the LAST SCORED BOUT's
-    // team, NOT the IV/PW leader: kachinuki is decided by exhaustion or
-    // the taisho-defeated rule, both of which the last bout expresses and
-    // both of which record decision "kachinuki-exhaustion". A tied last
-    // bout in pools/league ends the encounter as a drawn match
-    // ("hikiwake"); a knockout tie never reaches here (End is blocked).
-    if (opts.endOutcome) {
-      const eo = opts.endOutcome;
-      const endWinnerSide = eo.kind === "win" ? eo.winnerSide : null;
-      return {
-        winner: endWinnerSide === "a" ? m.sideA : endWinnerSide === "b" ? m.sideB : null,
-        status: "completed",
-        ipponsA: [],
-        ipponsB: [],
-        decision: eo.kind === "win" ? "kachinuki-exhaustion" : "hikiwake",
-        score: {
-          type: endWinnerSide ? "ippon" : "hikiwake",
-          winnerPts: endWinnerSide === "a" ? ivA : ivB,
-          loserPts: endWinnerSide === "a" ? ivB : ivA,
-          fouls: { a: 0, b: 0 },
-          corrected: isComplete,
-        },
-        subResults,
-        // A kachinuki encounter never sends a match-level (E) (operator ruling
-        // 2026-09-24, bc-kheb): enchoBlock reads encounterEnchoCount, which is
-        // 0 here. Each bout that actually went to overtime records its own
-        // `encho` on its SubMatchResult (entry.encho above), so no overtime is
-        // lost. The DRAWN-end gate stays as it was (mp-gmcg review): a match
-        // that went to encho cannot end tied, so the two never ride together.
-        ...(endWinnerSide ? enchoBlock() : {}),
-        ...correctionBlock,
-      };
-    }
-    const [winnerPts, loserPts] =
-      teamWinner === "a" ? [ivA, ivB] :
-      teamWinner === "b" ? [ivB, ivA] :
-      [Math.max(ivA, ivB), Math.min(ivA, ivB)];
-    return {
-      winner,
-      status: "completed",
-      ipponsA: [],
-      ipponsB: [],
-      // ONE swap, not two mirrored ternaries that had to agree by eye - the
-      // failure the third branch below exists to document already happened once.
-      // That branch is the dhKeep case: a PRESERVED but unattributable
-      // verdict forces type "ippon" while teamWinner stays null, and the old
-      // two-way ternary then fell through to the SHIRO figures for both
-      // slots - labelling the loser's IV as the winner's whenever the two
-      // differ. max/min cannot name the side either, but it can never invert
-      // them, and in every reachable daihyosen IV is tied so both agree.
-      score: { type: (teamWinner || dhKeep || keepsWithdrawal) ? "ippon" : "hikiwake", winnerPts, loserPts, fouls: { a: 0, b: 0 }, corrected: isComplete },
-      subResults,
-      ...enchoBlock(),
-      ...correctionBlock,
-      // After Remove withdrawal this result replaces the recorded ruling.
-      ...clearWithdrawalBlock,
-    };
-  };
-
-  // adoptRecordBoutAnswer: what Record bout does with the server's answer to
-  // its running write (the settled answer of the outbox's entry, bc-evts).
-  const adoptRecordBoutAnswer = (res) => {
-    // mp-gmcg review C1: if a prior [Remove this bout] left
-    // matchOverride shadowing the `match` prop, adopt THIS
-    // write's own fresh subResults into the override directly
-    // rather than waiting for the prop to change (it can
-    // return to exactly its pre-removal length, which the
-    // id+length effect above can never observe — see that
-    // effect's comment). A failed write resolves with no
-    // subResults (the host's onSubmit swallows the error), so
-    // this is a no-op then and the still-correct override is
-    // left untouched.
-    if (mountedRef.current && res && Array.isArray(res.subResults)) {
-      // With the stamp the advance gave the match (bc-hlck):
-      // the sheet's next tap on the new bout is floored by
-      // the match it shows, and the override is what it
-      // shows until the prop catches up; and the floor of the next tap (bc-cse),
-      // held apart from the override for the common case with none.
-      const stamp = Number(res.modifiedAt) || 0;
-      const held = recordBoutStampRef.current;
-      if (stamp > 0) recordBoutStampRef.current = { id: mHost.id, at: Math.max(held.id === mHost.id ? held.at : 0, stamp) };
-      setMatchOverride(prev => prev ? {
-        ...prev,
-        match: { ...prev.match, subResults: res.subResults, ...(stamp > 0 ? { modifiedAt: stamp } : {}) },
-      } : prev);
-    }
-    // F5: same reasoning as Start match above -- Record bout
-    // also submits status:"running" and is also an explicit
-    // operator tap, not the debounced autosave
-    // _notifyScoreSuperseded stays silent for. Check directly
-    // rather than relying on the broadcast.
-    // bc-cse: which not-saved banner, if any. Same one owner
-    // as Start match above; see write_result.jsx.
-    if (mountedRef.current) {
-      const banner = notLandedBanner(res);
-      if (banner) setWriteFailed(banner);
-    }
-  };
-
-  const doSubmit = async (fn) => {
-    setSubmitting(true);
-    // Clear any prior failure banner when the operator explicitly submits
-    // again: mirrors ScoreEditorModal.doSubmit.
-    if (mountedRef.current) setWriteFailed(null);
-    // Return the awaited result (rather than discarding it, as before) so
-    // call sites that submit with status:"running" -- the ones
-    // _notifyScoreSuperseded deliberately stays silent for -- can check
-    // writeWasSuperseded themselves. See writeFailed's declaration above. A
-    // wrapper passed to doSubmit must return the write's result, or the pending
-    // banner and the refusal disarm below both lose it.
-    let res;
-    try {
-      res = await fn();
-    } finally {
-      if (mountedRef.current) setSubmitting(false);
-    }
-    // The server's answer: a pending one's (the outbox has the write) when it
-    // comes, read through a callback, never waited for.
-    const judge = (answer) => {
-      keptInHistory.noteFromWrite(answer);
-      // A refused write disarms the two-tap commits (writeWasRefused): left
-      // armed, one tap re-sent the write just refused. A queued one stays armed.
-      if (writeWasRefused(answer) && mountedRef.current) {
-        setFinishArmed(false);
-        setEndArmed(false);
-      }
-    };
-    if (writePending(res)) res.settled.then(judge, () => judge(undefined));
-    else judge(res);
-    // A queued write has NOT reached the server. Flag it so the banner below
-    // says so; the sync subscription clears it once the queue drains, and the
-    // terminal-fail subscription replaces it with the not-saved banner if the
-    // write is ultimately refused.
-    if (mountedRef.current && writeRetryable(res)) setPendingWrite(res);
-    return res;
-  };
-
-  // Raw server rows are safe to adopt directly: the only per-sub field the
-  // client derives is decidedByHantei, which none of these responses carry.
-  // `answer` is the stamped match a representative-bout add or remove answers
-  // with; the kachinuki bout removal passes none, its answer being unstamped.
-  // Returns the match the editor shows from now on, or null when there was no
-  // log to adopt.
-  // `from` is the server copy the change was made over (the board's base, a
-  // score-events answer newer than the prop included): the sheet shows the
-  // change over it, so the board is made from the change and not from that
-  // newer answer (stage 5 review 1, J1).
-  const adoptServerSubs = (subResults, answer, from) => {
-    if (!Array.isArray(subResults)) return null;
-    // From the LATEST prop, not the `match` this closure captured: the parent
-    // may have re-rendered while the request was out (an SSE push racing it),
-    // and every field but subResults would revert to its click-time value.
-    const latest = matchRef.current;
-    const at = Number(answer?.modifiedAt) || 0;
-    // No override when the prop already holds the answer: the override only
-    // bridges the gap until the parent catches up, and one that shadows a
-    // current prop is never cleared.
-    if (holdsAnswer(latest?.modifiedAt, at)) {
-      setMatchOverride(null);
-      return latest;
-    }
-    // Unstamped, the log alone decides, and a prop that carries it already
-    // needs no override. An earlier adopt's override goes too: after Add then
-    // Remove with no prop refresh between them, the prop holds the log Remove
-    // returned, and the Add's override would otherwise keep the removed row on
-    // the sheet.
-    if (at === 0 && subsKey(latest?.subResults) === subsKey(subResults)) {
-      setMatchOverride(null);
-      return latest;
-    }
-    // A newer stamped answer is the match as that write left it, so besides
-    // the log the sheet takes its status (an add or remove leaves the match
-    // running, a finished one included, so the next point autosaves) and the
-    // team match's overtime (a remove clears it), or the next save would write
-    // the prop's back. Winner and decision stay the prop's: the client shapes
-    // them (normalizeMatch), and the answer carries them raw.
-    // The answer's score version and sessions go with it, so a score-events
-    // answer older than it is not what the board is made from.
-    const shown = at > 0
-      ? {
-        ...latest, subResults, encho: answer.encho, ...(answer.status ? { status: answer.status } : {}),
-        ...(answer.scoreVersion != null ? { scoreVersion: answer.scoreVersion } : {}),
-        ...(answer.eventSeqs ? { eventSeqs: answer.eventSeqs } : {}),
-      }
-      : { ...latest, ...from, subResults };
-    setMatchOverride({ match: shown, at });
-    return shown;
-  };
-
-  // Start the match first (a scheduled sheet, its draft with it) before an add
-  // changes the bout log, so the add is judged on a running match and a queued
-  // match starts through the score path's court and eligibility checks. Handed
-  // to the outbox in this tick, ahead of the add, so it is sent first; nothing
-  // waits for it (bc-evts).
-  const saveRunningSheet = () => {
-    const startPatch = buildPatch("running");
-    // An own Start like the Start button's (stage 5 review 7): the owner shows
-    // it with the bouts it carries and reads its answer, so the move to
-    // running it makes is never read as another device's, whatever the add
-    // after it is answered.
-    const ownStart = own.begin(OWN_START, { subResults: startPatch.subResults || [], encho: startPatch.encho || null });
-    // bc-adna: an admin host's Start anyway is an own Start of its own.
-    const forcedStart = (f) => own.settle(own.begin(OWN_START, { subResults: startPatch.subResults || [], encho: startPatch.encho || null }), f);
-    const sent = doSubmit(() => onSubmit(startPatch, { onRefusal: own.claimRefusal(ownStart), onForced: forcedStart }));
-    Promise.resolve(sent).then((res) => own.settle(ownStart, res), () => own.answer(ownStart, OWN_REFUSED));
-    // A save the server turns away says so beside the change, when its answer
-    // comes (a callback, never a wait).
-    Promise.resolve(sent).then((res) => (writePending(res) ? res.settled : res)).then((body) => {
-      const banner = mountedRef.current && notLandedBanner(body);
-      if (banner) setWriteFailed(banner);
-    }, () => {});
-    // What it carried, for the change made after it.
-    return startPatch;
-  };
-
-  // runRepBoutChange: the representative-bout add and remove, one sequence
-  // (bc-dhas). Each passes only what differs: whether to save the sheet first
-  // (preSave), the request (send), the sheet it leaves (optimistic), its
-  // refusals by code, and what it leaves undone (notDone, also the words for
-  // an error that says nothing). Nothing waits on the network (bc-evts): a
-  // tap made meanwhile is autosaved after the change in the outbox's order,
-  // and a mounted editor adopts the server's bout log when the answer comes
-  // and stays open (operator decision 2026-09-27).
-  const runRepBoutChange = (change) => {
-    const { preSave, send, optimistic, clearsEncho, refusals, notDone } = change;
-    // R1: a change the sheet does not save first is made from the server's
-    // copy (below), so over unsaved entries it asks first; with none, or once
-    // the operator chose to discard them, it goes on as it always did.
-    if (!preSave && !change.discardConfirmed && holdsUnsaved(unsavedRef)) {
-      if (repDiscardAskingRef.current) return;
-      repDiscardAskingRef.current = true;
-      confirmDiscardUnsaved(unsavedRef, change.question, onDiscardUnsaved).then((go) => {
-        repDiscardAskingRef.current = false;
-        if (go && mountedRef.current) runRepBoutChange({ ...change, discardConfirmed: true });
-      }, () => { repDiscardAskingRef.current = false; });
-      return;
-    }
-    // bc-drev D4 b: a change that saves the sheet first starts a queued match,
-    // the first result of a drawn competition. Asked BEFORE anything below is
-    // shown or queued, so a Not yet adds nothing and starts nothing, and an
-    // add never reaches the outbox ahead of an answer the operator has not
-    // given. Only when it asks is anything awaited.
-    if (preSave && !change.firstResultAsked && firstResultAsks(m.compId, m.id)) {
-      if (repFirstResultAskingRef.current) return;
-      repFirstResultAskingRef.current = true;
-      confirmFirstResultFor(m, true).then((go) => {
-        repFirstResultAskingRef.current = false;
-        if (go && mountedRef.current) runRepBoutChange({ ...change, firstResultAsked: true });
-      }, () => { repFirstResultAskingRef.current = false; });
-      return;
-    }
-    setEditorErr("");
-    // The change puts a finished match back to running on this sheet: its own
-    // status write, so no draft is kept as if another device had reopened it.
-    // On a running match it moves no status, and the owner records none
-    // (stage 5 review 6).
-    const ownToken = own.begin(OWN_REP);
-    // A typed representative still being named answers for the row this change moves: its
-    // answer must land nothing on whatever row is then the daihyosen. Both sides' picks are
-    // superseded here (the newer pick wins). Add and Remove are disabled while one is out
-    // (namesTyping), so this is the backstop, not the usual path.
-    newRepPick("a");
-    newRepPick("b");
-    // bc-evts (the governing rule): nothing here waits. The pre-save, the add or
-    // remove, and every autosave after them are entries of this match in the
-    // outbox, sent strictly in that order, so the server judges the change on
-    // the bouts as saved and no later save overtakes it. The sheet shows the
-    // change at once; the server's answer is adopted when it comes, unless a
-    // later change has been made since (the token), and a refusal puts the
-    // server's sheet back.
-    const presaved = preSave ? saveRunningSheet() : null;
-    const token = ++repChangeTokenRef.current;
-    const current = () => mountedRef.current && repChangeTokenRef.current === token;
-    const refused = (msg) => {
-      if (!current()) return;
-      setMatchOverride(null);
-      setEditorErr(msg);
-    };
-    // A refusal is said here, beside the change (the `settled` rejection
-    // below), and claimed so the queue's own alerts do not say it again; but
-    // only while this sheet can say it (R2): unmounted, or outdated by a later
-    // change, it is not claimed and the outbox raises its alert.
-    const claim = () => current();
-    let sent;
-    try {
-      sent = send(claim);
-    } catch (e) {
-      own.answer(ownToken, OWN_REFUSED);
-      refused(refusals.get(String(e?.message || "")) || String(e?.message || "") || notDone);
-      return;
-    }
-    // Its answer, as it comes, to the owner of this sheet's own status writes.
-    Promise.resolve(sent).then((res) => own.settle(ownToken, res), () => own.answer(ownToken, OWN_REFUSED));
-    // The change as the sheet shows it until the answer comes: the row added
-    // or taken off, and the match running (the server leaves it so either way,
-    // a finished one included, so the next point autosaves); a remove clears
-    // the team match's overtime too, as the server's does, so no save after it
-    // writes the cleared overtime back.
-    const latest = matchRef.current;
-    // From the server's copy, never the board: the board's pending taps are
-    // folded on again over whatever the sheet shows. That copy is the one the
-    // board is made from (its base), a score-events answer newer than the
-    // prop included, whose score version the override takes with it, or the
-    // board would go on being made from that answer and never show the change
-    // (stage 5 review 1, J1).
-    // A queued sheet's change goes after its pre-save Start, so it is made
-    // over the rows that Start carries, the draft on the board, never over
-    // the host's queued copy, which would hide them (stage 5 review 7).
-    const base = tapBoardOf(mHost, teamFold).base;
-    const rows = presaved ? (presaved.subResults || []) : (base.subResults || []);
-    const shown = { ...latest, ...base, subResults: optimistic(rows), status: "running", ...(clearsEncho ? { encho: undefined } : {}) };
-    setMatchOverride({ match: shown, at: 0 });
-    setEnchoPeriodCount(initialEnchoPeriodsForMatch(shown));
-    Promise.resolve(sent).then((res) => {
-      if (!writePending(res)) return res;
-      return res.settled;
-    }).then((res) => {
-      if (!current()) return;
-      // Discarded from the held-writes list: the server's sheet stands.
-      if (res && res.discarded === true) { setMatchOverride(null); return; }
-      if (writeDidNotLand(res)) {
-        setMatchOverride(null);
-        setWriteFailed(notLandedBanner(res));
-        return;
-      }
-      const adopted = adoptServerSubs(res && res.subResults, res);
-      // The one overtime counter moves with the row, between the rep bout's
-      // and the team match's, re-seeded from the match the sheet now shows.
-      if (adopted) setEnchoPeriodCount(initialEnchoPeriodsForMatch(adopted));
-    }, (e) => {
-      const msg = String(e?.message || "");
-      refused(refusals.get(msg) || msg || notDone);
-    });
-  };
-
-  // Mirrors ScoreEditorModal.isDirty: "has the OPERATOR changed anything",
-  // measured against what the SERVER holds — not against a mount-time snapshot,
-  // which never re-based and so read dirty forever after the first tap. Used by
-  // handleDismiss below to prompt before discarding multi-sub-match edits, and
-  // as the keep-local-edits gate on the re-seed. Team scoring typically has 3–9
-  // sub entries; the JSON serialize approach is fine for that size and keeps
-  // the comparison robust against array identity drift from setSubs.
-  // Encho toggle is included (via daihyosenVerdictDirty) so an operator-only
-  // encho change still triggers the discard confirm. A "discard unsaved
-  // changes?" prompt on an editor nobody touched would train operators to
-  // dismiss the one prompt that protects real work, which is why
-  // daihyosenVerdictDirty's server-compare (not mount-time-snapshot) behaviour
-  // matters here too.
-  // One serialisation, read three times (isDirty, the adopt signature, and the
-  // per-row merge below). This editor re-renders on every SSE broadcast for the
-  // competition, so serialising the same board once per consumer was pure
-  // repetition on the busiest path in the file. isDirty compares the local board
-  // with the server board itself, so a representative pick the sheet dropped when its
-  // side was given another team (giveSideAnotherTeam) is no unsaved change once the
-  // server board no longer holds it.
-  const serverSubsSig = JSON.stringify(serverSubs);
-  // A running match holds no unsaved scoring: every gesture is a tap already in
-  // the outbox (bc-evts stage 5).
-  const isDirty = (!tapMode && (JSON.stringify(subs) !== serverSubsSig || daihyosenVerdictDirty))
-    // A removed withdrawal is unsaved until Save correction sends it.
-    || removingWithdrawal;
-  // Set as each render commits, ahead of usePublishUnsaved's own layout effect.
-  useLayoutEffect(() => { unsavedRef.current = isDirty; });
-  usePublishUnsaved(hostUnsavedRef, unsavedRef, onDiscardUnsaved);
-  // D1: what the sheet's draft would tap, as typed over and as held.
-  const encounterEnchoOf = (n) => (kachinukiEncounter ? 0 : n);
-  // Only while the sheet shows a draft: under its own representative-bout
-  // change the sheet shows the board, which is no draft (review 5).
-  if (!tapMode) own.note({ rows: serverSubs, encho: encounterEnchoOf(initialEnchoPeriods) }, { rows: subs, encho: encounterEnchoOf(enchoLocal) });
-  // Save sends the kept draft as the taps that would have made it
-  // (draft_taps.jsx), each through emitBoutTap, in order, a removal naming the
-  // board's mark; Discard drops it. Either way the board shows from now on,
-  // and the draft starts from the server's copy.
-  // From the HOST's copy, never a copy this sheet shows over it (its own
-  // Start's or representative-bout change's override, review 5).
-  const takeServerDraft = () => {
-    setSubs(positions.map((_, idx) => seedSubAt(idx, match.subResults || [])));
-    setEnchoPeriodCount(initialEnchoPeriodsForMatch(match));
-    setDaihyosenHantei(recordedDaihyosenSide);
-    setDaihyosenHanteiArmed(daihyosenHanteiRecorded);
-  };
-  const leaveKeptDraft = () => {
-    takeServerDraft();
-    own.release();
-  };
-  // Discard entries (R1): the sheet takes the server's copy at once, a
-  // pending withdrawal removal included, and the owner forgets the draft
-  // (stage 5 review 8).
-  // Set as each render commits (a layout effect), never during render.
-  useLayoutEffect(() => {
-    discardUnsavedRef.current = () => {
-      if (withdrawalRemoval && withdrawalRemoval.removed) withdrawalRemoval.onUndo();
-      takeServerDraft();
-      own.release();
-      own.discardDraft();
-    };
+  // Each bout's fighters, the team-member labels beside them, a fought kachinuki
+  // bout opened for correction, and the render helpers the bout list places
+  // between its rows live in admin_scoring_team_labels.jsx.
+  const {
+    playerNamesForBout, squadLabelFor, historyMemberLabel, slotLabelFor, closeDoneBoutEdit,
+    renderCorrectionWarning, renderLineupNotice, renderKachinukiAdvisory, renderReadOnlyBout,
+  } = teamSheetLabels({
+    daihyosenIdx, editingDoneOriginal, existingSub, isKachinuki, kachinukiBoutMode, kachinukiNoLiveBout,
+    kachinukiNoPairing, kachinukiRosterShown, lineupA, lineupB, lineupNotice, m, positions, readOnly,
+    setEditingDoneBoutIdx, setEditingDoneOriginal, sideAName, sideBName, squadA, squadB, stampBoutList,
+    subTotals, subs, teamSize,
   });
-  const saveKeptDraft = () => {
-    const board = tapBoardOf(mHost, teamFold).match;
-    const shownRows = {};
-    for (const r of board.subResults || []) {
-      if (!r) continue;
-      shownRows[r.position] = {
-        a: { letters: realIppons(r.ipponsA || []), ids: shownMarkIds(r, "a") },
-        b: { letters: realIppons(r.ipponsB || []), ids: shownMarkIds(r, "b") },
-      };
-    }
-    const evs = teamDraftTaps(own.kept.base,
-      { rows: subs, encho: encounterEnchoOf(enchoLocal), enchoPos: hasDaihyosen ? DAIHYOSEN_POSITION : 0 }, shownRows);
-    for (const ev of evs) emitBoutTap({ pos: 0, ...ev });
-    leaveKeptDraft();
-  };
-  // RE-SEED the bout rows when the stored result moves, PER ROW.
-  //
-  // Without this an editor left open kept showing the board it opened with
-  // while the viewer, the bracket, the TV board and the export all moved on —
-  // and the damage is not only the display. The next write sends the FULL
-  // subResults snapshot (buildPatch above), so a stale row rides back out over
-  // a newer one recorded elsewhere.
-  //
-  // PER ROW is the whole point, and it is why this channel does not use the
-  // hook's keepLocalEdits gate. A team board is not one value; it is up to nine
-  // independent fights. An all-or-nothing gate protects the operator's row by
-  // dropping the server's view of every OTHER row, and because the next write
-  // is a full snapshot, "dropped" means overwritten: an operator part-way
-  // through bout 2 would blank a bout 1 recorded on another device back to a
-  // 0-0 hikiwake. Matching each row against the PREVIOUS server value tells
-  // touched from untouched, so the operator's own work is kept and every row
-  // they never touched follows the server.
-  //
-  // Scope, stated honestly: this removes the ARTIFICIAL conflict, where an
-  // editor writes back a row it was never shown. It does NOT resolve a genuine
-  // one — if two people edit the SAME bout, the local edit wins here and
-  // server-side timestamp LWW (mp-y3nk) orders the writes, but that is
-  // per-MATCH, not per-bout, so it cannot merge two people's rows. That case is
-  // theirs to resolve.
-  const prevServerSubsRef = useRef(serverSubs);
-  // Whether the previous committed render showed the board (tap mode): the
-  // per-row adopt compares server rows only between two draft renders.
-  const prevTapModeRef = useRef(tapMode);
-  useAdoptFromServer({
-    signature: serverSubsSig,
-    apply: () => {
-      // A running match's rows are the board itself: nothing to take. What the
-      // sheet agrees with there is worked out from the pending taps (below).
-      // A kept draft (D1) takes nothing either: its untouched rows stay what
-      // they were typed over, so Save sends only the operator's changes.
-      // Nor does a change across the switch from the board to the draft: the
-      // board's rows were never the draft's server copy (an own Start the
-      // server turned down showed the Start's own rows; the feed leaving
-      // running is the owner's reset, own.resetSeq).
-      if (tapMode || own.kept || prevTapModeRef.current) return;
-      // The previous board is read HERE, not inside the updater: a renderer
-      // may run the updater a render later (React does when another adopt has
-      // already queued a state change in this commit; the render tests run on
-      // React), and by then the effect below has moved the ref on, so every
-      // untouched row would read as edited, keep its stale value, and be
-      // written back over the server's by the next save.
-      const priorByPos = new Map((prevServerSubsRef.current || []).map(s => [s._pos, s]));
-      setSubs(prev => {
-        const localByPos = new Map(prev.map(s => [s._pos, s]));
-        return serverSubs.map(ss => {
-          const local = localByPos.get(ss._pos);
-          return followsServer(local, priorByPos.get(ss._pos)) ? ss : local;
-        });
-      });
-      // What this sheet took from the server it now agrees with, so an edit that puts it
-      // back to what the sheet mounted with is still a change and is named, and an edit
-      // of something else does not name it again. What it kept is the operator's draft
-      // and stays one, so each row is agreed on its own, the representative bout's picks
-      // with its row. Asked of THIS render's board, since an updater may run a render
-      // later or twice.
-      const shownByPos = new Map(subs.map(s => [s._pos, s]));
-      for (const ss of serverSubs) {
-        if (!followsServer(shownByPos.get(ss._pos), priorByPos.get(ss._pos))) continue;
-        claimChanged.agree(boutGroup(ss._pos));
-        if (ss._pos === DAIHYOSEN_POSITION) {
-          claimChanged.agree(GROUP_REP_PICK_A);
-          claimChanged.agree(GROUP_REP_PICK_B);
-        }
-      }
-      // Keep the correction baseline in step. It snapshots who won the bout
-      // being corrected so renderCorrectionWarning can say "you changed who won
-      // bout N"; left alone across a re-seed it would compare the SERVER's new
-      // winner against the old one and accuse the operator of a change another
-      // device made.
-      if (editingDoneBoutIdx >= 0) resyncDoneOriginal(editingDoneBoutIdx);
-    },
-    // No keepLocalEdits: the merge above already keeps the operator's rows, and
-    // an outer all-or-nothing gate would only stop it from running at all.
+
+  // The patch a save sends, the submit, the representative bout's add and remove,
+  // the kachinuki bout removal, the typed representative and the decision live in
+  // admin_scoring_team_writes.jsx.
+  const { adoptRecordBoutAnswer, buildPatch, doSubmit, removeCurrentBout, runRepBoutChange, submitDecision, submitRepresentative } = useTeamSheetWrites({
+    claimChanged, clampPositionCount, clearWithdrawalBlock, correctionReason, daihyosenHantei, daihyosenHanteiArmed,
+    daihyosenHanteiRecorded, daihyosenIdx, daihyosenTied, daihyosenVerdictDirty, dropNoticesFromRow,
+    editingDoneBoutIdx, enchoBlock, enchoPeriodCount, encounterEnchoCount, existingDaihyosen, hasDaihyosen,
+    initialEnchoPeriods, isComplete, isKachinuki, ivA, ivB, kachinukiBoutRemovable, kachinukiCurBoutIdx,
+    kachinukiCurBoutPos, kachinukiEncounter, keepsWithdrawal, keptInHistory, lineupNotifier, m, mHost, manualBouts,
+    manualMaxPos, matchRef, maxSubPos, membersShownRef, membersWaitRef, mountedRef, newRepPick, onAfterDecision,
+    onClose, onDiscardUnsaved, onSubmit, own, password, pickSub, playerNamesForBout, recordBoutStampRef,
+    removeBoutTokenRef, repChangeTokenRef, repDiscardAskingRef, repFirstResultAskingRef, repPickSeqRef, resizeSubsTo,
+    selfReport, serverSubs, setDecisionErr, setDecisionPromptKind, setDecisionSubmitting, setEditorErr,
+    setEnchoPeriodCount, setEndArmed, setFinishArmed, setManualBouts, setMatchOverride, setNamesResolving,
+    setPendingWrite, setRemoveBoutErr, setSubmitting, setSubsByOperator, setWriteFailed, sideAName, sideBName,
+    sideChangedGuard, sideSeen, squadUnavailable, subTotals, subs, tapBoard, tapMode, teamFold, teamWinner,
+    unsavedRef, wroteSideMembers,
   });
-  // On a running match the sheet agrees with every group of the server's copy that
-  // no pending tap of this device still moves (a bout, a side's representative pick,
-  // the encounter's overtime), as the individual editor agrees its points and
-  // overtime: a rule-bound write built from the board then names only what the
-  // board says differently, the groups its pending taps change, which its basis
-  // covers. The correction baseline of a fought kachinuki bout opened on a running
-  // match follows the server's copy of that bout while no tap of this device moves it.
-  const hostSubsSig = tapMode ? JSON.stringify(mHost.subResults || []) : "";
-  const movingSig = tapMode ? tapBoard.moving.map((e) => e.id).join(",") : "";
-  const agreeServerGroupsRef = useLatestRef(() => {
-    const moving = tapBoard.moving;
-    const movesGroup = (pos, kinds) => moving.some((e) => (e.pos || 0) === pos && (!kinds || kinds.includes(e.kind)));
-    for (const row of mHost.subResults || []) {
-      if (row && !moving.some((e) => e.kind !== REP_PICK && e.pos === row.position)) claimChanged.agree(boutGroup(row.position));
-    }
-    if (!moving.some((e) => e.kind === REP_PICK && e.side === "a")) claimChanged.agree(GROUP_REP_PICK_A);
-    if (!moving.some((e) => e.kind === REP_PICK && e.side === "b")) claimChanged.agree(GROUP_REP_PICK_B);
-    if (!movesGroup(0, [ENCHO_ADD, ENCHO_REMOVE])) claimChanged.agree(GROUP_ENCHO);
-    if (editingDoneBoutIdx >= 0 && !movesGroup(editingDoneBoutIdx + 1)) resyncDoneOriginal(editingDoneBoutIdx);
+
+  // The dirty flag, the kept draft's Save and Discard, the per-row re-seed, the
+  // groups a running board agrees with and the court display's board live in
+  // admin_scoring_team_sync.jsx.
+  const { isDirty, saveKeptDraft, leaveKeptDraft } = useTeamSheetSync({
+    claimChanged, daihyosenHanteiRecorded, daihyosenVerdictDirty, discardUnsavedRef, editingDoneBoutIdx, emitBoutTap,
+    enchoLocal, hasDaihyosen, hostUnsavedRef, initialEnchoPeriods, kachinukiEncounter, m, mHost, match,
+    onDiscardUnsaved, own, positions, recordedDaihyosenSide, removingWithdrawal, resyncDoneOriginal, seedSubAt,
+    serverSubs, setDaihyosenHantei, setDaihyosenHanteiArmed, setEnchoPeriodCount, setSubs, subs, tapBoard, tapMode,
+    teamFold, unsavedRef, withdrawalRemoval,
   });
-  useEffect(() => {
-    if (tapMode) agreeServerGroupsRef.current();
-  }, [tapMode, hostSubsSig, movingSig, mHost.encho?.periodCount, agreeServerGroupsRef]);
-  // The feed took the match out of running (finished, or sent back to the
-  // queue, elsewhere or by this sheet's Finish), or a kept draft was dropped:
-  // the draft starts from the server's copy, not from what it held before the
-  // match ran (own.resetSeq, the owner's one signal). An own Start the server
-  // turned down never ran on the feed, so its fall back keeps the draft it
-  // carried.
-  const takeServerDraftRef = useLatestRef(takeServerDraft);
-  useEffect(() => {
-    if (own.resetSeq > 0) takeServerDraftRef.current();
-  }, [own.resetSeq, takeServerDraftRef]);
-  // Operator S1 a: a display of this court on the SAME device (another tab, the
-  // HDMI output) shows exactly this board, pending taps included; it is published
-  // on every tap and every outcome (each moves the board). teamResult is stated
-  // null so the display works IV and PW out of the bout rows it is handed. While
-  // it carries unsent taps it is marked so (the display keeps it over a server
-  // copy no newer) and kept by the bridge past this sheet, which rebuilds it
-  // from the outbox until the server has answered every tap (bc-dfol, D2 (c)).
-  const overlaySig = tapMode ? JSON.stringify([m.subResults, m.encho, m.scoreVersion, m.status, teamBoardOf(tapBoard).unsent]) : "";
-  const overlayRef = useLatestRef({ mHost, teamFold });
-  useEffect(() => {
-    if (!overlaySig) return;
-    const { mHost, teamFold } = overlayRef.current;
-    const built = teamBoardFor(mHost, teamFold);
-    if (!built) return;
-    publishBoardOverlay(built.match, { unsent: built.unsent });
-    if (built.unsent) keepBoardOverlay(mHost.compId, mHost.id, () => teamBoardFor(mHost, teamFold));
-    else dropKeptBoardOverlay(mHost.compId, mHost.id);
-  }, [overlaySig, overlayRef]);
-  // The server board as of the PREVIOUS committed render, which is what makes
-  // "did the operator touch this row?" answerable: local === prior means they
-  // did not. Updated AFTER the adopt is registered, so the adopt reads the
-  // value from the render BEFORE the change — the same ordering rule the hook
-  // uses for its dirty flag. In an effect, never during render, so a discarded
-  // render cannot advance the baseline past a board that was never shown.
-  useEffect(() => { prevServerSubsRef.current = serverSubs; prevTapModeRef.current = tapMode; });
 
   // The ways out, the keyboard and the pinned bars' heights live in
   // admin_scoring_team_frame.jsx.

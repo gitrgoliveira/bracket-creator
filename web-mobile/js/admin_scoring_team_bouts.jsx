@@ -313,6 +313,11 @@ export function reconcileRowsToPositions(rows, serverRows) {
 // literals at the three render sites.
 export const SQUAD_MEMBER_LABEL_STYLE = { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, flexShrink: 0 };
 
+// The daihyosen row's slot key: the key the member resolver answers a representative
+// under, and the slot the sheet lists that row as (positions, admin_scoring_team.jsx).
+// It names the representative's slot, not a lineup position, and no lineup holds it.
+export const REPRESENTATIVE_KEY = "daihyosen";
+
 // pickDaihyosenRepresentative: the write behind a representative picked, typed or
 // cleared on the daihyosen row (bc-dhrp). It stores ONLY the side's member id
 // (`${side}MemberIdOverride`): the row's names stay the TEAM names, which placeHt

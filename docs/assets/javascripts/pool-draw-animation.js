@@ -84,14 +84,14 @@
       {
         "id": "crowded-dojo",
         "label": "Six pools of four",
-        "blurb": "The same twenty-four entrants, ten of them from Ashford. Ten members cannot fit into six pools one apiece, so some of them must share, and the draw spreads them two, two, two, two, one and one.",
+        "blurb": "The same twenty-four names in different dojos, ten of them from Ashford. Ten members cannot fit into six pools one apiece, so some of them must share, and the draw spreads them two, two, two, two, one and one.",
         "poolSize": 4,
         "poolSizeIsMaximum": true,
         "courts": 1,
         "poolWinners": 1,
         "poolNames": ["Pool A", "Pool B", "Pool C", "Pool D", "Pool E", "Pool F"],
         "poolSizes": [4, 4, 4, 4, 4, 4],
-        "winnerSlots": [0, 1, 2, 3, 4, 5],
+        "winnerSlots": [0, 2, 3, 4, 6, 7],
         "roster": [
           {"name": "Abbott", "dojo": "Ashford"},
           {"name": "Barrow", "dojo": "Brookvale"},
@@ -119,23 +119,26 @@
           {"name": "Yates", "dojo": "Eastleigh"}
         ],
         "poolsAfterDescent": [
-          ["Abbott", "Hale", "Naylor", "Tate"],
-          ["Barrow", "Grady", "Quinn", "Vance"],
-          ["Dalton", "Keane", "Rowe", "Sharpe"],
-          ["Ellis", "Mercer", "Usher", "Wren"],
+          ["Abbott", "Hale", "Quinn", "Rowe"],
+          ["Barrow", "Grady", "Mercer", "Vance"],
+          ["Dalton", "Keane", "Naylor", "Wren"],
+          ["Ellis", "Sharpe", "Tate", "Usher"],
           ["Chase", "Judd", "Lowry", "Pike"],
           ["Fenn", "Innes", "Oakes", "Yates"]
         ],
         "exchanges": [
-          {"a": "Dalton", "b": "Yates"}
+          {"a": "Abbott", "b": "Dalton", "why": "Coalport's first meeting in the knockout now comes later."},
+          {"a": "Dalton", "b": "Naylor", "why": "Naylor and Wren no longer share a pool. Coalport could meet earlier again, but different pools come first."},
+          {"a": "Hale", "b": "Vance", "why": "Coalport's first meeting in the knockout now comes later."},
+          {"a": "Ellis", "b": "Pike", "why": "Eastleigh's first meeting in the knockout now comes later."}
         ],
         "pools": [
-          ["Abbott", "Hale", "Naylor", "Tate"],
-          ["Barrow", "Grady", "Quinn", "Vance"],
-          ["Yates", "Keane", "Rowe", "Sharpe"],
-          ["Ellis", "Mercer", "Usher", "Wren"],
-          ["Chase", "Judd", "Lowry", "Pike"],
-          ["Fenn", "Innes", "Oakes", "Dalton"]
+          ["Naylor", "Vance", "Quinn", "Rowe"],
+          ["Barrow", "Grady", "Mercer", "Hale"],
+          ["Abbott", "Keane", "Dalton", "Wren"],
+          ["Pike", "Sharpe", "Tate", "Usher"],
+          ["Chase", "Judd", "Lowry", "Ellis"],
+          ["Fenn", "Innes", "Oakes", "Yates"]
         ]
       }
     ]
@@ -483,12 +486,13 @@
 
   // exchangeSteps turns the recorded exchanges into steps of their own. The
   // widget replays the descent, but it does not re-run the exchange pass that
-  // follows it: those exchanges are recorded alongside the roster and pinned
-  // against the application by a Go test, so what the board ends on is the
-  // draw the application makes, not an approximation of it.
+  // follows it: those exchanges are recorded alongside the roster, and a Go
+  // test checks that they end on the application's pools, seat for seat, so
+  // what the board ends on is the draw the application makes, not an
+  // approximation of it.
   function exchangeSteps(preset, placedCount) {
     var closing = "Every competitor is placed. The draw now looks at the finished sheet for " +
-      "an exchange that would keep a dojo apart for longer.";
+      "an exchange that would keep dojo-mates apart better.";
     if (!preset.exchanges.length) {
       return [{
         kind: "settled",
@@ -503,8 +507,8 @@
         a: ex.a,
         b: ex.b,
         why: (i === 0 ? closing + " " : "") + ex.a + " and " + ex.b +
-          " trade pools, which pushes their dojos' first meeting later in the knockout. " +
-          "Exchanging is the last thing the draw does."
+          " trade pools. " + ex.why +
+          (i === preset.exchanges.length - 1 ? " Exchanging is the last thing the draw does." : "")
       };
     });
   }

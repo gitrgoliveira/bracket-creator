@@ -87,9 +87,13 @@ func (e *Engine) SeedWarningsFor(comp *state.Competition) []string {
 	if t, tErr := e.store.LoadTournament(); tErr == nil {
 		tourn = t
 	}
-	numCourts := len(CompetitionCourts(comp, tourn))
-	draw := poolDraw(comp, pools, numCourts)
-	if draw == nil {
+	bracket, err := e.store.LoadBracket(comp.ID)
+	if err != nil {
+		return nil
+	}
+	// The saved knockout: the layout rules may have changed since it was drawn.
+	draw, err := EliminationDraw(comp, pools, bracket, len(CompetitionCourts(comp, tourn)))
+	if err != nil {
 		return nil
 	}
 	return helper.SeedPlacementWarnings(draw, pools)

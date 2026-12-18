@@ -73,7 +73,7 @@ func TestGenerateDrawHandler(t *testing.T) {
 // still broadcast EventTournamentUpdated when the pre-flight itself
 // SUCCEEDED (assigned a prefix, saved it) but the subsequent engine call
 // then fails for an UNRELATED reason (here, StartCompetition's own
-// "no participants" guard). The prefix assignment already landed in
+// "There is nobody to draw" guard). The prefix assignment already landed in
 // config.md even though this request is now failing, so open clients must
 // still be told to refetch rather than show stale state until reload --
 // exactly the same rule respondNumberPrefixPreflightError applies to the
@@ -89,7 +89,7 @@ func TestPOSTStart_PreflightAssignsThenEngineCallFails_StillBroadcasts(t *testin
 		Courts: []string{"A"}, PoolSize: 3, PoolWinners: 2, Status: state.CompStatusSetup,
 		// NumberPrefix intentionally blank: the pre-flight assigns it.
 		// Deliberately no participants saved: StartCompetition's own draw
-		// pipeline fails with "no participants", unrelated to the pre-flight.
+		// pipeline fails with "There is nobody to draw", unrelated to the pre-flight.
 	}))
 
 	ch := hub.Subscribe()
@@ -99,7 +99,7 @@ func TestPOSTStart_PreflightAssignsThenEngineCallFails_StillBroadcasts(t *testin
 	req, _ := http.NewRequest("POST", "/api/competitions/"+cid+"/start", nil)
 	r.ServeHTTP(w, req)
 	require.Equalf(t, http.StatusBadRequest, w.Code, "response: %s", w.Body.String())
-	assert.Contains(t, w.Body.String(), "no participants")
+	assert.Contains(t, w.Body.String(), "There is nobody to draw")
 
 	stored, err := store.LoadCompetition(cid)
 	require.NoError(t, err)

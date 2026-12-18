@@ -61,6 +61,8 @@ const TOURNAMENT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3
 //   bc_minted_members_v1       the member ids this device minted
 //   bc_dropped_member_ids_v1   the member ids that provably never were
 //   bc_court_control_answer_v1 the last court-control answer per shiaijo (session)
+//   bc_unseated_agreed_v1      the competitions started although their knockout
+//                              leaves people out (unseated_confirm.jsx)
 //   bc_reveal_keys             the reveal keys, per competition
 //   bc_watchlist               the competitors and dojos a reader follows
 //   bc_watch_primary           the one of them the reader pinned first
@@ -80,6 +82,7 @@ export const TOURNAMENT_KEY_NAMES = Object.freeze([
     'bc_minted_members_v1',
     'bc_dropped_member_ids_v1',
     'bc_court_control_answer_v1',
+    'bc_unseated_agreed_v1',
     'bc_reveal_keys',
     'bc_watchlist',
     'bc_watch_primary',

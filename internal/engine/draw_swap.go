@@ -143,7 +143,7 @@ type swapSnapshot struct {
 // swapPlan is a swap worked out on copies of the snapshot's draw: the new
 // pools, pool matches and bracket, which of them changed, the lineups that
 // move with a swapped team, and the answer. save stages the changed draw
-// files in the transaction, saveLineups the lineups after them.
+// files in the transaction, lineups.save the lineups after them.
 type swapPlan struct {
 	pools              []helper.Pool
 	poolMatches        []state.MatchResult
@@ -151,7 +151,7 @@ type swapPlan struct {
 	poolsChanged       bool
 	poolMatchesChanged bool
 	bracketChanged     bool
-	lineups            swapLineups
+	lineups            lineupMoves
 	answer             SwapResult
 }
 
@@ -182,7 +182,7 @@ func (e *Engine) SwapDrawPlaces(compID string, req SwapRequest) (*SwapResult, er
 		if err := plan.save(tx, compID); err != nil {
 			return err
 		}
-		return plan.saveLineups(e, tx, snap.comp)
+		return plan.lineups.save(e, tx, snap.comp)
 	})
 	if err != nil {
 		return nil, err

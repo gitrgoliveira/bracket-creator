@@ -11,7 +11,7 @@ import (
 // This file exercises the dojo-tree descent
 // (assignUnseededByDojoTree and friends, bottom of
 // pool_distribution_tree_aware.go, bc-dojo-least-conflicted-pool) IN
-// ISOLATION, without the winner-path pairwise-exchange pass
+// ISOLATION, without the winner-path exchange pass
 // (improveDojoMeetings) that runs immediately after it in production
 // (buildPoolPhaseTreeAwareCore's own step 3 then step 4). Isolating the
 // descent this way is what lets TestDojoTreeDescent_PoolWinnersTwoRegression
@@ -38,6 +38,7 @@ func buildPoolPhaseDojoTree(players []Player, poolSize int, isMax bool, numCourt
 	seeded, unseeded := partitionSeeded(players)
 
 	seedIdx := placeSeedIndices(seeded, numPools, clampCourts(drawCourts), len(players))
+	seedPoolIdx := make(map[int]int, len(seeded))
 	for si, idx := range seedIdx {
 		if idx < 0 {
 			continue
@@ -46,9 +47,11 @@ func buildPoolPhaseDojoTree(players []Player, poolSize int, isMax bool, numCourt
 		poolIdx := idx % numPools
 		p.PoolPosition = int64(len(pools[poolIdx].Players) + 1)
 		pools[poolIdx].Players = append(pools[poolIdx].Players, p)
+		seedPoolIdx[p.Seed] = poolIdx
 	}
 
-	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, qualifierMode{ExtraQualifiers: QualifierModeStandard})
+	mode := qualifierMode{ExtraQualifiers: QualifierModeStandard, SeedPoolIndex: seedPoolIdx}
+	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, mode)
 	ids, _ := newDojoIDCacheFor(players)
 	if err := assignUnseededByDojoTree(pools, targetSizes, unseeded, qualifierSlots, ids); err != nil {
 		return nil, 0, err
@@ -140,7 +143,7 @@ func TestDojoTreeDescent_UniqueDojoIdentity(t *testing.T) {
 
 // TestDojoTreeDescent_PoolWinnersTwoRegression is bc-dojo-least-conflicted-pool's
 // pinned example of the ONE gap the descent alone could not close, and of
-// the winner-path pairwise exchange (improveDojoMeetings, wired into
+// the winner-path exchange (improveDojoMeetings, wired into
 // production as buildPoolPhaseTreeAwareCore's step 4) CLOSING it: the exact
 // shape that motivated the OLD pipeline's three-way rotation (5 pools of
 // 3, four 3-member dojos, poolWinners 2). Both the descent alone and full
@@ -263,7 +266,7 @@ func TestDojoTreeDescent_DojoOptimumGuard(t *testing.T) {
 }
 
 // TestProduction_DeepOversubscription_SpreadTierClosesLastSeat is the
-// pinned regression for improveDojoMeetings' tier (a) (cap excess, this
+// pinned regression for improveDojoMeetings' tier (a) (pool sharing, this
 // file's own top-of-file... see pool_distribution_tree_aware.go's
 // improveDojoMeetings doc comment for the tier's full rationale): the
 // "dojo/deep-oversubscription" shape (draw_shapes_golden_test.go, 24
@@ -275,7 +278,7 @@ func TestDojoTreeDescent_DojoOptimumGuard(t *testing.T) {
 // PLACEMENT can route around that. The exchange pass, running AFTER every
 // player already has a seat, can: it trades a member of the over-cap pool
 // for a member of a different dojo sitting in an at-cap-minus-one pool,
-// which strictly reduces total excess with no forward-only guard's
+// which strictly reduces pool sharing with no forward-only guard's
 // blindness to contend with. Operator ruling: "provably irreducible" was
 // wrong for the shipped (descent-alone) placement ORDER specifically, not
 // for this problem in general -- the OLD (pre-descent) fill+repair

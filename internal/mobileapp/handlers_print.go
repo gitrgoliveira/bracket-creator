@@ -110,12 +110,16 @@ func RegisterPrintHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.E
 
 		// Export all competitions to XLSX workbooks. A Swiss competition (no
 		// static bracket; Swiss export is not yet implemented -- mp-4n9n) or
-		// one whose stored bracket no longer matches its current settings
-		// (engine.ErrBracketDrawMismatch) is skipped rather than aborting the
+		// one with no draw that cannot be laid out blank is skipped rather than aborting the
 		// whole booklet; skipped is reported to the operator below via both a
 		// response header and a text entry inside the ZIP, since a streamed
 		// application/zip response has no JSON body to carry a warning in.
-		sources, skipped, err := eng.ExportTournamentWorkbooksWith(workDir, engine.ExportOptions{NoQR: noQR})
+		sources, skipped, err := eng.ExportTournamentWorkbooksWith(workDir, engine.ExportOptions{
+			NoQR: noQR, KnockoutNotPrinted: !pdf.PrintsKnockout(printType),
+		})
+		if respondKnockoutLeavesOut(c, err) {
+			return
+		}
 		if err != nil {
 			internalError(c, err, "export workbooks")
 			return
@@ -265,8 +269,7 @@ func skippedCompetitionsDetail(skipped []engine.SkippedCompetition) []gin.H {
 // skippedCompetitionsHeaderValue renders the skipped-competition list as a
 // single HTTP header value, entries joined by " | " (header values cannot
 // carry newlines). The delimiter is deliberately NOT "; ": our own sentinel
-// reason strings (engine.ErrSwissExportUnsupported,
-// engine.ErrBracketDrawMismatch) contain semicolons, so joining on "; "
+// reason strings (engine.ErrSwissExportUnsupported) contain semicolons, so joining on "; "
 // would let a single reason parse back as two entries and silently drop
 // the tail on the JS side. No reason string may contain "|" either --
 // TestSentinelReasonsContainNoDelimiterPipe pins that.
@@ -296,10 +299,9 @@ func skippedCompetitionsHeaderValue(skipped []engine.SkippedCompetition) string 
 // alone would be invisible to anyone who just downloads and opens the file.
 //
 // No generic trailing explanation is appended: each entry's Reason IS the
-// sentinel's own message (engine.ErrSwissExportUnsupported or
-// engine.ErrBracketDrawMismatch), and both are already written to be
-// operator-actionable on their own -- a shared paragraph describing only one
-// of the two possible causes would mislabel the other whenever both kinds of
+// sentinel's own message (engine.IsUnexportable), already written to be
+// operator-actionable on its own -- a shared paragraph describing only one
+// cause would mislabel the others whenever two kinds of
 // skip land in the same booklet.
 func writeSkippedCompetitionsEntry(zw *zip.Writer, skipped []engine.SkippedCompetition) error {
 	var body strings.Builder

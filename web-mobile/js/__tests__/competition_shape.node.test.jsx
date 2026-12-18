@@ -18,7 +18,7 @@ import {
   normalizeConfigForFormat,
   normalizeConfigForKind, DEFAULT_TEAM_SIZE, MIN_TEAM_SIZE, LABEL_TEAM_SIZE,
   kindChangeBlockedReason,
-  poolSettingsError,
+  poolSettingsError, MOST_EXTRA_QUALIFIER_WINNERS,
   swissSettingsError, MIN_SWISS_ROUNDS,
   resolveTeamSize, teamSizeError,
   resolvePoolSizeMode, POOL_SIZE_MODE_MAX, POOL_SIZE_MODE_MIN,
@@ -555,19 +555,19 @@ describe('poolSettingsError', () => {
   // competition to "mixed" on the Settings screen leaves that 0/0 staged
   // with nothing else touched.
   it('flags the stored-league/knockout 0/0 combination once format is mixed', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 0, 0)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, 0, 0)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags a NaN poolSize (cleared input) as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, NaN, 2)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, NaN, 2)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags a fractional poolSize as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 2.5, 1)).toBe('Players per pool must be a whole number ≥ 3.');
+    expect(poolSettingsError(FORMAT_MIXED, 2.5, 1)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
-  it('flags poolSize 2 (one below the floor) as the players message', () => {
-    expect(poolSettingsError(FORMAT_MIXED, 2, 1)).toBe('Players per pool must be a whole number ≥ 3.');
+  it('flags poolSize 1 (one below the floor) as the players message', () => {
+    expect(poolSettingsError(FORMAT_MIXED, 1, 1)).toBe('Players per pool must be a whole number ≥ 2.');
   });
 
   it('flags an invalid winners count (0 or NaN) once poolSize is valid', () => {
@@ -577,6 +577,32 @@ describe('poolSettingsError', () => {
 
   it('is null for the smallest legal combination', () => {
     expect(poolSettingsError(FORMAT_MIXED, 3, 1)).toBeNull();
+  });
+
+  it('flags winners above 2 when a non-standard extraQualifiers choice is picked', () => {
+    const goSrc = readFileSync(
+      resolve(__dirname, '..', '..', '..', 'internal', 'helper', 'draw_pool_knockout.go'),
+      'utf8',
+    );
+    const m = goSrc.match(/const MostExtraQualifierWinners = (\d+)/);
+    expect(m).not.toBeNull();
+    expect(MOST_EXTRA_QUALIFIER_WINNERS).toBe(Number(m[1]));
+    const msg = 'Winners per pool must be 1 or 2 for Oversized send +1 and Fit the knockout. Lower it, or pick Standard.';
+    expect(poolSettingsError(FORMAT_MIXED, 4, 3, 'larger-pools')).toBe(msg);
+    expect(poolSettingsError(FORMAT_MIXED, 4, 3, 'fill-bracket')).toBe(msg);
+  });
+
+  it('allows winners up to 2 with extra qualifiers and any valid winners with Standard', () => {
+    expect(poolSettingsError(FORMAT_MIXED, 4, 2, 'larger-pools')).toBeNull();
+    expect(poolSettingsError(FORMAT_MIXED, 4, 2, 'fill-bracket')).toBeNull();
+    expect(poolSettingsError(FORMAT_MIXED, 4, 3, '')).toBeNull();
+    expect(poolSettingsError(FORMAT_MIXED, 4, 3, undefined)).toBeNull();
+  });
+
+  it('ignores extraQualifiers on non-mixed formats even when winners is above 2', () => {
+    for (const format of [FORMAT_KNOCKOUT, FORMAT_LEAGUE, FORMAT_SWISS, '', undefined]) {
+      expect(poolSettingsError(format, 4, 3, 'larger-pools')).toBeNull();
+    }
   });
 });
 

@@ -1804,7 +1804,7 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
                   // BEFORE the owner shows the start, so a Not yet leaves the
                   // board as it was (Start still offered, the match scheduled)
                   // and nothing is begun. Only when it asks is anything awaited.
-                  if (firstResultAsks(m.compId) && !(await confirmFirstResultFor(m, true))) return;
+                  if (firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
                   const startPatch = buildPatch("running");
                   // The owner shows the start at once, with the score it
                   // carries (the draft), and reads its answer as it comes.

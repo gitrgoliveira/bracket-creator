@@ -18,7 +18,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 	// The settings refusals come before the seeds: a stale seed row is a plain
 	// error, and it must not hide the 400 that names the setting to fix.
 	if err := refuseUnformablePoolConfig(comp); err != nil {
-		return nil, wrapValidationErrorf(err, "competition %s cannot start: %s", comp.ID, err.Error())
+		return nil, wrapValidationErrorf(err, "The draw cannot be made: %s", err.Error())
 	}
 
 	// helper.Player is a type alias for domain.Player (NFR-007); the
@@ -43,7 +43,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 	// assume 400 was the considered answer.
 	pools, drawCourts, err := formPools(comp, players)
 	if err != nil {
-		return nil, wrapValidationErrorf(err, "competition %s cannot start: %s", comp.ID, err.Error())
+		return nil, wrapValidationErrorf(err, "The draw cannot be made: %s", err.Error())
 	}
 
 	helper.NumberPools(pools, comp.EffectiveNumberPrefix())
@@ -132,12 +132,12 @@ func formPools(comp *state.Competition, players []domain.Player) (pools []helper
 	// court list means one unnamed court.
 	numCourts := max(len(comp.Courts), 1)
 
-	if poolFedKnockout && comp.ExtraQualifiers == state.ExtraQualifiersFillBracket {
+	if fitsKnockout(comp) {
 		// bc-qual LP-4: pool COUNT comes from a different formation objective
 		// (helper.FillBracketPoolCount) than the standard min-mode
 		// floor(n/PoolSize). isMax is irrelevant here: fill-bracket is gated to
 		// minimum-players-per-pool sizing by state.ValidateExtraQualifiers above.
-		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, comp.PoolSize, numCourts)
+		pools, drawCourts, err = helper.BuildPoolPhaseFillBracket(players, comp.PoolSize, numCourts, comp.EffectivePoolWinners())
 	} else {
 		// BuildPoolPhaseTreeAwareWithMode, not plain helper.BuildPoolPhase
 		// (bc-dojo Phase 4): BuildPoolPhase's poolWinners is FIXED at its
@@ -193,6 +193,19 @@ func formPools(comp *state.Competition, players []domain.Player) (pools []helper
 	return pools, drawCourts, nil
 }
 
+// fitsKnockout reports whether comp's pools are cut to fill its knockout ("Fit
+// the knockout"). The setting means nothing to a format with no pool-fed one.
+func fitsKnockout(comp *state.Competition) bool {
+	return comp.Format == state.CompFormatMixed && comp.ExtraQualifiers == state.ExtraQualifiersFillBracket
+}
+
+// fitsOnePerPool reports whether helper.FillBracketPoolCourts says which shiaijo
+// runs which of comp's pools. Every other draw, Fit the knockout at two winners per
+// pool included, has the usual shares (helper.AssignPoolsToCourts).
+func fitsOnePerPool(comp *state.Competition) bool {
+	return fitsKnockout(comp) && comp.EffectivePoolWinners() == 1
+}
+
 // createPoolMatches fills each pool's matches, everyone against everyone when
 // the competition is round robin and the ring (each fights two) otherwise, and
 // reports whether they carry a round.
@@ -216,6 +229,9 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 // prints the order and the shiaijo the draw would.
 func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool) (results []state.MatchResult, leagueSlots []int) {
 	courtAssign := helper.AssignPoolsToCourts(len(pools), drawCourts)
+	if fitsOnePerPool(comp) {
+		courtAssign = helper.FillBracketPoolCourts(pools, comp.PoolSize, drawCourts)
+	}
 	for pi, p := range pools {
 		poolCourts := []string{""}
 		if len(comp.Courts) > 0 {

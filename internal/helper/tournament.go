@@ -544,15 +544,15 @@ func PoolCount(numPlayers, poolSize int, isMax bool) int {
 // constraints above -- the same numPools/drawCourts derivation, seeds
 // placed before the unseeded, ReorderPoolsForCourts last -- inside a
 // forward pass (assignUnseededByDojoTree) that can see the whole knockout
-// tree before it places anyone, followed by a narrow pairwise-exchange
+// tree before it places anyone, followed by a narrow exchange
 // pass (improveDojoMeetings) that closes the one residual the forward pass
 // alone cannot see. That exchange pass is a different animal from the
 // deleted post-fill repair: it is scored on a four-tier lexicographic
-// objective led by a total spread-cap excess delta, then the winner-path
+// objective led by the pairs of dojo-mates sharing a pool, then the winner-path
 // metric, then an all-qualifier best-effort tie-break (see
-// improveDojoMeetings' own doc comment for the full tier list), touches
-// only unseeded-for-unseeded swaps, and is a no-op on the
-// unique-dojo and single-dojo cases the old repair also left untouched
+// improveDojoMeetings' own doc comment for the full tier list), moves
+// only unseeded competitors, and is a no-op on the
+// unique-dojo case the old repair also left untouched
 // (see BuildPoolPhaseTreeAware's own doc comment for the full pipeline).
 //
 // poolWinners is fixed at defaultPoolWinners (2, the documented
@@ -598,8 +598,8 @@ func BuildPoolPhase(players []Player, poolSize int, isMax bool, numCourts int) (
 // and scoring every unseeded placement against the tree fill-bracket mode
 // actually builds (BuildKnockoutDrawFillBracket) rather than the standard
 // uniform one.
-func BuildPoolPhaseFillBracket(players []Player, minSize int, numCourts int) ([]Pool, int, error) {
-	return BuildPoolPhaseFillBracketTreeAware(players, minSize, numCourts)
+func BuildPoolPhaseFillBracket(players []Player, minSize, numCourts, poolWinners int) ([]Pool, int, error) {
+	return BuildPoolPhaseFillBracketTreeAware(players, minSize, numCourts, poolWinners)
 }
 
 // poolTargetSizes is CreatePools' pool-COUNT-and-SIZE arithmetic, extracted

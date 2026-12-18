@@ -303,25 +303,23 @@ func TestRoundLineups_EveryMatchOfARealDrawShowsWhatV211Showed(t *testing.T) {
 }
 
 // TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups: a draw that fails after it
-// wrote its matches (here the fill-bracket half-capacity refusal, which
-// generatePoolPreviewBracket raises once generatePools has saved the pools) leaves
+// wrote its matches (here one stopped once generatePools has saved them) leaves
 // the competition in Setup, with those matches on disk. The write that saved them
 // gave every legacy team a lineup at each match it was seated in and recorded the
-// pairs. The operator seeds the field, as the refusal advises, and retries: the new
-// draw reuses the match ids with other pairings, so what the failed attempt
-// settled belongs to a draw that no longer exists. The retried draw is settled
-// from nothing, and each team shows what v2.1.1 showed at the matches of the draw
-// that stands.
+// pairs. The operator seeds more of the field and retries: the new draw reuses the
+// match ids with other pairings, so what the failed attempt settled belongs to a
+// draw that no longer exists. The retried draw is settled from nothing, and each
+// team shows what v2.1.1 showed at the matches of the draw that stands.
 func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 	_, seed, dir := setupTestEngine(t)
 	const compID = "round-lineups-retried-draw"
-	createTestCompetition(t, seed, compID, state.CompFormatMixed, 3, func(c *state.Competition) {
+	createTestCompetition(t, seed, compID, state.CompFormatMixed, 5, func(c *state.Competition) {
 		c.Kind, c.TeamSize = "team", 3
 		c.PoolWinners = 1
 		c.ExtraQualifiers = state.ExtraQualifiersFillBracket
-		c.Courts = []string{"A", "B", "C", "D"}
+		c.Courts = courtLabels(8)
 	})
-	names := make([]string, 18)
+	names := make([]string, 50)
 	players := make([]domain.Player, len(names))
 	for i := range names {
 		names[i] = fmt.Sprintf("Team%02d", i)
@@ -339,7 +337,7 @@ func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 	// round the match was read at.
 	var legacy []domain.TeamLineup
 	for _, name := range names {
-		for round := 0; round <= 3; round++ {
+		for round := 0; round <= 5; round++ {
 			legacy = append(legacy, domain.TeamLineup{
 				TeamID: ids[name], CompetitionID: compID, Round: round,
 				Positions: map[domain.Position]string{domain.PositionNumbered(1): fmt.Sprintf("%s-round%d", name, round)},
@@ -347,13 +345,26 @@ func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 		}
 	}
 	writeLegacyLineups(t, seed, dir, compID, legacy)
+	saveSeeds := func(store *state.Store, n int) {
+		seeds := make([]domain.SeedAssignment, n)
+		for i := range seeds {
+			seeds[i] = domain.SeedAssignment{Name: names[i], SeedRank: i + 1}
+		}
+		require.NoError(t, store.SaveSeeds(compID, seeds))
+	}
+	saveSeeds(seed, 6)
 	store, err := state.NewStore(dir) // the upgrade: the load repair runs
 	require.NoError(t, err)
 	eng := New(store)
 
-	err = eng.StartCompetition(compID)
-	var refusal *ValidationError
-	require.ErrorAs(t, err, &refusal, "precondition: the unseeded draw is refused after its pools were saved")
+	stopped, err := store.LoadCompetition(compID)
+	require.NoError(t, err)
+	roster, err = store.LoadParticipants(compID, false)
+	require.NoError(t, err)
+	seeds, err := store.LoadSeeds(compID)
+	require.NoError(t, err)
+	_, err = eng.generatePools(stopped, roster, seeds, nil)
+	require.NoError(t, err)
 	failed, err := store.LoadPoolMatches(compID)
 	require.NoError(t, err)
 	require.NotEmpty(t, failed, "precondition: the failed attempt left its matches on disk")
@@ -373,12 +384,8 @@ func TestRoundLineups_ARetriedDrawIsGivenItsOwnLineups(t *testing.T) {
 		}
 	}
 
-	var seeds []domain.SeedAssignment
-	for i := 0; i < 4; i++ {
-		seeds = append(seeds, domain.SeedAssignment{Name: names[i], SeedRank: i + 1})
-	}
-	require.NoError(t, store.SaveSeeds(compID, seeds))
-	require.NoError(t, eng.StartCompetition(compID), "the seeded draw succeeds")
+	saveSeeds(store, 8)
+	require.NoError(t, eng.StartCompetition(compID), "the draw with eight seeds succeeds")
 
 	pool, err := store.LoadPoolMatches(compID)
 	require.NoError(t, err)

@@ -16,8 +16,10 @@
 //
 // What it knows about a competition comes from the surfaces that hold it
 // (noteFirstResultCompetitions): the court console notes its court feed, and an
-// admin host notes the tournament it shows. A competition no surface has noted
-// is not asked about; nothing is fetched to find out.
+// admin host notes the tournament it shows. The public page of a self-run
+// tournament notes the second question below alone (notePublicCompetitions). A
+// competition no surface has noted is not asked about; nothing is fetched to
+// find out.
 //
 // Every door asks through confirmFirstResult, the one question:
 // attemptScoreWrite (write_result.jsx), which every editor's start, finish and
@@ -43,9 +45,24 @@
 // the bounce of the tap that opened it (useOpenedTapGuard), so a double tap on
 // Start never answers it.
 //
+// The same doors ask a second question, before the first KNOCKOUT match of a
+// competition whose saved knockout leaves pool winners out
+// (unseated_confirm.jsx owns it: its words, when it asks, what is remembered).
+// So every caller names the match too, and one call asks whichever of the two
+// is due. Behind every screen, API.recordScore and API.recordDecision ask as
+// well (askFirstResult, api_client_matches.jsx): they are the two calls that
+// record a result. The representative bout add, API.recordDaihyosen, also
+// starts a not-started match; its one caller (runRepBoutChange in
+// admin_scoring_team.jsx) asks first and pre-saves a scheduled match through
+// the score path before the add. A new way to record or start a match must go
+// through those calls, or ask for itself.
+//
 // Import-only, like the leaves it reads.
 
 import { competitionHasRecordedResult } from './recorded_result.jsx';
+import {
+    noteUnseated, unseatedAsks, unseatedConfirm, unseatedKept, agreeUnseated, forgetUnseatedAgreement, resetUnseatedConfirm,
+} from './unseated_confirm.jsx';
 import { drawHiddenFromPublic, startHiddenDrawMessage } from './draw_visibility.jsx';
 
 // The competitions noted, by id: { name, awaits, hiddenDraw } where `awaits` is
@@ -76,6 +93,19 @@ export function noteFirstResultCompetitions(comps, tournament) {
             hiddenDraw: drawHiddenFromPublic(tournament, c),
         });
         if (!c.status || c.status === 'setup') agreed.delete(c.id);
+        noteUnseated(c);
+    }
+}
+
+// notePublicCompetitions: the same for the public page of a self-run
+// tournament, whose participants start their own matches. Only who the knockout
+// leaves out is noted: a participant is never asked whether to start the
+// competition. Never call it in an officiated tournament: the public answers
+// there carry no count, which would read as nobody missing and forget what this
+// device's organiser agreed to.
+export function notePublicCompetitions(comps) {
+    for (const c of comps || []) {
+        if (c && c.id) noteUnseated(c);
     }
 }
 
@@ -83,6 +113,7 @@ export function noteFirstResultCompetitions(comps, tournament) {
 // discarded, so an agreement given for the draw before it no longer holds.
 export function forgetFirstResultAgreement(compId) {
     agreed.delete(compId);
+    forgetUnseatedAgreement(compId);
 }
 
 // writeRecordsResult: whether a write would record a result, so start a drawn
@@ -95,11 +126,17 @@ export function writeRecordsResult(result) {
     return result.status === 'running' || result.status === 'completed';
 }
 
-// firstResultAsks: whether a write to competition `compId` asks first: it is
-// noted as drawn with nothing recorded, and the operator has not agreed yet.
-export function firstResultAsks(compId) {
+// startAsks: whether a write would start competition `compId`: it is noted as
+// drawn with nothing recorded, and the operator has not agreed yet.
+function startAsks(compId) {
     const n = noted.get(compId);
     return !!n && n.awaits && !agreed.has(compId);
+}
+
+// firstResultAsks: whether a write that records a result for `matchId` asks
+// first, either question.
+export function firstResultAsks(compId, matchId) {
+    return startAsks(compId) || unseatedAsks(compId, matchId);
 }
 
 // What the question says. `name` is the competition's, `label` the match's as
@@ -123,25 +160,50 @@ export function firstResultConfirm({ name, label, starts, hiddenDraw = false }) 
 // attemptScoreWrite throws, marked firstResultCancelled).
 export const FIRST_RESULT_CANCELLED = 'Not recorded: the competition was not started.';
 
-// confirmFirstResult: ask, when the write asks (firstResultAsks), and answer
-// whether to go on. True with no question when it does not ask; true when the
-// operator agrees, which is remembered for the competition; false when they
-// keep it back or the dialog could not open.
-export async function confirmFirstResult({ confirmDialog, compId, label = '', starts = false }) {
-    if (!firstResultAsks(compId)) return true;
-    let ok = false;
-    try {
-        ok = typeof confirmDialog === 'function'
-            && !!(await confirmDialog(firstResultConfirm({ name: noted.get(compId).name, label, starts, hiddenDraw: noted.get(compId).hiddenDraw })));
-    } catch {
-        ok = false;
+// firstResultKept: that sentence for the question the operator said no to,
+// which is the first that still asks.
+export function firstResultKept(compId) {
+    return (!startAsks(compId) && unseatedKept(compId)) || FIRST_RESULT_CANCELLED;
+}
+
+// confirmFirstResult: ask what the write to `matchId` asks (firstResultAsks),
+// and answer whether to go on. True with no question when it asks nothing; true
+// when the operator agrees, which is remembered for the competition; false when
+// they keep it back or the dialog could not open.
+export async function confirmFirstResult({ confirmDialog, compId, matchId, label = '', starts = false }) {
+    const ask = async (question) => {
+        try {
+            return typeof confirmDialog === 'function' && !!(await confirmDialog(question));
+        } catch {
+            return false;
+        }
+    };
+    if (startAsks(compId)) {
+        const { name, hiddenDraw } = noted.get(compId);
+        if (!(await ask(firstResultConfirm({ name, label, starts, hiddenDraw })))) return false;
+        agreed.add(compId);
     }
-    if (ok) agreed.add(compId);
-    return ok;
+    if (unseatedAsks(compId, matchId)) {
+        if (!(await ask(unseatedConfirm(compId)))) return false;
+        agreeUnseated(compId);
+    }
+    return true;
+}
+
+// askFirstResult: confirmFirstResult for a door that answers with an error:
+// kept back, it throws firstResultKept, marked firstResultCancelled. Call it
+// only when firstResultAsks, so a write that asks nothing goes out in the same
+// tick.
+export async function askFirstResult(question) {
+    if (await confirmFirstResult(question)) return;
+    const kept = new Error(firstResultKept(question.compId));
+    kept.firstResultCancelled = true;
+    throw kept;
 }
 
 // For tests: forget every competition noted and every agreement.
 export function resetFirstResultConfirm() {
     noted.clear();
     agreed.clear();
+    resetUnseatedConfirm();
 }

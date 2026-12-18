@@ -30,11 +30,9 @@ import (
 
 // buildLargerPoolsOverrides mirrors state.Competition.QualifiersForPool's
 // larger-pools rule (poolWinners+1 for a pool whose participant count
-// exceeds minSize) directly off REAL, already-formed pools -- the same test
-// double cmd/create-pools.go's cliExtraQualifierOverrides and
-// internal/engine/knockout_skeleton.go's extraQualifierOverrides use their
-// own state.Competition for, reimplemented here since a helper-package test
-// cannot import internal/state (state imports helper).
+// exceeds minSize) directly off REAL, already-formed pools as
+// DrawPoolKnockout does; written out here since a helper-package test cannot
+// import internal/state (state imports helper).
 func buildLargerPoolsOverrides(pools []Pool, minSize, poolWinners int) map[int]int {
 	var overrides map[int]int
 	for i, p := range pools {
@@ -159,21 +157,15 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 				r = append(r, Player{Name: fmt.Sprintf("O%d", i), Dojo: fmt.Sprintf("D%02d", i)})
 			}
 
-			awarePools, drawCourts, err := BuildPoolPhaseFillBracketTreeAware(r, minSize, courts)
-			if err != nil {
-				// Not every (n, courts) combination has a valid
-				// FillBracketPoolCount formation; skip rather than fail the
-				// seam test on a shape this package's own formation rules
-				// already refuse.
-				continue
-			}
+			awarePools, drawCourts, err := BuildPoolPhaseFillBracketTreeAware(r, minSize, courts, 1)
+			require.NoError(t, err)
 
 			seeded, _ := partitionSeeded(r)
 			seedRanks := make([]int, len(seeded))
 			for i, p := range seeded {
 				seedRanks[i] = p.Seed
 			}
-			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, seedRanks)
+			numPoolsGot, _, ferr := FillBracketPoolCount(n, minSize, 1, seedRanks, courts)
 			require.NoError(t, ferr, tag)
 			base := make([]int, numPoolsGot)
 			for i := range base {
@@ -189,9 +181,9 @@ func TestQualifierModeSeam_FillBracket(t *testing.T) {
 
 			draftIdx, derr := SelectFillBracketDraftIndices(awarePools, minSize, drawCourts)
 			require.NoError(t, derr, tag)
-			awareDraw := BuildKnockoutDrawFillBracket(awarePools, draftIdx, drawCourts)
+			awareDraw := BuildKnockoutDrawFillBracket(awarePools, minSize, draftIdx, drawCourts)
 			require.NotNil(t, awareDraw, "%s: BuildKnockoutDrawFillBracket refused the mode-aware pools", tag)
-			blindDraw := BuildKnockoutDrawFillBracket(blindPools, draftIdx, drawCourts)
+			blindDraw := BuildKnockoutDrawFillBracket(blindPools, minSize, draftIdx, drawCourts)
 			require.NotNil(t, blindDraw, "%s: BuildKnockoutDrawFillBracket refused the mode-blind pools", tag)
 
 			awareRound := earliestMeetingRoundInDraw(awareDraw, awarePools, "Dojo0")

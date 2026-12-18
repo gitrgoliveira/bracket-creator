@@ -56,7 +56,7 @@ const fieldInput = (container, labelText) => {
   return label ? label.parentElement.querySelector('input') : null;
 };
 
-const POOL_ERR = 'Players per pool must be a whole number ≥ 3.';
+const POOL_ERR = 'Players per pool must be a whole number ≥ 2.';
 
 describe('bc-symm: Settings gates Save on poolSettingsError, change-scoped', () => {
   it('switching a stored knockout competition (poolSize 0) to "Pools + Knockout" blocks both Save buttons and shows the error, until the operator repairs the values', async () => {

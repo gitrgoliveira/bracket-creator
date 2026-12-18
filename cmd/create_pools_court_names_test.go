@@ -173,26 +173,26 @@ func TestCreatePools_ExtraQualifiersRejectsPoolWinnersZeroBeforeModeValidation(t
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "--pool-winners must be at least 1, got 0",
 		"the operator must be told the actual problem: an explicit, invalid --pool-winners value")
-	assert.NotContains(t, err.Error(), "requires pool winners = 1",
+	assert.NotContains(t, err.Error(), "too many for Oversized send +1",
 		"the old mode-specific rejection must not fire: the new check catches it first")
 	assert.NotContains(t, err.Error(), "outside what --extra-qualifiers",
 		"the old generic unsupported-shape rejection must not fire either")
 }
 
-// The rule's own case still has to reject: an explicit 2 is not "unset", and
-// must be refused by the same message.
-func TestCreatePools_ExtraQualifiersStillRejectsAnExplicitTwo(t *testing.T) {
+// The rule's own case still has to reject: an explicit 3 is more than either
+// setting draws.
+func TestCreatePools_ExtraQualifiersStillRejectsAnExplicitThree(t *testing.T) {
 	dir := t.TempDir()
 	o := &poolOptions{
 		filePath:        poolRoster(t, dir, 12),
 		outputPath:      filepath.Join(dir, "out.xlsx"),
-		numPlayers:      3,
-		poolWinners:     2,
+		numPlayers:      4,
+		poolWinners:     3,
 		courts:          2,
 		extraQualifiers: state.ExtraQualifiersLargerPools,
 		determined:      true,
 	}
 	err := o.run(nil, nil)
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "requires pool winners = 1")
+	assert.Contains(t, err.Error(), "3 winners per pool is too many for Oversized send +1")
 }

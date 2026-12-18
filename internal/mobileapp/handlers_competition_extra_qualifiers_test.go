@@ -53,15 +53,29 @@ func TestPOSTCompetition_ExtraQualifiers_Validation(t *testing.T) {
 			poolSizeMode:    "max",
 			poolWinners:     1,
 			wantStatus:      http.StatusBadRequest,
-			wantErrContains: "minimum-players-per-pool sizing",
+			wantErrContains: "a minimum number of players per pool is needed",
 		},
 		{
-			name:            "larger-pools rejected at poolWinners=2 under min sizing",
+			name:            "larger-pools rejected at poolWinners=3 under min sizing",
+			extraQualifiers: state.ExtraQualifiersLargerPools,
+			poolSizeMode:    "min",
+			poolWinners:     3,
+			wantStatus:      http.StatusBadRequest,
+			wantErrContains: "3 winners per pool is too many",
+		},
+		{
+			name:            "larger-pools accepted at poolWinners=2",
 			extraQualifiers: state.ExtraQualifiersLargerPools,
 			poolSizeMode:    "min",
 			poolWinners:     2,
-			wantStatus:      http.StatusBadRequest,
-			wantErrContains: "pool winners",
+			wantStatus:      http.StatusCreated,
+		},
+		{
+			name:            "fill-bracket accepted at poolWinners=2",
+			extraQualifiers: state.ExtraQualifiersFillBracket,
+			poolSizeMode:    "min",
+			poolWinners:     2,
+			wantStatus:      http.StatusCreated,
 		},
 		{
 			name:            "larger-pools accepted at min sizing, poolWinners=1",
@@ -76,7 +90,7 @@ func TestPOSTCompetition_ExtraQualifiers_Validation(t *testing.T) {
 			poolSizeMode:    "max",
 			poolWinners:     1,
 			wantStatus:      http.StatusBadRequest,
-			wantErrContains: "minimum-players-per-pool sizing",
+			wantErrContains: "a minimum number of players per pool is needed",
 		},
 		{
 			name:            "fill-bracket accepted at min sizing, poolWinners=1",
@@ -373,7 +387,7 @@ func TestPUTCompetition_ExtraQualifiers_SettingsOnlyRoundTrip(t *testing.T) {
 		Status: state.CompStatusSetup,
 	}))
 
-	// Reject: larger-pools with the default (unset->2) poolWinners.
+	// Reject: larger-pools with 3 winners per pool.
 	body, _ := json.Marshal(map[string]any{
 		"id":              cid,
 		"name":            "Put EQ Roundtrip",
@@ -381,6 +395,7 @@ func TestPUTCompetition_ExtraQualifiers_SettingsOnlyRoundTrip(t *testing.T) {
 		"kind":            "individual",
 		"poolSizeMode":    "min",
 		"poolSize":        3,
+		"poolWinners":     3,
 		"extraQualifiers": state.ExtraQualifiersLargerPools,
 	})
 	w := httptest.NewRecorder()
@@ -388,7 +403,7 @@ func TestPUTCompetition_ExtraQualifiers_SettingsOnlyRoundTrip(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	r.ServeHTTP(w, req)
 	require.Equal(t, http.StatusBadRequest, w.Code, "response: %s", w.Body.String())
-	assert.Contains(t, w.Body.String(), "pool winners")
+	assert.Contains(t, w.Body.String(), "3 winners per pool is too many")
 
 	// Accept: larger-pools with poolWinners=1, min sizing. Must persist and
 	// round-trip through the settings merge.

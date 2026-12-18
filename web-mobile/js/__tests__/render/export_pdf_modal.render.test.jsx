@@ -4,8 +4,8 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { installWindowStubs } from '../helpers/stub_globals.js';
 
 // mp-yuy8: the print booklet (POST /api/print/:type) now SKIPS competitions
-// it cannot export (Swiss, or a stored bracket that no longer matches the
-// competition's current settings) instead of aborting the whole export, and
+// it cannot export (Swiss, or no draw and nothing to size a blank one
+// by) instead of aborting the whole export, and
 // reports them via the X-Skipped-Competitions header (partial success) or,
 // when every competition was skipped, a 422 whose body carries the same
 // list. Before this change ExportPdfModal surfaced NONE of that: a partial

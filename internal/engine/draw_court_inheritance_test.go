@@ -88,7 +88,7 @@ func TestDrawRefusesToInheritAnIllegalVenueCount(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "shiaijo count must be a power of two")
-	assert.Contains(t, err.Error(), "It has no shiaijo of its own, so the draw would run on all 3 of the tournament's",
+	assert.Contains(t, err.Error(), "This competition has no shiaijo of its own, so the draw would run on all 3 of the tournament's",
 		"the operator must be told where the count they never chose came from")
 	var vErr *ValidationError
 	assert.True(t, errors.As(err, &vErr),

@@ -39,7 +39,7 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 ## 2. Principles
 
 1. **Clarity over decoration.** Operators run tournaments under time pressure; a glanceable card beats a beautiful one. No gratuitous animation, no decorative shadows.
-2. **Kendo first.** Red (Aka) and White (Shiro) are positional, never swapped. Web bracket cards put Aka first/top; the horizontal scoreboard and list rows put Shiro left / Aka right; Excel puts White in the left column. The two sides must be **distinguishable at a glance on every surface**: the distinction is carried by *treatment*, not hue alone (so it survives glare, projectors, and color-blindness): Aka = solid/red-tinted fill, Shiro = framed white (cool border + diagonal hatch) so "white" never dissolves into the page. **Color area must scale with the surface.** A full-screen scoreboard can flood half the screen; a dense schedule row cannot rely on a 5px spine. Give each side a tinted cell or a colored header so the signal stays legible as the component shrinks. **Not a badge**: a tinted surface carries no SHIRO/AKA badge (operator ruling 2026-09-20, bc-sccl). See [§4 Match cards](#match-cards--bc-match), [§4 Aka/Shiro side treatment](#akashiro-side-treatment), and [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors" for the full rule.
+2. **Kendo first.** Red (Aka) and White (Shiro) are positional, never swapped. Web bracket cards put Aka first/top; the horizontal scoreboard and list rows put Shiro left / Aka right; Excel puts White in the left column. The two sides must be **distinguishable at a glance on every surface**: the distinction is carried by *treatment*, not hue alone (so it survives glare, projectors, and color-blindness): Aka = solid/red-tinted fill, Shiro = framed white (cool border + diagonal hatch) so "white" never dissolves into the page. **Color area must scale with the surface.** A full-screen scoreboard sets large names and figures in each side's colour; a dense schedule row cannot rely on a 5px spine. Give each side a tinted cell or a colored header so the signal stays legible as the component shrinks. **Not a badge**: a tinted surface carries no SHIRO/AKA badge (operator ruling 2026-09-20, bc-sccl). See [§4 Match cards](#match-cards--bc-match), [§4 Aka/Shiro side treatment](#akashiro-side-treatment), and [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors" for the full rule.
 3. **Running state is loud, but not red.** Anything currently happening on a court gets the **`--accent` (navy) treatment**: navy border, soft-navy ring, navy dot. Anything else stays neutral. Don't dilute it. **Red is reserved for Aka (side) and danger only.** Running state must never use red, so the two never collide on the same card (a running match still shows its Aka side in red while the running ring stays navy).
 
    **Motion is reserved for attention, never for "this is normal and ongoing"** (operator ruling, 2026-09-19: a pulse "would mean it needs an action or it's a warning"; the running state "does not need a pulse"). A pulse means one of two things: a **warning** (the SSE connection dropped) or an **expected operator action** (a tied team encounter waiting on a daihyosen). Ordinary ongoing state, a match currently running, a write in flight, is carried by **hue and treatment alone**: the running dot keeps its navy fill and soft ring, it simply doesn't move. A state that qualifies for attention *may* pulse, but nothing requires it to: a static amber banner (`.alert--warn`) with an icon and a call to action is fully compliant, since motion is a permission, not an obligation.
@@ -298,7 +298,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 [styles.css](web-mobile/css/styles.css)
 
-`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Variant: `.card--pad-lg` (28px). Tournament-list items use `.tcard` instead (grid item with hover elevation).
+`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Modifiers: `.card--pad-lg` (28px padding instead of 20px), `.card--sm` (14px padding) and `.card--action` (a clickable card: pointer cursor, and on hover a darker border, the shadow and a 1px lift). `.card--flat` removes the shadow. Tournament-list items use `.tcard` instead (grid item with hover elevation).
 
 ### Form fields
 
@@ -306,7 +306,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 ### Tables: `.table`, `.pool__table`
 
-Sentence-case, untracked column headers, `--line-2` row separators, hover row tint. `.table` uses 12px headers and a 13.5px body; `.pool__table` uses 10.5px headers and a 13px body. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green background and a badge) to mark players progressing to the knockout.
+Sentence-case, untracked column headers and `--line-2` row separators. `.table` uses 12px headers and a 13.5px body, with a `--line-2` tint on row hover. `.pool__table` has no row hover: its headers are 10.5px and its body 13px, except the numeric columns (`.num`), which are 12px in both header and body. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green background and a badge) to mark players progressing to the knockout.
 
 ### Badges: `.badge`
 
@@ -318,7 +318,7 @@ Variant maps to tournament status, **not** to severity. Use `<StatusBadge status
 
 Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
 - **Default**: variant `1` (`.bc-match--v1`), which adds the side tints; a card without the class has no tint
-- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either, since the app's `cardVariant` is `1` and every bracket passes it through, so every bracket card is the default.
+- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either, since the app's `cardVariant` is `1` and the viewer's and the admin's brackets pass it through, and the court console's bracket passes no variant and takes `BracketTree`'s default of `1`, so every bracket card is the default.
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
@@ -356,7 +356,7 @@ The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--
 
 **Color area scales with the component** (Principle 2):
 
-- **Full scoreboard** ([display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx)): flood the whole half: tinted background, a top bar 0.9vh high (the board is sized in vw and vh, so it scales with the screen). No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
+- **Full scoreboard** ([display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx)): the board is a white surface sized in vw and vh, so it scales with the screen, and each side takes its colour through its name and its IV/PW figures (`--ink-1` for Shiro, `--red` for Aka), not through a tinted half or a top bar. No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
 - **Score editor / bracket card / pool row / schedule row**: these are dense: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge. Don't rely on a hairline.
 - **Smallest rows**: the tinted segment IS the minimum: the compact schedule row tints its two names and carries no `A`/`S` square. Below that, stop shrinking the cue and give the side real area.
 

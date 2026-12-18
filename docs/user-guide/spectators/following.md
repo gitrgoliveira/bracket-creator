@@ -52,7 +52,7 @@ Tap **Full schedule** on the home page to open the **Schedule** page. When there
 
 On a phone, the calendar is a list in time order, one day after another. On a computer, it is a timetable with a column for each shiai-jo. If the tournament has more days than fit, use the arrows above the timetable to see the others. A pause that matches carry on through is marked *matches go on*.
 
-A pause can be for some shiai-jo only, for example when lunch is taken one group of shiai-jo at a time. The timetable draws it over the columns of those shiai-jo, and matches go on in the other columns. On the timetable, where a pause for some shiai-jo needs more room for its words, that time is drawn taller across the whole day, so a short pause can look taller than a longer match. On a phone, a pause that is not for every shiai-jo has a second line naming them, for example *Shiaijo A and B*.
+A pause can be for some shiai-jo only, for example when lunch is taken one group of shiai-jo at a time. The timetable draws it over the columns of those shiai-jo, and matches go on in the other columns. On the timetable, where a pause needs more room for its words, that time is drawn taller across the whole day, so a short pause can look taller than a longer match. On a phone, a pause that is not for every shiai-jo has a second line naming them, for example *Shiaijo A and B*.
 
 <figure class="bc-fig" markdown="span">
   ![The Calendar tab on a phone: the first day's competitions and pauses in time order, with the two lunch rows each naming its shiai-jo on a second line, each competition with its shiai-jo and finish time, and a grading marked matches go on.](../../screenshots/public-calendar-phone.png){ .bc-phone }

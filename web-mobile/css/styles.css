@@ -822,7 +822,7 @@ a:hover {
   margin: 0;
   font-family: var(--font-display);
 }
-/* keepFocusOnPage (admin_update_notice.jsx) moves the focus here after a keyboard close. */
+/* focusPageAnchor (dialog_focus.jsx) moves the focus here when the focused control leaves the page. */
 .page-head__title:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

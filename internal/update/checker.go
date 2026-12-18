@@ -87,8 +87,8 @@ func (c *Checker) Enabled() bool {
 }
 
 // SetEnabled switches the check on or off. Off, no check starts and Status
-// names no release; a check already under way finishes, and its answer is kept
-// for when the check is switched on again.
+// names no release; a check under way sends no further request, and the last
+// good answer is kept for when the check is switched on again.
 func (c *Checker) SetEnabled(on bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -210,6 +210,12 @@ func (c *Checker) ask(ctx context.Context, client *http.Client, running [4]int) 
 	order, ok := version.Order(tag)
 	if !ok || order[3] != 0 || newest.Draft || newest.Prerelease {
 		return fmt.Errorf("the newest release: %q is not a published release", newest.TagName)
+	}
+
+	// Switched off while the first request was out: send no second one, and
+	// keep what an earlier check found.
+	if !c.Enabled() {
+		return nil
 	}
 
 	var own release

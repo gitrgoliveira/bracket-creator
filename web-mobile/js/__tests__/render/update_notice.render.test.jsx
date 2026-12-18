@@ -140,6 +140,18 @@ describe('the plain notice', () => {
   });
 });
 
+describe('the plain notice, dismissed in two tabs', () => {
+  it('a later release dismissed by another tab stays dismissed here, after an earlier one was dismissed here', async () => {
+    const first = await openPage(ok(NEWER));
+    fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }), { detail: 1 });
+    first.unmount();
+
+    localStorage.setItem('bc.updateNoticeDismissed', 'v2.9.0');
+    await openPage(ok({ ...NEWER, latest: 'v2.9.0', releaseURL: `${RELEASES}/tag/v2.9.0` }));
+    expectNothing();
+  });
+});
+
 describe('the withdrawn warning', () => {
   it('takes the place of the notice, with the reason and what to install', async () => {
     await openPage(ok(WITHDRAWN));
@@ -147,7 +159,7 @@ describe('the withdrawn warning', () => {
     expect(textOf(box)).toContain(`This version (2.8.0) was withdrawn.${REASON} Install 2.8.1.`);
     expect(box.querySelector('[data-icon="triangle-alert"]')).toBeTruthy();
     expect(within(box).getByRole('link', { name: 'Open 2.8.1 release (opens in a new tab)' })).toHaveAttribute('href', WITHDRAWN.releaseURL);
-    expect(within(box).getByRole('button', { name: 'Hide this warning until the page is opened again' })).toHaveTextContent('Hide for now');
+    expect(within(box).getByRole('button', { name: 'Hide for now, until the page is loaded again' })).toHaveTextContent('Hide for now');
     expect(plain()).toBeNull();
   });
 

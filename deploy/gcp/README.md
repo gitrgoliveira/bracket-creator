@@ -137,6 +137,7 @@ gcloud compute disks snapshot <disk-name> \
 | `sse_max_clients` | `5000` | SSE subscriber cap |
 | `api_rate_limit` | `500` | Global API requests/sec limit (conservative default; raise for larger events) |
 | `api_rate_limit_burst` | `1000` | Global API rate-limit burst |
+| `no_update_check` | `false` | `true` stops the daily GitHub check for a newer release |
 | `ssh_user` | `ubuntu` | SSH username |
 | `ssh_pubkey` | (none) | SSH public key |
 | `operator_cidrs` | `[]` | CIDRs allowed SSH (empty = all) |

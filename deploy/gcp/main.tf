@@ -213,6 +213,7 @@ locals {
         SSE_MAX_CLIENTS=${var.sse_max_clients}
         API_RATE_LIMIT=${var.api_rate_limit}
         API_RATE_LIMIT_BURST=${var.api_rate_limit_burst}
+        NO_UPDATE_CHECK=${var.no_update_check}
         EOF
       - chmod 600 ${local.app_dir}/app.env
       - chown root:root ${local.app_dir}/app.env

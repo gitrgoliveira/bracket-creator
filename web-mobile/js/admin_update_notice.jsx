@@ -24,15 +24,18 @@ let lastAnswer = null;
 // "Hide for now" on the withdrawn warning: until the page is loaded again,
 // since running that release can harm a draw.
 let warningHidden = false;
-// The tag dismissed on this page, the newest one, which wins over an older tag
-// a device whose storage refuses the write still holds.
+// The tag dismissed on this page, which a device whose storage refuses the
+// write still honours.
 let dismissedHere = '';
 
-function dismissedTag() {
+// A release counts as dismissed when this page or the device's storage
+// (another tab's dismissal) names it, so neither hides the other's.
+function isDismissed(tag) {
+  if (dismissedHere === tag) return true;
   try {
-    return dismissedHere || localStorage.getItem(DISMISSED_KEY) || '';
+    return localStorage.getItem(DISMISSED_KEY) === tag;
   } catch (_e) {
-    return dismissedHere;
+    return false;
   }
 }
 
@@ -51,7 +54,7 @@ const shownVersion = (tag) => String(tag || '').replace(/^v/, '');
 function noticeDue(answer) {
   if (!answer) return null;
   if (answer.withdrawn) return warningHidden ? null : 'withdrawn';
-  return answer.newer && answer.latest !== dismissedTag() ? 'newer' : null;
+  return answer.newer && !isDismissed(answer.latest) ? 'newer' : null;
 }
 
 function ReleaseLink({ href, className = 'btn', children }) {
@@ -114,7 +117,7 @@ export function UpdateNotice() {
           <ReleaseLink className="btn btn--warn" href={answer.newer ? answer.releaseURL : RELEASES_URL}>
             {answer.newer ? `Open ${latest} release` : 'Open releases'}
           </ReleaseLink>
-          <button type="button" className="btn btn--ghost" aria-label="Hide this warning until the page is opened again"
+          <button type="button" className="btn btn--ghost" aria-label="Hide for now, until the page is loaded again"
             onClick={(ev) => { warningHidden = true; close(ev); }}>Hide for now</button>
         </div>
       </section>

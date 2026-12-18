@@ -442,6 +442,23 @@ func TestSwitchedOffSendsNothing(t *testing.T) {
 	})
 }
 
+// Switching off while the first request is out stops the second one.
+func TestSwitchingOffDuringACheckSendsNoSecondRequest(t *testing.T) {
+	fake := newFake()
+	c := &Checker{Running: "v2.8.0"}
+	fake.set("/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		c.SetEnabled(false)
+		answerRelease(release{TagName: "v2.8.1", Body: "## Bracket Creator 2.8.1"})(w, r)
+	})
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	c.API, c.Client = srv.URL, &http.Client{Timeout: 200 * time.Millisecond}
+
+	runCheck(t, c)
+
+	assert.Equal(t, []string{"/releases/latest"}, fake.paths(), "no request for the running release's notes")
+}
+
 func TestSwitchingWhileItRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fake := githubFake()

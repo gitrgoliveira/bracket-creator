@@ -51,6 +51,9 @@ export const TOURNAMENT_MAX_LEN = {
 };
 export const MAX_CONTACTS = 10;
 
+// The court labels A, B, ... for a count of shiaijo, as the create and the settings save send them.
+export const courtLabels = (count) => Array.from({ length: count }, (_, i) => String.fromCharCode(65 + i));
+
 // The section ids, also the keys of useSectionsOpen's state.
 export const SECTION_PUBLIC = "public";
 export const SECTION_NAMES = "names";

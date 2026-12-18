@@ -15,7 +15,7 @@ import {
   TournamentMainFields, OptionalHeading, FormSection, PublicInfoSection, CompetitorNamesSection,
   SECTION_PUBLIC, SECTION_NAMES, SECTION_BRANDING, SECTION_SPONSORS, sectionOfField,
   validateMainFields, validatePublicFields, contactsForSave, fieldOfServerRefusal,
-  useFieldRefs, useFocusField, useSectionsOpen,
+  useFieldRefs, useFocusField, useSectionsOpen, courtLabels,
 } from './tournament_form.jsx';
 import { BrandingManager, BRANDING_TITLE, BRANDING_SUB } from './admin_branding.jsx';
 import {
@@ -77,7 +77,7 @@ export function createTournamentBody(values, { date, contacts, theme, logoOnLobb
   return {
     name: text("name"), date, durationDays: values.durationDays, venue: text("venue"),
     password: values.pass,
-    courts: Array.from({ length: values.courts }, (_, i) => String.fromCharCode(65 + i)),
+    courts: courtLabels(values.courts),
     mode: values.mode,
     publicURL: text("publicURL"), venueAddress: text("venueAddress"), venueMapURL: text("venueMapURL"),
     openingTime: text("openingTime"), closingTime: text("closingTime"), websiteURL: text("websiteURL"),

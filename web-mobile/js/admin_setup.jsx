@@ -157,7 +157,7 @@ import {
   TournamentMainFields, OptionalHeading, FormSection, PublicInfoSection, CompetitorNamesSection,
   SECTION_PUBLIC, SECTION_NAMES, SECTION_BRANDING, SECTION_SPONSORS, sectionOfField, fieldInputId,
   validateMainFields, validatePublicFields, contactsForSave,
-  useFieldRefs, useFocusField, useSectionsOpen,
+  useFieldRefs, useFocusField, useSectionsOpen, courtLabels,
 } from './tournament_form.jsx';
 import { BrandingManager, BRANDING_TITLE, BRANDING_SUB } from './admin_branding.jsx';
 import { SponsorsManager, SPONSORS_TITLE, SPONSORS_SUB } from './admin_sponsors.jsx';
@@ -425,7 +425,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
         date: main.date,
         durationDays: values.durationDays,
         password: values.pass || undefined,
-        courts: Array.from({ length: values.courts }, (_, i) => String.fromCharCode(65 + i)),
+        courts: courtLabels(values.courts),
         // An emptied optional field goes as "", not undefined: JSON drops an
         // undefined key, so a queued save read back after a reload (or from
         // another tab) would not say the field was cleared and the overlay

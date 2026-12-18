@@ -96,7 +96,7 @@ If the server does not answer, the form says "The server did not answer, so the 
 Keep the same admin password when you press it again, because the second try is only taken as the same tournament with the same password.
 
 - If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
-    - If your own password works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If the password you typed the first time you pressed **Create Tournament** works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
     - If it does not, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
 - On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
 

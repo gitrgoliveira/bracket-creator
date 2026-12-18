@@ -457,8 +457,6 @@ func TestPlaceCompetitionInheritsTournamentCourts(t *testing.T) {
 	assert.Len(t, place.Windows, 2)
 	assert.Contains(t, place.Windows, "A")
 	assert.Contains(t, place.Windows, "B")
-	assert.NotEmpty(t, place.ReplayRecipes["A"].Runs)
-	assert.NotEmpty(t, place.ReplayRecipes["B"].Runs)
 }
 
 func TestCalendar_BreaksAndUnusedPauses(t *testing.T) {
@@ -498,11 +496,11 @@ func TestCalendar_BreaksAndUnusedPauses(t *testing.T) {
 	assert.Equal(t, "no_start_time", unusedReasons["No Start"])
 }
 
-// A break carries the shiaijo its pause holds, so the browser's drag and slot
-// snapping skip only those: absent for a pause with no list (every shiaijo),
-// the tournament's shiaijo it names in tournament order, and an empty list (not
-// absent) for a pause naming only shiaijo the tournament no longer has.
-func TestCalendar_BreaksCarryTheShiaijoTheirPauseHolds(t *testing.T) {
+// A break carries the calendar's columns its pause holds, so the bands, the
+// drag and the slot snapping stop only those: absent when it holds every
+// column, the columns it holds in column order otherwise, never a shiaijo the
+// tournament no longer has, and no break at all for a pause that holds none.
+func TestCalendar_BreaksCarryTheColumnsTheirPauseHolds(t *testing.T) {
 	tourn := &state.Tournament{
 		Name:         "Tourn",
 		Date:         "01-07-2026",
@@ -512,20 +510,118 @@ func TestCalendar_BreaksCarryTheShiaijoTheirPauseHolds(t *testing.T) {
 			{Name: "Everyone", Start: "10:00", Length: "30m"},
 			{Name: "Some", Start: "11:00", Length: "30m", Courts: []string{"C", "A", "Z"}},
 			{Name: "Gone", Start: "12:00", Length: "30m", Courts: []string{"Z"}},
+			{Name: "All three", Start: "13:00", Length: "30m", Courts: []string{"B", "C", "A"}},
 		},
 	}
-	days, _ := calendarDays(tourn)
+	days, unused := calendarDays(tourn, []string{"A", "B", "C"})
 	require.Len(t, days, 1)
-	require.Len(t, days[0].Breaks, 3)
+	require.Len(t, days[0].Breaks, 3, "the pause that holds no column has no break")
 
 	raw, err := json.Marshal(days[0].Breaks)
 	require.NoError(t, err)
 	var wire []map[string]any
 	require.NoError(t, json.Unmarshal(raw, &wire))
 
-	assert.NotContains(t, wire[0], "courts", "a pause with no list holds every shiaijo")
-	assert.Equal(t, []any{"A", "C"}, wire[1]["courts"])
-	assert.Equal(t, []any{}, wire[2]["courts"], "a pause naming only missing shiaijo holds none, which is not absent")
+	assert.Equal(t, "Everyone", wire[0]["name"])
+	assert.NotContains(t, wire[0], "courts", "a pause with no list holds every column")
+	assert.Equal(t, "Some", wire[1]["name"])
+	assert.Equal(t, []any{"A", "C"}, wire[1]["courts"], "the columns it holds, never the missing Z")
+	assert.Equal(t, "All three", wire[2]["name"])
+	assert.NotContains(t, wire[2], "courts", "a list naming every column is left out")
+
+	assert.Equal(t, []UnusedPause{
+		{Index: 1, Name: "Some", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}, AppliesElsewhere: true},
+		{Index: 2, Name: "Gone", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}},
+	}, unused)
+}
+
+// The columns can hold more than the tournament's shiaijo: a drawn competition
+// keeps a shiaijo the tournament no longer has. A pause for every shiaijo
+// covers that column too, while one naming all of the tournament's does not.
+func TestCalendar_BreakCourtsAreJudgedAgainstTheColumns(t *testing.T) {
+	tourn := &state.Tournament{
+		Name:         "Tourn",
+		Date:         "01-07-2026",
+		DurationDays: 1,
+		Courts:       []string{"A", "B"},
+		Pauses: []state.Pause{
+			{Name: "Everyone", Start: "10:00", Length: "30m"},
+			{Name: "A and B", Start: "12:00", Length: "30m", Courts: []string{"A", "B"}},
+		},
+	}
+	days, unused := calendarDays(tourn, []string{"A", "B", "C"})
+	require.Len(t, days[0].Breaks, 2)
+	assert.Nil(t, days[0].Breaks[0].Courts)
+	assert.Equal(t, []string{"A", "B"}, days[0].Breaks[1].Courts)
+	assert.Empty(t, unused)
+}
+
+// Another reason a pause cannot be placed comes before a missing shiaijo, and
+// the pause is listed once.
+func TestCalendar_AMissingShiaijoComesAfterAnyOtherReason(t *testing.T) {
+	tourn := &state.Tournament{
+		Name:         "Tourn",
+		Date:         "01-07-2026",
+		DurationDays: 1,
+		Courts:       []string{"A"},
+		Pauses: []state.Pause{
+			{Name: "No start", Length: "30m", Courts: []string{"D"}},
+			{Name: "No length", Start: "12:00", Courts: []string{"A", "D"}},
+			{Name: "Day three", Day: 3, Start: "12:00", Length: "30m", Courts: []string{"D"}},
+		},
+	}
+	_, unused := calendarDays(tourn, []string{"A"})
+	assert.Equal(t, []UnusedPause{
+		{Index: 0, Name: "No start", Reason: "no_start_time"},
+		{Index: 1, Name: "No length", Reason: "no_length"},
+		{Index: 2, Name: "Day three", Reason: "day_not_in_tournament"},
+	}, unused)
+}
+
+// Both calendars work their columns out before their days: a pause for every
+// shiaijo the tournament has does not cover the column a drawn competition
+// keeps for a shiaijo the tournament no longer has, on the organiser's
+// calendar and the public one alike, and the public one never names the
+// missing shiaijo.
+func TestCalendar_BothCalendarsJudgeBreaksAgainstTheirColumns(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Name:              "Tourn",
+		Date:              "01-07-2026",
+		DurationDays:      1,
+		Courts:            []string{"A"},
+		CalendarPublished: true,
+		Pauses: []state.Pause{
+			{Name: "Lunch", Start: "12:00", Length: "30m", Courts: []string{"A", "D"}},
+		},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+	comp := &state.Competition{
+		ID: "drawn", Name: "Drawn", Date: "01-07-2026", StartTime: "09:00",
+		Courts: []string{"A"}, PoolMatchDurationSeconds: 180, KnockoutMatchDurationSeconds: 180,
+		Status: state.CompStatusDrawReady,
+	}
+	require.NoError(t, store.SaveCompetition(comp))
+	require.NoError(t, store.SavePoolMatches("drawn", []state.MatchResult{
+		{ID: "m1", Court: "A", ScheduledAt: "09:00", Status: state.MatchStatusScheduled},
+		{ID: "m2", Court: "C", ScheduledAt: "09:00", Status: state.MatchStatusScheduled},
+	}))
+
+	cal, err := eng.TournamentCalendar()
+	require.NoError(t, err)
+	assert.Equal(t, []string{"A", "C"}, cal.Courts)
+	require.Len(t, cal.Days[0].Breaks, 1)
+	assert.Equal(t, []string{"A"}, cal.Days[0].Breaks[0].Courts)
+	assert.Equal(t, []UnusedPause{
+		{Index: 0, Name: "Lunch", Reason: "shiaijo_not_in_tournament", Courts: []string{"D"}, AppliesElsewhere: true},
+	}, cal.UnusedPauses)
+
+	pub, err := eng.PublicCalendar(func(*state.Competition) bool { return false })
+	require.NoError(t, err)
+	require.True(t, pub.Available)
+	assert.Equal(t, []string{"A", "C"}, pub.Courts)
+	require.Len(t, pub.Days[0].Breaks, 1)
+	assert.Equal(t, []string{"A"}, pub.Days[0].Breaks[0].Courts)
 }
 
 func TestCalendar_NoTournamentDatePlacedWithDayZero(t *testing.T) {
@@ -581,12 +677,6 @@ func TestCalendar_KachinukiTeamBeforeDraw(t *testing.T) {
 	assert.NotEmpty(t, place.BestEnd)
 	assert.NotEmpty(t, place.WorstEnd)
 	assert.Less(t, place.BestEnd, place.WorstEnd)
-
-	recipe, ok := place.ReplayRecipes["A"]
-	require.True(t, ok)
-	assert.NotEmpty(t, recipe.Runs)
-	assert.NotEmpty(t, recipe.BestRuns)
-	assert.NotEmpty(t, recipe.WorstRuns)
 }
 
 func TestCalendar_KachinukiWorstCasePastMidnightIsFlagged(t *testing.T) {
@@ -629,7 +719,7 @@ func TestCalendar_KachinukiWorstCasePastMidnightIsFlagged(t *testing.T) {
 	assert.True(t, late.PastMidnight, "a worst case after midnight is flagged")
 }
 
-func TestCalendar_DrawnCompetitionRecipeSlotLengthsInStartOrder(t *testing.T) {
+func TestCalendar_DrawnCompetitionWindowFromItsMatches(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	tourn := &state.Tournament{
 		Name:         "Tourn",
@@ -660,11 +750,9 @@ func TestCalendar_DrawnCompetitionRecipeSlotLengthsInStartOrder(t *testing.T) {
 	require.True(t, place.Placed)
 	assert.Equal(t, "draw", place.LengthSource)
 
-	recipe, ok := place.ReplayRecipes["A"]
-	require.True(t, ok)
-	require.Len(t, recipe.SlotLengths, 2)
-	// Duration for pool match with 180s (3min) and 1.5x multiplier = 5m
-	assert.Equal(t, []int{5, 5}, recipe.SlotLengths)
+	// A pool match of 180s (3min) with the 1.5x multiplier takes 5m, so the
+	// window runs from the earliest start to the latest end, whatever order
+	// the matches are stored in.
 	assert.Equal(t, 9*60, place.Windows["A"].Start)
 	assert.Equal(t, 9*60+25, place.Windows["A"].End)
 	assert.Equal(t, 25, place.Minutes)

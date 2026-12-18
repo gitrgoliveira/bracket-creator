@@ -9,6 +9,7 @@ import {
   computePauseRowStatus,
   pauseStopsMatches,
   pauseCourts,
+  onlyOnShiaijo,
   normalizePause,
   samePause,
 } from '../pause_rules.jsx';
@@ -201,6 +202,24 @@ describe('computePauseRowStatus', () => {
       ];
       expect(computePauseRowStatus(pauses[0], 0, pauses, 1).text).toBe('Matches stop 12:00 to 13:00.');
     });
+  });
+});
+
+describe('onlyOnShiaijo', () => {
+  it('names the competition shiaijo a pause holds when it holds only some of them', () => {
+    expect(onlyOnShiaijo({ courts: ['B'] }, ['A', 'B'])).toBe(' (Shiaijo B only)');
+    expect(onlyOnShiaijo({ courts: ['C', 'A'] }, ['A', 'B', 'C'])).toBe(' (Shiaijo A and C only)');
+    // A shiaijo the competition does not use is not named.
+    expect(onlyOnShiaijo({ courts: ['A', 'D'] }, ['A', 'B'])).toBe(' (Shiaijo A only)');
+  });
+
+  it('says nothing for a pause on all of them, or on none', () => {
+    expect(onlyOnShiaijo({ name: 'Lunch' }, ['A', 'B'])).toBe('');
+    expect(onlyOnShiaijo({ courts: [] }, ['A', 'B'])).toBe('');
+    expect(onlyOnShiaijo({ courts: ['A', 'B', 'C'] }, ['A', 'B'])).toBe('');
+    expect(onlyOnShiaijo({ courts: ['C'] }, ['A', 'B'])).toBe('');
+    expect(onlyOnShiaijo({ courts: ['A'] }, [])).toBe('');
+    expect(onlyOnShiaijo({ courts: ['A'] }, undefined)).toBe('');
   });
 });
 

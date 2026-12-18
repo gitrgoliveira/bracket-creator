@@ -6,7 +6,6 @@ import {
   parseClockTime,
   formatClockHHMM,
   pastMidnight,
-  replayCourt,
   overlaps,
   skipBreaks,
   firstOpen,
@@ -91,28 +90,6 @@ describe('pauses per shiaijo (shared calendar_rule_cases.json)', () => {
     expect(firstOpen(725, windows, [])).toBe(725);
     expect(firstOpen(605, windows, undefined)).toBe(630);
     expect(firstOpen(725, undefined, ['A'])).toBe(725);
-  });
-});
-
-describe('replayCourt (shared calendar_rule_cases.json)', () => {
-  cases.replayCourt.forEach((tc) => {
-    it(tc.name, () => {
-      const start = parseClockTime(tc.start);
-      const breaks = tc.breaks.map((b) => ({
-        start: parseClockTime(b.start),
-        end: parseClockTime(b.end),
-      }));
-      const result = replayCourt(start, { runs: tc.runs, bufferPct: tc.bufferPct }, breaks);
-      expect(Math.round(result.duration)).toBe(tc.expectedDurationMinutes);
-      expect(formatClockHHMM(result.end)).toBe(tc.expectedEnd);
-    });
-  });
-
-  it('returns end === start and duration 0 when recipe has no runs', () => {
-    const start = 540;
-    const res = replayCourt(start, { runs: [], bufferPct: 10 }, []);
-    expect(res.end).toBe(start);
-    expect(res.duration).toBe(0);
   });
 });
 

@@ -492,3 +492,50 @@ func TestCalendarPreview_StartTimeValidation(t *testing.T) {
 	require.NoError(t, json.Unmarshal(wInvalid.Body.Bytes(), &body))
 	assert.Contains(t, body["error"], "startTime must be HH:MM")
 }
+
+// The organiser's calendar says which shiaijo each pause holds and which of
+// them the tournament no longer has, and sends no replay data: the page reads
+// none, and after per-shiaijo pauses one shiaijo's own run would not describe
+// its day.
+func TestCalendar_BreaksSayWhichShiaijoAndAMissingOneIsReported(t *testing.T) {
+	store, r := setupCalendarTestEnv(t)
+	tourn, err := store.LoadTournament()
+	require.NoError(t, err)
+	tourn.Pauses = []state.Pause{
+		{Name: "Lunch", Day: 1, Start: "12:00", Length: "1h", Courts: []string{"A"}},
+		{Name: "Late lunch", Day: 1, Start: "13:00", Length: "1h", Courts: []string{"B", "D"}},
+		{Name: "Photos", Day: 1, Start: "15:00", Length: "30m", Courts: []string{"D"}},
+		{Name: "Opening", Day: 1, Start: "09:00", Length: "15m"},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+	require.NoError(t, store.SaveCompetition(&state.Competition{
+		ID: "c1", Name: "Open Individual", Date: "01-06-2026", StartTime: "09:30",
+		Courts: []string{"A", "B"}, Format: state.CompFormatKnockout,
+		ExpectedParticipants: 8, Status: state.CompStatusSetup,
+	}))
+
+	w := getCalendar(t, r, "main-pw")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotContains(t, w.Body.String(), "replayRecipes")
+
+	var raw struct {
+		Days []struct {
+			Breaks []map[string]any `json:"breaks"`
+		} `json:"days"`
+		UnusedPauses []map[string]any `json:"unusedPauses"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &raw))
+	require.Len(t, raw.Days[0].Breaks, 3, "Photos holds no shiaijo the tournament has")
+	byName := map[string]map[string]any{}
+	for _, b := range raw.Days[0].Breaks {
+		byName[b["name"].(string)] = b
+	}
+	assert.NotContains(t, byName["Opening"], "courts", "a pause for every shiaijo")
+	assert.Equal(t, []any{"A"}, byName["Lunch"]["courts"])
+	assert.Equal(t, []any{"B"}, byName["Late lunch"]["courts"], "never the missing D")
+
+	assert.Equal(t, []map[string]any{
+		{"index": float64(1), "name": "Late lunch", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}, "appliesElsewhere": true},
+		{"index": float64(2), "name": "Photos", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}},
+	}, raw.UnusedPauses)
+}

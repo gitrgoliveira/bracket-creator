@@ -2,6 +2,8 @@
 // status sentences and when two are the same. The form is pause_dialog.jsx.
 // Pinned to internal/engine/testdata/block_duration_cases.json and scheduler_slots.go.
 
+import { andList } from './list_phrase.jsx';
+
 export const MAX_PAUSES = 20;
 
 /**
@@ -87,6 +89,20 @@ export function pauseCourts(pause, courts) {
   const named = Array.isArray(pause?.courts) ? pause.courts : [];
   if (named.length === 0) return [...all];
   return all.filter((court) => named.includes(court));
+}
+
+/**
+ * The words that say a pause holds only some of a competition's shiaijo
+ * (`own`, in the competition's order): " (Shiaijo B only)", or " (Shiaijo A
+ * and C only)". Nothing when it holds all of them, or none (a pause on none of
+ * them is not listed beside the competition at all). Reads the pause's own
+ * list, or a draft estimate break's, whose list names the competition's
+ * shiaijo it holds.
+ */
+export function onlyOnShiaijo(pause, own) {
+  const ownCourts = Array.isArray(own) ? own : [];
+  const on = pauseCourts(pause, ownCourts);
+  return on.length > 0 && on.length < ownCourts.length ? ` (Shiaijo ${andList(on)} only)` : '';
 }
 
 /**

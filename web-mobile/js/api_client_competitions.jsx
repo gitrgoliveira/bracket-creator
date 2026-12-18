@@ -54,8 +54,9 @@ async function _drawReviewRead(path, password, what) {
 }
 
 // _readDraft GETs one of the two reads about a competition that is not saved,
-// sending the named members of `shape` that hold a value and its shiaijo as a
-// count. A refusal throws the server's sentence, else `fallback`.
+// sending the named members of `shape` that hold a value and its shiaijo
+// (`courts`, a list of letters) as "A,C"; with none chosen the server takes the
+// tournament's. A refusal throws the server's sentence, else `fallback`.
 async function _readDraft(path, shape, keys, password, signal, fallback) {
     const src = shape || {};
     const params = new URLSearchParams();
@@ -65,9 +66,8 @@ async function _readDraft(path, shape, keys, password, signal, fallback) {
             params.append(k, v);
         }
     });
-    const courts = Array.isArray(src.courts) ? src.courts.length : Number(src.courts);
-    if (Number.isFinite(courts) && courts > 0) {
-        params.append('courts', courts);
+    if (Array.isArray(src.courts) && src.courts.length > 0) {
+        params.append('courts', src.courts.join(','));
     }
     const qs = params.toString();
     const res = await apiFetch(qs ? `${path}?${qs}` : path, {

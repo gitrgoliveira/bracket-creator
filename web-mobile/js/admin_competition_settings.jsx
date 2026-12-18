@@ -1305,7 +1305,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
               kind: local.kind, teamSize: teamFieldsVisible(local.kind) ? local.teamSize : 0, poolSize: local.poolSize,
               poolSizeMode: resolvePoolSizeMode(local.poolSizeMode), poolWinners: local.poolWinners ?? 0,
               roundRobin: local.roundRobin, twoThirdPlaces: local.twoThirdPlaces, naginata: local.naginata,
-              courts: (local.courts || []).length || undefined,
+              courts: (local.courts || []).length > 0 ? local.courts : undefined,
             }}
             entered={drawCount}
             seeds={drawSeeds}

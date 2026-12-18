@@ -74,6 +74,8 @@ export function formatUnusedPauseReason(reason) {
       return 'its start time could not be read.';
     case 'no_tournament_date':
       return 'the tournament has no date.';
+    case 'shiaijo_not_in_tournament':
+      return 'a shiaijo it names is no longer in the tournament.';
     default:
       return 'it cannot be placed on the schedule.';
   }

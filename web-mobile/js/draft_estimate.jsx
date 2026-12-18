@@ -4,6 +4,7 @@
 import { finishClock, formatEstimateMinutes, estimateRangeParts } from './admin_schedule_utils.jsx';
 import { isNoConnection } from './write_result.jsx';
 import { useDebouncedRequest } from './debounced_request.jsx';
+import { onlyOnShiaijo } from './pause_rules.jsx';
 
 // isShapeIdle reports true when required fields (participants count and start time)
 // are missing or empty, in which case no request is sent.
@@ -50,7 +51,9 @@ export function useDraftEstimate(shape, password) {
 export const DRAFT_ESTIMATE_FAILED = "Could not work out an estimate right now.";
 export const DRAFT_ESTIMATE_STILL_CREATE = "You can still create the competition.";
 
-// DraftEstimatePanel renders a draft competition schedule estimate.
+// DraftEstimatePanel renders a draft competition schedule estimate. `shape` is
+// what was asked (useDraftEstimate's), its `courts` the chosen shiaijo's letters;
+// with none chosen the tournament's (`tournamentCourts`) name the columns.
 export function DraftEstimatePanel({
   estimate,
   loading,
@@ -138,8 +141,8 @@ export function DraftEstimatePanel({
   ) : null;
 
   // 4. Per shiaijo line
-  const courtLabels = (Array.isArray(shape?.courtLabels) && shape.courtLabels.length > 0)
-    ? shape.courtLabels
+  const courtLabels = (Array.isArray(shape?.courts) && shape.courts.length > 0)
+    ? shape.courts
     : ((Array.isArray(tournamentCourts) && tournamentCourts.length > 0)
         ? tournamentCourts
         : null);
@@ -165,9 +168,11 @@ export function DraftEstimatePanel({
     const multiplier = timing.multiplier;
     const allowancePct = timing.allowancePct;
     const breaks = Array.isArray(timing.breaks) ? timing.breaks : [];
-    let pausesText = "No pauses that day.";
+    // The server lists only the pauses that hold one of these shiaijo, and
+    // names the ones they hold when it is not all of them.
+    let pausesText = "No pauses on these shiaijo that day.";
     if (breaks.length > 0) {
-      const breakItems = breaks.map(b => `${b.name} ${b.start} to ${b.end}`);
+      const breakItems = breaks.map(b => `${b.name} ${b.start} to ${b.end}${onlyOnShiaijo(b, courtLabels || [])}`);
       pausesText = `Pauses that day: ${breakItems.join(", ")}.`;
     }
     timingElement = (

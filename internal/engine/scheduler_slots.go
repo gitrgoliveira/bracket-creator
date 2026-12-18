@@ -895,16 +895,24 @@ func assignKnockoutSlots(rounds [][]state.BracketMatch, clock dayClock, waits kn
 // zero time when it pushed nothing. The final's "HH:MM" loses that day, so a
 // caller that refuses a competition running past midnight checks this instead.
 func scheduleBronze(bracket *state.Bracket, clock dayClock) (finalStart time.Time) {
+	finalStart, _ = scheduleBronzeOn(bracket, clock)
+	return finalStart
+}
+
+// scheduleBronzeOn is scheduleBronze, also returning the bronze's own start on
+// the clock (the zero time when it timed none), so timeKnockout can say where
+// the bronze left its shiaijo.
+func scheduleBronzeOn(bracket *state.Bracket, clock dayClock) (finalStart, bronzeStart time.Time) {
 	if bracket == nil || bracket.ThirdPlaceMatch == nil || len(bracket.Rounds) == 0 {
-		return time.Time{}
+		return time.Time{}, time.Time{}
 	}
 	lastRound := bracket.Rounds[len(bracket.Rounds)-1]
 	if len(lastRound) == 0 {
-		return time.Time{}
+		return time.Time{}, time.Time{}
 	}
 	final := &lastRound[0]
 	if final.ScheduledAt == "" {
-		return time.Time{}
+		return time.Time{}, time.Time{}
 	}
 	bronze := bracket.ThirdPlaceMatch
 	finalAt := parseClockHHMM(final.ScheduledAt)
@@ -913,13 +921,35 @@ func scheduleBronze(bracket *state.Bracket, clock dayClock) (finalStart time.Tim
 	}
 	if bronze.Court != final.Court {
 		// Its own shiaijo may be in a pause the final's is not.
-		bronze.ScheduledAt = clock.skip(bronze.Court, finalAt).Format(scheduleClockLayout)
-		return time.Time{}
+		bronzeStart = clock.skip(bronze.Court, finalAt)
+		bronze.ScheduledAt = bronzeStart.Format(scheduleClockLayout)
+		return time.Time{}, bronzeStart
 	}
 	bronze.ScheduledAt = final.ScheduledAt
 	// Push the final one match-slot later, past its shiaijo's pauses the
 	// same way the assigners do.
 	cursor := clock.skip(final.Court, finalAt.Add(clock.slot(true)))
 	final.ScheduledAt = cursor.Format(scheduleClockLayout)
-	return cursor
+	return cursor, finalAt
+}
+
+// timeKnockout times a built bracket on clock from waits, as the draw times it
+// (assignKnockoutSlots, then the match for third place, scheduleBronze), and
+// returns where it left each shiaijo on the clock: the end of the last match
+// played there, the bronze and the final it pushed included. A bracket built
+// by the draw is timed again from scratch here, so it can be built with no
+// times (buildBracketFromDraw with nil tournament and waits) and timed on an
+// estimate's own clock.
+func timeKnockout(bracket *state.Bracket, clock dayClock, waits knockoutWaits) clockEnds {
+	ends := assignKnockoutSlots(bracket.Rounds, clock, waits)
+	finalStart, bronzeStart := scheduleBronzeOn(bracket, clock)
+	slot := clock.slot(true)
+	if !bronzeStart.IsZero() {
+		ends.note(bracket.ThirdPlaceMatch.Court, "", bronzeStart.Add(slot))
+	}
+	if !finalStart.IsZero() {
+		final := bracket.Rounds[len(bracket.Rounds)-1][0]
+		ends.note(final.Court, "", finalStart.Add(slot))
+	}
+	return ends
 }

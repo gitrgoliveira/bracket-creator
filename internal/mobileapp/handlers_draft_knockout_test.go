@@ -64,7 +64,7 @@ func TestDraftKnockoutRoute_ReadsEverySetting(t *testing.T) {
 		"participants=38&poolSize=4&poolSizeMode=min&poolWinners=1&roundRobin=false",
 		base + "&twoThirdPlaces=false",
 		base + "&naginata=true",
-		base + "&courts=4",
+		base + "&courts=A",
 		base + "&seeds=1,2,3,4",
 	} {
 		assert.NotEqual(t, plain, decodeDraftKnockout(t, getDraftKnockout(t, r, query, "main-pw")), query)
@@ -81,7 +81,9 @@ func TestDraftKnockoutRoute_Refusals(t *testing.T) {
 		"participants=1025":                        "participants must be between 1 and 1024",
 		"participants=10&poolSize=three":           "poolSize must be an integer",
 		"participants=10&roundRobin=perhaps":       "roundRobin must be a boolean",
-		"participants=10&courts=17":                "courts must be between 1 and 16",
+		"participants=10&courts=E":                 "courts: shiaijo E is not in this tournament (it has A, B)",
+		"participants=10&courts=A,A":               "courts lists shiaijo A twice",
+		"participants=10&courts=A,":                "courts lists a shiaijo with no letter",
 		"participants=10&seeds=1,two":              "seeds must be whole numbers from 1 to 1024 with commas between them",
 		"participants=10&seeds=1,1":                "Seeds must be different whole numbers from 1.",
 		"participants=2&seeds=1,2,3":               "There are more seeds than participants.",

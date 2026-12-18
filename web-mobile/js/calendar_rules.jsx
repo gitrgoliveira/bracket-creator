@@ -3,7 +3,6 @@
 // Go owners:
 //   internal/engine:
 //     - skipBreaks, dayClock.skip, dayClock.firstOpen (scheduler_slots.go)
-//     - replayCourt (schedule.go)
 //     - pastMidnight, Overlaps (calendar.go)
 //     - ParseClockTime, ParseDurationMinutes (scheduler_slots.go)
 //   internal/state:
@@ -13,7 +12,8 @@
 //
 // A pause window is { start, end, courts? } in minutes since midnight. With no
 // courts it holds every shiaijo; with a list it holds the shiaijo listed (an
-// empty list holds none), as the calendar's breaks carry them.
+// empty list holds none). The calendar's breaks carry the columns a pause
+// holds, and leave the list out when it holds every column.
 
 import { blockMinutes, parseClock } from './pause_rules.jsx';
 
@@ -101,43 +101,6 @@ export function firstOpen(t, breaks, courts) {
   const list = Array.isArray(courts) ? courts : [];
   if (list.length === 0) return skipBreaks(t, breaks, '');
   return Math.min(...list.map((court) => skipBreaks(t, breaks, court)));
-}
-
-/**
- * Simulates a single court's match execution starting at start,
- * advancing past break windows via skipBreaks, and buffering match time.
- * Returns { end, duration } where duration is unrounded buffered minutes.
- */
-export function replayCourt(start, recipe, breaks) {
-  const runs = (recipe && Array.isArray(recipe.runs)) ? recipe.runs : [];
-  const bufferPct = (recipe && typeof recipe.bufferPct === 'number') ? recipe.bufferPct : 0;
-  const breakList = Array.isArray(breaks) ? breaks : [];
-
-  let cur = start;
-  let matchMin = 0;
-
-  for (const run of runs) {
-    const count = (run && typeof run.count === 'number') ? run.count : 0;
-    const minutes = (run && typeof run.minutes === 'number') ? run.minutes : 0;
-    if (count <= 0) continue;
-
-    for (let i = 0; i < count; i++) {
-      cur = skipBreaks(cur, breakList);
-      cur += minutes;
-    }
-    matchMin += count * minutes;
-  }
-
-  const raw = cur - start;
-  const fixedOverhead = raw - matchMin;
-  let multiplier = 1.0;
-  if (bufferPct > 0) {
-    multiplier += bufferPct / 100.0;
-  }
-  const buffered = fixedOverhead + matchMin * multiplier;
-  const end = start + Math.round(buffered);
-
-  return { end, duration: buffered };
 }
 
 /**

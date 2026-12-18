@@ -2,24 +2,13 @@ package engine
 
 import (
 	"log"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
-
-// ReplayRecipe provides the court replay data needed to simulate match scheduling.
-// Before the draw, Runs, BestRuns, WorstRuns, BufferPct and FloorMinutes describe the rounds.
-// After the draw, SlotLengths contains each match slot's duration in minutes in chronological order.
-type ReplayRecipe struct {
-	Runs         []ReplayRun `json:"runs,omitempty"`
-	BestRuns     []ReplayRun `json:"bestRuns,omitempty"`
-	WorstRuns    []ReplayRun `json:"worstRuns,omitempty"`
-	BufferPct    int         `json:"bufferPct,omitempty"`
-	FloorMinutes int         `json:"floorMinutes,omitempty"`
-	SlotLengths  []int       `json:"slotLengths,omitempty"`
-}
 
 // CompetitionPlacement describes how a competition is placed on the tournament schedule.
 type CompetitionPlacement struct {
@@ -32,7 +21,6 @@ type CompetitionPlacement struct {
 	LengthReason    string                       `json:"lengthReason,omitempty"` // e.g. "no_participants", "estimate_failed"
 	BestEnd         string                       `json:"bestEnd,omitempty"`      // kachinuki best end
 	WorstEnd        string                       `json:"worstEnd,omitempty"`     // kachinuki worst end
-	ReplayRecipes   map[string]ReplayRecipe      `json:"replayRecipes,omitempty"`
 	PastMidnight    bool                         `json:"pastMidnight,omitempty"`
 	Minutes         int                          `json:"minutes,omitempty"`
 }
@@ -55,24 +43,25 @@ type CalendarBreak struct {
 	// MatchesGoOn marks a pause drawn on its day that moves no match (its
 	// "Matches stop for this pause" box is unticked).
 	MatchesGoOn bool `json:"matchesGoOn,omitempty"`
-	// Courts is the tournament's shiaijo the pause holds (PauseHolds), in the
-	// tournament's order, so the calendar's drag and slot snapping skip only
-	// those. Absent means every shiaijo; an empty list (kept by omitzero) holds
-	// none, for a pause naming only shiaijo the tournament no longer has.
-	Courts []string `json:"courts,omitzero"`
+	// Courts is the calendar's columns the pause holds (PauseHolds), in column
+	// order, so the bands, the drag and the slot snapping stop only those. It
+	// never names a shiaijo the tournament no longer has. Absent when the pause
+	// holds every column; a pause that holds none has no break at all.
+	Courts []string `json:"courts,omitempty"`
 }
 
-// heldCourts is CalendarBreak.Courts for pause p: nil for a pause with no list
-// (every shiaijo), otherwise the tournament's shiaijo that p holds, never nil.
-func heldCourts(t *state.Tournament, p state.Pause) []string {
-	if len(p.Courts) == 0 {
-		return nil
-	}
+// heldCourts is CalendarBreak.Courts for pause p over the calendar's columns
+// lanes: nil when p holds every column, otherwise the columns it holds (an
+// empty list when it holds none, which the caller draws no break for).
+func heldCourts(t *state.Tournament, p state.Pause, lanes []string) []string {
 	held := []string{}
-	for _, court := range t.Courts {
+	for _, court := range lanes {
 		if t.PauseHolds(p, court) {
 			held = append(held, court)
 		}
+	}
+	if len(held) == len(lanes) {
+		return nil
 	}
 	return held
 }
@@ -84,12 +73,23 @@ type CalendarDay struct {
 	Breaks []CalendarBreak `json:"breaks"`
 }
 
-// UnusedPause describes a configured pause that is dropped from the schedule.
+// UnusedPause describes a configured pause that does not apply, or does not
+// apply everywhere it says.
 type UnusedPause struct {
 	Index  int    `json:"index"`
 	Name   string `json:"name"`
 	Reason string `json:"reason"`
+	// Courts, for the reason "shiaijo_not_in_tournament", is the shiaijo the
+	// pause names that the tournament no longer has (MissingPauseCourts).
+	Courts []string `json:"courts,omitempty"`
+	// AppliesElsewhere, for that reason, says the pause still holds another
+	// of the tournament's shiaijo, where it keeps its band.
+	AppliesElsewhere bool `json:"appliesElsewhere,omitempty"`
 }
+
+// unusedShiaijoReason is UnusedPause.Reason for a pause, sound otherwise, that
+// names a shiaijo the tournament no longer has.
+const unusedShiaijoReason = "shiaijo_not_in_tournament"
 
 // CalendarCompetition describes a single competition on the tournament calendar.
 type CalendarCompetition struct {
@@ -157,28 +157,22 @@ func ClashingCourts(dateA string, a CompetitionPlacement, dateB string, b Compet
 	return courts
 }
 
-func minimumPlacement(dayIdx int, courts []string, startMins int, reason string, bufferPct int) CompetitionPlacement {
+func minimumPlacement(dayIdx int, courts []string, startMins int, reason string) CompetitionPlacement {
 	footprint := MinClashFootprintMinutes
 	endMins := startMins + footprint
 	windows := make(map[string]state.CourtWindow, len(courts))
-	recipes := make(map[string]ReplayRecipe, len(courts))
 	for _, c := range courts {
 		windows[c] = state.CourtWindow{Start: startMins, End: endMins}
-		recipes[c] = ReplayRecipe{
-			BufferPct:    bufferPct,
-			FloorMinutes: MinClashFootprintMinutes,
-		}
 	}
 	return CompetitionPlacement{
-		Placed:        true,
-		Day:           dayIdx,
-		Courts:        courts,
-		Windows:       windows,
-		LengthSource:  "minimum",
-		LengthReason:  reason,
-		ReplayRecipes: recipes,
-		PastMidnight:  pastMidnight(endMins),
-		Minutes:       footprint,
+		Placed:       true,
+		Day:          dayIdx,
+		Courts:       courts,
+		Windows:      windows,
+		LengthSource: "minimum",
+		LengthReason: reason,
+		PastMidnight: pastMidnight(endMins),
+		Minutes:      footprint,
 	}
 }
 
@@ -253,11 +247,9 @@ func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tou
 			}
 			sortCourtLabels(courts)
 
-			recipes := make(map[string]ReplayRecipe, len(drawWindows))
 			pastMid := false
 			maxSpan := 0
-			for c, w := range drawWindows {
-				recipes[c] = ReplayRecipe{SlotLengths: w.SlotLengths}
+			for _, w := range drawWindows {
 				if pastMidnight(w.End) {
 					pastMid = true
 				}
@@ -266,22 +258,19 @@ func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tou
 				}
 			}
 			return outsideDays(CompetitionPlacement{
-				Placed:        true,
-				Day:           dayIdx,
-				Courts:        courts,
-				Windows:       drawWindows,
-				LengthSource:  "draw",
-				ReplayRecipes: recipes,
-				PastMidnight:  pastMid,
-				Minutes:       maxSpan,
+				Placed:       true,
+				Day:          dayIdx,
+				Courts:       courts,
+				Windows:      drawWindows,
+				LengthSource: "draw",
+				PastMidnight: pastMid,
+				Minutes:      maxSpan,
 			})
 		}
 	}
 
 	// Before the draw:
-	normComp, normTourn := normalizedEstimateInputs(comp, tournament)
-	scenarios := estimateScenarios(normComp, normTourn)
-	n := estimateCourtCount(comp, tournament)
+	normComp, _ := normalizedEstimateInputs(comp, tournament)
 
 	playerCount, source, seedRanks, countErr := e.estimateParticipantCount(comp, tournament)
 	if countErr != nil || playerCount == 0 {
@@ -289,12 +278,12 @@ func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tou
 		if countErr != nil {
 			reason = "estimate_failed"
 		}
-		return outsideDays(minimumPlacement(dayIdx, courts, startMins, reason, normTourn.SlowestCourtBufferPct))
+		return outsideDays(minimumPlacement(dayIdx, courts, startMins, reason))
 	}
 
-	est, poolCount, knockoutCount, estErr := estimateForPlayers(comp, tournament, playerCount, seedRanks)
+	est, _, _, estErr := e.estimateForPlayers(comp, tournament, playerCount, seedRanks)
 	if estErr != nil {
-		return outsideDays(minimumPlacement(dayIdx, courts, startMins, "estimate_failed", normTourn.SlowestCourtBufferPct))
+		return outsideDays(minimumPlacement(dayIdx, courts, startMins, "estimate_failed"))
 	}
 
 	footprint := est.TotalDurationMinutes
@@ -322,63 +311,28 @@ func (e *Engine) PlaceCompetition(comp *state.Competition, tournament *state.Tou
 		pastMid = pastMid || pastMidnight(startMins+est.WorstCaseMinutes)
 	}
 
-	recipes := make(map[string]ReplayRecipe, len(courts))
-	for ci, c := range courts {
-		if ci >= n {
-			recipes[c] = ReplayRecipe{
-				BufferPct:    normTourn.SlowestCourtBufferPct,
-				FloorMinutes: MinClashFootprintMinutes,
-			}
-			continue
-		}
-		buildRuns := func(sc schedScenario) []ReplayRun {
-			var runs []ReplayRun
-			pCount := courtShare(poolCount, n, ci)
-			if pCount > 0 {
-				runs = append(runs, ReplayRun{Count: pCount, Minutes: sc.poolPerMatch})
-			}
-			koCount := courtShare(knockoutCount, n, ci)
-			if koCount > 0 {
-				runs = append(runs, ReplayRun{Count: koCount, Minutes: sc.knockoutPerMatch})
-			}
-			return runs
-		}
-
-		if normComp.IsKachinuki() {
-			recipes[c] = ReplayRecipe{
-				Runs:         buildRuns(scenarios[1]), // avg
-				BestRuns:     buildRuns(scenarios[0]), // best
-				WorstRuns:    buildRuns(scenarios[2]), // worst
-				BufferPct:    normTourn.SlowestCourtBufferPct,
-				FloorMinutes: MinClashFootprintMinutes,
-			}
-		} else {
-			recipes[c] = ReplayRecipe{
-				Runs:         buildRuns(scenarios[0]),
-				BufferPct:    normTourn.SlowestCourtBufferPct,
-				FloorMinutes: MinClashFootprintMinutes,
-			}
-		}
-	}
-
 	return outsideDays(CompetitionPlacement{
-		Placed:        true,
-		Day:           dayIdx,
-		Courts:        courts,
-		Windows:       windows,
-		LengthSource:  lengthSource,
-		BestEnd:       bestEnd,
-		WorstEnd:      worstEnd,
-		ReplayRecipes: recipes,
-		PastMidnight:  pastMid,
-		Minutes:       footprint,
+		Placed:       true,
+		Day:          dayIdx,
+		Courts:       courts,
+		Windows:      windows,
+		LengthSource: lengthSource,
+		BestEnd:      bestEnd,
+		WorstEnd:     worstEnd,
+		PastMidnight: pastMid,
+		Minutes:      footprint,
 	})
 }
 
-// calendarDays builds the CalendarDay slice and UnusedPause slice for tournament t.
-// pauseWindows remains the single owner of where a pause falls; a pause matches
-// go on through is drawn with MatchesGoOn set.
-func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
+// calendarDays builds the CalendarDay slice and UnusedPause slice for tournament t
+// on a calendar whose columns are lanes (calendarLanes), which each break's
+// Courts is judged against. pausesOnDay remains the single owner of where a
+// pause falls; a pause matches go on through is drawn with MatchesGoOn set. A
+// pause that holds none of the columns has no break. A pause naming a shiaijo
+// the tournament no longer has is listed as unused with the reason
+// unusedShiaijoReason, unless another reason already keeps it off the
+// schedule, which then comes first.
+func calendarDays(t *state.Tournament, lanes []string) ([]CalendarDay, []UnusedPause) {
 	if t == nil {
 		return []CalendarDay{}, []UnusedPause{}
 	}
@@ -402,6 +356,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 
 	for pi, p := range t.Pauses {
 		one := []state.Pause{p}
+		held := heldCourts(t, p, lanes)
 		// An undated tournament has no day to draw a pause on, but its
 		// schedule still runs as Day 1 (dayBreaks reads no date that way),
 		// so a pause it applies there is in use, not unused.
@@ -411,6 +366,9 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 			windows := pausesOnDay(one, di+1, dayCount, anyPause)
 			for _, w := range windows {
 				pUsed = true
+				if held != nil && len(held) == 0 {
+					continue
+				}
 				startMins := int(w.start.Sub(refMidnight).Minutes())
 				endMins := int(w.end.Sub(refMidnight).Minutes())
 				days[di].Breaks = append(days[di].Breaks, CalendarBreak{
@@ -421,7 +379,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 					StartMins:   startMins,
 					EndMins:     endMins,
 					MatchesGoOn: !p.StopsMatches(),
-					Courts:      heldCourts(t, p),
+					Courts:      held,
 				})
 			}
 		}
@@ -429,6 +387,11 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 		if !pUsed {
 			reason := unusedPauseReason(p, t)
 			unused = append(unused, UnusedPause{Index: pi, Name: p.Name, Reason: reason})
+		} else if missing := t.MissingPauseCourts(p); len(missing) > 0 {
+			unused = append(unused, UnusedPause{
+				Index: pi, Name: p.Name, Reason: unusedShiaijoReason, Courts: missing,
+				AppliesElsewhere: slices.ContainsFunc(t.Courts, func(c string) bool { return t.PauseHolds(p, c) }),
+			})
 		}
 	}
 
@@ -518,8 +481,6 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 		return nil, err
 	}
 
-	days, unused := calendarDays(tourn)
-
 	comps, unreadable, err := e.loadCalendarCompetitions()
 	if err != nil {
 		return nil, err
@@ -531,6 +492,7 @@ func (e *Engine) TournamentCalendar() (*TournamentCalendarResult, error) {
 	}
 
 	lanes := calendarLanes(tourn, placements)
+	days, unused := calendarDays(tourn, lanes)
 
 	clashMap := make(map[string][]string, len(comps))
 	for i := 0; i < len(comps); i++ {

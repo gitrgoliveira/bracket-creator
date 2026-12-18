@@ -87,7 +87,7 @@ func (e *Engine) blankLayoutXlsx(comp *state.Competition, tourn *state.Tournamen
 	} else if err != nil {
 		return nil, err
 	}
-	layout, err := blankDraw(comp, tourn, courts, n, floor)
+	layout, err := blankDraw(comp, tourn, courts, n, floor, nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -141,13 +141,28 @@ type blankLayout struct {
 	// roster is a knockout-only draw's places, top of the bracket to the
 	// bottom: its Data sheet rows, which the first round refers to.
 	roster []helper.Player
+	// clock is the day the pool matches were timed on, and poolEnds where
+	// they left it (each shiaijo's and each pool's end, on the clock).
+	clock    dayClock
+	poolEnds clockEnds
+	// knockout is the draw the stored bracket is built from
+	// (buildBracketFromDraw): the pool-fed draw, or a standalone knockout's
+	// seeded draw. nil for a league.
+	knockout *helper.KnockoutDraw
 }
 
 // blankDraw draws n empty places over comp's settings, the way runDrawPipeline
 // draws a roster, and stores nothing. The pool matches are timed on comp's day
 // in tourn (nil for none) from courtFloor (nil for none), as generatePools
 // times them: a league's order depends on the pauses and the floors.
-func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string, n int, courtFloor map[string]time.Time) (*blankLayout, error) {
+//
+// seedRanks are given to the first places, one rank each, as a roster's seeds
+// are (the estimate passes the competition's own, since seeds decide where a
+// block's byes fall; the blank template passes none, as it places nobody).
+// minutes, when not nil, are the lengths of one pool and one knockout match
+// the day is timed with instead of the competition's own: a kachinuki
+// estimate times its best, average and worst case each with its own.
+func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string, n int, courtFloor map[string]time.Time, seedRanks []int, minutes *schedScenario) (*blankLayout, error) {
 	// The real draw's own court rule (generateDraw refuses the same count).
 	if err := ValidateCompetitionShiaijoCount(courts, comp.Format); err != nil {
 		return nil, blankUnbuildable(n, err.Error())
@@ -158,7 +173,16 @@ func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string
 	applyDefaultTeamSize(&c)
 	applyLeagueSinglePool(&c, n)
 	places := blankPlaces(&c, n)
-	layout := &blankLayout{comp: &c, places: places}
+	for i, rank := range seedRanks {
+		if i < len(places) {
+			places[i].Seed = rank
+		}
+	}
+	clock := newDayClock(&c, tourn)
+	if minutes != nil {
+		clock.poolMin, clock.knockoutMin = minutes.poolPerMatch, minutes.knockoutPerMatch
+	}
+	layout := &blankLayout{comp: &c, places: places, clock: clock}
 
 	switch c.Format {
 	case state.CompFormatMixed, state.CompFormatLeague:
@@ -170,7 +194,7 @@ func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string
 			return nil, blankUnbuildable(n, err.Error())
 		}
 		hasRounds := createPoolMatches(&c, pools)
-		layout.poolMatches, _ = layoutAndTimePoolMatches(&c, pools, drawCourts, hasRounds, newDayClock(&c, tourn), courtFloor)
+		layout.poolMatches, layout.poolEnds = layoutAndTimePoolMatches(&c, pools, drawCourts, hasRounds, clock, courtFloor)
 		numberPoolMatchesInPlayingOrder(layout.poolMatches)
 		AttachPoolMatches(pools, layout.poolMatches)
 		layout.pools = pools
@@ -182,6 +206,7 @@ func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string
 			if err != nil {
 				return nil, blankUnbuildable(n, err.Error())
 			}
+			layout.knockout = layout.draw
 		}
 	default:
 		// A standalone knockout, drawn as generateKnockout draws one
@@ -211,6 +236,7 @@ func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string
 			return nil, blankUnbuildable(n, blankKnockoutUndrawable)
 		}
 		layout.roster = seeded
+		layout.knockout = stored
 	}
 	return layout, nil
 }

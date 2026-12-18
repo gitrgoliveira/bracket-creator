@@ -2,8 +2,10 @@ package engine
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"sort"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -36,11 +38,14 @@ const (
 )
 
 // DraftBreak describes a scheduled pause window during the competition day.
-// Start and End are formatted as "HH:MM".
+// Start and End are formatted as "HH:MM". Courts names the competition's
+// shiaijo the pause holds when it holds only some of them, in the
+// competition's order; it is left out when the pause holds all of them.
 type DraftBreak struct {
-	Name  string `json:"name"`
-	Start string `json:"start"`
-	End   string `json:"end"`
+	Name   string   `json:"name"`
+	Start  string   `json:"start"`
+	End    string   `json:"end"`
+	Courts []string `json:"courts,omitempty"`
 }
 
 // DraftTiming holds the timing configuration applied to a draft schedule estimate.
@@ -88,7 +93,7 @@ func (e *Engine) EstimateScheduleForCompetition(compID string) (ScheduleEstimate
 		return ScheduleEstimate{}, err
 	}
 
-	est, _, _, err := estimateForPlayers(comp, tournament, playerCount, seedRanks)
+	est, _, _, err := e.estimateForPlayers(comp, tournament, playerCount, seedRanks)
 	if err != nil {
 		return ScheduleEstimate{}, err
 	}
@@ -111,7 +116,7 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 	// Normalize tournament defaults so PauseHolds sees defaulted shiaijo when Courts is empty.
 	_, normTourn := normalizedEstimateInputs(comp, tournament)
 
-	est, poolMatches, knockoutMatches, err := estimateForPlayers(comp, tournament, participants, nil)
+	est, poolMatches, knockoutMatches, err := e.estimateForPlayers(comp, tournament, participants, nil)
 	if err != nil {
 		return DraftEstimate{}, err
 	}
@@ -128,19 +133,44 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 	}, nil
 }
 
-// estimateForPlayers derives match counts and a ScheduleEstimate for n players.
-func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int) (est ScheduleEstimate, poolMatches, knockoutMatches int, err error) {
+// maxLaidOutLeague is the largest league an estimate lays out: past it the
+// deal is too slow for a read the public calendar makes, and the even share
+// differs from the draw by 5 minutes at most from 25 entrants on.
+const maxLaidOutLeague = 32
+
+// estimateForPlayers derives match counts and a ScheduleEstimate for n
+// players. The counts are helper.EstimateMatchCounts's; the times come from
+// laying out an empty draw of n places with the draw's own code
+// (laidOutEstimate), or, for the kinds that cannot be laid out, from sharing
+// the counts evenly over the shiaijo (EstimateForCounts).
+func (e *Engine) estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int) (est ScheduleEstimate, poolMatches, knockoutMatches int, err error) {
 	if n == 0 {
 		return EstimateForCounts(0, 0, comp, tournament), 0, 0, nil
 	}
+	poolCount, knockoutCount, err := estimateMatchCounts(comp, tournament, n, seedRanks)
+	if err != nil {
+		return ScheduleEstimate{}, 0, 0, err
+	}
 
-	poolWinners := comp.EffectivePoolWinners()
+	laid, ok := e.laidOutEstimate(comp, tournament, n, seedRanks)
+	if ok {
+		est = laid
+	} else {
+		est = EstimateForCounts(poolCount, knockoutCount, comp, tournament)
+	}
+	est.Participants = n
+	return est, poolCount, knockoutCount, nil
+}
+
+// estimateMatchCounts is the number of pool and knockout matches an estimate
+// of n places shows: helper.EstimateMatchCounts's.
+func estimateMatchCounts(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int) (poolCount, knockoutCount int, err error) {
 	in := helper.EstimateMatchCountsInput{
 		Format:           comp.Format,
 		PlayerCount:      n,
 		PoolSize:         comp.PoolSize,
 		PoolSizeMode:     comp.PoolSizeMode,
-		PoolWinners:      poolWinners,
+		PoolWinners:      comp.EffectivePoolWinners(),
 		RoundRobin:       comp.RoundRobin,
 		SwissRounds:      comp.SwissRounds,
 		ExtraQualifiers:  comp.ExtraQualifiers,
@@ -148,18 +178,133 @@ func estimateForPlayers(comp *state.Competition, tournament *state.Tournament, n
 		SingleThirdPlace: comp.RequiresSingleThirdPlace(),
 		NumCourts:        estimateCourtCount(comp, tournament),
 	}
-	poolCount, knockoutCount, err := helper.EstimateMatchCounts(in)
+	poolCount, knockoutCount, err = helper.EstimateMatchCounts(in)
 	if err != nil {
 		// EstimateMatchCounts errors are config-caused (unknown format, zero
 		// pool size, player count < pool size), surface as ValidationError
 		// so the HTTP handler returns 400, not 500, while preserving the cause
 		// for errors.As / errors.Is detection.
-		return ScheduleEstimate{}, 0, 0, wrapValidationErrorf(err, "%s", err)
+		return 0, 0, wrapValidationErrorf(err, "%s", err)
+	}
+	return poolCount, knockoutCount, nil
+}
+
+// laidOutEstimate is the estimate of n places laid out as the draw would lay
+// them out (blankDraw, with the competition's seed ranks) and timed with the
+// draw's own code: the pool matches as the draw times them, the knockout
+// built and timed as the draw builds and times it (waiting for its feeders
+// and the pools that feed it, past each shiaijo's own pauses). Nothing is
+// stored and the other competitions' floors are not read: an estimate is the
+// competition's own length from its start.
+//
+// A shiaijo's minutes are the end of its last match less the start, pauses
+// and waits included, plus the slowest-court allowance on its match minutes
+// alone, as EstimateForCounts adds it; a shiaijo that holds no match is 0. The
+// headline is the longest. A kachinuki competition is laid out and timed once
+// per case (best, average, worst), each with its own match length.
+//
+// It answers false, for the caller to share the counts evenly instead, for a
+// Swiss competition (a round is paired only from the one before it, and
+// blankDraw would lay one out as a knockout), a league above
+// maxLaidOutLeague, and settings the draw refuses.
+func (e *Engine) laidOutEstimate(comp *state.Competition, tournament *state.Tournament, n int, seedRanks []int) (ScheduleEstimate, bool) {
+	if comp == nil {
+		return ScheduleEstimate{}, false
+	}
+	switch comp.EffectiveFormat() {
+	case state.CompFormatSwiss:
+		return ScheduleEstimate{}, false
+	case state.CompFormatLeague:
+		if n > maxLaidOutLeague {
+			return ScheduleEstimate{}, false
+		}
+	}
+	courts := InheritedDrawCourts(comp.Courts, tournament)
+	normComp, normTourn := normalizedEstimateInputs(comp, tournament)
+	bufferPct := max(normTourn.SlowestCourtBufferPct, 0)
+
+	scenarios := estimateScenarios(normComp, normTourn)
+	perCourts := make([][]int, len(scenarios))
+	longest := make([]int, len(scenarios))
+	for s := range scenarios {
+		layout, err := blankDraw(normComp, normTourn, courts, n, nil, seedRanks, &scenarios[s])
+		if err != nil {
+			return ScheduleEstimate{}, false
+		}
+		buffered, err := e.timeBlankLayout(layout, courts, bufferPct)
+		if err != nil {
+			return ScheduleEstimate{}, false
+		}
+		perCourts[s] = make([]int, len(courts))
+		top := 0.0
+		for ci, m := range buffered {
+			perCourts[s][ci] = int(math.Round(m))
+			top = max(top, m)
+		}
+		longest[s] = int(math.Round(top))
 	}
 
-	est = EstimateForCounts(poolCount, knockoutCount, comp, tournament)
-	est.Participants = n
-	return est, poolCount, knockoutCount, nil
+	if normComp.IsKachinuki() {
+		return ScheduleEstimate{
+			BestCaseMinutes:      longest[0],
+			TotalDurationMinutes: longest[1], // the AVERAGE is the headline
+			WorstCaseMinutes:     longest[2],
+			PerCourtMinutes:      perCourts[1],
+		}, true
+	}
+	return ScheduleEstimate{
+		TotalDurationMinutes: longest[0],
+		BestCaseMinutes:      longest[0],
+		WorstCaseMinutes:     longest[0],
+		PerCourtMinutes:      perCourts[0],
+	}, true
+}
+
+// timeBlankLayout times a blank layout's knockout (its pool matches are timed
+// already, blankDraw) and returns each of courts' buffered minutes from the
+// clock's start: the end of its last match less the start, plus bufferPct of
+// the minutes its matches take. A shiaijo with no match is 0.
+func (e *Engine) timeBlankLayout(layout *blankLayout, courts []string, bufferPct int) ([]float64, error) {
+	clock := layout.clock
+	ends := map[string]time.Time{}
+	matchMin := map[string]float64{}
+	noteEnds := func(c clockEnds) {
+		for court, t := range c.courts {
+			if cur, ok := ends[court]; !ok || t.After(cur) {
+				ends[court] = t
+			}
+		}
+	}
+	for _, m := range layout.poolMatches {
+		matchMin[m.Court] += float64(clock.poolMin)
+	}
+	noteEnds(layout.poolEnds)
+	if layout.knockout != nil {
+		bracket, err := e.buildBracketFromDraw(layout.comp, layout.knockout, nil, nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		noteEnds(timeKnockout(bracket, clock, knockoutWaitsFrom(layout.poolEnds, layout.comp, nil)))
+		for _, round := range bracket.Rounds {
+			for _, m := range round {
+				if m.Status != state.MatchStatusCompleted {
+					matchMin[m.Court] += float64(clock.knockoutMin)
+				}
+			}
+		}
+		if b := bracket.ThirdPlaceMatch; b != nil {
+			matchMin[b.Court] += float64(clock.knockoutMin)
+		}
+	}
+	out := make([]float64, len(courts))
+	for ci, court := range courts {
+		end, ok := ends[court]
+		if !ok {
+			continue
+		}
+		out[ci] = end.Sub(clock.start).Minutes() + matchMin[court]*float64(bufferPct)/100
+	}
+	return out, nil
 }
 
 // tournamentMultiplier returns tournament.ClockToElapsedMultiplier when set
@@ -184,7 +329,7 @@ func tournamentAllowancePct(tournament *state.Tournament) int {
 // draftBreaks returns the list of draft breaks for the given date that hold at
 // least one of the competition's shiaijo, preserving pause names while
 // filtering day and duration by dayBreaks' rule (the day is worked out once
-// for the date).
+// for the date). A break that holds only some of the shiaijo names them.
 func draftBreaks(tournament *state.Tournament, date string, courts []string) []DraftBreak {
 	if tournament == nil || len(tournament.Pauses) == 0 {
 		return []DraftBreak{}
@@ -192,17 +337,22 @@ func draftBreaks(tournament *state.Tournament, date string, courts []string) []D
 	out := make([]DraftBreak, 0, len(tournament.Pauses))
 	dayIdx, dayCount := pauseDayIndex(tournament.Days(), date), pauseDayCount(tournament)
 	for _, p := range tournament.Pauses {
-		if !slices.ContainsFunc(courts, func(court string) bool { return tournament.PauseHolds(p, court) }) {
+		held := slices.DeleteFunc(slices.Clone(courts), func(court string) bool { return !tournament.PauseHolds(p, court) })
+		if len(held) == 0 {
 			continue
 		}
 		windows := pausesOnDay([]state.Pause{p}, dayIdx, dayCount, state.Pause.StopsMatches)
 		if len(windows) == 1 {
 			w := windows[0]
-			out = append(out, DraftBreak{
+			b := DraftBreak{
 				Name:  p.Name,
 				Start: w.start.Format(scheduleClockLayout),
 				End:   w.end.Format(scheduleClockLayout),
-			})
+			}
+			if len(held) < len(courts) {
+				b.Courts = held
+			}
+			out = append(out, b)
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -215,8 +365,11 @@ func draftBreaks(tournament *state.Tournament, date string, courts []string) []D
 }
 
 // estimateSeedRanks returns the seed ranks of the counted roster for a mixed
-// competition. Other formats do not use seed ranks for match count estimation,
-// so seeds are not loaded for them.
+// competition, whose laid-out estimate places them as the draw would: seeds
+// decide which pools get a block's byes (helper's draw_qualifier_paths), and so
+// which shiaijo plays what. Other formats' estimates do not depend on them (a
+// standalone knockout's byes fall on the same leaves whoever is seeded), so
+// seeds are not loaded for them.
 func (e *Engine) estimateSeedRanks(comp *state.Competition, players []domain.Player) ([]int, error) {
 	if comp.EffectiveFormat() != state.CompFormatMixed {
 		return nil, nil
@@ -270,7 +423,7 @@ func (e *Engine) estimateParticipantCount(comp *state.Competition, tournament *s
 	if n == 0 {
 		// Settings with no estimate for the assumed count (a pool minimum above 10) keep
 		// the 0: the assumption must not read as a fault in the organiser's settings.
-		if _, _, _, err := estimateForPlayers(comp, tournament, defaultEstimateParticipants, nil); err == nil {
+		if _, _, err := estimateMatchCounts(comp, tournament, defaultEstimateParticipants, nil); err == nil {
 			return defaultEstimateParticipants, ParticipantsSourceDefault, seedRanks, nil
 		}
 	}

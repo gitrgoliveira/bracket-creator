@@ -1114,8 +1114,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     poolSize,
     roundRobin,
     swissRounds,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
-    courtLabels: selectedCourts,
+    courts: selectedCourts.length > 0 ? selectedCourts : undefined,
     teamSize: effectiveTeamSize,
     teamMatchType: teamFieldsVisible(kind) ? teamMatchType : undefined,
     extraQualifiers: format === FORMAT_MIXED ? extraQualifiers : undefined,
@@ -1130,7 +1129,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
   const knockoutShape = {
     kind, teamSize: effectiveTeamSize, poolSize, poolSizeMode: poolMode, poolWinners: winners,
     roundRobin, twoThirdPlaces, naginata,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
+    courts: selectedCourts.length > 0 ? selectedCourts : undefined,
   };
   const applyPoolFix = (fix) => {
     if (fix.poolSizeMode) setPoolMode(fix.poolSizeMode);

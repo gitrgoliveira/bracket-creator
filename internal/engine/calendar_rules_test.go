@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +16,6 @@ type calendarRuleCasesFile struct {
 	About         string                  `json:"about"`
 	DayBreaks     []dayBreaksTestCase     `json:"dayBreaks"`
 	ShiaijoPauses []shiaijoPausesTestCase `json:"shiaijoPauses"`
-	ReplayCourt   []replayCourtTestCase   `json:"replayCourt"`
 	PastMidnight  []pastMidnightTestCase  `json:"pastMidnight"`
 	Overlaps      []overlapsTestCase      `json:"overlaps"`
 }
@@ -52,19 +50,6 @@ type shiaijoPausesTestCase struct {
 		At       string   `json:"at"`
 		Expected string   `json:"expected"`
 	} `json:"firstOpen"`
-}
-
-type replayCourtTestCase struct {
-	Name   string      `json:"name"`
-	Start  string      `json:"start"`
-	Runs   []ReplayRun `json:"runs"`
-	Breaks []struct {
-		Start string `json:"start"`
-		End   string `json:"end"`
-	} `json:"breaks"`
-	BufferPct               int    `json:"bufferPct"`
-	ExpectedDurationMinutes int    `json:"expectedDurationMinutes"`
-	ExpectedEnd             string `json:"expectedEnd"`
 }
 
 type pastMidnightTestCase struct {
@@ -143,39 +128,6 @@ func TestCalendarRules_ShiaijoPauses(t *testing.T) {
 				assert.Equal(t, fo.Expected, clock.firstOpen(fo.Courts, parseClockHHMM(fo.At)).Format(scheduleClockLayout),
 					"firstOpen %v at %s", fo.Courts, fo.At)
 			}
-		})
-	}
-}
-
-func TestCalendarRules_ReplayCourt(t *testing.T) {
-	cf := loadCalendarRuleCases(t)
-	baseDate := time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, tc := range cf.ReplayCourt {
-		t.Run(tc.Name, func(t *testing.T) {
-			startMins, ok := state.ParseClockMinutes(tc.Start)
-			require.True(t, ok)
-
-			startTime := baseDate.Add(time.Duration(startMins) * time.Minute)
-
-			var breaks []breakWindow
-			for _, b := range tc.Breaks {
-				bStartMins, ok1 := state.ParseClockMinutes(b.Start)
-				bEndMins, ok2 := state.ParseClockMinutes(b.End)
-				require.True(t, ok1)
-				require.True(t, ok2)
-				breaks = append(breaks, breakWindow{
-					start: baseDate.Add(time.Duration(bStartMins) * time.Minute),
-					end:   baseDate.Add(time.Duration(bEndMins) * time.Minute),
-				})
-			}
-
-			end, duration := replayCourt(startTime, tc.Runs, breaks, tc.BufferPct)
-			durInt := int(math.Round(duration))
-			assert.Equal(t, tc.ExpectedDurationMinutes, durInt)
-
-			endMins := int(math.Round(end.Sub(baseDate).Minutes()))
-			actualEnd := state.FormatClockHHMM(endMins)
-			assert.Equal(t, tc.ExpectedEnd, actualEnd)
 		})
 	}
 }

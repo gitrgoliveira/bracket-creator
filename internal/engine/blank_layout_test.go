@@ -602,7 +602,7 @@ func TestBlankLayout_ALeagueIsDealtAsTheDrawDealsIt(t *testing.T) {
 	floor, err := eng.courtFloorFor(comp, stored)
 	require.NoError(t, err)
 	require.NotEmpty(t, floor, "the fixture needs a floor on B")
-	layout, err := blankDraw(comp, stored, comp.Courts, 6, floor)
+	layout, err := blankDraw(comp, stored, comp.Courts, 6, floor, nil, nil)
 	require.NoError(t, err)
 
 	createTestCompetition(t, store, "drawn", state.CompFormatLeague, 6, league)

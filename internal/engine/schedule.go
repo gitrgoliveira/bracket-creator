@@ -78,9 +78,12 @@ const maxEstimateMinutes = min(1e15, float64(math.MaxInt/2))
 // final medal ceremony to begin.
 //
 // NOTE the "excluding ceremonies" wording above describes the EstimateSchedule
-// producer (raw scalars, no break model). The other producer, EstimateForCounts,
-// fills PerCourtMinutes from a per-court clock cursor that INCLUDES any
-// pause dead-time from the day's pauses, see its doc comment.
+// producer (raw scalars, no break model). A competition's estimate
+// (Engine.estimateForPlayers) fills PerCourtMinutes from the draw's own timing
+// of an empty draw (laidOutEstimate: each shiaijo's last match end, pauses and
+// waits included, 0 for a shiaijo with no match), or for the kinds that cannot
+// be laid out from EstimateForCounts' per-court cursor, which also INCLUDES
+// pause dead-time; see their doc comments.
 //
 // Best/worst/average (mp-gmcg): kachinuki team matches have a variable
 // bout count, so the estimate is a RANGE. With nominal team size N
@@ -398,7 +401,10 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 
 // EstimateForCounts returns a ScheduleEstimate for a pre-draw competition
 // (no generated matches yet) given the expected number of pool matches and
-// knockout matches. It reuses the slot-model primitives (perMatchElapsedMinutes,
+// knockout matches, shared evenly over its shiaijo. A competition's estimate
+// lays out an empty draw instead (Engine.laidOutEstimate); this even share is
+// kept for the kinds that cannot be laid out: a Swiss competition, a league
+// above maxLaidOutLeague, and settings the draw refuses. It reuses the slot-model primitives (perMatchElapsedMinutes,
 // skipBreaks) so per-match and in-day pause math match the post-draw path, but the
 // aggregate intentionally diverges in two documented ways (the buffer and
 // phase-sequencing notes below), so it is NOT a byte-for-byte equal.
@@ -537,10 +543,11 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 	}
 }
 
-// ReplayRun describes a run of count matches of duration minutes each.
+// ReplayRun describes a run of Count matches of Minutes minutes each, one
+// shiaijo's share in the count-based estimate (replayCourt). It is never sent.
 type ReplayRun struct {
-	Count   int `json:"count"`
-	Minutes int `json:"minutes"`
+	Count   int
+	Minutes int
 }
 
 // replayCourt simulates a single court's match execution starting at start,

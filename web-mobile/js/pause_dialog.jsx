@@ -63,6 +63,9 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
   const [ticked, setTicked] = useState(() => inBoxOrder(
     Array.isArray(draft?.ticked) ? draft.ticked : (draft?.courts?.length ? draft.courts : courts),
   ));
+  // A stored list of every shiaijo stays a list, so a shiaijo the tournament
+  // gains later is not held by it; only pressing All makes it a pause for all.
+  const [keepsList, setKeepsList] = useState(() => Boolean(original?.courts?.length));
   const [saveErr, setSaveErr] = useState(error || null);
   const boxRef = useRef(null);
   const { openedRef, onClickCapture } = useOpenedTapGuard();
@@ -73,18 +76,20 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
   // All is ticked only while every shiaijo of the tournament is, and no other.
   const allTicked = goneTicked.length === 0 && courts.every((court) => ticked.includes(court));
   // With every box ticked the form sends no list, so the pause is for all
-  // shiaijo, those the tournament gains later included.
-  const pause = allTicked ? { ...fields, courts: undefined } : { ...fields, courts: ticked };
+  // shiaijo, those the tournament gains later included, unless it kept a list.
+  const pause = allTicked && !keepsList ? { ...fields, courts: undefined } : { ...fields, courts: ticked };
   const daysCount = dayOptions.length;
   const set = (field, value) => { setSaveErr(null); setFields((p) => ({ ...p, [field]: value })); };
   const tick = (court) => {
     setSaveErr(null);
     setTicked((t) => (t.includes(court) ? t.filter((c) => c !== court) : inBoxOrder([...t, court])));
   };
-  const tickAll = () => { setSaveErr(null); setTicked(allTicked ? [] : [...courts]); };
-  // A stored list of every shiaijo, untouched, is no change: only how it
-  // would be sent differs.
-  const changed = !samePause(pause, original) && !(original && samePause({ ...fields, courts: ticked }, original));
+  const tickAll = () => {
+    setSaveErr(null);
+    setKeepsList(false);
+    setTicked(allTicked ? [] : [...courts]);
+  };
+  const changed = !samePause(pause, original);
   // What keeps Save pause from being used.
   const noneTicked = !allTicked && ticked.length === 0;
   const untickFirst = goneTicked.length > 0;

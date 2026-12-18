@@ -49,7 +49,7 @@ var (
 	// between reading the court floors and the re-time's transaction, or a
 	// match of this one was moved to a shiaijo whose floor was not read, so the
 	// floors it would schedule from may be stale. Nothing is written.
-	ErrRetimeFloorChanged = errors.New("another competition changed while this one was being moved")
+	ErrRetimeFloorChanged = errors.New("a schedule changed while this competition was being moved")
 )
 
 // MatchTimeChange is one match whose ScheduledAt a re-time changed. Was and

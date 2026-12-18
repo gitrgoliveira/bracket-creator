@@ -593,8 +593,9 @@ func feedersOf(b *state.Bracket, m *state.BracketMatch) []string {
 //
 //   - per shiaijo, as before: one whose first scheduled knockout match starts
 //     before its pool end (a shiaijo with no pool bout: the latest pool end
-//     anywhere) has its matches kept in order and gaps, each no earlier than
-//     the pool end and the end of the match before it;
+//     anywhere) has its matches kept in order, each no earlier than the pool
+//     end and the end of the match before it, so a later match with slack
+//     stays put and a push uses up the gaps first;
 //   - a match whose drawn side is a place in a pool changed touched waits for
 //     that pool's end, and a match fed by one this push moved (the match for
 //     third place is fed by the semi-finals) waits for its new end; a match so

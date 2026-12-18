@@ -967,13 +967,12 @@ The Move dialog lets you pick the day, the start time and the shiai-jo. It keeps
 
 ![The Move dialog for Women's Individual: the day, a start time of 11:00, shiai-jo A and B chosen, and the line Runs 11:00 to about 12:34, with Cancel and Move.](../../screenshots/mobile-calendar-move.png)
 
-A competition that is already drawn moves by day and start time only, and keeps its shiai-jo. Its matches move with it. Each match gets the time the draw would give it at the new day and start, in the same order. Nothing else about the pools, the bracket or the competitor numbers changes. Before you confirm, the message shows each shiai-jo's old and new times. Its matches at their new times may overlap another competition on a shared shiai-jo. The Move dialog then names that competition and the shiai-jo, as it does for a competition not drawn yet. You can still move it. Some matches may no longer have the times a fresh draw would give them. The cause can be one of these:
+A competition that is already drawn moves by day and start time only, and keeps its shiai-jo. Its matches move with it. Each match gets the time the draw would give it at the new day and start, in the same order. A league keeps its order and its shiai-jo, so with a pause on only some of its shiai-jo its times can be later than a new draw's. The message does not warn about that ([see Staggered lunch](#staggered-lunch)). Nothing else about the pools, the bracket or the competitor numbers changes. Before you confirm, the message shows each shiai-jo's old and new times. Its matches at their new times may overlap another competition on a shared shiai-jo. The Move dialog then names that competition and the shiai-jo, as it does for a competition not drawn yet. You can still move it. Some matches may no longer have the times a fresh draw would give them. The cause can be one of these:
 
 - A time you set by hand.
 - A pause you added or changed.
 - Another competition you moved.
 - A draw made by an earlier version of the app.
-- A league, which keeps its order and its shiai-jo when moved, so a pause on one shiai-jo can hold back its matches on the others.
 
 The message then says so, and those matches get new times too. If no match would change its time, the move is saved without asking. The competition and its matches are saved together, or not at all. Changing the **Date** or **Start time** in the competition's **Settings** does the same, with the same message before you save.
 

@@ -3880,7 +3880,10 @@ paths:
 
             * `retime_unavailable`: a league's stored match order could not be read back as
               time slots, so its matches were not moved and nothing was saved; the body is
-              `{code: "retime_unavailable", error}`.
+              `{code: "retime_unavailable", error}`. It is answered only for a league
+              with a match whose side carries no participant id, which says who rests
+              when; a pause on some shiaijo only, or a competition of any other kind,
+              never causes it.
 
             * `retime_past_midnight`: the new date or start would carry some of the
               drawn competition's own matches past midnight, which a match time
@@ -5019,6 +5022,18 @@ paths:
       description: >
         Pre-draw schedule duration estimate for a specific competition.
         Carries `courtEnds` for a drawn competition.
+        Before the draw the estimate is worked out by laying out an empty draw
+        of the entry count with the draw's own code and timing it as the draw
+        times it: a person rests between matches, a knockout match waits for
+        the matches and pools that feed it, and every pause holds only the
+        shiaijo it names (a pause with no shiaijo named holds them all). Each
+        shiaijo's minutes run from the competition's start to the end of its
+        last match, pauses and waits included, and the headline is the longest.
+        A competition not drawn yet can therefore show a later finish than an
+        earlier version showed. The matches are shared evenly over the
+        shiaijo instead, without waits or per-shiaijo pauses, for a Swiss
+        competition, a league of more than 32 entries and settings the draw
+        refuses.
         In self-run mode this is an organiser action: it requires `X-Tournament-Password`.
       security:
         - TournamentPassword: []
@@ -9775,7 +9790,11 @@ paths:
       description: >
         Stateless schedule estimator. Computes total wall-clock duration
         and per-court breakdown given match counts, durations, and court
-        configuration. No auth required.
+        configuration. No auth required. The open calculator shares the
+        matches evenly over the shiaijo and times each shiaijo alone: it knows
+        nothing of a pause, a rest between matches or a knockout match waiting
+        for its feeders, so it can finish earlier than the competition's own
+        estimate. It takes a count of shiaijo (`courts`), never letters.
       parameters:
         - in: query
           name: matchDuration
@@ -9862,7 +9881,12 @@ paths:
         Prices a competition that has not been created yet (the Add competition
         form's estimate) for a stated number of participants, against the stored
         tournament: its multiplier, its slowest-court allowance and the chosen
-        day's pauses. Query names are the competition payload's JSON names, and
+        day's pauses. The estimate is worked out as the stored per-competition
+        one is (`GET /api/competitions/{id}/schedule/estimate`): an empty draw
+        of the entry count is laid out and timed with the draw's own code, past
+        each pause on the shiaijo it names, and the matches are shared evenly
+        only for a Swiss competition, a league of more than 32 entries and
+        settings the draw refuses. Query names are the competition payload's JSON names, and
         each is parsed strictly: a malformed or out-of-range value returns 400
         with a sentence naming the field. The shape is checked as the create
         checks it, except that the power-of-two shiaijo count rule is not
@@ -10140,7 +10164,15 @@ paths:
       description: >
         Produces the complete schedule calendar for the active tournament: days,
         breaks, shiaijo lanes, unused pauses, and placed competitions with their
-        time windows and clash partners.
+        time windows and clash partners. A break names the shiaijo columns it
+        holds (`courts`, absent when it holds every column), and a pause that
+        names only shiaijo the tournament no longer has is listed in
+        `unusedPauses` with the reason `shiaijo_not_in_tournament`. The length
+        of a competition that is not drawn yet (`lengthSource` `estimate` or
+        `expected`) is worked out as the competition's own estimate is, so it
+        waits for pauses on its own shiaijo and for feeder matches, and it is
+        timed from the competition's start without reading the other
+        competitions' floors.
       security:
         - TournamentPassword: []
       responses:
@@ -10216,8 +10248,9 @@ paths:
         '409':
           description: |
             The move of a drawn competition cannot be previewed. The body always
-            carries a `code`: `retime_unavailable` (a league's stored match order
-            could not be read back), `retime_past_midnight` (the start would carry
+            carries a `code`: `retime_unavailable` (a league with a match whose
+            side has no participant id, so its stored match order could not be
+            read back), `retime_past_midnight` (the start would carry
             the competition's own matches past midnight) or `court_past_midnight`
             (another competition holds a shared shiaijo until after midnight; the
             body also names `court` and `competitionId`).

@@ -9865,13 +9865,13 @@ paths:
         day's pauses. Query names are the competition payload's JSON names, and
         each is parsed strictly: a malformed or out-of-range value returns 400
         with a sentence naming the field. The shape is checked as the create
-        checks it, except that the shiaijo rules (a power-of-two count, and only
-        shiaijo the tournament has) are not applied: `courts` is a count. Too
-        many shiaijo for the entry is not refused: the estimate is answered with
-        a `too_many_shiaijo` entry in `warnings`. Organiser-only, also in
-        self-run mode, because the caller picks the participant count and an
-        anonymous caller could otherwise make the server build large synthetic
-        draws on demand.
+        checks it, except that the power-of-two shiaijo count rule is not
+        applied; the letters in `courts` are still checked against the
+        tournament's shiaijo. Too many shiaijo for the entry is not refused:
+        the estimate is answered with a `too_many_shiaijo` entry in
+        `warnings`. Organiser-only, also in self-run mode, because the caller
+        picks the participant count and an anonymous caller could otherwise make
+        the server build large synthetic draws on demand.
       security:
         - TournamentPassword: []
       parameters:
@@ -9887,12 +9887,13 @@ paths:
           name: courts
           required: false
           schema:
-            type: integer
-            minimum: 1
-            maximum: 16
+            type: string
+          example: "B,D"
           description: >
-            Number of shiaijo. Absent means the tournament's shiaijo, as a
-            competition created with none chosen gets.
+            Comma-separated shiaijo letters of the tournament (e.g. B,D), kept
+            in the order sent. Absent means the tournament's shiaijo, as a
+            competition created with none chosen gets. A blank or repeated
+            letter, or one the tournament does not have, returns 400.
         - in: query
           name: date
           required: false
@@ -10062,12 +10063,15 @@ paths:
           name: courts
           required: false
           schema:
-            type: integer
-            minimum: 1
-            maximum: 16
+            type: string
+          example: "B,D"
           description: >
-            Number of shiaijo. Absent means the tournament's. A count the draw
-            refuses (not 1, 2, 4, 8 or 16) returns 400.
+            Comma-separated shiaijo letters of the tournament (e.g. B,D), kept
+            in the order sent. Absent means the tournament's shiaijo, as a
+            competition created with none chosen gets. A blank or repeated
+            letter, or one the tournament does not have, returns 400. A set of
+            shiaijo the draw refuses (a count that is not 1, 2, 4, 8 or 16)
+            returns 400.
         - in: query
           name: kind
           required: false

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -99,4 +100,13 @@ func TestDraftKnockoutRoute_RequiresThePassword(t *testing.T) {
 	r := setupDraftEstimateRouter(t)
 	assert.Equal(t, http.StatusUnauthorized, getDraftKnockout(t, r, "participants=8", "").Code)
 	assert.Equal(t, http.StatusUnauthorized, getDraftKnockout(t, r, "participants=8", "wrong").Code)
+}
+
+func TestDraftKnockoutRoute_CourtsAreLetters(t *testing.T) {
+	r := setupDraftEstimateRouterWith(t, state.Tournament{Courts: []string{"A", "B", "C"}})
+
+	w := getDraftKnockout(t, r, "participants=10&courts=A,B,C", "main-pw")
+	assert.Contains(t, draftErrorSentence(t, w), "power of two")
+
+	decodeDraftKnockout(t, getDraftKnockout(t, r, "participants=10&courts=A,B", "main-pw"))
 }

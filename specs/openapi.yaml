@@ -3882,9 +3882,9 @@ paths:
             * `retime_unavailable`: a league's stored match order could not be read back as
               time slots, so its matches were not moved and nothing was saved; the body is
               `{code: "retime_unavailable", error}`. It is answered only for a league
-              with a match whose side carries no participant id, which says who rests
-              when; a pause on some shiaijo only, or a competition of any other kind,
-              never causes it.
+              with a match whose side carries no participant id: without the id the
+              replay cannot tell who rests when. A pause on some shiaijo only, or a
+              competition of any other kind, never causes it.
 
             * `retime_past_midnight`: the new date or start would carry some of the
               drawn competition's own matches past midnight, which a match time

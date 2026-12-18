@@ -1485,6 +1485,39 @@ func TestRestore_LegacyCeremoniesBecomePausesWithoutARestart(t *testing.T) {
 	assert.Contains(t, string(raw), "password: pw", "the upgrade keeps the merged password")
 }
 
+// A pause's shiaijo travel with a tournament backup and come back on restore,
+// beside a pause for every shiaijo, which stays one.
+func TestRestore_PauseCourtsRoundTripWithATournamentRestore(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	require.NoError(t, src.SaveTournament(&Tournament{
+		Name: "Restore Taikai", Date: "03-11-2026", Venue: "Budokan",
+		Courts: []string{"A", "B", "C"}, Password: "pw", DurationDays: 1, Mode: TournamentModeOfficiated,
+		Pauses: []Pause{
+			{Name: "Lunch A", Start: "12:00", Length: "1h", Courts: []string{"A", "C"}},
+			{Name: "Closing ceremony", Start: "17:00", Length: "30m"},
+		},
+	}))
+	require.NoError(t, src.SaveCompetition(&Competition{
+		ID: "men", Name: "Men", Date: "03-11-2026", StartTime: "09:30", Status: CompStatusSetup,
+	}))
+	snap, err := src.Snapshot(ScopeTournament, "")
+	require.NoError(t, err)
+	a := archiveFiles(t, backup.ScopeTournament, backup.KindManual, snap, nil)
+
+	dst, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, dst, "pw")
+	_, err = dst.Restore(RestoreRequest{Archive: a})
+	require.NoError(t, err)
+
+	tourn, err := dst.LoadTournament()
+	require.NoError(t, err)
+	require.NotNil(t, tourn)
+	assert.Equal(t, []Pause{
+		{Name: "Lunch A", Start: "12:00", Length: "1h", Courts: []string{"A", "C"}},
+		{Name: "Closing ceremony", Start: "17:00", Length: "30m"},
+	}, tourn.Pauses)
+}
+
 // A backup an earlier version made can store a competition in a shape this
 // version upgrades on load (here format: playoffs and the whole-minute
 // durations). A live restore runs the upgrade at once, as a start does, so the

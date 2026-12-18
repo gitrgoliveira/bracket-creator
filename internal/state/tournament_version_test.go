@@ -1,7 +1,9 @@
 package state
 
 import (
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -281,4 +283,39 @@ func TestTournamentVersionCoversEveryTournamentField(t *testing.T) {
 	assertCovered(t, "Theme", reflect.TypeOf(Theme{}), reflect.TypeOf(tournamentVersionTheme{}), map[string]string{
 		"LogoPath": "changed by the branding logo routes; the PUT carries the stored logo over",
 	})
+}
+
+// A pause's shiaijo move the version on their own, whatever their order; a
+// pause with no list hashes with no courts key, as before the field, so a
+// tournament stored before it keeps its version.
+func TestTournamentVersionPauseCourts(t *testing.T) {
+	withCourts := func(courts ...string) string {
+		x := versionTestTournament()
+		x.Pauses = []Pause{{Name: "Lunch", Start: "12:00", Length: "45m", Courts: courts}}
+		return TournamentVersion(x)
+	}
+	every := withCourts()
+	if withCourts([]string{}...) != every {
+		t.Fatalf("an empty list hashed differently from none")
+	}
+	if withCourts("A") == every || withCourts("A") == withCourts("B") || withCourts("A", "B") == withCourts("A") {
+		t.Fatalf("a change of shiaijo alone left the version unchanged")
+	}
+	if withCourts("B", "A") != withCourts("A", "B") {
+		t.Fatalf("the order of the shiaijo moved the version")
+	}
+
+	data, err := json.Marshal(versionPauses([]Pause{{Name: "Lunch"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "courts") {
+		t.Fatalf("a pause for every shiaijo hashes a courts key: %s", data)
+	}
+
+	unsorted := []Pause{{Name: "Lunch", Courts: []string{"B", "A"}}}
+	versionPauses(unsorted)
+	if unsorted[0].Courts[0] != "B" {
+		t.Fatalf("TournamentVersion sorted the tournament's own list")
+	}
 }

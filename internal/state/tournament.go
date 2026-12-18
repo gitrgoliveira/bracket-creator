@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -117,7 +118,10 @@ func (s *Store) copyTournament(t *Tournament) *Tournament {
 	}
 	if t.Pauses != nil {
 		cp.Pauses = make([]Pause, len(t.Pauses))
-		copy(cp.Pauses, t.Pauses)
+		for i, p := range t.Pauses {
+			p.Courts = slices.Clone(p.Courts)
+			cp.Pauses[i] = p
+		}
 	}
 	cp.Posters = t.Posters.Clone()
 	return &cp

@@ -69,7 +69,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--danger` | `var(--red)` | **Semantic alias of `--red`** for error/destructive intent (error text/borders, the hansoku ▲, invalid-input outlines, **unsaved work: a refused or parked write whose results have not reached the server**). Prefer `--danger` over `--red` when the meaning is "error", not "Aka side": it reads at the call site and keeps the value single-sourced. Never use for running state. **Unsaved results are danger, not caution:** amber is a warning and work at risk of being lost is bigger than that, so a parked-write state takes red even though it also implies an operator action. |
 | `--danger-soft` | `var(--red-soft)` | Soft danger tint: faint error backgrounds. Alias of `--red-soft`. |
 | `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (a static amber banner such as `.alert--warn`: see Principle 3), but a pulse has no fixed hue, amber or any other single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
-| `--warn-strong` | `#f59e0b` | Saturated amber-500 accent border for status pills |
+| `--warn-strong` | `#f59e0b` | Saturated amber-500 accent: the warning toast's ring, a partly checked-in row's box, the calendar's warning dot |
 | `--warn-soft` | `#fffbeb` | Warning fill (amber-50): `.alert--warn`, `.tag-badge--warn`, offline pill background |
 | `--warn-border` | `#fde68a` | Warning hairline border (amber-200) |
 | `--warn-ink` | `#78350f` | Strongest warning text (amber-900, ~8:1 on `--warn-soft`) |
@@ -79,7 +79,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--ok-soft` | `#f0fdf4` | Success fill: checked-in rows, success alerts, hand-over callout (green-50) |
 | `--ok-border` | `#dcfce7` | Success hairline border (green-100) |
 | `--ok-ink` | `#166534` | Strongest success text, AA on `--ok-soft` (green-800) |
-| `--shiro-edge` | `#2a3346` | Shiro framing on dark surfaces (rare; most Shiro frames use `--accent`) |
+| `--shiro-edge` | `#2a3346` | Defined and unused: no rule or component reads it (Shiro frames use `--accent`) |
 | `--shiro-hatch` | `rgba(42,51,70,0.07)` | 45° diagonal hatch on the Shiro side |
 | `--aka-bright` | `#ff3b3b` | Luminous Aka red for dark TV/overlay surfaces; used only by the `.tvd-*` rules, which no JSX renders |
 | `--white-side` | `#f6f7fb` | Shiro (White) side background: **not** pure white, to keep both sides visually weighted |
@@ -117,7 +117,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 |---|---|
 | `--font` | Archivo → BC Symbols → system faces |
 | `--font-mono` | JetBrains Mono → BC Symbols → system monospace |
-| `--font-display` | Archivo → BC Symbols → SF Pro Display (hero titles only) |
+| `--font-display` | Archivo → BC Symbols → SF Pro Display (page and editor titles, large figures such as stat values and podium places) |
 | `--font-impact` | Anton → Archivo (used only by the `.tvd-*` scoreboard rules, which no JSX renders) |
 
 Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest), subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`), and add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not: an icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
@@ -179,7 +179,7 @@ Two semantic ring tokens, both `0 0 0 3px var(--accent-soft)` today. They carry 
 
 | Token | Use |
 |---|---|
-| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, `.ipt-btn`, the registration desk search, `.editor-modal` inputs) and buttons. Most buttons (`.btn`, `.radio-pill`, `.ipt-btn`, the court chips) take a `2px solid var(--accent)` outline plus this ring, while a few (`.tsm-caret-btn`, `.encho-pill`) draw the ring alone; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
+| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, the registration desk search, `.editor-modal` inputs) and buttons. Most buttons (`.btn`, `.radio-pill`, `.ipt-btn`, the court chips) take a `2px solid var(--accent)` outline plus this ring, while a few (`.tsm-caret-btn`, `.encho-pill`) draw the ring alone; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
 | `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.vsched-item--running`): part of the navy running-signal language (§5). The schedule row `.tw-match--running` / `--highlight` draws its own 2px `--accent-soft` ring with the same navy border, not this token. |
 
 `.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so no keyframe is tied to it.
@@ -351,7 +351,7 @@ The one rule that spans **every** surface showing a matchup: scoreboard, score e
 
 | Side | Fill | Edge / frame | Naming | Position |
 |---|---|---|---|---|
-| **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal (use `--shiro-edge` only on dark TV/overlay surfaces) | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
+| **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
 | **Aka** (Red) | `--red-soft` tint, or solid `--red` when emphasized | `--red` | no badge: the tint carries it. Same `sr-only` rule | **right** (horizontal) / **top** (bracket tree) |
 
 The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue besides position. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side.
@@ -443,7 +443,7 @@ Admin-only cross-competition check-in surface ([admin_registration_desk.jsx](web
 .app
   ├── .topbar-stack            (sticky z-30)
   │   ├── .topbar              (logo + nav + actions)
-  │   └── .running-strip          (navy banner, only when any match is running)
+  │   └── .running-strip          (soft-navy strip with navy chips, only when any match is running)
   └── .page                    (max-width 1280, 24×32 padding)
       └── route content
 ```

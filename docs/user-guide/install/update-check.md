@@ -31,12 +31,12 @@ Read the reason before the next draw or the next event. Installing a release mea
 The server asks GitHub, where the releases are published. Your browser, the court tablets and the spectators' phones ask nothing.
 
 * **When:** a few seconds after the app starts, then once a day while it runs. A check that fails is tried again after 10 minutes. The wait then doubles with each failure, up to a day.
-* **How much:** one check is up to two requests. The first reads the newest release. The second reads the notes of the release you run, to learn whether it was withdrawn.
+* **How much:** one check is up to two requests. The first reads the newest release. The second reads the notes of the release you run, to learn whether it was withdrawn. Only a build that is exactly a release sends it.
 * **What they carry:** the app's name and its version, and nothing about your tournament: no names, no results, no folder. As with any website, GitHub sees the internet address the request comes from.
 
 The answer is kept in memory only. It is not written to the tournament folder or to a backup.
 
-A build whose version names no release has nothing to compare. That is a build made from a branch, from a commit id, or from changed files. It sends nothing and shows no notice. A build made a few commits after a release, such as the published `main` image, does check and can show the notice.
+A build whose version names no release has nothing to compare. That is a build made from a branch, from a commit id, or from changed files. It sends nothing and shows no notice. A build made a few commits after a release, such as the published `main` image, does check and can show the notice. It never shows the withdrawn warning, because it is not a release itself.
 
 ## Switch the check off
 

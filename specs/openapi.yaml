@@ -3625,7 +3625,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: No tournament has been set up yet.
+          description: No tournament has been set up yet, or it has no password set.
           content:
             application/json:
               schema:

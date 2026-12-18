@@ -1588,6 +1588,30 @@ a:hover {
   width: 100%;
 }
 
+/* Its Shiaijo row: All, then a box for each shiaijo, in columns so the
+   letters line up when they wrap. The whole cell takes the press. */
+.pause-courts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  column-gap: 8px;
+}
+
+.pause-courts .checkbox {
+  min-height: 36px;
+}
+
+/* One the tournament no longer has: on a line of its own, with its reason. */
+.pause-courts .pause-courts__gone {
+  grid-column: 1 / -1;
+  color: var(--warn-ink);
+}
+
+@media (pointer: coarse) {
+  .pause-courts .checkbox {
+    min-height: 44px;
+  }
+}
+
 .pause-row-status {
   font-size: 12px;
   color: var(--ink-2);
@@ -12888,6 +12912,20 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   outline-offset: -2px;
 }
 
+/* A pause on some shiaijo only: its band has sides, since where it ends is
+   what it says, and its name wraps inside its own columns. */
+.cal-pause-band--part {
+  border: 1px solid var(--line-strong);
+  padding: 0 7px;
+}
+.cal-pause-band--part .cal-pause-band__label {
+  min-width: 0;
+  line-height: 14px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* A pause matches go on through: drawn lighter, with a dashed edge, so it
    reads as a marked time rather than a stop. */
 .cal-pause-band--matches-go-on {
@@ -13117,6 +13155,20 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   pointer-events: none;
   font-size: 11px;
   color: var(--ink-2);
+}
+
+/* A pause on some of the block's shiaijo: its edges inside the block are drawn. */
+.cal-block-pause-strip--left {
+  border-left: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip--right {
+  border-right: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cal-block__move-slot {

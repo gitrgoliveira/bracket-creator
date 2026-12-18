@@ -4,15 +4,22 @@
 // Each page draws its own blocks, and only the organiser's passes the handlers
 // that change anything. What sits where is calendar_layout.jsx's.
 
-import { PX_PER_MINUTE, formatDayDate, pauseLabelLane, withContentKeys } from './calendar_layout.jsx';
+import { PX_PER_MINUTE, formatDayDate, pauseLabelLane, pauseLabelSpan, pauseLaneRuns, withContentKeys } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
+import { andList } from './list_phrase.jsx';
 
 const { useState, useEffect } = React;
 
 const pauseStart = (b) => b.startMins ?? b.StartMins;
 const pauseEnd = (b) => b.endMins ?? b.EndMins;
-const withPauseKeys = (breaks) => withContentKeys(breaks || [], (b) => `${b.name}|${pauseStart(b)}-${pauseEnd(b)}`);
+// A pause is drawn again, not moved, when its shiaijo change, so its key names them.
+const withPauseKeys = (breaks) => withContentKeys(
+  breaks || [],
+  (b) => `${b.name}|${pauseStart(b)}-${pauseEnd(b)}|${Array.isArray(b.courts) ? b.courts.join(',') : '*'}`,
+);
+// A pause on some shiaijo only: the calendar's data names them only then.
+const isPartPause = (b) => Array.isArray(b.courts);
 
 /**
  * The calendar's widths, followed as containerRef's element changes size: its
@@ -87,44 +94,56 @@ export function pausesInBlock(breaks, block) {
 // 1 px borders: a block ending a few minutes into a pause has less.
 export const PAUSE_LABEL_MIN_PX = 15;
 
-/** The strips of the pauses inside a block (pausesInBlock's answer). */
-export function BlockPauseStrips({ pauses, block }) {
-  return withPauseKeys(pauses).map(({ key, item: p }) => {
+// A block's border (styles.css, .cal-block--draw and its kin): what is inside
+// the block is placed from inside that border.
+const BLOCK_BORDER_PX = 1.5;
+// The least width the name of a pause on some of a block's shiaijo needs.
+const PART_LABEL_MIN_PX = 56;
+
+/**
+ * The strips of the pauses inside a block (pausesInBlock's answer). A pause on
+ * only some of the block's shiaijo marks only those lanes of it, one strip for
+ * each run of neighbouring lanes, placed by the calendar's columns (courts) and
+ * their width (laneWidth). One that stops every shiaijo of the block covers it
+ * whole, as before.
+ */
+export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
+  const held = block?.comp?.placement?.courts || [];
+  const placeable = Array.isArray(courts) && courts.length > 0 && laneWidth > 0 && held.length > 0;
+  return withPauseKeys(pauses).flatMap(({ key, item: p }) => {
+    const whole = !placeable || !isPartPause(p) || held.every((c) => windowHolds(p, c));
+    if (whole) return [{ key, p, run: null }];
+    const stopping = { courts: held.filter((c) => windowHolds(p, c)) };
+    return pauseLaneRuns(stopping, courts).map((run) => ({ key: `${key}@${run.first}`, p, run }));
+  }).map(({ key, p, run }) => {
     const stripStart = Math.max(pauseStart(p), block.effectiveStart);
     const stripEnd = Math.min(pauseEnd(p), block.effectiveEnd);
     const height = Math.max(0, (stripEnd - stripStart) * PX_PER_MINUTE);
     const sitsInFirst50 = stripStart < block.startMins + 50;
+    // Where the strip sits across the block, from the block's outer left edge.
+    const left = run ? Math.max(block.left, run.first * laneWidth) - block.left : 0;
+    const right = run ? Math.min(block.left + block.width, (run.last + 1) * laneWidth) - block.left : block.width;
+    if (right <= left) return null;
+    const labelled = !sitsInFirst50 && height >= PAUSE_LABEL_MIN_PX
+      && (run ? right - left >= PART_LABEL_MIN_PX : block.width >= 140);
+    // A part strip's edges inside the block are drawn; the block's frame draws the others.
+    const edges = run
+      ? `${left > 0 ? ' cal-block-pause-strip--left' : ''}${right < block.width ? ' cal-block-pause-strip--right' : ''}`
+      : '';
     return (
       <div
         key={key}
-        className="cal-block-pause-strip"
+        className={`cal-block-pause-strip${edges}`}
         style={{
           top: `${(stripStart - block.effectiveStart) * PX_PER_MINUTE}px`,
           height: `${height}px`,
+          ...(run ? { left: `${left - BLOCK_BORDER_PX}px`, right: 'auto', width: `${right - left}px` } : {}),
         }}
       >
-        {!sitsInFirst50 && block.width >= 140 && height >= PAUSE_LABEL_MIN_PX ? p.name : ''}
+        {labelled && <span className="cal-block-pause-strip__name">{p.name}</span>}
       </div>
     );
   });
-}
-
-// Contiguous runs of lane indices in courts that pause b holds. Returns null
-// when b has no courts field so the caller keeps the full-width band.
-function heldLaneRuns(b, courts) {
-  if (!Array.isArray(b.courts)) return null;
-  const runs = [];
-  let start = -1;
-  for (let i = 0; i < courts.length; i++) {
-    if (windowHolds(b, courts[i])) {
-      if (start === -1) start = i;
-    } else if (start !== -1) {
-      runs.push({ start, length: i - start });
-      start = -1;
-    }
-  }
-  if (start !== -1) runs.push({ start, length: courts.length - start });
-  return runs;
 }
 
 /**
@@ -210,42 +229,57 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   </div>
                 ))}
 
-                {/* Day pause bands (under blocks) */}
+                {/* Day pause bands (under blocks). A pause for every shiaijo is
+                    one band across the day; one for some shiaijo is a band over
+                    each run of neighbouring columns it holds. */}
                 {withPauseKeys(day.breaks).flatMap(({ key, item: b }) => {
                   const bStart = pauseStart(b);
                   const bEnd = pauseEnd(b);
-                  const baseStyle = {
-                    top: `${(bStart - hourRange.startHour * 60) * PX_PER_MINUTE}px`,
-                    height: `${(bEnd - bStart) * PX_PER_MINUTE}px`,
-                  };
-                  const runs = heldLaneRuns(b, courts);
-                  const bands = runs === null
-                    ? [{ bandKey: key, runStart: 0, candidates: undefined, style: baseStyle }]
-                    : runs.map(({ start, length }) => ({
-                      bandKey: `${key}@${start}`,
-                      runStart: start,
-                      candidates: Array.from({ length }, (_, i) => start + i),
-                      style: {
-                        ...baseStyle,
-                        left: `${start * laneWidth}px`,
-                        width: `${length * laneWidth}px`,
-                        right: 'auto',
-                      },
-                    }));
-                  return bands.map(({ bandKey, runStart, candidates, style }) => {
+                  const part = isPartPause(b);
+                  const height = (bEnd - bStart) * PX_PER_MINUTE;
+                  const when = `${b.start} to ${b.end}`;
+                  // On a few columns the words wrap, so what the pause is comes
+                  // before its times, which the clock beside it shows as well.
+                  const text = part
+                    ? `${b.name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
+                    : `${b.name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
+                  const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
+                  return runs.map((run) => {
                     // The band's name sits in the first lane of the band no
                     // block covers during the pause, so a block never hides it.
+                    const candidates = Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i);
                     const labelLane = pauseLabelLane(dayBlocks, courts.length, bStart, bEnd, candidates);
+                    const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';
                     return (
                       <Band
-                        key={bandKey}
+                        key={part ? `${key}@${run.first}` : key}
                         type={onPause ? 'button' : undefined}
                         onClick={onPause ? (e) => { e.stopPropagation(); onPause(b); } : undefined}
-                        className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${onPause ? ' cal-pause-band--edit' : ''}`}
-                        style={style}
+                        className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${onPause ? ' cal-pause-band--edit' : ''}${part ? ' cal-pause-band--part' : ''}`}
+                        title={part ? `${text}${runNames}` : undefined}
+                        style={{
+                          top: `${(bStart - hourRange.startHour * 60) * PX_PER_MINUTE}px`,
+                          height: `${height}px`,
+                          ...(part ? {
+                            left: `${run.first * laneWidth}px`,
+                            right: 'auto',
+                            width: `${(run.last - run.first + 1) * laneWidth}px`,
+                          } : {}),
+                        }}
                       >
-                        <span className="cal-pause-band__label" style={{ marginLeft: `${(labelLane - runStart) * laneWidth}px` }}>
-                          {b.name} {b.start} to {b.end}{b.matchesGoOn ? ' · matches go on' : ''}
+                        <span
+                          className="cal-pause-band__label"
+                          style={{
+                            marginLeft: `${(labelLane - run.first) * laneWidth}px`,
+                            // Its name wraps inside the free columns of its own
+                            // run, as many whole lines as the band has room for.
+                            ...(part ? {
+                              maxWidth: `${Math.max(0, pauseLabelSpan(dayBlocks, labelLane, run.last, bStart, bEnd) * laneWidth - 16)}px`,
+                              WebkitLineClamp: String(Math.max(1, Math.floor((height - 2) / 14))),
+                            } : {}),
+                          }}
+                        >
+                          {text}{part && <span className="sr-only">{runNames}</span>}
                         </span>
                       </Band>
                     );

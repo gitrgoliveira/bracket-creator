@@ -190,6 +190,16 @@ describe('dropTarget', () => {
     expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
       .toEqual({ day: 1, startMins: 730, courts: ['B'] });
   });
+  it('keeps a start where one of the shiaijo a block lands on is open, and waits only where all are paused', () => {
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    const on = (breaks) => ({ ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks }] });
+    const drop = (breaks) => dropTarget({ geometry: on(breaks), blockLeft: 0, blockTop, pointerX: 20, pointerY: 400, blockCourts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['B'] }])).toEqual({ day: 1, startMins: 730, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['A'] }, { startMins: 720, endMins: 750, courts: ['B'] }]))
+      .toEqual({ day: 1, startMins: 750, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['A', 'B'] }])).toEqual({ day: 1, startMins: 780, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['C'] }])).toEqual({ day: 1, startMins: 730, courts: ['A', 'B'] });
+  });
   it('has no start when a late pause leaves none before midnight', () => {
     const late = { ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 2000, breaks: [{ startMins: 23 * 60 + 40, endMins: 24 * 60 }] }] };
     const t = dropTarget({ geometry: late, blockLeft: 0, blockTop: 100 + (23 * 60 + 45 - 8 * 60), pointerX: 20, pointerY: 400, blockCourts: ['A'] });

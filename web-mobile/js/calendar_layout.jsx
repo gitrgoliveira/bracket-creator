@@ -4,7 +4,7 @@
 // sits, and how a day is written. No React, and nothing that moves a
 // competition (calendar_move.jsx), since the public pages load this.
 
-import { overlaps } from './calendar_rules.jsx';
+import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
 
 export const MIN_LANE_PX = 110;
@@ -416,6 +416,98 @@ export function pauseLabelLane(blocks, laneCount, start, end, candidates) {
     : Array.from({ length: laneCount }, (_, i) => i);
   for (const i of lanes) if (!covered.has(i)) return i;
   return lanes.length > 0 ? lanes[0] : 0;
+}
+
+/**
+ * How many lanes from labelLane on, up to lastLane, stay free of blocks during
+ * the pause: the width a pause band's name can take without going under a
+ * block. Always at least the label's own lane.
+ */
+export function pauseLabelSpan(blocks, labelLane, lastLane, start, end) {
+  const free = (i) => !(blocks || []).some((b) => b.startMins < end && start < b.endMins
+    && b.minCourtIdx <= i && i <= b.maxCourtIdx);
+  let n = 1;
+  while (labelLane + n <= lastLane && free(labelLane + n)) n += 1;
+  return n;
+}
+
+/**
+ * The runs of neighbouring lanes a pause is drawn over, [{ first, last }] in
+ * lane order: one run over every lane for a pause with no shiaijo of its own,
+ * one for each group of neighbouring columns it holds otherwise (windowHolds),
+ * none when it holds no column.
+ */
+export function pauseLaneRuns(pause, courts) {
+  const runs = [];
+  (courts || []).forEach((court, i) => {
+    if (!windowHolds(pause, court)) return;
+    const open = runs[runs.length - 1];
+    if (open && open.last === i - 1) open.last = i;
+    else runs.push({ first: i, last: i });
+  });
+  return runs;
+}
+
+// The least of a pause's band, in minutes, that has to show for a press to
+// find it (the whole pause when it is shorter).
+export const PAUSE_REACHABLE_MINS = 10;
+
+// The longest stretch of [start, end) that no block covers on lane, in minutes.
+// A block covers every lane from its first shiaijo to its last, and the minutes
+// it is drawn over, a placeholder's least height included.
+function longestFreeStretch(blocks, lane, start, end) {
+  const covered = blocks
+    .filter((b) => b.minCourtIdx <= lane && lane <= b.maxCourtIdx)
+    .map((b) => [Math.max(start, b.effectiveStart), Math.min(end, b.effectiveStart + b.height / PX_PER_MINUTE)])
+    .filter(([s, e]) => s < e)
+    .sort((x, y) => x[0] - y[0]);
+  let longest = 0;
+  let free = start;
+  for (const [s, e] of covered) {
+    longest = Math.max(longest, s - free);
+    free = Math.max(free, e);
+  }
+  return Math.max(longest, end - free);
+}
+
+/**
+ * The pauses no press can reach on the calendar, each once, as its calendar
+ * break (the first day's): on every day it falls on, competitions cover every
+ * column it holds, so no free stretch of PAUSE_REACHABLE_MINS (or the whole
+ * pause) shows anywhere on its band. Judged on every day of the tournament,
+ * not only the days on screen, and on exact minutes. Each carries `days`, the
+ * days it falls on.
+ */
+export function coveredPauses(calendar, hourRange) {
+  const courts = calendar?.courts || [];
+  const days = calendar?.days || [];
+  const blocks = computeBlocksLayout({
+    calendar, visibleDays: days, courts, laneWidth: 1,
+    startHour: hourRange.startHour, endHour: hourRange.endHour,
+  });
+  const seen = new Map();
+  for (const day of days) {
+    const onDay = blocks.filter((b) => b.day === day.day);
+    for (const p of day.breaks || []) {
+      const start = p.startMins ?? p.StartMins;
+      const end = p.endMins ?? p.EndMins;
+      const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
+      const shows = pauseLaneRuns(p, courts).some((run) => {
+        for (let lane = run.first; lane <= run.last; lane++) {
+          if (longestFreeStretch(onDay, lane, start, end) >= need) return true;
+        }
+        return false;
+      });
+      const was = seen.get(p.index);
+      if (was) {
+        was.shows = was.shows || shows;
+        was.pause.days.push(day.day);
+      } else {
+        seen.set(p.index, { pause: { ...p, days: [day.day] }, shows });
+      }
+    }
+  }
+  return [...seen.values()].filter((s) => !s.shows).map((s) => s.pause);
 }
 
 /**

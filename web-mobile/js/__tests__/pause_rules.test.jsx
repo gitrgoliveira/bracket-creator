@@ -9,6 +9,7 @@ import {
   computePauseRowStatus,
   pauseStopsMatches,
   pauseCourts,
+  missingPauseCourts,
   onlyOnShiaijo,
   normalizePause,
   samePause,
@@ -202,6 +203,95 @@ describe('computePauseRowStatus', () => {
       ];
       expect(computePauseRowStatus(pauses[0], 0, pauses, 1).text).toBe('Matches stop 12:00 to 13:00.');
     });
+  });
+});
+
+describe('computePauseRowStatus with the tournament\'s shiaijo', () => {
+  const courts = ['A', 'B', 'C'];
+  const status = (pauses, i = 0, days = 1, cts = courts) => computePauseRowStatus(pauses[i], i, pauses, days, cts).text;
+
+  it('names the shiaijo of a pause for some of them, and none for a pause for all', () => {
+    expect(status([{ name: 'Lunch', start: '12:00', length: '1h', courts: ['B', 'A'] }])).toBe('Matches stop 12:00 to 13:00 on Shiaijo A and B.');
+    expect(status([{ name: 'Lunch', start: '12:00', length: '1h' }])).toBe('Matches stop 12:00 to 13:00.');
+    // A list of every shiaijo holds them all.
+    expect(status([{ name: 'Lunch', start: '12:00', length: '1h', courts: ['A', 'B', 'C'] }])).toBe('Matches stop 12:00 to 13:00.');
+    expect(status([{ name: 'Grading', start: '16:00', length: '30m', matchesGoOn: true, courts: ['C'] }]))
+      .toBe('Matches go on through it, 16:00 to 16:30 on Shiaijo C.');
+  });
+
+  it('does not join two pauses that overlap in time on different shiaijo', () => {
+    const pauses = [
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+      { name: 'Lunch', start: '12:30', length: '1h', courts: ['B'] },
+    ];
+    expect(status(pauses, 0)).toBe('Matches stop 12:00 to 13:00 on Shiaijo A.');
+    expect(status(pauses, 1)).toBe('Matches stop 12:30 to 13:30 on Shiaijo B.');
+  });
+
+  it('joins two pauses only on the shiaijo they share, naming them unless both are for all', () => {
+    const pauses = [
+      { name: 'Lunch', start: '12:30', length: '1h', courts: ['A', 'B'] },
+      { name: 'Lunch', start: '13:00', length: '1h', courts: ['B', 'C'] },
+    ];
+    expect(status(pauses, 0)).toBe('Matches stop 12:30 to 13:30 on Shiaijo A. Together with Lunch at 13:00: matches stop 12:30 to 14:00 on Shiaijo B.');
+    expect(status(pauses, 1)).toBe('Matches stop 13:00 to 14:00 on Shiaijo C. Together with Lunch at 12:30: matches stop 12:30 to 14:00 on Shiaijo B.');
+
+    const same = [
+      { name: 'Lunch', start: '12:30', length: '1h', courts: ['A', 'B'] },
+      { name: 'Photos', start: '13:00', length: '1h', courts: ['A', 'B'] },
+    ];
+    expect(status(same)).toBe('Together with Photos: matches stop 12:30 to 14:00 on Shiaijo A and B.');
+
+    const forAll = [
+      { name: 'Lunch', start: '12:30', length: '1h' },
+      { name: 'Photos', start: '13:00', length: '1h' },
+    ];
+    expect(status(forAll)).toBe('Together with Photos: matches stop 12:30 to 14:00.');
+  });
+
+  it('splits a pause for all by the shiaijo another one shares', () => {
+    const pauses = [
+      { name: 'Lunch', start: '12:30', length: '1h' },
+      { name: 'Lunch', start: '13:00', length: '1h', courts: ['C'] },
+    ];
+    expect(status(pauses, 0)).toBe('Matches stop 12:30 to 13:30 on Shiaijo A and B. Together with Lunch at 13:00: matches stop 12:30 to 14:00 on Shiaijo C.');
+    expect(status(pauses, 1)).toBe('Together with Lunch at 12:30: matches stop 12:30 to 14:00 on Shiaijo C.');
+  });
+
+  it('keeps "(after midnight)" and "on Day N" in each sentence', () => {
+    const pauses = [
+      { name: 'Late', start: '23:00', length: '1h30m', day: 2, courts: ['A', 'B'] },
+      { name: 'Clean up', start: '23:30', length: '1h', day: 2, courts: ['B'] },
+    ];
+    expect(status(pauses, 0, 2)).toBe('Matches stop 23:00 to 00:30 (after midnight) on Shiaijo A. Together with Clean up: matches stop 23:00 to 00:30 (after midnight) on Shiaijo B on Day 2.');
+  });
+
+  it('says a pause on shiaijo that are all gone stops no match, after a missing time or length', () => {
+    expect(status([{ name: 'Photos', start: '15:00', length: '30m', courts: ['D'] }]))
+      .toBe('Matches will not stop for this pause: Shiaijo D is no longer in the tournament.');
+    expect(status([{ name: 'Photos', start: '15:00', length: '30m', courts: ['E', 'D'] }]))
+      .toBe('Matches will not stop for this pause: Shiaijo D and E are no longer in the tournament.');
+    expect(status([{ name: 'Photos', start: '', length: '30m', courts: ['D'] }]))
+      .toBe('Matches will not stop for this pause: give it a start time.');
+    // One still on a shiaijo the tournament has is described there only.
+    expect(status([{ name: 'Lunch', start: '12:00', length: '1h', courts: ['A', 'D'] }])).toBe('Matches stop 12:00 to 13:00 on Shiaijo A.');
+  });
+
+  it('reads every pause as for all shiaijo without the tournament\'s list', () => {
+    const pauses = [
+      { name: 'Lunch', start: '12:00', length: '1h', courts: ['A'] },
+      { name: 'Photos', start: '12:30', length: '1h', courts: ['B'] },
+    ];
+    expect(status(pauses, 0, 1, [])).toBe('Together with Photos: matches stop 12:00 to 13:30.');
+  });
+});
+
+describe('missingPauseCourts', () => {
+  it('lists, sorted and once each, the shiaijo a pause names that the tournament does not have', () => {
+    expect(missingPauseCourts({ courts: ['E', 'A', 'D', 'E'] }, ['A', 'B'])).toEqual(['D', 'E']);
+    expect(missingPauseCourts({ courts: ['A'] }, ['A', 'B'])).toEqual([]);
+    expect(missingPauseCourts({ name: 'Lunch' }, ['A'])).toEqual([]);
+    expect(missingPauseCourts(null, undefined)).toEqual([]);
   });
 });
 

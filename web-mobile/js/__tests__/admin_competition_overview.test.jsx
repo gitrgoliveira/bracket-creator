@@ -621,8 +621,9 @@ describe('Overview estimate helpers (p2-overview)', () => {
     expect(formatPausesRow(t, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
       'Opening ceremony 09:30 to 10:00, Lunch 12:30 to 13:30 (Shiaijo B only)',
     );
+    // A pause that stops matches that day on another shiaijo: said apart.
     expect(formatPausesRow({ ...t, pauses: [t.pauses[1]] }, { date: '05-06-2026', courts: ['A'] })).toBe(
-      'No pauses that day',
+      'No pauses on its shiaijo that day',
     );
     expect(formatPausesRow({ ...t, pauses: [t.pauses[0]] }, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
       'Opening ceremony 09:30 to 10:00',
@@ -636,6 +637,78 @@ describe('Overview estimate helpers (p2-overview)', () => {
     );
     expect(formatPausesRow({ ...t, courts: ['A'], pauses: [t.pauses[1]] }, { date: '05-06-2026' })).toBe(
       'No pauses that day',
+    );
+  });
+
+  it('formatPausesRow names the shiaijo of each partial pause, its inherited shiaijo included', () => {
+    const t = {
+      date: '05-06-2026',
+      durationDays: 1,
+      courts: ['A', 'B', 'C'],
+      pauses: [
+        { name: 'Lunch', start: '13:00', length: '1h', day: 0, courts: ['C'] },
+        { name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['B'] },
+      ],
+    };
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['B', 'C'] })).toBe(
+      'Lunch 12:00 to 13:00 (Shiaijo B only), Lunch 13:00 to 14:00 (Shiaijo C only)',
+    );
+    // No shiaijo of its own: the tournament's three, so each is partial.
+    expect(formatPausesRow(t, { date: '05-06-2026' })).toBe(
+      'Lunch 12:00 to 13:00 (Shiaijo B only), Lunch 13:00 to 14:00 (Shiaijo C only)',
+    );
+    // A pause on every one of the competition's shiaijo reads as one for all.
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['C'] })).toBe('Lunch 13:00 to 14:00');
+  });
+
+  it('formatPausesRow says "on its shiaijo" only for a pause that stops matches elsewhere', () => {
+    const t = {
+      date: '05-06-2026',
+      durationDays: 2,
+      courts: ['A', 'B'],
+      pauses: [{ name: 'Photos', start: '12:00', length: '30m', day: 0, courts: ['B'], matchesGoOn: true }],
+    };
+    // Matches go on through the only pause elsewhere: nothing to set apart.
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['A'] })).toBe('No pauses that day');
+    // A pause elsewhere on another day does not count.
+    const otherDay = { ...t, pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 2, courts: ['B'] }] };
+    expect(formatPausesRow(otherDay, { date: '05-06-2026', courts: ['A'] })).toBe('No pauses that day');
+    expect(formatPausesRow(otherDay, { date: '06-06-2026', courts: ['A'] })).toBe('No pauses on its shiaijo that day');
+    // A partial pause that matches go on through still says where.
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
+      'No pauses that day; Photos (Shiaijo B only): matches go on',
+    );
+    // An incomplete partial pause says where too.
+    const noStart = { ...t, pauses: [{ name: 'Lunch', start: '', length: '1h', day: 0, courts: ['B'] }] };
+    expect(formatPausesRow(noStart, { date: '05-06-2026', courts: ['A', 'B'] })).toBe(
+      'No pauses that day; Lunch (Shiaijo B only): no start time, matches will not stop',
+    );
+  });
+
+  it('formatPausesRow counts a shiaijo the tournament no longer has as missing', () => {
+    const t = {
+      date: '05-06-2026',
+      durationDays: 1,
+      courts: ['A', 'B'],
+      pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['A', 'D'] }],
+    };
+    // The competition still holds D, which the tournament has dropped: the
+    // pause holds only A of its shiaijo.
+    expect(formatPausesRow(t, { date: '05-06-2026', courts: ['A', 'D'] })).toBe(
+      'Lunch 12:00 to 13:00 (Shiaijo A only)',
+    );
+    // A pause for every shiaijo holds D as well.
+    const forAll = { ...t, pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0 }] };
+    expect(formatPausesRow(forAll, { date: '05-06-2026', courts: ['A', 'D'] })).toBe('Lunch 12:00 to 13:00');
+    // Named only on D: it stops none of the competition's matches.
+    const onlyGone = { ...t, pauses: [{ name: 'Late lunch', start: '13:00', length: '1h', day: 0, courts: ['D'] }] };
+    expect(formatPausesRow(onlyGone, { date: '05-06-2026', courts: ['A', 'D'] })).toBe(
+      'No pauses that day; Late lunch: Shiaijo D is no longer in the tournament, matches will not stop',
+    );
+    // Named on B and D: it stops matches, but on another shiaijo.
+    const elsewhere = { ...t, pauses: [{ name: 'Late lunch', start: '13:00', length: '1h', day: 0, courts: ['B', 'D'] }] };
+    expect(formatPausesRow(elsewhere, { date: '05-06-2026', courts: ['A', 'D'] })).toBe(
+      'No pauses on its shiaijo that day; Late lunch: Shiaijo D is no longer in the tournament, matches will not stop',
     );
   });
 });

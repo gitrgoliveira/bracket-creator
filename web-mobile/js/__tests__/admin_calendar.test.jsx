@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
-  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason,
+  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason, unusedPauseText, coveredPauseText,
   unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
 } from '../admin_calendar.jsx';
 import {
@@ -26,6 +26,7 @@ import {
   fitBlockLines,
   calendarLayout,
   withContentKeys,
+  coveredPauses,
 } from '../calendar_layout.jsx';
 import { shiftLanes } from '../calendar_move.jsx';
 
@@ -84,12 +85,119 @@ describe('formatUnusedPauseReason', () => {
     expect(formatUnusedPauseReason('no_tournament_date')).toBe('the tournament has no date.');
   });
 
-  it('explains shiaijo_not_in_tournament', () => {
-    expect(formatUnusedPauseReason('shiaijo_not_in_tournament')).toBe('a shiaijo it names is no longer in the tournament.');
-  });
-
   it('falls back to the default wording for an unknown reason', () => {
     expect(formatUnusedPauseReason('something_else')).toBe('it cannot be placed on the schedule.');
+  });
+});
+
+describe('unusedPauseText', () => {
+  it('says why matches will not stop, naming an unnamed pause by its place', () => {
+    expect(unusedPauseText({ index: 2, name: 'Closing', reason: 'no_start_time' }))
+      .toBe('Matches will not stop for Closing: it has no start time.');
+    expect(unusedPauseText({ index: 1, name: '', reason: 'no_length' }))
+      .toBe('Matches will not stop for Pause 2: it has no length.');
+  });
+
+  it('names the shiaijo that is gone, and where the pause still stops matches', () => {
+    expect(unusedPauseText({ index: 0, name: 'Late lunch', reason: 'shiaijo_not_in_tournament', courts: ['D'], appliesElsewhere: true }))
+      .toBe('Matches will not stop for Late lunch on Shiaijo D: it is no longer in the tournament.');
+    expect(unusedPauseText({ index: 0, name: 'Late lunch', reason: 'shiaijo_not_in_tournament', courts: ['D', 'E'], appliesElsewhere: true }))
+      .toBe('Matches will not stop for Late lunch on Shiaijo D and E: they are no longer in the tournament.');
+    expect(unusedPauseText({ index: 1, name: 'Photos', reason: 'shiaijo_not_in_tournament', courts: ['D'] }))
+      .toBe('Matches will not stop for Photos: Shiaijo D is no longer in the tournament.');
+    expect(unusedPauseText({ index: 1, name: 'Photos', reason: 'shiaijo_not_in_tournament', courts: ['D', 'E'] }))
+      .toBe('Matches will not stop for Photos: Shiaijo D and E are no longer in the tournament.');
+  });
+});
+
+describe('coveredPauseText', () => {
+  const lunch = { index: 0, name: 'Lunch', start: '13:00', end: '14:00', days: [1] };
+  it('names the pause, its time and its shiaijo', () => {
+    expect(coveredPauseText({ ...lunch, courts: ['C', 'D'] }, 1)).toBe('Lunch 13:00 to 14:00 is behind the competitions on Shiaijo C and D.');
+    expect(coveredPauseText(lunch, 1)).toBe('Lunch 13:00 to 14:00 is behind the competitions.');
+    expect(coveredPauseText({ ...lunch, name: '', index: 3 }, 1)).toBe('Pause 4 13:00 to 14:00 is behind the competitions.');
+  });
+  it('names the day of a pause that falls on one day of several', () => {
+    expect(coveredPauseText({ ...lunch, days: [2], courts: ['A'] }, 2)).toBe('Lunch 13:00 to 14:00 on Day 2 is behind the competitions on Shiaijo A.');
+    expect(coveredPauseText({ ...lunch, days: [1, 2] }, 2)).toBe('Lunch 13:00 to 14:00 is behind the competitions.');
+  });
+});
+
+describe('coveredPauses', () => {
+  const HOURS = { startHour: 7, endHour: 21 };
+  const brk = (index, startMins, endMins, extra = {}) => ({
+    index, name: `P${index}`, start: '', end: '', startMins, endMins, ...extra,
+  });
+  const comp = (id, day, courts, start, end, extra = {}) => ({
+    id, name: id, placement: {
+      placed: true, day, courts, lengthSource: 'estimate',
+      windows: Object.fromEntries(courts.map((c) => [c, { start, end }])), ...extra,
+    },
+  });
+  const names = (cal) => coveredPauses(cal, HOURS).map((p) => p.name);
+
+  it('finds a pause whose every shiaijo is under competitions the whole time', () => {
+    const cal = {
+      courts: ['A', 'B', 'C', 'D'],
+      days: [{ day: 1, breaks: [brk(0, 720, 780, { courts: ['A', 'B'] }), brk(1, 780, 840, { courts: ['C', 'D'] })] }],
+      competitions: [comp('ab', 1, ['A', 'B'], 540, 900)],
+    };
+    expect(names(cal)).toEqual(['P0']);
+    expect(coveredPauses(cal, HOURS)[0]).toMatchObject({ index: 0, courts: ['A', 'B'], days: [1] });
+  });
+
+  it('counts a block over every column between its first and last shiaijo', () => {
+    const cal = {
+      courts: ['A', 'B', 'C'],
+      days: [{ day: 1, breaks: [brk(0, 720, 780, { courts: ['B'] })] }],
+      competitions: [comp('ac', 1, ['A', 'C'], 540, 900)],
+    };
+    expect(names(cal)).toEqual(['P0']);
+  });
+
+  it('leaves a pause with 10 free minutes on one of its shiaijo, judged on exact minutes', () => {
+    const courts = ['A', 'B'];
+    const breaks = [brk(0, 720, 780)];
+    const at = (end) => ({ courts, days: [{ day: 1, breaks }], competitions: [comp('a', 1, ['A'], 540, 900), comp('b', 1, ['B'], 540, end)] });
+    expect(names(at(770))).toEqual([]);
+    expect(names(at(771))).toEqual(['P0']);
+    // Two blocks leaving 9 minutes between them hide it; 10 do not.
+    const gap = (from) => ({ courts: ['A'], days: [{ day: 1, breaks }], competitions: [comp('x', 1, ['A'], 540, 741), comp('y', 1, ['A'], from, 900)] });
+    expect(names(gap(750))).toEqual(['P0']);
+    expect(names(gap(751))).toEqual([]);
+  });
+
+  it('asks a pause shorter than 10 minutes for the whole of it', () => {
+    const cal = (start) => ({ courts: ['A'], days: [{ day: 1, breaks: [brk(0, 720, 725)] }], competitions: [comp('a', 1, ['A'], start, 900)] });
+    expect(names(cal(720))).toEqual(['P0']);
+    expect(names(cal(725))).toEqual([]);
+  });
+
+  it('judges every day, the ones off screen included, and lists a pause once', () => {
+    const daily = brk(0, 720, 780);
+    const cal = (day2Comp) => ({
+      courts: ['A'],
+      days: [{ day: 1, breaks: [daily] }, { day: 2, breaks: [daily, brk(1, 600, 630)] }],
+      competitions: [comp('one', 1, ['A'], 540, 900), ...(day2Comp ? [comp('two', 2, ['A'], 540, 900)] : [])],
+    });
+    expect(names(cal(false))).toEqual([]);
+    const hidden = coveredPauses(cal(true), HOURS);
+    expect(hidden.map((p) => [p.name, p.days])).toEqual([['P0', [1, 2]], ['P1', [2]]]);
+  });
+
+  it('counts a placeholder by the height it is drawn at', () => {
+    const cal = {
+      courts: ['A'],
+      days: [{ day: 1, breaks: [brk(0, 720, 760)] }],
+      competitions: [comp('p', 1, ['A'], 720, 730, { lengthSource: 'minimum' })],
+    };
+    expect(names(cal)).toEqual(['P0']);
+  });
+
+  it('finds nothing with no competitions or no pauses', () => {
+    expect(coveredPauses({ courts: ['A'], days: [{ day: 1, breaks: [brk(0, 720, 780)] }], competitions: [] }, HOURS)).toEqual([]);
+    expect(coveredPauses({ courts: ['A'], days: [{ day: 1 }], competitions: [comp('a', 1, ['A'], 540, 900)] }, HOURS)).toEqual([]);
+    expect(coveredPauses(null, HOURS)).toEqual([]);
   });
 });
 

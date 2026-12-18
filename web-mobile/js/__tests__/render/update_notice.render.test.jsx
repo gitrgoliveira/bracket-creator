@@ -227,6 +227,25 @@ describe('a double tap on the control that closes it', () => {
     expect(screen.queryByTestId('update-notice-held')).toBeNull();
     expectNothing();
   });
+
+  it.each([
+    ['Dismiss', NEWER],
+    ['Hide', WITHDRAWN],
+  ])('%s from the keyboard moves focus to the page heading', async (name, answer) => {
+    const page = document.createElement('div');
+    page.className = 'page';
+    page.innerHTML = '<h1 class="page-head__title">Tournament</h1>';
+    document.body.appendChild(page);
+    const mount = document.createElement('div');
+    page.prepend(mount);
+    fetchMock.mockImplementation(async () => ok(answer));
+    await act(async () => { render(<UpdateNotice />, { container: mount }); });
+    const button = screen.getByRole('button', { name: new RegExp(`^${name}`) });
+    button.focus();
+    fireEvent.click(button, { detail: 0 });
+    expect(document.activeElement).toBe(page.querySelector('h1'));
+    page.remove();
+  });
 });
 
 describe('reading the answer', () => {

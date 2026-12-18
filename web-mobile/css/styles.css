@@ -8169,9 +8169,14 @@ tbody .kq-row .kq-name {
 .update-notice__title { font-weight: 600; color: var(--ink-1); }
 .update-notice__title--block { display: block; }
 .update-notice__actions { display: flex; gap: 8px; flex-shrink: 0; align-items: center; margin-left: auto; }
+/* The link takes the standard button's line height, not the notice's 1.4, so it
+   matches the button beside it. */
+.update-notice__link { line-height: normal; }
 .update-notice__link:hover { text-decoration: none; }
 /* At 14px the arrow needs a heavier line than the icon set's 1.8. */
 .update-notice__link svg { stroke-width: 2; }
+/* --line-2, the ghost button's own hover fill, is nearly the notice's grey. */
+.update-notice .btn--ghost:hover { background: var(--line); }
 /* Withdrawn: amber, the caution colour. The operator has something to do next
    and nothing is lost yet, so not --danger. */
 .update-notice--withdrawn {

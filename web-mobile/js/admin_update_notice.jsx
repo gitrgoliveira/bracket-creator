@@ -8,7 +8,7 @@
 // check-imports.mjs fails the build if a public page ever reaches it.
 import { Icon } from './icon.jsx';
 import { readsAsOrganiser } from './api_client_requests.jsx';
-import { useBounceHold } from './tap_guard.jsx';
+import { isPointerTap, useBounceHold } from './tap_guard.jsx';
 
 const RELEASES_URL = 'https://github.com/gitrgoliveira/bracket-creator/releases';
 
@@ -48,6 +48,18 @@ function dismissRelease(tag) {
 
 // A release tag as people read it: "v2.8.1" is "2.8.1".
 const shownVersion = (tag) => String(tag || '').replace(/^v/, '');
+
+// A keyboard close removes the control that had focus, which would drop it on
+// the page body. It goes to the page's own heading instead (the page itself
+// where there is none), without scrolling, so a screen reader reads where the
+// operator now is. A tap has no focus to keep.
+function keepFocusOnPage(box) {
+  const page = box.closest('.page');
+  const target = page && (page.querySelector('.page-head__title') || page);
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
+}
 
 // What to show for an answer: 'withdrawn', 'newer' or null. The warning takes
 // the place of the notice and never shows beside it, so hiding it shows nothing.
@@ -98,6 +110,7 @@ export function UpdateNotice() {
 
   const close = (ev) => {
     hold(ev, boxRef.current.getBoundingClientRect().height);
+    if (!isPointerTap(ev)) keepFocusOnPage(boxRef.current);
     setClosed(true);
   };
   const latest = shownVersion(answer.latest);

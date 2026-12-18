@@ -58,7 +58,7 @@ The server asks GitHub once a day whether a newer release exists, and tells the 
 To stop the app contacting GitHub, set `NO_UPDATE_CHECK=true`:
 
 - **Docker baseline:** set it in `app.env`, then run `docker compose up -d`.
-- **GCP and Oracle:** set `no_update_check = true` in `terraform.tfvars` before the first `terraform apply`. Terraform writes it into `app.env` when it creates the instance, and Terraform does not change a running instance afterwards. On one that is already running, also add `NO_UPDATE_CHECK=true` to `/opt/app/app.env`, then run `sudo docker compose up -d` in `/opt/app`.
+- **GCP and Oracle:** set `no_update_check = true` in `terraform.tfvars` before the first `terraform apply`. Terraform writes it into `app.env` when it creates the instance, and Terraform does not change a running instance afterwards. On one that is already running, also set `NO_UPDATE_CHECK=true` in `/opt/app/app.env` (change the line if it is there, add it if not), then run `sudo docker compose up -d` in `/opt/app`.
 
 Refer to [Check for updates](update-check.md) for what the request carries and what the organiser sees.
 

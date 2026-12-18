@@ -70,6 +70,6 @@ docker run -p 8080:8080 -e NO_UPDATE_CHECK=true \
 
 The start option and the variable win over the icon's menu. The entry then reads **Check for updates: Off (start option)** and cannot be selected. `mobile-app` has no icon, so it does not read the choice made there.
 
-A value of `NO_UPDATE_CHECK` that is not a yes or no, such as `NO_UPDATE_CHECK=maybe`, stops the app at startup with a message. Use `true` or `false`.
+Set `NO_UPDATE_CHECK` to `true` or `false`. Any other word, `yes` and `no` included, stops the app at startup with a message.
 
 [Host the tournament app](hosting.md#update-check) covers the ready-made deployments.

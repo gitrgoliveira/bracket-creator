@@ -129,7 +129,7 @@ diagram shows the main imports. Besides these:
 - `mobileapp` imports `pdf`, `resources` and `update`;
 - `export` imports `state` and `helper`;
 - `main.go` imports `helper` and `resources`;
-- `internal/cmd/version` (the build's version stamp) is imported by `cmd`, `mobileapp`, `backup` and `update`;
+- `internal/cmd/version` (the build's version stamp, and the one rule for which of two versions is later) is imported by `cmd`, `mobileapp`, `backup` and `update`;
 - `internal/update` (asks GitHub which release is the newest) imports only `internal/cmd/version`;
 - every package that works with competitors imports `domain`.
 

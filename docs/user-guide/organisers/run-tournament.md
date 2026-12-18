@@ -777,6 +777,7 @@ The competition **Overview** has an **Est. duration** tile, for example *about 4
 - the time for each shiai-jo
 - the [pauses](#pauses) the estimate worked around, with the shiai-jo of one that holds only some of the competition's shiai-jo, for example *Lunch 12:00 to 13:00 (Shiaijo B only)*
 - a pause the schedule skips, because it has no start time or no length yet, with the reason
+- a pause that names only a shiai-jo the tournament no longer has, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*, with a link to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone)
 - a pause that matches go on through
 
 If the finish falls after midnight, the tile says so.
@@ -812,7 +813,7 @@ Two things in the plan can make a finish later than an earlier version showed:
 
 A competition that is not drawn yet can therefore show a later finish than before the update, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
 
-Three kinds still share the matches evenly between the shiai-jo, because laying them out is not possible or not worth the time:
+Three kinds share the matches evenly between the shiai-jo, because laying them out is not possible or not worth the time:
 
 - A Swiss competition, because each round is paired only after the one before it.
 - A league of more than 32 entrants.
@@ -871,7 +872,7 @@ To let the shiai-jo break for lunch one group after another, add one pause for e
 
 Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
 
-A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B, starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
+A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with 5-minute matches, starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
 
 Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw, a move of a drawn competition, and a knockout pushed later by an added bout, and each of those gives a match a time by them again.
 
@@ -970,6 +971,7 @@ A competition that is already drawn moves by day and start time only, and keeps 
 - A time you set by hand.
 - A pause you added or changed.
 - Another competition you moved.
+- A draw made by an earlier version of the app, before a knockout match waited for the matches that feed it and before a league was dealt around a pause.
 
 The message then says so, and those matches get new times too. If no match would change its time, the move is saved without asking. The competition and its matches are saved together, or not at all. Changing the **Date** or **Start time** in the competition's **Settings** does the same, with the same message before you save.
 

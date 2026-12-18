@@ -3786,7 +3786,8 @@ paths:
         then carries `previousTimes` (every match whose time changed, with the time
         before and after, present even when empty), `notFreshCount` (matches that no
         longer held the time a fresh draw would give them: a time set by hand, a
-        pause changed, another competition moved) and `timesChanged`. A save that
+        pause changed, another competition moved, a draw made by an earlier
+        version) and `timesChanged`. A save that
         sends `restoreMatchTimes` (the `previousTimes` of the move it undoes, with
         that answer's `configVersion`) writes those `was` times instead of running
         a re-time; a present list, even an empty one, is a restore, an absent one is
@@ -5025,11 +5026,14 @@ paths:
         Carries `courtEnds` for a drawn competition.
         Before the draw the estimate is worked out by laying out an empty draw
         of the entry count with the draw's own code and timing it as the draw
-        times it: a person rests between matches, a knockout match waits for
-        the matches and pools that feed it, and every pause holds only the
-        shiaijo it names (a pause with no shiaijo named holds them all). Each
-        shiaijo's minutes run from the competition's start to the end of its
-        last match, pauses and waits included, and the headline is the longest.
+        times it: a league is dealt so that nobody is in two matches at once
+        or two in a row, a pool on several shiaijo puts nobody in two matches
+        at once, a knockout match waits for the matches and pools that feed
+        it, and every pause holds only the shiaijo it names (a pause with no
+        shiaijo named holds them all). Each shiaijo's minutes run from the
+        competition's start to the end of its last match, pauses and waits
+        included, plus the slowest-court allowance on its match minutes, and
+        the headline is the longest.
         The matches are shared evenly over the shiaijo instead, each shiaijo
         skipping only its own pauses, with no wait for feeders or rest between
         matches, for a Swiss competition, a league of more than 32 entries and
@@ -9792,10 +9796,12 @@ paths:
         Stateless schedule estimator. Computes total wall-clock duration
         and per-court breakdown given match counts, durations, and court
         configuration. No auth required. The open calculator shares the
-        matches evenly over the shiaijo and times each shiaijo alone: it knows
-        nothing of a pause, a rest between matches or a knockout match waiting
-        for its feeders, so it can finish earlier than the competition's own
-        estimate. It takes a count of shiaijo (`courts`), never letters.
+        matches evenly over the shiaijo and times each shiaijo alone. It adds
+        the flat `ceremonyMinutes` allowance it is given but knows nothing of
+        the tournament's pauses, a rest between matches or a knockout match
+        waiting for its feeders, so it can finish earlier than the
+        competition's own estimate. It takes a count of shiaijo (`courts`),
+        never letters.
       parameters:
         - in: query
           name: matchDuration
@@ -15673,7 +15679,7 @@ components:
           description: >
             Matches whose stored time differs from what a re-time at the competition's
             current day and start would give: a time set by hand, a pause added or
-            changed, or another competition moved since the draw.
+            changed, another competition moved, or a draw made by an earlier version.
         courts:
           type: array
           items:

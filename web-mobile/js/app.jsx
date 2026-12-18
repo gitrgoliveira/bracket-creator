@@ -132,7 +132,7 @@ const sameHex = (a, b) => a.toLowerCase() === b.toLowerCase();
 // after tournament load and again on tournament_updated. Removes overrides
 // when the theme field is absent so the CSS defaults take over.
 //
-// BrandingManager's normalizeTheme fills BOTH colours with the stock defaults
+// normalizeTheme (branding_theme.jsx) fills BOTH colours with the stock defaults
 // whenever the operator sets any theme field, so a stored stock value means
 // "not chosen", not "chosen to be navy". Without that distinction an operator
 // who sets only the primary colour gets a purple accent against 61 rules

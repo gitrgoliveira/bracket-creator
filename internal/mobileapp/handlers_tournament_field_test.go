@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"golang.org/x/crypto/bcrypt"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
@@ -225,4 +226,33 @@ func TestUpdateTournament_RefusalNamesEachSettingsField(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A password change in locked mode is refused as the password field's refusal,
+// the field and the sentence without its name beside the error it always was.
+func TestUpdateTournament_LockedModePasswordRefusalNamesItsField(t *testing.T) {
+	store, err := state.NewStore(t.TempDir())
+	require.NoError(t, err)
+	hash, err := bcrypt.GenerateFromPassword([]byte("secret"), bcrypt.MinCost)
+	require.NoError(t, err)
+	verifier, err := NewBcryptVerifier(string(hash))
+	require.NoError(t, err)
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	hub := NewHub()
+	t.Cleanup(hub.Close)
+	RegisterTournamentHandlers(r.Group("/api"), store, hub, verifier, store)
+	body := validCreateBody()
+	delete(body, "password")
+	require.Equal(t, http.StatusCreated, postTournamentBody(t, r, body).Code)
+
+	tour := getTournamentJSON(t, r)
+	tour.Password = "new-secret"
+	got := decodeRefusal(t, putTournamentJSON(t, r, tour))
+
+	assert.Equal(t, "password rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH", got.Error)
+	require.NotNil(t, got.Field)
+	assert.Equal(t, "password", *got.Field)
+	require.NotNil(t, got.Message)
+	assert.Equal(t, "rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH", *got.Message)
 }

@@ -390,6 +390,22 @@ func prefixedRefusal(field string, err error) error {
 	return refuseField(field, err.Error(), strings.TrimPrefix(err.Error(), field+" "))
 }
 
+// refuseNameRequired and refusePasswordRequired are the two refusals POST and
+// PUT both give for a missing name or password, so the two doors word them once.
+func refuseNameRequired() error {
+	return refuseField("name", "tournament name is required", "is required")
+}
+
+func refusePasswordRequired() error {
+	return refuseField("password", errPasswordRequired.Error(), "is required")
+}
+
+// refusePasswordLocked is the PUT refusal of a password change in locked mode,
+// where the password comes from the TOURNAMENT_PASSWORD_HASH environment variable.
+func refusePasswordLocked() error {
+	return prefixedRefusal("password", errors.New("password rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH"))
+}
+
 // courtRefusal wraps a courts refusal (validateCourts words "courts must be..."
 // or "courts[i]: ...") as the refusal of the courts field, its message the
 // sentence without that prefix.
@@ -977,7 +993,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// the competition write paths in
 		// handlers_competition.go + handlers_import.go.
 		if t.Name == "" {
-			respondTournamentRefusal(c, refuseField("name", "tournament name is required", "is required"))
+			respondTournamentRefusal(c, refuseNameRequired())
 			return
 		}
 
@@ -1074,7 +1090,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// path when the operator is just editing name/venue/courts).
 		locked := verifier != nil && verifier.RedactStoredPassword()
 		if locked && t.Password != "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "password rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH"})
+			respondTournamentRefusal(c, refusePasswordLocked())
 			return
 		}
 		// The refusals that do not depend on the competitions are judged before
@@ -1089,7 +1105,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return
 		}
 		if stored == nil && !locked && t.Password == "" {
-			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 		var storedPauses []state.Pause
@@ -1242,7 +1258,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return nil
 		})
 		if errors.Is(err, errPasswordRequired) {
-			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 		if errors.Is(err, errModeImmutable) {
@@ -1334,7 +1350,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 
 		// Same empty-after-trim guard as the PUT handler.
 		if t.Name == "" {
-			respondTournamentRefusal(c, refuseField("name", "tournament name is required", "is required"))
+			respondTournamentRefusal(c, refuseNameRequired())
 			return
 		}
 
@@ -1457,7 +1473,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 				t.Password = ""
 			}
 		} else if t.Password == "" {
-			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 

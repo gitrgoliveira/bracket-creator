@@ -151,6 +151,17 @@ describe('PauseDialog: the Shiaijo row', () => {
     expect(saveBtn()).toBeEnabled();
   });
 
+  it('keeps the status line\'s live region in the form while nothing is ticked and after', () => {
+    open({ courts, draft: { name: 'Lunch', start: '12:00', length: '1h' } });
+    const live = document.querySelector('.pause-row-live');
+    expect(live).toHaveAttribute('aria-live', 'polite');
+    fireEvent.click(box('All'));
+    expect(live.textContent).toBe('');
+    fireEvent.click(box('A'));
+    expect(document.querySelector('.pause-row-live')).toBe(live);
+    expect(live.textContent).toBe('Matches stop 12:00 to 13:00 on Shiaijo A.');
+  });
+
   it('saves the shiaijo ticked, and says where matches stop', () => {
     const { onSave } = open({ courts, pauses: [opening] });
     type('Pause name', 'Lunch');

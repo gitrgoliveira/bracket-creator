@@ -4,7 +4,7 @@
 // (calendar_layout.jsx, calendar_grid.jsx) with nothing to press on it but the
 // buttons to the other days.
 
-import { PHONE_MAX_PX, calendarLayout, fitBlockLines, formatDayDate, pauseLineName, placementSpan, withContentKeys } from './calendar_layout.jsx';
+import { PHONE_MAX_PX, calendarLayout, fitBlockText, formatDayDate, pauseLineName, placementSpan, withContentKeys } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { formatClockHHMM } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
@@ -201,7 +201,7 @@ export function ViewerCalendar({ calendar, failed, sseConnected = true }) {
     () => (calendar && !phone ? calendarLayout({ calendar, width: containerWidth, frameWidth, page }) : null),
     [calendar, phone, containerWidth, frameWidth, page],
   );
-  useEffect(() => { fitBlockLines(containerRef.current); }, [layout]);
+  useEffect(() => { fitBlockText(containerRef.current); }, [layout]);
 
   const EmptyState = window.EmptyState;
   let body = null;

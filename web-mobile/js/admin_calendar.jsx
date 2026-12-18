@@ -4,7 +4,7 @@
 
 import { formatClockHHMM } from './calendar_rules.jsx';
 import {
-  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockLines, formatDayDate, getNextDayFormatted, pauseLineName,
+  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockText, formatDayDate, getNextDayFormatted, pauseLineName,
 } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { andList } from './list_phrase.jsx';
@@ -387,13 +387,13 @@ export function AdminCalendarPage({
 
   const refitBlock = useCallback((e) => {
     const el = e.currentTarget;
-    requestAnimationFrame(() => fitBlockLines(el));
+    requestAnimationFrame(() => fitBlockText(el));
   }, []);
 
   // A block shows only whole lines: the line its height cuts through is
   // clamped to the lines that fit, and the lines after it are left out.
   useEffect(() => {
-    fitBlockLines(containerRef.current);
+    fitBlockText(containerRef.current);
   }, [layout]);
 
   // Slop detection for click vs drag

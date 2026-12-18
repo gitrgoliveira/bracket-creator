@@ -26,6 +26,7 @@ import {
   pauseLabelStretch,
   pauseLineName,
   fitBlockLines,
+  fitStripNames,
   calendarLayout,
   withContentKeys,
   coveredPauses,
@@ -789,6 +790,38 @@ describe('admin_calendar pure layout helper', () => {
       fitBlockLines(root);
       expect(meta.style.display).toBe('');
       expect(() => fitBlockLines(null)).not.toThrow();
+    });
+  });
+
+  describe('fitStripNames', () => {
+    const rect = (top, bottom) => ({ top, bottom });
+    const child = (top, bottom, offsetHeight = bottom - top) => ({ offsetHeight, getBoundingClientRect: () => rect(top, bottom) });
+    const nameAt = (top, bottom, children) => ({
+      style: { visibility: 'hidden' },
+      getBoundingClientRect: () => rect(top, bottom),
+      closest: () => ({ querySelector: () => ({ children }) }),
+    });
+    const run = (nameEl) => fitStripNames({ querySelectorAll: () => [nameEl] });
+
+    it('leaves out a name the block\'s lines run through, and shows it where they stop short', () => {
+      const lines = [child(0, 15), child(15, 29), child(29, 70)];
+      const under = nameAt(40, 55, lines);
+      run(under);
+      expect(under.style.visibility).toBe('hidden');
+      const clear = nameAt(75, 90, lines);
+      run(clear);
+      expect(clear.style.visibility).toBe('');
+    });
+    it('ignores a line the block has left out', () => {
+      const gone = nameAt(40, 55, [child(0, 15), child(40, 55, 0)]);
+      run(gone);
+      expect(gone.style.visibility).toBe('');
+    });
+    it('leaves a name outside any block, and a missing root, alone', () => {
+      const loose = { style: { visibility: '' }, closest: () => null };
+      run(loose);
+      expect(loose.style.visibility).toBe('');
+      expect(() => fitStripNames(null)).not.toThrow();
     });
   });
 

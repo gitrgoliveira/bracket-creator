@@ -5,6 +5,7 @@ import { finishClock, formatEstimateMinutes, estimateRangeParts } from './admin_
 import { isNoConnection } from './write_result.jsx';
 import { useDebouncedRequest } from './debounced_request.jsx';
 import { onlyOnShiaijo } from './pause_rules.jsx';
+import { pauseLineName } from './calendar_layout.jsx';
 
 // isShapeIdle reports true when required fields (participants count and start time)
 // are missing or empty, in which case no request is sent.
@@ -172,7 +173,7 @@ export function DraftEstimatePanel({
     // names the ones they hold when it is not all of them.
     let pausesText = "No pauses on these shiaijo that day.";
     if (breaks.length > 0) {
-      const breakItems = breaks.map(b => `${b.name} ${b.start} to ${b.end}${onlyOnShiaijo(b, courtLabels || [])}`);
+      const breakItems = breaks.map(b => `${pauseLineName(b)} ${b.start} to ${b.end}${onlyOnShiaijo(b, courtLabels || [])}`);
       pausesText = `Pauses that day: ${breakItems.join(", ")}.`;
     }
     timingElement = (

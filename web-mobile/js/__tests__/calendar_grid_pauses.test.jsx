@@ -103,7 +103,7 @@ describe('pauseLabelSpan', () => {
 describe('pauseLabelFit', () => {
   const text = 'Equipment check 15:00 to 15:15';
   it('needs one line when the words fit the column', () => {
-    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, from: 900, to: 960, lines: 1, height: 16 });
+    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, from: 900, to: 960, lines: 1, height: 17 });
   });
   it('needs the lines its words wrap to in a narrow column', () => {
     const fit = pauseLabelFit([], 4, 900, 915, [1], text, 120);
@@ -111,7 +111,7 @@ describe('pauseLabelFit', () => {
     expect(fit.from).toBe(900);
     expect(fit.to).toBe(915);
     expect(fit.lines).toBe(Math.ceil((text.length * 6.5) / (120 - 16)));
-    expect(fit.height).toBe(fit.lines * 14 + 2);
+    expect(fit.height).toBe(fit.lines * 15 + 2 + 8);
   });
   it('wraps inside the free columns of the stretch and gives null when no stretch reaches 10 minutes', () => {
     const over = { startMins: 910, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };

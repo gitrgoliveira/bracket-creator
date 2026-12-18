@@ -183,9 +183,13 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
             <input type="checkbox" checked={pauseStopsMatches(pause)} onChange={(e) => set('matchesGoOn', !e.target.checked)} />
             Matches stop for this pause
           </label>
-          {status && (
-            <div className={`pause-row-status ${status.warn ? 'pause-row-status--warn' : ''}`} aria-live="polite">{status.text}</div>
-          )}
+          {/* Mounted at all times: a live region that arrives already holding
+              its text is often not read out. */}
+          <div className="pause-row-live" aria-live="polite">
+            {status && (
+              <div className={`pause-row-status ${status.warn ? 'pause-row-status--warn' : ''}`}>{status.text}</div>
+            )}
+          </div>
           {drawnHere.length > 0 && (
             <div className="field__hint">Already drawn, keeps its times: {drawnHere.map((c) => c.name).join(', ')}.</div>
           )}

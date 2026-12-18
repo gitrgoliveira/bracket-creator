@@ -430,6 +430,34 @@ export function fitBlockLines(root) {
   });
 }
 
+/**
+ * Leaves out the name of a pause strip inside a block where the block's own
+ * lines run: the name sits at the strip's right edge and the lines take the
+ * block's whole width, so words would be printed over words. Measured as
+ * drawn, since how far a block's text runs down depends on its width.
+ */
+export function fitStripNames(root) {
+  if (!root) return;
+  root.querySelectorAll('.cal-block-pause-strip__name').forEach((nameEl) => {
+    nameEl.style.visibility = '';
+    const content = nameEl.closest('.cal-block')?.querySelector('.cal-block__content');
+    if (!content) return;
+    const mine = nameEl.getBoundingClientRect();
+    const under = Array.from(content.children).some((el) => {
+      if (el.offsetHeight === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.top < mine.bottom && r.bottom > mine.top;
+    });
+    if (under) nameEl.style.visibility = 'hidden';
+  });
+}
+
+/** A block's lines kept to whole lines (fitBlockLines), then the pause names clear of them. */
+export function fitBlockText(root) {
+  fitBlockLines(root);
+  fitStripNames(root);
+}
+
 // The minutes a block's box covers: its own, and for a placeholder its least
 // height (PLACEHOLDER_MIN_PX) running past its end. At one pixel a minute or
 // denser, so a free stretch by these minutes is free as drawn.
@@ -501,8 +529,10 @@ export function pauseLabelSpan(blocks, labelLane, lastLane, start, end) {
 // What a pause band's words take: a line's height (the band's own CSS), the
 // band's two borders, and a width each character is reckoned to need (a little
 // over the 11 px type's average, so the box is never short).
-const PAUSE_LINE_PX = 14;
+const PAUSE_LINE_PX = 15;
 const PAUSE_BORDER_PX = 2;
+// Words on two lines or more get this much air above and below them.
+const PAUSE_WRAP_PAD_PX = 4;
 const PAUSE_CHAR_PX = 6.5;
 // The side space the label leaves inside its columns.
 const PAUSE_LABEL_SIDE_PX = 16;
@@ -524,7 +554,8 @@ export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, l
   const span = pauseLabelSpan(blocks, lane, lanes[lanes.length - 1], from, to);
   const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
   const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
-  return { lane, from, to, span, lines, height: lines * PAUSE_LINE_PX + PAUSE_BORDER_PX };
+  const pad = lines > 1 ? 2 * PAUSE_WRAP_PAD_PX : 0;
+  return { lane, from, to, span, lines, height: lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad };
 }
 
 // A pause on some shiaijo only: the calendar's data names them only then.

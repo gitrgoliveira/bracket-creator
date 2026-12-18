@@ -117,12 +117,12 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
     const stripStart = Math.max(pauseStart(p), block.effectiveStart);
     const stripEnd = Math.min(pauseEnd(p), block.effectiveEnd);
     const height = Math.max(0, scale.px(stripEnd) - scale.px(stripStart));
-    const sitsInFirst50 = stripStart < block.startMins + 50;
     // Where the strip sits across the block, from the block's outer left edge.
     const left = run ? Math.max(block.left, run.first * laneWidth) - block.left : 0;
     const right = run ? Math.min(block.left + block.width, (run.last + 1) * laneWidth) - block.left : block.width;
     if (right <= left) return null;
-    const labelled = !sitsInFirst50 && height >= PAUSE_LABEL_MIN_PX
+    // Whether the name meets the block's own lines is measured as drawn (fitStripNames).
+    const labelled = height >= PAUSE_LABEL_MIN_PX
       && (run ? right - left >= PART_LABEL_MIN_PX : block.width >= 140);
     // A part strip's edges inside the block are drawn; the block's frame draws the others.
     const edges = run

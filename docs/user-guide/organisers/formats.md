@@ -53,7 +53,7 @@ This applies to the competition's own allocation, not to the venue. A hall with 
 By default every pool sends the same number of qualifiers, set by **Winners per pool**. That number can be at most **Players per pool** (one more when pool size is a minimum). With pool size set to a minimum, two further options are available:
 
 - One lets oversized pools send an extra qualifier instead of leaving the difference as byes.
-- The other has the app choose pool sizes so the qualifiers fill the bracket exactly.
+- The other has the app choose pool sizes so the qualifiers fill the bracket with as few byes as possible.
 
 Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool).
 

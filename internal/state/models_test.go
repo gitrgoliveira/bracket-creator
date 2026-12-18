@@ -687,16 +687,8 @@ func TestValidatePoolSizeMode(t *testing.T) {
 
 // TestValidateExtraQualifiers covers every branch of the switch: the empty
 // default, both recognised non-empty values under both pool-size modes and
-// both sides of the poolWinners boundary, and an unknown value. fill-bracket
-// must be rejected unconditionally (LP-4 not yet implemented) even under
-// minimum-mode sizing / poolWinners=1 where it would otherwise be legal.
-//
-// The poolWinners >= 2 rejection (bc-qual LP-3a review item (a): the draw
-// engine has no crossing support yet for a pool sending two-or-more home
-// qualifiers plus an oversized extra) is independent of poolSizeMode: it
-// must fire under min mode exactly like the max-mode rejection, and empty
-// (ExtraQualifiersNone) must stay valid at ANY poolWinners since it never
-// reaches the per-pool draw builder.
+// both sides of the poolWinners boundary (2 draws, 3 does not), and an unknown
+// value. Empty (ExtraQualifiersNone) stays valid at ANY poolWinners.
 func TestValidateExtraQualifiers(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -713,16 +705,18 @@ func TestValidateExtraQualifiers(t *testing.T) {
 		{"larger-pools valid under min mode, 1 winner", ExtraQualifiersLargerPools, "min", 1, false},
 		{"larger-pools valid under unset (default) mode, 1 winner", ExtraQualifiersLargerPools, "", 1, false},
 		{"larger-pools rejected under max mode, 1 winner", ExtraQualifiersLargerPools, "max", 1, true},
-		{"larger-pools rejected under min mode, 2 winners", ExtraQualifiersLargerPools, "min", 2, true},
-		{"larger-pools rejected under unset mode, 2 winners", ExtraQualifiersLargerPools, "", 2, true},
+		{"larger-pools valid under min mode, 2 winners", ExtraQualifiersLargerPools, "min", 2, false},
+		{"larger-pools valid under unset mode, 2 winners", ExtraQualifiersLargerPools, "", 2, false},
 		{"larger-pools rejected under min mode, 3 winners", ExtraQualifiersLargerPools, "min", 3, true},
-		{"larger-pools rejected under max mode AND 2 winners (both reasons)", ExtraQualifiersLargerPools, "max", 2, true},
+		{"larger-pools rejected under max mode, 2 winners", ExtraQualifiersLargerPools, "max", 2, true},
 		{"fill-bracket valid under min mode, 1 winner", ExtraQualifiersFillBracket, "min", 1, false},
 		{"fill-bracket valid under unset (default) mode, 1 winner", ExtraQualifiersFillBracket, "", 1, false},
 		{"fill-bracket rejected under max mode, 1 winner", ExtraQualifiersFillBracket, "max", 1, true},
-		{"fill-bracket rejected under min mode, 2 winners", ExtraQualifiersFillBracket, "min", 2, true},
-		{"fill-bracket rejected under unset mode, 2 winners", ExtraQualifiersFillBracket, "", 2, true},
-		{"fill-bracket rejected under max mode AND 2 winners (both reasons)", ExtraQualifiersFillBracket, "max", 2, true},
+		{"fill-bracket valid under min mode, 2 winners", ExtraQualifiersFillBracket, "min", 2, false},
+		{"fill-bracket valid under unset mode, 2 winners", ExtraQualifiersFillBracket, "", 2, false},
+		{"fill-bracket rejected under min mode, 3 winners", ExtraQualifiersFillBracket, "min", 3, true},
+		{"fill-bracket rejected under unset mode, 4 winners", ExtraQualifiersFillBracket, "", 4, true},
+		{"fill-bracket rejected under max mode, 2 winners", ExtraQualifiersFillBracket, "max", 2, true},
 		{"unknown value rejected", "bogus", "min", 1, true},
 		{"unknown value rejected even under max mode", "bogus", "max", 1, true},
 	}
@@ -736,6 +730,12 @@ func TestValidateExtraQualifiers(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The refusal says what the organiser can do about it.
+func TestValidateExtraQualifiers_TooManyWinnersSaysWhatToChange(t *testing.T) {
+	err := ValidateExtraQualifiers(ExtraQualifiersFillBracket, "min", 3)
+	assert.EqualError(t, err, "3 winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or 2: lower the winners per pool, or choose Standard")
 }
 
 // TestQualifiersForPool covers the arithmetic across all three modes and
@@ -1043,7 +1043,7 @@ func TestMatchWinnerRanksNeeded(t *testing.T) {
 			want: 3,
 		},
 		{
-			name: "larger-pools, PoolWinners=1 (the only currently-valid combination)",
+			name: "larger-pools, PoolWinners=1",
 			comp: Competition{ExtraQualifiers: ExtraQualifiersLargerPools, PoolWinners: 1},
 			want: 2,
 		},
@@ -1053,7 +1053,7 @@ func TestMatchWinnerRanksNeeded(t *testing.T) {
 			want: 3, // default 2 + 1
 		},
 		{
-			name: "fill-bracket, PoolWinners=1 (the only currently-valid combination)",
+			name: "fill-bracket, PoolWinners=1",
 			comp: Competition{ExtraQualifiers: ExtraQualifiersFillBracket, PoolWinners: 1},
 			want: 2,
 		},

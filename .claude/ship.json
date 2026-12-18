@@ -9,7 +9,7 @@
   "docsBuild": "make docs/build",
   "prTemplate": ".github/pull_request_template.md",
   "prAssets": "PNG piped as base64 to the pr-assets branch (gh api PUT contents/pr-assets/<pr>/<file>), embedded by raw.githubusercontent.com URL and curled back to confirm; see the pr-screenshots skill",
-  "domainDocs": ["CLAUDE.md", ".specify/memory/constitution.md", ".claude/rules/", "docs/architecture/data-model.md", "PRODUCT.md", "DESIGN.md", "running_a_kendo_tournament.md", "specs/openapi.yaml"],
+  "domainDocs": ["CLAUDE.md", ".specify/memory/constitution.md", ".claude/rules/", "docs/architecture/data-model.md", "docs/architecture/software-architecture.md", "docs/architecture/network-architecture.md", "docs/architecture/infrastructure-architecture.md", "PRODUCT.md", "DESIGN.md", "running_a_kendo_tournament.md", "specs/openapi.yaml"],
   "rules": [
     "Read the .claude/rules/ file for an area before changing code there; Serena edits do not auto-load it.",
     "Work only in the PR's own worktree under .claude/worktrees/, never the main checkout; address it with git -C / make -C, never cd.",

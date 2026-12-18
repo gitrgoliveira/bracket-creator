@@ -283,6 +283,8 @@ type viewerCompetition struct {
 	pmErr      error
 	brErr      error
 	squads     map[string][]domain.TeamMember
+	// unseated counts who the saved knockout leaves out (viewerUnseated).
+	unseated *engine.UnseatedSummary
 	// view is what the request's audience may read of the competition,
 	// judged once, as the competition loaded (zero for one the court feed
 	// leaves out, which no payload is built for): its names and whether its
@@ -463,14 +465,36 @@ func loadViewerCompetition(store *state.Store, compID, courtFilter string, names
 		}
 	}
 
+	// Judged on the raw bracket: stampViewerEligibility drops a preview one.
+	unseated := viewerUnseated(store, names, aud, comp, bracket, pools)
 	bracket = stampViewerEligibility(store, compID, poolMatches, bracket)
 
 	return &viewerCompetition{
 		comp: comp, poolMatches: poolMatches, bracket: bracket, inFeed: true,
 		isTeamComp: isTeamComp, players: players, plErr: plErr,
 		pools: pools, poolsErr: poolsErr, pmErr: pmErr, brErr: brErr, squads: squads,
-		view: v,
+		unseated: unseated, view: v,
 	}
+}
+
+// viewerUnseated is the `unseated` count of a viewer answer: how many a saved
+// knockout leaves out, for the organiser's dashboard card and the question asked
+// before the first knockout match. nil (the key is then absent) when nobody is
+// missing and, in an officiated tournament, for every caller but the organiser.
+// A self-run tournament answers every caller alike (publicNames.judge), so the
+// count rides on every answer there, for the public score sheet's question. A
+// count that could not be worked out is logged and left out: the competition's
+// Overview asks for itself and says when it cannot check.
+func viewerUnseated(store *state.Store, names *publicNames, aud audience, comp *state.Competition, bracket *state.Bracket, pools []helper.Pool) *engine.UnseatedSummary {
+	if !aud.isOrganiser() && (names == nil || !names.selfRun()) {
+		return nil
+	}
+	summary, err := engine.SummariseUnseated(store, comp, bracket, pools)
+	if err != nil {
+		log.Printf("mobileapp: viewer payload %s: who the knockout leaves out: %v", comp.ID, err)
+		return nil
+	}
+	return summary
 }
 
 // stampViewerEligibility strips a preview bracket and stamps ineligibleSides on
@@ -622,6 +646,9 @@ func (l *viewerCompetition) payload(tournament *state.Tournament) gin.H {
 	payload["rosterAvailable"] = plErr == nil
 	if len(issues) > 0 {
 		payload["dataIssues"] = maskDataIssues(v, issues)
+	}
+	if l.unseated != nil {
+		payload["unseated"] = l.unseated
 	}
 	stampSlotMinutes(payload, comp, tournament)
 	stampNamesHidden(payload, v)
@@ -1411,6 +1438,9 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			payload["rosterAvailable"] = playersErr == nil
 			if len(issues) > 0 {
 				payload["dataIssues"] = maskDataIssues(v, issues)
+			}
+			if unseated := viewerUnseated(store, names, aud, comp, bracket, pools); unseated != nil {
+				payload["unseated"] = unseated
 			}
 			tournament := loadTournamentForSlots(store)
 			stampSlotMinutes(payload, comp, tournament)

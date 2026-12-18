@@ -35,9 +35,10 @@ import (
 //     reach zero per-pool-optimum failures); a dojo nobody has placed yet
 //     bypasses the tree entirely (leastConflictedPool), which is what
 //     keeps the unique-dojo round-robin identity contract intact.
-//  2. improveDojoMeetings (below) then runs a PAIRWISE-ONLY exchange pass
-//     -- no three-way rotation -- scored on a FOUR-TIER lexicographic
-//     objective led by a total spread-cap excess delta, then the
+//  2. improveDojoMeetings (below) then runs a pairwise exchange pass, with a
+//     longer ring (sharingRing) only where no trade of two leaves fewer
+//     dojo-mates sharing a pool, scored on a FOUR-TIER lexicographic
+//     objective led by the pairs of dojo-mates sharing a pool, then the
 //     WINNER-PATH metric (poolPairRounds fed winner-only slot lists, i.e.
 //     slots[0] per pool, the same pre-reorder space the descent itself
 //     uses), then an all-qualifier best-effort tie-break (see
@@ -46,11 +47,10 @@ import (
 //     roster the dojos the descent places early can still box a later
 //     dojo into pools whose own qualifiers meet in round 1, because the
 //     descent commits each player the moment it places them and cannot
-//     see a later dojo's needs. The exchange pass fixes exactly that class
-//     of residual, and nothing else -- it is a no-op on an all-unique-dojo
+//     see a later dojo's needs. It also evens out a dojo the descent left
+//     sharing a pool it need not share. It is a no-op on an all-unique-dojo
 //     roster (no dojo ever spans >=2 pools, so curR1 is 0 from the first
-//     objective() call) and on a single-dojo config already at the
-//     brute-force ceiling (TestTreeAwareGateScorecard's 180/180 sweep).
+//     objective() call).
 //
 // GATE METRIC, operator ruling: a same-dojo collision arising from
 // runner-up CROSSING is accepted chance ("that's life"), not a defect
@@ -64,8 +64,9 @@ import (
 // by, 1596 configs, winner-path metric, lexicographic round-1-count then
 // sum): descent+exchange vs the OLD all-qualifier-scored fill+repair
 // pipeline it replaced -- 402 better, 1194 same, 0 worse; vs the descent
-// ALONE (no exchange) -- 12 better, 1584 same, 0 worse, and the exchange
-// pass fired in EXACTLY those 12 configs (including the shape that
+// ALONE (no exchange) -- 12 better, 1584 same, 0 worse. Measured before
+// different pools came first (operator ruling 2026-12-17), which lets the
+// pass fire far more often (the 12 include the shape that
 // motivated the original repair's three-way rotation: 5 pools of 3, four
 // 3-member dojos, winners 2 -- see TestDojoTreeDescent_PoolWinnersTwoRegression,
 // which now pins the exchange CLOSING that gap rather than leaving it
@@ -119,27 +120,24 @@ import (
 //     ties broken by room then by leastConflictedPool's existing rule. See
 //     assignUnseededByDojoTree's own doc comment for the placement
 //     mechanism.
-//  4. improveDojoMeetings then runs a PAIRWISE-ONLY exchange pass over the
+//  4. improveDojoMeetings then runs an exchange pass over the
 //     result, scored on a FOUR-TIER lexicographic objective led by a total
-//     spread-cap excess delta, then the winner-path metric, then an
+//     pool-sharing count, then the winner-path metric, then an
 //     all-qualifier best-effort tie-break: the descent commits each player
 //     the moment it places them and cannot see a later dojo's needs, so on
 //     a multi-dojo roster an early dojo can still box a later one into
-//     pools whose winners meet in round 1. The exchange pass closes
-//     exactly that residual (accepted only when it strictly improves,
-//     never worsens any dojo's earliest winner-path meeting); it is a
-//     no-op on an all-unique-dojo roster and on a single-dojo roster
-//     already at the brute-force ceiling. See improveDojoMeetings'
-//     own doc comment.
+//     pools whose winners meet in round 1, or leave dojo-mates sharing a
+//     pool. An exchange is accepted only when it strictly improves, and
+//     makes a dojo's earliest winner-path meeting earlier only to spread
+//     a dojo more evenly over the pools. The pass is a no-op on an
+//     all-unique-dojo roster. See improveDojoMeetings' own doc comment.
 //  5. ReorderPoolsForCourts runs last, exactly as BuildPoolPhase's does.
 //
-// numCourts is used ONLY in step 1 (to derive drawCourts, the modulus seed
-// placement and ReorderPoolsForCourts both need) and step 5 (the actual
-// court assignment). Steps 2 through 4 -- the whole of WHO goes WHERE --
-// never read a court index: the knockout tree's region/crossing structure
-// is the same shape whatever the shiaijo count (poolQualifierPaths, Phase
-// 1), so distribution is computed once and courts are laid onto the result
-// afterwards, never the other way round.
+// numCourts gives drawCourts, which shapes the knockout the pools are scored
+// against (six pools get other places on four shiaijo than on one), spreads
+// the seeds, and lays the pools onto courts in step 5. Only the seeds are
+// given a pool for its shiaijo: steps 3 and 4 look only at places in the
+// knockout.
 //
 // poolWinners is the one addition to BuildPoolPhase's own parameter list:
 // the tree shape poolQualifierPaths reads depends on how many qualifiers
@@ -199,10 +197,19 @@ type qualifierMode struct {
 	MinPoolSize int
 	// SeedPoolIndex maps a seed's RANK to the pool index it lands in
 	// (PRE-reorder space, the same space targetSizes is in), as already
-	// computed by this call's own seed-placement step. Only fill-bracket
-	// mode reads it (SelectFillBracketDrafts drafts seeded pools in seed
-	// order); the other two modes ignore it.
+	// computed by this call's own seed-placement step. Every mode reads it:
+	// the byes go to the best-seeded pools, and fill-bracket mode also drafts
+	// seeded pools first (SelectFillBracketDrafts).
 	SeedPoolIndex map[int]int
+	// Deal is which shiaijo the leftover pools go to (fillBracketDeal). Only
+	// fill-bracket mode has any but the usual.
+	Deal poolDeal
+}
+
+// sendsThirds reports whether the draw is one of draw_thirds.go's: every pool's
+// 1st and 2nd, and some pools' 3rd.
+func (m qualifierMode) sendsThirds(poolWinners int) bool {
+	return poolWinners == 2 && m.ExtraQualifiers != QualifierModeStandard
 }
 
 // qualifierMode.ExtraQualifiers values, mirroring
@@ -269,42 +276,24 @@ func BuildPoolPhaseTreeAwareWithMode(players []Player, poolSize int, isMax bool,
 // from this function's own FillBracketPoolCount formation objective (a
 // uniform minSize row, spread by realTargetSizes' own remainder walk --
 // see tournament.go's assignPlayersToPools doc comment, bc-drwx item 11),
-// fill-bracket's poolWinners is always 1
-// (state.ValidateExtraQualifiers' own gate), and the mode is
+// poolWinners is 1 or 2 (state.ValidateExtraQualifiers' own gate), and the mode is
 // QualifierModeFillBracket throughout -- everything else (seed placement,
 // the remainder spread, the one-pass distribution, ReorderPoolsForCourts
 // last) is the shared core BuildPoolPhaseTreeAware itself now uses.
-func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts int) ([]Pool, int, error) {
-	// bc-drwx item 13, corrected (bc-drwx review): this guard is
-	// MESSAGE-ONLY, not a safety necessity -- an earlier version of this
-	// comment claimed it prevented an uncontrolled allocation in
-	// buildQualifierSkeleton (minSize placeholder seats per pool), but
-	// that allocation was never actually unbounded: FillBracketPoolCount's
-	// own numPools is capped at n/minSize (its own maxP), so
-	// numPools*minSize -- the exact quantity buildQualifierSkeleton
-	// allocates -- can never exceed n, the caller's OWN roster length,
-	// whatever minSize is. A minSize at or above MaxPoolSize left
-	// unguarded here still cannot reach that allocation: FillBracketPoolCount
-	// already refuses it, either via "fewer than the minimum pool size" (n
-	// < minSize) or its own "no pool count fits" error for the cases where
-	// n >= minSize but no valid pool count satisfies the draft-supply rule.
-	// The guard is kept anyway because "pool size must be less than 1000"
-	// names the real limit and the reason in one line, which is a clearer
-	// operator-facing message than whichever of those two FillBracketPoolCount
-	// errors would otherwise surface.
+func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize, numCourts, poolWinners int) ([]Pool, int, error) {
+	// The guard is for its MESSAGE, not for safety: numPools*minSize, the seats
+	// buildQualifierSkeleton allocates, never exceeds the roster length.
 	if minSize >= MaxPoolSize {
 		return nil, 0, fmt.Errorf("cannot create pools: pool size must be less than %d, got %d", MaxPoolSize, minSize)
 	}
-	// Same rule 4 supply-side read as BuildPoolPhaseFillBracket's own
-	// pre-Phase-4 body: FillBracketPoolCount needs the roster's seed RANKS,
-	// not just a count, to know which pool counts a gapped seed set can
-	// actually supply drafts for.
+	// FillBracketPoolCount needs the roster's seed RANKS, not just a count, to
+	// know which pool counts a gapped seed set can supply drafts for.
 	seeded, _ := partitionSeeded(players)
 	seedRanks := make([]int, len(seeded))
 	for i, p := range seeded {
 		seedRanks[i] = p.Seed
 	}
-	numPools, _, err := FillBracketPoolCount(len(players), minSize, seedRanks)
+	numPools, _, err := FillBracketPoolCount(len(players), minSize, poolWinners, seedRanks, numCourts)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -312,7 +301,7 @@ func BuildPoolPhaseFillBracketTreeAware(players []Player, minSize int, numCourts
 	for i := range base {
 		base[i] = minSize
 	}
-	return buildPoolPhaseTreeAwareCore(players, numPools, base, numCourts, 1, qualifierMode{ExtraQualifiers: QualifierModeFillBracket, MinPoolSize: minSize})
+	return buildPoolPhaseTreeAwareCore(players, numPools, base, numCourts, poolWinners, qualifierMode{ExtraQualifiers: QualifierModeFillBracket, MinPoolSize: minSize})
 }
 
 // ErrBlankDojoInDraw is the sentinel identifying a draw refused because the
@@ -499,10 +488,6 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// Step 2: seeds first, byte-identical to today's pipeline (see
 	// placeSeedIndices' own doc comment for how that is verified).
 	seedIdx := placeSeedIndices(seeded, numPools, clampCourts(drawCourts), len(players))
-	// SeedPoolIndex is only ever consulted by fill-bracket mode
-	// (poolQualifierPathsFillBracket), but it is cheap enough (at most one
-	// entry per seed) to build unconditionally rather than threading a
-	// mode check through this loop too.
 	seedPoolIdx := make(map[int]int, len(seeded))
 	for si, idx := range seedIdx {
 		// idx is only ever negative when placeSeedIndices ran out of roster
@@ -543,12 +528,19 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// Its dojoKeyCache half is not needed here: both this step and the
 	// exchange pass below are entirely dense-id based (bc-pnum review(d)).
 	ids, _ := newDojoIDCacheFor(players)
+	switch {
+	case mode.sendsThirds(poolWinners):
+		placeThirds(targetSizes, pools, reorderPositions(numPools, drawCourts, mode.Deal), mode.MinPoolSize, drawCourts, mode.ExtraQualifiers == QualifierModeFillBracket)
+	case mode.ExtraQualifiers == QualifierModeFillBracket:
+		mode.Deal, _ = fillBracketDeal(len(players), seeded, numPools, mode.MinPoolSize, drawCourts)
+		targetSizes = placeSpareCompetitors(targetSizes, pools, mode.MinPoolSize, dealtCourts(numPools, drawCourts, mode.Deal), drawCourts)
+	}
 	qualifierSlots := treeAwareQualifierSlots(targetSizes, poolWinners, drawCourts, mode)
 	if err := assignUnseededByDojoTree(pools, targetSizes, unseeded, qualifierSlots, ids); err != nil {
 		return nil, 0, err
 	}
 
-	// Step 4: the pairwise-exchange repair pass. The descent above is
+	// Step 4: the exchange repair pass. The descent above is
 	// greedy per player, and on a MULTI-dojo roster the dojos placed early
 	// can still box a later dojo into pools whose own qualifiers meet in
 	// round 1, because the descent commits each player the moment it
@@ -560,15 +552,12 @@ func buildPoolPhaseTreeAwareCore(players []Player, numPools int, baseTargetSizes
 	// four-tier objective (bc-drwx item 4: this comment used to restate
 	// that objective itself, a copy this file already carried three other
 	// times, so it now points at the one place that description lives
-	// instead of drifting from it again). Single-dojo rosters are already
-	// at their brute-force ceiling (the Phase 3 gate pins 180/180) and an
-	// all-unique-dojo roster has no dojo spanning >=2 pools at all, so
-	// this loop is a no-op in both cases, which is what keeps the gate
-	// numbers and the unique-dojo identity contract exactly where they
-	// were.
+	// instead of drifting from it again). An all-unique-dojo roster has no
+	// dojo spanning >=2 pools at all, so this loop is a no-op there, which
+	// keeps the unique-dojo identity contract.
 	improveDojoMeetings(pools, qualifierSlots, ids)
 
-	return ReorderPoolsForCourts(pools, drawCourts), drawCourts, nil
+	return reorderPoolsForCourts(pools, drawCourts, mode.Deal), drawCourts, nil
 }
 
 // dojoCounter reports how many members of the dojo identified by DENSE ID id
@@ -713,19 +702,14 @@ func earliestPairing(a, b []int) int {
 }
 
 // dojoFootprintOptimum returns a per-dojo (dense id) optimum function:
-// ceil(totalMembers/numPools), the per-pool spread cap every dojo-count
-// comparison in this file is measured against (bc-drwx item 11: shared by
-// improveDojoMeetings' exchange pass and assignUnseededByDojoTree's forward
-// descent, which used to keep two independently-built footprint maps that
-// could drift on what "how many of this dojo, in total" means). totalMembers
-// is counted from `pools`' current occupants plus `extra` -- non-nil only
-// for assignUnseededByDojoTree, whose still-to-place unseeded slice has not
-// reached `pools` yet at the point it needs the optimum; improveDojoMeetings
-// runs after every player already has a pool, so its own call passes nil.
+// ceil(totalMembers/numPools), the per-pool spread cap
+// assignUnseededByDojoTree's forward descent keeps to. totalMembers is
+// counted from `pools`' current occupants (the seeds) plus `extra`, the
+// still-to-place unseeded, who have not reached `pools` yet at the point
+// the descent needs the optimum.
 //
 // The footprint is a []int indexed by dense dojo id (bc-pnum: was a
-// map[string]int keyed by DojoKey, in the hot excessOf/optimum call path of
-// improveDojoMeetings' exchange loop, so its lookup was part of the
+// map[string]int keyed by DojoKey, whose lookup was part of the
 // mapaccess2_faststr cost that motivated dojoIDCache -- see that type's own
 // doc comment). ids must already have interned every dojo in `pools` and
 // `extra` BEFORE this call: footprint is sized to ids.numDojos() once, up
@@ -753,9 +737,8 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 		footprint[ids.of(p.Dojo)]++
 	}
 	// bc-pnum review(b): the ceil-divide was recomputed on every call
-	// (improveDojoMeetings' exchange scan calls this closure on the order
-	// of numPools^2*poolSize^2 times per pass), even though its answer
-	// depends only on id and never changes once footprint is built.
+	// (the descent asks it for every player it places), even though its
+	// answer depends only on id and never changes once footprint is built.
 	// Precompute once per dojo instead.
 	opt := make([]int, len(footprint))
 	if numPools > 0 {
@@ -769,7 +752,7 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 }
 
 // improveDojoMeetings is the multi-dojo repair loop described at its call
-// site: a WINNER-PATH-ONLY pairwise exchange pass over the pools the
+// site: a WINNER-PATH-ONLY exchange pass over the pools the
 // descent (assignUnseededByDojoTree) already placed. pairRound is built
 // from qualifierSlots reduced to each pool's WINNER (rank-1) leaf alone
 // (winnerSlots below) rather than the full qualifierSlots a pool with
@@ -782,8 +765,7 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 // which used to describe only the middle two tiers and a flat per-pool cap
 // precondition the code had already replaced with tier (a)'s delta check --
 // see `better`'s own doc comment for the authoritative statement): (a) total
-// spread-cap excess (sum over every (pool, dojo) of how far that pool sits
-// over the dojo's per-pool optimum ceil(total/numPools)) must never
+// pairs of dojo-mates sharing a pool (sum over every (pool, dojo)) must never
 // increase; (b) the number of multi-pool dojos whose earliest WINNER-PATH
 // meeting is round 1; (c) the negated sum of finite WINNER-PATH meeting
 // rounds; (d) the all-qualifier best-effort (allQualPairRound), a PURE
@@ -792,15 +774,18 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 // decreasing (or, for tier (d), non-increasing) on every accepted exchange,
 // so the loop terminates.
 //
-// An exchange moves one unseeded player of a round-1 dojo out of one of its
-// pools in return for an unseeded player of a different dojo, and is legal
-// only when afterwards neither exchanged dojo's earliest WINNER-PATH
-// meeting got EARLIER -- the one hard precondition alongside the objective
-// itself (the operator's ruling; the all-qualifier tier (d) does NOT get
-// the same hard veto, see `better`'s call site). NO three-way rotation: a
-// pairwise stall simply stops the loop (see the file-level doc comment for
-// the measured dominance this simplification still achieves over the old
-// pairwise+rotation repair it replaces).
+// An exchange trades one unseeded player of a dojo that shares a pool or can
+// meet itself in the knockout for an unseeded player of a different dojo in
+// another pool. It is legal when it lowers tier (a), whatever that does to a
+// knockout meeting, so that dojo-mates share a pool only when they have to
+// (operator ruling 2026-12-17). Otherwise neither
+// exchanged dojo's earliest WINNER-PATH meeting may get EARLIER, which is a
+// hard precondition alongside the objective (the all-qualifier tier (d) does
+// NOT get the same veto, see `better`'s call site). When no trade of two helps
+// any more, sharingRing looks for a longer ring that lowers tier (a), and the
+// trades start again after it. The loop ends with the fewest pairs sharing that
+// the seeds and the pool sizes allow: in rare seeded draws, trades of two alone
+// left a pair too many.
 //
 // Takes only `pools` and `qualifierSlots` (bc-drwx item 11): the
 // `targetSizes` parameter this function used to also take was never read in
@@ -808,7 +793,6 @@ func dojoFootprintOptimum(pools []Pool, extra []Player, numPools int, ids dojoID
 // footprint map from is redundant with `pools` -- by the time this runs
 // (buildPoolPhaseTreeAwareCore, AFTER assignUnseededByDojoTree has placed
 // every player), `pools`' membership already IS the whole roster.
-// dojoFootprintOptimum derives the same optimum from `pools` alone.
 func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) {
 	// rosterSize replaces the old `roster []Player` parameter's len() for
 	// map pre-allocation sizing and the pass-count cap below; both are
@@ -832,7 +816,6 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 	// tie-break, never a trade against the winner-path tiers ahead of it.
 	allQualPairRound := poolPairRounds(qualifierSlots)
 	numPools := len(pools)
-	optimum := dojoFootprintOptimum(pools, nil, numPools, ids)
 
 	// numDojos is the dense id space's size: `ids` must already have
 	// interned every dojo in `pools` before this point (the caller,
@@ -912,19 +895,17 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 		counts[j][x]++
 	}
 
-	// excessOf is dojo id's contribution to tier (a) from a single pool
-	// holding `count` of it: how far over its per-pool optimum that one
-	// pool sits, floored at 0 (a pool at or under optimum contributes
-	// nothing -- only OVER-cap pools count, never under).
-	excessOf := func(id int, count int) int {
-		if over := count - optimum(id); over > 0 {
-			return over
-		}
-		return 0
+	// sharingPairs is a dojo's contribution to tier (a) from a single pool
+	// holding `count` of it: the pairs of dojo-mates who share that pool and
+	// so must fight each other. Over a dojo's whole membership the total is
+	// smallest when its pools differ by at most one member, so lowering it
+	// both keeps dojo-mates apart and spreads the ones who have to share.
+	sharingPairs := func(count int) int {
+		return count * (count - 1) / 2
 	}
 
-	// totalExcess is tier (a): sum over every (pool, dojo) pair of that
-	// pool's excess for that dojo. This is the operator's spread tier --
+	// totalSharing is tier (a): the sum of sharingPairs over every (pool,
+	// dojo). This is the operator's spread tier --
 	// see this function's own doc comment for why it must lead the other
 	// three tiers, and dojoNode's doc comment (pool_distribution_tree_aware.go)
 	// for the descent-side guard this backstops for the one placement
@@ -935,15 +916,15 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 	// every swap below, so re-deriving it here via DojoKey per player was
 	// pure waste. Walks every id in 0..numDojos (bc-pnum: `counts[i]` is now
 	// a dense []int rather than a map with one entry per dojo ACTUALLY IN
-	// this pool), which excessOf(id, 0) correctly scores as 0 excess for
+	// this pool), which sharingPairs(0) correctly scores as 0 for
 	// every dojo absent from pool i -- this only runs once per PASS, not per
 	// candidate, so the extra zero-entries are not the loop this bead
 	// targeted.
-	totalExcess := func() int {
+	totalSharing := func() int {
 		total := 0
 		for i := range pools {
-			for id, c := range counts[i] {
-				total += excessOf(id, c)
+			for _, c := range counts[i] {
+				total += sharingPairs(c)
 			}
 		}
 		return total
@@ -982,8 +963,8 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 	// by candidate count), a much smaller multiplier than the
 	// candidate-scan cost the wave-2 slotBest memo (seed.go) was written to
 	// fix. Left alone rather than restructured for a marginal win.
-	objective := func() (excess, roundOnes, negSum, allQualNegSum int) {
-		excess = totalExcess()
+	objective := func() (sharing, roundOnes, negSum, allQualNegSum int) {
+		sharing = totalSharing()
 		seen := make([]bool, numDojos)
 		for i := range pools {
 			// id read from poolDojoIDs (bc-pnum review), not
@@ -1010,11 +991,11 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 				}
 			}
 		}
-		return excess, roundOnes, negSum, allQualNegSum
+		return sharing, roundOnes, negSum, allQualNegSum
 	}
 
-	// better is FOUR-tier lexicographic (operator ruling): tier (a) total
-	// cap excess leads, so a swap that reduces excess is preferred over
+	// better is FOUR-tier lexicographic (operator ruling): tier (a) pairs
+	// sharing a pool leads, so a swap that reduces them is preferred over
 	// one that does not, EVEN WHEN IT IS MEETING-NEUTRAL (both round-1
 	// count and sum unchanged) -- the descent's own forward-only cap guard
 	// (assignUnseededByDojoTree's dojoOptimum/poolUnderDojoCap) cannot see
@@ -1058,12 +1039,12 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 
 	// Bounded belt-and-braces cap; the lexicographic strict improvement is
 	// the real termination argument. Runs to a FULL fixpoint of the
-	// lexicographic objective -- excess first, then round-1 count, then
+	// lexicographic objective -- sharing pairs first, then round-1 count, then
 	// meeting sum, each tier searched even when the ones ahead of it are
 	// already at floor: a dojo whose earliest meeting is round 2 while a
 	// strictly-later placement exists is still an improving move on tier
-	// (c), and a dojo sitting one-over-cap in a pool that has room
-	// elsewhere is still an improving move on tier (a), regardless of
+	// (c), and a dojo with two members in one pool and none in another
+	// is still an improving move on tier (a), regardless of
 	// what tiers (b)/(c) do. Measured: tier (c) alone (this loop before
 	// tier (a) existed) is what closes the 12-of-1596 configs (all
 	// winners=2, all already at round-1 count 0) where the descent alone
@@ -1072,7 +1053,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 	// dojo/deep-oversubscription (draw_shapes_golden_test.go) to
 	// MaxSameDojoCount 2.
 	for pass := 0; pass < rosterSize*numPools+1; pass++ {
-		curExc, curR1, curNS, curAQ := objective()
+		curShare, curR1, curNS, curAQ := objective()
 		// winnerMeetCache/allQualMeetCache memoize earliestDojoMeeting by
 		// dojo name for the duration of THIS pass: pools are only ever
 		// mutated by an ACCEPTED swap below, which immediately breaks every
@@ -1118,11 +1099,11 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 				// beforeAQA above -- it depends only on pools[i] and a.Dojo,
 				// both loop-invariant across the whole (j, bi) scan below,
 				// so recomputing it per candidate b bought nothing). Reused
-				// directly for hasExcessSignal rather than calling
+				// directly for hasSharingSignal rather than calling
 				// countDojoInPool a second time for the same answer.
 				cAi := countIn(i, ak) // includes a
-				hasExcessSignal := excessOf(ak, cAi) > 0
-				if !hasMeetingSignal && !hasExcessSignal {
+				hasSharingSignal := cAi > 1
+				if !hasMeetingSignal && !hasSharingSignal {
 					continue // nothing an exchange could ever improve for this dojo, from THIS pool
 				}
 				for j := 0; j < numPools && !improved; j++ {
@@ -1154,19 +1135,19 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 						// dojo) cells the swap actually touches, REPLACING
 						// the old flat "receiving pool must not exceed
 						// cap" precheck: that precheck rejected every
-						// excess-reducing swap whose receiving side was
+						// sharing-reducing swap whose receiving side was
 						// itself already at or near cap, which is exactly
-						// the fix path (move a member OUT of an over-cap
-						// pool into one that is merely at-cap-minus-one).
+						// the fix path (move a member OUT of a crowded
+						// pool into a less crowded one).
 						// A swap is only ever rejected here for making
-						// TOTAL excess WORSE, never for a single pool's
+						// the TOTAL WORSE, never for a single pool's
 						// count in isolation.
 						cBj := countIn(j, bk) // includes b
 						cBi := countIn(i, bk) // b not in i yet
-						beforeExc := excessOf(ak, cAi) + excessOf(ak, cAj) + excessOf(bk, cBi) + excessOf(bk, cBj)
-						afterExc := excessOf(ak, cAi-1) + excessOf(ak, cAj+1) + excessOf(bk, cBi+1) + excessOf(bk, cBj-1)
-						deltaExc := afterExc - beforeExc
-						if deltaExc > 0 {
+						beforeShare := sharingPairs(cAi) + sharingPairs(cAj) + sharingPairs(cBi) + sharingPairs(cBj)
+						afterShare := sharingPairs(cAi-1) + sharingPairs(cAj+1) + sharingPairs(cBi+1) + sharingPairs(cBj-1)
+						deltaShare := afterShare - beforeShare
+						if deltaShare > 0 {
 							continue
 						}
 						// Only the two exchanged dojos' meetings can move, so
@@ -1194,7 +1175,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 						exchange(i, ai, j, bi)
 						afterA := earliestDojoMeetingScan(pools, pairRound, ak, countIn, &scanBuf)
 						afterB := earliestDojoMeetingScan(pools, pairRound, bk, countIn, &scanBuf)
-						newExc, newR1, newNS := curExc+deltaExc, curR1, curNS
+						newShare, newR1, newNS := curShare+deltaShare, curR1, curNS
 						for _, d := range [2][2]int{{beforeA, afterA}, {beforeB, afterB}} {
 							bef, aft := d[0], d[1]
 							if bef != math.MaxInt {
@@ -1212,7 +1193,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 						}
 						// Tier (d), the all-qualifier best-effort, is a PURE
 						// TIE-BREAK: better() only ever consults aqa/aqb
-						// when tiers (a)-(c) -- excess, round-1 count,
+						// when tiers (a)-(c) -- sharing, round-1 count,
 						// meeting sum -- are EXACTLY tied (its own doc
 						// comment: "it never overrides (a)-(c): a swap tier
 						// (c) already prefers is taken regardless of what
@@ -1223,7 +1204,7 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 						// better()'s decision cannot depend on newAQ, so
 						// leaving it equal to curAQ here is unobservable.
 						newAQ := curAQ
-						if newExc == curExc && newR1 == curR1 && newNS == curNS {
+						if newShare == curShare && newR1 == curR1 && newNS == curNS {
 							afterAQA := earliestDojoMeetingScan(pools, allQualPairRound, ak, countIn, &scanBuf)
 							afterAQB := earliestDojoMeetingScan(pools, allQualPairRound, bk, countIn, &scanBuf)
 							for _, d := range [2][2]int{{beforeAQA, afterAQA}, {beforeAQB, afterAQB}} {
@@ -1245,11 +1226,13 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 						// because dojo Y's all-qualifier crossing moved
 						// from round 6 to 1, even though nothing about
 						// tiers (a)-(c) objected). The winner-path "never
-						// earlier" guard (afterA/afterB) stays a hard
-						// precondition: that one IS the ruling, unlike the
-						// all-qualifier best-effort.
-						if afterA >= beforeA && afterB >= beforeB &&
-							better(newExc, newR1, newNS, newAQ, curExc, curR1, curNS, curAQ) {
+						// earlier" guard (afterA/afterB) stays, except for a
+						// swap that spreads a dojo more evenly: dojo-mates
+						// sharing a pool are certain to fight, and a knockout
+						// meeting is not, so different pools come first
+						// (operator ruling 2026-12-17).
+						if (deltaShare < 0 || (afterA >= beforeA && afterB >= beforeB)) &&
+							better(newShare, newR1, newNS, newAQ, curShare, curR1, curNS, curAQ) {
 							improved = true
 							break
 						}
@@ -1263,8 +1246,17 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 				}
 			}
 		}
-		if !improved {
-			break // pairwise exchanges stalled; no rotation fallback (see this function's own doc comment)
+		if improved {
+			continue
+		}
+		// No trade of two helps any more. Passing each mover along by trading
+		// with the first seat sends everyone on the ring to the next pool.
+		ring := sharingRing(pools, counts, poolDojoIDs)
+		if ring == nil {
+			break
+		}
+		for _, seat := range ring[1:] {
+			exchange(ring[0].pool, ring[0].member, seat.pool, seat.member)
 		}
 	}
 
@@ -1305,49 +1297,52 @@ func improveDojoMeetings(pools []Pool, qualifierSlots [][]int, ids dojoIDCache) 
 // draw will use) and permutes the per-pool answer back into PRE-reorder
 // index space, which is the space every caller in this file operates in.
 //
-// mode (bc-dojo Phase 4) selects WHICH of the three skeleton builders does
+// mode (bc-dojo Phase 4) selects WHICH of the skeleton builders does
 // that scoring: production runs a different knockout builder per
 // state.Competition.ExtraQualifiers, and the tree scored against must be
-// the tree that mode actually cuts (see the file-level comment). overrides
-// for larger-pools mode, and the seed-pool map for fill-bracket mode, are
-// both derived from POST-reorder sizes/indices here, matching what
-// production's own real-pool derivation (extraQualifierOverrides,
-// SelectFillBracketDrafts) reads off the ACTUAL stored pools -- which are
-// always POST-reorder, since BuildPoolPhase/BuildPoolPhaseFillBracket
-// return only after ReorderPoolsForCourts has run.
+// the tree that mode actually cuts (see the file-level comment). The seed-pool
+// map, and the overrides for larger-pools mode, are both derived from
+// POST-reorder sizes/indices here, matching what production's own real-pool
+// derivation (extraQualifierPools, SelectFillBracketDrafts) reads off the
+// ACTUAL stored pools -- which are always POST-reorder, since
+// BuildPoolPhase/BuildPoolPhaseFillBracket return only after
+// ReorderPoolsForCourts has run.
 //
-// A mode's skeleton builder returning nil (BuildKnockoutDrawPerPool /
-// BuildKnockoutDrawFillBracket refusing an out-of-scope shape) degrades to
+// A mode's skeleton builder returning nil (BuildKnockoutDrawFillBracket has no
+// draw for some pools) degrades to
 // nil here too, which the dojo-tree descent (buildDojoTree,
 // pickDojoTreeAwarePool) reads as "no region information at all": every
 // placement falls back to plain leastConflictedPool. Production's own
-// draw-build step reaches the identical out-of-scope refusal independently
+// draw-build step reaches the identical refusal independently
 // (buildPoolFedDraw), so the operator is told regardless of how the pools
 // were formed.
 func treeAwareQualifierSlots(targetSizes []int, poolWinners, numCourts int, mode qualifierMode) [][]int {
 	numPools := len(targetSizes)
-	post := reorderPositions(numPools, numCourts)
+	post := reorderPositions(numPools, numCourts, mode.Deal)
 
 	postSizes := make([]int, numPools)
 	for preIdx, postIdx := range post {
 		postSizes[postIdx] = targetSizes[preIdx]
 	}
 
-	var postSlots [][]int
-	switch mode.ExtraQualifiers {
-	case QualifierModeLargerPools:
-		overrides := extraQualifierOverridesFromSizes(postSizes, mode.MinPoolSize, poolWinners)
-		postSlots = poolQualifierPathsPerPool(postSizes, poolWinners, overrides, numCourts)
-	case QualifierModeFillBracket:
-		postSeedPoolIdx := make(map[int]int, len(mode.SeedPoolIndex))
-		for rank, preIdx := range mode.SeedPoolIndex {
-			if preIdx >= 0 && preIdx < numPools {
-				postSeedPoolIdx[rank] = post[preIdx]
-			}
+	postSeedPoolIdx := make(map[int]int, len(mode.SeedPoolIndex))
+	for rank, preIdx := range mode.SeedPoolIndex {
+		if preIdx >= 0 && preIdx < numPools {
+			postSeedPoolIdx[rank] = post[preIdx]
 		}
-		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, numCourts)
+	}
+
+	var postSlots [][]int
+	switch {
+	case mode.sendsThirds(poolWinners):
+		postSlots = poolQualifierPathsThirds(postSizes, mode, postSeedPoolIdx, numCourts)
+	case mode.ExtraQualifiers == QualifierModeLargerPools:
+		overrides := extraQualifierOverridesFromSizes(postSizes, mode.MinPoolSize, poolWinners)
+		postSlots = poolQualifierPathsPerPool(postSizes, postSeedPoolIdx, poolWinners, overrides, numCourts)
+	case mode.ExtraQualifiers == QualifierModeFillBracket:
+		postSlots = poolQualifierPathsFillBracket(postSizes, mode.MinPoolSize, postSeedPoolIdx, drawnCourts(numPools, numCourts, mode.Deal), numCourts)
 	default:
-		postSlots = poolQualifierPaths(postSizes, poolWinners, numCourts)
+		postSlots = poolQualifierPaths(postSizes, postSeedPoolIdx, poolWinners, numCourts)
 	}
 	if postSlots == nil {
 		return nil
@@ -1429,12 +1424,12 @@ func extraQualifierOverridesFromSizes(sizes []int, minPoolSize, poolWinners int)
 // reordering), runs the REAL ReorderPoolsForCourts over them, and reads the
 // permutation back off where each marker ended up. This can never drift
 // from ReorderPoolsForCourts because it IS ReorderPoolsForCourts.
-func reorderPositions(numPools, numCourts int) []int {
+func reorderPositions(numPools, numCourts int, deal poolDeal) []int {
 	markers := make([]Pool, numPools)
 	for i := range markers {
 		markers[i] = Pool{Players: []Player{{Seed: i}}}
 	}
-	reordered := ReorderPoolsForCourts(markers, numCourts)
+	reordered := reorderPoolsForCourts(markers, numCourts, deal)
 	post := make([]int, numPools)
 	for postIdx, p := range reordered {
 		post[p.Players[0].Seed] = postIdx
@@ -1448,7 +1443,7 @@ func reorderPositions(numPools, numCourts int) []int {
 // ORDER, by descending a tree of halves/quarters/.../pools built over each
 // pool's WINNER qualifier leaf -- no repair pass of its own; the residual
 // gap this alone could not close (12 of 1596 multi-dojo configs, all at
-// poolWinners>=2) is closed by improveDojoMeetings' winner-path pairwise
+// poolWinners>=2) is closed by improveDojoMeetings' winner-path
 // exchange immediately after it runs (see the file-level doc comment for
 // the measured numbers). Exercised directly (in isolation, without the
 // exchange pass) by pool_distribution_dojo_tree_test.go, which is also
@@ -1939,12 +1934,9 @@ func assignUnseededByDojoTree(pools []Pool, targetSizes []int, unseeded []Player
 	}
 
 	numPools := len(pools)
-	// dojoFootprintOptimum (bc-drwx items 3 and 11, then bc-pnum's int-id
-	// rewrite): shared with improveDojoMeetings so the two can never
-	// independently drift on what "how many of this dojo, in total" means,
-	// and indexed by dense id so two spellings of one dojo count toward the
-	// SAME cap. `unseeded` is the extra slice: at this point those players
-	// are not in `pools` yet.
+	// Indexed by dense id so two spellings of one dojo count toward the SAME
+	// cap. `unseeded` is the extra slice: at this point those players are not
+	// in `pools` yet.
 	dojoOptimum := dojoFootprintOptimum(pools, unseeded, numPools, ids)
 
 	counts := make([][]int, numPools)

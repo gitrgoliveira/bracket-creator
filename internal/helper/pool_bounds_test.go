@@ -16,7 +16,7 @@ func assertCourtBlocks(t *testing.T, numPools, numCourts, numSubtrees int) {
 	t.Helper()
 	perCourt := map[int][2]int{}
 	for idx := 0; idx < numSubtrees; idx++ {
-		start, end := PoolBoundsForSubtree(numPools, numCourts, numSubtrees, idx)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(numPools, numCourts), numCourts, numSubtrees, idx)
 		assert.LessOrEqual(t, start, end, "page %d: start must be <= end", idx)
 		court := SubtreeCourtIndex(numSubtrees, numCourts, idx)
 		if prev, seen := perCourt[court]; seen {
@@ -65,7 +65,7 @@ func TestPoolBoundsForSubtree_CourtBlocks(t *testing.T) {
 // more than one shiaijo: --single-tree renders the whole draw on one page, so
 // that page offers every pool rather than court A's alone.
 func TestPoolBoundsForSubtree_SingleTree(t *testing.T) {
-	start, end := PoolBoundsForSubtree(8, 4, 1, 0)
+	start, end := PoolBoundsForSubtree(AssignPoolsToCourts(8, 4), 4, 1, 0)
 	assert.Equal(t, 0, start)
 	assert.Equal(t, 8, end)
 }
@@ -78,7 +78,7 @@ func TestPoolBoundsForSubtree_Degenerate(t *testing.T) {
 		{8, 2, 0, 0},
 		{0, 2, 2, 0},
 	} {
-		start, end := PoolBoundsForSubtree(tc.pools, tc.courts, tc.subtrees, tc.idx)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(tc.pools, tc.courts), tc.courts, tc.subtrees, tc.idx)
 		assert.LessOrEqual(t, start, end)
 		assert.Equal(t, 0, start)
 		assert.Equal(t, 0, end)
@@ -95,7 +95,7 @@ func TestPageRosterPools(t *testing.T) {
 	// One page per court: every home pool's winner is on its own court's page,
 	// so narrowing is the identity.
 	for c, region := range draw.Regions {
-		start, end := PoolBoundsForSubtree(4, 2, 2, c)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(4, 2), 2, 2, c)
 		assert.Equal(t, pools[start:end], PageRosterPools(pools[start:end], region),
 			"one page per shiaijo overlays the court's whole block")
 	}
@@ -117,7 +117,7 @@ func TestPageRosterPools(t *testing.T) {
 		{"Pool D-1st", "Pool B-2nd"},
 	}
 	for i, page := range pages {
-		start, end := PoolBoundsForSubtree(4, 2, len(pages), i)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(4, 2), 2, len(pages), i)
 		got := []string{}
 		for _, p := range PageRosterPools(pools[start:end], page) {
 			got = append(got, p.PoolName)
@@ -155,7 +155,7 @@ func TestPageOverlayNeverClaimsAnAbsentPool(t *testing.T) {
 					pages := SubdivideRegions(draw.Regions, KnockoutPagesPerCourt(draw.Regions))
 
 					for i, page := range pages {
-						start, end := PoolBoundsForSubtree(nPools, courts, len(pages), i)
+						start, end := PoolBoundsForSubtree(AssignPoolsToCourts(nPools, courts), courts, len(pages), i)
 						overlay := PageRosterPools(pools[start:end], page)
 						printed := map[string]bool{}
 						for _, l := range TreeLeafLabels(page) {

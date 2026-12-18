@@ -11,10 +11,9 @@ import (
 // The 33rd EKC 2025 (Leiden) Junior Individual Male knockout draw, decoded
 // from the official PDF page (jim2025draw-04.png), replayed against
 // BuildKnockoutDrawPerPoolFromAssignment. This is the reference case for
-// bead bc-qual phase LP-3b: buildSmallCrossedCourtBlock (draw_perpool.go),
-// which extends the per-pool crossed-qualifier draw (LP-3a,
-// draw_ekc_2026_individual_test.go) to destination blocks too small for
-// crossedBigBlockSlots (total <= 8, vs. that function's total >= 9 domain).
+// bead bc-qual phase LP-3b: a crossed-hosting block of 8 or fewer, where LP-3a's
+// sheets (draw_ekc_2026_individual_test.go) only show blocks of 9 and more. Both
+// are layOutCrossedBlock's (draw_perpool.go).
 //
 // 18 pools, 1 qualifier each, 4 courts. Two pools are oversized (4-person)
 // and send a 2nd qualifier that crosses to their same-half neighbour court
@@ -50,7 +49,7 @@ func TestEKCJuniorIndividualMalePerPool(t *testing.T) {
 	overrides := map[int]int{7: 2, 10: 2} // pool 8 and pool 11 (0-based index)
 
 	draw := BuildKnockoutDrawPerPoolFromAssignment(pools, 1, overrides, assignment, 4)
-	require.NotNil(t, draw, "buildSmallCrossedCourtBlock must build courts A and D (total=6, both below crossedBigBlockSlots' total>=9 floor)")
+	require.NotNil(t, draw, "courts A and D (six occupants each, one of them crossed) must build")
 	require.Len(t, draw.Regions, 4)
 
 	// Court A: 5 home 1sts (pools 1-5) plus pool 8's crossed-in 2nd. Splits
@@ -60,7 +59,7 @@ func TestEKCJuniorIndividualMalePerPool(t *testing.T) {
 	// production keeps the established "crossed always the later slot"
 	// convention (matching court D below and all four 2026 cells), so this
 	// bout comes out "Pool 5-1st v Pool 8-2nd" instead. See
-	// buildSmallCrossedCourtBlock's doc comment.
+	// seatCrossed's doc comment.
 	wantA := [][]string{
 		{"Pool 2-1st v Pool 3-1st", "Pool 5-1st v Pool 8-2nd"},
 		{"Pool 1-1st v W", "Pool 4-1st v W"},

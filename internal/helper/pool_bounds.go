@@ -2,11 +2,11 @@ package helper
 
 // PoolBoundsForSubtree returns the [start, end) slice into the pool list whose
 // rosters a tree page may overlay: the whole pool block of the shiaijo that
-// page belongs to. The pool list is laid out in contiguous per-court blocks
-// (AssignPoolsToCourts, the same allocation PrintPoolMatches and the draw's
-// regions use), so a page never offers pools from more than one court.
+// page belongs to. The pool list is laid out in contiguous per-court blocks,
+// the same allocation PrintPoolMatches and the draw's regions use, so a page
+// never offers pools from more than one court.
 //
-// numPools is the total number of pools, numCourts is the number of Shiaijo,
+// poolCourt is the shiaijo of each pool (KnockoutDraw.PoolCourt), numCourts is the number of Shiaijo,
 // numSubtrees is the total number of tree pages, and subtreeIdx is the
 // zero-based index of the page being rendered.
 //
@@ -20,7 +20,7 @@ package helper
 // the page count is an exact multiple of the court count (R8), and the
 // more-pages-than-pools clamp, which only existed because the split could
 // produce an inverted range.
-func PoolBoundsForSubtree(numPools, numCourts, numSubtrees, subtreeIdx int) (start, end int) {
+func PoolBoundsForSubtree(poolCourt []int, numCourts, numSubtrees, subtreeIdx int) (start, end int) {
 	if numCourts < 1 || numSubtrees < 1 {
 		return 0, 0
 	}
@@ -29,15 +29,13 @@ func PoolBoundsForSubtree(numPools, numCourts, numSubtrees, subtreeIdx int) (sta
 	// where a page covers MORE than one court. It then offers every pool rather
 	// than court A's alone (TreePageTitle names the whole range to match).
 	if numSubtrees < numCourts {
-		return 0, numPools
+		return 0, len(poolCourt)
 	}
 
 	courtIdx := SubtreeCourtIndex(numSubtrees, numCourts, subtreeIdx)
 
-	// Derive court block boundaries from the same assignment used by Pool Matches.
-	assignments := AssignPoolsToCourts(numPools, numCourts)
 	courtStart, courtEnd := -1, 0
-	for i, c := range assignments {
+	for i, c := range poolCourt {
 		if c == courtIdx {
 			if courtStart < 0 {
 				courtStart = i

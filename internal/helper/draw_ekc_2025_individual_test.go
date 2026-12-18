@@ -17,8 +17,8 @@ import (
 // production layout topped out at a 6-occupant block (two 3-occupant
 // sub-blocks); these two sheets are the next size up and were committed red
 // and skipped for the same reason, exactly as TestEKCMenTeamByes was before
-// its fix landed (bc-qual phase LP-1a; the big-block templates landed in
-// LP-2 as uniformBigBlockSlots in draw.go, which both tests below now pin).
+// its fix landed (bc-qual phase LP-1a; the big-block halves landed in
+// LP-2 as bigBlockHalfRoles in draw.go, which both tests below now pin).
 //
 // Every court in both sheets shares one recurring shape: SOME pools sit in a
 // genuine round-1 match (two pool winners meeting head-on), while the

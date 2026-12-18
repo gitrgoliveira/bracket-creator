@@ -15,6 +15,7 @@ import {
   BRACKET_RECOVERY_REBUILD,
   BRACKET_RECOVERY_DISCARD,
   BRACKET_RECOVERY_NONE,
+  unseatedWords,
 } from '../data_integrity.jsx';
 
 // data_integrity.jsx is the ONE owner of what the operator is told when a file
@@ -191,5 +192,45 @@ describe('the words that go with each recovery kind', () => {
     expect(bracketIssue(issues).line).toBe(3);
     expect(bracketIssue([{ file: 'pools.csv' }])).toBeNull();
     expect(bracketIssue(null)).toBeNull();
+  });
+});
+
+describe('unseatedWords: who a saved knockout leaves out', () => {
+  const poolOrder = [...'ABCDEFGHIJKLMNOP'].map((l) => `Pool ${l}`);
+  const winner = (letter, extra) => ({ pool: `Pool ${letter}`, rank: 1, place: '1st', ...extra });
+  const words = (missing, isTeam = false) => unseatedWords({ missing, isTeam, poolOrder });
+
+  it('covers winners nobody knows yet in one sentence', () => {
+    expect(words([...'HIJKLMNOP'].map((l) => winner(l)))).toEqual({
+      title: '9 pool winners have no place in this knockout',
+      lead: 'An older version of the app left out the winners of pools H to P.',
+      people: [],
+    });
+    expect(words([winner('J')])).toEqual({
+      title: '1 pool winner has no place in this knockout',
+      lead: 'An older version of the app left out the winner of Pool J.',
+      people: [],
+    });
+    expect(words([winner('B'), winner('C')]).lead).toContain('the winners of pools B and C.');
+    expect(words([...'BDHIJ'].map((l) => winner(l))).lead).toContain('the winners of pools B, D and H to J.');
+  });
+
+  it('names everyone once a pool is decided, and the place where it is not', () => {
+    const missing = [winner('H', { name: 'Aiko Mori', dojo: 'Mumeishi' }), winner('J')];
+    expect(words(missing)).toEqual({
+      title: '2 pool winners have no place in this knockout',
+      lead: 'An older version of the app left out:',
+      people: ['Aiko Mori (Mumeishi), winner of Pool H', 'Winner of Pool J'],
+    });
+    expect(words(missing, true).people[0]).toBe('Aiko Mori, winner of Pool H');
+  });
+
+  it('does not call a second place a winner', () => {
+    const missing = [winner('A'), { pool: 'Pool A', rank: 2, place: '2nd' }];
+    expect(words(missing).title).toBe('2 people who qualified have no place in this knockout');
+    expect(words(missing, true).title).toBe('2 teams that qualified have no place in this knockout');
+    expect(words([missing[1]]).title).toBe('1 person who qualified has no place in this knockout');
+    expect(words([missing[1]], true).title).toBe('1 team that qualified has no place in this knockout');
+    expect(words(missing).people).toEqual(['Winner of Pool A', '2nd place of Pool A']);
   });
 });

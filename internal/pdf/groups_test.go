@@ -130,3 +130,11 @@ func TestProfileInstallURI(t *testing.T) {
 		})
 	}
 }
+
+func TestPrintsKnockout(t *testing.T) {
+	for printType, want := range map[string]bool{
+		"registration": false, "names": false, "tags": false, "pools-trees": true, "full-bracket": true, "all": true,
+	} {
+		assert.Equal(t, want, PrintsKnockout(printType), printType)
+	}
+}

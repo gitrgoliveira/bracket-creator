@@ -42,10 +42,10 @@ func exportCompetitionWorkbook(store *state.Store, eng *engine.Engine, hub Broad
 		// not-found error.
 		data, tagCodes, tagAddress, err := eng.ExportCompetitionXlsxWith(id, engine.ExportOptions{NoQR: noQR})
 		if err != nil {
-			// Swiss (no static bracket), a stored bracket that no longer
-			// matches the competition's current settings, and a competition
-			// with no draw whose blank layout cannot be sized or built all
-			// surface as a 422 naming the fix, not a 500 -- see
+			// Swiss (no static bracket) and a competition
+			// with no draw whose blank layout cannot be sized or built
+			// surface as a 422 naming the fix, and a knockout that leaves
+			// people out and can still be rebuilt as a 409, not a 500 -- see
 			// respondUnexportableCompetitionError, shared with
 			// RegisterExportResultsHandlers' handling of the same sentinels
 			// for the results-workbook path.
@@ -114,8 +114,11 @@ func recordTagsPrintout(store *state.Store, hub Broadcaster, kind, compID, addre
 //
 // Route: GET /api/competitions/:id/export-results
 //
-// This streams a RESULTS-populated workbook (played scores, standings, winners,
-// and decision suffixes written as literal values) built by internal/export.
+// This streams a RESULTS-populated workbook (played scores, decision marks and
+// knockout results written as values; the pool standings, Rank column and
+// Ranking lists stay live formulas, except that a pool the sheet would rank
+// differently from the app has its ranks written as values, with a note) built
+// by internal/export.
 // It is deliberately DISTINCT from the sibling GET .../export, which renders a
 // blank formula template that feeds the PDF pipeline; registering the same path
 // twice would panic Gin at startup. Read-only: it loads state and writes
@@ -129,11 +132,7 @@ func RegisterExportResultsHandlers(r *gin.RouterGroup, store *state.Store, eng *
 
 		data, err := export.BuildResultsWorkbook(store, eng, id)
 		if err != nil {
-			// Swiss (no static bracket) and a stored bracket that no longer
-			// matches the competition's current settings both surface as a
-			// 422, not a 500 -- see respondUnexportableCompetitionError,
-			// shared with the stored-draw /export route's handling of the
-			// same two sentinels (handlers_competition.go).
+			// The same refusals as the stored-draw export above.
 			if respondUnexportableCompetitionError(c, err) {
 				return
 			}

@@ -27,26 +27,28 @@ Two settings are refused rather than drawn:
 
 Both refusals name the entrant count and the pool size. Both are resolved the same way: reduce the pool size, add entrants, or change the format to League.
 
-The **Fit the knockout** qualifier option chooses its own pool count so that the qualifiers fill the bracket exactly. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool). Which pool each competitor lands in still follows the rules in [Who lands in which pool](#who-lands-in-which-pool).
+The **Fit the knockout** qualifier option chooses its own pool count so that the qualifiers fill the bracket. Refer to [How many qualify from each pool](knockout-draw.md#how-many-qualify-from-each-pool). Which pool each competitor lands in still follows the rules in [Who lands in which pool](#who-lands-in-which-pool).
 
 ## Who lands in which pool
 
-**Seeded competitors** are placed first, in rank order, each in a different pool. As far as the shape allows, they also sit on different shiai-jo and at opposite ends of each shiai-jo's set of pools. Two seeds never share a pool. Where a configuration cannot satisfy every constraint, the deepest one gives way. The draw tells you which: a banner on the competition page, or a `Warning:` line from the command line. [Seeding](knockout-draw.md#seeding) describes how far apart the draw keeps them. Their dojos are recorded before anyone else is placed.
+**Seeded competitors** are placed first, in rank order, each in a different pool while there are enough pools. As far as the shape allows, they also sit on different shiai-jo and at opposite ends of each shiai-jo's set of pools. Where a configuration cannot satisfy every constraint, the deepest one gives way. The draw tells you which: a banner on the competition page, or a `Warning:` line from the command line. [Seeding](knockout-draw.md#seeding) describes how far apart the draw keeps them. Their dojos are recorded before anyone else is placed.
 
-With more seeded ranks than pools, the extra seed takes the next pool with room that holds neither another seed nor one of its dojo-mates. This can happen with five seeds over four pools. It can also happen with four seeds over four pools, where check-in has dropped one seeded competitor from the middle of the sequence. Once placed there, it stays: nothing later in the draw moves a seeded competitor. Only when every pool with room already holds a seed from the same dojo does the extra seed have to share a pool after all. That is the case that warning describes.
+With more seeded ranks than pools, the extra seed first looks for a pool with no other seed in it. There is one when check-in has dropped a seeded competitor from the middle of the sequence. Otherwise, as with five seeds over four pools, the extra seed has to share. It takes the next pool with room whose seeds come from other dojos, or any pool with room when there is none. The draw then ignores its rank and warns you. Once placed there, it stays: nothing later in the draw moves a seeded competitor.
 
-**Everyone else** is then placed one at a time, in the order the list arrives (shuffled upstream, as described at the top of this page). The draw does not reorder it. Before anyone is placed, the draw works out which branch of the knockout tree each pool's qualifiers will feed. Every placement is recorded per pool and per branch. Each competitor descends that tree. At every fork, the branch holding fewer of their dojo wins, then the one with more room. The same rule picks the pool at the bottom. That descent is what keeps a dojo apart. Its second member lands in the opposite half, its third and fourth in untouched quarters, without the draw ever needing to look ahead.
+**Everyone else** is then placed one at a time, in the order the list arrives (shuffled upstream, as described at the top of this page). The draw does not reorder it. Once the seeds are in their pools, the draw works out which branch of the knockout tree each pool's qualifiers will feed. The seeds come first because they decide which pools get a bye. Every placement is recorded per pool and per branch. The first member of a dojo goes to the pool with the fewest competitors so far. Each one after that descends the tree. At every fork, the branch holding fewer of their dojo wins, then the one with more room. The same rule picks the pool at the bottom. That descent is what keeps a dojo apart. Its second member lands in the opposite half, its third and fourth in untouched quarters, without the draw ever needing to look ahead.
 
 The dojo is the only thing the draw keeps apart. Sharing a name is not a conflict. Two competitors can share a name only when their dojos differ. A second entry with both the same name and the same dojo is refused as a duplicate of the same person. Namesakes are two different people, and they may fight in the same pool. The sheet tells them apart by dojo and by competitor number.
 
-Once every competitor has a pool, the draw examines the finished result and exchanges competitors between pools where that keeps dojos apart longer, and only then. Every exchange keeps to these rules:
+Once every competitor has a pool, the draw examines the finished result and exchanges competitors between pools where that keeps dojo-mates apart better, and only then. Every exchange keeps to these rules:
 
 - An exchange is taken only when it helps.
-- A dojo's first meeting against a pool's own winner may never get earlier because of one.
+- Most exchanges trade two competitors. Where no such trade separates dojo-mates, three or more move round in a ring: the first takes the second's place, the second takes the third's, and the last takes the first's.
+- Different pools come first. An exchange that leaves fewer pairs of dojo-mates sharing a pool is taken even when dojo-mates could then meet earlier in the knockout. A pool match between them is certain, and a knockout one is not.
+- Any other exchange may never make a dojo's first meeting between pool winners earlier.
 - Pool sizes never change.
 - A seeded competitor is never moved.
 
-Where a second qualifier's crossing is involved, described below, keeping that meeting apart is a best effort rather than a guarantee. An exchange may occasionally let one such meeting move earlier, when doing so still leaves every winner-path meeting the same or later. On a roster where no dojo can be kept apart any better, the pools come out exactly as placed.
+Where a second qualifier's crossing is involved, described below, keeping that meeting apart is a best effort rather than a guarantee. An exchange may occasionally let one such meeting move earlier, as long as it keeps to the rules above. On a roster where no dojo can be kept apart any better, the pools come out exactly as placed.
 
 ### Watch a draw being made
 
@@ -56,19 +58,19 @@ The following walk-through applies the rules on this page to two example rosters
   <p>This walk-through needs JavaScript. Everything it demonstrates is described in the rest of this page.</p>
 </div>
 
-Both rosters, and the pools the draw produces from them, come from the application itself rather than from a hand-written example.
+The pools shown are the ones the application draws from these two rosters.
 
 ## When a dojo has more members than pools
 
-Once a dojo has one member in every pool, some of its members must share. The draw spreads them as evenly as the pool count allows. With 24 entrants, 10 of them from one dojo, in six pools of 4, that dojo's members land 2, 2, 2, 2, 1 and 1 to a pool. Not one pool is all one dojo, and none holds more than one pairing from that dojo. There is no spread with fewer shared pools.
+Once a dojo has one member in every pool, some of its members must share. The draw spreads them as evenly as the pool count allows. With 24 entrants, 10 of them from one dojo, in six pools of 4, that dojo's members land 2, 2, 2, 2, 1 and 1 to a pool. Not one pool is all one dojo, and none holds more than one pairing from that dojo. No other spread has fewer matches between dojo-mates.
 
 Two of its members meeting in a pool is arithmetic, not a shortcoming. A dojo with more members than pools cannot avoid it. The draw's job is to make it as rare as the numbers allow.
 
-Setting seeds does not cost you any of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A roster spreads its dojos just as well seeded as unseeded.
+Setting seeds costs you almost none of this. Seeds take their places first, exactly where the seeding rules put them. Their dojos are counted from the start, so the rest of their dojo is spread around them. A seeded roster almost always spreads its dojos as evenly as an unseeded one. The rare exceptions are mostly draws with only a few dojos, or with more seeds than pools. A seed can then hold the place that a member of another dojo needed, and at least one more pair of dojo-mates has to share a pool. No other way of filling the pools around the seeds has fewer pairs sharing. In the app, the **Draw review** card lists that pair as sharing a pool. A swap that separates them only makes another pair share instead.
 
 ## Dojo-mates and the knockout
 
-Keeping dojo-mates out of one pool is only half the job. Two members of one dojo in different pools can still be drawn to meet in the very first knockout match, if their pools feed neighbouring slots. Because every placement is made against the knockout tree, the draw pushes that first dojo-mate meeting as late as the bracket allows. In particular, it keeps that meeting out of the first round wherever any arrangement of the pools could.
+Keeping dojo-mates out of one pool is only half the job. Two members of one dojo in different pools can still be drawn to meet in the very first knockout match, if their pools feed neighbouring slots. Because every placement is made against the knockout tree, the draw pushes that first dojo-mate meeting as late as it can. Different pools still come first: the draw never puts two dojo-mates in one pool just to stop them meeting early in the knockout.
 
 With two qualifiers per pool the second place crosses to a partner region. A crossed second meeting a dojo-mate there is chance the draw cannot rule out. It still makes a best effort. Where two pools serve a competitor equally well, the draw prefers the one whose crossing lands its qualifiers furthest from the rest of the dojo. Beyond that, the limits are the sheet's own arithmetic, and they are worth knowing at the desk:
 
@@ -79,7 +81,7 @@ With two qualifiers per pool the second place crosses to a partner region. A cro
 
 Once the draw of a **Pools + Knockout** competition is ready, the competition's **Overview** shows a **Draw review** card. Its **Dojo separation** table has one row for every pair of competitors from the same dojo, earliest meeting first:
 
-- **Share Pool C** when the two are in the same pool. With more members than pools, as described in [When a dojo has more members than pools](#when-a-dojo-has-more-members-than-pools), these rows cannot all be avoided.
+- **Share Pool C** when the two are in the same pool. With more members than pools these rows cannot all be avoided, and in rare draws the fixed seeds force one too. Refer to [When a dojo has more members than pools](#when-a-dojo-has-more-members-than-pools).
 - Otherwise, the earliest knockout round where they can meet. It counts every place the two pools send up, so with two qualifiers per pool a runner-up's crossing counts too. When the two pool winners would meet later than that, a second line says so, for example **Final if both win their pools**.
 
 If a pairing is wrong, take one of the swaps the card suggests, or pick the two yourself: click **Swap competitors on Pools** on the card, or turn on **Swap competitors** on **Pools (preview)**, then tap the two names. Either way, the app shows what the swap does before it makes it.
@@ -92,7 +94,7 @@ Swaps are possible only until the first result is recorded. Refer to [Review the
 
 ## Pools onto shiai-jo
 
-Pools are assigned to shiai-jo in contiguous blocks. With six pools on two shiai-jo, pools A, B and C fight on the first and pools D, E and F on the second. When the counts do not divide evenly, the earlier shiai-jo take one pool more. A shiai-jo with no pool to run would stand idle. The draw therefore steps the competition's shiai-jo count down when there are fewer pools than shiai-jo. Refer to [How many shiai-jo a competition can use](knockout-draw.md#how-many-shiai-jo-a-competition-can-use).
+Pools are assigned to shiai-jo in contiguous blocks. With six pools on two shiai-jo, pools A, B and C fight on the first and pools D, E and F on the second. When the counts do not divide evenly, the earlier shiai-jo take one pool more. Under [Fit the knockout](knockout-draw.md#fit-the-knockout), a later shiai-jo can take it instead, so that the bracket can be filled. A shiai-jo with no pool to run would stand idle. The draw therefore steps the competition's shiai-jo count down when there are fewer pools than shiai-jo. Refer to [How many shiai-jo a competition can use](knockout-draw.md#how-many-shiai-jo-a-competition-can-use).
 
 Because the seeds are spread before the pools fill, the top seeds' pools sit on different shiai-jo wherever the counts allow. Their pool matches then run in parallel rather than one after another on the same shiai-jo.
 

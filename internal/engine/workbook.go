@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,12 +32,9 @@ import (
 //  2. Pool Draw sheet (helper.AddPoolsToSheet)
 //  3. Pool Matches sheet (helper.PrintPoolMatches)
 //  4. Knockout: Tree pages + Elimination Matches, when the competition has a
-//     knockout phase AND a derivable draw (helper.RenderKnockoutPages ->
-//     helper.PrintEliminationWithBronze), else ErrBracketDrawMismatch when
-//     the persisted bracket already carries knockout content (see
-//     bracketHasKnockoutContent) that this call's draw cannot re-derive --
-//     see that predicate's comment below for why that state is refused
-//     rather than partially rendered.
+//     knockout phase and a draw to print (helper.RenderKnockoutPages ->
+//     helper.PrintEliminationWithBronze), with the note naming the pools a
+//     saved knockout left out (writeKnockoutNote)
 //  5. Delete the "Tree" template sheet (f.DeleteSheet), and for a
 //     knockout-only competition the Pool Draw and Pool Matches sheets its
 //     empty pool phase left blank
@@ -129,7 +127,13 @@ func (e *Engine) RenderCompetitionWorkbook(
 	draw *helper.KnockoutDraw,
 	kachinukiMatches []helper.KachinukiMatchDetail,
 	representativeBouts []helper.KachinukiMatchDetail,
+	opts ExportOptions,
 ) ([][]int, []helper.Player, error) {
+	// Asked here because every export of a drawn competition comes through here.
+	note, err := e.unseatedNote(comp, opts)
+	if err != nil {
+		return nil, nil, err
+	}
 	namesToPrintPlayers, err := e.KnockoutNamesToPrint(comp, pools, bracket)
 	if err != nil {
 		return nil, nil, err
@@ -144,6 +148,7 @@ func (e *Engine) RenderCompetitionWorkbook(
 		kachinukiMatches:    kachinukiMatches,
 		representativeBouts: representativeBouts,
 		roster:              namesToPrintPlayers,
+		knockoutNote:        note,
 	})
 }
 
@@ -169,6 +174,8 @@ type workbookInput struct {
 	representativeBouts []helper.KachinukiMatchDetail
 	roster              []helper.Player
 	blank               bool
+	// knockoutNote names who the saved knockout left out, "" when nobody.
+	knockoutNote string
 }
 
 // renderWorkbook is RenderCompetitionWorkbook's body, the one sheet pipeline
@@ -176,6 +183,12 @@ type workbookInput struct {
 func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Player, error) {
 	comp, pools, bracket, courts, courtOfPool, draw := in.comp, in.pools, in.bracket, in.courts, in.courtOfPool, in.draw
 	kachinukiMatches, namesToPrintPlayers := in.kachinukiMatches, in.roster
+	if fitsOnePerPool(comp) {
+		// A pool with no one shiaijo of its own prints where it was drawn.
+		drawn := helper.FillBracketCourtNames(pools, comp.PoolSize, courts)
+		maps.Copy(drawn, courtOfPool)
+		courtOfPool = drawn
+	}
 
 	// 1. Data sheet (Player Name, Dojo, Display Name). AddDataToSheetForExport
 	//    is the ONE writer of this sheet: it picks AddPlayerDataToSheet over
@@ -194,14 +207,13 @@ func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Playe
 
 	// 3. Pool Matches sheet. numCourts is the operator's allocation;
 	//    PrintPoolMatches bands the sheet on the shiaijo count the pool phase
-	//    actually runs on, clamping it itself. MatchWinnerRanksNeeded (not
-	//    EffectivePoolWinners() directly): under bc-qual larger-pools, an
-	//    oversized pool's crossed 2nd needs a matchWinners["<pool>-2nd"] entry
-	//    too, or the Tree/Elimination sheets print it as inert literal text
-	//    instead of a live link to the pool's actual result. comp.TeamBoutRows()
+	//    actually runs on, clamping it itself. linkedPlaces (not
+	//    EffectivePoolWinners() directly): every pool place the knockout seats
+	//    needs its matchWinners entry here, or the Tree and Elimination Matches
+	//    sheets print a broken reference to it. comp.TeamBoutRows()
 	//    sizes each team block here and on the Elimination Matches sheet.
 	matchWinners, poolsByCourt := helper.PrintPoolMatches(
-		f, pools, comp.TeamBoutRows(), comp.MatchWinnerRanksNeeded(), courts, courtOfPool,
+		f, pools, comp.TeamBoutRows(), linkedPlaces(comp, pools, draw), courts, courtOfPool,
 		poolCoords, playerCoords, comp.Engi,
 	)
 
@@ -237,7 +249,7 @@ func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Playe
 
 	// 4. Knockout: Tree pages + Elimination Matches, in the one mandatory
 	//    order RenderKnockoutPages enforces, for a competition with a
-	//    knockout phase and a derivable draw. Band each bout by the shiaijo it
+	//    knockout phase and a draw to print. Band each bout by the shiaijo it
 	//    is CURRENTLY on, read off the stored bracket, falling back to the
 	//    draw's regions where there is none -- the operator reassigns
 	//    matches between courts while the competition runs, and these sheets
@@ -264,54 +276,11 @@ func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Playe
 		}
 		helper.PrintEliminationWithBronze(f, matchWinners, eliminationMatchRounds, comp.TeamBoutRows(),
 			plan, comp.Engi, hasBronze)
-	} else if comp.IsKnockoutEnabled() && bracketHasKnockoutContent(bracket) {
-		// The stored bracket already carries knockout content -- a
-		// third-place bout, or at least one round-1-or-later match -- but
-		// this call's draw came back empty: the bracket and the
-		// competition's current settings disagree. Reachable through a real
-		// write path, not just a hand-edited bracket.json -- comp.
-		// ExtraQualifiers carries no `started` guard in PUT
-		// /api/competitions/:id (unlike its Naginata/Engi/Format/Kind/
-		// TeamMatchType siblings, which all reject a change once the
-		// competition has started), so an operator can flip it after the
-		// bracket was already built. EliminationDraw re-derives the draw
-		// from the CURRENT pools and comp.ExtraQualifiers at export time
-		// (its own doc comment: "equals the persisted bracket only while
-		// [pools, poolWinners, courts] are unchanged since the draw"), and
-		// buildPoolFedDraw's larger-pools/fill-bracket builders can mark a
-		// shape "out of scope" and degrade to nil for it -- at which point
-		// EliminationDraw returns nil even though the bracket's matches are
-		// still on disk from the original draw. The bronze-only shape
-		// (mp-yuy8 phase 3) was the first instance found; a stored bracket
-		// with real Rounds content and no bronze block falls through the
-		// same gap for the identical reason, so both are refused by the one
-		// predicate rather than the narrower bronze-only test.
-		//
-		// Rendering here would produce an Elimination Matches sheet with
-		// only whatever fragment of the stored bracket happens to survive
-		// (or, for the bronze-only shape, nothing at all but a lone 3rd-
-		// place block) -- a silently-partial workbook the operator has no
-		// way to tell is partial. Refuse instead: the operator must discard
-		// and regenerate the draw, or restore the settings the bracket was
-		// built with.
-		//
-		// comp.IsKnockoutEnabled() is required here, and is a NARROWER gate
-		// than "this competition has a knockout": it excludes league and
-		// swiss, which never have a bracket to mismatch in the first place.
-		//
-		// Format == "" is IN scope here, not an exclusion: IsKnockoutEnabled
-		// and isPureKnockout (knockout_skeleton.go) both go through
-		// state.Competition.EffectiveFormat(), which reads an unset Format as
-		// standalone knockout -- matching runDrawPipeline's generation switch,
-		// whose `default:` case has always built a real bracket via
-		// generateKnockout for "" exactly as it does for the literal
-		// "knockout" value. Before EffectiveFormat existed, both predicates
-		// compared Format literally and were blind to "", so a stored bracket
-		// with real Rounds content but no re-derivable draw for an
-		// empty-Format competition fell through this guard unrefused and step
-		// 4 rendered nothing -- an empty Elimination Matches sheet with no
-		// error. EffectiveFormat is why that shape is now caught here instead.
-		return nil, nil, ErrBracketDrawMismatch
+		if in.knockoutNote != "" {
+			if err := writeKnockoutNote(f, in.knockoutNote); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	// 5. The bare "Tree" sheet is a layout scaffold, never output. Delete it
 	//    whether it was copied into pages above or left unused (a format with
@@ -379,35 +348,23 @@ func renderWorkbook(f *excelize.File, in workbookInput) ([][]int, []helper.Playe
 	return poolsByCourt, namesToPrintPlayers, nil
 }
 
-// bracketHasKnockoutContent reports whether bracket carries knockout content
-// that RenderCompetitionWorkbook's step 4 would need to show: a third-place
-// bout, or at least one match in any round. It is the guard for
-// ErrBracketDrawMismatch above -- widened from an earlier version that only
-// checked ThirdPlaceMatch (the bronze-only shape, mp-yuy8 phase 3) and so
-// missed an identical defect one step over: a stored bracket with non-empty
-// Rounds but no third-place match, whose draw also cannot be re-derived at
-// export time, used to fall through and render an Elimination Matches sheet
-// with NO content at all -- a silently-partial workbook, no bronze involved.
-//
-// A nil bracket, or one with Rounds == [][]BracketMatch{} (parseBracketFile's
-// never-nil result for a missing bracket.json, state/bracket.go), correctly
-// reads as no content: a competition mid-pools with nothing drawn yet must
-// still export past step 4. A Rounds slice whose inner slices are all empty
-// reads the same way, for the same reason -- an empty round carries no match
-// this sheet would need to show either.
-func bracketHasKnockoutContent(bracket *state.Bracket) bool {
-	if bracket == nil {
-		return false
+// linkedPlaces is how many places of every pool the knockout sheets may link to:
+// what the settings send on, or the lowest place the saved knockout seats. Before
+// 2.6.0 the settings could be lowered after the draw.
+func linkedPlaces(comp *state.Competition, pools []helper.Pool, draw *helper.KnockoutDraw) int {
+	places := comp.MatchWinnerRanksNeeded()
+	if draw == nil {
+		return places
 	}
-	if bracket.ThirdPlaceMatch != nil {
-		return true
-	}
-	for _, round := range bracket.Rounds {
-		if len(round) > 0 {
-			return true
+	seated := helper.TreeLeafLabels(draw.Root)
+	for _, p := range pools {
+		for rank := places + 1; rank <= len(p.Players); rank++ {
+			if slices.Contains(seated, helper.QualifierLabel(p.PoolName, rank)) {
+				places = rank
+			}
 		}
 	}
-	return false
+	return places
 }
 
 // AttachPoolMatches rebuilds each pool's Matches from the stored pool results,

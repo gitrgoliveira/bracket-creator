@@ -20,6 +20,7 @@ import { prefersReducedMotion } from './ui.jsx';
 import { onDocumentSettled } from './document_versions.jsx';
 import { dismissToastById } from './toast_queue.jsx';
 import { Icon } from './icon.jsx';
+import { competitionUnseatedTitle } from './unseated_confirm.jsx';
 // The Draw review card (bc-drev): the dojo separation summary, then the
 // optional swap step, shown in the draw-ready state of a format with a bracket.
 import { DrawReviewPanel, reviewsDraw } from './admin_draw_review.jsx';
@@ -31,6 +32,10 @@ import {
   bracketResetPrompt,
   bracketResetToast,
   rosterUnreadableIssues,
+  rebuildKnockoutPrompt,
+  rebuildKnockoutNow,
+  UnseatedNotice,
+  UnseatedUnchecked,
 } from './data_integrity.jsx';
 
 const { useState, useEffect, useRef } = React;
@@ -470,6 +475,41 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
       setQuarantining(false);
     }
   };
+  // Who the saved knockout leaves out (data_integrity.jsx UnseatedNotice). Read
+  // again when the pools or the knockout change only while someone is missing:
+  // their names and the button follow both, and a knockout that holds everyone
+  // loses nobody without a new draw. Held with the id it describes, as the draw
+  // warnings are. `unchecked`: the read failed while this page knew of nobody
+  // missing, which says nothing about the knockout, so the page says that
+  // (UnseatedUnchecked) until a read answers. Nothing is shown while one is out.
+  const [unseated, setUnseated] = useState({ id: null, missing: [], canRebuild: false });
+  const [unseatedTry, setUnseatedTry] = useState({ n: 0, busy: false });
+  const leftOut = unseated.id === c.id ? unseated.missing : [];
+  const watchedPools = leftOut.length > 0 && poolMatches;
+  const watchedBracket = leftOut.length > 0 && bracket;
+  const [rebuilding, setRebuilding] = useState(false);
+  useEffect(() => {
+    if (c.format !== "mixed" || !c.status || c.status === "setup") {
+      setUnseated({ id: c.id, missing: [], canRebuild: false });
+      return undefined;
+    }
+    let live = true;
+    window.API.fetchUnseated(c.id, password).then(
+      (r) => { if (live) setUnseated({ id: c.id, ...r }); },
+      // Who was missing at the last answer still is, for all this page knows.
+      () => { if (live) setUnseated((u) => (u.id === c.id && u.missing.length > 0 ? u : { id: c.id, missing: [], canRebuild: false, unchecked: true })); },
+    ).then(() => { if (live) setUnseatedTry((t) => ({ ...t, busy: false })); });
+    return () => { live = false; };
+  }, [c.id, c.format, c.status, password, watchedPools, watchedBracket, unseatedTry.n]);
+  const rebuildKnockout = async () => {
+    const ok = await window.confirmDialog(rebuildKnockoutPrompt(c.name));
+    if (!ok) return;
+    setRebuilding(true);
+    await rebuildKnockoutNow({ id: c.id, password, say: (...said) => showToast?.(...said) });
+    setRebuilding(false);
+    // After a refusal too: another device rebuilt it, or fought a match.
+    onRefreshCompetition?.();
+  };
   // Prefer the props passed from the detail fetch, but fall back to whatever
   // is already on `c` when the detail hasn't loaded yet (or errored). Using ??
   // avoids overwriting non-null fields on `c` with undefined prop values.
@@ -536,10 +576,13 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
       })
       .catch(e => {
         if (!controller.signal.aborted) {
-          // The server's text ("internal error") means nothing to an
-          // organiser: it goes to the console and the panel says what happened.
+          // A 400 says what about the competition leaves no estimate, which
+          // reloading cannot change. Any other text ("internal error") means
+          // nothing to an organiser: it goes to the console.
           console.error("Schedule estimate failed:", e && e.message);
-          setEstimateErr(true);
+          setEstimateErr(e && e.status === 400
+            ? `No estimate yet: ${e.message.replace(/\.$/, "")}.`
+            : "Could not estimate the schedule. Reload the page to try again.");
           setEstimateLoading(false);
         }
       });
@@ -961,7 +1004,7 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
           {estimateLoading && <span className="spinner schedule-estimate__spinner" />}
         </div>
         {estimateErr && (
-          <div className="schedule-estimate__error">Could not estimate the schedule. Reload the page to try again.</div>
+          <div className="schedule-estimate__error">{estimateErr}</div>
         )}
         {estimate && !estimateErr && (() => {
           if (!total) {
@@ -1008,6 +1051,21 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
         onReset={quarantineBracket}
         resetting={quarantining}
         onReload={onRefreshCompetition}
+      />
+      {unseated.id === c.id && unseated.unchecked && (
+        <UnseatedUnchecked
+          known={competitionUnseatedTitle(c)}
+          onRetry={() => setUnseatedTry((t) => ({ n: t.n + 1, busy: true }))}
+          checking={unseatedTry.busy}
+        />
+      )}
+      <UnseatedNotice
+        missing={leftOut}
+        canRebuild={unseated.canRebuild}
+        isTeam={c.kind === "team" || Number(c.teamSize) > 0}
+        poolOrder={(statsSource.pools || []).map((p) => p.poolName)}
+        onRebuild={rebuildKnockout}
+        rebuilding={rebuilding}
       />
       {renderStatsStrip()}
       {renderPrimaryContent()}

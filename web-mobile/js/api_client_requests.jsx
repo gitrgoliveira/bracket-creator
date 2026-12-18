@@ -477,6 +477,9 @@ export function normalizeViewerCompItem(item) {
         // inside one of them. Hoisted like poolMatches so the console can
         // render the notice off the flattened competition it already has.
         dataIssues: item.dataIssues,
+        // How many the saved knockout leaves out, a sibling of config again
+        // (unseated_confirm.jsx reads it). Absent when nobody is missing.
+        unseated: item.unseated,
         // bc-hnam: the server's mark that this item was built for a reader who
         // may not see this competition's names, also a sibling of config.
         // normalizeCompetitionDetail stamps every record's nameHidden from it,

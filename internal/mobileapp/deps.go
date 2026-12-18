@@ -38,6 +38,12 @@ type DraftEstimator interface {
 	EstimateDraft(comp *state.Competition, tournament *state.Tournament, participants int) (engine.DraftEstimate, error)
 }
 
+// KnockoutDrafter is the consumer-boundary view of engine.Engine used by the
+// handler behind the Knockout qualifiers table. *engine.Engine satisfies it.
+type KnockoutDrafter interface {
+	DraftKnockout(comp *state.Competition, participants int, seedRanks []int) (engine.DraftKnockout, error)
+}
+
 // CompetitionLoader is the consumer-boundary view of state.Store for a
 // handler that reads only the competition record (the draw review's routes,
 // to answer 404 for an unknown competition). *state.Store satisfies it.

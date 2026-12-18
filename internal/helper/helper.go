@@ -389,15 +389,21 @@ func TreePageTitle(numSubtrees int, courts []string, idx int) string {
 // spread across courts. Original pool i goes to court block (i % numCourts).
 // Pool names are re-assigned alphabetically after reordering.
 func ReorderPoolsForCourts(pools []Pool, numCourts int) []Pool {
+	return reorderPoolsForCourts(pools, numCourts, dealUsual)
+}
+
+// reorderPoolsForCourts is ReorderPoolsForCourts under any deal of the leftover
+// pools.
+func reorderPoolsForCourts(pools []Pool, numCourts int, deal poolDeal) []Pool {
 	if numCourts <= 1 || len(pools) <= numCourts {
 		return pools
 	}
 
-	// Group pools by their round-robin court: pool i → group (i % numCourts)
+	// Group pools by the court they were dealt to.
 	groups := make([][]Pool, numCourts)
+	dealt := dealtCourts(len(pools), numCourts, deal)
 	for i, p := range pools {
-		court := i % numCourts
-		groups[court] = append(groups[court], p)
+		groups[dealt[i]] = append(groups[dealt[i]], p)
 	}
 
 	// Concatenate groups: all court-0 pools first, then court-1, etc.

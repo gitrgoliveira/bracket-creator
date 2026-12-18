@@ -781,14 +781,14 @@ func TestResolveQualifiedPools_ThreePoolsTwoWinners_SlotMapping(t *testing.T) {
 // repeated halving: (A, B), (C), (D), (E). Partners are block 1 with block 3 and
 // block 2 with block 4, so block 1 holds A1, B1 and the crossed-in D2; block 2
 // holds C1 and E2; block 3 holds D1 plus A2 and B2; block 4 holds E1 and C2.
-// The two odd blocks grant one named bye each (D4) and R6 gives both to a home
+// The two blocks of three grant one named bye each (D4) and R6 gives both to a home
 // winner: A1 and D1, the first pool of each block in pool order (no seeds,
 // equal pool sizes).
 //
 // It used to pin two defects: the byes went to pools C and D purely by tree
 // position, and the padded draw carried two round-1 matches with BOTH sides
-// empty. Both are gone - the greedy region layout pairs the empties into
-// phantom matches that are dropped, so every round-1 slot printed here is real.
+// empty. Both are gone - a block's empties face a competitor or each other, and
+// an empty pair is dropped, so every round-1 slot printed here is real.
 func TestResolveQualifiedPools_FivePoolsTwoWinners_ByePools(t *testing.T) {
 	eng, store, _ := setupTestEngine(t)
 	compID := "unbalanced-5x2"

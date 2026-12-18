@@ -1,8 +1,8 @@
 package helper
 
 import (
-	"fmt"
 	"math"
+	"slices"
 	"sort"
 )
 
@@ -22,8 +22,7 @@ import (
 // to repair placement with a two-node local swap (treeAdjustment /
 // ApplyPoolAdjustments). All three are gone: placement is now by construction,
 // so there is nothing left to repair. Do NOT reintroduce a fix-up pass -- the
-// old one was provably unable to reach the cases it existed for (a 5-occupant
-// region byes the wrong occupant under recursive halving) and it was not
+// old one was provably unable to reach the cases it existed for and it was not
 // idempotent, so running it over an already-correct tree corrupted the draw.
 //
 // A second fix-up pass was tried and removed for the same reason:
@@ -60,14 +59,14 @@ type KnockoutDraw struct {
 	// equals Regions wherever planBlocks does not subdivide (every count from
 	// four shiaijo up, and below that whenever there are too few qualifiers to
 	// cut finer); where it does, each region spans two or four of these. It is
-	// D4's unit -- a block's layout (greedy, or the R6(c) template) and its
-	// named byes belong to the block, not to a printable region -- so the bye
-	// arithmetic is checked against this rather than against Regions.
+	// D4's unit -- a block is what is laid out evenly, and its byes belong to
+	// it, not to a printable region -- so the rule is checked against this
+	// rather than against Regions.
 	//
 	// This is a TEST SEAM, and the only one on this type: nothing in
 	// production reads it, because paging and court derivation are both
-	// region-level. It is kept because D4's bye arithmetic is defined per
-	// block, so draw_seed_bye_test.go can only check the rule against this
+	// region-level. It is kept because D4 is defined per block, so
+	// draw_even_layout_test.go can only check the rule against this
 	// partition -- recomputing it in the test would mean duplicating
 	// planBlocks and would stop testing what the draw actually built.
 	blocks []*Node
@@ -197,7 +196,7 @@ func BuildKnockoutDrawFromAssignment(pools []Pool, poolWinners int, poolCourt []
 	// shiaijo count (R4(e); D8 records where that stops being true).
 	blockRoots := make([]*Node, plan.numBlocks)
 	for b := range blockRoots {
-		blockRoots[b] = buildBlock(occupants[b], pools, plan.mirroredBlock(b))
+		blockRoots[b] = buildBlock(occupants[b], plan.mirroredBlock(b))
 	}
 
 	root, courtRegions := plan.combine(blockRoots)
@@ -310,6 +309,25 @@ type drawOccupant struct {
 	label string
 	pool  int
 	rank  int
+
+	// seed and load are R6's criteria 1 and 2 for the occupant's pool, read
+	// once (newDrawOccupant) so that laying a block out needs no pools. load is
+	// zero where criterion 2 does not apply: under "Oversized send +1" an
+	// oversized pool is compensated by its extra qualifier, not by a bye
+	// (operator ruling 4, bc-qual).
+	seed int
+	load int
+}
+
+// newDrawOccupant is pool pi's qualifier of the given finishing rank.
+func newDrawOccupant(pools []Pool, pi, rank int) drawOccupant {
+	return drawOccupant{
+		label: QualifierLabel(pools[pi].PoolName, rank),
+		pool:  pi,
+		rank:  rank,
+		seed:  poolSeedRank(pools[pi]),
+		load:  poolLoad(pools[pi]),
+	}
 }
 
 // poolLoad is R6 criterion 2's "oversized pool" metric (D1): how many pool
@@ -330,11 +348,15 @@ func poolLoad(p Pool) int {
 	return len(p.Players)
 }
 
+// noSeed is poolSeedRank's answer for a pool with no seeded competitor: it
+// ranks after every real seed.
+const noSeed = math.MaxInt
+
 // poolSeedRank is the best (lowest) operator-assigned seed rank in a pool, or
-// math.MaxInt when the pool holds no seeded competitor. R6 criterion 1 ranks
+// noSeed when the pool holds no seeded competitor. R6 criterion 1 ranks
 // seeded pools' home 1sts first, in operator seed order.
 func poolSeedRank(p Pool) int {
-	best := math.MaxInt
+	best := noSeed
 	for _, pl := range p.Players {
 		if pl.Seed > 0 && pl.Seed < best {
 			best = pl.Seed
@@ -343,12 +365,9 @@ func poolSeedRank(p Pool) int {
 	return best
 }
 
-// poolIsSeeded names poolSeedRank's no-seed sentinel ONCE: a pool is seeded
-// exactly when its best rank is finite. Compare through this, never against
-// math.MaxInt at a call site, so a change to the sentinel has one place to
-// land instead of a grep across files.
+// poolIsSeeded reports whether a pool holds a seeded competitor.
 func poolIsSeeded(p Pool) bool {
-	return poolSeedRank(p) != math.MaxInt
+	return poolSeedRank(p) != noSeed
 }
 
 // byePrecedenceLess implements R6's precedence for a block's structural bye,
@@ -367,20 +386,35 @@ func poolIsSeeded(p Pool) bool {
 // the competition minimum. Criterion 1 outranks it because seeding is
 // competitive protection and the bye-for-a-bigger-pool rule is only fatigue
 // compensation.
-func byePrecedenceLess(a, b drawOccupant, pools []Pool) bool {
-	ac, bc := byeRankClass(a.rank), byeRankClass(b.rank)
-	if ac != bc {
-		return ac < bc
-	}
-	as, bs := poolSeedRank(pools[a.pool]), poolSeedRank(pools[b.pool])
-	if as != bs {
-		return as < bs
-	}
-	al, bl := poolLoad(pools[a.pool]), poolLoad(pools[b.pool])
-	if al != bl {
-		return al > bl
+func byePrecedenceLess(a, b drawOccupant) bool {
+	if outranks(a, b) || outranks(b, a) {
+		return outranks(a, b)
 	}
 	return a.pool < b.pool
+}
+
+// outranks is R6's order without its last tie-break, pool order: it reports
+// whether a has a CLAIM to a shorter path that b does not. Two ordinary pool
+// winners have none over each other, so where they stand is the layout's
+// business (the sheets lay them out in pool order); a seeded pool's winner has
+// one over both.
+func outranks(a, b drawOccupant) bool {
+	if ac, bc := byeRankClass(a.rank), byeRankClass(b.rank); ac != bc {
+		return ac < bc
+	}
+	if a.seed != b.seed {
+		return a.seed < b.seed
+	}
+	return a.load > b.load
+}
+
+// seedOutranks is outranks limited to criterion 1 among pool winners. It is the
+// one claim that moves an occupant of a layout the sheets print themselves
+// (templateSlots, and a block of 9 to 16 pool winners). On every decoded sheet
+// the seeded pool opens its block and has a shorter path already, so no sheet's
+// own choice is moved by it.
+func seedOutranks(a, b drawOccupant) bool {
+	return byeRankClass(a.rank) == 0 && byeRankClass(b.rank) == 0 && a.seed < b.seed
 }
 
 // byeRankClass maps a finishing rank onto its R6 class. Every home 1st shares
@@ -399,121 +433,240 @@ func byeRankClass(rank int) int {
 
 // buildBlock lays one block's occupants out inside its own subtree.
 //
-// The layout is GREEDY (D4): the first slot layer holds floor(q/2) real pairs
-// and, when q is odd, exactly ONE named bye, which goes to the block's
-// highest-precedence occupant under R6. Every other empty slot pairs with
-// another empty slot into a phantom match that is dropped downstream and never
-// printed. A real pair beside a phantom pair is fought at its distance from
-// the final, as the sheets print it; R6 places only the named bye.
-//
-// Concretely, q occupants fill a NextPow2(q) slot array as
-//
-//	odd  q: [bye, "", occ...]        even q: [occ...]
-//
-// and the tail is padded with empty slots. The single inserted gap after the
-// bye occupant is what makes it the round-1 bye; everything after it pairs up
-// consecutively. For the EKC Junior Individual Male court A (q=5) that is
-// [P1, "", P2, P3, P4, P5, "", ""]: P1 meets W(P2 v P3), and P4 v P5 is the
-// other half of the court final -- the pairings the sheet prints (P2 v P3
-// alone in column 1, the other two bouts in column 2), and ones recursive
-// halving provably cannot produce.
+// A block is split as evenly as its count allows, and each half again (D4), as
+// every decoded sheet splits it, so nobody in a block needs more than one win
+// more than anyone else in it. Two owners say who stands where: templateSlots
+// for the blocks the Men Team sheets print, and layOutBlock for every other
+// one.
 //
 // The BLOCK is D4's unit, not the printable region. The two coincide at every
 // shiaijo count but one, which is why D4 was first written in terms of a
-// region; on a single shiaijo the region spans two half-blocks and each carries
-// its own greedy layer, so a 1-court draw has the two named byes a 2-court draw
-// of the same pools has rather than one. R5's separation needs nothing here:
-// route already sends a pool's 1st and 2nd to different blocks, so a block
-// holds at most one of them, and from the 3rd on the blocks run out before the
-// quarters do (planBlocks).
-//
-// Within a block the order interleaves the RANK groups, so a home 1st's first
-// opponent is a crossed-in lower finisher rather than another home 1st (EKC
-// Junior Team Q1: P1#1 v P5#2, P2#1 v P6#2).
+// region; on a single shiaijo the region spans two half-blocks and each is laid
+// out on its own, so a 1-court draw has the byes a 2-court draw of the same
+// pools has. R5's separation needs nothing here: route already sends a pool's
+// 1st and 2nd to different blocks, so a block holds at most one of them, and
+// from the 3rd on the blocks run out before the quarters do (planBlocks).
 //
 // mirrored is the block's position in its half: false for the half's first
 // (outer-top) block, true for its second. It matters only to the R6(c)
 // template, which lays the second block out as the first's vertical mirror --
 // the shape both Men Team sheets print on shiaijo B and D.
-func buildBlock(occ []drawOccupant, pools []Pool, mirrored bool) *Node {
+func buildBlock(occ []drawOccupant, mirrored bool) *Node {
 	if len(occ) == 0 {
 		return nil
 	}
-	if slots := templateSlots(occ, pools, mirrored); slots != nil {
-		return BuildSlotTree(slots)
+	if slots := templateSlots(occ, mirrored); slots != nil {
+		return slotTree(slots)
 	}
-	if slots := uniformBigBlockSlots(occ, pools); slots != nil {
-		return BuildSlotTree(slots)
-	}
-	return layOutBlock(occ, pools, nil)
+	return slotTree(layOutBlock(occ))
 }
 
-// layOutBlock is buildBlock's general tail: pick the bye (when the count is
-// odd), interleave the rest by rank, separate any same-pool round-1 pairing,
-// and emit the slot array. Split out so LP-3d's crossed-block fallback can
-// reuse the SAME layout rather than hand-copying it -- the copy would be the
-// one place a future change to bye precedence or same-pool separation could
-// silently miss.
+// layOutBlock seats a block's occupants in the even shape of their count
+// (evenBlockRoles).
 //
-// byeEligible, when non-nil, restricts which occupants may take the bye. Its
-// only caller passes rule 3 (bc-qual): a crossed 2nd takes a round-1 fighting
-// slot, never a bye. nil means "any occupant", which is buildBlock's own
-// long-standing behaviour and what every evidenced sheet replay exercises.
-// Returns nil when the count is odd and no eligible occupant exists to take
-// the bye, since the alternative would be to break the rule the filter states.
-func layOutBlock(occ []drawOccupant, pools []Pool, byeEligible func(drawOccupant) bool) *Node {
-	if len(occ) == 0 {
-		return nil // defensive: no current caller can reach this
-	}
-	if len(occ) == 1 {
-		// A lone occupant IS its block: emit the leaf directly. Building the
-		// old [occupant, ""] pair instead would mark a rise, and the rise
-		// would read as a real empty slot downstream -- SlotArray doubled
-		// every single-pool region of a 4-court draw and shifted each bout
-		// one shiaijo over.
-		return &Node{LeafNode: true, LeafVal: occ[0].label, Val: 1}
-	}
+// The occupants are laid down the block in pool order, the RANK groups
+// interleaved, so a home 1st's first opponent is a crossed-in lower finisher
+// rather than another home 1st (EKC Junior Team Q1: P1#1 v P5#2, P2#1 v P6#2).
+// In a block of seven or fewer the R6 favourite is taken out first and heads
+// it: shiaijo A of the EKC Junior Individual Male sheet is [P1, "", P2, P3 |
+// P4, P5], P1 meeting W(P2 v P3), and the Junior Team sheet's Q2 pairs P4#1 with
+// the crossed-in P7#2 once P3#1 is out for the bye. A longer block keeps pool
+// order, because pool order is where the pool draw put the seeds (D6): moving
+// one to the head of the block would carry it into another seed's quarter.
+//
+// grantShorterPaths then hands the shorter paths to those R6 says they belong
+// to. A block of 9 to 16 pool winners is the sheets' own (2025 and 2026 Ladies
+// and Men Individual), and they lay it out consecutively whatever a pool's
+// size: the 2026 Men shiaijo B has the oversized pool 22's winner fight round 1
+// while ordinary pools 17, 18 and 23 bye (operator ruling 4, bc-qual). So only
+// a seed claims there.
+func layOutBlock(occ []drawOccupant) []drawOccupant {
 	width := NextPow2(len(occ))
-	slots := make([]string, 0, width)
 	rest := append([]drawOccupant{}, occ...)
-
-	var bye *drawOccupant
-	if len(rest)%2 == 1 {
-		best := -1
+	var order []drawOccupant
+	if width <= 8 && len(occ) < width {
+		best := 0
 		for i := range rest {
-			if byeEligible != nil && !byeEligible(rest[i]) {
-				continue
-			}
-			if best < 0 || byePrecedenceLess(rest[i], rest[best], pools) {
+			if byePrecedenceLess(rest[i], rest[best]) {
 				best = i
 			}
 		}
-		if best < 0 {
-			return nil
+		order = append(order, rest[best])
+		rest = append(rest[:best], rest[best+1:]...)
+	}
+	order = append(order, interleaveByRank(rest)...)
+
+	slots := make([]drawOccupant, width)
+	fillSeats(slots, evenBlockRoles(len(occ), width), order)
+
+	claim := outranks
+	if width == 16 && !slices.ContainsFunc(occ, func(o drawOccupant) bool { return o.rank > 1 }) {
+		claim = seedOutranks
+	}
+	grantShorterPaths(slots, claim)
+	interleaveRoundOne(slots)
+	separateSeeds(slots)
+	separateSamePoolPairs(slots)
+	return slots
+}
+
+// fillSeats puts the occupants, in order, into the seats of roles that are
+// still free.
+func fillSeats(slots []drawOccupant, roles []int, order []drawOccupant) {
+	next := 0
+	for i, r := range roles {
+		if r >= 0 && slots[i].label == "" && next < len(order) {
+			slots[i] = order[next]
+			next++
 		}
-		b := rest[best]
-		bye = &b
-		// Remove the bye occupant BEFORE the interleave, so the remaining
-		// occupants pair up as if it had never been in the layer. (EKC Junior
-		// Team Q2: with P3#1 taken out for the bye, the leftover home 1st P4#1
-		// heads the match against the crossed-in P7#2, exactly as the sheet
-		// prints it.)
-		rest = append(rest[:best:best], rest[best+1:]...)
+	}
+}
+
+// roundOneSlots reports which slots of a block are fought from its first round:
+// the neighbouring slot holds a competitor too, and so does the pair beside
+// them. A pair beside an empty pair is fought a round later, level with a bye
+// (P4 v P5 on the Junior Individual Male sheet).
+func roundOneSlots(width int, filled func(slot int) bool) []bool {
+	out := make([]bool, width)
+	for i := range out {
+		out[i] = width > 1 && filled(i) && filled(i^1) && (width == 2 || filled(i^2) || filled(i^3))
+	}
+	return out
+}
+
+// grantShorterPaths gives the block's shorter paths to whoever R6 says they
+// belong to, and is why a seeded pool's winner never needs more wins than an
+// unseeded one in its block, except in the one case D7 of
+// specs/007-ekc-draw/spec.md names (Oversized send +1 on one shiaijo, 7 pools
+// of which 6 are oversized, and 3 seeds). The layout decides how many shorter
+// paths there are and where; this only decides who stands in them, so the shape
+// never depends on the seeds.
+//
+// The best occupant fighting round 1 trades places with the NEAREST one it has a
+// claim over who does not, so a seed leaves its own quarter, and then its own
+// half, only when nobody in it can give way. Whoever gave way may have a claim
+// in turn: at 29 pools on one shiaijo seed 2 takes seed 3's place in the half
+// they share rather than one in seed 1's, and seed 3 is the one who moves.
+//
+// A crossed-in finisher claims a bye and nothing else. Moving a 2nd into a pair
+// that only starts a round later would leave two 3rds meeting in round 1, where
+// the interleave has a 2nd meet a 3rd.
+func grantShorterPaths(slots []drawOccupant, claim func(a, b drawOccupant) bool) {
+	roundOne := roundOneSlots(len(slots), func(i int) bool { return slots[i].label != "" })
+	for {
+		best, give := -1, -1
+		for i, o := range slots {
+			if roundOne[i] && (best < 0 || byePrecedenceLess(o, slots[best])) {
+				best = i
+			}
+		}
+		for i, o := range slots {
+			if best < 0 || o.label == "" || roundOne[i] || !claim(slots[best], o) {
+				continue
+			}
+			if slots[best].rank > 1 && slots[i^1].label != "" {
+				continue // not a bye: the pair fights, only a round later
+			}
+			if give < 0 || best^i < best^give {
+				give = i
+			}
+		}
+		if give < 0 {
+			return
+		}
+		slots[best], slots[give] = slots[give], slots[best]
+	}
+}
+
+// separateSeeds gives each of the four seeds D6 places its own quarter of the
+// draw, and where the block is the whole draw its own half too: 1 and 3 in one,
+// 2 and 4 in the other. Elsewhere the half is settled before a block is laid
+// out, by the pool draw or by the deal to a single shiaijo's halves.
+//
+// Inside a block the seeds stand where their pools do, which is not always
+// apart: with 13 pools on one shiaijo seeds 3 and 4 both stood in the last
+// quarter. Taking them in rank order, a seed standing in the wrong place trades
+// with the nearest pool winner in the right one. That winner needs as many wins,
+// so nobody's path changes length.
+//
+// A block holding two of the four is at most half of the draw and is parted
+// down the middle; only a block that is the whole draw holds more.
+func separateSeeds(slots []drawOccupant) {
+	isTopSeed := func(o drawOccupant) bool { return o.label != "" && o.rank == 1 && o.seed <= maxSeedRanks }
+	var ranks []int
+	for _, o := range slots {
+		if isTopSeed(o) {
+			ranks = append(ranks, o.seed)
+		}
+	}
+	sort.Ints(ranks)
+	parts := 4
+	if len(ranks) <= 2 {
+		parts = 2
+	}
+	if len(ranks) < 2 || len(slots) < parts {
+		return
 	}
 
-	order := interleaveByRank(rest)
-	separateSamePoolPairs(order, bye, pools)
+	roundOne := roundOneSlots(len(slots), func(i int) bool { return slots[i].label != "" })
+	partOf := func(i int) int { return i * parts / len(slots) }
+	halfOf := func(i int) int { return i * 2 / len(slots) }
+	taken := map[int]bool{}
+	firstHalf := 0
+	for n, rank := range ranks {
+		at := slices.IndexFunc(slots, func(o drawOccupant) bool { return isTopSeed(o) && o.seed == rank })
+		if n == 0 {
+			taken[partOf(at)], firstHalf = true, halfOf(at)
+			continue
+		}
+		belongs := func(i int) bool {
+			if taken[partOf(i)] {
+				return false
+			}
+			return parts == 2 || (halfOf(i) == firstHalf) == ((rank-ranks[0])%2 == 0)
+		}
+		if !belongs(at) {
+			to := -1
+			for i, o := range slots {
+				if o.label != "" && o.rank == 1 && roundOne[i] == roundOne[at] && belongs(i) && (to < 0 || at^i < at^to) {
+					to = i
+				}
+			}
+			if to >= 0 {
+				slots[at], slots[to] = slots[to], slots[at]
+				at = to
+			}
+		}
+		taken[partOf(at)] = true
+	}
+}
 
-	if bye != nil {
-		slots = append(slots, bye.label, "")
+// interleaveRoundOne deals the occupants who fight round 1 over their seats
+// again, the rank groups interleaved, so that trading places for the shorter
+// paths never leaves two pool winners paired while two runners-up are.
+func interleaveRoundOne(slots []drawOccupant) {
+	roundOne := roundOneSlots(len(slots), func(i int) bool { return slots[i].label != "" })
+	var fighting []drawOccupant
+	for i, o := range slots {
+		if roundOne[i] {
+			fighting = append(fighting, o)
+		}
 	}
-	for _, o := range order {
-		slots = append(slots, o.label)
+	fighting = interleaveByRank(fighting)
+	for i := range slots {
+		if roundOne[i] {
+			slots[i], fighting = fighting[0], fighting[1:]
+		}
 	}
-	for len(slots) < width {
-		slots = append(slots, "")
+}
+
+// slotTree is BuildSlotTree over a seated block.
+func slotTree(slots []drawOccupant) *Node {
+	labels := make([]string, len(slots))
+	for i, o := range slots {
+		labels[i] = o.label
 	}
-	return BuildSlotTree(slots)
+	return BuildSlotTree(labels)
 }
 
 // templateSlots is R6(c)'s block layout, decoded from all eight Men Team
@@ -529,7 +682,8 @@ func layOutBlock(occ []drawOccupant, pools []Pool, byeEligible func(drawOccupant
 // included: its mixed pair lists the crossed qualifier first. Note what the
 // mirror does to the heads: position-order fill puts h1 and h3 on the second
 // block's heads, so shiaijo B byes P4 and P6 while P5 plays -- exactly the
-// sheet, and not a precedence anomaly.
+// sheet, and not a precedence anomaly. (When h2 comes from a seeded pool, it and
+// h3 trade places: seedOutranks. No sheet shows that block.)
 //
 // A missing occupant (the 5-occupant blocks of the 2025 sheet) vacates a
 // PLAYING slot -- head slots are always filled -- and its would-be opponent
@@ -543,12 +697,8 @@ func layOutBlock(occ []drawOccupant, pools []Pool, byeEligible func(drawOccupant
 // Scope is the EVIDENCED shapes only: 5 or 6 occupants, 2-3 home 1sts, 2-3
 // crossed. Anything else (1-qualifier blocks, which have no crossed by
 // definition; rank mixes like 2 homes + 4 crossed at 3 qualifiers; blocks of
-// 7+) returns nil HERE -- no sheet constrains those shapes for a MIXED-rank
-// block. A same-size block with no crossed at all (every occupant a home
-// 1st) falls through instead to uniformBigBlockSlots for 9-16 occupants
-// (LP-2), or the greedy layout otherwise; the Junior Individual Male sheets
-// pin greedy for the 1-qualifier case.
-func templateSlots(occ []drawOccupant, pools []Pool, mirrored bool) []string {
+// 7+) returns nil and is layOutBlock's.
+func templateSlots(occ []drawOccupant, mirrored bool) []drawOccupant {
 	if len(occ) < 5 || len(occ) > 6 {
 		return nil
 	}
@@ -563,32 +713,33 @@ func templateSlots(occ []drawOccupant, pools []Pool, mirrored bool) []string {
 	if len(homes) < 2 || len(homes) > 3 || len(crossed) < 2 || len(crossed) > 3 {
 		return nil
 	}
-	sort.SliceStable(homes, func(i, j int) bool { return byePrecedenceLess(homes[i], homes[j], pools) })
-	sort.SliceStable(crossed, func(i, j int) bool { return byePrecedenceLess(crossed[i], crossed[j], pools) })
+	sort.SliceStable(homes, func(i, j int) bool { return byePrecedenceLess(homes[i], homes[j]) })
+	sort.SliceStable(crossed, func(i, j int) bool { return byePrecedenceLess(crossed[i], crossed[j]) })
 
 	// Role positions. Slots 1 and 5 are the head gaps; 0 and 4 the heads.
 	hSlots, cSlots := []int{0, 4, 6}, []int{2, 3, 7}
 	if mirrored {
 		hSlots, cSlots = []int{0, 3, 4}, []int{2, 6, 7}
 	}
-	slots := make([]string, 8)
+	slots := make([]drawOccupant, 8)
 	fillRankSlots(slots, homes, hSlots)
 	fillRankSlots(slots, crossed, cSlots)
 
 	// A crossed slot whose pair slot is empty is a vacancy-created bye; the
 	// weakest crossed claims it (trading slots with the incumbent).
 	for _, i := range cSlots {
-		if slots[i] == "" || slots[i^1] != "" {
+		if slots[i].label == "" || slots[i^1].label != "" {
 			continue
 		}
 		weakest := i
 		for _, j := range cSlots {
-			if slots[j] != "" && slots[j^1] != "" && byePrecedenceLess(occAt(crossed, slots[weakest]), occAt(crossed, slots[j]), pools) {
+			if slots[j].label != "" && slots[j^1].label != "" && byePrecedenceLess(slots[weakest], slots[j]) {
 				weakest = j
 			}
 		}
 		slots[i], slots[weakest] = slots[weakest], slots[i]
 	}
+	grantShorterPaths(slots, seedOutranks)
 	return slots
 }
 
@@ -596,7 +747,7 @@ func templateSlots(occ []drawOccupant, pools []Pool, mirrored bool) []string {
 // position order. A short group gives up its PLAYING slots from the tail --
 // head slots (whose pair is a permanent gap) are always filled, because an
 // unheaded sub-block would bye nobody where the sheet byes a home 1st.
-func fillRankSlots(slots []string, occ []drawOccupant, positions []int) {
+func fillRankSlots(slots, occ []drawOccupant, positions []int) {
 	drop := len(positions) - len(occ)
 	keep := make([]int, 0, len(positions))
 	for i := len(positions) - 1; i >= 0; i-- {
@@ -607,122 +758,87 @@ func fillRankSlots(slots []string, occ []drawOccupant, positions []int) {
 		}
 		keep = append(keep, p)
 	}
-	for i, j := 0, len(keep)-1; i < j; i, j = i+1, j-1 {
-		keep[i], keep[j] = keep[j], keep[i]
-	}
+	slices.Reverse(keep)
 	for i, o := range occ {
 		if i < len(keep) {
-			slots[keep[i]] = o.label
+			slots[keep[i]] = o
 		}
 	}
 }
 
-// occAt maps a slot label back to its occupant so the weakest-crossed swap can
-// compare precedence; the labels in a block are unique by construction.
-func occAt(occ []drawOccupant, label string) drawOccupant {
-	for _, o := range occ {
-		if o.label == label {
-			return o
-		}
-	}
-	return drawOccupant{}
-}
-
-// uniformBigBlockSlots is the LP-2 extension of R6(c) to blocks of 9-16
-// occupants, decoded from the 33rd EKC 2025 Ladies and Men Individual sheets
-// (draw_ekc_2025_individual_test.go): 4-court events whose per-court block
-// sizes (10/10/9/9 and 12/12/12/11) are the next size up from the 5-6
-// occupant Men Team blocks templateSlots already covers.
+// evenBlockRoles is the even shape (D4) of a block of q occupants: a slot array
+// of occupant indices in seating order, -1 for an empty slot. width is the slot
+// count, a power of two with width/2 < q <= width, or twice that when the block
+// is the smaller half of an uneven pair (8 of 17 stand in 16 slots, so that
+// "round 1" means the same round in both halves).
 //
-// Scope is UNIFORM qualifiers only (every occupant a home 1st, poolWinners
-// effectively 1): a block containing any crossed-in occupant is out of scope
-// and returns nil here, leaving the greedy fallback untouched. A block with
-// exactly one crossed-in occupant (an oversized neighbour pool's 2nd, R4
-// crossing at per-pool qualifier counts) is crossedBigBlockSlots' job instead
-// (draw_perpool.go, bead bc-qual phase LP-3a); this function does not call
-// it and is unchanged by its existence, which is what keeps every uniform
-// sweep case on the code path this comment and draw_ekc_2025_individual_test.go
-// already pin. Blocks of 8 or fewer are also left alone: they fall
-// through to the existing template (5-6) or greedy (<=4, 7, 8) paths, and 7
-// and 8 do not need a new template at all -- see the note below.
+// The block is cut in half and each half again, until four slots or fewer are
+// left, an odd count giving its smaller half the top. Every decoded sheet cuts
+// this way: 7 = 3+4, 9 = 4+5, 11 = 5+6, 13 = 6+7 (6, 10 and 12 split equally).
+// Five is their one exception, 3+2 (2026 Junior Individual Male shiaijo A and
+// B). No sheet prints more than 13 in a block; above 16 the same cut is
+// repeated, so a long block is made of the halves the sheets do print.
 //
-// The shape: split q occupants into a TOP half of floor(q/2) and a BOTTOM
-// half of ceil(q/2) (the smaller half on top -- sheet-verified at q=9 (4+5)
-// and q=11 (5+6); halves are equal at 10 and 12), then lay each half out in
-// an 8-slot quadrant pair per bigBlockHalfRoles. This only has slot room to
-// operate at q in [9,16] (NextPow2(q)=16, so each half gets its own 8-slot
-// half rather than sharing a single 4-slot one): at q = 7 or 8 the total
-// width is only 8, so each half gets 4 slots, and the existing GREEDY
-// fallback already produces exactly this shape by construction (worked
-// through by hand for q=7: bye=highest-precedence occupant, remaining 6
-// interleaved -- the width-8 slot array splits into a 3-occupant left
-// quarter [bye,"",o1,o2] and a 4-occupant right quarter [o3,o4,o5,o6], the
-// same floor(7/2)=3 top / ceil(7/2)=4 bottom split this rule states, and at
-// width 4 there is no room for a leaf-leaf riser pair to begin with). So 7
-// and 8 are deliberately left on the greedy path rather than routed through
-// a second, unverified width-4 template.
-func uniformBigBlockSlots(occ []drawOccupant, pools []Pool) []string {
-	if len(occ) < 9 || len(occ) > 16 {
-		return nil
+// Cutting evenly is what bounds the paths: halves that differ by at most one
+// occupant need the same number of rounds or one more, so over the whole block
+// the most wins anyone needs is at most one above the fewest.
+func evenBlockRoles(q, width int) []int {
+	if width <= 4 {
+		return quarterRoles(q, width)
 	}
-	for _, o := range occ {
-		if o.rank != 1 {
-			// Crossed-in qualifier: mixed-rank big blocks are
-			// crossedBigBlockSlots' job (draw_perpool.go, LP-3a).
-			return nil
-		}
+	top := q / 2
+	if q == 5 {
+		top = q - q/2
 	}
-	// Deliberately NOT byePrecedenceLess: its load term is R6 criterion 2
-	// (oversized pools ahead of pool order), and the 2026 Men Individual
-	// sheet contradicts exactly that in a uniform big block -- court B lays
-	// pools 13-23 consecutively and the oversized pool 22's winner FIGHTS
-	// round 1 while ordinary pools 17/18/23 bye (operator ruling 4 on
-	// bc-qual; pinned in draw_ekc_2026_individual_test.go). Big blocks lay
-	// consecutively, seeds first (criterion 1 stands; on every decoded sheet
-	// the seeded pool is its court's first pool, so this equals plain pool
-	// order there).
-	sorted := sortBySeedThenPoolOrder(occ, pools)
-
-	top, bottom := sorted[:len(sorted)/2], sorted[len(sorted)/2:]
-	slots := make([]string, 0, 16)
-	slots = append(slots, bigBlockHalfSlots(top, true)...)
-	slots = append(slots, bigBlockHalfSlots(bottom, false)...)
-	return slots
+	return splitBlockRoles(top, q-top, width)
 }
 
-// sortBySeedThenPoolOrder is the "lay consecutively, seeds first" ordering
-// uniformBigBlockSlots uses (operator ruling 4, bc-qual: no criterion-2 load
-// priority in a big block), factored out so LP-3a's crossedBigBlockSlots
-// (draw_perpool.go) sorts a crossed-hosting block's HOME occupants the exact
-// same way rather than restating the comparator.
-func sortBySeedThenPoolOrder(occ []drawOccupant, pools []Pool) []drawOccupant {
-	sorted := append([]drawOccupant{}, occ...)
-	sort.SliceStable(sorted, func(i, j int) bool {
-		as, bs := poolSeedRank(pools[sorted[i].pool]), poolSeedRank(pools[sorted[j].pool])
-		if as != bs {
-			return as < bs
+// splitBlockRoles is the shape of a block cut into top occupants over bottom
+// ones, each half even in itself.
+func splitBlockRoles(top, bottom, width int) []int {
+	half := func(h int, isTop bool) []int {
+		switch w := width / 2; {
+		case w > 8:
+			return evenBlockRoles(h, w)
+		case w == 8:
+			return bigBlockHalfRoles(h, isTop)
+		default:
+			return quarterRoles(h, w)
 		}
-		return sorted[i].pool < sorted[j].pool
-	})
-	return sorted
-}
-
-// bigBlockHalfSlots fills one half's 8-slot quadrant pair from its occupants
-// (already in byePrecedenceLess order) via bigBlockHalfRoles.
-func bigBlockHalfSlots(half []drawOccupant, top bool) []string {
-	roles := bigBlockHalfRoles(len(half), top)
-	out := make([]string, len(roles))
-	for i, r := range roles {
+	}
+	roles := half(top, true)
+	for _, r := range half(bottom, false) {
 		if r >= 0 {
-			out[i] = half[r].label
+			r += top
 		}
+		roles = append(roles, r)
 	}
-	return out
+	return roles
 }
 
-// bigBlockHalfRoles is the per-occupant-count (h) shape of one half of a
-// uniformBigBlockSlots block, as an 8-slot array of occupant indices (-1 for
-// an empty slot), occupants numbered 0..h-1 in byePrecedenceLess order.
+// quarterRoles is the shape of four slots or fewer: three occupants are a bye
+// and a bout, and any other count is laid down from the top. Two in four slots
+// meet each other a round late, the pair beside an empty pair the Junior
+// Individual Male sheet prints as P4 v P5.
+func quarterRoles(q, width int) []int {
+	if q == 3 {
+		return []int{0, -1, 1, 2}
+	}
+	roles := make([]int, width)
+	for i := range roles {
+		roles[i] = -1
+		if i < q {
+			roles[i] = i
+		}
+	}
+	return roles
+}
+
+// bigBlockHalfRoles is the per-occupant-count (h) shape of one half of a block
+// of 9 to 16, as an 8-slot array of occupant indices (-1 for an empty slot),
+// occupants numbered 0..h-1 in seating order. It was decoded from the 33rd EKC
+// 2025 Ladies and Men Individual sheets (blocks of 10/10/9/9 and 12/12/12/11)
+// and the 34th's.
 //
 // Each half is two 4-slot quadrants. A "leaf-leaf" quadrant [x,"",y,""] has
 // two occupants who both skip round 1 (their round-1 partner slot is empty)
@@ -801,12 +917,11 @@ func interleaveByRank(occ []drawOccupant) []drawOccupant {
 // outranks R6's bye precedence, which the spec states outright: precedence is a
 // preference, R3/R4/R5 win.
 //
-// order (and bye, when there is one) are mutated in place. It first tries to
-// trade the offending occupant with a member of another pairing, which costs
-// nothing. Only when there is no other pairing to trade with does it fall back
-// to swapping with the BYE occupant, which hands the bye to a lower finisher
-// against R6's preference. A pairing it cannot break is left alone rather than
-// shuffled pointlessly.
+// It first tries to trade the offending occupant with a member of another
+// pairing, which costs nothing. Only when there is no other pairing to trade
+// with does it fall back to swapping with a BYE occupant, which hands the bye to
+// a lower finisher against R6's preference. A pairing it cannot break is left
+// alone rather than shuffled pointlessly.
 //
 // The fallback promotes the BETTER of the two clashing occupants (R6 order),
 // not whichever happens to sit second. Both choices break the pairing equally
@@ -816,32 +931,32 @@ func interleaveByRank(occ []drawOccupant) []drawOccupant {
 // pool winner plays. Promoting B-2nd instead costs A-1st the same bye but keeps
 // the rest of R6's order intact. This is the only configuration in the swept
 // range where the fallback fires at all.
-func separateSamePoolPairs(order []drawOccupant, bye *drawOccupant, pools []Pool) {
-	for i := 0; i+1 < len(order); i += 2 {
-		if order[i].pool != order[i+1].pool {
+func separateSamePoolPairs(slots []drawOccupant) {
+	paired := func(i int) bool { return slots[i].label != "" && slots[i+1].label != "" }
+	for i := 0; i+1 < len(slots); i += 2 {
+		if !paired(i) || slots[i].pool != slots[i+1].pool {
 			continue
 		}
-		swapped := false
-		for j := 0; j+1 < len(order); j += 2 {
-			if j == i {
+		pool, swapped := slots[i].pool, false
+		for j := 0; j+1 < len(slots) && !swapped; j += 2 {
+			// Trading the second of each pair fixes this one only if it does not
+			// create the same problem at j.
+			if j != i && paired(j) && slots[j].pool != pool && slots[j+1].pool != pool {
+				slots[i+1], slots[j+1] = slots[j+1], slots[i+1]
+				swapped = true
+			}
+		}
+		for j := 0; j < len(slots) && !swapped; j++ {
+			if slots[j].label == "" || slots[j^1].label != "" || slots[j].pool == pool {
 				continue
 			}
-			// Trading order[i+1] with order[j+1] fixes this pairing only if it
-			// does not create the same problem at j.
-			if order[j].pool != order[i+1].pool && order[j+1].pool != order[i].pool {
-				order[i+1], order[j+1] = order[j+1], order[i+1]
-				swapped = true
-				break
+			promote := i + 1
+			if byePrecedenceLess(slots[i], slots[promote]) {
+				promote = i
 			}
+			slots[j], slots[promote] = slots[promote], slots[j]
+			swapped = true
 		}
-		if swapped || bye == nil || bye.pool == order[i].pool {
-			continue
-		}
-		promote := i + 1
-		if byePrecedenceLess(order[i], order[i+1], pools) {
-			promote = i
-		}
-		*bye, order[promote] = order[promote], *bye
 	}
 }
 
@@ -1163,7 +1278,7 @@ func newDrawPlan(pools []Pool, poolCourt []int, poolWinners, numCourts int) *dra
 	return p
 }
 
-// applyRegionDepthPreference implements D2. The greedy block combination pads
+// applyRegionDepthPreference implements D2. combineNodes pads
 // at the END, so when the count is not a power of two the last position is the
 // shallow one; the D2-preferred block is moved there and the rest keep court
 // order. A power-of-two count has no shallow slot to allocate, so court order
@@ -1242,11 +1357,7 @@ func (p *drawPlan) route(pools []Pool, poolWinners int) [][]drawOccupant {
 	for pi := range pools {
 		for rank := 1; rank <= poolWinners; rank++ {
 			b := p.blockForRank(pi, rank, quarterUse[pi], blockUse[pi], occupants)
-			occupants[b] = append(occupants[b], drawOccupant{
-				label: fmt.Sprintf("%s-%s", pools[pi].PoolName, GetOrdinal(rank)),
-				pool:  pi,
-				rank:  rank,
-			})
+			occupants[b] = append(occupants[b], newDrawOccupant(pools, pi, rank))
 			quarterUse[pi][p.quarterOf[b]]++
 			blockUse[pi][b]++
 		}
@@ -1350,7 +1461,7 @@ func (p *drawPlan) combine(blockRoots []*Node) (*Node, []*Node) {
 	return root, regions
 }
 
-// combineNodes joins region subtrees by the same greedy, collapse-on-empty
+// combineNodes joins region subtrees by the same collapse-on-empty
 // halving BuildSlotTree uses, padding at the END so the trailing block takes
 // the shallow slot D2 allocates.
 func combineNodes(nodes []*Node) *Node {

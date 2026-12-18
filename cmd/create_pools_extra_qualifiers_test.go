@@ -7,6 +7,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -14,15 +17,16 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	excelize "github.com/xuri/excelize/v2"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/helper"
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
 // bc-qual LP-3c: --extra-qualifiers CLI wiring.
 //
 // createPools() validates the flag via state.ValidateExtraQualifiers (the
-// same function internal/engine and the web /create form's handler use) and,
-// for "larger-pools", builds the per-pool draw via
-// helper.BuildKnockoutDrawPerPool instead of the uniform
-// helper.BuildKnockoutDraw. These tests exercise the CLI wiring specifically
+// same function internal/engine and the web /create form's handler use) and
+// draws through helper.DrawPoolKnockout. These tests exercise the CLI wiring specifically
 // (flag registration, validation, and that the per-pool builder is reached
 // and either succeeds or fails cleanly); the crossing arithmetic itself is
 // exhaustively covered at the helper layer (draw_perpool.go's own EKC
@@ -60,28 +64,28 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 			maxPlayers:      3,
 			poolWinners:     1,
 			extraQualifiers: "larger-pools",
-			expectedError:   "requires minimum-players-per-pool sizing",
+			expectedError:   "a minimum number of players per pool is needed",
 		},
 		{
-			name:            "larger-pools rejected when pool winners >= 2",
-			numPlayers:      3,
-			poolWinners:     2,
+			name:            "larger-pools rejected when pool winners >= 3",
+			numPlayers:      4,
+			poolWinners:     3,
 			extraQualifiers: "larger-pools",
-			expectedError:   "currently requires pool winners = 1",
+			expectedError:   "3 winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or 2",
 		},
 		{
 			name:            "fill-bracket rejected under max-players (max) mode",
 			maxPlayers:      3,
 			poolWinners:     1,
 			extraQualifiers: "fill-bracket",
-			expectedError:   "requires minimum-players-per-pool sizing",
+			expectedError:   "a minimum number of players per pool is needed",
 		},
 		{
-			name:            "fill-bracket rejected when pool winners >= 2",
-			numPlayers:      3,
-			poolWinners:     2,
+			name:            "fill-bracket rejected when pool winners >= 3",
+			numPlayers:      4,
+			poolWinners:     3,
 			extraQualifiers: "fill-bracket",
-			expectedError:   "currently requires pool winners = 1",
+			expectedError:   "3 winners per pool is too many for Oversized send +1 and Fit the knockout, which take 1 or 2",
 		},
 		{
 			name:            "unknown value rejected",
@@ -119,8 +123,7 @@ func TestCreatePools_ExtraQualifiers_ValidationErrors(t *testing.T) {
 
 // TestCreatePools_ExtraQualifiers_LargerPools_TrivialSuccess proves the CLI
 // wiring reaches helper.BuildKnockoutDrawPerPool and succeeds for a
-// larger-pools competition with NO oversized pool (an even split, so the
-// overrides map built by cliExtraQualifierOverrides is empty) -- the
+// larger-pools competition with NO oversized pool (an even split) -- the
 // simplest possible proof that the flag does not break ordinary pool
 // generation.
 func TestCreatePools_ExtraQualifiers_LargerPools_TrivialSuccess(t *testing.T) {
@@ -237,11 +240,6 @@ func TestCreatePools_ExtraQualifiers_LargerPools_CrossingSuccess(t *testing.T) {
 // fail with "could not build a larger-pools knockout draw", because the extra
 // qualifier had no neighbouring court to cross to; it now builds, seating the
 // extra in the opposite half of the only block there is.
-//
-// The refusal path itself is still wired (buildPoolFedDraw reports
-// outOfScope and createPools turns that into an error rather than falling
-// back to the uniform draw) -- it is simply no longer reachable at this
-// shape. helper's own tests own what remains out of scope.
 func TestCreatePools_ExtraQualifiers_LargerPools_SingleShiaijoBuilds(t *testing.T) {
 	t.Parallel()
 
@@ -265,6 +263,72 @@ func TestCreatePools_ExtraQualifiers_LargerPools_SingleShiaijoBuilds(t *testing.
 
 	require.NoError(t, o.createPools(entries),
 		"a single-shiaijo larger-pools run must build since LP-3d")
+}
+
+// TestCreatePools_ExtraQualifiers_TwoWinnersPerPool: both settings draw at two
+// winners per pool, and every 3rd place in the knockout is a live link to its
+// pool's result. 41 entrants at a minimum of 3 make 13 pools, two of them over it,
+// under Oversized send +1, and 11 pools that give eight 3rds under Fit the
+// knockout.
+func TestCreatePools_ExtraQualifiers_TwoWinnersPerPool(t *testing.T) {
+	t.Parallel()
+	link := regexp.MustCompile(`"?(Pool [A-Z]+-(?:1st|2nd|3rd))\b.*'Pool Matches'!`)
+	for _, tc := range []struct {
+		mode                     string
+		winners, seconds, thirds int
+	}{
+		{state.ExtraQualifiersLargerPools, 13, 13, 2},
+		{state.ExtraQualifiersFillBracket, 11, 11, 8},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			t.Parallel()
+			var b bytes.Buffer
+			writer := bufio.NewWriter(&b)
+			entries := make([]string, 41)
+			for i := range entries {
+				entries[i] = fmt.Sprintf("Player%03d,Dojo%03d", i, i)
+			}
+			o := &poolOptions{
+				outputWriter:    writer,
+				outputPath:      "dummy.xlsx",
+				numPlayers:      3,
+				poolWinners:     2,
+				courts:          2,
+				extraQualifiers: tc.mode,
+				determined:      true,
+			}
+			require.NoError(t, o.createPools(entries))
+			require.NoError(t, writer.Flush())
+			wb, err := excelize.OpenReader(bytes.NewReader(b.Bytes()))
+			require.NoError(t, err)
+			defer wb.Close()
+
+			linked := map[string]bool{}
+			for _, sheet := range wb.GetSheetList() {
+				if !strings.HasPrefix(sheet, "Tree") {
+					continue
+				}
+				rows, err := wb.GetRows(sheet)
+				require.NoError(t, err)
+				for r := range rows {
+					for c := range 40 {
+						addr, _ := excelize.CoordinatesToCellName(c+1, r+1)
+						formula, err := wb.GetCellFormula(sheet, addr)
+						require.NoError(t, err)
+						require.NotContainsf(t, formula, "''!", "%s!%s: %s", sheet, addr, formula)
+						if m := link.FindStringSubmatch(formula); m != nil {
+							linked[m[1]] = true
+						}
+					}
+				}
+			}
+			got := map[string]int{}
+			for label := range linked {
+				got[label[len(label)-3:]]++
+			}
+			assert.Equal(t, map[string]int{"1st": tc.winners, "2nd": tc.seconds, "3rd": tc.thirds}, got)
+		})
+	}
 }
 
 // --- fill-bracket (bc-qual LP-4) ---
@@ -366,61 +430,73 @@ func TestCreatePools_ExtraQualifiers_FillBracket_DraftSuccess(t *testing.T) {
 	assert.True(t, foundDraftedFormula, "expected a live CONCATENATE(\"Pool <X>-2nd \",'Pool Matches'!<cell>) formula for a drafted 2nd qualifier")
 }
 
-// TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope proves fill-bracket
-// fails loudly rather than guessing when the pool/court shape does not
-// resolve into a zero-bye draw (bc-qual LP-4 scope discipline).
-//
-// This is NOT the "homes split 7/7" shape a first cut of this feature used
-// here: that cut required each court's home-pool count to ALREADY be a
-// power of two, which a review caught as disagreeing with
-// FillBracketPoolCount's own formation promise (n=45 at 2 shiaijo -- 14
-// pools split 7/7 -- is one of the review's three named counterexamples,
-// and now legitimately SUCCEEDS: see
-// TestCreatePools_ExtraQualifiers_FillBracket_DraftSuccess's neighbour for
-// the reworked algorithm). The genuinely out-of-scope case after the rework
-// is DATA-DEPENDENT rather than shape-dependent: the drafted pools' own
-// halves must supply exactly what the opposite half's short courts need,
-// which is not guaranteed even when the formation and per-court target
-// arithmetic both check out. A THIRD review made SelectFillBracketDrafts
-// itself capacity-aware (skip a candidate whose destination half is full,
-// keep scanning, rather than committing to strict order), and the
-// WKC-derived seeded-first rework then shrank the swept residue further:
-// see TestFillBracketFormationAndBuilderAgree (internal/helper), which
-// sweeps both supply regimes and pins the exact residual lists. 18 entrants
-// at minimum pool size 3, 4 shiaijo, UNSEEDED (this CLI has no --seeds here)
-// is in the unseeded residue (P=5, D=3), reproduced through the real CLI
-// pipeline rather than asserted from the helper layer alone -- and the
-// error's own remedy is real at this layer too: the same roster with seeds
-// routes fine. The failure point also MOVED with the capacity rework: it is
-// now SelectFillBracketDrafts itself (before any placement is attempted),
-// not BuildKnockoutDrawFillBracket.
-func TestCreatePools_ExtraQualifiers_FillBracket_OutOfScope(t *testing.T) {
+// TestCreatePools_ExtraQualifiers_FillBracket_OnlyOnePoolIsRefused: 33 unseeded
+// entrants at a minimum of 3, which no pools of three and four can fill a
+// knockout from, are drawn as eight pools; 18 on 4 shiaijo are too; five make
+// one pool, and the refusal says what to change.
+func TestCreatePools_ExtraQualifiers_FillBracket_OnlyOnePoolIsRefused(t *testing.T) {
 	t.Parallel()
 
-	var b bytes.Buffer
-	writer := bufio.NewWriter(&b)
-
-	entries := make([]string, 0, 18)
-	for i := 0; i < 18; i++ {
-		entries = append(entries, fmt.Sprintf("Player%03d,Dojo%03d", i, i))
+	create := func(entrants int) (int, error) {
+		var b bytes.Buffer
+		writer := bufio.NewWriter(&b)
+		entries := make([]string, entrants)
+		for i := range entries {
+			entries[i] = fmt.Sprintf("Player%03d,Dojo%03d", i, i)
+		}
+		o := &poolOptions{
+			outputWriter:    writer,
+			outputPath:      "dummy.xlsx",
+			numPlayers:      3,
+			poolWinners:     1,
+			courts:          4,
+			extraQualifiers: "fill-bracket",
+			determined:      true,
+		}
+		err := o.createPools(entries)
+		require.NoError(t, writer.Flush())
+		return b.Len(), err
 	}
 
+	written, err := create(5)
+	assert.EqualError(t, err, "a knockout needs at least 2 pools, but 5 participants at 3 players per pool make 1; lower the players per pool, or add participants")
+	assert.Zero(t, written)
+
+	for _, entrants := range []int{18, 33} {
+		written, err = create(entrants)
+		require.NoError(t, err)
+		assert.NotZero(t, written)
+	}
+}
+
+// TestCreatePools_FillBracket_SheetsShareThePoolsAsTheDrawDoes: 36 entrants with
+// four seeds on eight shiaijo share their 12 pools evenly between the halves, so
+// every sheet must file a pool under the shiaijo its winner's tree page is for.
+func TestCreatePools_FillBracket_SheetsShareThePoolsAsTheDrawDoes(t *testing.T) {
+	dir := t.TempDir()
+	seeds := filepath.Join(dir, "seeds.csv")
+	require.NoError(t, os.WriteFile(seeds, []byte("Name,Rank\nPlayer 01,1\nPlayer 02,2\nPlayer 03,3\nPlayer 04,4\n"), 0o600))
 	o := &poolOptions{
-		outputWriter:    writer,
-		outputPath:      "dummy.xlsx",
+		filePath:        poolRoster(t, dir, 36),
+		seedsPath:       seeds,
+		outputPath:      filepath.Join(dir, "out.xlsx"),
 		numPlayers:      3,
 		poolWinners:     1,
-		courts:          4, // 18 entrants at minimum 3 -> 5 pools, 3 drafts: a half-capacity mismatch at 4 shiaijo
-		extraQualifiers: "fill-bracket",
+		courts:          8,
+		extraQualifiers: state.ExtraQualifiersFillBracket,
 		determined:      true,
 	}
+	require.NoError(t, o.run(nil, nil))
 
-	err := o.createPools(entries)
-	require.Error(t, err, "an out-of-scope fill-bracket shape must fail cleanly, not silently fall back to the uniform draw")
-	assert.Contains(t, err.Error(), "could not select fill-bracket drafts")
-	assert.Contains(t, err.Error(), "opposite half of the bracket")
-	assert.Contains(t, err.Error(), "seed more pools",
-		"the message must name the remedy that actually clears this shape")
+	f, err := excelize.OpenFile(o.outputPath)
+	require.NoError(t, err)
+	defer func() { assert.NoError(t, f.Close()) }()
+	for i, pools := range []int{2, 1, 2, 1, 1, 2, 1, 2} {
+		court := helper.CourtLabel(i)
+		rows, err := f.GetRows(helper.SheetNamesToPrint + " " + court)
+		require.NoError(t, err)
+		assert.Equal(t, 3*pools, len(rows), "names printed for shiaijo %s", court)
+	}
 }
 
 // --- web /create form field wiring (createTournamentHandler) ---
@@ -497,5 +573,5 @@ func TestCreateHandler_ExtraQualifiers_Rejected_ReturnsBadRequest(t *testing.T) 
 	r.ServeHTTP(w, req)
 
 	require.Equal(t, http.StatusBadRequest, w.Code, "body: %s", w.Body.String())
-	assert.Contains(t, w.Body.String(), "requires minimum-players-per-pool sizing")
+	assert.Contains(t, w.Body.String(), "a minimum number of players per pool is needed")
 }

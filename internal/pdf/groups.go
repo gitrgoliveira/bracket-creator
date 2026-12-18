@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -144,6 +145,16 @@ func TagCodesPrinted(sources []SourceWorkbook) []SourceWorkbook {
 		}
 	}
 	return out
+}
+
+// PrintsKnockout reports whether the PDFs of a print type ("all", or a Group's
+// Type) show the knockout: its Elimination Matches sheet or its Tree pages.
+func PrintsKnockout(printType string) bool {
+	return slices.ContainsFunc(Groups, func(g Group) bool {
+		return (printType == "all" || g.Type == printType) && slices.ContainsFunc(g.Sheets, func(s sheetSpec) bool {
+			return s.matches(helper.SheetEliminationMatches) || s.matches(helper.SheetTree+" 1")
+		})
+	})
 }
 
 // GroupByType returns the group with the given Type selector, or false.

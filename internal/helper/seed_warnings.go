@@ -87,7 +87,7 @@ func SeedPlacementWarnings(draw *KnockoutDraw, pools []Pool) []string {
 	paths := drawLeafPaths(draw.Root)
 	located := make([]seedPlacement, 0, len(placed))
 	for _, s := range placed {
-		path, ok := paths[fmt.Sprintf("%s-%s", pools[s.pool].PoolName, GetOrdinal(1))]
+		path, ok := paths[QualifierLabel(pools[s.pool].PoolName, 1)]
 		if !ok {
 			continue
 		}

@@ -1942,6 +1942,22 @@ a:hover {
   align-items: center;
 }
 
+/* The card's line for a knockout that leaves people out (amber: an action is
+   needed, nothing is lost). */
+.tcard__unseated {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--warn-ink);
+}
+.tcard__unseated svg {
+  flex: none;
+  align-self: center;
+}
+
 .tcard__stats {
   display: flex;
   gap: 18px;
@@ -4667,6 +4683,214 @@ details[open] > summary::before { transform: rotate(90deg); }
 .draft-estimate__note {
   font-size: 12px;
   color: var(--ink-2);
+}
+
+/* Knockout qualifiers (knockout_qualifiers.jsx): what each choice gives, as a
+   table whose rows are picked from, and the knockout of the one picked. Every
+   row is its own grid, so one set of columns lines up the heads and the rows
+   and a narrow form can fold a row in two. */
+.kq {
+  container-type: inline-size;
+}
+
+.kq-table {
+  display: block;
+}
+
+.kq-table thead,
+.kq-table tbody {
+  display: block;
+}
+
+.kq-table--busy {
+  opacity: 0.6;
+}
+
+.kq-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) minmax(0, 1.7fr) 56px 88px;
+  grid-template-areas: "name pools who byes fights";
+  column-gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 14px;
+  margin-top: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.kq-row th,
+.kq-row td {
+  padding: 0;
+  text-align: left;
+  font-weight: inherit;
+}
+
+.kq-row--head {
+  min-height: 0;
+  padding-block: 0;
+  border-color: transparent;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.kq-name { grid-area: name; }
+.kq-pools { grid-area: pools; }
+.kq-who { grid-area: who; }
+.kq-byes { grid-area: byes; font-variant-numeric: tabular-nums; }
+.kq-fights { grid-area: fights; font-variant-numeric: tabular-nums; }
+.kq-reason { grid-area: pools / pools / fights / fights; }
+
+tbody .kq-row .kq-name {
+  position: relative; /* holds the hidden radio, so focusing it scrolls nowhere */
+  font-weight: 700;
+}
+
+/* The ring is drawn inside, so picking a row moves nothing. */
+.kq-row.is-picked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--accent-soft);
+}
+
+.kq-row.is-off {
+  background: var(--surface-2);
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.kq-row:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kq-cell-label {
+  display: none;
+}
+
+/* On a phone the byes and the fights stay in columns beside the name, where the
+   three choices compare at a glance; the rest goes under them. */
+@container (max-width: 560px) {
+  .kq-row {
+    grid-template-columns: minmax(0, 1fr) 48px 84px;
+    grid-template-areas:
+      "name byes fights"
+      "pools pools pools"
+      "who who who";
+    row-gap: 2px;
+    padding: 10px 12px;
+  }
+
+  .kq-row--head {
+    padding-block: 0;
+  }
+
+  .kq-row--head .kq-pools,
+  .kq-row--head .kq-who {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .kq-row:not(.kq-row--head) .kq-pools,
+  .kq-row:not(.kq-row--head) .kq-who {
+    font-size: 12px;
+  }
+
+  tbody .kq-row .kq-byes,
+  tbody .kq-row .kq-fights {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .kq-reason {
+    grid-area: pools;
+  }
+
+  .kq-cell-label {
+    display: inline;
+  }
+}
+
+.kq-fix {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.kq > .alert,
+.kq > .field__hint + .field__hint {
+  margin-top: 8px;
+}
+
+.kq-picked {
+  position: relative; /* holds the hidden list of the first fights */
+  margin-top: 12px;
+}
+
+.kq-picked__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* The tree scrolls in its own box, both ways, so a big field neither widens the
+   page nor pushes Save far down. */
+.kq-tree {
+  max-height: min(420px, 60vh);
+  margin-top: 8px;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.kq-tree:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.kq-tree svg {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Blue for a pool's winner, orange for its runner-up, green from third place. */
+.kq-box--1 rect { fill: var(--accent-soft); stroke: var(--accent); }
+.kq-box--1 text { fill: var(--accent); }
+.kq-box--2 rect { fill: var(--orange-50); stroke: var(--warn-fill); }
+.kq-box--2 text { fill: var(--orange-800); }
+.kq-box--3 rect { fill: var(--ok-soft); stroke: var(--ok); }
+.kq-box--3 text { fill: var(--ok-ink); }
+
+.kq-lines,
+.kq-bye path {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-width: 1.5;
+}
+
+.kq-bye path {
+  stroke-dasharray: 4 3;
+}
+
+.kq-bye text {
+  fill: var(--ink-3);
+  font-size: 11px;
 }
 
 /* stat-box link variant, a button-reset that keeps the stat-box layout

@@ -266,6 +266,7 @@ describe('AdminCompetition: page-head has no Start-knockout affordance (mp-turx)
       // Called on every AdminCompetition mount (the draw's seed-placement
       // warnings), so it has to exist even for tests that never look at it.
       fetchDrawWarnings: vi.fn(() => Promise.resolve([])),
+      fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
     };
 
     vi.resetModules();
@@ -509,6 +510,7 @@ describe('AdminBracket: per-match playability (mp-turx)', () => {
       // Called on every AdminCompetition mount (the draw's seed-placement
       // warnings), so it has to exist even for tests that never look at it.
       fetchDrawWarnings: vi.fn(() => Promise.resolve([])),
+      fetchUnseated: vi.fn().mockResolvedValue({ missing: [], canRebuild: false }),
     };
 
     vi.resetModules();

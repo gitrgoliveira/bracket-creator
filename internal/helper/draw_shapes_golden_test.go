@@ -101,10 +101,10 @@ type drawShapeCase struct {
 	Round1 []string `json:"round1"`
 
 	// Byes are the placeholders that receive a NAMED round-1 bye: the non-empty
-	// side of a round-1 pair whose other side is empty, in leaf order. Under D4
-	// a region of q occupants grants exactly q mod 2 of them, to its
-	// highest-precedence occupant under R6 (seeded pools' winners, then
-	// oversized pools' winners, then remaining winners, then crossed-in ranks).
+	// side of a round-1 pair whose other side is empty, in leaf order. D4
+	// decides how many a block grants and R6 who receives them (seeded pools'
+	// winners, then oversized pools' winners, then remaining winners, then
+	// crossed-in ranks).
 	Byes []string `json:"byes"`
 
 	// NumPages is what RenderKnockoutPages prints: DrawCourts x {1,2,4}.
@@ -468,7 +468,7 @@ func buildDrawShapeCaseFromPools(pools []Pool, rosterSize, poolWinners, courts i
 	c.PageCourtMismatch = []drawPageMismatch{}
 	for i, subtree := range subtrees {
 		label := CourtLabel(SubtreeCourtIndex(len(subtrees), c.DrawCourts, i))
-		start, end := PoolBoundsForSubtree(numPools, c.DrawCourts, len(subtrees), i)
+		start, end := PoolBoundsForSubtree(AssignPoolsToCourts(numPools, c.DrawCourts), c.DrawCourts, len(subtrees), i)
 		// Exactly what RenderTreePages overlays: the page's shiaijo block,
 		// narrowed to the pools it actually prints a qualifier of.
 		claimed := []string{}

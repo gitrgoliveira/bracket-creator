@@ -777,7 +777,7 @@ The competition **Overview** has an **Est. duration** tile, for example *about 4
 - the time for each shiai-jo
 - the [pauses](#pauses) the estimate worked around, with the shiai-jo of one that holds only some of the competition's shiai-jo, for example *Lunch 12:00 to 13:00 (Shiaijo B only)*
 - a pause the schedule skips, because it has no start time or no length yet, with the reason
-- a pause that names only a shiai-jo the tournament no longer has, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*, with a link to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone)
+- a pause that names only a shiai-jo the tournament no longer has, when this competition is still assigned to that shiai-jo, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*, with a link to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone)
 - a pause that matches go on through
 - when no pause falls on the competition's shiai-jo, a line that reads *No pauses that day*, or *No pauses on its shiaijo that day* when a pause that stops matches falls that day on other shiai-jo only
 
@@ -803,7 +803,7 @@ Use the worst figure for planning the day and the average for a realistic finish
 
 ### How an estimate is made
 
-An estimate for a competition that is not drawn yet is worked out by laying out the matches of an empty draw of the same size. It uses the same rules as the real draw: the shiai-jo the competition has, the match lengths, the competition's seeds if it has any, and the pauses that stop matches on each shiai-jo. The finish is therefore the finish the draw will give when no other competition holds those shiai-jo, plus a small allowance for the slowest shiai-jo, which the tournament's timing settings set. An estimate does not read the other competitions on a shared shiai-jo, so a draw that has to wait for them can start and finish later. The Overview, Settings, the **Add competition** form and both calendars all use this one method.
+An estimate for a competition that is not drawn yet is worked out by laying out the matches of an empty draw of the same size. It uses the same rules as the real draw: the shiai-jo the competition has, the match lengths, the competition's seeds if it has any, and the pauses that stop matches on each shiai-jo. The finish is therefore the finish the draw will give when no other competition holds those shiai-jo, plus a small allowance for the slowest shiai-jo, which the tournament's timing settings set. A kachinuki competition is the exception: its estimate uses the average number of bouts, while the draw plans the fewest, so the drawn finish is earlier. An estimate does not read the other competitions on a shared shiai-jo, so a draw that has to wait for them can start and finish later. The Overview, Settings, the **Add competition** form and both calendars all use this one method.
 
 Two rules of the plan decide when a match can start:
 

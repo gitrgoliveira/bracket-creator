@@ -7,40 +7,23 @@ const { useState, useEffect, useRef, useLayoutEffect } = React;
 import {
   MAX_IPPONS_PER_SIDE,
   isBoutDecided,
-  getIpponButtons,
-  getValidPointKeys,
   IpponLegend,
-  ScoringShortcutHint,
   applyFusenshoToggle,
-  fusenshoAllowed,
   clearFusensho,
   applyBoutScoreEdit,
   applyFoulIncrement,
   reconcileFoulsAtOpen,
   nextFoulOnDecrement,
   TermAS,
-  GlossaryHintAS,
   resolveDecisionPassword,
   makeSubmitDecision,
   initialEnchoPeriodsForMatch,
   daihyosenEnchoFields,
-  EnchoControl,
-  DecisionPrompt,
-  LineupNameInput,
-  ReasonPrompt,
-  CORRECTION_PRESETS,
   useAdoptFromServer,
   useMatchReopen,
   useWithdrawalRemoval,
-  ReopenFeedback,
-  RecordedWithdrawal,
   withdrawalInForce,
   withdrawnKeyOf,
-  withdrawalLabel,
-  WithdrawalMarkedName,
-  BarredMatchNotice,
-  HeldWriteDiscard,
-  HeldWriteNotice,
   useClearPendingWhenNothingHeld,
   useTapOutcomeNote,
   tapBoardOf,
@@ -49,15 +32,8 @@ import {
   useOwnStatus,
   OWN_START,
   OWN_REP,
-  holdsUnsaved, confirmDiscardUnsaved, ADD_REP_BOUT_ANYWAY, REMOVE_REP_BOUT_ANYWAY, LEAVE_MATCH_ANYWAY, usePublishUnsaved,
+  holdsUnsaved, confirmDiscardUnsaved, REMOVE_REP_BOUT_ANYWAY, usePublishUnsaved,
   OWN_REFUSED,
-  DraftKeptNotice,
-  DraftDroppedNotice,
-  ownStartRefusalText,
-  StartRefusedNotice,
-  finishButtonLabel,
-  armedFinishLabel,
-  editorMetaText,
   confirmFirstResultFor,
 } from './admin_scoring_shared.jsx';
 import { firstResultAsks } from './first_result_confirm.jsx';
@@ -69,39 +45,42 @@ import {
   BOUT_DECISION, BOUT_FIGHTER, REP_PICK, DAIHYOSEN_VERDICT,
 } from './score_events.jsx';
 import { publishBoardOverlay, keepBoardOverlay, dropKeptBoardOverlay, runningExitQueued } from './court_bridge.jsx';
-// bc-cse: a SCHEDULED match a competitor is barred from must never offer a
-// Start the server would refuse; isBarredMatch (ineligible_match.jsx) is the
-// one owner of that question.
-import { isBarredMatch } from './ineligible_match.jsx';
 import { isOlderRunningCopy } from './patch.jsx';
 
-import { useChangedGroups, useKeptInHistoryNote, KeptInHistoryNote } from './admin_scoring_autosave.jsx';
-import { MatchHistoryDisclosure } from './match_history_view.jsx';
+import { useChangedGroups, useKeptInHistoryNote } from './admin_scoring_autosave.jsx';
 import { GROUP_ENCHO, GROUP_RESULT, GROUP_REP_PICK_A, GROUP_REP_PICK_B, boutGroup } from './match_groups.jsx';
-import { publishHeight } from './published_height.jsx';
 import { Icon } from './icon.jsx';
 import { useLatestRef } from './latest_ref.jsx';
-import { SideLabel, sideWithColour } from './side_cell.jsx';
+import { sideWithColour } from './side_cell.jsx';
 
 // Imported from the leaf, not read off `window`, for the same reason
 // admin_scoring_shared.jsx does it: write_result.jsx is import-only, and this
 // editor is ES-imported by hosts and tests that never load api_client.
 import { useMatchHeldWrite } from './held_writes_panel.jsx';
-import { notLandedBanner, terminalFailureBanner, notSavedText, writeDidNotLand, writeWasRefused, writeRetryable, writePending, writeHeldOnDeviceOnly, queuedNotice, REP_BOUT_NOT_ADDED, REP_BOUT_NOT_REMOVED, decisionWord, FETCH_TIMEOUT_MS, TIMED_OUT, withinDeadline } from './write_result.jsx';
+import { notLandedBanner, terminalFailureBanner, writeDidNotLand, writeWasRefused, writeRetryable, writePending, writeHeldOnDeviceOnly, queuedNotice, REP_BOUT_NOT_REMOVED, decisionWord, FETCH_TIMEOUT_MS, TIMED_OUT, withinDeadline } from './write_result.jsx';
 
-import { realIppons, hanteiTied, hanteiSlot, hanteiWinnerKey, nameOf, sideSlotOrder, DEFAULT_WIN_IPPON, hanteiDecided } from './result_slot.jsx';
+import { realIppons, hanteiTied, hanteiWinnerKey, nameOf, sideSlotOrder, DEFAULT_WIN_IPPON, hanteiDecided } from './result_slot.jsx';
 import { creditedSideKey, creditedTotals } from './team_default_credit.jsx';
 // bc-dtfn: the one owner of "is this tap the bounce of the previous one".
-import { stampTap, clearTap, acceptTap, swallowBounce, useArmedConfirm, useOpenedTapGuard } from './tap_guard.jsx';
+import { stampTap, acceptTap, swallowBounce, useArmedConfirm } from './tap_guard.jsx';
 // The team editor's pure bout, result and kachinuki rules, split out of this file.
-import { renderTeamBoutMiddle, preserveStoredDaihyosenVerdict, REP_BOUT_DECIDED_NOTE, teamResultLabel, isKoTieBlocked, unfinishedTeamBouts, unfinishedTeamBoutsMessage, boutWinnerSide, teamEncounterHasResult, teamEncounterIsLevel, fusenshoSideFromSub, FUSENSHO_PRESSED_LABEL, subBoutHasBeenPlayed, reconcileRowsToPositions } from './admin_scoring_team_bouts.jsx';
-import { isKachinukiBoutMode, canReopenKachinukiMatch, isKachinukiBoutRemovable, buildKachinukiEndEntries, deriveKachinukiEndOutcome, kachinukiEndOutcomeLabel, kachinukiEnchoAvailable, kachinukiBandModel, kachinukiVisiblePositions, resolveKachinukiBoutSides } from './admin_scoring_team_kachinuki.jsx';
+import { renderTeamBoutMiddle, preserveStoredDaihyosenVerdict, teamResultLabel, isKoTieBlocked, unfinishedTeamBouts, unfinishedTeamBoutsMessage, boutWinnerSide, teamEncounterHasResult, teamEncounterIsLevel, fusenshoSideFromSub, subBoutHasBeenPlayed, reconcileRowsToPositions, SQUAD_MEMBER_LABEL_STYLE, pickDaihyosenRepresentative, withoutRepPicks, lineupNoticeKey, lineupNoticeRow } from './admin_scoring_team_bouts.jsx';
+import { isKachinukiBoutMode, isKachinukiBoutRemovable, buildKachinukiEndEntries, deriveKachinukiEndOutcome, kachinukiEnchoAvailable, kachinukiVisiblePositions, resolveKachinukiBoutSides } from './admin_scoring_team_kachinuki.jsx';
+// The sheet's footer (the dock), split out of this file.
+import { TeamSheetDock } from './admin_scoring_team_dock.jsx';
+// The kachinuki bout-list actions, the representative bout and the decision
+// controls, split out of this file.
+import { KachinukiBoutControls, RepBoutSection, TeamDecisionPanel } from './admin_scoring_team_panels.jsx';
+// One bout row of the sheet, split out of this file.
+import { TeamBoutRow } from './admin_scoring_team_bout_row.jsx';
+// The sheet's ways out, keyboard and pinned bars, and its head and pinned band.
+import { useTeamSheetChrome, TeamSheetHead, TeamSheetPin } from './admin_scoring_team_frame.jsx';
 
 // mp-bkg / mp-13y: resolveMatchLineup and resolveLineupTeamId are now shared
 // across all consumer surfaces (admin scoring modal, viewer, TvDisplay,
 // StreamingOverlay). The implementations live in lineup_resolver.jsx and are
 // imported from there by every consumer.
-import { resolveMatchLineup, resolveLineupTeamId, resolveBoutSideName, resolveBoutSideMemberId, resolveSquadMember, squadMemberIdForUniqueName, squadRosterEntries, rosterWithoutPlacedElsewhere, resolveBoutSideDisplayName, buildInlineLineupWrite, withLineupPosition, resolveTypedMemberName, memberRefusalNote, alreadyPlacedNote, lineupPositionLabel, POS_KEYS_5, boutPositionName, pickManualBoutName } from './lineup_resolver.jsx';
+import { resolveMatchLineup, resolveLineupTeamId, resolveBoutSideName, resolveBoutSideMemberId, resolveSquadMember, squadMemberIdForUniqueName, squadRosterEntries, resolveBoutSideDisplayName, buildInlineLineupWrite, withLineupPosition, resolveTypedMemberName, memberRefusalNote, alreadyPlacedNote, lineupPositionLabel, POS_KEYS_5 } from './lineup_resolver.jsx';
 // The one owner of what a lineup save carries: the one position a name-box pick changes.
 import { changedLineupSave } from './lineup_save.jsx';
 // The one owner of what a list of team members that arrives does to the members
@@ -117,14 +96,6 @@ import { sideLookupKey } from './competitor_identity.jsx';
 import { squadMemberLabel } from './squad_member_label.jsx';
 import { kachinukiAdvisoryModel, kachinukiNoPairingText, kachinukiRosterKey, kachinukiMembersKey, lastNumberedBout, storedBoutRecorded } from './kachinuki_advisory.jsx';
 import { pushToast } from './toast_queue.jsx';
-
-// Shared inline style for the squad member label riding beside a bout row's
-// fighter name (squadLabelFor, TeamScoreEditorModal below). A muted, small
-// badge, matching the sizing convention admin_lineup.jsx's own squad panel
-// uses for the same label -- there is no existing CSS class for this (the
-// label is new), and one bare constant beats three duplicated style object
-// literals at the three render sites.
-const SQUAD_MEMBER_LABEL_STYLE = { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, flexShrink: 0 };
 
 // recordedDaihyosenSideOf resolves which SIDE a stored daihyosen hantei names:
 // "" (none, or unattributable), "a" (AKA) or "b" (SHIRO).
@@ -161,67 +132,10 @@ function recordedDaihyosenSideOf(existingDaihyosen, m) {
   return "";
 }
 
-// Human-friendly position label for the team-match scoring
-// modal. A team size that names its positions (5: the FIK names, 3: Senpo,
-// Chuken, Taisho) reads the name, from boutPositionName in lineup_resolver.jsx,
-// the single source of truth; other sizes use the position number.
-function positionLabelFor(teamSize, index, sub) {
-  if (sub && sub.position && typeof sub.position === "string" && sub.position.length > 0 && /[a-z]/i.test(sub.position)) {
-    // Backend may emit a name string in Position for non-5 sizes once
-    // domain.Position is wire-stable. Use it verbatim when present.
-    return sub.position;
-  }
-  return boutPositionName(teamSize, index) || `Match ${index + 1}`;
-}
-
-// The three footer hints a kachinuki sheet shows above its buttons. Their
-// words live here once because the slot that holds the line reserves the
-// tallest of them (stage 6 review 13, m5): a hint can be two or three lines on
-// a tablet, and the Encho clause is the longer form of the two it can end in.
-// The longest label End match shows armed ("Tap again: Aka wins", "... Shiro
-// wins" or "... Draw (hikiwake)"), reserved by .holds-label so the button keeps
-// its width between its two taps. Worked out from the one wording owner.
-const KACHINUKI_END_ARMED_RESERVE = [{ kind: "win", winnerSide: "a" }, { kind: "win", winnerSide: "b" }, { kind: "draw" }]
-  .map((o) => `Tap again: ${kachinukiEndOutcomeLabel(o)}`)
-  .reduce((longest, label) => (label.length > longest.length ? label : longest));
-const KACHINUKI_HINT_NOTHING = "Nothing recorded yet: score a bout before ending the match.";
-const kachinukiTiedHint = (enchoOffered) =>
-  `Tied bout. End match records a drawn encounter. Record bout retires both and brings the next pair up.${enchoOffered ? " Encho keeps the same pair fighting when this pairing must produce a result." : ""}`;
-const kachinukiNoDrawHint = (enchoOffered) =>
-  `No draws in a knockout. Record bout brings the next fighter up.${enchoOffered ? " Encho keeps the same pair on this bout." : ""} Continue until there is a point.`;
-
 // The daihyosen row's slot key: the key the member resolver answers a representative
 // under, and the slot the sheet lists that row as (positions, below). It names the
 // representative's slot, not a lineup position, and no lineup holds it.
 const REPRESENTATIVE_KEY = "daihyosen";
-
-// pickDaihyosenRepresentative: the write behind a representative picked, typed or
-// cleared on the daihyosen row (bc-dhrp). It stores ONLY the side's member id
-// (`${side}MemberIdOverride`): the row's names stay the TEAM names, which placeHt
-// and the wire need, and no `${side}Name` is ever written for it. `member` is
-// the squad member the caller resolved -- a list pick, or the member a typed
-// name was found, minted or renamed to -- or null to clear the pick. There is no
-// lineup write here: "daihyosen" is not a lineup key.
-function pickDaihyosenRepresentative({ idx, side, updateSub }, member) {
-  const memberIdKey = `${side}MemberIdOverride`;
-  // A pick is an edit of that side's pick alone, not of the row (updateSub's repPickSide).
-  updateSub(idx, prev => ({ ...prev, [memberIdKey]: (member && member.id) || "" }), { repPickSide: side });
-}
-
-// The representative row (position -1) follows the server per PART, not per row
-// (bc-mrgc: the server orders a representative's picks apart from the bout row).
-// A part is the score (everything on the row but the picks) or one side's pick
-// (`aMemberIdOverride` / `bMemberIdOverride`). A pick the operator makes here is an
-// edit of that side's pick alone, so another device's point on the bout is still
-// shown, and a point struck here does not hold another device's pick.
-const REP_PICK_KEYS = ["aMemberIdOverride", "bMemberIdOverride"];
-
-// withoutRepPicks: the row's score part, as a string to compare.
-function withoutRepPicks(row) {
-  const rest = { ...row };
-  for (const key of REP_PICK_KEYS) delete rest[key];
-  return JSON.stringify(rest);
-}
 
 // followsServer: does the sheet of a match that is NOT running take the server's copy
 // of a bout row (true), or keep the operator's draft of it? It takes it when the
@@ -253,30 +167,9 @@ function boardWithVerdicts(board) {
   return { ...board, subResults: board.subResults.map((s) => (s && hanteiDecided(s) ? { ...s, decidedByHantei: true } : s)) };
 }
 
-function fusenshoButtonTitle(sub, rs, other) {
-  if (sub.fusensho === rs.key) {
-    return sub._preFusensho
-      ? "Click to undo fusensho: restores the previous score"
-      : "Click to undo fusensho: removes the fusensho circles; points already scored stay";
-  }
-  if (!fusenshoAllowed(sub, rs.key)) {
-    return sub.fusensho === other.key
-      ? `${other.label} already won this bout: undo their fusensho, then clear their points`
-      : `${other.label} already won this bout: clear their points first`;
-  }
-  return `Mark bout as fusensho: awards fusensho to ${rs.label}; points already scored stay`;
-}
-
-// What a representative-bout add or remove is refused with, by the server's
-// code, in the operator's words. Any other message (a server sentence, such
-// as a finished match's) is shown as it is.
-const REP_BOUT_ADD_REFUSALS = new Map([
-  ["not_tied", "Daihyosen needs a tie on IV and PW (this encounter already has a winner)"],
-  ["pool_match", "Daihyosen is only for knockout matches"],
-  ["insufficient_eligibility", "Not enough eligible competitors for a representative bout"],
-  // Another device added it first; the row arrives with the match.
-  ["daihyosen_exists", "This match already has a representative bout"],
-]);
+// What a representative-bout remove is refused with, by the server's code, in the
+// operator's words. Any other message (a server sentence, such as a finished
+// match's) is shown as it is.
 const REP_BOUT_REMOVE_REFUSALS = new Map([
   ["daihyosen_scored", "Clear the daihyosen score before removing it"],
   ["no_daihyosen", "No daihyosen to remove"],
@@ -306,15 +199,6 @@ function predatesAnswer(match, override) {
   return override.at > 0 && !!match && isOlderRunningCopy(match, override.match.status, override.at, override.match.scoreVersion);
 }
 
-// What Record bout is answered with when the bout names no fighter, said only under a
-// roster warning (the one case a bout can name nobody): the score is saved, but there
-// is nobody to carry into the next pairing. Under the warning nobody is seated by member
-// number, so naming the fighters and tapping Record bout again records the bout (the
-// first tap does not mark it recorded) but adds no pairing either (only a fighter a
-// saved lineup names is brought in, and none named this bout): the next pairing is
-// added by hand.
-const RECORD_BOUT_NO_FIGHTER_NOTICE = "The score is saved, but no fighter is named on this bout, so no next pairing was added. Pick or type who fought and tap Record bout again, then tap + Add next bout manually and pick or type both fighters of the next bout.";
-
 // What a pick is answered with when its side's lineup was never read and the
 // pick's own read fails: with no lineup held, the pick could be neither checked
 // (one member at one position) nor shown on the row.
@@ -335,18 +219,6 @@ function matchLineupSaveQueued(compId, teamId, matchId) {
   const api = window.API;
   if (!api || typeof api.queuedLineupSave !== "function") return false;
   return !!api.queuedLineupSave(compId, teamId, { matchId });
-}
-
-// The ONE key of a bout row's lineup notice, per side. The same whichever way
-// the pick is written (a lineup position, or the bout itself), so the editable
-// row and the read-only row of a recorded kachinuki bout both find it.
-function lineupNoticeKey(side, idx) {
-  return `${side}:${idx}`;
-}
-
-// The row a notice was filed for: lineupNoticeKey's own shape, read back.
-function lineupNoticeRow(key) {
-  return Number(key.split(":")[1]);
 }
 
 const LINEUP_SIDES = ["a", "b"];
@@ -4185,77 +4057,13 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // render cannot advance the baseline past a board that was never shown.
   useEffect(() => { prevServerSubsRef.current = serverSubs; prevTapModeRef.current = tapMode; });
 
-  // Match ScoreEditorModal's dismiss contract: never close mid-submit
-  // (setState-after-unmount), AND confirm-then-discard when the user has
-  // unsaved sub-match edits. The earlier version only checked submitting,
-  // so an accidental backdrop/Esc silently lost up to 9 sub-match scores.
-  // leaveEditor is every way out that is not a write, Close and Prev/Next
-  // alike (operator ruling 2026-09-27: Prev/Next ask as Close does).
-  const leaveEditor = async (go) => {
-    // Same contract as ScoreEditorModal: never close while a save,
-    // decision, or daihyosen request is mid-flight.
-    if (submitting || decisionSubmitting || namesTyping) return;
-    // bc-evts stage 5: on a RUNNING match every scoring gesture is a tap already
-    // in the outbox (a pairing added by hand was written when it was added), so
-    // leaving discards nothing and asks nothing. A hantei ARM with no side picked
-    // is only a mode, not a result, so it is dropped with no write (the
-    // individual editor's rule too).
-    if (tapMode) {
-      go();
-      return;
-    }
-    // The one warning (R1, unsaved_entries.jsx): Discard entries drops them at
-    // once, as every other own action and host exit does, then leaves.
-    // With nothing unsaved it leaves in the same tick (no await).
-    if (isDirty && !(await confirmDiscardUnsaved(isDirty, LEAVE_MATCH_ANYWAY, onDiscardUnsaved))) return;
-    go();
-  };
-  // bc-dscn: a host that cannot close (the inline court console) has nothing
-  // to discard INTO, so it never prompts either.
-  const handleDismiss = () => (canClose ? leaveEditor(onClose) : undefined);
-  // bc-cfbd: the bounce of the tap that opened the overlay must not dismiss it.
-  const { openedRef, onClickCapture } = useOpenedTapGuard({ backdropOnly: true });
-  const goPrev = () => leaveEditor(onPrev);
-  const goNext = () => leaveEditor(onNext);
-
-  // Esc-to-close + ←/→ match nav, matching ScoreEditorModal. M/K/D/T/H ippon
-  // shortcuts are wired ONLY for kachinuki bout mode (one current bout, an
-  // unambiguous target — see scoreCurrentBoutWaza); fixed-format team scoring
-  // is many sub-matches and stays tap-only, and Enter-to-finish isn't wired.
-  const kbRef = useLatestRef({ submitting, readOnly, handleDismiss, canClose, onPrev, onNext, goPrev, goNext, prevMatch, nextMatch, kachinukiBoutMode, isNaginataTeam, scoreCurrentBoutWaza });
-  useEffect(() => {
-    const onKeyDown = (ev) => {
-      const s = kbRef.current;
-      if (s.submitting) return;
-      if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      // bc-dscn: Esc closes only where the host can close. On the inline court
-      // console it belongs to whatever has focus (e.g. an open fighter list),
-      // so it is left unhandled and not prevented.
-      if (ev.key === "Escape") { if (!s.canClose) return; ev.preventDefault(); s.handleDismiss(); return; }
-      if (window.isTextEntry(ev.target)) return;
-      // Keyed on the neighbour match as well as the callback, as in
-      // ScoreEditorModal: the Scores tab wires onPrev/onNext unconditionally,
-      // and with no neighbour they call scoreKeyOf(null), which throws.
-      if (ev.key === "ArrowLeft" && s.onPrev && s.prevMatch) { ev.preventDefault(); s.goPrev(); return; }
-      if (ev.key === "ArrowRight" && s.onNext && s.nextMatch) { ev.preventDefault(); s.goNext(); return; }
-      // mp-gmcg: keyboard ippon entry, KACHINUKI bout mode only (one current
-      // bout → unambiguous target; the general team editor has many). Mirrors
-      // the individual editor: blocked when any interactive element
-      // (input/button/link) has focus so name typing and native button
-      // activation still work.
-      if (s.readOnly || !s.kachinukiBoutMode || window.isInteractiveTarget(ev.target)) return;
-      if (ev.key.length !== 1) return;
-      const upper = ev.key.toUpperCase();
-      if (getValidPointKeys(s.isNaginataTeam).includes(upper)) {
-        ev.preventDefault();
-        // Shift → AKA (red, sideA); no Shift → SHIRO (white, sideB). ev.shiftKey
-        // (not uppercase) avoids Caps Lock misrouting.
-        s.scoreCurrentBoutWaza(ev.shiftKey ? "a" : "b", upper);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [kbRef]);
+  // The ways out, the keyboard and the pinned bars' heights live in
+  // admin_scoring_team_frame.jsx.
+  const isInline = variant === "inline";
+  const { bodyRef, dockRef, pinRef, openedRef, onClickCapture, goNext, goPrev, handleDismiss } = useTeamSheetChrome({
+    canClose, decisionSubmitting, isDirty, isInline, isNaginataTeam, kachinukiBoutMode, namesTyping, nextMatch,
+    onClose, onDiscardUnsaved, onNext, onPrev, prevMatch, readOnly, scoreCurrentBoutWaza, submitting, tapMode,
+  });
 
   // left = SHIRO (White), right = AKA (Red)
   const teamSides = [
@@ -4267,48 +4075,12 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
   // individual ScoreEditorModal).
   const dialogLabel = `Team score editor: ${m.sideB?.name || m.sideB || "Shiro"} vs ${m.sideA?.name || m.sideA || "Aka"}${m.court ? ` · Shiaijo ${m.court}` : ""}`;
 
-  // The bars the sheet pins cover whatever the page scrolls under them: the team
-  // header and result band at the top (.team-sheet-pin) and, on the inline hosts,
-  // the footer dock at the bottom. A control a scroll brings only just into view
-  // (a keyboard Tab onto it, scrollIntoView) would stop under one, so their
-  // heights are published (published_height.jsx) for the scroll margin the
-  // stylesheet gives the sheet's content, on the element whose scroll they
-  // affect. The inline hosts scroll the document under both bars. An overlay
-  // scrolls its body under the header alone: its footer sits outside the
-  // scrolling body and covers nothing.
-  const bodyRef = useRef(null);
-  const pinRef = useRef(null);
-  const dockRef = useRef(null);
-  const isInline = variant === "inline";
-  useLayoutEffect(() => {
-    const host = isInline ? document.documentElement : bodyRef.current;
-    const stops = [publishHeight(pinRef.current, host, "--team-pin-h")];
-    if (isInline) stops.push(publishHeight(dockRef.current, host, "--team-dock-h"));
-    return () => stops.forEach((stop) => stop());
-  }, [isInline]);
-
   const inner = (
     <>
-        <div className="editor-modal__head">
-          <div style={{ flex: 1 }}>
-            <div className="editor-modal__title" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span><TermAS name="shiaijo">Shiaijo</TermAS> {m.court} · {m.scheduledAt || "Now"}</span>
-              {headChip}
-            </div>
-            <div className="editor-modal__meta">
-              {editorMetaText(m)}
-              {encounterEnchoCount > 0 && <span className="editor-modal__meta-encho">{editorMetaText(m) ? ", " : ""}(E) Overtime ×{encounterEnchoCount}</span>}
-            </div>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
-            {(isComplete || m.status !== "running") && (
-              <div className="editor-head-pill" style={{ fontSize: 10, fontWeight: 700 }}>
-                {isComplete ? "Correction" : "Pre-match"}
-              </div>
-            )}
-            {canClose && <button className="btn btn--ghost btn--sm" onClick={handleDismiss} disabled={submitting || namesTyping} style={{ padding: "2px 8px" }}><Icon name="x" size={14} />Close</button>}
-          </div>
-        </div>
+        <TeamSheetHead
+          canClose={canClose} encounterEnchoCount={encounterEnchoCount} handleDismiss={handleDismiss} headChip={headChip}
+          isComplete={isComplete} m={m} namesTyping={namesTyping} submitting={submitting}
+        />
 
         <div className="editor-modal__body" ref={bodyRef}>
           {/* Inside `inner`, so the wide overlay and the narrow shiaijo inline
@@ -4317,123 +4089,12 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
           {/* Team header and result band, pinned together (bc-tmfd): the
               running total and the match identity stay in view while the
               bout rows scroll under them. */}
-          <div className="team-sheet-pin" ref={pinRef}>
-          <div className="sb-match">
-            {teamSides.map((s, idx) => (
-              <React.Fragment key={s.key}>
-                <div className={`sb-side sb-side--${s.color}`}>
-                  {/* No SHIRO/AKA pill: the half is tinted (bc-sccl, see the
-                      individual editor for the ruling). The numbered bout rows
-                      below this header have always been tint-only, so the whole
-                      board now reads one way. */}
-                  <SideLabel side={s.color} />
-                  {/* Team number chip: owned by numbered_name.jsx
-                      (the outer-side rule lives there). A recorded
-                      withdrawal's Kiken/Fus. rides beside the withdrawn team
-                      (WithdrawalMarkedName, bc-kcsh), never in the centre. */}
-                  <div className="sb-name">
-                    <WithdrawalMarkedName match={m} sideKey={s.key} side={s.color} name={s.name} number={s.number} rulingShown={rulingShown} />
-                  </div>
-                </div>
-                {idx === 0 && (
-                  <div className="sb-center">
-                    {/* Encounter-header separator, deliberately a plain "VS" —
-                        the same mp-42g entry-zone exemption as the individual
-                        editor's centre, per the SCOPE note in bracket.jsx (the
-                        master statement; change it there first). The
-                        result-projecting surface in this file is the per-bout
-                        row, which goes through renderTeamBoutMiddle → boutMiddle.
-                        Don't "fix" this one to match that one; they answer
-                        different questions. */}
-                    <div className="sb-vs">VS</div>
-                  </div>
-                )}
-              </React.Fragment>
-            ))}
-          </div>
-          {/* mp-gmcg band redesign (user-confirmed brief): in kachinuki the
-              centre cell carries BOUT-LOG FACTS while running (bout number +
-              last bout result; never a verdict: the old IV/PW-derived
-              "Aka wins" contradicted the End gate) and the verdict only on
-              completion, derived from the match winner. IV/PW demote to the
-              side cells (they still feed standings tie-breaks). Non-kachinuki
-              team matches keep RESULT + teamVerdictText: fixed formats ARE
-              decided by IV/PW. The running kachinuki scorer drops the band:
-              its fought bouts render as read-only rows (renderReadOnlyBout).
-              Totals are the editor's LOCAL tally, never teamIVPWFrom. */}
-          {!kachinukiBoutMode && (() => {
-            const kb = isKachinuki && !hasDaihyosen
-              ? kachinukiBandModel({
-                  subs, daihyosenIdx, isComplete,
-                  namesAt: playerNamesForBout,
-                  // RAW winner/sides (not pre-flattened to names): winnerSideLR
-                  // inside kachinukiBandModel needs the {id,name} shape to prefer
-                  // id equality over name (review: two teams CAN share a name).
-                  matchWinner: m.winner,
-                  matchDecision: m.decision,
-                  sideA: m.sideA, sideB: m.sideB,
-                  currentBout: parseInt(visiblePositions[visiblePositions.length - 1], 10) || undefined,
-                })
-              : null;
-            return (
-              <div className="team-summary">
-                {teamSides.map((ts, idx) => (
-                  <React.Fragment key={ts.key}>
-                    {/* idx 0 = SHIRO (left, default left-align); idx 1 = AKA, which
-                        sits in the right 1fr grid cell and must right-align to mirror
-                        SHIRO. */}
-                    <div className={`team-summary__side${idx === 1 ? " team-summary__side--right" : ""}`}>
-                      <div className="team-summary__label">{ts.label}</div>
-                      <div className="team-summary__stats">IV: {ts.iv} · PW: {ts.pw}</div>
-                    </div>
-                    {idx === 0 && (
-                      <div className="team-summary__side team-summary__side--center">
-                        {kb ? (
-                          <>
-                            <div className="team-summary__label">{kb.headline}</div>
-                            {kb.verdict
-                              ? <div className={`team-summary__verdict team-summary__verdict--${kb.verdictSide}`} data-testid="team-summary-verdict">{kb.verdict}</div>
-                              : (kb.fact ? <div className="team-summary__fact" data-testid="team-summary-fact">{kb.fact}</div> : null)}
-                          </>
-                        ) : (
-                          <>
-                            <div className="team-summary__label">Result</div>
-                            <div className="team-summary__verdict" data-testid="team-summary-result">{teamVerdictText}</div>
-                          </>
-                        )}
-                        {/* bc-kcsh: the recorded decision under the verdict
-                            while a withdrawal is in force (see
-                            teamVerdictText). */}
-                        {rulingShown && (
-                          <div className="team-summary__fact" data-testid="team-summary-decision">{withdrawalLabel(m.decision)}</div>
-                        )}
-                      </div>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            );
-          })()}
-          </div>
-          {/* One clear-a-mark hint for the whole encounter, after the team
-              names and before the first bout (operator ruling 2026-09-16,
-              bc-dnst). The team sheet repeats a row per bout, so the line
-              that sits under the marks on the individual board would be
-              noise here; it is stated once for the sheet instead. Same
-              words and same .sb-hint owner as that board, and shown on the
-              same condition: only while there is a mark to clear. Otherwise it
-              is held, not removed (operator ruling 2026-10-06, "Hold its
-              space"): .holds-space keeps its box and takes it out of the
-              accessibility tree, so the bout rows below never move when it
-              comes and goes (in kachinuki it goes at every Record bout and
-              returns with the next bout's first point, which shifted them
-              28.5 px under a quick second tap). */}
-          <div
-            className={`sb-hint sb-hint--encounter${anyMarkScored ? "" : " holds-space"}`}
-            data-testid="team-scoring-clear-hint"
-          >
-            Tap a scored mark to clear it
-          </div>
+          <TeamSheetPin
+            anyMarkScored={anyMarkScored} daihyosenIdx={daihyosenIdx} hasDaihyosen={hasDaihyosen} isComplete={isComplete}
+            isKachinuki={isKachinuki} kachinukiBoutMode={kachinukiBoutMode} m={m} pinRef={pinRef}
+            playerNamesForBout={playerNamesForBout} rulingShown={rulingShown} subs={subs} teamSides={teamSides}
+            teamVerdictText={teamVerdictText} visiblePositions={visiblePositions}
+          />
 
           {/* Individual match rows. In kachinuki mode only the
               current bout is rendered (see visiblePositions /
@@ -4487,762 +4148,55 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
             // it through unchanged. Other items are position strings: 
             // map them back to their canonical index in `positions`.
             if (React.isValidElement(pos)) return pos;
-            const idx = positions.indexOf(pos);
-            const s = subs[idx];
-            const t = subTotals[idx];
-            // Pull the per-side player + position label. existingSub
-            // (from the match) and lineup data are both consulted so the
-            // bout cell shows e.g. "Match 1 (Senpo): A. Tanaka vs B. Sato".
-            const isDaihyoRow = idx === daihyosenIdx;
-            const existingSubAtIdx = (m.subResults || []).find(sr => sr.position === (isDaihyoRow ? DAIHYOSEN_POSITION : idx + 1));
-            const posLabel = isDaihyoRow ? "Daihyosen" : positionLabelFor(teamSize, idx, existingSubAtIdx);
-            // No FIK position handle (Senpo/Jiho/...) for the daihyosen rep bout,
-            // nor for kachinuki: with winner-stays-on a bout is the previous
-            // winner vs the NEXT team's fighter, not "Jiho vs Jiho", so the label
-            // misleads. This is the single home for the rule (the read-only rows
-            // simply never render it).
-            // Resolve the player name occupying this position on each
-            // side: lineup data first (canonical when present), then the
-            // SubMatchResult.SideA/SideB strings from a prior score.
-            //
-            // 5-person teams use named position keys (senpo, jiho, ...);
-            // other sizes use the numeric string "1".."N". Try both
-            // shapes so this stays size-agnostic.
-            const posKey5 = (teamSize === 5 && idx < 5) ? POS_KEYS_5[idx] : null;
-            const posKeyN = String(positions[idx]);
-            // Same lineup→competitor resolution buildPatch uses (DRY).
-            const { aName: playerAName, bName: playerBName, aMemberId: playerAMemberId, bMemberId: playerBMemberId } = playerNamesForBout(idx);
-            // bc-pnum: the squad member label riding beside each side's name
-            // (squadLabelFor, defined above playerNamesForBout). bc-dnst: on
-            // a fixed-order numbered position with no resolved fighter yet,
-            // fall back to the seeded BLANK MEMBER's own label (slotLabelFor)
-            // -- the number belongs to that member, not to the row, so an
-            // unnamed position shows the number of the member a typed name
-            // will attach to. The daihyosen row has no such seeded per-row
-            // member, so it gets no fallback label. Under kachinuki only the
-            // FIRST bout is position-bound (senpo vs senpo, so row 1 is slot
-            // 1 on both sides); every later row's fighter follows the
-            // results, so an unresolved later row has no default to show.
-            const defaultSlotRow = !isDaihyoRow && (isKachinuki ? idx === 0 : idx + 1 <= teamSize);
-            const playerALabel = squadLabelFor("a", playerAMemberId, playerAName) || (defaultSlotRow ? slotLabelFor("a", idx + 1) : "");
-            const playerBLabel = squadLabelFor("b", playerBMemberId, playerBName) || (defaultSlotRow ? slotLabelFor("b", idx + 1) : "");
-
-            // Feature 2 / layout: each player's name select lives WITH that
-            // side's score controls (grouped, and aligned down the sheet),
-            // not in the position column. Compute the per-side name props here
-            // so they can ride on the rowSides entries below.
-            const lineupPosKey = posKey5 || posKeyN;
-            // A fixed-order lineup fields each fighter once, so a member already
-            // placed at ANOTHER position of this side's lineup is not offered
-            // for this row (bc-dnst click test: the list offered a fighter twice
-            // and let him be placed on two rows). Kachinuki rows are pairings,
-            // not positions, and legitimately repeat the fighter who stays on.
-            //
-            // bc-dnst: roster entries are now a mix of squad-member objects
-            // and plain legacy-name strings (rosterForSide above). An entry
-            // is dropped when its id appears in lineup.memberIds at another
-            // position, or its name matches a NON-BLANK name at another
-            // position; a blank-named object entry is compared by id only
-            // -- every blank slot shares the same empty name, so matching
-            // on name would hide every other blank slot the moment one of
-            // them is placed.
-            // Scoped exactly like the write: a kachinuki row past the first
-            // is a pairing, not a position, and legitimately repeats the
-            // fighter who stayed on, so its list is unfiltered and its pick
-            // never reaches the lineup guard (manualPath below); a row that
-            // DOES write a lineup position gets the filtered list.
-            const withoutPlacedElsewhere = (roster, lineup) => (
-              (isKachinuki && idx > 0) ? roster : rosterWithoutPlacedElsewhere(roster, lineup, lineupPosKey)
-            );
-            const rosterB = withoutPlacedElsewhere(rosterForSide(m.sideB, lineupB, squadB), lineupB);
-            const rosterA = withoutPlacedElsewhere(rosterForSide(m.sideA, lineupA, squadA), lineupA);
-            // Where this row's pick on each side files its notice, and where the
-            // row looks for it (rowSides below).
-            const noticeKeyB = lineupNoticeKey("b", idx);
-            const noticeKeyA = lineupNoticeKey("a", idx);
-            // member (LineupNameInput's second onSelect argument) is the
-            // picked squad-member object when the operator chose one of the
-            // row's numbered entries; it is undefined for a typed/"+ Add"
-            // name, exactly like buildInlineLineupWrite's own optional arg.
-            const pickPlayer = (side, noticeKey) => (value, member) => {
-              submitInlineLineup({ side, noticeKey, posKey: lineupPosKey, value, member });
-            };
-            // mp-gmcg: a manually-added bout has no lineup key (positions
-            // beyond teamSize are not valid lineup keys) and no server
-            // entry, so its player picks are stored on the local sub state
-            // (aName/bName) and ride the subResult itself. The picker is
-            // forced to render even with an empty roster so a free-typed
-            // name ("+ Add …") is always possible.
-            //
-            // bc-dnst: pickManual also takes the picked squad-member object
-            // (LineupNameInput's second onSelect argument) and stores its id
-            // on the sub as `${sideKey}MemberIdOverride`, alongside the name.
-            // playerNamesForBout below reads it ahead of the name-based
-            // overrideId lookup, which cannot resolve a BLANK squad slot (an
-            // empty name matches nothing uniquely) -- storing the id directly
-            // is what lets the row's member-number label follow a picked
-            // blank slot the same way it does for a within-teamSize pick.
-            const isManualRow = isKachinuki && !isDaihyoRow && manualBouts.includes(idx + 1);
-            // The write itself (pickManualBoutName above, module scope) is
-            // hoisted out of this row closure; this factory just binds it to
-            // the row's own sub/index and this side's key, mirroring
-            // pickPlayer above.
-            const pickManual = (side, noticeKey, squad, teamId) => (value, member) => {
-              setLineupNotice(null);
-              // A rename waits on the server, and the side can be given another team
-              // meanwhile: the member it names is then the old team's, which is not put in
-              // the new team's list nor reported in its row (submitInlineLineup's rule).
-              const sideChangedNotice = sideChangedGuard(side, noticeKey);
-              return pickManualBoutName({
-                sub: tapMode ? withBoardFighters(idx) : s, idx, sideKey: `${side}Name`, memberIdKey: `${side}MemberIdOverride`, squad, teamId,
-                compId: m.compId, password, updateSub: pickSub,
-                onRenamed: (written) => { if (!sideChangedNotice()) wroteSideMembers(side, written); },
-                // A self-run competitor cannot open the Lineups page, so they are
-                // pointed at the organizer, as the server's own refusals do.
-                onRenameFailed: (typed, e) => {
-                  if (!mountedRef.current || sideChangedNotice()) return false;
-                  setLineupNotice({
-                    key: noticeKey,
-                    tone: "warn",
-                    text: `"${typed}" was used for this bout, but the team member could not be renamed. ${memberRefusalNote({ code: e && e.code, reason: e && e.message }, selfReport ? "Ask the tournament organizer to rename them." : "Rename them on the Lineups page.")}`,
-                  });
-                  return true;
-                },
-              }, value, member);
-            };
-            // mp-gmcg: a kachinuki side with NO resolved name AND no lineup
-            // route gets a free-typed name input riding the sub (like a
-            // manual row). This covers the one-sided WALKOVER SLOT the engine
-            // appends when a hikiwake empties one advisory roster (spec 006
-            // decision 2): the operator can fill the empty side to keep
-            // fighting (taisho rule / a fighter the app has never seen)
-            // instead of taking the walkover fusensho. Scoped tightly: for
-            // positions 1..teamSize with a roster present, name picks keep
-            // routing through the INLINE LINEUP submit (the existing flow);
-            // the free path applies only where that route cannot work —
-            // position beyond teamSize (not a valid lineup key, the PUT
-            // would 4xx) or no roster to pick from.
-            const freeNameA = isKachinuki && !isDaihyoRow && !playerAName
-              && (idx + 1 > teamSize || !(rosterA && rosterA.length));
-            const freeNameB = isKachinuki && !isDaihyoRow && !playerBName
-              && (idx + 1 > teamSize || !(rosterB && rosterB.length));
-            // bc-dnst: under kachinuki only the FIRST row is a lineup position
-            // (senpo vs senpo); every later row's fighter follows the results
-            // (kachinukiHidesLineupPosition states the same rule for display),
-            // and a row beyond teamSize has no valid lineup key at all (the
-            // server only accepts "1".."teamSize", or the five FIK names). A
-            // pick on any such row is a correction of THAT BOUT's fighter, so
-            // it rides the sub (pickManual) and never becomes a lineup PUT:
-            // routed by row index it 400'd on "6" for a 5-person team, and
-            // for rows 2..N it rewrote the roster ORDER while the list, which
-            // rightly offers the fighter who stayed on, tripped the one-
-            // position-per-member refusal on a pick the app itself offered.
-            // Must NOT depend on whether a name already resolved, or a pick
-            // made after the bout log named the row would route differently.
-            const kachinukiPastFirst = isKachinuki && !isDaihyoRow && idx > 0;
-            // Whether a side's picker takes the manual path (the pick rides
-            // the sub, no lineup write), computed once per side so the box's
-            // visibility (`forceInput`) and its handler (`onSelectName`) can
-            // never disagree on it.
-            // bc-evts stage 5: on a running match a bout's fighter is a bout.fighter
-            // tap, which only a bout past the first takes (the first bout's fighters
-            // are the lineup's). bc-kno1: the server seats bout 1 from the match's
-            // lineup on every write, whatever the match's status
-            // (ReseatKachinukiOpenersTx), so a fighter named on bout 1 any other way
-            // is overruled by the seat. So the FIRST row's pick goes through the
-            // lineup, running or not, a free name included, as a roster pick does
-            // (a manual row is numbered from bout 2, so it is never the first).
-            // Positional: the box still renders there with an empty roster, since
-            // bout 1 is a lineup slot (lineupSlot below).
-            // One exception, a kachinuki side whose lineup read FAILED (not one still
-            // out, which is refused and read again): its bout 1 is named by hand, on
-            // the row like a later bout, since there is no lineup to go through. The
-            // server seats nobody on bout 1 while it cannot read the lineup, and
-            // seats the lineup's fighter once it can (the hand name stays only when
-            // it is that fighter).
-            const firstRowIsLineup = !isDaihyoRow && idx === 0;
-            const handNamedFirstB = isKachinuki && firstRowIsLineup && lineupFailedB;
-            const handNamedFirstA = isKachinuki && firstRowIsLineup && lineupFailedA;
-            const manualPathB = handNamedFirstB || (!firstRowIsLineup && (isManualRow || kachinukiPastFirst || freeNameB));
-            const manualPathA = handNamedFirstA || (!firstRowIsLineup && (isManualRow || kachinukiPastFirst || freeNameA));
-            // bc-dhrp: the representative bout's picker (submitRepresentative). It is
-            // offered whenever the row is open to this viewer: a participant's sheet
-            // (selfReport) offers it only while the match runs, and the judges'
-            // decision on the row locks it (repBoutDecidedForParticipant). Its roster
-            // is the team's whole squad: a representative is usually fielded at a
-            // numbered position already, so the placed-elsewhere filter does not apply.
-            const repPickable = isDaihyoRow && !repBoutDecidedForParticipant && (!selfReport || m.status === "running");
-            const repRosterFor = (side, lineup, squad) => (repPickable ? rosterForSide(side, lineup, squad) : []);
-            // A list pick is the member itself; a typed name is resolved (submitRepresentative);
-            // a box cleared empties the pick. Nothing here writes a lineup.
-            const pickRepresentative = (side, noticeKey, priorId) => (value, member) => {
-              setLineupNotice(null);
-              const seq = newRepPick(side);
-              if (member && member.id) { pickDaihyosenRepresentative({ idx, side, updateSub: pickSub }, member); return; }
-              if (!value) { pickDaihyosenRepresentative({ idx, side, updateSub: pickSub }, null); return; }
-              submitRepresentative({ side, noticeKey, idx, value, priorId, seq });
-            };
-
-            // One picker per side: the representative row's (bc-dhrp: the team's whole squad,
-            // and a pick writes the representative's id) or the bout row's (lineup, manual
-            // or free name). Its roster, box visibility and handler are derived together, so
-            // they cannot disagree on which path a side takes.
-            // The handler is held apart from the roster and visibility (sideActions below)
-            // but takes the same branches, side by side.
-            const pickerB = isDaihyoRow
-              ? { roster: repRosterFor(m.sideB, lineupB, squadB), forceInput: repPickable }
-              : { roster: rosterB, forceInput: manualPathB };
-            const onSelectNameB = isDaihyoRow
-              ? pickRepresentative("b", noticeKeyB, s.bMemberIdOverride)
-              : (manualPathB ? pickManual("b", noticeKeyB, squadB, teamBId) : pickPlayer("b", noticeKeyB));
-            const pickerA = isDaihyoRow
-              ? { roster: repRosterFor(m.sideA, lineupA, squadA), forceInput: repPickable }
-              : { roster: rosterA, forceInput: manualPathA };
-            const onSelectNameA = isDaihyoRow
-              ? pickRepresentative("a", noticeKeyA, s.aMemberIdOverride)
-              : (manualPathA ? pickManual("a", noticeKeyA, squadA, teamAId) : pickPlayer("a", noticeKeyA));
-
-            // The read-only representative row (no picker: repPickable is false, as a
-            // participant's sheet is once decided or not running) names an unpicked side by
-            // its team, as the read-only scoreboards do (resolveBoutSideName's daihyosen rule).
-            // A pickable box keeps its "Representative" placeholder, and a picked side shows
-            // its representative. Display only: buildPatch sends what it always has.
-            const repTeamWhenUnpicked = (memberId, teamName) => (isDaihyoRow && !repPickable && !memberId ? teamName : "");
-            // Each row: [left side, center score, right side]: left=SHIRO, right=AKA
-            // A manual points or fouls edit ends the per-bout fusensho
-            // (updateSubScore: the maru marks go, struck points stay,
-            // the _preFusensho snapshot is discarded) so the bout becomes a
-            // regular fought score once the operator intervenes. Taking a mark
-            // off the side the fusensho went against is a correction and keeps
-            // it (applyBoutScoreEdit). Re-applying via the Fusensho button
-            // captures a fresh snapshot from the current state.
-            // onIncrement applies the FIK 2-foul rule via applyFoulIncrement:
-            // the 2nd foul auto-awards an H to the OPPONENT and resets this
-            // side's foul counter; it ends a fusensho the same way.
-            // bc-dnst (operator ruling 2026-09-15): every numbered bout
-            // position (not the daihyosen rep bout) shows a typeable name
-            // box even when the team has no roster metadata to offer -- a
-            // fixed-order team registered without members used to fall back
-            // to a static dash there. `lineupSlot` marks that a row IS such
-            // a position, and is added to the render gate below regardless
-            // of roster/forceInput so the box always renders for it.
-            const rowSides = [
-              {
-                key: "b", tapKey: `${idx}:b`, pts: s.bPts, fouls: s.bFouls,
-                color: "shiro", label: "Shiro",
-                // The daihyosen is a representative bout, not a lineup position:
-                // "daihyosen" is not a valid lineup key (domain/team_lineup.go
-                // accepts only senpo/… or "1".."N"), so a name pick there would
-                // 4xx, so the picker here writes the representative's member id
-                // instead (submitRepresentative).
-                // bc-dnst: playerName is the DISPLAYED name only -- a rename
-                // reaches a bout already fought via resolveBoutSideDisplayName
-                // (id-first against the current squad), while playerBName
-                // itself (used by squadLabelFor above and by buildPatch's own
-                // playerNamesForBout on the wire) stays the stored/resolved
-                // name untouched. This covers both the live LineupNameInput's
-                // `value` and the read-only static row, which both render
-                // from this same prop.
-                playerName: resolveBoutSideDisplayName({ squad: squadB, memberId: playerBMemberId, storedName: playerBName }) || repTeamWhenUnpicked(playerBMemberId, sideBName),
-                memberId: playerBMemberId,
-                memberLabel: playerBLabel, ...pickerB,
-                noticeKey: noticeKeyB,
-                lineupSlot: !isDaihyoRow && idx + 1 <= teamSize,
-              },
-              {
-                key: "a", tapKey: `${idx}:a`, pts: s.aPts, fouls: s.aFouls,
-                color: "aka", label: "Aka",
-                // See SHIRO note above.
-                // bc-dnst: displayed name only, see the SHIRO note above.
-                playerName: resolveBoutSideDisplayName({ squad: squadA, memberId: playerAMemberId, storedName: playerAName }) || repTeamWhenUnpicked(playerAMemberId, sideAName),
-                memberId: playerAMemberId,
-                memberLabel: playerALabel, ...pickerA,
-                noticeKey: noticeKeyA,
-                lineupSlot: !isDaihyoRow && idx + 1 <= teamSize,
-              },
-            ];
-            // What each side's controls do, by side key. Kept out of rowSides, which
-            // the row hands to functions as it renders, and reached only from a
-            // handler or a handler prop, since these read refs when they run.
-            const sideActions = {
-              b: {
-                addPt: (cc) => addBoutPoint(idx, "b", cc),
-                removePt: (slot) => removeBoutMark(idx, "b", slot),
-                decFoul: () => removeBoutFoul(idx, "b"),
-                onIncrement: () => addBoutFoul(idx, "b"),
-                onSelectName: onSelectNameB,
-              },
-              a: {
-                addPt: (cc) => addBoutPoint(idx, "a", cc),
-                removePt: (slot) => removeBoutMark(idx, "a", slot),
-                decFoul: () => removeBoutFoul(idx, "a"),
-                onIncrement: () => addBoutFoul(idx, "a"),
-                onSelectName: onSelectNameA,
-              },
-            };
-
-            // Sub-bout is decided once either side reaches 2 ippons.
-            const subBoutDecided = isBoutDecided(s.aPts, s.bPts);
-            // The representative bout the judges decided, on the public page:
-            // shown, not offered (see repBoutDecidedForParticipant).
-            const rowLocked = isDaihyoRow && repBoutDecidedForParticipant;
-
-            // The side key ("a"/"b") that won the hantei on this row, else "".
-            const dhHantei = isDaihyoRow && daihyosenTied ? daihyosenHantei : "";
-            // One shape for both sides. Everything that differs is derived from
-            // the side itself rather than passed in, so a caller cannot pair a
-            // side with the other side's slot index or testid: aka renders its
-            // pair reversed (so each side's first ippon stays on its name side),
-            // and only the hantei winner carries an Ht.
-            const ptSlots = (rs) => {
-              const htSlot = hanteiSlot(dhHantei === rs.key, rs.pts);
-              // sideSlotOrder: the same visual mirror the read-only scoreboard
-              // applies, so the editor and the board can never disagree about
-              // which cell is a side's outer (name-side) one.
-              const order = sideSlotOrder(rs.color);
-              // A fusensho's maru circles are not the operator's to remove one by
-              // one: the pressed Fusensho button is their undo (bc-emsl).
-              const defaultWin = s.fusensho === rs.key;
-              return order.map(i => {
-                const isHt = htSlot === i;
-                const mark = rs.pts[i];
-                return (
-                  <button key={i} className={`editor-side__pt ${(isHt || mark) ? "editor-side__pt--filled" : ""}`}
-                    data-testid={isHt ? `team-daihyosen-ht-${rs.color}` : undefined}
-                    // The Ht chip mutates the hantei verdict, so it obeys the
-                    // same submit-time freeze as the arm/pick/Cancel controls;
-                    // an un-guarded click mid-save would clear the local
-                    // verdict while the in-flight patch records it. On the
-                    // public self-run page it only shows the organiser's
-                    // verdict: a participant cannot undo a hantei, nor take
-                    // a mark off the bout it decided (bc-dhas).
-                    disabled={readOnly || rowLocked || (isHt && (selfReport || submitting || decisionSubmitting))}
-                    onClick={() => {
-                      if (isHt) { clearHantei(); return; }
-                      // bc-emsl: a tap on an EMPTY slot, or on a fusensho's
-                      // maru circle, clears nothing, so it must write nothing. setPts
-                      // ends a Tie or a Fusensho and autosaves, which silently
-                      // un-tied a bout. Same rule as the individual editor's
-                      // removePt; the slot stays enabled, the tap is inert.
-                      if (mark === undefined || defaultWin) return;
-                      // Taking a mark back off, then tapping the right letter,
-                      // is never a bounce (bc-dtip).
-                      clearTap(ipponTapRef, rs.tapKey);
-                      sideActions[rs.key].removePt(i);
-                    }}
-                    title={isHt ? (selfReport ? "Hantei winner (judges' decision)" : "Hantei winner: click to undo") : (!mark || rowLocked) ? undefined : defaultWin ? "Awarded by fusensho: use Fusensho to undo" : "Click to remove"}>
-                    {isHt ? "Ht" : (mark || "·")}
-                  </button>
-                );
-              });
-            };
-
-            // The centre carries the SINGLE-SOURCE boutMiddle projection only
-            // (vs/X/(E)/(DH)) — never restated here, and never a result mark or
-            // a numeric bout score (CLAUDE.md). A hantei winner already reaches
-            // t.winner via boutWinnerSide, so no extra argument is needed.
-            const scoreDisplay = renderTeamBoutMiddle(s, t, isDaihyoRow);
-
             return (
-              <div key={idx} className={"team-sub-match" + (idx === editingDoneBoutIdx ? " team-sub-match--correcting" : "")}>
-                <div className="team-sub-match__pos" title={posLabel}>
-                  {/* mp-gmcg: a bout opened for correction gets the same black
-                      triangle as its collapsed row, now pointing down (rotated
-                      via --open) and clickable to collapse it back. Only the
-                      corrected past bout carries it; the live current bout does
-                      not (it is never collapsible). */}
-                  {idx === editingDoneBoutIdx && (
-                    <button type="button" className="tsm-caret-btn" data-testid={`kachinuki-done-collapse-${idx}`}
-                      aria-label={`Collapse bout ${idx + 1}`} aria-expanded={true} onClick={closeDoneBoutEdit}>
-                      {/* bc-tp44: only the glyph rotates. Rotating the button
-                          itself made its 44x36 tap box hit-test as 36x44. */}
-                      <Icon name="chevron-right" size={12} className="tsm-caret tsm-caret--open" />
-                    </button>
-                  )}
-                  {/* Bout number only: the FIK position abbreviations
-                      (Sen/Ji/Chu/Fuk/Tai) that used to ride under it were
-                      removed on operator ruling 2026-09-15 (bc-dnst); the
-                      number is the size-agnostic anchor and the full position
-                      name stays in the row's title. Daihyosen (the rep bout)
-                      shows "DH". */}
-                  <span className="team-sub-match__pos-num">{isDaihyoRow ? "DH" : idx + 1}</span>
-                </div>
-                <div className="team-sub-match__row">
-                  {rowSides.map((rs, rsIdx) => (
-                    <React.Fragment key={rs.key}>
-                      <div className={`team-sub-match__side team-sub-match__side--${rs.color} ${rsIdx === 1 ? "team-sub-match__side--right" : ""}`}>
-                        {/* Name picker grouped with this side's score controls:
-                            a typeable picker (filter the roster as you type, or
-                            write a name) so operators can set the order live.
-                            Lineups are always editable. bc-dnst (operator
-                            ruling 2026-09-15): every numbered position
-                            (rs.lineupSlot) gets this box even with no roster
-                            metadata at all, so a fixed-order team registered
-                            without members can still name its fighters bout by
-                            bout; the static fallback remains only for the
-                            daihyosen row a participant cannot pick on (see
-                            repPickable), and for a row beyond teamSize that is
-                            not a kachinuki free/manual bout. No side chip here:
-                            the header badge names the side once and the tinted
-                            box carries it down the sheet. */}
-                        <div className="tsm-name">
-                          {rs.memberLabel && <span className="tsm-member-label" style={SQUAD_MEMBER_LABEL_STYLE} data-testid={`team-sub-match-member-label-${rs.color}`}>{rs.memberLabel}</span>}
-                          {rs.lineupSlot || (rs.roster && rs.roster.length > 0) || rs.forceInput ? (
-                            <LineupNameInput
-                              value={rs.playerName || ""}
-                              roster={rs.roster}
-                              color={rs.color}
-                              disabled={readOnly}
-                              // A slot picked by NUMBER and not yet named is a
-                              // real placement with an empty name, so the clear
-                              // control's `value || clearable` gate is false and
-                              // the row had no way out but picking someone else.
-                              // The Up Next panel passes this for exactly that
-                              // case; only this host was missed (bc-dnst).
-                              clearable={!!rs.memberId}
-                              placeholder={isDaihyoRow ? "Representative" : undefined}
-                              ariaLabel={`${posLabel} ${rs.label} player`}
-                              // A pick from the list closes it, and the list
-                              // drops over this side's ippon buttons, so a double
-                              // tap's second tap would score the ippon it
-                              // uncovered (bc-flst). Only that pick stamps the
-                              // bout list's bounce ref, as opening a fought bout
-                              // does (bc-kbrw), over the list's own box alone (a
-                              // tap on another bout counts, S3): a typed name
-                              // committed by tapping an ippon button lands on a
-                              // visible target, and that tap must score.
-                              onListPick={stampBoutList}
-                              onSelect={sideActions[rs.key].onSelectName}
-                            />
-                          ) : (
-                            /* The read-only branch: a daihyosen row offers no
-                               picker on a participant's sheet once the judges
-                               decided it or while the match is not running
-                               (repPickable). It shows the picked representative,
-                               else the side's team name (repTeamWhenUnpicked), and
-                               "-" only where a row names no one. It never gets
-                               LineupNameInput's `<position> <side> player`
-                               aria-label. Removing the visible SHIRO/AKA chip
-                               (operator ruling: the side is named once, by the
-                               header badge) therefore left this one row with no
-                               side in text at all, only tint and position. The
-                               ruling explicitly allows aria-labels to name the
-                               side, so the label moves here rather than the
-                               chip coming back (bc-dnst). */
-                            rs.playerName
-                              ? <span className="tsm-name__static" aria-label={`${posLabel} ${rs.label}: ${rs.playerName}`}>{rs.playerName}</span>
-                              : <span className="tsm-name__static tsm-name__static--empty" aria-label={`${posLabel} ${rs.label}: no player named`}>-</span>
-                          )}
-                        </div>
-                        {renderLineupNotice(rs.noticeKey)}
-                        {/* Row 1: the ippon mark buttons and the per-bout
-                            Fusensho button (layout: the .tsm-row-1 compact rules
-                            in styles.css). Fusensho awards the bout 2-0
-                            to this side as maru; the other side keeps what it
-                            struck. Re-clicking the active side undoes it; manual
-                            pts/fouls edits while active end it, except taking a
-                            mark off the other side (updateSubScore). */}
-                        <div className="tsm-row-1">
-                          {/* Buttons only: the scored ippon letters show in the
-                              centre column (between the two competitors), like an
-                              individual bout. H (hansoku point) renders as △ there. */}
-                          <div className="team-sub-match__btns">
-                            {getIpponButtons(isNaginataTeam).map(cc => (
-                              <button key={cc} className={`ipt-btn ipt-btn--sm ${cc === "H" ? "ipt-btn--h" : ""}`}
-                                onClick={(ev) => tapIppon(ev, rs.tapKey, () => sideActions[rs.key].addPt(cc))}
-                                disabled={readOnly || subBoutDecided || rowLocked}>{cc}</button>
-                            ))}
-                          </div>
-                          <div className="tsm-fusensho">
-                            <button
-                              data-testid="scoring-modal-fusensho-button"
-                              type="button"
-                              className={`btn btn--sm holds-label ${s.fusensho === rs.key ? "btn--primary" : ""}`}
-                              onClick={() => (fusenshoAllowed(s, rs.key) ? setFusenshoFor(idx, rs.key) : setFusenshoRefusal(rs.tapKey))}
-                              disabled={readOnly || rowLocked}
-                              aria-disabled={fusenshoAllowed(s, rs.key) ? undefined : "true"}
-                              title={fusenshoButtonTitle(s, rs, rowSides[1 - rsIdx])}
-                              // Holds its place (operator decision F1, 2026-10-19,
-                              // as Encho / Undo encho do): the button keeps room
-                              // for its longer label in both states (.holds-label,
-                              // data-reserve), so pressing it never moves it or
-                              // wraps it onto another line, and a quick second
-                              // tap lands on it again, never on H beside it.
-                              data-reserve={FUSENSHO_PRESSED_LABEL}
-                            >
-                              <span className="holds-label__text">{s.fusensho === rs.key ? FUSENSHO_PRESSED_LABEL : "Fusensho"}</span>
-                            </button>
-                          </div>
-                        </div>
-                        {fusenshoRefusal === rs.tapKey && !fusenshoAllowed(s, rs.key) && (
-                          <div className="tsm-fusensho-why" role="status" data-testid="scoring-modal-fusensho-refused">
-                            {fusenshoButtonTitle(s, rs, rowSides[1 - rsIdx])}
-                          </div>
-                        )}
-                        {/* The independent foul stepper. The `+` button
-                            calls onIncrement which applies the FIK 2-foul rule
-                            via applyFoulIncrement (auto-award H to opponent,
-                            reset counter to 0). The discharged H is physically in
-                            the opponent's pts array: no derived display. */}
-                        <div className="tsm-fouls" data-testid={`scoring-modal-hansoku-${rs.color}`}>
-                          <span className="tsm-fouls__label">Fouls</span>
-                          <div className="tsm-fouls__controls">
-                            <button className="tsm-fouls__btn" aria-label={`Remove a ${rs.label} foul`} onClick={() => sideActions[rs.key].decFoul()} disabled={readOnly || rs.fouls === 0 || rowLocked}>−</button>
-                            <span className={`tsm-fouls__count ${rs.fouls >= 1 ? "tsm-fouls__count--warn" : ""}`}>{rs.fouls}</span>
-                            <button className="tsm-fouls__btn" aria-label={`Add a ${rs.label} foul`} onClick={(ev) => tapFoulIncrement(ev, rs.tapKey, sideActions[rs.key].onIncrement)} disabled={readOnly || subBoutDecided || rowLocked}>+</button>
-                          </div>
-                        </div>
-                      </div>
-                      {rsIdx === 0 && (
-                        <div className="team-sub-match__center">
-                          <div className="tsm-center-marks">
-                          <div className="tsm-center-pts tsm-center-pts--shiro">
-                            {/* Outstanding hansoku → red ▲ between the competitor's
-                                name and that side's ippon slots, so rendered before
-                                the slots. A 2nd foul discharges to an H ippon for the
-                                opponent and clears this. (FIK Table 2, p.16 Taisho
-                                row; running_a_kendo_tournament.md: ▲ next to name.) */}
-                            {rowSides[0].fouls >= 1 && <span className="tsm-foul-tri" title="Hansoku: 1 foul">▲</span>}
-                            {ptSlots(rowSides[0])}
-                          </div>
-                          <div className={`team-sub-match__score ${scoreDisplay && t.winner === "b" ? "team-sub-match__score--a-win" : scoreDisplay && t.winner === "a" ? "team-sub-match__score--b-win" : ""}`}>
-                            {scoreDisplay}
-                          </div>
-                          <div className="tsm-center-pts tsm-center-pts--aka">
-                            {/* Aka fills outside-in: its first ippon sits in the
-                                outer (right) one of its OWN two slots, nearest the
-                                Aka name, so render the slots in reverse (pts[1] then
-                                pts[0]). The pair itself stays inside, flanking the
-                                centre score (FIK Table 2, p.16). */}
-                            {ptSlots(rowSides[1])}
-                            {/* Outstanding hansoku → red ▲ between the Aka name and
-                                that side's ippon slots, so after the reversed slots. */}
-                            {rowSides[1].fouls >= 1 && <span className="tsm-foul-tri" title="Hansoku: 1 foul">▲</span>}
-                          </div>
-                          </div>
-                          {/* Per-bout tie toggle, directly beneath the centre
-                              marks: pressing it puts an X on the centre line
-                              (hikiwake). Hidden once a side has decided the bout,
-                              and on the daihyosen (its own hantei flow). */}
-                          {!isDaihyoRow && !subBoutDecided && (
-                            <div className="team-sub-match__tie">
-                              <button
-                                type="button"
-                                data-testid="scoring-modal-tie-button"
-                                className={`btn btn--sm ${s.draw ? "btn--primary" : ""}`}
-                                onClick={() => setDrawFor(idx)}
-                                disabled={readOnly}
-                                title={s.draw ? "Undo tie" : "Mark this bout a draw (hikiwake)"}
-                              >
-                                {s.draw ? "✓ Tie (hikiwake)" : "Tie (hikiwake)"}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </React.Fragment>
-                  ))}
-                </div>
-              </div>
+              <TeamBoutRow
+                key={positions.indexOf(pos)} pos={pos}
+                addBoutFoul={addBoutFoul} addBoutPoint={addBoutPoint} clearHantei={clearHantei}
+                closeDoneBoutEdit={closeDoneBoutEdit} daihyosenHantei={daihyosenHantei}
+                daihyosenIdx={daihyosenIdx} daihyosenTied={daihyosenTied}
+                decisionSubmitting={decisionSubmitting} editingDoneBoutIdx={editingDoneBoutIdx}
+                fusenshoRefusal={fusenshoRefusal} ipponTapRef={ipponTapRef} isKachinuki={isKachinuki}
+                isNaginataTeam={isNaginataTeam} lineupA={lineupA} lineupB={lineupB}
+                lineupFailedA={lineupFailedA} lineupFailedB={lineupFailedB} m={m}
+                manualBouts={manualBouts} mountedRef={mountedRef} newRepPick={newRepPick}
+                password={password} pickSub={pickSub} playerNamesForBout={playerNamesForBout}
+                positions={positions} readOnly={readOnly} removeBoutFoul={removeBoutFoul}
+                removeBoutMark={removeBoutMark} renderLineupNotice={renderLineupNotice}
+                repBoutDecidedForParticipant={repBoutDecidedForParticipant}
+                rosterForSide={rosterForSide} selfReport={selfReport} setDrawFor={setDrawFor}
+                setFusenshoFor={setFusenshoFor} setFusenshoRefusal={setFusenshoRefusal}
+                setLineupNotice={setLineupNotice} sideAName={sideAName} sideBName={sideBName}
+                sideChangedGuard={sideChangedGuard} slotLabelFor={slotLabelFor} squadA={squadA}
+                squadB={squadB} squadLabelFor={squadLabelFor} stampBoutList={stampBoutList}
+                subTotals={subTotals} submitInlineLineup={submitInlineLineup}
+                submitRepresentative={submitRepresentative} submitting={submitting} subs={subs}
+                tapFoulIncrement={tapFoulIncrement} tapIppon={tapIppon} tapMode={tapMode}
+                teamAId={teamAId} teamBId={teamBId} teamSize={teamSize}
+                withBoardFighters={withBoardFighters} wroteSideMembers={wroteSideMembers}
+              />
             );
           })}
           </div>
 
-          {/* Bout-list actions, one row (bc-dnst). Both are secondary: Record
-              bout stays the primary flow (the server auto-appends the pairing
-              it can infer).
-              mp-gmcg: manual next bout is the unknown-roster continue path (team
-              sizes are unregulated, so the server may not know the next
-              fighter); it is disabled until the current bout is scored and at
-              the theoretical kachinuki bout cap. Remove is the explicit undo for
-              a bout appended by mistake, shown only when the current bout is an
-              unscored EXTRA (a prior bout was scored), i.e. exactly the row the
-              End-match strip would drop, made visible and reversible on the spot
-              instead of silent.
-              Each hint is a VISIBLE span, because a title tooltip is
-              unreachable on the tablets operators score on; the buttons keep
-              their title only as extra detail for pointer users. */}
-          {(kachinukiBoutMode || kachinukiBoutRemovable) && (
-            <div className="kachinuki-bout-actions">
-              {kachinukiBoutMode && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    data-testid="kachinuki-add-bout-button"
-                    onClick={addManualBout}
-                    disabled={readOnly || submitting || (!kachinukiCurrentBoutPlayed && !kachinukiNoLiveBout) || kachinukiNextManualPos > kachinukiMaxBouts}
-                    title={!kachinukiCurrentBoutPlayed && !kachinukiNoLiveBout
-                      ? "Score the current bout first"
-                      : kachinukiNextManualPos > kachinukiMaxBouts
-                      ? "Bout limit reached"
-                      : "Add the next pairing yourself when it isn't added automatically"}
-                  >
-                    + Add next bout manually
-                  </button>
-                  <span className="kachinuki-bout-actions__hint">
-                    pick or type both fighters on the new row
-                  </span>
-                </>
-              )}
-              {kachinukiBoutRemovable && (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    data-testid="kachinuki-remove-bout-button"
-                    onClick={(ev) => boutChangeTap("bout", removeCurrentBout)(ev)}
-                    disabled={readOnly || submitting}
-                    title="Remove this empty bout: added by mistake. Nothing has been recorded for it, so nothing is lost."
-                  >
-                    <Icon name="x" size={14} />Remove this bout
-                  </button>
-                  <span className="kachinuki-bout-actions__hint">
-                    nothing scored yet
-                  </span>
-                  {removeBoutErr && (
-                    <span data-testid="kachinuki-remove-bout-error" className="kachinuki-bout-actions__error">{removeBoutErr}</span>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          <KachinukiBoutControls
+            kachinukiBoutMode={kachinukiBoutMode} kachinukiBoutRemovable={kachinukiBoutRemovable}
+            kachinukiCurrentBoutPlayed={kachinukiCurrentBoutPlayed} kachinukiNoLiveBout={kachinukiNoLiveBout}
+            kachinukiNextManualPos={kachinukiNextManualPos} kachinukiMaxBouts={kachinukiMaxBouts}
+            addManualBout={addManualBout} removeCurrentBout={removeCurrentBout} removeBoutErr={removeBoutErr}
+            boutChangeTap={boutChangeTap} readOnly={readOnly} submitting={submitting}
+          />
 
-          {/* mp-4pc: hantei affordance for the daihyosen: the rep bout is
-              the only team sub-bout that may be decided by judges (FIK 7-5 /
-              29-6). Encho is optional: a tied daihyosen may be taken straight
-              to a judges' decision. Mounts whenever a daihyosen exists;
-              arming requires a tied scoreline. The chosen winner rides onto
-              the position DAIHYOSEN_POSITION sub (decidedByHantei) when the operator saves.
-              A participant on the public self-run page (selfReport) runs the
-              representative bout like any bout but is offered no hantei: a
-              judges' decision stays the organiser's, and the server refuses
-              one from a participant (bc-dhas). They keep Remove while the match
-              is running, and once the organiser records a hantei they are told
-              why the bout is shown, not offered (REP_BOUT_DECIDED_NOTE). */}
-          {hasDaihyosen && (() => {
-            const dt = subTotals[daihyosenIdx];
-            const tiedScore = dt.aTotal === dt.bTotal;
-            const offerRemove = repBoutAddRemoveOpen && dt.aTotal === 0 && dt.bTotal === 0 && !daihyosenHanteiArmed;
-            if (selfReport && !offerRemove && !repBoutDecidedForParticipant) return null;
-            return (
-              <div className="hantei-row" data-testid="team-daihyosen-hantei-row" style={{ display: "flex", gap: 8, alignItems: "center", padding: "6px 8px", marginTop: 12, background: "var(--surface-2)", borderRadius: 6, fontSize: 12 }}>
-                <span style={{ fontWeight: 600, color: "var(--ink-2)" }}>{selfReport ? "Daihyosen" : "Daihyosen hantei"}</span>
-                <span style={{ color: "var(--ink-3)" }}>{selfReport ? "(representative bout)" : "(judges' decision)"}</span>
-                {repBoutDecidedForParticipant && (
-                  <span data-testid="team-daihyosen-decided-note" style={{ marginLeft: "auto", color: "var(--ink-2)" }}>
-                    {REP_BOUT_DECIDED_NOTE}
-                  </span>
-                )}
-                {offerRemove && (
-                  <button
-                    type="button"
-                    className="btn btn--ghost btn--sm"
-                    data-testid="team-daihyosen-remove"
-                    title="Remove the representative bout"
-                    onClick={(ev) => boutChangeTap("rep", onRemoveDaihyosen)(ev)}
-                    disabled={readOnly || submitting || decisionSubmitting || namesTyping}
-                  >
-                    Remove daihyosen
-                  </button>
-                )}
-                {!selfReport && !daihyosenHanteiArmed && (
-                  <button
-                    type="button"
-                    className="btn btn--sm"
-                    data-testid="team-daihyosen-hantei-arm"
-                    onClick={() => setDaihyosenHanteiArmed(true)}
-                    disabled={readOnly || submitting || decisionSubmitting || !tiedScore}
-                    title={!tiedScore ? "Hantei applies only to a tied daihyosen" : "Record a judges' decision"}
-                    style={{ marginLeft: "auto" }}
-                  >
-                    Decide by hantei…
-                  </button>
-                )}
-                {!selfReport && daihyosenHanteiArmed && (
-                  <div style={{ marginLeft: "auto", display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    <button type="button" className={`btn btn--sm ${daihyosenHantei === "b" ? "btn--primary" : ""}`} data-testid="team-daihyosen-hantei-shiro"
-                      onClick={() => pickDaihyosenHantei("b")} disabled={readOnly || submitting || decisionSubmitting}>{sideWithColour("shiro")} wins</button>
-                    <button type="button" className={`btn btn--sm ${daihyosenHantei === "a" ? "btn--primary" : ""}`} data-testid="team-daihyosen-hantei-aka"
-                      onClick={() => pickDaihyosenHantei("a")} disabled={readOnly || submitting || decisionSubmitting}>{sideWithColour("aka")} wins</button>
-                    <button type="button" className="btn btn--ghost btn--sm" data-testid="team-daihyosen-hantei-cancel"
-                      onClick={clearHantei} disabled={submitting || decisionSubmitting || (readOnly && daihyosenHanteiRecorded)}>Cancel</button>
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-
-          {/* mp-c2yr: daihyosen (representative bout) affordance: an
-              always-available manual control for any unfinished knockout
-              team match. The operator decides when a tie needs a
-              representative bout, so the button is never gated behind
-              auto-detection (the old `allComplete && tied` gate silently
-              hid it whenever the tie involved a drawn 0–0 bout, which a
-              5-person tie always does). It is *highlighted* when a tie on
-              IV+PW is detected locally; otherwise it sits quietly as a
-              ghost button. Clicking it flushes the current bout scores
-              while the match runs (the backend recomputes the tie from the
-              PERSISTED SubResults, so an unsaved tie would otherwise read as
-              not_tied) and then POSTs to /daihyosen; the server appends a
-              SubMatchResult with decision="daihyosen" that the operator
-              scores via the regular bout flow. Errors map to user-visible
-              strings per the contract
-              in handlers_daihyosen.go. Once a daihyosen exists it renders as
-              a scoreable row above (mp-4pc), so don't offer a second. */}
-          {(() => {
-            // mp-gmcg: daihyosen does not exist in kachinuki (a tied final
-            // bout goes to encho on that same bout; the server now 400s a
-            // kachinuki daihyosen POST), so the ADD affordance is hidden.
-            // Existing/legacy daihyosen rows still render defensively via
-            // hasDaihyosen above.
-            if (hasDaihyosen || !isKnockoutPhase || isKachinuki || !repBoutAddRemoveOpen) return null;
-            // Local tie detection drives the highlight + helper copy only:
-            // the backend is the source of truth and re-validates on submit.
-            // Draws MUST count as decided bouts (see teamEncounterIsLevel).
-            const teamTied = teamEncounterIsLevel({ ivA, ivB, pwA, pwB, subTotals });
-            const onDaihyosen = () => runRepBoutChange({
-              // A queued match is started first, so it starts through the score
-              // path's court and eligibility checks. A running match needs no
-              // save: its taps are already ahead of the add in the outbox, so the
-              // server judges the tie on the bouts as they stand (bc-evts stage 5).
-              // A finished match is judged as stored.
-              preSave: m.status === "scheduled",
-              question: ADD_REP_BOUT_ANYWAY,
-              // bc-evts: the add is the outbox's, queued after the pre-save; the
-              // sheet shows the new row at once (named for the two teams, as
-              // the server's is) and adopts the answer when it comes.
-              send: (claim) => window.API.recordDaihyosen(m.compId, m.id, resolveDecisionPassword(password), m.modifiedAt || 0, { onRefusal: claim, seen: m.scoreVersion }),
-              optimistic: (subs) => [
-                ...subs.filter((s) => s.position !== DAIHYOSEN_POSITION),
-                { position: DAIHYOSEN_POSITION, sideA: m.sideA?.name || "", sideB: m.sideB?.name || "", decision: "daihyosen", ipponsA: [], ipponsB: [] },
-              ],
-              refusals: REP_BOUT_ADD_REFUSALS,
-              notDone: REP_BOUT_NOT_ADDED,
-            });
-            return (
-              <div className={`daihyosen-controls${teamTied ? " daihyosen-controls--tied" : ""}`}>
-                <div className="daihyosen-controls__title">
-                  {teamTied ? "Match tied on IV and PW" : <>Tie-breaker (<TermAS name="daihyosen">daihyosen</TermAS>)</>}
-                </div>
-                <div className="daihyosen-controls__hint" data-testid="daihyosen-hint">
-                  {removingWithdrawal
-                    ? <>A knockout encounter must have a winner. If the bouts were tied, a representative bout (<TermAS name="daihyosen">daihyosen</TermAS>) decided it: undo the removal and use Clear {decisionNoun} to fight it.</>
-                    : teamTied
-                    ? <>This encounter is tied. Add a representative bout (<TermAS name="daihyosen">daihyosen</TermAS>) to decide it. Each side picks one eligible competitor, scored like any other sub-match.</>
-                    : <>A knockout encounter must have a winner. If the bouts end tied, add a representative bout (<TermAS name="daihyosen">daihyosen</TermAS>) to break it.</>}
-                </div>
-                {/* Plain-text label only (the rule above TermAS in
-                    admin_scoring_shared.jsx). The term is taught in the
-                    title/hint above instead. */}
-                {!removingWithdrawal && <div>
-                  <button data-testid="scoring-modal-daihyosen-button" type="button" className={`btn btn--sm ${teamTied ? "btn--primary" : "btn--ghost"}`} onClick={(ev) => boutChangeTap("rep", onDaihyosen)(ev)} disabled={readOnly || submitting || decisionSubmitting || namesTyping}>
-                    Add representative bout
-                  </button>
-                </div>}
-              </div>
-            );
-          })()}
+          <RepBoutSection
+            m={m} password={password} selfReport={selfReport} readOnly={readOnly} submitting={submitting}
+            decisionSubmitting={decisionSubmitting} namesTyping={namesTyping} hasDaihyosen={hasDaihyosen}
+            daihyosenIdx={daihyosenIdx} subTotals={subTotals} ivA={ivA} ivB={ivB} pwA={pwA} pwB={pwB}
+            isKnockoutPhase={isKnockoutPhase} isKachinuki={isKachinuki} repBoutAddRemoveOpen={repBoutAddRemoveOpen}
+            repBoutDecidedForParticipant={repBoutDecidedForParticipant} daihyosenHantei={daihyosenHantei}
+            daihyosenHanteiArmed={daihyosenHanteiArmed} setDaihyosenHanteiArmed={setDaihyosenHanteiArmed}
+            daihyosenHanteiRecorded={daihyosenHanteiRecorded} pickDaihyosenHantei={pickDaihyosenHantei}
+            clearHantei={clearHantei} onRemoveDaihyosen={onRemoveDaihyosen} runRepBoutChange={runRepBoutChange}
+            removingWithdrawal={removingWithdrawal} decisionNoun={decisionNoun} boutChangeTap={boutChangeTap}
+          />
 
           {/* A league encounter may end level, so the sheet offers no
               representative bout there. Without this line the operator sees
@@ -5272,508 +4226,47 @@ export function TeamScoreEditorModal({ match, teamSize, onClose, onSubmit: onSub
               editor; the per-bout buttons use the same M/K/D/T/H letters. */}
           <IpponLegend isNaginata={isNaginataTeam} />
 
-          {/* Decision (kiken/fusenpai) controls for the overall team match.
-              Per-bout Fusensho lives on each sub-match row (the Fusensho
-              button per side). */}
-          {/* mp-gmcg (critique P3): kiken/fusenpai are withdrawal/no-show
-              decisions, rare relative to scoring, so they collapse into a
-              disclosure by default instead of standing always-open beside the
-              active bout. Native <details> keeps the buttons in the DOM
-              (still queryable/testable); it just reclaims the ambient
-              attention the scoring task should own. */}
-          {/* Correcting a match a withdrawal ended: say what is recorded, and
-              offer to remove it when it was a wrong entry (operator ruling
-              2026-09-24), by reopening the match. Switching it to the other
-              team stays with the Withdrawal or no-show controls below. The
-              same component serves the individual editor. */}
-          {recordedWithdrawal && !decisionPromptKind && !selfReport && (
-            <RecordedWithdrawal
-              match={m} ctl={reopenCtl} disabled={submitting || decisionSubmitting}
-              // null on kachinuki: see useWithdrawalRemoval above.
-              removal={withdrawalRemoval} readOnly={readOnly}
-            />
-          )}
-          <fieldset className="shiaijo-control-scope" disabled={readOnly}>
-          {!decisionPromptKind && !selfReport && (
-            <details className="decision-disclosure">
-              <summary className="decision-disclosure__summary">Withdrawal or no-show (kiken · fusenpai)</summary>
-              <div className="decision-controls" style={{ display: "flex", gap: 8, marginTop: 10, fontSize: 12, alignItems: "center", flexWrap: "wrap" }}>
-                <div className="decision-btn-group">
-                  <button data-testid="scoring-modal-kiken-voluntary-button" type="button" className="btn btn--sm" onClick={() => { setDecisionErr(""); setDecisionPromptKind("kiken-voluntary"); }} disabled={submitting || decisionSubmitting}>
-                    Kiken (voluntary)
-                  </button>
-                  <GlossaryHintAS name="kiken-voluntary" />
-                </div>
-                <div className="decision-btn-group">
-                  <button data-testid="scoring-modal-kiken-injury-button" type="button" className="btn btn--sm" onClick={() => { setDecisionErr(""); setDecisionPromptKind("kiken-injury"); }} disabled={submitting || decisionSubmitting}>
-                    Kiken (injury)
-                  </button>
-                  <GlossaryHintAS name="kiken-injury" />
-                </div>
-                <div className="decision-btn-group">
-                  <button data-testid="scoring-modal-fusenpai-button" type="button" className="btn btn--sm" onClick={() => { setDecisionErr(""); setDecisionPromptKind("fusenpai"); }} disabled={submitting || decisionSubmitting}>
-                    Fusenpai
-                  </button>
-                  <GlossaryHintAS name="fusenpai" />
-                </div>
-                <span style={{ color: "var(--ink-3)", fontSize: 12, marginLeft: 4 }}>
-                  (<TermAS name="fusensho">Fusensho</TermAS> is per-bout: use the &quot;Fusensho&quot; button on each row above.)
-                </span>
-              </div>
-            </details>
-          )}
-          </fieldset>
-          {decisionErr && (
-            <div style={{ color: "var(--danger)", fontSize: 12, marginTop: 6 }}>{decisionErr}</div>
-          )}
-          {/* bc-tmfn: DecisionPrompt (admin_scoring_shared.jsx) has no slot for
-              extra copy -- its side radio is local state the parent never
-              sees, so the credited TEAM cannot be named before the operator
-              picks a side inside the form. Stated generically instead, right
-              where the operator commits: the side they name here is the one
-              that stayed and is credited, not the one they pick as withdrawn
-              (the radio labels "Which side withdrew?"). Silent when nothing
-              is left to credit (every bout already has a result), and on a
-              KACHINUKI encounter (bc-cse): team_default_credit.jsx excludes
-              kachinuki from the credit a kiken, fusenpai or fusensho gives on purpose (bouts are
-              appended one at a time and the encounter ends on an explicit
-              End match, never a match-level decision standing in for
-              unplayed slots), so this note would promise a credit the
-              server never applies. */}
-          {decisionPromptKind && !isKachinuki && unscoredBouts.length > 0 && (
-            <div style={{ fontSize: 12, color: "var(--ink-3)", marginTop: 4 }} data-testid="decision-consequence-note">
-              A withdrawal credits the other team, 2–0 (as a fusensho bout would), in {unscoredBouts.length === 1 ? "the 1 bout" : `each of the ${unscoredBouts.length} bouts`} with no result yet.
-            </div>
-          )}
-          {decisionPromptKind && (
-            <DecisionPrompt
-              kind={decisionPromptKind}
-              sideA={{ name: m.sideA?.name || m.sideA }}
-              sideB={{ name: m.sideB?.name || m.sideB }}
-              askReason={window.isKikenDecision(decisionPromptKind)}
-              submitting={decisionSubmitting}
-              readOnly={readOnly}
-              onCancel={() => { setDecisionPromptKind(""); setDecisionErr(""); }}
-              onSubmit={({ decisionBy, decisionReason }) => submitDecision(decisionPromptKind, { decisionBy, decisionReason })}
-            />
-          )}
-          <fieldset className="shiaijo-control-scope" disabled={readOnly}>
-          {/* Encho toggle. Placed at the BOTTOM, beside the End/Reopen
-              controls (operator feedback: controls belong at the bottom, not the
-              top). EnchoControl collapses to a pill when no overtime is active.
-              mp-gmcg (critique + operator ruling): suppressed in kachinuki bout
-              mode — declaring encho there is OPTIONAL, its only effect the middle
-              mark (vs → "(E)"), and it is done via the footer Encho button, so a
-              period-stepper would be redundant AND confusing. bc-kheb (operator
-              ruling 2026-09-24): a kachinuki encounter has no match-level
-              overtime, so a completed one opened for correction offers none
-              either (kachinukiEncounter); a legacy kachinuki daihyosen row
-              keeps it. Daihyosen and fixed-format team matches keep it, except
-              on the public page once the judges decided the representative
-              bout: its overtime is part of that bout, which is shown, not
-              offered. */}
-          {!kachinukiBoutMode && !kachinukiEncounter && !repBoutDecidedForParticipant && (
-            <EnchoControl
-              enchoPeriodCount={enchoPeriodCount}
-              setEnchoPeriodCount={changeEnchoPeriodCount}
-            />
-          )}
-          </fieldset>
+          <TeamDecisionPanel
+            m={m} readOnly={readOnly} selfReport={selfReport} submitting={submitting}
+            decisionSubmitting={decisionSubmitting} isKachinuki={isKachinuki} kachinukiBoutMode={kachinukiBoutMode}
+            kachinukiEncounter={kachinukiEncounter} recordedWithdrawal={recordedWithdrawal} reopenCtl={reopenCtl}
+            withdrawalRemoval={withdrawalRemoval} decisionPromptKind={decisionPromptKind}
+            setDecisionPromptKind={setDecisionPromptKind} decisionErr={decisionErr} setDecisionErr={setDecisionErr}
+            submitDecision={submitDecision} unscoredBouts={unscoredBouts} enchoPeriodCount={enchoPeriodCount}
+            changeEnchoPeriodCount={changeEnchoPeriodCount} repBoutDecidedForParticipant={repBoutDecidedForParticipant}
+          />
 
         </div>
 
-        <div className="editor-modal__foot editor-modal__foot--nav" ref={dockRef}>
-          {/* Audit reason prompt for team-match corrections: same contract
-              as ScoreEditorModal: operator must confirm before the patch fires. */}
-          {correctionPromptOpen && (
-            <ReasonPrompt
-              label="Reason for correction"
-              presets={CORRECTION_PRESETS}
-              submitting={submitting}
-              readOnly={readOnly}
-              onConfirm={(r) => {
-                setCorrectionReason(r);
-                setReasonPromptKind("");
-                const patch = buildPatch("completed", { correctionReason: r });
-                doSubmit(() => onSubmit(patch));
-              }}
-              onCancel={() => setReasonPromptKind("")}
-            />
-          )}
-          {/* While a reason prompt is open it owns the only Cancel/commit
-              row: hide the footer's own nav+actions so the operator never sees
-              two Cancels and two commit buttons at the highest-stakes moment
-              (amending or discarding a recorded result). Mirrored in
-              Score/EngiScoreEditorModal. */}
-          {!correctionPromptOpen && (
-          <>
-          {/* mp-gmcg: inline End-match hint (plain text, no modal). Shown
-              while End is blocked (nothing scored yet, or a knockout tie:
-              no draws in a bracket) AND on a tied last bout in pools/
-              league, where ending as a draw and fighting on are BOTH
-              legitimate: whether the pairing must produce a result (e.g.
-              the taisho must be defeated) is operator discretion, never
-              derived from the phase. The Encho affordance therefore
-              renders for every tied last bout (kachinukiEnchoAvailable),
-              whichever pair it is: the operator decides whether a pair
-              fights on (operator ruling 2026-09-26).
-              This replaces the koTieBlocked gating for kachinuki: the
-              correction-mode Finish buttons below never see a running
-              kachinuki match, so there are no competing hints. */}
-          {/* The hint holds its room when it goes (operator decision F1,
-              2026-10-19): the overlay editor is centred, so a line leaving its
-              footer (the first point or a Fusensho scored on the bout) moved the
-              whole sheet up under the operator's thumb, and a quick second tap
-              on Fusensho landed beside it. The room is the TALLEST hint that
-              can appear here, not the one shown: they run to two or three lines
-              on a tablet, and a one-line placeholder still moved the sheet
-              (stage 6 review 13, m5). Every hint's words are laid hidden in the
-              slot's one cell (.hint-slot), whether a hint is shown or not, so
-              the slot is as tall as the tallest, at any width. */}
-          {kachinukiBoutMode && (() => {
-            const hintShown = (kachinukiEndOutcome?.kind === "blocked" || kachinukiEndOutcome?.kind === "draw")
-              && !kachinukiLiveBoutAwaitsScore && !kachinukiNoLiveBout;
-            return (
-              <div className="hint-slot" data-testid="kachinuki-end-hint-slot" style={{ fontSize: 12 }}>
-                {hintShown && (
-                  <div data-testid="kachinuki-end-hint" style={{ color: "var(--ink-2)" }}>
-                    {!kachinukiEnchoAvailable(kachinukiEndOutcome) ? (
-                      <span>{KACHINUKI_HINT_NOTHING}</span>
-                    ) : kachinukiEndOutcome.kind === "draw" ? (
-                      // The Encho clause is dropped once the encounter has advanced
-                      // past the tied bout (kachinukiEnchoOffered false) so the hint
-                      // never advertises a hidden button (mp-gmcg review).
-                      <span>{kachinukiTiedHint(kachinukiEnchoOffered)}</span>
-                    ) : (
-                      <span>{kachinukiNoDrawHint(kachinukiEnchoOffered)}</span>
-                    )}
-                  </div>
-                )}
-                <div className="holds-space hint-slot" aria-hidden="true"
-                  data-testid={hintShown ? undefined : "kachinuki-end-hint-space"}>
-                  <div data-reserve-hint="nothing">{KACHINUKI_HINT_NOTHING}</div>
-                  <div data-reserve-hint="tied">{kachinukiTiedHint(true)}</div>
-                  <div data-reserve-hint="no-draws">{kachinukiNoDrawHint(true)}</div>
-                </div>
-              </div>
-            );
-          })()}
-          {/* bc-tmfn: why Finish did not finish. Visible text, not a title
-              (a tablet has no hover), and only after a Finish tap, so a
-              match in progress is not nagged about bouts still to come. */}
-          {finishRefusal && (
-            <div className="alert alert--error" role="alert" data-testid="team-finish-unfinished-bouts" style={{ marginTop: 6 }}>
-              {finishRefusal}
-            </div>
-          )}
-          {/* mp-gmcg: inline reason for the disabled [Record bout]. The tired
-              operator sees the greyed button but the "why" was tooltip-only,
-              unreachable on a tablet (critique P2). Shown only in the common
-              "winner stays, next bout pending" state the blocked/draw hints
-              above do not cover; it clears the moment the bout is scored. */}
-          {kachinukiLiveBoutAwaitsScore && (
-            <div data-testid="kachinuki-record-hint" style={{ fontSize: 12, color: "var(--ink-2)" }}>
-              {kachinukiEndOutcome?.kind === "blocked" ? (
-                <span>Score this bout to enable <strong>Record bout</strong>. No draws in a knockout: <strong>End match</strong> needs a bout with a point.</span>
-              ) : (
-                <span>Score this bout to enable <strong>Record bout</strong>, or <strong>End match</strong> to finish on the last scored bout.</span>
-              )}
-            </div>
-          )}
-          {/* mp-gmcg: a reopen's outcome: its notice, its error, and the
-              court-busy remedy (a busy court used to be a dead end for the one
-              group that has no alternative: a correction bypasses the court
-              gate; a kachinuki bout log can only be fixed by reopening). ONE
-              copy for both doors, the kachinuki Reopen and Clear withdrawal
-              and reopen, and outside both: RecordedWithdrawal unmounts when
-              the match is running again, so a notice rendered inside it was
-              never seen (bc-tmfn). The prefix names the editor's door; a
-              kachinuki encounter keeps its existing ids whichever control
-              reopened it. */}
-          <ReopenFeedback ctl={reopenCtl} testIdPrefix={isKachinuki ? "kachinuki-reopen" : "withdrawal-reopen"} readOnly={readOnly} />
-          {/* F5: "not saved" banner, shared class with ScoreEditorModal so both
-              editors read identically. Placed once, above score-nav, which
-              `inner` shares between the wide overlay and the narrow shiaijo
-              inline panel (see the two return branches at the bottom of this
-              component) -- so this single site covers both layouts rather than
-              needing a second copy for the inline variant. No Retry button:
-              unlike the individual editor this component holds no submit
-              closure to replay, so the operator re-enters and re-taps instead. */}
-          {!writeFailed && (pendingWrite || matchHeld === true) && (
-            <div className="pending-write-banner" role="status" aria-live="polite">
-              <HeldWriteNotice compId={m.compId} matchId={m.id} match={m} res={pendingWrite} />
-              <HeldWriteDiscard compId={m.compId} matchId={m.id} onDiscarded={dropHeldWrite} />
-            </div>
-          )}
-          {writeFailed && (
-            <div className="pending-write-banner pending-write-banner--failed" role="alert" aria-live="assertive">
-              <span>{notSavedText(writeFailed)}</span>
-            </div>
-          )}
-          <KeptInHistoryNote note={keptInHistory.note} />
-          {/* bc-evts stage 5: a tap the server did not apply, said quietly
-              (tapNotAppliedText), and one refused because the server holds the
-              match as not running, in the server's own sentence; the server kept
-              both in the match's history. */}
-          {tapNote.note && (
-            <div className="sb-hint" role="status" data-testid="tap-not-applied-note">{tapNote.note}</div>
-          )}
-          {tapNote.refusal && (
-            <div className="sb-hint" role="status" data-testid="tap-refusal">{tapNote.refusal}</div>
-          )}
-          {/* bc-mrgc: every write that reached this match, kept or applied.
-              The organiser's view, so not on a self-run participant's sheet. */}
-          <MatchHistoryDisclosure match={m} password={password} hidden={!!selfReport} members={historyMemberLabel} />
-          {/* bc-cse: a barred match cannot be started as scheduled -- the
-              server would just refuse it -- so the ONE component that shows
-              why and offers the fusensho/reinstate resolution
-              (BarredMatchNotice, admin_scoring_shared.jsx) stands where Start
-              would be. Lifted ABOVE .score-nav__actions (a centred wrapping
-              flex row of small buttons): the notice's own note text plus its
-              action buttons were squeezed into one flex item there instead
-              of reading as the full-width block it is everywhere else this
-              component renders. */}
-          <fieldset className="shiaijo-control-scope" disabled={readOnly}>
-          {m.status === "scheduled" && isBarredMatch(m) && (
-            <BarredMatchNotice match={m} password={password} unsaved={unsavedRef} onDiscard={onDiscardUnsaved} />
-          )}
-          </fieldset>
-          {own.kept && <DraftKeptNotice from={own.kept.from} onSave={saveKeptDraft} onDiscard={leaveKeptDraft} disabled={submitting} readOnly={readOnly} />}
-          <StartRefusedNotice text={own.refusal ? ownStartRefusalText(m, own.refusal) : ""} />
-          {own.droppedShown && <DraftDroppedNotice />}
-          <div className="score-nav">
-            {prevMatch ? (
-              <button className="btn btn--sm score-nav__prev" onClick={goPrev} disabled={submitting || namesTyping}>Prev</button>
-            ) : <span />}
-            <div className="score-nav__actions">
-              {m.status === "scheduled" && own.startOffered && !isBarredMatch(m) && (
-                <button className="btn btn--sm" onClick={async () => {
-                  // F5: submits status:"running", the shape
-                  // _notifyScoreSuperseded (api_client_status.jsx) deliberately stays
-                  // silent for. Start match is an explicit operator tap, not
-                  // an autosave, so check the awaited result directly.
-                  // bc-drev D4 b: the first result of a drawn competition asks
-                  // BEFORE the owner shows the start, so a Not yet leaves the
-                  // board as it was (Start still offered, the match scheduled)
-                  // and nothing is begun. Only when it asks is anything awaited.
-                  if (firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
-                  const startPatch = buildPatch("running");
-                  // bc-strt: the owner shows the start at once, with the bouts
-                  // it carries (a pre-match draft rides on it), until the feed
-                  // holds it, and reads its answer as it comes.
-                  const token = own.begin(OWN_START, { subResults: startPatch.subResults || [], encho: startPatch.encho || null });
-                  // Its refusal is said here (StartRefusedNotice), so it is
-                  // claimed from the outbox: no second alert with the same
-                  // sentence.
-                  // bc-adna: an admin host's Start anyway (resent after the
-                  // outbox brought its court_busy refusal back) is an own
-                  // Start of its own, read as it comes.
-                  const forcedStart = (f) => own.settle(own.begin(OWN_START, { subResults: startPatch.subResults || [], encho: startPatch.encho || null }), f);
-                  const res = await doSubmit(() => onSubmit(startPatch, { onRefusal: own.claimRefusal(token), onForced: forcedStart }));
-                  // bc-cse: a direct refusal's not-saved banner, if any.
-                  const banner = res && notLandedBanner(res);
-                  if (banner) setWriteFailed(banner);
-                  own.settle(token, res);
-                }} disabled={readOnly || submitting}>Start match</button>
-              )}
-              {/* mp-gmcg: mistake recovery on a completed kachinuki match:
-                  status back to running, winner/decision cleared, bout log
-                  kept; the modal re-enters bout mode via the refreshed
-                  match prop. ONE TAP, no prompt: the operator is standing at
-                  the shiaijo with the competitors waiting, and the write is
-                  reversible (the encounter is re-ended from the same bout
-                  log), and ending it again asks for no reason either. */}
-              {canReopenKachinukiMatch({ isKachinuki, isComplete, recordedWithdrawal }) && (
-                <button
-                  type="button"
-                  className="btn btn--sm btn--ghost"
-                  data-testid="kachinuki-reopen-button"
-                  onClick={() => reopenCtl.reopen()}
-                  disabled={readOnly || submitting || reopenCtl.busy || reopenCtl.landed || decisionSubmitting}
-                  title="Reopen: back to running, result cleared, bouts kept"
-                >
-                  {reopenCtl.busy ? "Reopening…" : reopenCtl.landed ? "Reopened" : "Reopen match"}
-                </button>
-              )}
-              {canClose && <button className="btn" onClick={handleDismiss} disabled={submitting || namesTyping}>Cancel</button>}
-              {own.kept ? null : kachinukiBoutMode ? (
-                // Kachinuki bout mode (mp-gmcg): TWO always-visible actions.
-                // [Record bout]: a RUNNING write flagged kachinukiBoutFinal;
-                // the server appends the next pairing (winner stays, tie
-                // retires both). [End match]: an explicit COMPLETED write
-                // whose outcome is derived from the last scored bout: NO
-                // picker (deriveKachinukiEndOutcome). koTieBlocked
-                // deliberately does not apply to Record bout (a bout
-                // hikiwake is a legitimate result); End match carries its
-                // own knockout-tie block + inline hint above. Record is
-                // ONE TAP (hot path, recoverable); End keeps the two-step
-                // arm/confirm and any score edit disarms it.
-                <>
-                <button type="button" className="btn btn--primary" onClick={(ev) => boutChangeTap("bout", async () => {
-                  // ONE TAP (user ruling via critique): Record is the hot
-                  // path, repeated every bout, and a running, mergeable
-                  // write — a mis-tap is recovered by editing the appended
-                  // bout. End/Reopen keep the two-step arm: they are rare
-                  // and terminal.
-                  setEndArmed(false);
-                  // bc-drev D4 b: on a QUEUED encounter this tap is the match's
-                  // start, so a drawn competition's first result asks BEFORE the
-                  // owner shows the start, as the Start button does; a Not yet
-                  // begins nothing and leaves Start and Record bout offered.
-                  // A running encounter's competition has started already.
-                  if (m.status === "scheduled" && firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
-                  // Under a roster warning (team-members.yaml or lineups.yaml
-                  // unread) nobody is seated, and a bout that names no fighter
-                  // (neither a name nor a member id) is saved but the server cannot
-                  // work out who fights next from it: it adds nothing and answers a
-                  // plain 200. Say so, or the tap looks like a no-op; naming the
-                  // fighters and tapping again records it. Without a warning the
-                  // server seats the bout itself, so nothing is said.
-                  const curFighters = playerNamesForBout(kachinukiCurBoutIdx);
-                  if (kachinukiRosterShown?.warning && !curFighters.aName && !curFighters.bName && !curFighters.aMemberId && !curFighters.bMemberId) {
-                    pushToast(RECORD_BOUT_NO_FIGHTER_NOTICE, "warning", { id: `kachinuki-record-no-fighter:${m.compId}:${m.id}` });
-                  }
-                  const recordPatch = buildPatch("running", { kachinukiBoutFinal: true });
-                  // On a QUEUED encounter this running write is also the
-                  // match's start (bc-evts stage 6): an own Start like the
-                  // Start button's, with the bouts it carries, so the move to
-                  // running it makes is never read as another device's. On a
-                  // running match the owner records nothing for it.
-                  const ownStart = own.begin(OWN_START, { subResults: recordPatch.subResults || [], encho: recordPatch.encho || null });
-                  doSubmit(async () => {
-                    // bc-adna: Start anyway on a queued encounter's Record bout
-                    // is an own Start of its own.
-                    const forcedStart = (f) => own.settle(own.begin(OWN_START, { subResults: recordPatch.subResults || [], encho: recordPatch.encho || null }), f);
-                    const sent = await onSubmit(recordPatch, { onRefusal: own.claimRefusal(ownStart), onForced: forcedStart });
-                    own.settle(ownStart, sent);
-                    // bc-evts: the outbox has the write; what follows reads the
-                    // server's answer when it comes (a callback, never a wait).
-                    // A landed answer's bout log, the pairing the advance
-                    // appended included, is what the own start's override
-                    // shows until the feed shows the match running (the
-                    // screen shows what the operator did; settle has
-                    // answered the write first, so a refusal carries nothing).
-                    const carryAnswer = (answer) => {
-                      if (answer && Array.isArray(answer.subResults)) own.carry(ownStart, { subResults: answer.subResults });
-                    };
-                    if (writePending(sent)) {
-                      sent.settled.then((answer) => { carryAnswer(answer); adoptRecordBoutAnswer(answer); }, () => {});
-                      return sent;
-                    }
-                    carryAnswer(sent);
-                    adoptRecordBoutAnswer(sent);
-                    // bc-rboq: doSubmit reads the result to raise the pending
-                    // banner for a queued write; returning nothing hid it.
-                    return sent;
-                  });
-                })(ev)} disabled={readOnly || submitting
-                  // Held, as End match and Finish are, from a typed fighter's name until
-                  // its lineup save is queued (namesTyping: the wait for the team's
-                  // members, then the save), so the advance never runs ahead of it.
-                  || namesTyping || !kachinukiCurrentBoutPlayed || kachinukiCurBoutRecorded}
-                  title={kachinukiNoLiveBout ? "Bout recorded: no next pairing"
-                    : kachinukiCurBoutRecorded ? "Bout recorded"
-                    : !kachinukiCurrentBoutPlayed ? "Nothing recorded for this bout yet" : undefined}>
-                  {submitting ? "Saving…" : "Record bout"}
-                </button>
-                {/* Encho sits BESIDE End match (critique P2): it is End's
-                    alternative on a tied last bout — same pair fights on —
-                    so the two must share the action row, not have Encho
-                    buried in the hint paragraph. Rendered only when the tied
-                    bout End would judge is still the CURRENT editable bout
-                    (kachinukiEnchoOffered): once Record has advanced the
-                    encounter, overtime on the past bout is meaningless and the
-                    button would silently edit a read-only row (mp-gmcg review).
-                    While either of Encho and Undo encho is offered both are in the
-                    row, in this order, and the other is HELD (.holds-space) in its
-                    place (operator ruling 2026-10-06, "Keep Encho in place"): the
-                    row is centred, so a button added or removed beside Encho moved
-                    it (55 px left when Undo encho appeared), and a double tap on
-                    Encho landed on Undo encho and cancelled itself. A held button
-                    has the same label, so the same width, and is disabled besides:
-                    out of the tab order and the pointer, and no tap reaches it. */}
-                {(kachinukiEnchoOffered || kachinukiEnchoUndoable) && (
-                  <>
-                    <button
-                      type="button"
-                      className={`btn${kachinukiEnchoOffered ? "" : " holds-space"}`}
-                      data-testid="kachinuki-encho-button"
-                      onClick={applyKachinukiEncho}
-                      disabled={readOnly || submitting || !kachinukiEnchoOffered}
-                      title="Overtime: the same pair keeps fighting this bout"
-                    >
-                      Encho
-                    </button>
-                    <button
-                      type="button"
-                      className={`btn btn--ghost${kachinukiEnchoUndoable ? "" : " holds-space"}`}
-                      data-testid="kachinuki-encho-undo-button"
-                      onClick={undoKachinukiEncho}
-                      disabled={readOnly || submitting || !kachinukiEnchoUndoable}
-                      title="Take back one overtime period on this bout"
-                    >
-                      Undo encho
-                    </button>
-                  </>
-                )}
-                <button type="button" className={`btn holds-label ${endArmed ? "btn--confirm" : ""}`} data-testid="kachinuki-end-match-button"
-                  // Holds its width between its two taps (.holds-label, as
-                  // Finish and Fusensho do): the longest armed label is laid
-                  // hidden beside the shown one, so tapping never widens or
-                  // wraps the button and a quick second tap lands on it again.
-                  data-reserve={KACHINUKI_END_ARMED_RESERVE}
-                  onClick={(ev) => {
-                  if (kachinukiEndOutcome?.kind === "blocked") return;
-                  if (!confirmEnd(ev)) { setFinishArmed(false); return; }
-                  doSubmit(() => onSubmit(buildPatch("completed", { endOutcome: kachinukiEndOutcome })));
-                }} disabled={readOnly || submitting || namesTyping || kachinukiEndOutcome?.kind === "blocked"}
-                  title={kachinukiEndOutcome?.kind === "blocked"
-                    ? (kachinukiEndOutcome.reason === "no-bouts"
-                        ? "Score a bout before ending the match"
-                        : kachinukiEnchoOffered
-                          ? "No draws in a knockout: continue (next bout or encho) until there is a point"
-                          : "No draws in a knockout: record the bout and continue until there is a point")
-                    : "End the match on the last scored bout"}>
-                  <span className="holds-label__text">{submitting ? "Saving…"
-                    : endArmed
-                    ? `Tap again: ${kachinukiEndOutcomeLabel(kachinukiEndOutcome)}`
-                    : "End match"}</span>
-                </button>
-                </>
-              ) : (isKachinuki && isComplete) ? null : (
-                // mp-gmcg: a COMPLETED kachinuki match has no generic "Save
-                // correction" button. That path calls buildPatch("completed")
-                // with no endOutcome, which derives the winner from the IV/PW
-                // leader (teamWinner) — the exact rule kachinuki does NOT use
-                // (it is decided by the LAST scored bout, via
-                // deriveKachinukiEndOutcome). Correcting a finalized kachinuki
-                // result therefore goes through Reopen (above): back to bout
-                // mode, then End match re-derives from the last bout. Only
-                // non-kachinuki completed matches keep the generic correction.
-                <button className={`btn btn--primary holds-label ${finishArmed && !isComplete ? "btn--confirm" : ""}`} onClick={(ev) => {
-                  if (refuseUnfinishedFinish()) return;
-                  if (isComplete && !correctionReason) { setReasonPromptKind("correction"); return; }
-                  if (!isComplete && !confirmFinish(ev)) return;
-                  doSubmit(() => (isComplete || !onSubmitAndNext ? onSubmit : onSubmitAndNext)(buildPatch("completed")));
-                }} disabled={readOnly || submitting || koTieBlocked || namesTyping}
-                  title={koTieBlocked ? koTieTitle : undefined}
-                  // Holds its place while armed (.holds-label), as the
-                  // individual editor's Finish does.
-                  data-reserve={isComplete ? undefined : armedFinishLabel(!!onSubmitAndNext && startsNext)}>
-                  <span className="holds-label__text">{submitting ? "Saving…" : koTieBlocked ? "Needs a winner" : isComplete ? "Save correction" : finishArmed ? armedFinishLabel(!!onSubmitAndNext && startsNext) : finishButtonLabel(!!onSubmitAndNext && startsNext)}</span>
-                </button>
-              )}
-            </div>
-            {nextMatch ? (
-              <button className="btn btn--sm score-nav__next" onClick={goNext} disabled={submitting || namesTyping}>Next</button>
-            ) : <span />}
-          </div>
-          </>
-          )}
-          {/* Quiet keyboard-shortcut reminder. It lists only keys that act on
-              this host (the same conditions the keydown handler checks). */}
-          <ScoringShortcutHint pointKeys={!readOnly && kachinukiBoutMode ? getValidPointKeys(isNaginataTeam) : ""} hasNav={!!((prevMatch && onPrev) || (nextMatch && onNext))} canClose={canClose} />
-        </div>
+        <TeamSheetDock
+          dockRef={dockRef} m={m} readOnly={readOnly} submitting={submitting} password={password}
+          selfReport={selfReport} correctionPromptOpen={correctionPromptOpen}
+          correctionReason={correctionReason} setCorrectionReason={setCorrectionReason}
+          setReasonPromptKind={setReasonPromptKind} buildPatch={buildPatch} doSubmit={doSubmit}
+          onSubmit={onSubmit} onSubmitAndNext={onSubmitAndNext} startsNext={startsNext}
+          isKachinuki={isKachinuki} isComplete={isComplete} isNaginataTeam={isNaginataTeam}
+          kachinukiBoutMode={kachinukiBoutMode} kachinukiEndOutcome={kachinukiEndOutcome}
+          kachinukiLiveBoutAwaitsScore={kachinukiLiveBoutAwaitsScore}
+          kachinukiNoLiveBout={kachinukiNoLiveBout} kachinukiEnchoOffered={kachinukiEnchoOffered}
+          kachinukiEnchoUndoable={kachinukiEnchoUndoable} kachinukiCurBoutIdx={kachinukiCurBoutIdx}
+          kachinukiCurBoutRecorded={kachinukiCurBoutRecorded}
+          kachinukiCurrentBoutPlayed={kachinukiCurrentBoutPlayed}
+          kachinukiRosterShown={kachinukiRosterShown} applyKachinukiEncho={applyKachinukiEncho}
+          undoKachinukiEncho={undoKachinukiEncho} adoptRecordBoutAnswer={adoptRecordBoutAnswer}
+          playerNamesForBout={playerNamesForBout} finishRefusal={finishRefusal}
+          refuseUnfinishedFinish={refuseUnfinishedFinish} koTieBlocked={koTieBlocked}
+          koTieTitle={koTieTitle} reopenCtl={reopenCtl} recordedWithdrawal={recordedWithdrawal}
+          decisionSubmitting={decisionSubmitting} writeFailed={writeFailed}
+          setWriteFailed={setWriteFailed} pendingWrite={pendingWrite} matchHeld={matchHeld}
+          dropHeldWrite={dropHeldWrite} keptInHistory={keptInHistory} tapNote={tapNote}
+          historyMemberLabel={historyMemberLabel} unsavedRef={unsavedRef}
+          onDiscardUnsaved={onDiscardUnsaved} own={own} saveKeptDraft={saveKeptDraft}
+          leaveKeptDraft={leaveKeptDraft} namesTyping={namesTyping} boutChangeTap={boutChangeTap}
+          endArmed={endArmed} setEndArmed={setEndArmed} confirmEnd={confirmEnd} finishArmed={finishArmed}
+          setFinishArmed={setFinishArmed} confirmFinish={confirmFinish} canClose={canClose}
+          handleDismiss={handleDismiss} prevMatch={prevMatch} nextMatch={nextMatch} goPrev={goPrev}
+          goNext={goNext} onPrev={onPrev} onNext={onNext}
+        />
     </>
   );
 

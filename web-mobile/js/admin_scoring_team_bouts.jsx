@@ -238,12 +238,6 @@ export function fusenshoSideFromSub(sub) {
   return "";
 }
 
-// fusenshoButtonTitle: what a sub-bout's Fusensho button for side `rs` will
-// do. `rs` and `other` are the row's two rowSides entries (key "a"/"b", label
-// "AKA"/"SHIRO"). The other side keeps its struck points
-// (applyFusenshoToggle), and a refused fusensho (fusenshoAllowed) names the
-// side that already won the bout. That win can sit under the winner's own
-// fusensho, whose circles are not tapped away, so its undo is named first.
 // The pressed Fusensho button's label, the longer of its two: the button keeps
 // room for it in both states (.holds-label), so it holds its place.
 export const FUSENSHO_PRESSED_LABEL = "✓ Fusensho";
@@ -309,4 +303,52 @@ export function reconcileRowsToPositions(rows, serverRows) {
   if (aligned) return rows;
   const byPos = new Map(rows.map(s => [s._pos, s]));
   return serverRows.map(ss => byPos.get(ss._pos) || ss);
+}
+
+// Shared inline style for the squad member label riding beside a bout row's
+// fighter name (squadLabelFor, in the team score editor). A muted, small
+// badge, matching the sizing convention admin_lineup.jsx's own squad panel
+// uses for the same label -- there is no existing CSS class for this (the
+// label is new), and one bare constant beats three duplicated style object
+// literals at the three render sites.
+export const SQUAD_MEMBER_LABEL_STYLE = { fontSize: 11, color: "var(--ink-3)", fontWeight: 600, flexShrink: 0 };
+
+// pickDaihyosenRepresentative: the write behind a representative picked, typed or
+// cleared on the daihyosen row (bc-dhrp). It stores ONLY the side's member id
+// (`${side}MemberIdOverride`): the row's names stay the TEAM names, which placeHt
+// and the wire need, and no `${side}Name` is ever written for it. `member` is
+// the squad member the caller resolved -- a list pick, or the member a typed
+// name was found, minted or renamed to -- or null to clear the pick. There is no
+// lineup write here: "daihyosen" is not a lineup key.
+export function pickDaihyosenRepresentative({ idx, side, updateSub }, member) {
+  const memberIdKey = `${side}MemberIdOverride`;
+  // A pick is an edit of that side's pick alone, not of the row (updateSub's repPickSide).
+  updateSub(idx, prev => ({ ...prev, [memberIdKey]: (member && member.id) || "" }), { repPickSide: side });
+}
+
+// The representative row (position -1) follows the server per PART, not per row
+// (bc-mrgc: the server orders a representative's picks apart from the bout row).
+// A part is the score (everything on the row but the picks) or one side's pick
+// (`aMemberIdOverride` / `bMemberIdOverride`). A pick the operator makes here is an
+// edit of that side's pick alone, so another device's point on the bout is still
+// shown, and a point struck here does not hold another device's pick.
+const REP_PICK_KEYS = ["aMemberIdOverride", "bMemberIdOverride"];
+
+// withoutRepPicks: the row's score part, as a string to compare.
+export function withoutRepPicks(row) {
+  const rest = { ...row };
+  for (const key of REP_PICK_KEYS) delete rest[key];
+  return JSON.stringify(rest);
+}
+
+// The ONE key of a bout row's lineup notice, per side. The same whichever way
+// the pick is written (a lineup position, or the bout itself), so the editable
+// row and the read-only row of a recorded kachinuki bout both find it.
+export function lineupNoticeKey(side, idx) {
+  return `${side}:${idx}`;
+}
+
+// The row a notice was filed for: lineupNoticeKey's own shape, read back.
+export function lineupNoticeRow(key) {
+  return Number(key.split(":")[1]);
 }

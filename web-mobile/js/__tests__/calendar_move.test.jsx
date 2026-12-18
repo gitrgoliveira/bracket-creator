@@ -25,6 +25,15 @@ describe('slotAt', () => {
   it('is the end of a pause that stops matches', () => {
     expect(slotAt({ ...day, x: 0, y: 70, breaks: [{ startMins: 480, endMins: 540 }] })).toEqual({ startTime: '09:00', courts: ['A'] });
   });
+  it('moves a click only past pauses on the lane\'s shiaijo', () => {
+    const breaks = [{ startMins: 480, endMins: 540, courts: ['B'] }];
+    expect(slotAt({ ...day, x: 0, y: 70, breaks })).toEqual({ startTime: '08:00', courts: ['A'] });
+    expect(slotAt({ ...day, x: 150, y: 70, breaks })).toEqual({ startTime: '09:00', courts: ['B'] });
+    // Half-hour fallback (08:00) also respects pauses on the lane's shiaijo.
+    const shortPause = [{ startMins: 480, endMins: 500, courts: ['B'] }];
+    expect(slotAt({ ...day, x: 0, y: 85, breaks: shortPause })).toEqual({ startTime: '08:00', courts: ['A'] });
+    expect(slotAt({ ...day, x: 150, y: 85, breaks: shortPause })).toEqual({ startTime: '08:20', courts: ['B'] });
+  });
   it('uses the end of an off-half-hour pause when clicked inside it, and keeps the half hour before it', () => {
     const breaks = [{ startMins: 765, endMins: 810 }];
     expect(slotAt({ ...day, x: 0, y: (770 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '13:30', courts: ['A'] });
@@ -158,6 +167,17 @@ describe('dropTarget', () => {
   it('lands a start dropped in a pause at its end', () => {
     const t = dropTarget({ geometry, blockLeft: 300, blockTop: 100 + (12 * 60 + 10 - 8 * 60), pointerX: 320, pointerY: 400, blockCourts: ['A'] });
     expect(t.startMins).toBe(780);
+  });
+  it('lands a start dropped in a pause at its end only on the pause\'s shiaijo', () => {
+    const scoped = {
+      ...geometry,
+      days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks: [{ startMins: 720, endMins: 780, courts: ['B'] }] }],
+    };
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    expect(dropTarget({ geometry: scoped, blockLeft: 0, blockTop, pointerX: 20, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 730, courts: ['A'] });
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 780, courts: ['B'] });
   });
   it('has no start when a late pause leaves none before midnight', () => {
     const late = { ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 2000, breaks: [{ startMins: 23 * 60 + 40, endMins: 24 * 60 }] }] };

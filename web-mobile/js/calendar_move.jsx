@@ -95,12 +95,12 @@ export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, 
   const over = days.find((d) => pointerX >= d.left && pointerX < d.right && pointerY >= d.top - 40 && pointerY <= d.bottom + 40);
   if (!over) return null;
   const laneWidth = geometry.laneWidth || 1;
-  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks);
   const allCourts = geometry.courts || [];
   const indices = (blockCourts || []).map((c) => allCourts.indexOf(c)).filter((i) => i !== -1);
   const currentMin = indices.length ? Math.min(...indices) : 0;
   const wantedMin = Math.round((blockLeft - over.left) / laneWidth);
   const courts = shiftLanes(blockCourts, allCourts, wantedMin - currentMin);
+  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks, courts);
   return { day: over.day, startMins, courts };
 }
 
@@ -119,18 +119,20 @@ export function edgeScroll(pos, start, end) {
 
 /**
  * The start and shiaijo of an empty place clicked on a day: the half hour under
- * the pointer (after a pause it falls in) and the lane's shiaijo. x and y are
- * measured from the day body's top left corner. Null when no start fits there.
+ * the pointer (after a pause on the lane's shiaijo it falls in) and the lane's
+ * shiaijo. x and y are measured from the day body's top left corner. Null when
+ * no start fits there.
  */
 export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
   const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
+  if (!courts[lane]) return null;
   const clicked = startHour * 60 + y / PX_PER_MINUTE;
   const rounded = Math.max(0, Math.min(Math.round(clicked / SNAP_MINUTES) * SNAP_MINUTES, 24 * 60 - SNAP_MINUTES));
-  const fromClick = snapStart(clicked, breaks);
+  const fromClick = snapStart(clicked, breaks, [courts[lane]]);
   const startMins = fromClick === null || fromClick > rounded
     ? fromClick
-    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
-  if (startMins === null || !courts[lane]) return null;
+    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks, [courts[lane]]);
+  if (startMins === null) return null;
   return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
 }
 

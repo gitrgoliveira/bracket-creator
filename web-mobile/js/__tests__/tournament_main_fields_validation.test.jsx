@@ -117,12 +117,12 @@ describe('validatePublicFields', () => {
 describe('fieldOfServerRefusal', () => {
   const refusal = (field, message) => Object.assign(new Error(`${field}: ${message}`), { field, message });
 
-  it('puts the sentence beside the field and names its section', () => {
+  it('puts the sentence beside the field', () => {
     expect(fieldOfServerRefusal(refusal('publicURL', SCHEME))).toEqual({
-      field: 'publicURL', message: 'Public URL must start with http:// or https://.', section: SECTION_PUBLIC,
+      field: 'publicURL', message: 'Public URL must start with http:// or https://.',
     });
     expect(fieldOfServerRefusal(refusal('name', 'is required'))).toEqual({
-      field: 'name', message: 'Tournament Name is required.', section: null,
+      field: 'name', message: 'Tournament Name is required.',
     });
     expect(fieldOfServerRefusal(refusal('password', 'is required')).message).toBe('Admin Password is required.');
     // The court-removal refusal is worded like the rest: the label first, then the rest of the sentence.
@@ -142,9 +142,9 @@ describe('fieldOfServerRefusal', () => {
       { label: 'Email', value: 'x' },
     ]);
     expect(fieldOfServerRefusal(refusal('contacts[1].value', 'must be <= 200 characters'), { contactRows: rows })).toEqual({
-      field: 'contacts[2].value', message: 'Contact 3 value is too long: at most 200 characters.', section: SECTION_PUBLIC,
+      field: 'contacts[2].value', message: 'Contact 3 value is too long: at most 200 characters.',
     });
-    expect(fieldOfServerRefusal(refusal('contacts', 'must contain <= 10 entries')).section).toBe(SECTION_PUBLIC);
+    expect(fieldOfServerRefusal(refusal('contacts', 'must contain <= 10 entries')).field).toBe('contacts');
   });
 
   it('is null for a refusal that names no field', () => {

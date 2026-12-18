@@ -206,7 +206,7 @@ export function contactsForSave(contacts) {
 
 // fieldOfServerRefusal: a server refusal that names its field (`field` and
 // `message` on the error, as createTournament attaches them) as the form's
-// mistake: { field, message: "<label> <message>.", section }, or null when the
+// mistake: { field, message: "<label> <message>." }, or null when the
 // refusal belongs to no one field. `contactRows` maps a sent contact's index to
 // its form row (contactsForSave's `rows`).
 export function fieldOfServerRefusal(err, { contactRows } = {}) {
@@ -220,7 +220,7 @@ export function fieldOfServerRefusal(err, { contactRows } = {}) {
   const cap = /^must be <= (\d+) characters$/.exec(message);
   if (cap) message = `is too long: at most ${cap[1]} characters`;
   const sentence = message ? `${fieldLabel(field)} ${message}.` : `${fieldLabel(field)} was refused.`;
-  return { field, message: sentence, section: sectionOfField(field) };
+  return { field, message: sentence };
 }
 
 // focusAndScrollField: focus a field and bring it to the middle of the screen,

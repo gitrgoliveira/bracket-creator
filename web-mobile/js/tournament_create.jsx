@@ -35,6 +35,11 @@ const FORM_ERROR = "form";
 const registerFormError = (fieldRefs) => (el) => { fieldRefs[FORM_ERROR] = el; };
 
 const NO_ANSWER = "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again.";
+// A gateway answers for a server that did not: a 502, 503 or 504 says nothing
+// of whether the create landed, so it is handled like no answer at all.
+const GATEWAY_STATUSES = [502, 503, 504];
+const createGotNoAnswer = (err) => isNoConnection(err) || GATEWAY_STATUSES.includes(err && err.status);
+
 const ALREADY_CREATED = "This server already has a tournament. Reload this page and sign in with its admin password.";
 const WRONG_LOCKED_PASSWORD = "This is not the password this server was started with.";
 
@@ -169,7 +174,7 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
   };
 
   const showCreateFailure = (err, contactRows) => {
-    if (isNoConnection(err)) {
+    if (createGotNoAnswer(err)) {
       unansweredRef.current = true;
       showMistake(null, NO_ANSWER);
       return;
@@ -216,10 +221,11 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
       created = await window.API.createTournament(body, locked || unansweredRef.current ? password : undefined);
     } catch (err) {
       savingRef.current = false;
-      // A create that got no answer may have landed, and the page may learn of
-      // the tournament by a push before the retry: the form stays up (the held
-      // logo and sponsors with it) until a second press is answered.
-      if (!isNoConnection(err)) onCreating(false);
+      // A create that got no answer (or only a gateway's) may have landed, and
+      // the page may learn of the tournament by a push before the retry: the
+      // form stays up (the held logo and sponsors with it) until a second press
+      // is answered.
+      if (!createGotNoAnswer(err)) onCreating(false);
       if (mountedRef.current) {
         setSaving(false);
         showCreateFailure(err, rows);

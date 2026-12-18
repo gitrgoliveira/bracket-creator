@@ -238,6 +238,19 @@ describe('a create that got no answer', () => {
     expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 't1', name: 'London Cup 2026' }), 'chosen-pass', []);
   });
 
+  it.each([502, 503, 504])('treats a gateway %i like no answer: the form stays up and a second press sends the password', async (status) => {
+    const { onCreated, onCreating } = await mount();
+    post.mockResolvedValueOnce(answer(status, { error: 'bad gateway' }));
+    await create();
+    expect(screen.getByTestId('create-tournament-error')).toHaveTextContent(NO_ANSWER);
+    expect(onCreating.mock.calls).toEqual([[true]]);
+    expect(onCreated).not.toHaveBeenCalled();
+    post.mockResolvedValueOnce(answer(201, { id: 't1', name: 'x' }));
+    await create();
+    expect(sentPassword(0)).toBeUndefined();
+    expect(sentPassword(1)).toBe('chosen-pass');
+  });
+
   it('says what to do when the server already holds a tournament with another password', async () => {
     await mount();
     post.mockResolvedValueOnce(answer(401, { error: 'invalid admin password' }));

@@ -10894,14 +10894,15 @@ components:
             $ref: '#/components/schemas/Error'
     TournamentRefused:
       description: |
-        Invalid input. A refusal that belongs to one field of the body also
-        names it: `field` is the JSON field name (`contacts[0].label` and
+        Invalid input. Most refusals of one field of the body also
+        name it: `field` is the JSON field name (`contacts[0].label` and
         `contacts[0].value` for one contact's box, `contacts` for the list
         itself) and `message` is the same sentence without the field's name
         (`must start with http:// or https://`), so a form can put its own
         label in front of it and show it beside the input. `error` is the whole
-        sentence and is always present. A refusal that belongs to no
-        one field (the mode, the colours, the poster choices, a pause) answers
+        sentence and is always present. The others (the mode, the colours,
+        the poster choices, a pause, an unknown `defaultPublicNames`, a
+        missing `tournamentVersion`, a body that is not valid JSON) answer
         `error` alone.
       content:
         application/json:

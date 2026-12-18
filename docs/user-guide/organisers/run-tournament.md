@@ -91,9 +91,11 @@ A mistake in a field shows right under that field, which is marked in red and ta
 
 ![The new tournament form after Create Tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
 
-If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form. If the first attempt did reach the server, the second one is taken as the same tournament, not as a second one.
+If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form.
 
-Keep the same admin password when you press it again, because the second try is only taken as the same tournament with the same password.
+Keep the same admin password when you press it again: if the first attempt did reach the server, the second one is taken as the same tournament only with the same password.
+
+The second try can also be refused:
 
 - If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
     - If the password you typed the first time you pressed **Create Tournament** works, your first attempt landed. Add your logo and sponsors again on **Edit details**.

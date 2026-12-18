@@ -120,9 +120,9 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--font-display` | Archivo → BC Symbols → SF Pro Display (page and editor titles, large figures such as stat values and podium places, the score editor's competitor names in the compact editor, its "vs" text and its draw toggle) |
 | `--font-impact` | Anton → Archivo (used only by the `.tvd-*` scoreboard rules, which no JSX renders) |
 
-Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest), subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`), and add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not: an icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
+Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest). They are subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`). Then add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not. An icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
 
-**Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked: never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20); the gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots; a label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
+**Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked. Never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20). The gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots. A label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
 Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are `--fs-xs` 11, `--fs-sm` 13, `--fs-base` 16, `--fs-md` 18, `--fs-lg` 22 and `--fs-xl` 26 in `:root`: reference them rather than writing the pixel value. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
 
@@ -304,7 +304,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 ### Form fields
 
-`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
+`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor. A disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
 
 ### Tables: `.table`, `.pool__table`
 
@@ -320,7 +320,7 @@ Variant maps to tournament status, **not** to severity. Use `<StatusBadge status
 
 Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
 - **Default**: variant `1` (`.bc-match--v1`), which adds the side tints; a card without the class has no tint
-- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either, since the app's `cardVariant` is `1` and the viewer's and the admin's brackets pass it through, and the court console's bracket passes no variant and takes `BracketTree`'s default of `1`, so every bracket card is the default.
+- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either. The viewer's and the admin's brackets pass the app's `cardVariant`, which is `1`. The court console's bracket passes none and takes `BracketTree`'s default, also `1`, so every bracket card is the default.
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
@@ -358,7 +358,7 @@ The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--
 
 **Color area scales with the component** (Principle 2):
 
-- **Full scoreboard** ([display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx)): the board is a white surface sized in vw and vh, so it scales with the screen, and each side takes its colour through its name and its IV/PW figures (`--ink-1` for Shiro, `--red` for Aka), not through a tinted half or a top bar. No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
+- **Full scoreboard** ([display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx)): the board is a white surface sized in vw and vh, so it scales with the screen. Each side takes its colour through its name and its IV/PW figures (`--ink-1` for Shiro, `--red` for Aka), not through a tinted half or a top bar. No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
 - **Score editor / bracket card / pool row / schedule row**: these are dense: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge. Don't rely on a hairline.
 - **Smallest rows**: the tinted segment IS the minimum: the compact schedule row tints its two names and carries no `A`/`S` square. Below that, stop shrinking the cue and give the side real area.
 
@@ -464,16 +464,18 @@ The spectator/player viewer is mobile-first but adapts at two breakpoints:
 
 The mobile constraint still holds for phone-sized screens: content layout, typography, and component density are tuned around a single column. Tablet and desktop simply widen the gutter so the same column doesn't feel pinched on larger displays. The desktop tier also switches `.vsched` from a flex list to a 2-column grid so the schedule packs more matches per row.
 
+The Bracket tab is the one exception: `.viewer__shell--bracket` allows 1440px from 768px up, because a bracket is a wide diagram rather than a reading column.
+
 If you add new viewer surfaces, design for the 480px-shell mobile case first and let the tablet/desktop breakpoints relax the container: don't introduce desktop-only layouts inside the viewer.
 
 ### Running signal
 
 When any match is running, three things must be true simultaneously:
-1. `.running-strip` appears in the topbar stack with one chip per running court
+1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more")
 2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier
 3. A `.dot--running` (static navy dot, see Principle 3) sits next to the status badge
 
-If only one or two surface the signal, it's a bug.
+If a page is meant to carry all three and shows only one or two, it's a bug.
 
 Match-decision visual suffixes are documented in [§4 Match cards](#match-cards--bc-match).
 

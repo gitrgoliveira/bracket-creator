@@ -2519,7 +2519,7 @@
 <td><code>--extra-qualifiers</code></td>
 <td>(none)</td>
 <td><code>""</code></td>
-<td>Send extra qualifiers from oversized pools, or fit pool sizes exactly to the bracket; refer to <a href="#extra-qualifiers">Extra qualifiers</a></td>
+<td>Send extra qualifiers from oversized pools, or cut pool sizes to fill the bracket with as few byes as possible; refer to <a href="#extra-qualifiers">Extra qualifiers</a></td>
 </tr>
 <tr>
 <td><code>--round-robin</code></td>
@@ -2634,8 +2634,8 @@
 <p>Higher values continue the same rotation, but a bracket has only four quarters. From the fifth qualifier per pool onward, two of a pool's qualifiers must share one.</p>
 <p>Byes follow from the size of each block, not the total field:</p>
 <ul>
-<li>A block with an even number of competitors gets none.</li>
-<li>A block with an odd number gets exactly one, awarded first to a seeded pool's winner.</li>
+<li>A block whose size is a power of two (2, 4, 8, 16, 32 and so on) gets none.</li>
+<li>Any other block is split as evenly as its number allows. Some competitors then start one round later than the others, seeded pools' winners first. Nobody starts two rounds later.</li>
 </ul>
 <p>Refer to <a href="../../organisers/knockout-draw/">The knockout draw</a> for the full rules and worked examples.</p>
 <h2 id="extra-qualifiers">Extra qualifiers</h2>
@@ -2654,27 +2654,32 @@
 </tr>
 <tr>
 <td><code>larger-pools</code></td>
-<td>A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo, on top of the usual number. It always fights in the first round and never byes.</td>
+<td>A pool larger than the minimum pool size sends one extra qualifier, crossed to a neighbouring shiai-jo or, on one shiai-jo, placed in the opposite half from its own pool's winner, on top of the usual number. It fights in the first round; when its block has fewer first-round places than extra qualifiers, the rest start in the second.</td>
 </tr>
 <tr>
 <td><code>fill-bracket</code></td>
-<td>Pools are cut so that pool winners, plus a handful of drafted second places, exactly fill the bracket with no byes. The drafts come from seeded pools in seed order (<code>--seeds</code>), with pools larger than the minimum as the fallback when there are not enough seeds.</td>
+<td>Pools are cut so that pool winners, plus a handful of drafted second places, fill the bracket, with no byes except at a few small sizes. The drafts come from seeded pools in seed order (<code>--seeds</code>), with pools larger than the minimum as the fallback when there are not enough seeds.</td>
 </tr>
 </tbody>
 </table>
-<p>Both <code>larger-pools</code> and <code>fill-bracket</code> require <code>-p</code> (minimum pool size, not <code>-m</code>) and <code>-w 1</code>; the command refuses any other combination. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a> for the full explanation and worked examples. It also covers when each mode can and cannot build a draw for a given entrant count and shiai-jo count.</p>
+<p>Both <code>larger-pools</code> and <code>fill-bracket</code> require <code>-p</code> (minimum pool size, not <code>-m</code>) and <code>-w 1</code> or <code>-w 2</code>; the command refuses any other combination. The table describes <code>-w 1</code>. With <code>-w 2</code>, every pool sends its first and second places and the extra qualifiers are third places; refer to <a href="../../organisers/knockout-draw/#with-two-winners-per-pool">With two winners per pool</a>. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a> for the full explanation and worked examples. It also lists the few sizes that carry a bye under <code>fill-bracket</code>.</p>
 <p>Minimum pool size 3, one qualifier per pool, with the Oversized send +1 behaviour:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>bracket-creator<span class="w"> </span>create-pools<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="w">  </span>-f<span class="w"> </span>participants.csv<span class="w"> </span>-o<span class="w"> </span>tournament.xlsx<span class="w"> </span><span class="se">\</span>
 <a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>-p<span class="w"> </span><span class="m">3</span><span class="w"> </span>-w<span class="w"> </span><span class="m">1</span><span class="w"> </span>-c<span class="w"> </span><span class="m">4</span><span class="w"> </span>--extra-qualifiers<span class="w"> </span>larger-pools
 </code></pre></div>
+<p>Minimum pool size 3, two qualifiers per pool, with pool sizes that fill the bracket:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>bracket-creator<span class="w"> </span>create-pools<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>-f<span class="w"> </span>participants.csv<span class="w"> </span>-o<span class="w"> </span>tournament.xlsx<span class="w"> </span><span class="se">\</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>-p<span class="w"> </span><span class="m">3</span><span class="w"> </span>-w<span class="w"> </span><span class="m">2</span><span class="w"> </span>-c<span class="w"> </span><span class="m">2</span><span class="w"> </span>--extra-qualifiers<span class="w"> </span>fill-bracket
+</code></pre></div>
 <h2 id="seeding">Seeding</h2>
 <p>Seeding distributes top competitors so they land in separate pools <strong>and</strong> on opposite sides of each court's elimination bracket.</p>
 <p>Create a seeds CSV:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>Rank,Name
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>1,Cersei Lannister
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a>2,Daenerys Targaryen
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>3,Eddard Stark
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>Rank,Name
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>1,Cersei Lannister
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>2,Daenerys Targaryen
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a>3,Eddard Stark
 </code></pre></div>
 <p>Pass it with <code>--seeds seeds.csv</code>. Names must match the participant name exactly, including accents. Both lists are title-cased on read, so only differences beyond each word's first letter matter. Unseeded participants are placed randomly around the seeds.</p>
 <p>The rank order matters in the elimination tree as well as in the pool draw. Seeds 1 and 3 land in one half, and seeds 2 and 4 in the other, each in its own quarter. Refer to <a href="../../organisers/knockout-draw/#seeding">Seeding in the knockout draw</a>.</p>

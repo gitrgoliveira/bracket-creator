@@ -2505,14 +2505,14 @@ the whole booklet, when it has nothing renderable:</p>
   warning names the fix, for example setting its expected number of
   participants. A competition with no draw that can be sized prints as
   empty places instead, with no names, seeds or numbers.</li>
-<li>A competition whose stored bracket no longer matches its current
-  settings cannot be rendered until the draw is regenerated or
-  the settings are restored. That happens, for example, when the qualifier count was changed after the
-  bracket was built.</li>
 </ul>
 <p>Each skipped competition is named in a warning on the console. Every
 other competition still prints as usual. By default the command still exits successfully, even if every competition was skipped. Pass
 <code>--fail-on-skip-all</code> to make a scripted run detect that case.</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">A knockout that leaves people out must be rebuilt first</p>
+<p>Versions 2.0.0 to 2.8.0 could save a knockout with <a href="../../organisers/run-tournament/#when-a-knockout-leaves-people-out">some pool winners missing</a>. With <code>--tournament-data</code>, every type that shows the knockout then stops with an error that names the competition, and no PDF is made. Rebuild the knockout in the tournament app, then run the command again. Once a knockout match has started, it prints with a note that names the pools.</p>
 </div>
 <h2 id="types">Types</h2>
 <p><code>--type</code> selects which sheets to render (required):</p>

@@ -65,11 +65,12 @@ func (p Pause) sortedCourts() []string {
 	return slices.Sorted(slices.Values(p.Courts))
 }
 
-// PauseHolds reports whether pause p stops matches on shiaijo court: the one
-// owner of that question. A pause with no list holds every shiaijo; one with a
-// list holds a shiaijo it names that is one of the tournament's, so a pause
-// naming only shiaijo the tournament no longer has holds none, even where a
-// drawn competition still has matches. It does not ask StopsMatches.
+// PauseHolds reports whether pause p holds shiaijo court: the one owner of
+// that question. A pause with no list holds every shiaijo; one with a list
+// holds a shiaijo it names that is one of the tournament's, so a pause naming
+// only shiaijo the tournament no longer has holds none, even where a drawn
+// competition still has matches. Holding says where the pause applies, not
+// whether it stops matches there, which is StopsMatches.
 func (t *Tournament) PauseHolds(p Pause, court string) bool {
 	if len(p.Courts) == 0 {
 		return true

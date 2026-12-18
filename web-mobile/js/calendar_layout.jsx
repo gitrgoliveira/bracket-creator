@@ -548,15 +548,15 @@ export function pauseBandText(b) {
 export const runLanes = (run) => Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i);
 
 /**
- * The room the pauses on some shiaijo need for their words, as timeScale's
- * needs: for each band over a run of lanes on a day, the height its words take
- * where no block covers them. blocks are the day's placed blocks (their minutes,
+ * The room the pauses need for their words, as timeScale's needs: for each
+ * band over a run of lanes on a day (a pause for every shiaijo is one run over
+ * all of them), the height its words take where no block covers them. blocks are the day's placed blocks (their minutes,
  * lanes and whether they are placeholders are all it reads).
  */
 export function pauseNeeds({ days, blocks, courts, laneWidth }) {
   return (days || []).flatMap((day) => {
     const onDay = blocks.filter((b) => b.day === day.day);
-    return (day.breaks || []).filter(isPartPause).flatMap((b) => pauseLaneRuns(b, courts).flatMap((run) => {
+    return (day.breaks || []).flatMap((b) => pauseLaneRuns(b, courts).flatMap((run) => {
       const fit = pauseLabelFit(onDay, courts.length, pauseStart(b), pauseEnd(b), runLanes(run), pauseBandText(b), laneWidth);
       return fit.lane === null ? [] : [{ start: fit.from, end: fit.to, px: fit.height }];
     }));

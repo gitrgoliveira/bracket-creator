@@ -5,7 +5,7 @@
 // that change anything. What sits where is calendar_layout.jsx's.
 
 import {
-  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLabelStretch, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
+  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
@@ -239,18 +239,12 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   const text = pauseBandText(b);
                   const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
                   return runs.map((run) => {
-                    // A part pause names itself in the lane with the longest
-                    // free stretch during the pause, and the scale made that
-                    // stretch tall enough for its words to show whole. A full
-                    // pause is named only in a lane free for all of it.
-                    const candidates = runLanes(run);
-                    const fit = part ? pauseLabelFit(dayBlocks, courts.length, bStart, bEnd, candidates, text, laneWidth) : null;
-                    const fullStretch = part ? null : pauseLabelStretch(dayBlocks, courts.length, bStart, bEnd, candidates);
-                    const stretch = part
-                      ? fit
-                      : (fullStretch && fullStretch.to - fullStretch.from === bEnd - bStart ? fullStretch : null);
-                    const labelLane = stretch ? stretch.lane : null;
-                    const partial = part && labelLane !== null && (stretch.from > bStart || stretch.to < bEnd);
+                    // A band names itself in the lane with the longest free
+                    // stretch during the pause, and the scale made that
+                    // stretch tall enough for its words to show whole.
+                    const fit = pauseLabelFit(dayBlocks, courts.length, bStart, bEnd, runLanes(run), text, laneWidth);
+                    const labelLane = fit.lane;
+                    const partial = labelLane !== null && (fit.from > bStart || fit.to < bEnd);
                     const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';
                     return (
                       <Band
@@ -278,10 +272,10 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                               marginLeft: `${(labelLane - run.first) * laneWidth}px`,
                               ...(partial ? {
                                 alignSelf: 'flex-start',
-                                marginTop: `${scale.px(stretch.from) - scale.px(bStart)}px`,
+                                marginTop: `${scale.px(fit.from) - scale.px(bStart)}px`,
                               } : {}),
                               // Its words wrap inside the free columns of its own run.
-                              ...(part ? { maxWidth: `${Math.max(0, fit.span * laneWidth - 16)}px` } : {}),
+                              maxWidth: `${Math.max(0, fit.span * laneWidth - 16)}px`,
                             }}
                           >
                             {text}{part && <span className="sr-only">{runNames}</span>}

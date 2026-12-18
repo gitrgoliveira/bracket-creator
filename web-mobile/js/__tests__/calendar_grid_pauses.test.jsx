@@ -163,12 +163,20 @@ describe('pauseNeeds', () => {
   const equipment = (startMins) => ({
     name: 'Equipment check', start: '', end: '', startMins, endMins: startMins + 15, courts: ['B'],
   });
-  it('asks room for each band of a pause on some shiaijo, and none for a pause on every shiaijo', () => {
+  it('asks room for each band of a pause on some shiaijo and one for a pause on every shiaijo', () => {
     const days = [{ day: 1, breaks: [equipment(900), { name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780 }] }];
     const needs = pauseNeeds({ days, blocks: [], courts: ['A', 'B', 'C', 'D'], laneWidth: 110 });
-    expect(needs).toHaveLength(1);
+    expect(needs).toHaveLength(2);
     expect(needs[0]).toMatchObject({ start: 900, end: 915 });
     expect(needs[0].px).toBeGreaterThan(15);
+    expect(needs[1]).toMatchObject({ start: 720, end: 780 });
+  });
+  it('asks room for the free stretch of a pause on every shiaijo that blocks partly cover', () => {
+    const lunch = { name: 'Grading', start: '15:30', end: '16:30', startMins: 930, endMins: 990 };
+    const block = { day: 1, startMins: 800, endMins: 934, minCourtIdx: 0, maxCourtIdx: 1 };
+    const needs = pauseNeeds({ days: [{ day: 1, breaks: [lunch] }], blocks: [block], courts: ['A', 'B'], laneWidth: 110 });
+    expect(needs).toHaveLength(1);
+    expect(needs[0]).toMatchObject({ start: 934, end: 990 });
   });
   it('asks nothing for a band every block covers', () => {
     const block = { day: 1, startMins: 800, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };

@@ -59,7 +59,7 @@ export function renderTeamBoutMiddle(s, t, isDaihyoRow) {
 // The protection is ONE SAVE DEEP, not permanent, for an unattributable
 // verdict specifically: since the winner names neither side, the wire's
 // placeHtForWinner can never re-place the mark (there is no side to put it
-// on - see the "row goes out markless" note at the call site in admin_scoring_team.jsx), so the
+// on - see the "row goes out markless" note at the call site in buildPatch, admin_scoring_team_writes.jsx), so the
 // save that runs THIS function still erases the stored Ht mark, even though
 // it preserves the winner NAME. The next mount then derives
 // existingDaihyosen.decidedByHantei as false (it is read from the mark, and

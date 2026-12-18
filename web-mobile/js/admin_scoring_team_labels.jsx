@@ -235,7 +235,7 @@ export function teamSheetLabels({
     </div>
   ) : null);
 
-  // bc-kfnl: the advisory line (see kachinukiRosterReadKey above), placed after
+  // bc-kfnl: the advisory line (see kachinukiRosterReadKey in admin_scoring_team.jsx), placed after
   // the read-only fought rows and immediately before the live bout. The fighters
   // on and the queues behind them are the server's split (KachinukiRoster), and
   // every fighter is named with their team-member number as the rows name them

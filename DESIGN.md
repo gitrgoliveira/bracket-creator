@@ -42,7 +42,7 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 2. **Kendo first.** Red (Aka) and White (Shiro) are positional, never swapped. Web bracket cards put Aka first/top; the horizontal scoreboard and list rows put Shiro left / Aka right; Excel puts White in the left column. The two sides must be **distinguishable at a glance on every surface**: the distinction is carried by *treatment*, not hue alone (so it survives glare, projectors, and color-blindness): Aka = solid/red-tinted fill, Shiro = framed white (cool border + diagonal hatch) so "white" never dissolves into the page. **Color area must scale with the surface.** A full-screen scoreboard can flood half the screen; a dense schedule row cannot rely on a 5px spine. Give each side a tinted cell or a colored header so the signal stays legible as the component shrinks. **Not a badge**: a tinted surface carries no SHIRO/AKA badge (operator ruling 2026-09-20, bc-sccl). See [§4 Match cards](#match-cards--bc-match), [§4 Aka/Shiro side treatment](#akashiro-side-treatment), and [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors" for the full rule.
 3. **Running state is loud, but not red.** Anything currently happening on a court gets the **`--accent` (navy) treatment**: navy border, soft-navy ring, navy dot. Anything else stays neutral. Don't dilute it. **Red is reserved for Aka (side) and danger only.** Running state must never use red, so the two never collide on the same card (a running match still shows its Aka side in red while the running ring stays navy).
 
-   **Motion is reserved for attention, never for "this is normal and ongoing"** (operator ruling, 2026-09-19: a pulse "would mean it needs an action or it's a warning"; the running state "does not need a pulse"). A pulse means one of two things: a **warning** (the SSE connection dropped) or an **expected operator action** (a tied team encounter waiting on a daihyosen). Ordinary ongoing state, a match currently running, a write in flight, is carried by **hue and treatment alone**: the running dot keeps its navy fill and soft ring, it simply doesn't move. A state that qualifies for attention *may* pulse, but nothing requires it to: the court console's competition-switch nudge (`.shiaijo-nudge`, composing `.alert--warn`) is a clickable but *static* amber banner with an icon and a "Switch" call to action, and it is fully compliant: motion is a permission, not an obligation.
+   **Motion is reserved for attention, never for "this is normal and ongoing"** (operator ruling, 2026-09-19: a pulse "would mean it needs an action or it's a warning"; the running state "does not need a pulse"). A pulse means one of two things: a **warning** (the SSE connection dropped) or an **expected operator action** (a tied team encounter waiting on a daihyosen). Ordinary ongoing state, a match currently running, a write in flight, is carried by **hue and treatment alone**: the running dot keeps its navy fill and soft ring, it simply doesn't move. A state that qualifies for attention *may* pulse, but nothing requires it to: a static amber banner (`.alert--warn`) with an icon and a call to action is fully compliant, since motion is a permission, not an obligation.
 
    Hue inside a pulse follows the token table (§3), not a fixed two-value vocabulary: `--danger`/red for a warning that risks data (the dropped-connection dot), `--accent`/navy for an expected action rooted in the running/court language (`.daihyosen-controls--tied`, waiting on a rep bout). A pulse may also depart from its token's usual hue where the surface's own contrast demands it (the sustained-outage strip is solid red, so its dot pulses white/`--accent-fg` rather than red-on-red): that's a contrast accommodation, not a new hue rule, and doesn't license inventing others.
 
@@ -55,7 +55,7 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 
 All tokens are defined in the `:root` block in [styles.css](web-mobile/css/styles.css). Reference them via `var(--name)`: never hardcode hex or px scales. The file is >10,000 lines on purpose; search before adding, but file growth is not a budget.
 
-**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: call sites drift apart on the fallback's value. A fallback is legitimate in exactly one case, a token that is **optional by design** because it is set per-element from JS and absent is a normal state: `var(--msb-scale, 1)` and `var(--bar-fill, 0)`. If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
+**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: call sites drift apart on the fallback's value. A fallback is legitimate in one case, a token that is **optional by design** because JS sets it at runtime and absent is a normal state: set per element (`var(--msb-scale, 1)`, `var(--bar-fill, 0)`) or published from a measured height, some on the root (`--topbar-stack-h`, `--team-pin-h`, `--team-dock-h`). If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
 
 ### Color
 
@@ -68,7 +68,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--red-soft` | `#fde7e8` | Aka (Red) side tint (score editor, bracket, pool/schedule rows) |
 | `--danger` | `var(--red)` | **Semantic alias of `--red`** for error/destructive intent (error text/borders, the hansoku ▲, invalid-input outlines, **unsaved work: a refused or parked write whose results have not reached the server**). Prefer `--danger` over `--red` when the meaning is "error", not "Aka side": it reads at the call site and keeps the value single-sourced. Never use for running state. **Unsaved results are danger, not caution:** amber is a warning and work at risk of being lost is bigger than that, so a parked-write state takes red even though it also implies an operator action. |
 | `--danger-soft` | `var(--red-soft)` | Soft danger tint: faint error backgrounds. Alias of `--red-soft`. |
-| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (e.g. the court-console competition-switch nudge, a static banner: see Principle 3), but pulse hue is no longer fixed to amber, or to any single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
+| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (a static amber banner such as `.alert--warn`: see Principle 3), but pulse hue is no longer fixed to amber, or to any single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
 | `--warn-strong` | `#f59e0b` | Saturated amber-500 accent border for status pills |
 | `--warn-soft` | `#fffbeb` | Warning fill (amber-50): `.alert--warn`, `.tag-badge--warn`, offline pill background |
 | `--warn-border` | `#fde68a` | Warning hairline border (amber-200) |
@@ -103,10 +103,10 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 
 | Status | Bg | Text | Border |
 |---|---|---|---|
-| `setup` (Pending) | `#f3f4f6` | `--ink-2` | (none) |
+| `setup` (Pending) | `#f3f4f6` | `--ink-2` | `--line` |
 | `pools` | `#fff7ed` | `#9a3412` | `#fed7aa` |
 | `knockout` | `#ecfdf5` | `#065f46` | `#a7f3d0` |
-| `completed` | `--accent-soft` | `--accent` | `--accent-soft` |
+| `completed` | `--accent-soft` | `--accent` | `--accent-line` |
 | `archive` | `#f8fafc` | `--ink-3` | `--line` |
 
 ### Typography
@@ -129,11 +129,12 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are
 | 9px | Micro tags/markers (`.pmf__checkin-tag`, scoreboard micro-labels) |
 | 10px | Decision chips, encho marker (`.bc-decision-chip`, `.bc-encho`) |
 | 10.5px | Pill labels, court tags, table column headers |
-| 11px | Dense secondary meta (rail sub-text, row meta, chips): load-bearing at ~70 uses |
+| 11px | Dense secondary meta (rail sub-text, row meta, chips): load-bearing |
 | 12px | Hints, breadcrumbs, secondary meta |
 | 13–13.5px | Buttons, inputs, badges, bracket sides |
-| 14px | Compact card/list titles, modal body emphasis: ~30 uses |
-| 15px | Body text |
+| 14px | Compact card/list titles, modal body emphasis |
+| 15px | Top bar, pool and viewer titles, large buttons |
+| 16px | Body text (`--fs-base`) |
 | 16–18px | Card titles, modal titles |
 | 22px | Large scoreboard numbers (`.sb-name`, `.engi-counter__value`, `.stat-box .v`) |
 | 24px | Secondary headings / large modal numerals |
@@ -154,8 +155,8 @@ There is no formal scale; the conventions are honest rather than aspirational. R
 | Token | Value | Use |
 |---|---|---|
 | `--r-sm` | 6px | Small buttons, badges |
-| `--r` | 10px | Match cards, pool wrappers, modals |
-| `--r-lg` | 14px | Tournament cards, large cards, full modals |
+| `--r` | 10px | Match cards |
+| `--r-lg` | 14px | Tournament cards, pool wrappers, modals, large cards |
 | (literal) | 999px | Pills, chips, the running dot |
 
 ### Shadows
@@ -165,7 +166,7 @@ Three levels only:
 | Token | Use |
 |---|---|
 | `--shadow-sm` | Subtle (pressed-tab indication, `.seg`) |
-| `--shadow` | Card-on-hover, toast |
+| `--shadow` | Card-on-hover |
 | `--shadow-lg` | Modal |
 
 Never combine shadow with a solid border on the same side: pick one elevation language per component.
@@ -192,7 +193,7 @@ Durations remain literals (de facto tokens, fold new work toward these):
 | Duration (de facto) | Use |
 |---|---|
 | `120ms` | Color/border transitions on buttons, chips, badges |
-| `140ms` | Card hovers (tcard, pool) |
+| `140ms` | Card hovers (tcard, bc-match, card--action) |
 | `160ms` | Match-decision modal entrance (`decision-prompt-in`) |
 | `300ms` | Progress bars, toast slide-in |
 
@@ -316,7 +317,7 @@ Variant maps to tournament status, **not** to severity. Use `<StatusBadge status
 [styles.css](web-mobile/css/styles.css)
 
 Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
-- **Default**: plain `.bc-match` (variant `1` carries no extra rules, so passing `variant=1` is equivalent to the default)
+- **Default**: variant `1` (`.bc-match--v1`), which adds the side tints; a card without the class has no tint
 - `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either, since the app's `cardVariant` is `1` and every bracket passes it through, so every bracket card is the default.
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
@@ -369,7 +370,7 @@ One column, or two in landscape from 580px. Each pool is a card with `.pool__tab
 
 Row modifiers on `<tr>` inside `.pool__table`:
 - `tr.advancing`: light-green background and a badge: player progressing to knockout. It carries no `▲`, which is the hansoku mark.
-- `tr.pool__row--me`: translucent navy tint (`rgba(29,53,87,0.07)`): the followed player (viewer).
+- `tr.pool__row--me`: translucent navy tint (`color-mix(in oklch, var(--accent) 7%, transparent)`): the followed player (viewer).
 - `tr.pool__row--tied`: amber fill (`--warn-soft`), background-only (same row-tint idiom as `pool__row--me`): two or more competitors tied on all ranking criteria. Scoped as `.pool__table tr.pool__row--tied` so the amber wins over `.advancing` (green) and `.pool__row--me` (navy). Appears only once the tie is observable (pool all-complete for pools format; emerging-tie trigger for league format). Clears automatically when the tie resolves. Uses amber tokens only: never `--red` (Aka/danger) or `--accent` (running state).
 
 ### Modals: `.modal-backdrop > .modal`
@@ -487,7 +488,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 ### Naming
 
 - Components: BEM-ish: `.block`, `.block__elem`, `.block--mod`, plus `.is-active` / `.is-done` for boolean state.
-- Domain blocks: keep the short prefix (`bc-` = bracket, `pool-`, `sched-`, `vsched-` = viewer schedule, `tcard-` = tournament card). New domain concepts get their own short prefix.
+- Domain blocks: keep the short prefix (`bc-` = bracket, `pool-`, `tw-` = schedule row, `vsched-` = viewer schedule, `tcard-` = tournament card). New domain concepts get their own short prefix.
 - Don't reach for utility classes (no `.mt-4`, no `.flex-1`): add semantic class names instead.
 
 ### Which JSX owns which surface
@@ -497,13 +498,13 @@ When a screenshot lands on your desk, this is where to start reading:
 | Surface | File |
 |---|---|
 | App shell, routing, toast host | [app.jsx](web-mobile/js/app.jsx) |
-| Admin tournament list & landing | [admin.jsx](web-mobile/js/admin.jsx) |
+| Admin tournament list & landing | [admin_shell.jsx](web-mobile/js/admin_shell.jsx) (`AdminDashboard`) |
 | Admin competition CRUD (config, participants, pools setup) | [admin_competition.jsx](web-mobile/js/admin_competition.jsx), [admin_setup.jsx](web-mobile/js/admin_setup.jsx), [admin_participants.jsx](web-mobile/js/admin_participants.jsx), [admin_pools.jsx](web-mobile/js/admin_pools.jsx) |
 | Admin scoring & schedule | [admin_schedule_page.jsx](web-mobile/js/admin_schedule_page.jsx), [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx), [admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx), [admin_scoring_engi.jsx](web-mobile/js/admin_scoring_engi.jsx), [admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx) (with its `admin_scoring_team_*.jsx` modules), [admin_lineup.jsx](web-mobile/js/admin_lineup.jsx) |
 | Admin chrome (nav, side-nav, breadcrumbs) | [admin_shell.jsx](web-mobile/js/admin_shell.jsx) |
-| Spectator/player viewer | [viewer.jsx](web-mobile/js/viewer.jsx) |
+| Spectator/player viewer | [viewer_home.jsx](web-mobile/js/viewer_home.jsx), [viewer_competition.jsx](web-mobile/js/viewer_competition.jsx), [viewer_schedule.jsx](web-mobile/js/viewer_schedule.jsx), [viewer_match.jsx](web-mobile/js/viewer_match.jsx), [viewer_standings.jsx](web-mobile/js/viewer_standings.jsx), [viewer_awards.jsx](web-mobile/js/viewer_awards.jsx) (podiums) |
 | Bracket tree rendering | [bracket.jsx](web-mobile/js/bracket.jsx) |
-| Read-only display components (cards, podiums) | [display.jsx](web-mobile/js/display.jsx) |
+| Read-only display boards (scoreboard, lobby, streaming overlay) | [display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx), [display_lobby.jsx](web-mobile/js/display_lobby.jsx), [streaming_overlay.jsx](web-mobile/js/streaming_overlay.jsx) |
 | Glossary popover (kendo terms) | [glossary.jsx](web-mobile/js/glossary.jsx) |
 | Auth/reset page | [reset.jsx](web-mobile/js/reset.jsx) |
 
@@ -542,6 +543,6 @@ Before introducing a new component, color, or pattern:
 3. **Token-only colors.** No rule outside `:root` holds a hex literal: add a token there and reference it. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours are still not lifted into other components.
 4. **Domain-specific is fine.** Match-side colors and the podium fills live inside their component blocks intentionally. Don't generalize them.
 5. **Verify visually.** UI changes are validated in a running browser via `make run-mobile`, not by diff inspection: see [CLAUDE.md](CLAUDE.md) "Common Pitfalls".
-6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `sched-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.
+6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `tw-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.
 
 When in doubt, read the equivalent block in `styles.css` and copy its structure. This system favors visible consistency over abstraction.

@@ -879,7 +879,7 @@ Setting a match's time by hand is not checked against these rules. They apply wh
 
 If you lower the number of shiai-jo, a pause that names a shiai-jo the tournament no longer has is kept. It holds nothing there. A pause that names only missing shiai-jo stops no match anywhere, and is never read as a pause for all. A pause that names some missing and some present shiai-jo keeps its band on those present.
 
-A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Pressing **All** ticks every shiai-jo the tournament has and clears the missing one, which puts the pause right in one press.
+A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Pressing **All** ticks every shiai-jo the tournament has and clears the missing one, which puts the pause right in one press.
 
 A pause never stops you lowering the number of shiai-jo. Add the shiai-jo back and the pause applies there again. Spectators see no such line.
 

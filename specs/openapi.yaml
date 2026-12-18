@@ -4120,8 +4120,9 @@ paths:
             day that starts no later, so no slot of that day is left on it
             (`scheduledAt` is a bare "HH:MM"). Nothing is written. `error` is
             the operator's sentence (move this competition to another shiaijo
-            or day, or re-time the other with Auto-schedule); `court` and
-            `competitionId` name the court and the competition holding it.
+            or day, or move the other competition to another start time);
+            `court` and `competitionId` name the court and the competition
+            holding it.
           content:
             application/json:
               schema:

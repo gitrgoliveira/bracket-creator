@@ -13048,6 +13048,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    (--cal-covered, set per block): its text wraps inside the part that stays
    in view, and its Move button sits there too. */
 .cal-block__content {
+  position: relative;
+  z-index: 1;
   margin-right: var(--cal-covered, 0px);
 }
 
@@ -13142,6 +13144,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 .cal-block-pause-strip {
   position: absolute;
+  z-index: 0;
   left: 0;
   right: 0;
   background: var(--line-2);

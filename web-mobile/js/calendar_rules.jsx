@@ -8,7 +8,7 @@
 //   internal/state:
 //     - ParseClockMinutes, FormatClockHHMM (court_floor.go)
 //     - pauseDayIndex (DayIndex, models.go)
-//     - Tournament.PauseHolds (models.go): pauseCourts in pause_rules.jsx
+//     - Tournament.PauseHolds (models.go): pauseCourts and pauseHeldCourts in pause_rules.jsx
 //
 // A pause window is { start, end, courts? } in minutes since midnight. With no
 // courts it holds every shiaijo; with a list it holds the shiaijo listed (an

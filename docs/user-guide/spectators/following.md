@@ -55,7 +55,7 @@ On a phone, the calendar is a list in time order, one day after another. On a co
 A pause can be for some shiai-jo only, for example when lunch is taken one group of shiai-jo at a time. The timetable draws it over the columns of those shiai-jo, and matches go on in the other columns. On a phone, a pause that is not for every shiai-jo has a second line naming them, for example *Shiaijo A and B*.
 
 <figure class="bc-fig" markdown="span">
-  ![The Calendar tab on a phone: the first day's competitions and pauses in time order, each competition with its shiai-jo and finish time, and a grading marked matches go on.](../../screenshots/public-calendar-phone.png){ .bc-phone }
+  ![The Calendar tab on a phone: the first day's competitions and pauses in time order, with the two lunch rows each naming its shiai-jo on a second line, each competition with its shiai-jo and finish time, and a grading marked matches go on.](../../screenshots/public-calendar-phone.png){ .bc-phone }
   <figcaption>The Calendar tab on a phone: the plan of the day, in time order.</figcaption>
 </figure>
 

@@ -30,7 +30,7 @@ func (e *CourtFloorPastMidnightError) Error() string {
 	if strings.TrimSpace(name) == "" {
 		name = e.CompetitionID
 	}
-	return fmt.Sprintf("Shiaijo %s is planned until after midnight by %s. Move this competition to another shiaijo or day, or re-time %s with Auto-schedule.", e.Court, name, name)
+	return fmt.Sprintf("Shiaijo %s is planned until after midnight by %s. Move this competition to another shiaijo or day, or move %s to another start time.", e.Court, name, name)
 }
 
 // Is lets errors.Is(err, ErrCourtFloorPastMidnight) match.

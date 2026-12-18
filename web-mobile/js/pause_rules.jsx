@@ -92,6 +92,18 @@ export function pauseCourts(pause, courts) {
 }
 
 /**
+ * Of the shiaijo `own` (a competition's, in its order), those a pause holds,
+ * following Go's state.Tournament.PauseHolds: every one for a pause with no
+ * list, otherwise the ones it names that the tournament (`tournamentCourts`)
+ * still has (an empty `tournamentCourts` is treated as having them all).
+ */
+export function pauseHeldCourts(pause, own, tournamentCourts) {
+  const named = Array.isArray(pause?.courts) ? pause.courts : [];
+  const hasAll = !Array.isArray(tournamentCourts) || tournamentCourts.length === 0;
+  return pauseCourts(pause, own).filter((court) => named.length === 0 || hasAll || tournamentCourts.includes(court));
+}
+
+/**
  * The shiaijo a pause names that the tournament (courts) no longer has, sorted
  * and once each; none for a pause with no list. The browser's copy of Go's
  * state.Tournament.MissingPauseCourts.

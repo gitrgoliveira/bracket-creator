@@ -6,7 +6,7 @@
 
 import { formatEstimateMinutes, finishClock, timeToMinutes } from './admin_schedule_utils.jsx';
 import { pastMidnight, pauseDayIndex } from './calendar_rules.jsx';
-import { blockMinutes, parseClock, formatClock, computePauseRowStatus, pauseCourts, missingPauseCourts, onlyOnShiaijo, pauseStopsMatches } from './pause_rules.jsx';
+import { blockMinutes, parseClock, formatClock, computePauseRowStatus, pauseCourts, pauseHeldCourts, missingPauseCourts, onlyOnShiaijo, pauseStopsMatches } from './pause_rules.jsx';
 import { andList } from './list_phrase.jsx';
 // seededRanks: the one owner of "which seed ranks has this roster actually
 // got" (integer > 0 normalization), shared with the seeding blocker and the
@@ -314,12 +314,6 @@ export function formatPausesRow(tournament, c) {
   const tournCourts = Array.isArray(tournament?.courts) ? tournament.courts : [];
   const ownCourts = compCourts.length > 0 ? compCourts : tournCourts;
   const perShiaijo = ownCourts.length > 0;
-  // Of the competition's shiaijo, those a pause holds, as Go's
-  // state.Tournament.PauseHolds: every one for a pause with no list, otherwise
-  // the ones it names that the tournament still has, so a removed shiaijo
-  // counts as missing.
-  const heldOnOwn = (p) => pauseCourts(p, ownCourts).filter(court =>
-    !(Array.isArray(p.courts) && p.courts.length > 0) || tournCourts.length === 0 || tournCourts.includes(court));
 
   const thatDay = pauses.filter(p => (p && (p.day === 0 || p.day === compDay)));
   // Listed: the pauses that name one of the competition's shiaijo.
@@ -333,7 +327,7 @@ export function formatPausesRow(tournament, c) {
   for (let i = 0; i < relevant.length; i++) {
     const p = relevant[i];
     const name = (p.name || "").trim() || "Pause";
-    const held = perShiaijo ? heldOnOwn(p) : [];
+    const held = perShiaijo ? pauseHeldCourts(p, ownCourts, tournCourts) : [];
     const status = computePauseRowStatus(p, i, relevant, durationDays, tournCourts);
     if (perShiaijo && held.length === 0 && status.type !== 'missing_start' && status.type !== 'missing_length') {
       // It names only shiaijo of the competition's that the tournament no
@@ -363,7 +357,7 @@ export function formatPausesRow(tournament, c) {
   // "On its shiaijo" only where a pause that stops matches falls that day on
   // the tournament's other shiaijo; otherwise there is no pause to set apart.
   const pausedElsewhere = perShiaijo && thatDay.some(p =>
-    pauseStopsMatches(p) && heldOnOwn(p).length === 0 && (tournCourts.length === 0 || pauseCourts(p, tournCourts).length > 0));
+    pauseStopsMatches(p) && pauseHeldCourts(p, ownCourts, tournCourts).length === 0 && (tournCourts.length === 0 || pauseCourts(p, tournCourts).length > 0));
   const noneText = pausedElsewhere ? "No pauses on its shiaijo that day" : "No pauses that day";
   const dayText = usable.length > 0 ? usable.map(u => u.text).join(", ") : noneText;
   const allParts = [dayText, ...unused];

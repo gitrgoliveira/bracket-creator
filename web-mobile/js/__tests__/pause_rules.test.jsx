@@ -9,6 +9,7 @@ import {
   computePauseRowStatus,
   pauseStopsMatches,
   pauseCourts,
+  pauseHeldCourts,
   missingPauseCourts,
   onlyOnShiaijo,
   normalizePause,
@@ -329,6 +330,25 @@ describe('pauseCourts', () => {
   it('tolerates no tournament shiaijo', () => {
     expect(pauseCourts({ courts: ['A'] }, undefined)).toEqual([]);
     expect(pauseCourts(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('pauseHeldCourts', () => {
+  const own = ['A', 'C', 'D'];
+  const tournamentCourts = ['A', 'B', 'C'];
+  it('holds every shiaijo of own for a pause with no list', () => {
+    expect(pauseHeldCourts({ name: 'Lunch' }, own, tournamentCourts)).toEqual(own);
+    expect(pauseHeldCourts({ name: 'Lunch', courts: [] }, own, tournamentCourts)).toEqual(own);
+  });
+  it('holds the named own shiaijo that the tournament still has, in own\'s order', () => {
+    expect(pauseHeldCourts({ courts: ['D', 'C', 'A', 'B'] }, own, tournamentCourts)).toEqual(['A', 'C']);
+  });
+  it('holds none when every named own shiaijo is gone from the tournament', () => {
+    expect(pauseHeldCourts({ courts: ['D'] }, own, tournamentCourts)).toEqual([]);
+  });
+  it('keeps the named own shiaijo when tournament shiaijo are empty', () => {
+    expect(pauseHeldCourts({ courts: ['D', 'A', 'B'] }, own, [])).toEqual(['A', 'D']);
+    expect(pauseHeldCourts({ courts: ['D', 'A'] }, own, undefined)).toEqual(['A', 'D']);
   });
 });
 

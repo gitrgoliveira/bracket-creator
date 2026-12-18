@@ -181,23 +181,13 @@ describe('PauseDialog: the Shiaijo row', () => {
     expect(onSave.mock.calls[0][0]).toEqual([lunch]);
   });
 
-  it('keeps a stored list of every shiaijo as a list, so a shiaijo added later is not held', () => {
+  it('saves a stored list of every shiaijo as a pause for all, however the boxes were ticked', () => {
     const listed = { ...lunch, courts: ['A', 'B', 'C'] };
     const { onSave } = open({ courts, original: listed, draft: listed, pauses: [listed] });
-    expect(ticks()).toEqual([true, true, true, true]);
-    expect(saveBtn()).toBeDisabled();
-    type('Length', '45m');
-    fireEvent.click(saveBtn());
-    expect(onSave.mock.calls[0][0]).toEqual([{ ...listed, length: '45m' }]);
-  });
-
-  it('makes a stored list of every shiaijo a pause for all only when All is pressed', () => {
-    const listed = { ...lunch, courts: ['A', 'B', 'C'] };
-    const { onSave } = open({ courts, original: listed, draft: listed, pauses: [listed] });
-    fireEvent.click(box('All'));
-    fireEvent.click(box('All'));
     expect(ticks()).toEqual([true, true, true, true]);
     expect(saveBtn()).toBeEnabled();
+    fireEvent.click(box('B'));
+    fireEvent.click(box('B'));
     fireEvent.click(saveBtn());
     expect(onSave.mock.calls[0][0]).toEqual([lunch]);
   });
@@ -233,8 +223,8 @@ describe('PauseDialog: the Shiaijo row', () => {
       expect(screen.queryByText(/Untick Shiaijo D/)).toBeNull();
       expect(ticks()).toEqual([true, true, true, true]);
       fireEvent.click(saveBtn());
-      // Ticked box by box, not by All: the pause stays a list.
-      expect(onSave.mock.calls[0][0]).toEqual([{ name: 'Late lunch', start: '13:00', length: '45m', day: 0, courts: ['A', 'B', 'C'] }]);
+      // Every box ticked, by hand or by All: a pause for all.
+      expect(onSave.mock.calls[0][0]).toEqual([{ name: 'Late lunch', start: '13:00', length: '45m', day: 0 }]);
     });
 
     it('All ticks every shiaijo the tournament has and clears the missing one', () => {

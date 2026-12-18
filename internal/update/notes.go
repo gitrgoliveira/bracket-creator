@@ -17,9 +17,15 @@ const maxReason = 160
 var (
 	markdownLink = regexp.MustCompile(`\[([^\]]*)\]\([^)]*\)`)
 	autolink     = regexp.MustCompile(`<((?:https?://|mailto:)[^>\s]*)>`)
-	// emphasis matches the marks around bold, italic and code: runs of "*" or
-	// "_" and backticks.
-	emphasis = regexp.MustCompile("[*_`]+")
+	// openUnderscore and closeUnderscore match the "_" marks of italic and bold
+	// text: a run of them at the start of a word or at its end. An "_" inside
+	// a word (match_queue), a URL or a code span stays, since Markdown reads it
+	// as part of the text, so the backtick counts as part of the word here.
+	openUnderscore  = regexp.MustCompile("(^|[^\\p{L}\\p{N}_`])_+")
+	closeUnderscore = regexp.MustCompile("_+([^\\p{L}\\p{N}_`]|$)")
+	// emphasis matches the other marks around bold, italic and code: runs of
+	// "*" and backticks.
+	emphasis = regexp.MustCompile("[*`]+")
 	// sentenceEnd needs a space or the end of the line after the stop, so the
 	// stops inside "2.8.1" do not end a sentence.
 	sentenceEnd = regexp.MustCompile(`[.!?](?:\s|$)`)
@@ -36,8 +42,8 @@ func isWithdrawn(notes string) bool {
 // withdrawnReason returns why a release was withdrawn, read from its notes:
 // the first sentence of the blockquote that opens with the mark, as plain text
 // (links, bold, italics and code marks removed). The blockquote may wrap over
-// several lines. It is empty when the notes do not open with the mark, or give
-// no reason after it.
+// several lines, and a blank quoted line ends it. It is empty when the notes
+// do not open with the mark, or give no reason after it.
 func withdrawnReason(notes string) string {
 	lines := strings.Split(strings.TrimSpace(notes), "\n")
 	reason, marked := strings.CutPrefix(strings.TrimSpace(lines[0]), withdrawnMark)
@@ -49,10 +55,15 @@ func withdrawnReason(notes string) string {
 		if !ok {
 			break
 		}
+		if strings.TrimSpace(quoted) == "" {
+			break
+		}
 		reason += " " + quoted
 	}
 	reason = markdownLink.ReplaceAllString(reason, "$1")
 	reason = autolink.ReplaceAllString(reason, "$1")
+	reason = openUnderscore.ReplaceAllString(reason, "$1")
+	reason = closeUnderscore.ReplaceAllString(reason, "$1")
 	reason = emphasis.ReplaceAllString(reason, "")
 	reason = strings.Join(strings.Fields(reason), " ")
 	if !strings.ContainsFunc(reason, unicode.IsLetter) {

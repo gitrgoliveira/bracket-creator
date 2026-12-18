@@ -807,7 +807,7 @@ An estimate for a competition that is not drawn yet is worked out by laying out 
 
 Two things in the plan can make a finish later than an earlier version showed:
 
-- **A knockout match waits for the matches that feed it.** It never starts before them, wherever they are fought. In pools and knockout it also waits for the last match of each pool its competitors come from, also when that pool is on another shiai-jo. Before, each shiai-jo began its knockout as its own pools ended, so a final could be planned at the same minute as a semi-final.
+- **A knockout match waits for the matches that feed it.** It never starts before them, wherever they are fought. In pools and knockout it also waits for the last match of each pool its competitors come from, even when that pool is on another shiai-jo.
 - **A league is dealt around a pause.** Nobody fights twice at once or twice in a row, so a small league on several shiai-jo can take longer than an even share of the matches.
 
 A competition that is not drawn yet can therefore show a later finish than before the update, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
@@ -871,9 +871,9 @@ To let the shiai-jo break for lunch one group after another, add one pause for e
 
 Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
 
-A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B, starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final no longer comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, also on another shiai-jo.
+A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B, starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
 
-A match whose time you set by hand is never changed by these rules. They apply when the app works out times: a draw, a move of a drawn competition, and a knockout pushed later by an added bout.
+Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw, a move of a drawn competition, and a knockout pushed later by an added bout, and each of those gives a match a time by them again.
 
 #### A pause for a shiai-jo that is gone
 

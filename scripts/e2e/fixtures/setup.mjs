@@ -20,7 +20,7 @@ const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 // and every one starts open on Edit details, so a section is opened only when
 // its header says it is closed: a tap on an open one would close it.
 export async function openSection(page, id) {
-  const header = page.locator(`[data-section="${id}"] > .disclosure`);
+  const header = page.locator(`[data-section="${id}"] button.disclosure`);
   await expect(header).toBeVisible();
   if ((await header.getAttribute('aria-expanded')) !== 'true') await header.tap();
   await expect(header).toHaveAttribute('aria-expanded', 'true');

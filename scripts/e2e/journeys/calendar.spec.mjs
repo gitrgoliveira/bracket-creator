@@ -99,7 +99,7 @@ test.describe('calendar', () => {
     // Edit details opens with every section already open (nothing to tap
     // first), and the admin password is the last of the main fields.
     for (const id of ['public', 'names', 'branding', 'sponsors']) {
-      await expect(page.locator(`[data-section="${id}"] > .disclosure`)).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator(`[data-section="${id}"] button.disclosure`)).toHaveAttribute('aria-expanded', 'true');
     }
     await expect(page.locator('.tform-main input').last()).toHaveAttribute('id', 'edit-password');
     await expect(page.locator('#edit-public-url')).toBeVisible();

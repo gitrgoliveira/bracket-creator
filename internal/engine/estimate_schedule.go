@@ -46,6 +46,9 @@ type DraftBreak struct {
 	Start  string   `json:"start"`
 	End    string   `json:"end"`
 	Courts []string `json:"courts,omitempty"`
+	// Index is the pause's place in the tournament's list, as the calendar's
+	// CalendarBreak.Index, so a pause with no name is "Pause N" on both.
+	Index int `json:"index"`
 }
 
 // DraftTiming holds the timing configuration applied to a draft schedule estimate.
@@ -336,7 +339,7 @@ func draftBreaks(tournament *state.Tournament, date string, courts []string) []D
 	}
 	out := make([]DraftBreak, 0, len(tournament.Pauses))
 	dayIdx, dayCount := pauseDayIndex(tournament.Days(), date), pauseDayCount(tournament)
-	for _, p := range tournament.Pauses {
+	for pi, p := range tournament.Pauses {
 		held := slices.DeleteFunc(slices.Clone(courts), func(court string) bool { return !tournament.PauseHolds(p, court) })
 		if len(held) == 0 {
 			continue
@@ -348,6 +351,7 @@ func draftBreaks(tournament *state.Tournament, date string, courts []string) []D
 				Name:  p.Name,
 				Start: w.start.Format(scheduleClockLayout),
 				End:   w.end.Format(scheduleClockLayout),
+				Index: pi,
 			}
 			if len(held) < len(courts) {
 				b.Courts = held

@@ -196,11 +196,15 @@ describe('PauseDialog: the Shiaijo row', () => {
     const listed = { ...lunch, courts: ['A', 'B', 'C'] };
     const { onSave } = open({ courts, original: listed, draft: listed, pauses: [listed] });
     expect(ticks()).toEqual([true, true, true, true]);
+    // Looking at it is no change: the list is the pause for all.
+    expect(saveBtn()).toBeDisabled();
+    fireEvent.click(box('B'));
     expect(saveBtn()).toBeEnabled();
     fireEvent.click(box('B'));
-    fireEvent.click(box('B'));
+    expect(saveBtn()).toBeDisabled();
+    type('Length', '45m');
     fireEvent.click(saveBtn());
-    expect(onSave.mock.calls[0][0]).toEqual([lunch]);
+    expect(onSave.mock.calls[0][0]).toEqual([{ ...lunch, length: '45m' }]);
   });
 
   it('reopens after a refusal with the boxes as they were ticked', () => {

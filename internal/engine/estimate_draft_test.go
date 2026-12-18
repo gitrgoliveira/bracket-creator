@@ -280,6 +280,10 @@ func TestEstimateDraft_Breaks(t *testing.T) {
 	assert.Equal(t, "Lunch", draft1.Timing.Breaks[1].Name)
 	assert.Equal(t, "12:00", draft1.Timing.Breaks[1].Start)
 	assert.Equal(t, "12:45", draft1.Timing.Breaks[1].End)
+	// Each carries its place in the tournament's list, not in the sorted answer,
+	// so an unnamed pause is "Pause N" here as on the calendar.
+	assert.Equal(t, 1, draft1.Timing.Breaks[0].Index)
+	assert.Equal(t, 0, draft1.Timing.Breaks[1].Index)
 
 	// Comp on Day 2: Date == "02-05-2026"
 	compDay2 := &state.Competition{
@@ -363,7 +367,7 @@ func TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts(t *testi
 	assert.Equal(t, []string{"A"}, draft.Timing.Breaks[1].Courts)
 	raw, err := json.Marshal(draft.Timing.Breaks)
 	require.NoError(t, err)
-	assert.JSONEq(t, `[{"name":"Lunch","start":"12:00","end":"13:00"},{"name":"Court A break","start":"14:00","end":"14:30","courts":["A"]}]`, string(raw))
+	assert.JSONEq(t, `[{"name":"Lunch","start":"12:00","end":"13:00","index":0},{"name":"Court A break","start":"14:00","end":"14:30","courts":["A"],"index":2}]`, string(raw))
 }
 
 // TestEstimateDraft_UsesTheChosenShiaijo: with lunch on A only, a competition

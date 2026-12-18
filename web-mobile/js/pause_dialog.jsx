@@ -85,7 +85,11 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
     setSaveErr(null);
     setTicked(allTicked ? [] : [...courts]);
   };
-  const changed = !samePause(pause, original);
+  // A stored list naming every shiaijo is the same pause as one for all, which
+  // is what the form sends with every box ticked, so looking at it is no change.
+  const storedForAll = original?.courts?.length > 0 && missingPauseCourts(original, courts).length === 0
+    && courts.every((court) => original.courts.includes(court));
+  const changed = !samePause(pause, storedForAll ? { ...original, courts: undefined } : original);
   // What keeps Save pause from being used.
   const noneTicked = !allTicked && ticked.length === 0;
   const untickFirst = goneTicked.length > 0;

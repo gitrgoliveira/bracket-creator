@@ -249,18 +249,18 @@ describe('the calendar on a wider screen', () => {
     expect(await strips(840)).toEqual([['60px', 'Lunch']]);
   });
 
-  it('names a pause strip in a one-shiaijo block, and gives the one too short for a name a title', async () => {
+  it('names a pause strip in a one-shiaijo block, and leaves the one too short for a name bare', async () => {
     const strips = async (courts, end) => {
       window.API.fetchViewerCalendar.mockResolvedValue({ ...CALENDAR, competitions: [comp('m', "Men's Individual", 1, courts, 570, end)] });
       const { container, unmount } = render(page());
       await settle();
-      const found = [...container.querySelectorAll('.cal-block-pause-strip')].map((s) => [s.textContent, s.getAttribute('title'), s.classList.contains('cal-block-pause-strip--unnamed')]);
+      const found = [...container.querySelectorAll('.cal-block-pause-strip')].map((s) => s.textContent);
       unmount();
       return found;
     };
     // A block only one column wide is named all the same, as a part strip is.
-    expect(await strips(['A'], 840)).toEqual([['Lunch', null, false]]);
-    expect(await strips(['A'], 757)).toEqual([['', 'Lunch 12:30 to 13:30', true]]);
+    expect(await strips(['A'], 840)).toEqual(['Lunch']);
+    expect(await strips(['A'], 757)).toEqual(['']);
   });
 
   describe('a pause for some shiaijo', () => {

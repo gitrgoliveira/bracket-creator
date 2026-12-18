@@ -104,14 +104,14 @@ describe('DraftEstimatePanel render tests', () => {
     );
   });
 
-  it('calls a pause saved with no name "Pause", as the calendar does', () => {
+  it('calls a pause saved with no name "Pause" and its number, as the calendar does', () => {
     const estimate = makeSampleEstimate({
-      timing: { multiplier: 1.5, allowancePct: 10, breaks: [{ name: '', start: '12:30', end: '13:30' }] },
+      timing: { multiplier: 1.5, allowancePct: 10, breaks: [{ name: '', start: '12:30', end: '13:30', index: 0 }] },
     });
     const { getByTestId } = render(
       <DraftEstimatePanel estimate={estimate} loading={false} error={null} shape={{ startTime: '09:30' }} />
     );
-    expect(getByTestId('draft-estimate-timing').textContent).toContain('Pauses that day: Pause 12:30 to 13:30.');
+    expect(getByTestId('draft-estimate-timing').textContent).toContain('Pauses that day: Pause 1 12:30 to 13:30.');
   });
 
   it('names the shiaijo a pause holds when it holds only some of the chosen ones', () => {

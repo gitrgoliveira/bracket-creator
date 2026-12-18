@@ -248,8 +248,8 @@ describe('coveredPauses', () => {
     expect(hidden.map((p) => p.name)).toEqual(['Lunch']);
     expect(hidden[0].behind).toEqual({ competitions: false, pauses: ['Closing party'] });
     expect(names(cal([party, lunch]))).toEqual([]);
-    // A band matches go on through is transparent, and one on other shiaijo or other minutes covers nothing.
-    expect(names(cal([lunch, { ...party, matchesGoOn: true }]))).toEqual([]);
+    // A band matches go on through is still drawn on top, so it covers too; one on other shiaijo or other minutes covers nothing.
+    expect(names(cal([lunch, { ...party, matchesGoOn: true }]))).toEqual(['Lunch']);
     expect(names(cal([lunch, { ...party, courts: ['B'] }]))).toEqual([]);
     expect(names(cal([lunch, { ...party, startMins: 780, endMins: 800 }]))).toEqual([]);
   });
@@ -844,10 +844,10 @@ describe('admin_calendar pure layout helper', () => {
     const child = (top, bottom, offsetHeight = bottom - top, left = 0, right = 200) => ({
       offsetHeight, getBoundingClientRect: () => rect(top, bottom, left, right),
     });
-    const nameAt = (top, bottom, children, left = 100, right = 180) => ({
+    const nameAt = (top, bottom, children, left = 100, right = 180, slot = null) => ({
       style: { visibility: 'hidden' },
       getBoundingClientRect: () => rect(top, bottom, left, right),
-      closest: () => ({ querySelector: () => ({ children }) }),
+      closest: () => ({ querySelector: (sel) => (sel === '.cal-block__move-slot' ? slot : { children }) }),
     });
     const run = (nameEl) => fitStripNames({ querySelectorAll: () => [nameEl] });
 
@@ -888,6 +888,20 @@ describe('admin_calendar pure layout helper', () => {
       } finally {
         delete document.createRange;
       }
+    });
+    it('leaves out a name the block\'s Move button sits under, which is outside its lines', () => {
+      const move = (top, bottom, left, right, offsetHeight = bottom - top) => ({
+        offsetHeight, getBoundingClientRect: () => rect(top, bottom, left, right),
+      });
+      const under = nameAt(5, 20, [], 100, 180, move(0, 44, 130, 200));
+      run(under);
+      expect(under.style.visibility).toBe('hidden');
+      const below = nameAt(50, 65, [], 100, 180, move(0, 44, 130, 200));
+      run(below);
+      expect(below.style.visibility).toBe('');
+      const gone = nameAt(5, 20, [], 100, 180, move(0, 44, 130, 200, 0));
+      run(gone);
+      expect(gone.style.visibility).toBe('');
     });
     it('ignores a line the block has left out', () => {
       const gone = nameAt(40, 55, [child(0, 15), child(40, 55, 0)]);

@@ -523,16 +523,17 @@ describe('AdminCalendarPage render tests', () => {
     });
 
     it('names a pause a later pause covers above the calendar, and Change it opens that pause', async () => {
+      // As the server sends them: by start, and in the order saved when two start together, so the later one is on top.
       const covered = { ...CALENDAR, days: [{ day: 1, date: '16-05-2026', breaks: [
         { index: 0, name: 'Staff drinks', start: '18:00', end: '18:30', startMins: 1080, endMins: 1110, courts: ['A', 'B'] },
-        { index: 1, name: 'Closing party', start: '17:50', end: '18:40', startMins: 1070, endMins: 1120, courts: ['A', 'B'] },
+        { index: 1, name: 'Closing party', start: '18:00', end: '18:40', startMins: 1080, endMins: 1120, courts: ['A', 'B'] },
       ] }] };
       window.API.fetchCalendar.mockResolvedValue(covered);
       render(
         <AdminCalendarPage
           tournament={{ ...TOURNAMENT, courts: COURTS, pauses: [
             { name: 'Staff drinks', start: '18:00', length: '30m', day: 1, courts: ['A', 'B'] },
-            { name: 'Closing party', start: '17:50', length: '50m', day: 1, courts: ['A', 'B'] },
+            { name: 'Closing party', start: '18:00', length: '40m', day: 1, courts: ['A', 'B'] },
           ] }}
           password="pass"
           onBack={() => {}}

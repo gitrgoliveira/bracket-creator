@@ -446,22 +446,25 @@ function wordRects(el) {
 
 /**
  * Leaves out the name of a pause strip inside a block where the block's own
- * words run: the name sits at the strip's right edge, so it is left out only
- * where a word of a line is printed under it, across and down. Measured as
- * drawn, since how far a block's text runs down depends on its width.
+ * words run, or its Move button sits: the name sits at the strip's right edge,
+ * so it is left out only where a word of a line (or the button) is printed
+ * under it, across and down. Measured as drawn, since how far a block's text
+ * runs down depends on its width.
  */
 export function fitStripNames(root) {
   if (!root) return;
+  const meets = (r, mine) => r.top < mine.bottom && r.bottom > mine.top
+    && r.left < mine.right && r.right > mine.left;
   root.querySelectorAll('.cal-block-pause-strip__name').forEach((nameEl) => {
     nameEl.style.visibility = '';
-    const content = nameEl.closest('.cal-block')?.querySelector('.cal-block__content');
+    const block = nameEl.closest('.cal-block');
+    const content = block?.querySelector('.cal-block__content');
     if (!content) return;
     const mine = nameEl.getBoundingClientRect();
-    const under = Array.from(content.children).some((el) => {
-      if (el.offsetHeight === 0) return false;
-      return wordRects(el).some((r) => r.top < mine.bottom && r.bottom > mine.top
-        && r.left < mine.right && r.right > mine.left);
-    });
+    const slot = block.querySelector('.cal-block__move-slot');
+    const under = Array.from(content.children).some((el) => el.offsetHeight > 0
+      && wordRects(el).some((r) => meets(r, mine)))
+      || (slot?.offsetHeight > 0 && meets(slot.getBoundingClientRect(), mine));
     if (under) nameEl.style.visibility = 'hidden';
   });
 }
@@ -578,13 +581,14 @@ export function pauseWrapLines(text, room) {
 }
 
 /**
- * The opaque pause bands drawn after others (laterBreaks, in drawing order),
- * which paint over an earlier band's words, as the stretches
+ * The pause bands drawn after others (laterBreaks, in drawing order), which
+ * print over an earlier band's words and take its presses, as the stretches
  * pauseLabelStretch and pauseLabelSpan read from blocks. A band that matches go
- * on through is transparent and covers nothing.
+ * on through has a clear background but is still a full-size band on top, with
+ * its own name, so it covers as the others do.
  */
 export function laterBandCovers(laterBreaks, courts) {
-  return (laterBreaks || []).filter((b) => !b.matchesGoOn).flatMap((b) => pauseLaneRuns(b, courts).map((run) => ({
+  return (laterBreaks || []).flatMap((b) => pauseLaneRuns(b, courts).map((run) => ({
     startMins: pauseStart(b), endMins: pauseEnd(b), minCourtIdx: run.first, maxCourtIdx: run.last,
   })));
 }

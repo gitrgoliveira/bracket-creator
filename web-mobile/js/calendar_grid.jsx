@@ -130,9 +130,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
     return (
       <div
         key={key}
-        className={`cal-block-pause-strip${edges}${labelled ? '' : ' cal-block-pause-strip--unnamed'}`}
-        // A strip with no room for its name says it on hover.
-        title={labelled ? undefined : pauseBandText(p)}
+        className={`cal-block-pause-strip${edges}`}
         style={{
           top: `${scale.px(stripStart) - scale.px(block.effectiveStart)}px`,
           height: `${height}px`,

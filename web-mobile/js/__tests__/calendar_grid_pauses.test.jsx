@@ -116,12 +116,13 @@ describe('pauseLabelFit', () => {
   it('is at least 24 px tall, the touch target a pause button needs', () => {
     expect(pauseLabelFit([], 4, 900, 915, [1], 'Lunch', 400).height).toBe(24);
   });
-  it('keeps clear of a later opaque band, and not of one matches go on through', () => {
+  it('keeps clear of a later band, one matches go on through included', () => {
     const later = [{ name: 'Grading', startMins: 900, endMins: 960, courts: ['B'] }];
     const covers = laterBandCovers(later, ['A', 'B']);
     expect(covers).toEqual([{ startMins: 900, endMins: 960, minCourtIdx: 1, maxCourtIdx: 1 }]);
     expect(pauseLabelFit(covers, 2, 900, 960, [0, 1], text, 120)).toMatchObject({ lane: 0, from: 900, to: 960 });
-    expect(laterBandCovers([{ ...later[0], matchesGoOn: true }], ['A', 'B'])).toEqual([]);
+    // A band matches go on through has a clear background, but its name and its button are on top.
+    expect(laterBandCovers([{ ...later[0], matchesGoOn: true }], ['A', 'B'])).toEqual(covers);
   });
   it('wraps inside the free columns of the stretch and gives null when no stretch reaches 10 minutes', () => {
     const over = { startMins: 910, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };

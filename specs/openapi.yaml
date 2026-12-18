@@ -15207,6 +15207,12 @@ components:
                       end:
                         type: string
                         description: HH:MM
+                      index:
+                        type: integer
+                        description: >
+                          The pause's place in the tournament's list of
+                          pauses, from 0, as on the calendar. A pause with no
+                          name is called "Pause" and this number plus one.
                       courts:
                         type: array
                         description: >

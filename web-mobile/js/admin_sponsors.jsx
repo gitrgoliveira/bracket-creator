@@ -35,6 +35,9 @@ export const SPONSORS_SUB = `Logos shown on the public viewer page only. Up to $
 
 export const EMPTY_SPONSOR_DRAFT = Object.freeze({ name: "", link: "", file: null });
 
+// One empty list for every render, so an effect keyed on it does not run again.
+const NO_HELD_SPONSORS = Object.freeze([]);
+
 const trimmed = (v) => String(v || "").trim();
 
 // withSponsorAdded: the held list with a complete draft added to it. `key` tells
@@ -108,7 +111,7 @@ function SponsorCapReached() {
 }
 
 function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSponsorDraftChange, error, errorField, fieldRefs }) {
-  const list = heldSponsors || [];
+  const list = heldSponsors || NO_HELD_SPONSORS;
   const draft = sponsorDraft || EMPTY_SPONSOR_DRAFT;
   // A mistake met here, as a file is chosen or Add sponsor is pressed; the
   // form's own (Create Tournament met a half-filled draft) comes as `error`.

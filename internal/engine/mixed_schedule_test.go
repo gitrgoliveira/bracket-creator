@@ -138,7 +138,8 @@ func TestInjectTiebreaker_MovesTheKnockoutPastTheNewBout(t *testing.T) {
 
 // pushKnockoutPastPools leaves a court alone when its knockout already starts
 // after its pools (a time the operator set survives) and when a knockout
-// match there has started; otherwise it keeps the order and gaps.
+// match there has started; otherwise it moves a match later only as far as it
+// must, so a later match with slack stays put and the gaps shrink.
 func TestPushKnockoutPastPools(t *testing.T) {
 	comp := &state.Competition{StartTime: "09:00", KnockoutMatchDurationSeconds: 240, PoolMatchDurationSeconds: 240, Courts: []string{"A", "B", "C"}}
 	pool := func(court, at string) state.MatchResult {

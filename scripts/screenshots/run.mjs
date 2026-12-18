@@ -306,8 +306,13 @@ async function runRecipe(browser, recipe, ctx) {
   } finally {
     // A read a recipe's route is still answering (the page's own poll) would
     // otherwise end the whole run when the context closes under it.
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
-    await context.close();
+    // Its own try/finally so a page already closed by a crash cannot hide the
+    // recipe's error or leave the context open.
+    try {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    } finally {
+      await context.close();
+    }
   }
   const staged = path.join(OUT, `${recipe.name}.webm`);
   await video.saveAs(staged);

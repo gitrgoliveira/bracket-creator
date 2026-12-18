@@ -133,8 +133,8 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are
 | 10.5px | Pill labels, court tags, table column headers |
 | 11px | Dense secondary meta (rail sub-text, row meta, chips) and status badges: load-bearing |
 | 12px | Hints, breadcrumbs, secondary meta |
-| 13–13.5px | Buttons, bracket sides |
-| 14px | Inputs (`.input`, `.textarea`, `.select`), compact card/list titles, modal body emphasis |
+| 13–13.5px | Buttons, bracket sides, `.textarea` (13px, monospace) |
+| 14px | Inputs (`.input`, `.select`), compact card/list titles, modal body emphasis |
 | 15px | Top bar, pool and viewer titles, large buttons |
 | 16px | Body text (`--fs-base`) |
 | 16–18px | Card titles, modal titles |
@@ -179,7 +179,7 @@ Two semantic ring tokens, both `0 0 0 3px var(--accent-soft)` today. They carry 
 
 | Token | Use |
 |---|---|
-| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, `.ipt-btn`, the registration desk search, `.editor-modal` inputs) and some buttons. Buttons take a `2px solid var(--accent)` outline plus this ring; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
+| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, `.ipt-btn`, the registration desk search, `.editor-modal` inputs) and buttons. Most buttons (`.btn`, `.radio-pill`, `.ipt-btn`, the court chips) take a `2px solid var(--accent)` outline plus this ring, while a few (`.tsm-caret-btn`, `.encho-pill`) draw the ring alone; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
 | `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.vsched-item--running`): part of the navy running-signal language (§5). The schedule row `.tw-match--running` / `--highlight` draws its own 2px `--accent-soft` ring with the same navy border, not this token. |
 
 `.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so no keyframe is tied to it.
@@ -482,7 +482,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 - **Contrast**: `--ink-4` is the floor at 4.7:1 on `--surface` (WCAG AA). For tournament-critical surfaces that must survive venue glare, use `--ink-1` (~18:1, AAA). Don't introduce new gray tokens without re-checking contrast.
 - **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs.
 - **Touch**: `@media (pointer: coarse)` blocks bump padding on dense controls. The internal floor is ≥ 36px on shared surfaces and ≥ 44px under coarse pointers: note that platform guidance (Apple HIG, WCAG 2.5.5 AAA) wants 44px universally; the 36px floor is a pragmatic choice for laptop-mouse admin surfaces, not a target to aim for. Test any new dense surface on a tablet before merging.
-- **Focus rings**: buttons take a `2px solid var(--accent)` outline plus the `--focus-ring` token, other text-entry controls use the token, and plain `.input` draws its own 3px `--accent-soft` outline. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
+- **Focus rings**: most buttons take a `2px solid var(--accent)` outline plus the `--focus-ring` token (a few draw the token alone), text-entry controls use the token, and plain `.input` draws its own 3px `--accent-soft` outline. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
 - **Motion**: every ambient animation is gated behind `prefers-reduced-motion: reduce`, but there is no single global block to add to. Gate any new animation as described in §3 Motion, with its keyframes in `styles.css`.
 
 ## 7. Frontend conventions

@@ -157,9 +157,10 @@
   --shadow-lg: 0 12px 32px -16px rgba(20, 25, 40, 0.25);
 
   /* Focus ring (DESIGN.md §6): the soft 3px ring on text-entry controls
-     (.radio-pill, .lined-textarea, .ipt-btn; .input/.textarea/.select draw the
-     same ring as a 3px --accent-soft outline).
-     Buttons use the solid `outline: 2px solid var(--accent)` convention instead. */
+     (.lined-textarea, .editor-modal inputs; .input/.textarea/.select draw the
+     same ring as a 3px --accent-soft outline) and on buttons.
+     Most buttons (.btn, .radio-pill, .ipt-btn) pair it with a solid
+     `outline: 2px solid var(--accent)`; .tsm-caret-btn and .encho-pill draw the ring alone. */
   --focus-ring: 0 0 0 3px var(--accent-soft);
   /* Active/highlight card ring (DESIGN.md §5 "Running signal"): the navy
      running/highlight halo on cards (.bc-match--running/--highlight,

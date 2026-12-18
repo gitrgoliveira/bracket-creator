@@ -879,7 +879,7 @@ Setting a match's time by hand is not checked against these rules. They apply wh
 
 If you lower the number of shiai-jo, a pause that names a shiai-jo the tournament no longer has is kept. It holds nothing there. A pause that names only missing shiai-jo stops no match anywhere, and is never read as a pause for all. A pause that names some missing and some present shiai-jo keeps its band on those present.
 
-A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Unticking only the missing shiai-jo keeps the pause for the shiai-jo it still names. Pressing **All** instead makes it a pause for every shiai-jo, including any you add later, so use it only if that is what you want.
+A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Unticking only the missing shiai-jo keeps the pause for the shiai-jo it still names. If the pause names only missing shiai-jo, tick the ones it should hold as well, or click **Remove**. Pressing **All** instead makes it a pause for every shiai-jo, including any you add later, so use it only if that is what you want.
 
 A pause never stops you lowering the number of shiai-jo. Add the shiai-jo back and the pause applies there again. Spectators see no such line.
 
@@ -949,7 +949,7 @@ Refer to [The Schedule page](../spectators/following.md#the-schedule-page) for h
 
 ### Moving a competition on the calendar
 
-Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press **Esc** to put it back. Each kind of device adds its own way:
+Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press **Esc** to put it back. When you drag a block, its start snaps to 5 minutes. A start that falls inside a pause on every shiai-jo the competition would use moves to the first time one of them is open. If any of them is open at that start, the start stays. Each kind of device adds its own way:
 
 - On a touch screen, press and hold the block first, then drag. Let go without dragging and the Move dialog opens.
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.
@@ -961,7 +961,7 @@ Pause times are drawn as bands across each day, over the columns of the shiai-jo
 
 ![The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual block, with no Move button.](../../screenshots/mobile-calendar-phone.png)
 
-The Move dialog lets you pick the day, the start time and the shiai-jo. Starts snap to 5 minutes. A start that falls inside a pause on every shiai-jo the competition would use moves to the first time one of them is open. If any of them is open at that start, the start stays.
+The Move dialog lets you pick the day, the start time and the shiai-jo. It keeps the start you type, even inside a pause, and the matches still wait for the pause.
 
 ![The Move dialog for Women's Individual: the day, a start time of 11:00, shiai-jo A and B chosen, and the line Runs 11:00 to about 12:34, with Cancel and Move.](../../screenshots/mobile-calendar-move.png)
 

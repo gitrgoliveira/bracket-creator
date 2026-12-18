@@ -141,7 +141,7 @@ Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between
 | 28px | Player-viewer hero (`.my-match__name`): intentionally larger than page-head so the player's name dominates on the viewer screen |
 | 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and nothing else. The single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
 
-`9 / 11 / 14 / 24` are real sizes of the scale. The few `8` and `20` px values on specialized scoreboard surfaces are not: reconcile when next touching those.
+`9 / 11 / 14 / 24` are real sizes of the scale. The few `8` px values (`.hansoku-dot--sm`, `.team-header__color`) and `20` px values (`.auth__title`, `.viewer-nav-card__icon`, `.rd-headline__metric`, `.rd-tag--lg .rd-tag__value`) are not: reconcile when next touching those.
 
 Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (podium step numbers, running strip); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
 
@@ -226,10 +226,14 @@ Reuse these queries rather than inventing new ones. Reduced motion is handled se
 | Cards | 1 | `.bc-match` |
 | Viewer tabs | 9 | `.viewer__tabs` |
 | Viewer head | 10 | `.viewer__head` |
+| Team sheet footer dock | 20 | `.scoring-panel--team .editor-modal__foot--nav` (its pinned header sits at 9) |
+| Draw review swap banner | 25 | `.swap-mode--pinned`, under the top bar |
+| Court control strip | 29 | `.shiaijo-control`, just under the top bar |
 | Top bar | 30 | `.topbar-stack` |
 | Popovers | 50 | `.court-popover` |
 | Picker lists | 60 | `.pmf__dropdown`, `.lineup-name__dropdown` |
-| Tooltip | 200 | `.tw-tooltip` |
+| Tooltip, participant Edit dialog | 200 | `.tw-tooltip`; the Edit dialog (inline `zIndex`, `admin_participants.jsx`) is a `role="dialog"` that sits here, below the modal band |
+| Held-writes indicator | 850 | `.public-held`, below the announcement cards and every modal |
 | Announcement cards | 900 | `.announcement-overlay` |
 | Modals | 1000 | `.modal-backdrop`, including the score editor overlays, the public match card and the lineup panel |
 | Version banner | 1050 | `.version-banner` |

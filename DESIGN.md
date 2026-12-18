@@ -47,7 +47,7 @@ When extending the design system, **mobile-app is the canonical surface**. The b
    Hue inside a pulse follows the token table (§3), not a fixed two-value vocabulary: `--danger`/red for a warning that risks data (the dropped-connection dot), `--accent`/navy for an expected action rooted in the running/court language (`.daihyosen-controls--tied`, waiting on a rep bout). A pulse may also depart from its token's usual hue where the surface's own contrast demands it (the sustained-outage strip is solid red, so its dot pulses white/`--accent-fg` rather than red-on-red): that's a contrast accommodation, not a new hue rule, and doesn't license inventing others.
 
    Progress indicators (the loading spinner's rotation, the "Syncing…" dot's opacity fade) sit outside this principle entirely: they mean "work is under way," not "look here," so they may animate without being either a warning or an action. What keeps them distinct from a pulse is that they run only while the work does, and stop when it finishes.
-4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css#L4491](web-mobile/css/styles.css#L4491). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
+4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css](web-mobile/css/styles.css). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
 5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
 6. **Domain coupling is allowed.** Class names like `.bc-tree`, `.pool__table`, `.podium-step` exist because they map 1:1 to bracket concepts. Don't generalize a `.match-card` into a `.list-row`: readability wins.
 
@@ -271,7 +271,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 
 ### Buttons: `.btn`
 
-[styles.css#L662](web-mobile/css/styles.css#L662)
+[styles.css](web-mobile/css/styles.css)
 
 | Modifier | Use |
 |---|---|
@@ -288,7 +288,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 ### Cards: `.card`
 
-[styles.css#L867](web-mobile/css/styles.css#L867)
+[styles.css](web-mobile/css/styles.css)
 
 `.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Variants: `.card--pad-lg` (28px), `.card--flat` (no shadow). Tournament-list items use `.tcard` instead (grid item with hover elevation).
 
@@ -306,12 +306,12 @@ Variant maps to tournament status, **not** to severity. Use `<StatusBadge status
 
 ### Match cards: `.bc-match`
 
-[styles.css#L1565](web-mobile/css/styles.css#L1565)
+[styles.css](web-mobile/css/styles.css)
 
 Layout variants (composed by [bracket.jsx#L562](web-mobile/js/bracket.jsx#L562) as `bc-match--v${variant}`):
 - **Default**: plain `.bc-match` (variant `1` carries no extra rules, so passing `variant=1` is equivalent to the default)
-- `bc-match--v2`: filled sides, used in the viewer's "now playing" surface ([styles.css#L1749](web-mobile/css/styles.css#L1749))
-- `bc-match--v3`: compact, used in dense round columns ([styles.css#L1808](web-mobile/css/styles.css#L1808))
+- `bc-match--v2`: filled sides, used in the viewer's "now playing" surface ([styles.css](web-mobile/css/styles.css))
+- `bc-match--v3`: compact, used in dense round columns ([styles.css](web-mobile/css/styles.css))
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
@@ -376,15 +376,15 @@ Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.j
 
 ### Segmented control: `.seg`
 
-[styles.css#L1227](web-mobile/css/styles.css#L1227). Pill-group control for a choice between a few modes (the score editor's match status). `.seg button.is-active` lifts to `--surface` background + `--shadow-sm`: the active button is a tile on a tinted track. Use this rather than inventing a new tab pattern.
+[styles.css](web-mobile/css/styles.css). Pill-group control for a choice between a few modes (the score editor's match status). `.seg button.is-active` lifts to `--surface` background + `--shadow-sm`: the active button is a tile on a tinted track. Use this rather than inventing a new tab pattern.
 
 ### Viewer head & tabs: `.viewer__head`, `.viewer__tabs`
 
-[styles.css#L2572](web-mobile/css/styles.css#L2572), [#L2646](web-mobile/css/styles.css#L2646). Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-10), `.viewer__tabs` is the secondary nav below it (z-9). `.viewer__head--hero` swaps to `--accent` background for the player's "My Match" landing.
+[styles.css](web-mobile/css/styles.css): `.viewer__head`, `.viewer__tabs`. Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-10), `.viewer__tabs` is the secondary nav below it (z-9). `.viewer__head--hero` swaps to `--accent` background for the player's "My Match" landing.
 
 ### Score input: `.sb-match`, `.ipt-btn`
 
-[styles.css#L5550](web-mobile/css/styles.css#L5550) (`.scoring-board`), [#L2539](web-mobile/css/styles.css#L2539) (`.ipt-btn`). Operator-critical widget for entering ippon, rendered by the individual score editor ([admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx)). Layout: `.scoring-board` wraps `.sb-match`, three columns: `.sb-side` (Shiro), `.sb-center`, `.sb-side` (Aka). Each side is `.sb-side--shiro` or `.sb-side--aka`, which carries the side's tint (see Aka/Shiro side treatment), plus `.sb-name` and the button grid `.sb-points-grid`. There is no visible side badge: the side is named by an `sr-only` `SideLabel` ([side_cell.jsx](web-mobile/js/side_cell.jsx)).
+[styles.css](web-mobile/css/styles.css): `.scoring-board` and `.ipt-btn`. Operator-critical widget for entering ippon, rendered by the individual score editor ([admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx)). Layout: `.scoring-board` wraps `.sb-match`, three columns: `.sb-side` (Shiro), `.sb-center`, `.sb-side` (Aka). Each side is `.sb-side--shiro` or `.sb-side--aka`, which carries the side's tint (see Aka/Shiro side treatment), plus `.sb-name` and the button grid `.sb-points-grid`. There is no visible side badge: the side is named by an `sr-only` `SideLabel` ([side_cell.jsx](web-mobile/js/side_cell.jsx)).
 
 - **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover: a resting red fill read as an alert). A button has no filled or active state; what has been scored shows in the centre.
 - **The centre** (`.sb-center > .sb-center__marks`) shows the scored marks as `.sb-slot` buttons in `.sb-slots--shiro` and `.sb-slots--aka`, either side of `.sb-vs`. A scored mark is `.sb-slot--filled`, and tapping it removes it. `.sb-draw-toggle` sits below; while it is on, `.sb-vs--quiet` hides the "VS". Fouls show in `.sb-fouls`.
@@ -395,11 +395,11 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Running strip chip: `.running-strip__chip`
 
-[styles.css#L536](web-mobile/css/styles.css#L536). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (recoloured off red: running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
+[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (recoloured off red: running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
 
 ### Tournament-card add: `.tcard--add`
 
-[styles.css#L3650](web-mobile/css/styles.css#L3650). The dashed-border "create new tournament" tile that lives in the tournament-list grid. Use this pattern when adding a "create" CTA inline with a list of cards.
+[styles.css](web-mobile/css/styles.css). The dashed-border "create new tournament" tile that lives in the tournament-list grid. Use this pattern when adding a "create" CTA inline with a list of cards.
 
 ### Schedule rows: `.sched-row` (admin), `.vsched-item` (viewer)
 

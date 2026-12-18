@@ -52,7 +52,7 @@ describe('validateMainFields', () => {
   it.each([0, MAX_COURTS + 1, NaN, 2.5])('refuses %s courts', (courts) => {
     expect(validateMainFields({ ...valid, courts })).toMatchObject({
       field: 'courts',
-      message: `Number of courts must be a whole number between 1 and ${MAX_COURTS}.`,
+      message: `Number of Shiaijo must be a whole number between 1 and ${MAX_COURTS}.`,
     });
   });
 

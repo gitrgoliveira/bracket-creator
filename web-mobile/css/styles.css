@@ -11029,13 +11029,14 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    mistake about the row under it. */
 .tform-contact { margin-bottom: 6px; }
 /* An input keeps its own width as its minimum, so without min-width: 0 the
-   two boxes pushed the remove button off a phone's card. The value box's
-   basis is wide enough that a phone's card cannot hold label and value side by
-   side, so the value wraps under the label with the remove button beside it,
-   never the button alone on a line. */
+   two boxes pushed the remove button off a phone's card. The value box and the
+   remove button are one nowrap group, so on a narrow card the group wraps
+   under the label and the button stays at the right of the value it removes,
+   at every width. */
 .tform-contact__row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tform-contact__label { flex: 0 1 120px; min-width: 0; }
-.tform-contact__value { flex: 1 1 200px; min-width: 0; }
+.tform-contact__group { flex: 1 1 244px; min-width: 0; display: flex; gap: 8px; }
+.tform-contact__value { flex: 1 1 0; min-width: 0; }
 .tform-contact__remove { flex: 0 0 auto; padding: 4px 10px; }
 /* A logo or sponsor held until Create Tournament: the branding preview row. */
 .held-file { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }

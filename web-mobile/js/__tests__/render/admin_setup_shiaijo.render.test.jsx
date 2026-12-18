@@ -493,7 +493,7 @@ describe('Edit Tournament: saving and its mistakes', () => {
     await save(view);
     const courts = container.querySelector('#edit-courts');
     expect(onSave).not.toHaveBeenCalled();
-    expect(courts.nextElementSibling.textContent).toBe('Number of courts must be a whole number between 1 and 16.');
+    expect(courts.nextElementSibling.textContent).toBe('Number of Shiaijo must be a whole number between 1 and 16.');
     expect(courts.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(courts);
     expect(view.getAllByRole('alert')).toHaveLength(1);

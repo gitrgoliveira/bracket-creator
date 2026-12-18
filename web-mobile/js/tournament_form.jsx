@@ -119,7 +119,7 @@ export function validateMainFields({ name, date, durationDays, courts, pass }, {
   const daysError = tournamentDaysError(durationDays);
   if (daysError) return fail("durationDays", daysError);
   if (!Number.isInteger(courts) || courts < 1 || courts > maxCourts) {
-    return fail("courts", `Number of courts must be a whole number between 1 and ${maxCourts}.`);
+    return fail("courts", `Number of Shiaijo must be a whole number between 1 and ${maxCourts}.`);
   }
   if (passwordRequired && !pass) return fail("password", "Admin Password is required.");
   return { field: null, message: "", date: norm };
@@ -424,6 +424,9 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
   const daysProps = fieldProps("durationDays", shared);
   const venueProps = fieldProps("venue", shared);
   const courtsProps = fieldProps("courts", shared);
+  // A count the refusal rejects gets no venue hint: "any number is fine" would
+  // contradict the error under the box.
+  const countOutsideLimit = Number.isFinite(values.courts) && !(Number.isInteger(values.courts) && values.courts >= 1 && values.courts <= MAX_COURTS);
   return (
     <div className="tform tform-main">
       <div className="field">
@@ -459,7 +462,7 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
         <div className="field__hint">{`Enter a number (1-${MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>
         {/* The rule is about each competition, never the venue: said where a
             shiaijo count is first typed (shiaijoVenueHint, admin_helpers.jsx). */}
-        <div className="field__hint" data-testid="venue-shiaijo-hint">{shiaijoVenueHint(values.courts)}</div>
+        {!countOutsideLimit && <div className="field__hint" data-testid="venue-shiaijo-hint">{shiaijoVenueHint(values.courts)}</div>}
       </div>
       <TournamentTypeField form={form} mode={values.mode || "officiated"} onChange={onChange} idPrefix={idPrefix} />
       <PasswordField form={form} locked={!!locked} values={values} onChange={onChange} shared={shared} />
@@ -551,8 +554,10 @@ function ContactsField({ contacts, onChange, shared }) {
           <div key={ct._key ?? i} className="tform-contact">
             <div className="tform-contact__row">
               <input {...fieldProps(labelField, shared)} className="input tform-contact__label" aria-label={`Contact ${i + 1} label`} maxLength={TOURNAMENT_MAX_LEN.contactLabel} value={ct.label || ""} onChange={(e) => edit(i, "label", e.target.value)} placeholder="Label" />
-              <input {...fieldProps(valueField, shared)} className="input tform-contact__value" aria-label={`Contact ${i + 1} value`} maxLength={TOURNAMENT_MAX_LEN.contactValue} value={ct.value || ""} onChange={(e) => edit(i, "value", e.target.value)} placeholder="Value (email, phone, URL, etc.)" />
-              <button type="button" className="btn tform-contact__remove" data-contact-remove aria-label={`Remove contact ${i + 1}`} onClick={() => remove(i)}><Icon name="x" size={14} /></button>
+              <div className="tform-contact__group">
+                <input {...fieldProps(valueField, shared)} className="input tform-contact__value" aria-label={`Contact ${i + 1} value`} maxLength={TOURNAMENT_MAX_LEN.contactValue} value={ct.value || ""} onChange={(e) => edit(i, "value", e.target.value)} placeholder="Value (email, phone, URL, etc.)" />
+                <button type="button" className="btn tform-contact__remove" data-contact-remove aria-label={`Remove contact ${i + 1}`} onClick={() => remove(i)}><Icon name="x" size={14} /></button>
+              </div>
             </div>
             <FieldErrorLine field={labelField} idPrefix={idPrefix} errorField={errorField} error={error} />
             <FieldErrorLine field={valueField} idPrefix={idPrefix} errorField={errorField} error={error} />

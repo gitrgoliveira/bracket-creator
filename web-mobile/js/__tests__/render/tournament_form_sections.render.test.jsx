@@ -75,17 +75,24 @@ describe('TournamentMainFields', () => {
 
   it('puts a mistake directly under its box, above the hints, and marks the box', () => {
     const { container } = render(
-      <TournamentMainFields values={mainValues({ courts: 20 })} onChange={noop} form="edit" idPrefix="edit" errorField="courts" error="Number of courts must be a whole number between 1 and 16." fieldRefs={{}} />,
+      <TournamentMainFields values={mainValues({ courts: 20 })} onChange={noop} form="edit" idPrefix="edit" errorField="courts" error="Number of Shiaijo must be a whole number between 1 and 16." fieldRefs={{}} />,
     );
     const input = container.querySelector('#edit-courts');
     const line = input.nextElementSibling;
-    expect(line.textContent).toBe('Number of courts must be a whole number between 1 and 16.');
+    expect(line.textContent).toBe('Number of Shiaijo must be a whole number between 1 and 16.');
     expect(line.getAttribute('role')).toBe('alert');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.getAttribute('aria-describedby')).toBe(line.id);
     expect(line.nextElementSibling.className).toContain('field__hint');
     // No other box is marked.
     expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
+  });
+
+  it('draws no venue hint under a shiaijo count the refusal rejects', () => {
+    const hint = (courts) => render(<TournamentMainFields values={mainValues({ courts })} onChange={noop} form="edit" idPrefix={`h${courts}`} fieldRefs={{}} />).container.querySelector('[data-testid="venue-shiaijo-hint"]');
+    expect(hint(16)).not.toBeNull();
+    expect(hint(20)).toBeNull();
+    expect(hint(0)).toBeNull();
   });
 
   it('registers each box in fieldRefs and reports a change by field name', () => {
@@ -226,9 +233,15 @@ describe('PublicInfoSection', () => {
     expect(rule('.tform-contact__label')).toMatch(/min-width:\s*0/);
     expect(rule('.tform-contact__value')).toMatch(/min-width:\s*0/);
     expect(rule('.tform-contact__row')).toMatch(/flex-wrap:\s*wrap/);
-    // Label and value cannot sit side by side on a phone's card (120 + 8 + 200 > 300), so the
-    // value wraps under the label with Remove beside it, never Remove alone on a line.
-    expect(rule('.tform-contact__value')).toMatch(/flex:\s*1 1 200px/);
+    // The value box and Remove are one nowrap group, so when the card is too narrow for the
+    // label beside it the group wraps whole and Remove never sits alone on a line.
+    expect(value.parentElement).toBe(getByRole('button', { name: 'Remove contact 1' }).parentElement);
+    expect(value.parentElement.classList.contains('tform-contact__group')).toBe(true);
+    expect(value.parentElement.parentElement.classList.contains('tform-contact__row')).toBe(true);
+    expect(rule('.tform-contact__group')).toMatch(/min-width:\s*0/);
+    expect(rule('.tform-contact__group')).toMatch(/display:\s*flex/);
+    expect(rule('.tform-contact__group')).not.toMatch(/flex-wrap/);
+    expect(rule('.tform-contact__value')).toMatch(/flex:\s*1 1 0/);
     expect(rule('.tform-contact__remove')).toMatch(/flex:\s*0 0 auto/);
   });
 

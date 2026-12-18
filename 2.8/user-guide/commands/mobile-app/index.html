@@ -2784,7 +2784,7 @@
 <td><code>extraQualifiers</code></td>
 <td><code>""</code>, <code>"larger-pools"</code>, <code>"fill-bracket"</code></td>
 <td><code>""</code> (standard)</td>
-<td>How many finishers each pool sends to the knockout. Only meaningful for a Mixed competition with a minimum-players-per-pool size; requires <code>pool_winners: 1</code> (<code>poolWinners: 1</code> in JSON) for either non-default value. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a>. When updating a competition through the API, leaving the JSON key out keeps whatever is already stored; send the key with an empty string to set a competition back to standard.</td>
+<td>How many finishers each pool sends to the knockout. Only meaningful for a Mixed competition with a minimum-players-per-pool size; either non-default value requires <code>pool_winners</code> (<code>poolWinners</code> in JSON) of 1 or 2. Refer to <a href="../../organisers/knockout-draw/#how-many-qualify-from-each-pool">How many qualify from each pool</a>. When updating a competition through the API, leaving the JSON key out keeps whatever is already stored; send the key with an empty string to set a competition back to standard.</td>
 </tr>
 </tbody>
 </table>

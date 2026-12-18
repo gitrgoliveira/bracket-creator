@@ -3741,7 +3741,8 @@ a file without the dojo or the id column is completed from the roster on first l
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>competitions/&lt;id&gt;/&lt;files&gt;           (config.md, participants.csv, seeds.csv, pools.csv,
 <a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>                                     pool-matches.csv, bracket.json, competitor-status.yaml,
 <a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>                                     lineups.yaml, team-members.yaml, overrides.json,
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* files)
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>                                     history/*.jsonl, events/*.jsonl, and *.corrupt-* and
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>                                     bracket.json.replaced-* files)
 </code></pre></div>
 <p>Working directories (<code>.wal/</code>, <code>backups/</code>, <code>.restore/</code>), <code>court-control.json</code>, <code>address-check.json</code>, <code>.server.lock</code> and temporary and write-check files (<code>*.tmp</code>, <code>*.tmp-*</code>, <code>.write-check-*</code>) are never written into an archive.</p>
 <p>The <code>manifest.json</code> file contains:</p>
@@ -4240,6 +4241,10 @@ trade is real, and the console states it. The knockout results are not recorded 
 and have to be re-entered from the score sheets. The rebuilt pairings should be checked
 against the printed bracket, because the tree is laid out by the current draw algorithm, and the
 one that produced the original died with the file.</p>
+<p>The knockout can also be rebuilt while its file reads fine, in one case: an earlier version saved
+it with no place for someone who qualified, and none of its matches has started. The old file is
+kept as <code>bracket.json.replaced-</code> and a timestamp. The history and event files of its matches are
+removed, because the new matches use the same ids.</p>
 <p><strong>League and Swiss.</strong> Nothing is rebuilt, because neither format draws a knockout bracket at
 all. A bracket file in one of these competitions is left over and unused, so moving it aside is
 the whole repair and no result is affected.</p>

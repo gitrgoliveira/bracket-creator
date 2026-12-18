@@ -4,7 +4,7 @@
 
 import { formatClockHHMM } from './calendar_rules.jsx';
 import {
-  CLOCK_COL_PX, PHONE_MAX_PX, PX_PER_MINUTE, calendarLayout, coveredPauses, fitBlockLines, formatDayDate, getNextDayFormatted,
+  CLOCK_COL_PX, PHONE_MAX_PX, PX_PER_MINUTE, calendarLayout, coveredPauses, fitBlockLines, formatDayDate, getNextDayFormatted, pauseLineName,
 } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { andList } from './list_phrase.jsx';
@@ -96,9 +96,11 @@ export function formatUnusedPauseReason(reason) {
   }
 }
 
-// A pause as the lines above the calendar name it: its name, or its place in
-// the list when it has none, as the server's refusals call it.
-const pauseLineName = (p) => p.name || `Pause ${p.index + 1}`;
+// A pause's name, with its clock times when both are known (e.g. two staggered
+// lunches, or a pause hidden behind competitions).
+const pauseTimedName = (p) => (p.start && p.end
+  ? `${pauseLineName(p)} ${p.start} to ${p.end}`
+  : pauseLineName(p));
 
 /**
  * The line above the calendar for a pause the schedule skips, or skips on
@@ -106,10 +108,10 @@ const pauseLineName = (p) => p.name || `Pause ${p.index + 1}`;
  * no longer has names it, and says where the pause still stops matches.
  */
 export function unusedPauseText(p) {
-  const name = pauseLineName(p);
   if (p.reason !== 'shiaijo_not_in_tournament') {
-    return `Matches will not stop for ${name}: ${formatUnusedPauseReason(p.reason)}`;
+    return `Matches will not stop for ${pauseLineName(p)}: ${formatUnusedPauseReason(p.reason)}`;
   }
+  const name = pauseTimedName(p);
   const gone = p.courts || [];
   const several = gone.length > 1;
   if (p.appliesElsewhere) {
@@ -126,7 +128,15 @@ export function unusedPauseText(p) {
 export function coveredPauseText(p, dayCount) {
   const day = dayCount > 1 && p.days?.length === 1 ? ` on Day ${p.days[0]}` : '';
   const on = Array.isArray(p.courts) ? ` on Shiaijo ${andList(p.courts)}` : '';
-  return `${pauseLineName(p)} ${p.start} to ${p.end}${day} is behind the competitions${on}.`;
+  return `${pauseTimedName(p)}${day} is behind the competitions${on}.`;
+}
+
+/**
+ * Accessible name for the "Change it" button beside a pause notice: keeps
+ * the visible text first and names the pause (and its times when set).
+ */
+export function pauseChangeLabel(p) {
+  return `Change it: ${pauseTimedName(p)}`;
 }
 
 /**
@@ -958,7 +968,7 @@ export function AdminCalendarPage({
     // competition's.
     const heldPauses = pausesInBlock(day.breaks, block);
     const pauseSummary = heldPauses.length > 0
-      ? ` Pauses: ${heldPauses.map((p) => `${p.name} ${p.start} to ${p.end}${onlyOnShiaijo(p, comp.placement?.courts)}`).join(', ')}.`
+      ? ` Pauses: ${heldPauses.map((p) => `${pauseLineName(p)} ${p.start} to ${p.end}${onlyOnShiaijo(p, comp.placement?.courts)}`).join(', ')}.`
       : '';
     const spokenLines = [rangeLine, expectedLine, statusLine, overlapLine, midnightLine]
       .filter(Boolean)
@@ -1084,7 +1094,7 @@ export function AdminCalendarPage({
                   <div key={p.index} className="cal-unused-pause">
                     {unusedPauseText(p)}{' '}
                     {canEdit && (
-                      <button type="button" className="btn btn--link" onClick={() => openPause(p)}>
+                      <button type="button" className="btn btn--link" aria-label={pauseChangeLabel(p)} onClick={() => openPause(p)}>
                         Change it
                       </button>
                     )}
@@ -1098,7 +1108,7 @@ export function AdminCalendarPage({
                   <div key={p.index} className="cal-unused-pause">
                     {coveredPauseText(p, calendar.days.length)}{' '}
                     {canEdit && (
-                      <button type="button" className="btn btn--link" onClick={() => openPause(p)}>
+                      <button type="button" className="btn btn--link" aria-label={pauseChangeLabel(p)} onClick={() => openPause(p)}>
                         Change it
                       </button>
                     )}

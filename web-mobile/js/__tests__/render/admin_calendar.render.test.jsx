@@ -400,7 +400,7 @@ describe('AdminCalendarPage render tests', () => {
     // Key line skipped pause verbatim: "Matches will not stop for Closing ceremony: it has no start time."
     expect(screen.getByText(/Matches will not stop for Closing ceremony: it has no start time\./)).toBeInTheDocument();
     // It opens that pause, ready to be given one.
-    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change it: Closing ceremony' }));
     expect(screen.getByLabelText('Pause name')).toHaveValue('Closing ceremony');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -466,7 +466,7 @@ describe('AdminCalendarPage render tests', () => {
       return { ...view, lane };
     };
     const bandsOf = (container, name) => [...container.querySelectorAll('.cal-pause-band')]
-      .filter((b) => b.querySelector('.cal-pause-band__label').textContent.startsWith(`${name} `));
+      .filter((b) => b.textContent.startsWith(`${name} `));
 
     it('draws a band over its own columns only, one for each run of neighbours, and one for every shiaijo as before', async () => {
       const { container, lane } = await renderIt();
@@ -476,8 +476,9 @@ describe('AdminCalendarPage render tests', () => {
       expect(lunch).toHaveClass('cal-pause-band--part');
       expect(lunch).toHaveAttribute('title', 'Lunch 12:00 to 13:00, Shiaijo A and B');
       expect([lunch.style.left, lunch.style.width]).toEqual(['0px', `${2 * lane}px`]);
-      // A screen reader hears which shiaijo, as the title says.
-      expect(lunch.querySelector('.sr-only').textContent).toBe(', Shiaijo A and B');
+      // Fully covered by Open: no visible label peeks out, while the button keeps its accessible name.
+      expect(lunch.querySelector('.cal-pause-band__label')).toBeNull();
+      expect(lunch.querySelector('.sr-only').textContent).toBe('Lunch 12:00 to 13:00, Shiaijo A and B');
 
       const late = bandsOf(container, 'Late lunch');
       expect(late.map((b) => [b.style.left, b.style.width, b.getAttribute('title')])).toEqual([
@@ -489,7 +490,7 @@ describe('AdminCalendarPage render tests', () => {
       expect(closing).not.toHaveClass('cal-pause-band--part');
       expect(closing.style.left).toBe('');
       expect(closing).not.toHaveAttribute('title');
-      expect(closing.textContent).toBe('Closing 17:00 to 17:30');
+      expect(closing.querySelector('.cal-pause-band__label').textContent).toBe('Closing 17:00 to 17:30');
     });
 
     it('opens the pause from any of its bands', async () => {
@@ -532,7 +533,7 @@ describe('AdminCalendarPage render tests', () => {
         'Lunch 12:00 to 13:00 is behind the competitions on Shiaijo A and B. Change it',
         'Late lunch 13:00 to 13:30 is behind the competitions on Shiaijo A and C. Change it',
       ]);
-      fireEvent.click(within(lines).getAllByRole('button', { name: 'Change it' })[1]);
+      fireEvent.click(within(lines).getByRole('button', { name: 'Change it: Late lunch 13:00 to 13:30' }));
       expect(screen.getByLabelText('Pause name')).toHaveValue('Late lunch');
     });
   });
@@ -572,7 +573,7 @@ describe('AdminCalendarPage render tests', () => {
       expect(screen.getByText(/^Matches will not stop for Photos: Shiaijo D and E are no longer in the tournament\./)).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Late lunch 13:00 to 14:00, Shiaijo C' })).toBeInTheDocument();
       expect(screen.queryByTestId('cal-covered-pauses')).toBeNull();
-      fireEvent.click(screen.getAllByRole('button', { name: 'Change it' })[1]);
+      fireEvent.click(screen.getByRole('button', { name: 'Change it: Photos' }));
       expect(screen.getByLabelText('Pause name')).toHaveValue('Photos');
     });
 
@@ -652,7 +653,7 @@ describe('AdminCalendarPage render tests', () => {
       const expectLineOpensIt = () => {
         expect(screen.getByTestId('cal-covered-pauses'))
           .toHaveTextContent('Lunch 12:00 to 13:00 on Day 2 is behind the competitions on Shiaijo A.');
-        fireEvent.click(within(screen.getByTestId('cal-covered-pauses')).getByRole('button', { name: 'Change it' }));
+        fireEvent.click(within(screen.getByTestId('cal-covered-pauses')).getByRole('button', { name: 'Change it: Lunch 12:00 to 13:00' }));
         expect(screen.getByLabelText('Pause name')).toHaveValue('Lunch');
       };
 
@@ -679,6 +680,20 @@ describe('AdminCalendarPage render tests', () => {
           else Element.prototype.scrollIntoView = savedScrollIntoView;
         }
       });
+    });
+
+    it('names an unnamed pause by its 1-based place on its calendar band', async () => {
+      await renderWith({
+        tournament: { courts: ['A', 'B'], pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 1 }, { name: '', start: '10:00', length: '15m', day: 1 }] },
+        calendar: {
+          days: [{ day: 1, date: '16-05-2026', breaks: [
+            { index: 1, name: '', start: '10:00', end: '10:15', startMins: 600, endMins: 615 },
+          ] }],
+          courts: ['A', 'B'],
+          competitions: [],
+        },
+      });
+      expect(screen.getByText('Pause 2 10:00 to 10:15')).toBeInTheDocument();
     });
   });
 

@@ -4,7 +4,7 @@
 // (calendar_layout.jsx, calendar_grid.jsx) with nothing to press on it but the
 // buttons to the other days.
 
-import { PHONE_MAX_PX, calendarLayout, fitBlockLines, formatDayDate, placementSpan, withContentKeys } from './calendar_layout.jsx';
+import { PHONE_MAX_PX, calendarLayout, fitBlockLines, formatDayDate, pauseLineName, placementSpan, withContentKeys } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { formatClockHHMM } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
@@ -123,7 +123,7 @@ function CalendarDayList({ calendar }) {
               <li key={key} className="pubcal-row pubcal-row--pause">
                 <span className="pubcal-row__time">{pause.start}</span>
                 <div className="pubcal-row__text">
-                  {pause.name}, until {pause.end}{pause.matchesGoOn ? ' (matches go on)' : ''}
+                  {pauseLineName(pause)}, until {pause.end}{pause.matchesGoOn ? ' (matches go on)' : ''}
                   {/* A pause for some shiaijo names them where a competition
                       names its own; one for every shiaijo has no second line. */}
                   {pause.courts?.length > 0 && <div className="pubcal-row__sub">{shiaijoPhrase(pause)}</div>}

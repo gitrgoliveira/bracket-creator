@@ -4,7 +4,7 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
   MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason, unusedPauseText, coveredPauseText,
-  unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+  pauseChangeLabel, unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
 } from '../admin_calendar.jsx';
 import {
   MIN_LANE_PX,
@@ -23,6 +23,7 @@ import {
   cascadeBlocks,
   CASCADE_PX,
   pauseLabelLane,
+  pauseLineName,
   fitBlockLines,
   calendarLayout,
   withContentKeys,
@@ -101,12 +102,35 @@ describe('unusedPauseText', () => {
   it('names the shiaijo that is gone, and where the pause still stops matches', () => {
     expect(unusedPauseText({ index: 0, name: 'Late lunch', reason: 'shiaijo_not_in_tournament', courts: ['D'], appliesElsewhere: true }))
       .toBe('Matches will not stop for Late lunch on Shiaijo D: it is no longer in the tournament.');
+    expect(unusedPauseText({ index: 0, name: 'Late lunch', start: '12:00', end: '13:00', reason: 'shiaijo_not_in_tournament', courts: ['D'], appliesElsewhere: true }))
+      .toBe('Matches will not stop for Late lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.');
     expect(unusedPauseText({ index: 0, name: 'Late lunch', reason: 'shiaijo_not_in_tournament', courts: ['D', 'E'], appliesElsewhere: true }))
       .toBe('Matches will not stop for Late lunch on Shiaijo D and E: they are no longer in the tournament.');
     expect(unusedPauseText({ index: 1, name: 'Photos', reason: 'shiaijo_not_in_tournament', courts: ['D'] }))
       .toBe('Matches will not stop for Photos: Shiaijo D is no longer in the tournament.');
+    expect(unusedPauseText({ index: 1, name: 'Photos', start: '15:00', end: '15:30', reason: 'shiaijo_not_in_tournament', courts: ['D'] }))
+      .toBe('Matches will not stop for Photos 15:00 to 15:30: Shiaijo D is no longer in the tournament.');
     expect(unusedPauseText({ index: 1, name: 'Photos', reason: 'shiaijo_not_in_tournament', courts: ['D', 'E'] }))
       .toBe('Matches will not stop for Photos: Shiaijo D and E are no longer in the tournament.');
+  });
+});
+
+describe('pauseChangeLabel', () => {
+  it('keeps Change it first and adds the pause name and times when set', () => {
+    expect(pauseChangeLabel({ index: 2, name: 'Closing' })).toBe('Change it: Closing');
+    expect(pauseChangeLabel({ index: 0, name: 'Lunch', start: '12:00', end: '13:00' })).toBe('Change it: Lunch 12:00 to 13:00');
+    expect(pauseChangeLabel({ index: 1, name: '' })).toBe('Change it: Pause 2');
+    expect(pauseChangeLabel({ index: 1, name: '', start: '10:00', end: '10:15' })).toBe('Change it: Pause 2 10:00 to 10:15');
+  });
+});
+
+describe('pauseLineName', () => {
+  it('returns the pause name when set, Pause N from 0-based index, or Pause', () => {
+    expect(pauseLineName({ index: 0, name: 'Lunch' })).toBe('Lunch');
+    expect(pauseLineName({ index: 1, name: '' })).toBe('Pause 2');
+    expect(pauseLineName({ index: 1, name: '   ' })).toBe('Pause 2');
+    expect(pauseLineName({ name: '' })).toBe('Pause');
+    expect(pauseLineName(null)).toBe('Pause');
   });
 });
 
@@ -656,12 +680,46 @@ describe('admin_calendar pure layout helper', () => {
     });
   });
 
+  describe('calendar CSS layering and pause bands', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'css', 'styles.css'), 'utf8');
+    const ruleBody = (selectorPattern) => {
+      const m = css.match(new RegExp(`${selectorPattern}\\s*\\{([^}]*)\\}`));
+      expect(m).not.toBeNull();
+      return m[1];
+    };
+    const zIndexOf = (selectorPattern) => {
+      const m = ruleBody(selectorPattern).match(/z-index:\s*(\d+)/);
+      expect(m).not.toBeNull();
+      return Number(m[1]);
+    };
+
+    it('dashes all four sides of a part pause band when matches go on', () => {
+      const body = ruleBody('\\.cal-pause-band--part\\.cal-pause-band--matches-go-on');
+      expect(body).toMatch(/border-left-style:\s*dashed;/);
+      expect(body).toMatch(/border-right-style:\s*dashed;/);
+    });
+
+    it('lifts a focused edit pause band above the blocks layer', () => {
+      const body = ruleBody('\\.cal-pause-band--edit:focus-visible');
+      expect(body).toMatch(/z-index:\s*3;/);
+    });
+
+    it('keeps the sticky viewer header and tabs above the sticky calendar clock column', () => {
+      const headZ = zIndexOf('\\.viewer__head');
+      const tabsZ = zIndexOf('\\.viewer__tabs');
+      const clockZ = zIndexOf('\\.cal-clock-col');
+      expect(headZ).toBeGreaterThan(clockZ);
+      expect(tabsZ).toBeGreaterThan(clockZ);
+      expect(headZ).toBeGreaterThan(tabsZ);
+    });
+  });
+
   describe('pauseLabelLane', () => {
-    it('puts a pause\'s name in the first lane no block covers during it', () => {
+    it('puts a pause\'s name in the first lane no block covers during it, or null when all are covered', () => {
       const blocks = [{ startMins: 570, endMins: 900, minCourtIdx: 0, maxCourtIdx: 0 }];
       expect(pauseLabelLane(blocks, 3, 750, 810)).toBe(1);
       expect(pauseLabelLane(blocks, 3, 1000, 1060)).toBe(0);
-      expect(pauseLabelLane([{ ...blocks[0], maxCourtIdx: 2 }], 3, 750, 810)).toBe(0);
+      expect(pauseLabelLane([{ ...blocks[0], maxCourtIdx: 2 }], 3, 750, 810)).toBeNull();
     });
   });
 

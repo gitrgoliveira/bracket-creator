@@ -535,7 +535,7 @@ func TestCalendar_BreaksSayWhichShiaijoAndAMissingOneIsReported(t *testing.T) {
 	assert.Equal(t, []any{"B"}, byName["Late lunch"]["courts"], "never the missing D")
 
 	assert.Equal(t, []map[string]any{
-		{"index": float64(1), "name": "Late lunch", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}, "appliesElsewhere": true},
-		{"index": float64(2), "name": "Photos", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}},
+		{"index": float64(1), "name": "Late lunch", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}, "appliesElsewhere": true, "start": "13:00", "end": "14:00"},
+		{"index": float64(2), "name": "Photos", "reason": "shiaijo_not_in_tournament", "courts": []any{"D"}, "start": "15:00", "end": "15:30"},
 	}, raw.UnusedPauses)
 }

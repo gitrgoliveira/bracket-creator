@@ -138,10 +138,11 @@ describe('PauseDialog: the Shiaijo row', () => {
     expect(ticks()).toEqual([true, true, true, true]);
   });
 
-  it('with nothing ticked it asks for a shiaijo and cannot be saved', () => {
+  it('with nothing ticked it asks for a shiaijo in the status slot and cannot be saved', () => {
     open({ courts, draft: { name: 'Lunch', start: '12:00', length: '1h' } });
     fireEvent.click(box('All'));
-    expect(screen.getByText('Choose at least one shiaijo.')).toBeInTheDocument();
+    const status = screen.getByText('Choose at least one shiaijo.');
+    expect(status).toHaveClass('pause-row-status', 'pause-row-status--warn');
     expect(saveBtn()).toBeDisabled();
     expect(screen.queryByText(/^Matches stop 12:00/)).toBeNull();
     fireEvent.click(box('A'));
@@ -282,6 +283,8 @@ describe('PauseDialog: the Shiaijo row', () => {
       open({ courts, original: onA, draft: onA, pauses: [onA], drawnCompetitions: drawn.slice(0, 2) });
       expect(line()).toBe('Already drawn, keeps its times: Men.');
       fireEvent.click(box('A'));
+      const status = screen.getByText('Choose at least one shiaijo.');
+      expect(status).toHaveClass('pause-row-status', 'pause-row-status--warn');
       expect(line()).toBe('Already drawn, keeps its times: Men.');
     });
 

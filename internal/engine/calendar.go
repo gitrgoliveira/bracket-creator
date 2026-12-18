@@ -85,6 +85,10 @@ type UnusedPause struct {
 	// AppliesElsewhere, for that reason, says the pause still holds another
 	// of the tournament's shiaijo, where it keeps its band.
 	AppliesElsewhere bool `json:"appliesElsewhere,omitempty"`
+	// Start and End are the clock times of the pause, set only for the reason
+	// shiaijo_not_in_tournament, whose pause is otherwise in use.
+	Start string `json:"start,omitempty"`
+	End   string `json:"end,omitempty"`
 }
 
 // unusedShiaijoReason is UnusedPause.Reason for a pause, sound otherwise, that
@@ -360,22 +364,36 @@ func calendarDays(t *state.Tournament, lanes []string) ([]CalendarDay, []UnusedP
 		// An undated tournament has no day to draw a pause on, but its
 		// schedule still runs as Day 1 (dayBreaks reads no date that way),
 		// so a pause it applies there is in use, not unused.
-		pUsed := len(dates) == 0 && len(pausesOnDay(one, 1, dayCount, anyPause)) > 0
+		var firstStart, firstEnd string
+		pUsed := false
+		if len(dates) == 0 {
+			if windows := pausesOnDay(one, 1, dayCount, anyPause); len(windows) > 0 {
+				pUsed = true
+				firstStart = state.FormatClockHHMM(int(windows[0].start.Sub(refMidnight).Minutes()))
+				firstEnd = state.FormatClockHHMM(int(windows[0].end.Sub(refMidnight).Minutes()))
+			}
+		}
 
 		for di := range dates {
 			windows := pausesOnDay(one, di+1, dayCount, anyPause)
 			for _, w := range windows {
 				pUsed = true
+				startMins := int(w.start.Sub(refMidnight).Minutes())
+				endMins := int(w.end.Sub(refMidnight).Minutes())
+				startStr := state.FormatClockHHMM(startMins)
+				endStr := state.FormatClockHHMM(endMins)
+				if firstStart == "" {
+					firstStart = startStr
+					firstEnd = endStr
+				}
 				if held != nil && len(held) == 0 {
 					continue
 				}
-				startMins := int(w.start.Sub(refMidnight).Minutes())
-				endMins := int(w.end.Sub(refMidnight).Minutes())
 				days[di].Breaks = append(days[di].Breaks, CalendarBreak{
 					Index:       pi,
 					Name:        p.Name,
-					Start:       state.FormatClockHHMM(startMins),
-					End:         state.FormatClockHHMM(endMins),
+					Start:       startStr,
+					End:         endStr,
 					StartMins:   startMins,
 					EndMins:     endMins,
 					MatchesGoOn: !p.StopsMatches(),
@@ -391,6 +409,8 @@ func calendarDays(t *state.Tournament, lanes []string) ([]CalendarDay, []UnusedP
 			unused = append(unused, UnusedPause{
 				Index: pi, Name: p.Name, Reason: unusedShiaijoReason, Courts: missing,
 				AppliesElsewhere: slices.ContainsFunc(t.Courts, func(c string) bool { return t.PauseHolds(p, c) }),
+				Start:            firstStart,
+				End:              firstEnd,
 			})
 		}
 	}

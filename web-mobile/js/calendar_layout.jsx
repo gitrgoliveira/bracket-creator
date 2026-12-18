@@ -400,9 +400,9 @@ export function fitBlockLines(root) {
 
 /**
  * The lane a pause band's name goes in: the first candidate lane no block covers
- * during the pause, or the first candidate when every candidate is covered
- * (each block then names the pause in its own strip). When candidates is
- * omitted, every lane 0..laneCount-1 is considered.
+ * during the pause, or null when every candidate lane is covered (a block names
+ * the pause in its own strip). When candidates is omitted, every lane
+ * 0..laneCount-1 is considered.
  */
 export function pauseLabelLane(blocks, laneCount, start, end, candidates) {
   const covered = new Set();
@@ -415,7 +415,17 @@ export function pauseLabelLane(blocks, laneCount, start, end, candidates) {
     ? candidates
     : Array.from({ length: laneCount }, (_, i) => i);
   for (const i of lanes) if (!covered.has(i)) return i;
-  return lanes.length > 0 ? lanes[0] : 0;
+  return null;
+}
+
+/**
+ * How a pause is named on the calendar and its notices: its own name when
+ * set, "Pause N" from its 0-based index when it has none, or "Pause".
+ */
+export function pauseLineName(p) {
+  const name = typeof p?.name === 'string' ? p.name.trim() : '';
+  if (name) return name;
+  return Number.isInteger(p?.index) ? `Pause ${p.index + 1}` : 'Pause';
 }
 
 /**

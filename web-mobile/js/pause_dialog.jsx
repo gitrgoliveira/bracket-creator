@@ -85,14 +85,15 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
   // A stored list of every shiaijo, untouched, is no change: only how it
   // would be sent differs.
   const changed = !samePause(pause, original) && !(original && samePause({ ...fields, courts: ticked }, original));
-  // What keeps Save pause from being used, said under the boxes.
+  // What keeps Save pause from being used.
   const noneTicked = !allTicked && ticked.length === 0;
   const untickFirst = goneTicked.length > 0;
   useUnsavedInput(changed);
   const list = withPause(pauses, original, pause);
   const at = list ? (original ? (pauses || []).findIndex((p) => samePause(p, original)) : list.length - 1) : -1;
   const status = list && !noneTicked ? computePauseRowStatus(pause, at, list, daysCount, courts) : null;
-  const drawnHere = drawnOnPause(drawnCompetitions, original, pause);
+  const shownStatus = status || (noneTicked ? { warn: true, text: 'Choose at least one shiaijo.' } : null);
+  const drawnHere = drawnOnPause(drawnCompetitions, original, noneTicked && original ? original : pause);
 
   const save = (next) => {
     const nextList = withPause(pauses, original, next);
@@ -167,7 +168,6 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
                 ))}
               </div>
               <div aria-live="polite">
-                {noneTicked && <div className="field__hint field__hint--error">Choose at least one shiaijo.</div>}
                 {untickFirst && (
                   <div className="field__hint field__hint--warn">
                     Untick Shiaijo {andList(goneTicked)} before you save another change to this pause.
@@ -180,8 +180,8 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
             <input type="checkbox" checked={pauseStopsMatches(pause)} onChange={(e) => set('matchesGoOn', !e.target.checked)} />
             Matches stop for this pause
           </label>
-          {status && (
-            <div className={`pause-row-status ${status.warn ? 'pause-row-status--warn' : ''}`} aria-live="polite">{status.text}</div>
+          {shownStatus && (
+            <div className={`pause-row-status ${shownStatus.warn ? 'pause-row-status--warn' : ''}`} aria-live="polite">{shownStatus.text}</div>
           )}
           {drawnHere.length > 0 && (
             <div className="field__hint">Already drawn, keeps its times: {drawnHere.map((c) => c.name).join(', ')}.</div>

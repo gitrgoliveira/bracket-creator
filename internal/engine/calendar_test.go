@@ -530,8 +530,8 @@ func TestCalendar_BreaksCarryTheColumnsTheirPauseHolds(t *testing.T) {
 	assert.NotContains(t, wire[2], "courts", "a list naming every column is left out")
 
 	assert.Equal(t, []UnusedPause{
-		{Index: 1, Name: "Some", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}, AppliesElsewhere: true},
-		{Index: 2, Name: "Gone", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}},
+		{Index: 1, Name: "Some", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}, AppliesElsewhere: true, Start: "11:00", End: "11:30"},
+		{Index: 2, Name: "Gone", Reason: "shiaijo_not_in_tournament", Courts: []string{"Z"}, Start: "12:00", End: "12:30"},
 	}, unused)
 }
 
@@ -613,7 +613,7 @@ func TestCalendar_BothCalendarsJudgeBreaksAgainstTheirColumns(t *testing.T) {
 	require.Len(t, cal.Days[0].Breaks, 1)
 	assert.Equal(t, []string{"A"}, cal.Days[0].Breaks[0].Courts)
 	assert.Equal(t, []UnusedPause{
-		{Index: 0, Name: "Lunch", Reason: "shiaijo_not_in_tournament", Courts: []string{"D"}, AppliesElsewhere: true},
+		{Index: 0, Name: "Lunch", Reason: "shiaijo_not_in_tournament", Courts: []string{"D"}, AppliesElsewhere: true, Start: "12:00", End: "12:30"},
 	}, cal.UnusedPauses)
 
 	pub, err := eng.PublicCalendar(func(*state.Competition) bool { return false })

@@ -45,12 +45,12 @@ describe('pausesInBlock', () => {
 });
 
 describe('pauseLabelLane with candidate lanes', () => {
-  it('picks the first uncovered lane among candidates and stays inside them when all are covered', () => {
+  it('picks the first uncovered lane among candidates and returns null when all are covered', () => {
     const blocks = [{ startMins: 700, endMins: 800, minCourtIdx: 1, maxCourtIdx: 1 }];
     expect(pauseLabelLane(blocks, 4, 720, 780, [1, 2])).toBe(2);
     expect(pauseLabelLane([], 4, 720, 780, [1, 2])).toBe(1);
 
     const allCovered = [{ startMins: 700, endMins: 800, minCourtIdx: 1, maxCourtIdx: 2 }];
-    expect(pauseLabelLane(allCovered, 4, 720, 780, [1, 2])).toBe(1);
+    expect(pauseLabelLane(allCovered, 4, 720, 780, [1, 2])).toBeNull();
   });
 });

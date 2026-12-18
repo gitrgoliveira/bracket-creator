@@ -15533,6 +15533,16 @@ components:
             For the reason `shiaijo_not_in_tournament`, true when the pause
             still holds another of the tournament's shiaijo, where it keeps
             its band. Omitted otherwise.
+        start:
+          type: string
+          description: >
+            For the reason `shiaijo_not_in_tournament`, clock start time,
+            HH:MM. Omitted otherwise.
+        end:
+          type: string
+          description: >
+            For the reason `shiaijo_not_in_tournament`, clock end time,
+            HH:MM. Omitted otherwise.
 
     CalendarCompetition:
       type: object

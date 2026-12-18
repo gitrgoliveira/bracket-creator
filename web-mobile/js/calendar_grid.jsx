@@ -4,7 +4,7 @@
 // Each page draws its own blocks, and only the organiser's passes the handlers
 // that change anything. What sits where is calendar_layout.jsx's.
 
-import { PX_PER_MINUTE, formatDayDate, pauseLabelLane, pauseLabelSpan, pauseLaneRuns, withContentKeys } from './calendar_layout.jsx';
+import { PX_PER_MINUTE, formatDayDate, pauseLabelLane, pauseLabelSpan, pauseLaneRuns, pauseLineName, withContentKeys } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
@@ -140,7 +140,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
           ...(run ? { left: `${left - BLOCK_BORDER_PX}px`, right: 'auto', width: `${right - left}px` } : {}),
         }}
       >
-        {labelled && <span className="cal-block-pause-strip__name">{p.name}</span>}
+        {labelled && <span className="cal-block-pause-strip__name">{pauseLineName(p)}</span>}
       </div>
     );
   });
@@ -238,11 +238,12 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   const part = isPartPause(b);
                   const height = (bEnd - bStart) * PX_PER_MINUTE;
                   const when = `${b.start} to ${b.end}`;
+                  const name = pauseLineName(b);
                   // On a few columns the words wrap, so what the pause is comes
                   // before its times, which the clock beside it shows as well.
                   const text = part
-                    ? `${b.name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
-                    : `${b.name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
+                    ? `${name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
+                    : `${name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
                   const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
                   return runs.map((run) => {
                     // The band's name sits in the first lane of the band no
@@ -267,20 +268,24 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                           } : {}),
                         }}
                       >
-                        <span
-                          className="cal-pause-band__label"
-                          style={{
-                            marginLeft: `${(labelLane - run.first) * laneWidth}px`,
-                            // Its name wraps inside the free columns of its own
-                            // run, as many whole lines as the band has room for.
-                            ...(part ? {
-                              maxWidth: `${Math.max(0, pauseLabelSpan(dayBlocks, labelLane, run.last, bStart, bEnd) * laneWidth - 16)}px`,
-                              WebkitLineClamp: String(Math.max(1, Math.floor((height - 2) / 14))),
-                            } : {}),
-                          }}
-                        >
-                          {text}{part && <span className="sr-only">{runNames}</span>}
-                        </span>
+                        {labelLane === null ? (
+                          <span className="sr-only">{text}{runNames}</span>
+                        ) : (
+                          <span
+                            className="cal-pause-band__label"
+                            style={{
+                              marginLeft: `${(labelLane - run.first) * laneWidth}px`,
+                              // Its name wraps inside the free columns of its own
+                              // run, as many whole lines as the band has room for.
+                              ...(part ? {
+                                maxWidth: `${Math.max(0, pauseLabelSpan(dayBlocks, labelLane, run.last, bStart, bEnd) * laneWidth - 16)}px`,
+                                WebkitLineClamp: String(Math.max(1, Math.floor((height - 2) / 14))),
+                              } : {}),
+                            }}
+                          >
+                            {text}{part && <span className="sr-only">{runNames}</span>}
+                          </span>
+                        )}
                       </Band>
                     );
                   });

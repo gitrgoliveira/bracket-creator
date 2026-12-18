@@ -317,12 +317,11 @@ Variant maps to tournament status, **not** to severity. Use `<StatusBadge status
 
 Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
 - **Default**: plain `.bc-match` (variant `1` carries no extra rules, so passing `variant=1` is equivalent to the default)
-- `bc-match--v2`: filled sides, used in the viewer's "now playing" surface ([styles.css](web-mobile/css/styles.css))
-- `bc-match--v3`: compact, used in dense round columns ([styles.css](web-mobile/css/styles.css))
+- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either, since the app's `cardVariant` is `1` and every bracket passes it through, so every bracket card is the default.
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
-Side composition (via `PlayerLine` in [bracket.jsx](web-mobile/js/bracket.jsx)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar; v2 floods `--red`/`--accent`). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
+Side composition (via `PlayerLine` in [bracket.jsx](web-mobile/js/bracket.jsx)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
 
 Meta-row chips (rendered inside `.bc-match-meta`): `.bc-court`, `.bc-time`, `.bc-running` (**`--accent` navy**, 700-weight "● Now": running state, not red), `.bc-bye-tag` (BYE marker, `--ink-4`), `.bc-draw` (X for hikiwake, `--ink-3`), `.bc-encho` ((E), `--accent`, 10px 700), `.bc-decision-chip` ((DH), `--accent`, 10px 700).
 

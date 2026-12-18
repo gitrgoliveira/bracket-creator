@@ -71,7 +71,7 @@ describe('the plain notice', () => {
   it('names both versions and links to the release page in a new tab', async () => {
     await openPage(ok(NEWER));
     const box = screen.getByRole('region', { name: 'Update available' });
-    expect(textOf(box)).toContain('Bracket Creator 2.8.1 is available. This computer runs 2.8.0.');
+    expect(textOf(box)).toContain('Bracket Creator 2.8.1 is available. This tournament’s server runs 2.8.0.');
     expect(box.querySelector('[data-icon="circle-arrow-up"]')).toBeTruthy();
     const link = within(box).getByRole('link', { name: 'What’s new (opens in a new tab)' });
     expect(link).toHaveAttribute('href', NEWER.releaseURL);
@@ -120,6 +120,22 @@ describe('the plain notice', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }));
     page.unmount();
     (await openPage(ok(NEWER)));
+    expectNothing();
+  });
+
+  it('dismissed on a device whose storage refuses writes but holds an older tag, stays away', async () => {
+    localStorage.setItem('bc.updateNoticeDismissed', 'v2.7.0');
+    const stored = localStorage;
+    vi.stubGlobal('localStorage', {
+      getItem: (k) => stored.getItem(k),
+      setItem: () => { throw new Error('storage refused'); },
+      removeItem: () => {},
+    });
+    const page = await openPage(ok(NEWER));
+    expect(plain()).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Dismiss/ }));
+    page.unmount();
+    await openPage(ok(NEWER));
     expectNothing();
   });
 });

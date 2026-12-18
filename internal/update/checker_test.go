@@ -373,15 +373,26 @@ func TestRunKeepsTheLastGoodAnswer(t *testing.T) {
 		// The newest release cannot be read: the whole answer stands.
 		fake.set(apiPath+"/releases/latest", answerText(http.StatusTooManyRequests, ""))
 		after(time.Second)
-		assert.Len(t, fake.paths(), 3, "a failure is not tried again")
+		assert.Len(t, fake.paths(), 3)
 		assert.Equal(t, good, c.Status())
 		assert.Len(t, lines.all(), 1)
+
+		// A failure is tried again soon, and the wait doubles while it lasts.
+		after(defaultMinGap - time.Second)
+		assert.Len(t, fake.paths(), 3)
+		after(time.Second)
+		assert.Len(t, fake.paths(), 4)
+		after(2*defaultMinGap - time.Second)
+		assert.Len(t, fake.paths(), 4)
+		after(time.Second)
+		assert.Len(t, fake.paths(), 5)
+		assert.Equal(t, good, c.Status())
 
 		// The notes cannot be read: the new release shows, and the release is
 		// still known to be withdrawn.
 		fake.set(apiPath+"/releases/latest", answerRelease(release{TagName: "v2.8.2"}))
 		fake.set(apiPath+"/releases/tags/v2.8.0", answerText(http.StatusInternalServerError, ""))
-		after(defaultInterval)
+		after(4 * defaultMinGap)
 		assert.Equal(t, "v2.8.2", c.Status().Latest)
 		assert.Equal(t, good.WithdrawnReason, c.Status().WithdrawnReason)
 		assert.True(t, c.Status().Withdrawn)
@@ -462,6 +473,30 @@ func TestSwitchingWhileItRuns(t *testing.T) {
 		c.SetEnabled(true)
 		synctest.Wait()
 		assert.Len(t, fake.paths(), 6)
+	})
+}
+
+// A laptop started before it joins the network learns of a release within
+// minutes of the network coming up, not a day later.
+func TestAFailedFirstCheckIsRetriedSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fake := githubFake()
+		fake.set(apiPath+"/releases/latest", answerText(http.StatusServiceUnavailable, ""))
+		c, _ := startChecker(t, fake, "v2.7.0")
+		after(defaultFirstDelay)
+		require.Len(t, fake.paths(), 1)
+		assert.False(t, c.Status().Newer)
+
+		fake.set(apiPath+"/releases/latest", answerRelease(release{TagName: "v2.8.1"}))
+		after(defaultMinGap)
+		assert.True(t, c.Status().Newer)
+
+		// Back to the daily check once an answer is in.
+		n := len(fake.paths())
+		after(defaultInterval - time.Second)
+		assert.Len(t, fake.paths(), n)
+		after(time.Second)
+		assert.Greater(t, len(fake.paths()), n)
 	})
 }
 

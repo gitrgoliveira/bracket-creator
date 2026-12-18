@@ -139,6 +139,9 @@ func (c *Checker) Run(ctx context.Context) {
 	defer timer.Stop()
 
 	var last time.Time // when the last check started
+	// A check that failed (no network yet, GitHub's limit) is tried again after
+	// retry, which doubles up to one interval; a good answer starts it over.
+	retry, period := minGap, interval // period: how long the timer was set for after the last check
 	for {
 		due := timer.C
 		if !c.Enabled() {
@@ -152,7 +155,7 @@ func (c *Checker) Run(ctx context.Context) {
 			// flipping the switch cannot spend GitHub's hourly limit.
 			wait := time.Duration(0)
 			if !last.IsZero() && time.Since(last) < minGap {
-				wait = time.Until(last.Add(interval))
+				wait = time.Until(last.Add(period))
 			}
 			timer.Reset(wait)
 		case <-due:
@@ -160,16 +163,20 @@ func (c *Checker) Run(ctx context.Context) {
 				continue // switched off as the check came due; wake sets the next one
 			}
 			last = time.Now()
-			c.check(ctx, running)
-			timer.Reset(interval)
+			if c.check(ctx, running) {
+				retry, period = minGap, interval
+			} else {
+				period, retry = min(retry, interval), min(2*retry, interval)
+			}
+			timer.Reset(period)
 		}
 	}
 }
 
-// check asks once and keeps a good answer. A failure is one log line and
-// leaves the last good answer in place; nothing is asked again before the next
-// interval.
-func (c *Checker) check(ctx context.Context, running [4]int) {
+// check asks once and keeps a good answer, reporting whether it got one. A
+// failure is one log line and leaves the last good answer in place; Run asks
+// again after a short wait, which grows while the failures last.
+func (c *Checker) check(ctx context.Context, running [4]int) (ok bool) {
 	defer func() {
 		// This runs beside a live tournament, which it must never take down.
 		if r := recover(); r != nil {
@@ -184,9 +191,11 @@ func (c *Checker) check(ctx context.Context, running [4]int) {
 	timed, cancel := context.WithTimeout(ctx, orDefault(client.Timeout, defaultTimeout))
 	defer cancel()
 
-	if err := c.ask(timed, client, running); err != nil && ctx.Err() == nil {
-		c.log().Info("update check: no complete answer; trying again at the next check", "err", err)
+	err := c.ask(timed, client, running)
+	if err != nil && ctx.Err() == nil {
+		c.log().Info("update check: no complete answer; trying again soon", "err", err)
 	}
+	return err == nil
 }
 
 // ask reads the newest release and, when a release tag is running, that

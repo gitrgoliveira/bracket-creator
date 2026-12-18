@@ -24,12 +24,13 @@ let lastAnswer = null;
 // "Hide for now" on the withdrawn warning: until the page is loaded again,
 // since running that release can harm a draw.
 let warningHidden = false;
-// The dismissed tag again, for a device whose storage refuses it.
+// The tag dismissed on this page, the newest one, which wins over an older tag
+// a device whose storage refuses the write still holds.
 let dismissedHere = '';
 
 function dismissedTag() {
   try {
-    return localStorage.getItem(DISMISSED_KEY) || dismissedHere;
+    return dismissedHere || localStorage.getItem(DISMISSED_KEY) || '';
   } catch (_e) {
     return dismissedHere;
   }
@@ -125,7 +126,7 @@ export function UpdateNotice() {
       <span className="update-notice__icon"><Icon name="circle-arrow-up" size={22} /></span>
       <div className="update-notice__text">
         <span className="update-notice__title">Bracket Creator {latest} is available.</span>
-        {' '}This computer runs {running}.
+        {' '}This tournament’s server runs {running}.
       </div>
       <div className="update-notice__actions">
         <ReleaseLink href={answer.releaseURL}>What’s new</ReleaseLink>

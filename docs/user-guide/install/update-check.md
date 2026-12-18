@@ -36,7 +36,7 @@ The server asks GitHub, where the releases are published. Your browser, the cour
 
 The answer is kept in memory only. It is not written to the tournament folder or to a backup.
 
-A development build, made from a branch or from changed files, has no release number to compare. It sends nothing and shows no notice.
+A build whose version names no release has nothing to compare. That is a build made from a branch, from a commit id, or from changed files. It sends nothing and shows no notice. A build made a few commits after a release, such as the published `main` image, does check and can show the notice.
 
 ## Switch the check off
 

@@ -88,7 +88,7 @@ Editing these frontend sources and refreshing the browser does **not** pick up c
 
 #### Try the update notice
 
-The app compares release numbers, so a build from a branch never shows the update notice. Stamp the build with an older release to see it:
+The app compares release numbers, so a build whose version names no release (a branch name, a commit id, `dev` or uncommitted changes) never shows the update notice. A build made some commits after a release, such as the `main` image or `make docker/build`, does check. Stamp the build with an older release to see it:
 
 ```sh
 VERSION=v2.8.0 make go/build

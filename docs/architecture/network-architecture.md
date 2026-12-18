@@ -63,7 +63,7 @@ The check runs in the background and nothing waits for it. A failure is one log 
 the last good answer in place. When only the running release's notes cannot be read, the newest
 release is still kept, and the check is tried again. The answer is held in memory, and pages
 read it from `GET /api/update`, which answers only a signed-in organiser. Each organiser page reads
-it as it opens, so nothing is pushed over SSE. A build with no release number (a branch, a commit or changed files) asks nothing.
+it as it opens, so nothing is pushed over SSE. A build whose version names no release (a branch name, a commit id, `dev` or uncommitted changes) asks nothing. A build made some commits after a release, such as the `main` image, has a release to compare and does ask.
 
 The lean container images have no certificate store, so the binary carries the public certificate
 roots and uses them only where the system has none. Refer to

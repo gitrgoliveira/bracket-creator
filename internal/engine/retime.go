@@ -162,14 +162,21 @@ func (e *Engine) ReadRetimeInputs(oldComp, newComp *state.Competition) (RetimeIn
 // resolves them) and on drawn, and the shiaijo it was read for.
 func (e *Engine) floorOnCourts(comp *state.Competition, tournament *state.Tournament, drawn []string) (map[string]time.Time, []string, error) {
 	onCourts := *comp
-	onCourts.Courts = append([]string(nil), InheritedDrawCourts(comp.Courts, tournament)...)
-	for _, c := range drawn {
-		if !slices.Contains(onCourts.Courts, c) {
-			onCourts.Courts = append(onCourts.Courts, c)
-		}
-	}
+	onCourts.Courts = withCourts(InheritedDrawCourts(comp.Courts, tournament), drawn)
 	floor, err := e.courtFloorFor(&onCourts, tournament)
 	return floor, onCourts.Courts, err
+}
+
+// withCourts returns a new slice with courts followed by each shiaijo in extra
+// that is not already there.
+func withCourts(courts, extra []string) []string {
+	out := append([]string(nil), courts...)
+	for _, c := range extra {
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // matchCourts is every shiaijo the rows are on, in order, each once.
@@ -401,8 +408,12 @@ func freshTimes(pool []state.MatchResult, bracket *state.Bracket, comp *state.Co
 	newBracket = copyBracketForRetime(bracket)
 	// The knockout waits for each shiaijo's pools and for the matches and pools
 	// that feed each match (FR8), on the clock the pools were just timed on, so
-	// pools that run past midnight keep it after them.
-	bracketEnds := assignKnockoutSlots(newBracket.Rounds, clock, knockoutWaitsFrom(poolEnds, comp, floor))
+	// pools that run past midnight keep it after them. The shiaijo the knockout
+	// matches are on each wait too, so a match moved by hand to an idle shiaijo
+	// is not held by another shiaijo's floor.
+	waitsFor := *comp
+	waitsFor.Courts = withCourts(comp.Courts, matchCourts(scheduledRows(nil, newBracket)))
+	bracketEnds := assignKnockoutSlots(newBracket.Rounds, clock, knockoutWaitsFrom(poolEnds, &waitsFor, floor))
 	wraps = wraps || (len(bracketEnds.courts) > 0 && startsNextDay(bracketEnds, true))
 	if newBracket.ThirdPlaceMatch != nil {
 		// The bronze pushes the final one slot later, past any pause, after the

@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -656,4 +657,89 @@ func TestFreshTimes_KnockoutWaitsForItsFeeders(t *testing.T) {
 	assert.False(t, wraps)
 	assert.Equal(t, "13:05", nb.Rounds[3][0].ScheduledAt)
 	assertKnockoutWaits(t, nb, pm, &moved, tourn)
+}
+
+// A knockout match moved by hand to an idle shiaijo (outside the competition's
+// own shiaijo, with no pool bouts and no floor of its own) waits for the latest
+// pool end (or the start, with no pools), never for another shiaijo's floor.
+func TestFreshTimes_AKnockoutMatchOnAnIdleShiaijoIsNotHeldByAnotherShiaijosFloor(t *testing.T) {
+	firstReal := func(b *state.Bracket) *state.BracketMatch {
+		var best *state.BracketMatch
+		for i := range b.Rounds[0] {
+			m := &b.Rounds[0][i]
+			if m.Status == state.MatchStatusCompleted || m.MatchNumber <= 0 {
+				continue
+			}
+			if best == nil || m.MatchNumber < best.MatchNumber {
+				best = m
+			}
+		}
+		require.NotNil(t, best, "first round holds a match to play")
+		return best
+	}
+	matchTime := func(b *state.Bracket, id string) string {
+		for _, r := range b.Rounds {
+			for _, m := range r {
+				if m.ID == id {
+					return m.ScheduledAt
+				}
+			}
+		}
+		t.Fatalf("match %s not found in bracket", id)
+		return ""
+	}
+
+	t.Run("mixed", func(t *testing.T) {
+		tourn := &state.Tournament{
+			Courts:                   []string{"A", "B", "C", "D"},
+			ClockToElapsedMultiplier: 1,
+		}
+		pm, b, comp := drawWithTournament(t, tourn, state.CompFormatMixed, 3, 8, func(c *state.Competition) {
+			c.Courts = []string{"A", "B"}
+		})
+		moved := firstReal(b)
+		moved.Court = "C"
+
+		newPool, withoutFloor, wraps, err := freshTimes(pm, b, comp, tourn, nil)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		floor := map[string]time.Time{"D": parseClockHHMM("20:00")}
+		_, withFloor, wraps, err := freshTimes(pm, b, comp, tourn, floor)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		latestPoolEnd := storedPoolEnds(newPool, newDayClock(comp, tourn), true).latest(parseClockHHMM(comp.StartTime)).Format(scheduleClockLayout)
+		atWithout := matchTime(withoutFloor, moved.ID)
+		atWith := matchTime(withFloor, moved.ID)
+		assert.Equal(t, latestPoolEnd, atWithout)
+		assert.Equal(t, atWithout, atWith)
+		assert.Less(t, minutesOf(t, atWith), minutesOf(t, "20:00"))
+	})
+
+	t.Run("knockout", func(t *testing.T) {
+		tourn := &state.Tournament{
+			Courts:                   []string{"A", "B", "C"},
+			ClockToElapsedMultiplier: 1,
+		}
+		pm, b, comp := drawWithTournament(t, tourn, state.CompFormatKnockout, 3, 8, func(c *state.Competition) {
+			c.Courts = []string{"A", "B"}
+		})
+		moved := firstReal(b)
+		moved.Court = "C"
+
+		_, withoutFloor, wraps, err := freshTimes(pm, b, comp, tourn, nil)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		floor := map[string]time.Time{"A": parseClockHHMM("20:00")}
+		_, withFloor, wraps, err := freshTimes(pm, b, comp, tourn, floor)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		atWithout := matchTime(withoutFloor, moved.ID)
+		atWith := matchTime(withFloor, moved.ID)
+		assert.Equal(t, atWithout, atWith)
+		assert.Less(t, minutesOf(t, atWith), minutesOf(t, "20:00"))
+	})
 }

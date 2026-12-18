@@ -3,8 +3,8 @@ import { readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
-  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, unreadableCompetitionsText,
-  touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+  MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason,
+  unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
 } from '../admin_calendar.jsx';
 import {
   MIN_LANE_PX,
@@ -60,6 +60,36 @@ describe('unreadableCompetitionsText', () => {
       'The settings of competition kids could not be read, so it is not on the calendar. Check its config.md file.');
     expect(unreadableCompetitionsText(['kids', 'teams'])).toBe(
       'The settings of 2 competitions could not be read (kids, teams), so they are not on the calendar. Check their config.md files.');
+  });
+});
+
+describe('formatUnusedPauseReason', () => {
+  it('explains no_start_time', () => {
+    expect(formatUnusedPauseReason('no_start_time')).toBe('it has no start time.');
+  });
+
+  it('explains no_length', () => {
+    expect(formatUnusedPauseReason('no_length')).toBe('it has no length.');
+  });
+
+  it('explains day_not_in_tournament', () => {
+    expect(formatUnusedPauseReason('day_not_in_tournament')).toBe('its day is outside the tournament.');
+  });
+
+  it('explains unreadable_start_time', () => {
+    expect(formatUnusedPauseReason('unreadable_start_time')).toBe('its start time could not be read.');
+  });
+
+  it('explains no_tournament_date', () => {
+    expect(formatUnusedPauseReason('no_tournament_date')).toBe('the tournament has no date.');
+  });
+
+  it('explains shiaijo_not_in_tournament', () => {
+    expect(formatUnusedPauseReason('shiaijo_not_in_tournament')).toBe('a shiaijo it names is no longer in the tournament.');
+  });
+
+  it('falls back to the default wording for an unknown reason', () => {
+    expect(formatUnusedPauseReason('something_else')).toBe('it cannot be placed on the schedule.');
   });
 });
 

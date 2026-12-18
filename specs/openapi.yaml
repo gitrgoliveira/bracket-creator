@@ -15347,6 +15347,15 @@ components:
                     matchesGoOn:
                       type: boolean
                       description: True for a pause matches go on through. Omitted otherwise.
+                    courts:
+                      type: array
+                      items: { type: string }
+                      description: >
+                        The public calendar's shiaijo columns the pause holds,
+                        in column order. Never names a shiaijo the tournament
+                        no longer has. Absent when the pause holds every
+                        column; a pause that holds none has no break at all, so
+                        this is never an empty list.
         courts:
           type: array
           items: { type: string }
@@ -15436,10 +15445,10 @@ components:
           type: array
           items: { type: string }
           description: >
-            The tournament's shiaijo the pause holds, in the tournament's
-            order. Omitted when the pause holds every shiaijo; an empty list
-            when it names only shiaijo the tournament no longer has, so it
-            holds none.
+            The calendar's shiaijo columns the pause holds, in column order.
+            Never names a shiaijo the tournament no longer has. Absent when
+            the pause holds every column; a pause that holds none has no break
+            at all, so this is never an empty list.
 
     UnusedPause:
       type: object
@@ -15452,7 +15461,25 @@ components:
           type: string
         reason:
           type: string
-          description: Reason why the schedule skips the pause (matches will not stop for it).
+          enum: [no_start_time, no_length, day_not_in_tournament, unreadable_start_time, no_tournament_date, shiaijo_not_in_tournament]
+          description: >
+            Why the schedule skips the pause, or does not apply it everywhere
+            it says: `no_start_time`, `no_length`, `day_not_in_tournament`,
+            `unreadable_start_time`, `no_tournament_date`, or
+            `shiaijo_not_in_tournament` (a pause, sound otherwise, that names
+            a shiaijo the tournament no longer has).
+        courts:
+          type: array
+          items: { type: string }
+          description: >
+            For the reason `shiaijo_not_in_tournament`, the shiaijo the pause
+            names that the tournament no longer has. Omitted otherwise.
+        appliesElsewhere:
+          type: boolean
+          description: >
+            For the reason `shiaijo_not_in_tournament`, true when the pause
+            still holds another of the tournament's shiaijo, where it keeps
+            its band. Omitted otherwise.
 
     CalendarCompetition:
       type: object
@@ -15518,10 +15545,6 @@ components:
         worstEnd:
           type: string
           description: Worst-case end time (HH:MM) for kachinuki competitions.
-        replayRecipes:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/ReplayRecipe'
         pastMidnight:
           type: boolean
         minutes:
@@ -15538,39 +15561,6 @@ components:
         end:
           type: integer
           description: End time in minutes from midnight.
-
-    ReplayRecipe:
-      type: object
-      properties:
-        runs:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        bestRuns:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        worstRuns:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        bufferPct:
-          type: integer
-        floorMinutes:
-          type: integer
-        slotLengths:
-          type: array
-          items:
-            type: integer
-
-    ReplayRun:
-      type: object
-      required: [count, minutes]
-      properties:
-        count:
-          type: integer
-        minutes:
-          type: integer
 
     CalendarPreviewResponse:
       type: object

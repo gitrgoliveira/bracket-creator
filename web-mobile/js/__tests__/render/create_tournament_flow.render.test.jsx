@@ -8,13 +8,13 @@ import React from 'react';
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { stubPictures } from '../helpers/stub_pictures.js';
 
 const API = { uploadBrandingLogo: vi.fn(), uploadSponsor: vi.fn() };
 let restoreGlobals;
 let CreateTournament;
 let post;
-const realCreate = URL.createObjectURL;
-const realRevoke = URL.revokeObjectURL;
+let pictures;
 
 beforeAll(async () => {
   const { tournamentApi } = await import('../../api_client_tournament.jsx');
@@ -24,13 +24,11 @@ beforeAll(async () => {
     VersionFooter: () => null, LoadingSpinner: ({ text }) => <div data-testid="spinner">{text}</div>,
   });
   ({ CreateTournament } = await import('../../tournament_create.jsx'));
-  URL.createObjectURL = vi.fn(() => 'blob:held');
-  URL.revokeObjectURL = vi.fn();
+  pictures = stubPictures();
 });
 afterAll(() => {
   restoreGlobals();
-  URL.createObjectURL = realCreate;
-  URL.revokeObjectURL = realRevoke;
+  pictures.restore();
 });
 
 const answer = (status, body) => ({ ok: status < 300, status, headers: { get: () => null }, json: async () => body });

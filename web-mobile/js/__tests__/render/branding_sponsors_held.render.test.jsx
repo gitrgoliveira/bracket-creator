@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { stubPictures } from '../helpers/stub_pictures.js';
 
 const noop = () => {};
 const API = {
@@ -40,20 +41,15 @@ beforeAll(async () => {
 });
 afterAll(() => restoreGlobals());
 
-let made;
-const realCreate = URL.createObjectURL;
-const realRevoke = URL.revokeObjectURL;
+let pictures;
 beforeEach(() => {
-  made = 0;
-  URL.createObjectURL = vi.fn(() => `blob:held-${++made}`);
-  URL.revokeObjectURL = vi.fn();
+  pictures = stubPictures();
   vi.stubGlobal('fetch', vi.fn());
   API.uploadBrandingLogo.mockClear();
   API.uploadSponsor.mockClear();
 });
 afterEach(() => {
-  URL.createObjectURL = realCreate;
-  URL.revokeObjectURL = realRevoke;
+  pictures.restore();
   vi.unstubAllGlobals();
 });
 
@@ -103,25 +99,45 @@ describe('Branding, held', () => {
     expect(onHeld).toHaveBeenCalledWith(file);
     expect(screen.getByText('london-cup-logo.png')).toBeTruthy();
     expect(screen.getByText('186 KB, uploaded when you create the tournament')).toBeTruthy();
-    expect(screen.getByAltText('Chosen logo').getAttribute('src')).toBe('blob:held-1');
+    // Drawn at its own shape, no larger than the sharpest screen shows.
+    expect(pictures.drawn).toEqual([{ file: 'london-cup-logo.png', canvas: screen.getByRole('img', { name: 'Chosen logo' }), w: 216, h: 108 }]);
     expect(screen.getByLabelText(/^Choose another logo/)).toBeTruthy();
     expect(API.uploadBrandingLogo).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
   });
 
-  it('frees each preview when the logo is replaced, removed, or the form goes', async () => {
-    const view = render(<HeldBranding />);
+  it('draws the logo that replaces another, frees each decoded picture, and removes the preview', async () => {
+    render(<HeldBranding />);
     await choose(screen.getByLabelText(/^Choose a logo/), [image('one.png')]);
     await choose(screen.getByLabelText(/^Choose another logo/), [image('two.png')]);
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:held-1');
+    expect(pictures.drawn.map((d) => d.file)).toEqual(['one.png', 'two.png']);
+    expect(pictures.closed).toEqual(['one.png', 'two.png']);
     await click(screen.getByRole('button', { name: 'Remove the chosen logo' }));
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:held-2');
-    expect(screen.queryByAltText('Chosen logo')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Chosen logo' })).toBeNull();
     expect(screen.getByLabelText(/^Choose a logo/)).toBeTruthy();
-    await choose(screen.getByLabelText(/^Choose a logo/), [image('three.png')]);
-    view.unmount();
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:held-3');
+  });
+
+  it('does not draw a logo that was removed before it was read', async () => {
+    let finish;
+    const close = vi.fn();
+    globalThis.createImageBitmap = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    render(<HeldBranding />);
+    await choose(screen.getByLabelText(/^Choose a logo/), [image('slow.png')]);
+    await click(screen.getByRole('button', { name: 'Remove the chosen logo' }));
+    await act(async () => { finish({ width: 10, height: 10, close }); });
+    expect(pictures.drawn).toEqual([]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the preview empty for a file that is not a readable picture', async () => {
+    render(<HeldBranding />);
+    await choose(screen.getByLabelText(/^Choose a logo/), [image('one.png')]);
+    await choose(screen.getByLabelText(/^Choose another logo/), [image('broken.png')]);
+    expect(pictures.drawn.map((d) => d.file)).toEqual(['one.png']);
+    const preview = screen.getByRole('img', { name: 'Chosen logo' });
+    expect([preview.width, preview.height]).toEqual([1, 1]);
+    expect(screen.getByText('broken.png')).toBeTruthy();
   });
 
   it('puts the focus on the picker when the held logo is removed', async () => {
@@ -209,7 +225,7 @@ describe('Sponsors, held', () => {
     expect(screen.getByLabelText('Sponsor name').value).toBe('');
     expect(screen.getByText('Northside Bogu Repairs')).toBeTruthy();
     expect(screen.getByText('Uploaded when you create the tournament')).toBeTruthy();
-    expect(screen.getByAltText('Northside Bogu Repairs logo').getAttribute('src')).toMatch(/^blob:/);
+    expect(pictures.drawn.map((d) => d.canvas)).toEqual([screen.getByRole('img', { name: 'Northside Bogu Repairs logo' })]);
     expect(API.uploadSponsor).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
     expect(showToast).not.toHaveBeenCalled();
@@ -217,7 +233,6 @@ describe('Sponsors, held', () => {
     await click(screen.getByRole('button', { name: 'Remove Northside Bogu Repairs' }));
     expect(onList).toHaveBeenLastCalledWith([]);
     expect(screen.getByText('No sponsors yet.')).toBeTruthy();
-    expect(URL.revokeObjectURL).toHaveBeenCalled();
   });
 
   it('keeps the sponsors not removed, each with its own picture file', async () => {

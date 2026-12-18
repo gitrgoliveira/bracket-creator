@@ -50,20 +50,33 @@ export function imageFileProblem(file) {
   return null;
 }
 
-// useObjectURL: a preview address for a held file, revoked when the file is
-// removed or replaced and when the component goes.
-export function useObjectURL(file) {
-  const [url, setUrl] = useState(null);
+// The longest side a held picture is drawn at, in pixels: the widest preview
+// (72px, .held-file__thumb--wide) on a screen with three pixels to a CSS pixel.
+const PREVIEW_MAX_PX = 216;
+
+// HeldPicture: the preview of a held file, drawn on a canvas, so the chosen
+// file never becomes an address in the page (CodeQL js/xss-through-dom). A file
+// that is not a picture after all leaves the box empty.
+function HeldPicture({ file, className, alt }) {
+  const canvasRef = useRef(null);
   useEffect(() => {
-    if (!file || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
-      setUrl(null);
-      return undefined;
-    }
-    const made = URL.createObjectURL(file);
-    setUrl(made);
-    return () => { if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(made); };
+    let current = true;
+    const canvas = canvasRef.current;
+    canvas.width = canvas.height = 1; // clears the picture this file replaces
+    createImageBitmap(file).then((picture) => {
+      if (current) {
+        const scale = Math.min(1, PREVIEW_MAX_PX / Math.max(picture.width, picture.height));
+        canvas.width = Math.max(1, Math.round(picture.width * scale));
+        canvas.height = Math.max(1, Math.round(picture.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      }
+      picture.close();
+    }, () => { /* not a readable picture: the box stays empty */ });
+    return () => { current = false; };
   }, [file]);
-  return url;
+  return <canvas ref={canvasRef} className={className} role="img" aria-label={alt} />;
 }
 
 // useRegisterInput: registers an input's ref under its field's name in the
@@ -75,12 +88,9 @@ export function useRegisterInput(fieldRefs, field, ref) {
 
 // HeldFileRow: a file held until Create Tournament, with its picture and Remove.
 export function HeldFileRow({ file, title, meta, wide, alt, onRemove, removeLabel }) {
-  const url = useObjectURL(file);
   return (
     <div className="held-file">
-      {url
-        ? <img className={`held-file__thumb${wide ? " held-file__thumb--wide" : ""}`} src={url} alt={alt} />
-        : <div className={`held-file__thumb${wide ? " held-file__thumb--wide" : ""}`} aria-hidden="true" />}
+      <HeldPicture file={file} className={`held-file__thumb${wide ? " held-file__thumb--wide" : ""}`} alt={alt} />
       <div className="held-file__text">
         <div className="held-file__name">{title}</div>
         <div className="held-file__meta">{meta}</div>

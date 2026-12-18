@@ -13,6 +13,7 @@ import React from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
+import { stubPictures } from '../helpers/stub_pictures.js';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 import { storedCredential } from '../../tournament_scope.jsx';
 import '../../tournament_create.jsx';
@@ -47,14 +48,16 @@ const STUBBED_GLOBALS = {
 };
 
 let unmount;
+let pictures;
 
 beforeAll(async () => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  pictures = stubPictures();
   ({ unmount } = await mountApp({ path: '/admin', globals: STUBBED_GLOBALS }));
 });
 
-afterAll(() => { unmount(); });
+afterAll(() => { unmount(); pictures.restore(); });
 
 describe('creating the first tournament', () => {
   it('keeps the organiser signed in for the tournament just made', async () => {

@@ -10,6 +10,7 @@ import React from 'react';
 import { act, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { stubPictures } from '../helpers/stub_pictures.js';
 import { mountApp, settle } from '../helpers/mount_app.js';
 
 const NEW_ID = '3f2b8c1e-9d4a-4b6e-8a17-5c0d2e9f7a41';
@@ -50,14 +51,12 @@ const API = {
 
 let restoreAdmin;
 let unmount;
-const realCreate = URL.createObjectURL;
-const realRevoke = URL.revokeObjectURL;
+let pictures;
 
 beforeAll(async () => {
   window.localStorage.clear();
   window.sessionStorage.clear();
-  URL.createObjectURL = vi.fn(() => 'blob:held');
-  URL.revokeObjectURL = vi.fn();
+  pictures = stubPictures();
   // The operator screens App renders: the real shell and AdminApp, which read
   // the window globals the other admin modules set at import.
   restoreAdmin = installWindowStubs({
@@ -78,8 +77,7 @@ beforeAll(async () => {
 afterAll(() => {
   unmount();
   restoreAdmin();
-  URL.createObjectURL = realCreate;
-  URL.revokeObjectURL = realRevoke;
+  pictures.restore();
 });
 
 describe('creating a tournament whose sponsor image does not save', () => {

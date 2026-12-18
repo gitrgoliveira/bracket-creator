@@ -12930,8 +12930,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* A pause on some shiaijo only: its band has sides, since where it ends is
-   what it says, and its words wrap inside its own columns. The band grows past
-   its time to hold them whole (a touch screen has no hover to read them by). */
+   what it says, and its words wrap inside its own columns. The calendar makes
+   its time taller to hold them whole (a touch screen has no hover to read them
+   by), so the band's height is set inline. */
 .cal-pause-band--part {
   border: 1px solid var(--line-strong);
   padding: 0 7px;

@@ -152,7 +152,7 @@ function CalendarDayList({ calendar }) {
 // One competition on the grid: a solid edge once drawn, a dashed one while its
 // times are an estimate. Its whole text is said once, whatever its height has
 // room to show.
-function PublicBlock({ block, day, courts, laneWidth }) {
+function PublicBlock({ block, day, courts, laneWidth, scale }) {
   const { comp } = block;
   const drawn = comp.placement.lengthSource === 'draw';
   const start = formatClockHHMM(block.startMins);
@@ -174,7 +174,7 @@ function PublicBlock({ block, day, courts, laneWidth }) {
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">
-        <BlockPauseStrips pauses={pauses} block={block} courts={courts} laneWidth={laneWidth} />
+        <BlockPauseStrips pauses={pauses} block={block} courts={courts} laneWidth={laneWidth} scale={scale} />
         <div className="cal-block__open">
           <div className="cal-block__content">
             <div className="cal-block__name">
@@ -238,7 +238,7 @@ export function ViewerCalendar({ calendar, failed, sseConnected = true }) {
           readOnly
           courts={calendar.courts}
           layout={layout}
-          renderBlock={(block, day) => <PublicBlock key={block.comp.id} block={block} day={day} courts={calendar.courts} laneWidth={layout.laneWidth} />}
+          renderBlock={(block, day) => <PublicBlock key={block.comp.id} block={block} day={day} courts={calendar.courts} laneWidth={layout.laneWidth} scale={layout.scale} />}
         />
       </>
     );

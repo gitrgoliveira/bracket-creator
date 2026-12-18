@@ -4,7 +4,7 @@
 
 import { formatClockHHMM } from './calendar_rules.jsx';
 import {
-  CLOCK_COL_PX, PHONE_MAX_PX, PX_PER_MINUTE, calendarLayout, coveredPauses, fitBlockLines, formatDayDate, getNextDayFormatted, pauseLineName,
+  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockLines, formatDayDate, getNextDayFormatted, pauseLineName,
 } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { andList } from './list_phrase.jsx';
@@ -542,7 +542,7 @@ export function AdminCalendarPage({
       const info = (calendar?.days || []).find((d) => d.day === num);
       days.push({ day: num, left: r.left, top: r.top, right: r.right, bottom: r.bottom, breaks: info?.breaks || [] });
     });
-    return { days, laneWidth: layout.laneWidth, startHour: layout.hourRange.startHour, courts: calendar?.courts || [] };
+    return { days, laneWidth: layout.laneWidth, startHour: layout.hourRange.startHour, scale: layout.scale, courts: calendar?.courts || [] };
   };
 
   // Pointer down on a movable block: a mouse picks it up after a few pixels,
@@ -761,7 +761,7 @@ export function AdminCalendarPage({
     const rect = e.currentTarget.getBoundingClientRect();
     const slot = slotAt({
       x: e.clientX - rect.left, y: e.clientY - rect.top, laneWidth: layout.laneWidth,
-      startHour: layout.hourRange.startHour, courts: calendar?.courts || [], breaks: day.breaks || [],
+      startHour: layout.hourRange.startHour, scale: layout.scale, courts: calendar?.courts || [], breaks: day.breaks || [],
     });
     if (!slot) return;
     setSlotMenu({ x: e.clientX, y: e.clientY, day, slot });
@@ -889,8 +889,8 @@ export function AdminCalendarPage({
         data-testid="cal-drop-slot"
         aria-hidden="true"
         style={{
-          top: `${(visibleStart - dayStart) * PX_PER_MINUTE}px`,
-          height: `${Math.max(0, visibleEnd - visibleStart) * PX_PER_MINUTE}px`,
+          top: `${layout.scale.px(visibleStart)}px`,
+          height: `${Math.max(0, layout.scale.px(visibleEnd) - layout.scale.px(visibleStart))}px`,
           left: `${first * layout.laneWidth}px`,
           width: `${(Math.max(...lanes) - first + 1) * layout.laneWidth}px`,
         }}
@@ -999,7 +999,7 @@ export function AdminCalendarPage({
         onFocus={refitBlock}
         onBlur={refitBlock}
       >
-        <BlockPauseStrips pauses={heldPauses} block={block} courts={calendar.courts || []} laneWidth={layout.laneWidth} />
+        <BlockPauseStrips pauses={heldPauses} block={block} courts={calendar.courts || []} laneWidth={layout.laneWidth} scale={layout.scale} />
 
         <div
           role="button"

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { pauseLabelFit, pauseLabelLane } from '../calendar_layout.jsx';
+import { pauseLabelFit, pauseLabelLane, pauseNeeds, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -57,20 +57,62 @@ describe('pauseLabelLane with candidate lanes', () => {
 
 describe('pauseLabelFit', () => {
   const text = 'Equipment check 15:00 to 15:15';
-  it('keeps the time\'s height when the words fit in it', () => {
-    const fit = pauseLabelFit([], 4, 900, 960, [1], text, 400);
-    expect(fit).toMatchObject({ lane: 1, lines: 1, height: 60 });
+  it('needs one line when the words fit the column', () => {
+    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, lines: 1, height: 16 });
   });
-  it('grows a short pause in a narrow column to the lines its words need', () => {
+  it('needs the lines its words wrap to in a narrow column', () => {
     const fit = pauseLabelFit([], 4, 900, 915, [1], text, 120);
     expect(fit.lane).toBe(1);
     expect(fit.lines).toBe(Math.ceil((text.length * 6.5) / (120 - 16)));
     expect(fit.height).toBe(fit.lines * 14 + 2);
-    expect(fit.height).toBeGreaterThan(15);
   });
-  it('looks for a lane free for the grown box, not just the pause, and gives null when none is', () => {
-    const after = { startMins: 915, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
-    expect(pauseLabelFit([after], 4, 900, 915, [1, 2], text, 120).lane).toBe(2);
-    expect(pauseLabelFit([{ ...after, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120).lane).toBeNull();
+  it('wraps inside the free columns of the run and gives null when a block covers them all', () => {
+    const over = { startMins: 910, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
+    expect(pauseLabelFit([over], 4, 900, 915, [1, 2], text, 120).lane).toBe(2);
+    expect(pauseLabelFit([{ ...over, maxCourtIdx: 2 }], 4, 900, 915, [1, 2], text, 120).lane).toBeNull();
+    // A block that starts when the pause ends does not cover it.
+    expect(pauseLabelFit([{ ...over, startMins: 915 }], 4, 900, 915, [1, 2], text, 120).lane).toBe(1);
+  });
+});
+
+describe('timeScale', () => {
+  it('is one pixel a minute with no needs, and reads a place back to its minute', () => {
+    const scale = timeScale(420);
+    expect(scale.px(480)).toBe(60);
+    expect(scale.minutes(60)).toBe(480);
+  });
+  it('makes a pause as tall as it needs and moves everything after it down', () => {
+    const scale = timeScale(420, [{ start: 900, end: 915, px: 30 }]);
+    expect(scale.px(900)).toBe(480);
+    expect(scale.px(915)).toBe(510);
+    expect(scale.px(930)).toBe(525);
+    expect(scale.px(450)).toBe(30);
+    expect(scale.minutes(510)).toBe(915);
+    expect(scale.minutes(495)).toBe(907.5);
+  });
+  it('lets the tallest of overlapping needs set the height', () => {
+    const scale = timeScale(420, [
+      { start: 900, end: 915, px: 30 },
+      { start: 900, end: 930, px: 90 },
+    ]);
+    expect(scale.px(930) - scale.px(900)).toBe(90);
+    expect(scale.px(915) - scale.px(900)).toBe(45);
+  });
+});
+
+describe('pauseNeeds', () => {
+  const equipment = (startMins) => ({
+    name: 'Equipment check', start: '', end: '', startMins, endMins: startMins + 15, courts: ['B'],
+  });
+  it('asks room for each band of a pause on some shiaijo, and none for a pause on every shiaijo', () => {
+    const days = [{ day: 1, breaks: [equipment(900), { name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780 }] }];
+    const needs = pauseNeeds({ days, blocks: [], courts: ['A', 'B', 'C', 'D'], laneWidth: 110 });
+    expect(needs).toHaveLength(1);
+    expect(needs[0]).toMatchObject({ start: 900, end: 915 });
+    expect(needs[0].px).toBeGreaterThan(15);
+  });
+  it('asks nothing for a band every block covers', () => {
+    const block = { day: 1, startMins: 800, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
+    expect(pauseNeeds({ days: [{ day: 1, breaks: [equipment(900)] }], blocks: [block], courts: ['A', 'B'], laneWidth: 110 })).toEqual([]);
   });
 });

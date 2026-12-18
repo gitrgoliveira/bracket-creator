@@ -4,22 +4,20 @@
 // Each page draws its own blocks, and only the organiser's passes the handlers
 // that change anything. What sits where is calendar_layout.jsx's.
 
-import { PX_PER_MINUTE, formatDayDate, pauseLabelFit, pauseLabelLane, pauseLaneRuns, pauseLineName, withContentKeys } from './calendar_layout.jsx';
+import {
+  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLabelLane, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
+} from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
 
 const { useState, useEffect } = React;
 
-const pauseStart = (b) => b.startMins ?? b.StartMins;
-const pauseEnd = (b) => b.endMins ?? b.EndMins;
 // A pause is drawn again, not moved, when its shiaijo change, so its key names them.
 const withPauseKeys = (breaks) => withContentKeys(
   breaks || [],
   (b) => `${b.name}|${pauseStart(b)}-${pauseEnd(b)}|${Array.isArray(b.courts) ? b.courts.join(',') : '*'}`,
 );
-// A pause on some shiaijo only: the calendar's data names them only then.
-const isPartPause = (b) => Array.isArray(b.courts);
 
 /**
  * The calendar's widths, followed as containerRef's element changes size: its
@@ -107,7 +105,7 @@ const PART_LABEL_MIN_PX = 56;
  * their width (laneWidth). One that stops every shiaijo of the block covers it
  * whole, as before.
  */
-export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
+export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
   const held = block?.comp?.placement?.courts || [];
   const placeable = Array.isArray(courts) && courts.length > 0 && laneWidth > 0 && held.length > 0;
   return withPauseKeys(pauses).flatMap(({ key, item: p }) => {
@@ -118,7 +116,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
   }).map(({ key, p, run }) => {
     const stripStart = Math.max(pauseStart(p), block.effectiveStart);
     const stripEnd = Math.min(pauseEnd(p), block.effectiveEnd);
-    const height = Math.max(0, (stripEnd - stripStart) * PX_PER_MINUTE);
+    const height = Math.max(0, scale.px(stripEnd) - scale.px(stripStart));
     const sitsInFirst50 = stripStart < block.startMins + 50;
     // Where the strip sits across the block, from the block's outer left edge.
     const left = run ? Math.max(block.left, run.first * laneWidth) - block.left : 0;
@@ -135,7 +133,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
         key={key}
         className={`cal-block-pause-strip${edges}`}
         style={{
-          top: `${(stripStart - block.effectiveStart) * PX_PER_MINUTE}px`,
+          top: `${scale.px(stripStart) - scale.px(block.effectiveStart)}px`,
           height: `${height}px`,
           ...(run ? { left: `${left - BLOCK_BORDER_PX}px`, right: 'auto', width: `${right - left}px` } : {}),
         }}
@@ -157,7 +155,9 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth }) {
  *   renderBlock(block, day)
  */
 export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPause, renderUnder, renderBlock }) {
-  const { hourRange, laneWidth, dayGridWidth } = layout;
+  const { hourRange, laneWidth, dayGridWidth, scale } = layout;
+  // An hour's height: the clock and the lane lines follow the grid's scale.
+  const hourStyle = (h) => ({ height: `${scale.px(h * 60 + 60) - scale.px(h * 60)}px` });
   const laneStyle = { width: `${laneWidth}px`, minWidth: `${laneWidth}px` };
   const unspoken = readOnly ? { 'aria-hidden': 'true' } : {};
   const DayTitle = readOnly ? 'h2' : 'div';
@@ -173,7 +173,7 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
         <div className="cal-clock-header" />
         <div className="cal-lanes-header-spacer" />
         {hourRange.hours.map(h => (
-          <div key={h} className="cal-clock-cell">
+          <div key={h} className="cal-clock-cell" style={hourStyle(h)}>
             {String(h).padStart(2, '0')}:00
           </div>
         ))}
@@ -216,7 +216,7 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                 data-cal-day={day.day}
                 {...bodyProps}
                 style={{
-                  height: `${hourRange.totalMinutes * PX_PER_MINUTE}px`,
+                  height: `${scale.px(hourRange.endHour * 60)}px`,
                   width: `${dayGridWidth}px`,
                 }}
               >
@@ -224,7 +224,7 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                 {courts.map(court => (
                   <div key={court} className="cal-lane-col" style={laneStyle}>
                     {hourRange.hours.map(h => (
-                      <div key={h} className="cal-lane-hour-cell" />
+                      <div key={h} className="cal-lane-hour-cell" style={hourStyle(h)} />
                     ))}
                   </div>
                 ))}
@@ -236,21 +236,13 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   const bStart = pauseStart(b);
                   const bEnd = pauseEnd(b);
                   const part = isPartPause(b);
-                  const height = (bEnd - bStart) * PX_PER_MINUTE;
-                  const when = `${b.start} to ${b.end}`;
-                  const name = pauseLineName(b);
-                  // On a few columns the words wrap, so what the pause is comes
-                  // before its times, which the clock beside it shows as well.
-                  const text = part
-                    ? `${name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
-                    : `${name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
+                  const text = pauseBandText(b);
                   const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
                   return runs.map((run) => {
                     // The band's words sit in the first lane of the band no block
-                    // covers while the box is up, so a block never hides them. A
-                    // part band's box grows past its time when its words need
-                    // more lines than that, so they always show whole.
-                    const candidates = Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i);
+                    // covers during the pause, so a block never hides them. The
+                    // scale made the pause tall enough for them to show whole.
+                    const candidates = runLanes(run);
                     const fit = part ? pauseLabelFit(dayBlocks, courts.length, bStart, bEnd, candidates, text, laneWidth) : null;
                     const labelLane = fit ? fit.lane : pauseLabelLane(dayBlocks, courts.length, bStart, bEnd, candidates);
                     const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';
@@ -262,10 +254,8 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                         className={`cal-pause-band${b.matchesGoOn ? ' cal-pause-band--matches-go-on' : ''}${onPause ? ' cal-pause-band--edit' : ''}${part ? ' cal-pause-band--part' : ''}`}
                         title={part ? `${text}${runNames}` : undefined}
                         style={{
-                          top: `${(bStart - hourRange.startHour * 60) * PX_PER_MINUTE}px`,
-                          // A part band keeps its time's height as the least and
-                          // grows to hold its words.
-                          ...(fit ? { height: 'auto', minHeight: `${fit.height}px` } : { height: `${height}px` }),
+                          top: `${scale.px(bStart)}px`,
+                          height: `${scale.px(bEnd) - scale.px(bStart)}px`,
                           ...(part ? {
                             left: `${run.first * laneWidth}px`,
                             right: 'auto',

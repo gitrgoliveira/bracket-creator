@@ -46,8 +46,8 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     expect(onPause).toHaveBeenCalledWith(lunchB);
   });
 
-  it('grows a short part band to hold its whole words, and cuts nothing', () => {
-    const { container } = buildGrid({
+  it('makes the time of a short part band taller to hold its whole words, and cuts nothing', () => {
+    const { container, layout } = buildGrid({
       courts: ['A', 'B', 'C', 'D'],
       breaks: [{ name: 'Equipment check', start: '15:00', end: '15:15', startMins: 900, endMins: 915, courts: ['B'] }],
     });
@@ -55,8 +55,38 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     const label = band.querySelector('.cal-pause-band__label');
     expect(label.textContent).toContain('Equipment check 15:00 to 15:15');
     expect(label.style.webkitLineClamp).toBe('');
-    expect(band.style.height).toBe('auto');
-    expect(parseFloat(band.style.minHeight)).toBeGreaterThanOrEqual(15);
+    expect(parseFloat(band.style.height)).toBeGreaterThan(15);
+    expect(layout.scale.px(915) - layout.scale.px(900)).toBe(parseFloat(band.style.height));
+    // The clock and the lane lines are as tall as the grid says.
+    const hours = layout.hourRange.hours;
+    const cells = [...container.querySelectorAll('.cal-clock-cell')].map((c) => parseFloat(c.style.height));
+    expect(cells[hours.indexOf(15)]).toBeGreaterThan(60);
+    expect(cells.reduce((sum, h) => sum + h, 0) - cells[cells.length - 1]).toBe(parseFloat(container.querySelector('.cal-day-body').style.height));
+  });
+
+  it('keeps back-to-back short pauses apart, each tall enough for its words', () => {
+    const names = ['Equipment check', 'Shinpan briefing', 'Referee meeting and photos', 'Opening words'];
+    const { container } = buildGrid({
+      courts: ['A', 'B', 'C', 'D'],
+      breaks: names.map((name, i) => ({ name, start: '', end: '', startMins: 900 + 15 * i, endMins: 915 + 15 * i, courts: ['B'] })),
+    });
+    const bands = [...container.querySelectorAll('.cal-pause-band')];
+    expect(bands).toHaveLength(4);
+    bands.slice(1).forEach((band, i) => {
+      expect(parseFloat(band.style.top)).toBe(parseFloat(bands[i].style.top) + parseFloat(bands[i].style.height));
+    });
+  });
+
+  it('moves a competition that starts when a short pause ends down with it', () => {
+    const { layout } = buildGrid({
+      courts: ['A', 'B', 'C', 'D'],
+      breaks: [{ name: 'Equipment check and kit', start: '', end: '', startMins: 885, endMins: 900, courts: ['B'] }],
+      competitions: [{ id: 'c1', name: 'Juniors', placement: { placed: true, day: 1, courts: ['B'], windows: { B: { start: 900, end: 960 } } } }],
+    });
+    const [block] = layout.placedBlocks;
+    expect(block.top).toBe(layout.scale.px(900));
+    expect(block.top).toBeGreaterThan((900 - layout.hourRange.startHour * 60));
+    expect(block.height).toBe(60);
   });
 
   it('keeps a pause for every shiaijo at its time\'s height', () => {

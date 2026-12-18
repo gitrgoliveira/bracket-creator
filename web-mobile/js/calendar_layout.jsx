@@ -29,8 +29,40 @@ export const CASCADE_PX = 24;
 // A block that starts this close below an earlier one it overlaps would hide
 // the earlier one's name and time, so it is inset to half the earlier block.
 export const NEAR_START_PX = 60;
-// One minute of the day is one pixel of the grid.
+// One minute of the day is one pixel of the grid, except where a pause's words
+// need more room (timeScale).
 export const PX_PER_MINUTE = 1;
+
+/**
+ * Where each minute of a day sits down the grid, from the top of its first
+ * minute (startMin): one pixel a minute, except where a pause needs more room
+ * for its words. needs is [{ start, end, px }], the least height [start, end)
+ * is drawn at; where several overlap, the tallest wins, and the clock, the
+ * lines and every block move together. px(minute) is that minute's place and
+ * minutes(y) the minute at a place, both whole-day figures (a minute before
+ * startMin or past the last need keeps the one pixel a minute).
+ */
+export function timeScale(startMin, needs = []) {
+  const edges = [startMin, ...[...new Set(needs.flatMap((n) => [n.start, n.end]))]
+    .filter((m) => m > startMin).sort((a, b) => a - b)];
+  const density = edges.map((from, i) => (i === edges.length - 1 ? PX_PER_MINUTE
+    : Math.max(PX_PER_MINUTE, ...needs.filter((n) => n.start <= from && edges[i + 1] <= n.end)
+      .map((n) => n.px / (n.end - n.start)))));
+  const at = [0];
+  edges.forEach((from, i) => { if (i < edges.length - 1) at.push(at[i] + (edges[i + 1] - from) * density[i]); });
+  return {
+    px(minute) {
+      if (minute <= startMin) return (minute - startMin) * PX_PER_MINUTE;
+      const i = edges.filter((e) => e <= minute).length - 1;
+      return at[i] + (minute - edges[i]) * density[i];
+    },
+    minutes(y) {
+      if (y <= 0) return startMin + y / PX_PER_MINUTE;
+      const i = at.filter((a) => a <= y).length - 1;
+      return edges[i] + (y - at[i]) / density[i];
+    },
+  };
+}
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -249,7 +281,7 @@ export function placementSpan(placement) {
 /**
  * Computes block coordinates and clipping for placed competitions.
  */
-export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, startHour, endHour }) {
+export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, startHour, endHour, scale = timeScale(startHour * 60) }) {
   const visibleDayNums = new Set((visibleDays || []).map(d => d.day));
   const comps = calendar?.competitions || [];
   const compMap = new Map(comps.map(c => [c.id, c]));
@@ -279,8 +311,8 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
     const maxRangeEnd = Math.min(1440, endHour * 60);
     const effectiveEnd = Math.min(endMins, maxRangeEnd);
 
-    const top = (effectiveStart - startHour * 60) * PX_PER_MINUTE;
-    const rawHeight = Math.max(0, (effectiveEnd - effectiveStart) * PX_PER_MINUTE);
+    const top = scale.px(effectiveStart);
+    const rawHeight = Math.max(0, scale.px(effectiveEnd) - top);
     const height = isPlaceholder ? Math.max(PLACEHOLDER_MIN_PX, rawHeight) : rawHeight;
 
     const pastMidnight = !!c.placement.pastMidnight || endMins > 1440;
@@ -453,31 +485,53 @@ const PAUSE_LABEL_SIDE_PX = 16;
 /**
  * Where a pause band's words go and how tall the box must be to show them whole
  * ({ lane, span, lines, height }, lane null when a block covers every candidate
- * lane). A band is never shorter than its time, but a short pause in a narrow
- * column has words that wrap to more lines than its time is tall, so the box
- * grows and the words are looked for a lane no block covers for the box's whole
- * height, not just the pause.
+ * lane). The words wrap inside the columns no block covers during the pause,
+ * so a short pause in a narrow column can need more lines than its time is tall:
+ * the calendar then makes that time taller (timeScale) rather than cut them.
  */
 export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, laneWidth) {
-  const timeHeight = (end - start) * PX_PER_MINUTE;
-  let windowEnd = end;
-  let fit = { lane: null, span: 0, lines: 1, height: timeHeight };
-  // Each pass can only move the window's end later, and a lane's span only
-  // narrows, so a few passes settle it.
-  for (let pass = 0; pass < 4; pass += 1) {
-    const lane = pauseLabelLane(blocks, laneCount, start, windowEnd, candidates);
-    if (lane === null) return { ...fit, lane: null };
-    const lastLane = candidates[candidates.length - 1];
-    const span = pauseLabelSpan(blocks, lane, lastLane, start, windowEnd);
-    const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
-    const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
-    const height = Math.max(timeHeight, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX);
-    fit = { lane, span, lines, height };
-    const neededEnd = start + height / PX_PER_MINUTE;
-    if (neededEnd <= windowEnd) break;
-    windowEnd = neededEnd;
-  }
-  return fit;
+  const lane = pauseLabelLane(blocks, laneCount, start, end, candidates);
+  if (lane === null) return { lane: null, span: 0, lines: 1, height: 0 };
+  const span = pauseLabelSpan(blocks, lane, candidates[candidates.length - 1], start, end);
+  const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
+  const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
+  return { lane, span, lines, height: lines * PAUSE_LINE_PX + PAUSE_BORDER_PX };
+}
+
+// A pause on some shiaijo only: the calendar's data names them only then.
+export const isPartPause = (b) => Array.isArray(b.courts);
+export const pauseStart = (b) => b.startMins ?? b.StartMins;
+export const pauseEnd = (b) => b.endMins ?? b.EndMins;
+
+/**
+ * What a pause band says. On a few columns the words wrap, so a pause for some
+ * shiaijo gives what it is before its times, which the clock beside it shows too.
+ */
+export function pauseBandText(b) {
+  const name = pauseLineName(b);
+  const when = `${b.start} to ${b.end}`;
+  return isPartPause(b)
+    ? `${name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
+    : `${name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
+}
+
+/** The lanes of a run ({ first, last }) in order. */
+export const runLanes = (run) => Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i);
+
+/**
+ * The room the pauses on some shiaijo need for their words, as timeScale's
+ * needs: for each band over a run of lanes on a day, the height its words take
+ * where no block covers them. blocks are the day's placed blocks (their minutes
+ * and lanes are all it reads).
+ */
+export function pauseNeeds({ days, blocks, courts, laneWidth }) {
+  return (days || []).flatMap((day) => {
+    const onDay = blocks.filter((b) => b.day === day.day);
+    return (day.breaks || []).filter(isPartPause).flatMap((b) => pauseLaneRuns(b, courts).flatMap((run) => {
+      const fit = pauseLabelFit(onDay, courts.length, pauseStart(b), pauseEnd(b), runLanes(run), pauseBandText(b), laneWidth);
+      return fit.lane === null ? [] : [{ start: pauseStart(b), end: pauseEnd(b), px: fit.height }];
+    }));
+  });
 }
 
 /**
@@ -644,14 +698,20 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
   const paging = computePaging({ days, daysShown, page });
   const offScreenOverlaps = detectOffScreenOverlaps({ calendar, currentPageDays: paging.visibleDays });
 
-  const placedBlocks = computeBlocksLayout({
+  const blockArgs = {
     calendar,
     visibleDays: paging.visibleDays,
     courts,
     laneWidth,
     startHour: hourRange.startHour,
     endHour: hourRange.endHour,
-  });
+  };
+  // Where the blocks sit decides which columns a pause's words can use, and
+  // those decide how much room the pause needs, so the blocks are placed twice.
+  const scale = timeScale(hourRange.startHour * 60, pauseNeeds({
+    days: paging.visibleDays, blocks: computeBlocksLayout(blockArgs), courts, laneWidth,
+  }));
+  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale });
 
   return {
     isPhone,
@@ -660,6 +720,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     dayGridWidth,
     lanesScrollSideways,
     hourRange,
+    scale,
     paging,
     offScreenOverlaps,
     placedBlocks,

@@ -5,7 +5,7 @@
 // save). Undo puts back the settings and, for a drawn one, every match time
 // exactly, or says that something changed since.
 
-import { PX_PER_MINUTE } from './calendar_layout.jsx';
+import { timeScale } from './calendar_layout.jsx';
 import { firstOpen, formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
 import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
@@ -83,6 +83,7 @@ export function snapStart(mins, breaks, courts) {
  * geometry: {
  *   days: [{ day, left, top, right, bottom, breaks }]  // each day body on screen
  *   laneWidth, startHour, courts: all shiaijo labels in lane order
+ *   scale: the grid's timeScale (one pixel a minute when left out)
  * }
  * block: { left, top } the dragged block's top left corner on screen,
  *        { courts } its shiaijo labels, { minCourtIdx }
@@ -102,7 +103,8 @@ export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, 
   const currentMin = indices.length ? Math.min(...indices) : 0;
   const wantedMin = Math.round((blockLeft - over.left) / laneWidth);
   const courts = shiftLanes(blockCourts, allCourts, wantedMin - currentMin);
-  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks, snapCourts ?? courts);
+  const scale = geometry.scale ?? timeScale(geometry.startHour * 60);
+  const startMins = snapStart(scale.minutes(blockTop - over.top), over.breaks, snapCourts ?? courts);
   return { day: over.day, startMins, courts };
 }
 
@@ -125,15 +127,15 @@ export function edgeScroll(pos, start, end) {
  * shiaijo. x and y are measured from the day body's top left corner. Null when
  * no start fits there.
  */
-export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
+export function slotAt({ x, y, laneWidth, startHour, scale = timeScale(startHour * 60), courts, breaks }) {
   const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
   if (!courts[lane]) return null;
-  const clicked = startHour * 60 + y / PX_PER_MINUTE;
+  const clicked = scale.minutes(y);
   const rounded = Math.max(0, Math.min(Math.round(clicked / SNAP_MINUTES) * SNAP_MINUTES, 24 * 60 - SNAP_MINUTES));
   const fromClick = snapStart(clicked, breaks, [courts[lane]]);
   const startMins = fromClick === null || fromClick > rounded
     ? fromClick
-    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks, [courts[lane]]);
+    : snapStart(Math.floor(clicked / 30) * 30, breaks, [courts[lane]]);
   if (startMins === null) return null;
   return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
 }

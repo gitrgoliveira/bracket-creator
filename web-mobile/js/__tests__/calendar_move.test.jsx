@@ -4,7 +4,7 @@ import {
   isMovable, isDrawn, moveFieldsReady, overlapSentence, drawnDragHint,
   edgeScroll, slotAt, withPendingMove,
 } from '../calendar_move.jsx';
-import { PX_PER_MINUTE } from '../calendar_layout.jsx';
+import { PX_PER_MINUTE, timeScale } from '../calendar_layout.jsx';
 
 describe('edgeScroll', () => {
   it('scrolls only near an edge, faster the closer it is', () => {
@@ -38,6 +38,11 @@ describe('slotAt', () => {
     const breaks = [{ startMins: 765, endMins: 810 }];
     expect(slotAt({ ...day, x: 0, y: (770 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '13:30', courts: ['A'] });
     expect(slotAt({ ...day, x: 0, y: (755 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '12:30', courts: ['A'] });
+  });
+  it('reads the pointer through a grid whose pause is taller than its time', () => {
+    // 08:00 to 08:15 is drawn 60 px tall, so 09:00 sits 45 px lower than on a plain grid.
+    const scale = timeScale(420, [{ start: 480, end: 495, px: 60 }]);
+    expect(slotAt({ ...day, scale, x: 0, y: 60 + 60 + 45 + 1 })).toEqual({ startTime: '09:00', courts: ['A'] });
   });
   it('is nothing on a tournament with no shiaijo', () => {
     expect(slotAt({ ...day, courts: [], x: 0, y: 0 })).toBeNull();
@@ -163,6 +168,11 @@ describe('dropTarget', () => {
     expect(t).toEqual({ day: 2, startMins: 8 * 60 + 60, courts: ['A'] });
     const t2 = dropTarget({ geometry, blockLeft: 400, blockTop: 100 + 62, pointerX: 420, pointerY: 200, blockCourts: ['A'] });
     expect(t2.courts).toEqual(['B']);
+  });
+  it('reads the dragged block\'s place through the grid\'s scale', () => {
+    const scale = timeScale(480, [{ start: 540, end: 555, px: 60 }]);
+    const t = dropTarget({ geometry: { ...geometry, scale }, blockLeft: 310, blockTop: 100 + 60 + 60 + 30, pointerX: 330, pointerY: 200, blockCourts: ['A'] });
+    expect(t.startMins).toBe(585);
   });
   it('lands a start dropped in a pause at its end', () => {
     const t = dropTarget({ geometry, blockLeft: 300, blockTop: 100 + (12 * 60 + 10 - 8 * 60), pointerX: 320, pointerY: 400, blockCourts: ['A'] });

@@ -474,7 +474,7 @@ function CreateUploadFailedNotice({ tournamentName, failures, onOpenEditDetails,
         <ul className="upload-failed__list">
           {failures.map((f) => <li key={f.id}>{uploadFailureLine(f)}</li>)}
         </ul>
-        <div>Everything else you filled in was saved. Add these again in Edit details.</div>
+        <div>Everything else you filled in was saved. Add {n === 1 ? "it" : "these"} again in Edit details.</div>
         <div className="upload-failed__actions" style={{ marginTop: 10 }}>
           <button type="button" className="btn" onClick={onOpenEditDetails}>Open Edit details</button>
         </div>

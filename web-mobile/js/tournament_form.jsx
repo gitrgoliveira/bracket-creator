@@ -334,7 +334,7 @@ function TournamentTypeField({ form, mode, onChange, idPrefix }) {
   if (form !== "create") {
     return (
       <div className="field">
-        <label className="field__label">Tournament type</label>
+        <div className="field__label">Tournament type</div>
         <div className="field__hint" style={{ marginTop: 4 }}>
           <strong>{selfRun ? "Self-run" : "Officiated"}</strong>
           {selfRun
@@ -381,7 +381,7 @@ function PasswordField({ form, locked, values, onChange, shared }) {
   if (form !== "create" && locked) {
     return (
       <div className="field" style={{ marginBottom: 0 }}>
-        <label className="field__label">Admin Password</label>
+        <div className="field__label">Admin Password</div>
         <div className="field__hint" style={{ marginTop: 4 }}>
           This server is in locked mode. The admin password comes from <code>TOURNAMENT_PASSWORD_HASH</code> and can only be rotated by restarting the server with a new hash.
         </div>
@@ -522,14 +522,25 @@ function ContactsField({ contacts, onChange, shared }) {
   };
   const add = () => {
     const key = contacts.reduce((m, c) => Math.max(m, Number.isFinite(c && c._key) ? c._key : -1), -1) + 1;
+    addedRef.current = true;
     set([...contacts, { label: "", value: "", _key: key }]);
   };
   const listProps = fieldProps("contacts", shared);
   const { rootRef, removed } = useFocusAfterRemoval(contacts, "[data-contact-remove]", "[data-contact-add]");
   const remove = (i) => { removed(i); set(contacts.filter((_, j) => j !== i)); };
+  // The Add contact button goes with the tenth row, and the focus with it, so
+  // an added row takes the focus: its label box is where the organiser types next.
+  const addedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!addedRef.current) return;
+    addedRef.current = false;
+    const boxes = rootRef.current ? rootRef.current.querySelectorAll(".tform-contact__label") : [];
+    if (boxes.length > 0) boxes[boxes.length - 1].focus();
+  }, [contacts, rootRef]);
+  const headingId = `${idPrefix}-contacts-heading`;
   return (
-    <div className="field" style={{ marginBottom: 0 }} ref={rootRef}>
-      <label className="field__label">Contacts</label>
+    <div className="field" style={{ marginBottom: 0 }} ref={rootRef} role="group" aria-labelledby={headingId}>
+      <div className="field__label" id={headingId}>Contacts</div>
       <div className="field__hint" style={{ marginBottom: 8 }}>{`Add contact methods for attendees (max ${MAX_CONTACTS}).`}</div>
       {/* One label for many inputs: each input and its remove button carry
           their own name, numbered by row. */}

@@ -129,6 +129,11 @@ describe('Dashboard: the notice after a create whose images did not save (FR6)',
       .toBe('London Cup 2026 was created, but 1 image was not saved');
   });
 
+  it('says "Add it again" for one failure', async () => {
+    await mount({ failures: [FAILURES[0]] });
+    expect(screen.getByTestId('create-uploads-failed')).toHaveTextContent('Add it again in Edit details.');
+  });
+
   it('sits after the moved-network banner when both show', async () => {
     req.fetchAddressStatus.mockResolvedValue({
       publicURL: 'http://192.168.1.20:8093', host: '192.168.1.20', hostIsIP: true, held: false,

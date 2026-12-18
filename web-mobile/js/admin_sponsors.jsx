@@ -116,6 +116,19 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
   const fileRef = useRef(null);
   const linkRef = useRef(null);
   const { rootRef, removed } = useFocusAfterRemoval(list, ".held-file button", "#sponsor-name");
+  // Add and Clear take their own button away (the sixth add takes the whole
+  // form), and the focus with it. It goes to the name box where one is left to
+  // fill, else to the last row's Remove button.
+  const focusAfterRef = useRef(false);
+  useEffect(() => {
+    if (!focusAfterRef.current) return;
+    focusAfterRef.current = false;
+    const root = rootRef.current;
+    if (!root) return;
+    const buttons = root.querySelectorAll(".held-file button");
+    const target = root.querySelector("#sponsor-name") || buttons[buttons.length - 1];
+    if (target) target.focus();
+  }, [list, draft, rootRef]);
   useRegisterInput(fieldRefs, "sponsorLogo", fileRef);
   useRegisterInput(fieldRefs, "sponsorLink", linkRef);
   useUnsavedInput(!sponsorDraftIsEmpty(draft));
@@ -145,6 +158,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
     const found = sponsorDraftProblem(draft);
     setProblem(found);
     if (found) return;
+    focusAfterRef.current = true;
     onHeldSponsorsChange(withSponsorAdded(list, draft));
     onSponsorDraftChange(EMPTY_SPONSOR_DRAFT);
   };
@@ -189,7 +203,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
           />
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             {!sponsorDraftIsEmpty(draft) && (
-              <button type="button" className="btn" aria-label="Clear this sponsor" onClick={() => changeDraft(EMPTY_SPONSOR_DRAFT)}>Clear</button>
+              <button type="button" className="btn" aria-label="Clear this sponsor" onClick={() => { focusAfterRef.current = true; changeDraft(EMPTY_SPONSOR_DRAFT); }}>Clear</button>
             )}
             <button type="button" className="btn" onClick={add}>Add sponsor</button>
           </div>

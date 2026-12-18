@@ -4,6 +4,9 @@
 // field it is about. Also: both draw no card of their own, and Edit details
 // wraps them in the shared open/close section.
 import React from 'react';
+import { readFileSync } from 'fs';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
@@ -234,6 +237,36 @@ describe('Sponsors, held', () => {
     // The last row: no next row, so the Sponsor name box.
     await click(screen.getByRole('button', { name: 'Remove C' }));
     expect(document.activeElement).toBe(screen.getByLabelText('Sponsor name'));
+  });
+
+  it('lets a narrow row wrap so Remove goes under the text, which breaks words only when it must', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
+    const rule = (sel) => new RegExp(`${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    expect(rule('.held-file')).toMatch(/flex-wrap:\s*wrap/);
+    expect(rule('.held-file__text')).toMatch(/flex:\s*1 1 140px/);
+    expect(rule('.held-file__name')).toMatch(/overflow-wrap:\s*break-word/);
+    expect(rule('.held-file__meta')).toMatch(/overflow-wrap:\s*break-word/);
+  });
+
+  it('keeps the focus in the form after an add and after Clear', async () => {
+    render(<HeldSponsorsHost />);
+    await type('Sponsor name', 'Northside');
+    await choose(logoInput(), [image('crest.png')]);
+    await click(addButton());
+    expect(document.activeElement).toBe(screen.getByLabelText('Sponsor name'));
+    await type('Sponsor name', 'Acme');
+    await click(screen.getByRole('button', { name: 'Clear this sponsor' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Sponsor name'));
+  });
+
+  it("puts the focus on the last row's Remove when the add reaches the cap and the form goes", async () => {
+    const start = Array.from({ length: sponsors.MAX_SPONSORS - 1 }, (_, i) => ({ key: i + 1, name: `S${i}`, link: '', file: image(`${i}.png`) }));
+    render(<HeldSponsorsHost start={start} />);
+    await type('Sponsor name', 'Last');
+    await choose(logoInput(), [image('last.png')]);
+    await click(addButton());
+    expect(screen.queryByRole('button', { name: 'Add sponsor' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Remove Last' }));
   });
 
   it('keeps the no-sponsors line at full strength so it can be read', () => {

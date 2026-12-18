@@ -226,6 +226,9 @@ describe('PublicInfoSection', () => {
     expect(rule('.tform-contact__label')).toMatch(/min-width:\s*0/);
     expect(rule('.tform-contact__value')).toMatch(/min-width:\s*0/);
     expect(rule('.tform-contact__row')).toMatch(/flex-wrap:\s*wrap/);
+    // Label and value cannot sit side by side on a phone's card (120 + 8 + 200 > 300), so the
+    // value wraps under the label with Remove beside it, never Remove alone on a line.
+    expect(rule('.tform-contact__value')).toMatch(/flex:\s*1 1 200px/);
     expect(rule('.tform-contact__remove')).toMatch(/flex:\s*0 0 auto/);
   });
 
@@ -243,6 +246,25 @@ describe('PublicInfoSection', () => {
     // The last row: no next row, so Add contact.
     fireEvent.click(getByRole('button', { name: 'Remove contact 2' }));
     expect(document.activeElement).toBe(getByRole('button', { name: '+ Add contact' }));
+  });
+
+  it('groups the contact rows under their heading', () => {
+    const { getByRole } = render(<PublicInfoSection values={publicValues({ contacts: [{ label: 'Desk', value: '1', _key: 0 }] })} onChange={noop} form="create" idPrefix="first-run" open onToggle={noop} fieldRefs={{}} />);
+    const group = getByRole('group', { name: 'Contacts' });
+    expect(within(group).getByLabelText('Contact 1 label')).toBeTruthy();
+  });
+
+  it('gives the focus to the new row when a contact is added, also the tenth, which takes Add contact away', () => {
+    function Host() {
+      const [contacts, setContacts] = React.useState([{ label: 'A', value: '1', _key: 0 }]);
+      return <PublicInfoSection values={publicValues({ contacts })} onChange={(_f, next) => setContacts(next)} form="create" idPrefix="first-run" open onToggle={noop} fieldRefs={{}} />;
+    }
+    const { getByRole, getByLabelText, queryByRole } = render(<Host />);
+    fireEvent.click(getByRole('button', { name: '+ Add contact' }));
+    expect(document.activeElement).toBe(getByLabelText('Contact 2 label'));
+    for (let n = 3; n <= 10; n += 1) fireEvent.click(getByRole('button', { name: '+ Add contact' }));
+    expect(queryByRole('button', { name: '+ Add contact' })).toBeNull();
+    expect(document.activeElement).toBe(getByLabelText('Contact 10 label'));
   });
 
   it('says links use this device address on both forms while Public URL is blank', () => {

@@ -384,6 +384,12 @@ func refuseField(field, text, message string) error {
 	return &fieldRefusal{ValidationError: ValidationError{Field: field, Message: message}, text: text}
 }
 
+// prefixedRefusal wraps an error worded "<field> must be..." as the refusal of
+// field, its message the sentence without the field's name.
+func prefixedRefusal(field string, err error) error {
+	return refuseField(field, err.Error(), strings.TrimPrefix(err.Error(), field+" "))
+}
+
 // courtRefusal wraps a courts refusal (validateCourts words "courts must be..."
 // or "courts[i]: ...") as the refusal of the courts field, its message the
 // sentence without that prefix.
@@ -956,7 +962,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// converts the HTML date picker's ISO output to DMY before sending;
 		// direct API callers must send DMY directly. See validateDateDMY.
 		if err := validateDateDMY(t.Date); err != nil {
-			respondTournamentRefusal(c, refuseField("date", err.Error(), strings.TrimPrefix(err.Error(), "date ")))
+			respondTournamentRefusal(c, prefixedRefusal("date", err))
 			return
 		}
 
@@ -1007,7 +1013,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			respondTournamentRefusal(c, refuseField("durationDays", err.Error(), strings.TrimPrefix(err.Error(), "durationDays ")))
+			respondTournamentRefusal(c, prefixedRefusal("durationDays", err))
 			return
 		}
 		// Default 0 → 1 before persisting so round-trips are consistent.
@@ -1339,13 +1345,13 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 
 		// Same DD-MM-YYYY guard as the PUT handler.
 		if err := validateDateDMY(t.Date); err != nil {
-			respondTournamentRefusal(c, refuseField("date", err.Error(), strings.TrimPrefix(err.Error(), "date ")))
+			respondTournamentRefusal(c, prefixedRefusal("date", err))
 			return
 		}
 
 		// Same DurationDays guard as the PUT handler.
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			respondTournamentRefusal(c, refuseField("durationDays", err.Error(), strings.TrimPrefix(err.Error(), "durationDays ")))
+			respondTournamentRefusal(c, prefixedRefusal("durationDays", err))
 			return
 		}
 		if t.DurationDays == 0 {

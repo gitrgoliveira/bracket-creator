@@ -475,12 +475,19 @@ export function MovedBanner({ qr, onEditDetails, onTestPhone, className = 'qr-pa
     const current = currentAddressURLs(status);
 
     // The write lays the server's answer on the status and reads it again.
-    const confirm = () => {
+    const confirm = (e) => {
         if (busy) return;
+        const pressed = e.currentTarget;
         setBusy(true);
         setError('');
         confirmAddress(qr.password, status.publicURL).then(
-            (answer) => { qr.apply(answer); qr.refresh(); },
+            (answer) => {
+                // The banner goes with the button that holds the focus, unless
+                // the answer leaves the computer moved.
+                if (!computerMoved({ ...status, ...answer })) focusPageAnchor(pressed);
+                qr.apply(answer);
+                qr.refresh();
+            },
             (err) => {
                 setError(shownMessage(err, 'Not saved: '));
                 if (err && err.code === 'public_url_changed') qr.refresh();

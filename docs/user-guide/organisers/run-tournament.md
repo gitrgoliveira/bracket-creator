@@ -777,7 +777,7 @@ The competition **Overview** has an **Est. duration** tile, for example *about 4
 - the time for each shiai-jo
 - the [pauses](#pauses) the estimate worked around, with the shiai-jo of one that holds only some of the competition's shiai-jo, for example *Lunch 12:00 to 13:00 (Shiaijo B only)*
 - a pause the schedule skips, because it has no start time or no length yet, with the reason
-- a pause that names only a shiai-jo the tournament no longer has, when this competition is still assigned to that shiai-jo, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*, with a link to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone)
+- a pause that names only a shiai-jo the tournament no longer has, when this competition is still assigned to that shiai-jo, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*. Refer to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone).
 - a pause that matches go on through
 - when no pause falls on the competition's shiai-jo, a line that reads *No pauses that day*, or *No pauses on its shiaijo that day* when a pause that stops matches falls that day on other shiai-jo only
 
@@ -818,7 +818,7 @@ Three kinds share the matches evenly between the shiai-jo, because laying them o
 - A league of more than 32 entrants.
 - A competition whose settings cannot form a draw.
 
-Each shiai-jo still skips only its own pauses there. The number of matches shown beside an estimate is the same for every kind.
+Each shiai-jo still skips only its own pauses there. How an estimate is made does not change the number of matches shown beside it.
 
 ### Pauses
 
@@ -871,7 +871,7 @@ To let the shiai-jo break for lunch one group after another, add one pause for e
 
 Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
 
-A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with 5-minute matches, starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
+A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with each match planned at 5 minutes (what the default 3:00 gives), starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
 
 Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw and a move of a drawn competition give a match a time by them again. A knockout match that pool bouts now run into, because a bout was added or moved, is only pushed later, and keeps any later time you set by hand.
 
@@ -936,7 +936,7 @@ Spectators have a calendar of their own, on the public **Schedule** page. They c
 Good to know:
 
 - Publishing the calendar does not publish a draw. Pools, brackets and matches stay hidden until you publish that draw or start the competition.
-- Once the calendar is published, a competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. The timetable on a computer draws it with a dashed edge, as an estimate. Both put about before the finish time, for example until about 15:34 in the list on a phone. Who fights whom stays hidden. When you make the draw, the times can change and each shiai-jo can get its own finish time. Someone looking closely could therefore tell that there is a draw.
+- Once the calendar is published, a competition whose draw is made but hidden shows at the times its draw plans, the same window your calendar shows. The timetable on a computer draws it with a dashed edge, as an estimate. The timetable and the list on a phone both put *about* before the finish time, for example *until about 15:34* in the list. Who fights whom stays hidden. When you make the draw, the times can change and each shiai-jo can get its own finish time. Someone looking closely could therefore tell that there is a draw.
 - A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.
 - Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.

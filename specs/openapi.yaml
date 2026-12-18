@@ -5039,6 +5039,8 @@ paths:
         matches, for a Swiss competition, a league of more than 32 entries and
         settings the draw refuses. The other competitions' floors are not read,
         so on a shiaijo they share the draw can start, and finish, later.
+        A kachinuki estimate uses the average number of bouts while the draw
+        plans the fewest, so the drawn finish is earlier.
         In self-run mode this is an organiser action: it requires `X-Tournament-Password`.
       security:
         - TournamentPassword: []
@@ -10173,8 +10175,9 @@ paths:
         breaks, shiaijo lanes, unused pauses, and placed competitions with their
         time windows and clash partners. A break names the shiaijo columns it
         holds (`courts`, absent when it holds every column), and a pause that
-        names only shiaijo the tournament no longer has is listed in
-        `unusedPauses` with the reason `shiaijo_not_in_tournament`. The length
+        names a shiaijo the tournament no longer has is listed in
+        `unusedPauses` with the reason `shiaijo_not_in_tournament`, also when it
+        still holds others (`appliesElsewhere`). The length
         of a competition that is not drawn yet (`lengthSource` `estimate` or
         `expected`) is worked out as the competition's own estimate is, so it
         waits for pauses on its own shiaijo and for feeder matches, and it is

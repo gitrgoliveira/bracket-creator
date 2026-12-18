@@ -195,7 +195,7 @@ export function RepBoutSection({
         // bout goes to encho on that same bout; the server now 400s a
         // kachinuki daihyosen POST), so the ADD affordance is hidden.
         // Existing/legacy daihyosen rows still render defensively via
-        // hasDaihyosen above.
+        // hasDaihyosen (passed in as a prop from admin_scoring_team.jsx).
         if (hasDaihyosen || !isKnockoutPhase || isKachinuki || !repBoutAddRemoveOpen) return null;
         // Local tie detection drives the highlight + helper copy only:
         // the backend is the source of truth and re-validates on submit.
@@ -272,7 +272,7 @@ export function TeamDecisionPanel({
       {recordedWithdrawal && !decisionPromptKind && !selfReport && (
         <RecordedWithdrawal
           match={m} ctl={reopenCtl} disabled={submitting || decisionSubmitting}
-          // null on kachinuki: see useWithdrawalRemoval above.
+          // null on kachinuki: see the useWithdrawalRemoval call in admin_scoring_team.jsx.
           removal={withdrawalRemoval} readOnly={readOnly}
         />
       )}

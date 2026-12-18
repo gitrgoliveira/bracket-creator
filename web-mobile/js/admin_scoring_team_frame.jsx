@@ -182,8 +182,9 @@ export function TeamSheetPin({
                         the same mp-42g entry-zone exemption as the individual
                         editor's centre, per the SCOPE note in bracket.jsx (the
                         master statement; change it there first). The
-                        result-projecting surface in this file is the per-bout
-                        row, which goes through renderTeamBoutMiddle → boutMiddle.
+                        result-projecting surface in the team editor is the per-bout
+                        row (admin_scoring_team_bout_row.jsx), which goes through
+                        renderTeamBoutMiddle → boutMiddle.
                         Don't "fix" this one to match that one; they answer
                         different questions. */}
                     <div className="sb-vs">VS</div>

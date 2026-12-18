@@ -86,7 +86,7 @@ export function TeamBoutRow({
   // Same lineup→competitor resolution buildPatch uses (DRY).
   const { aName: playerAName, bName: playerBName, aMemberId: playerAMemberId, bMemberId: playerBMemberId } = playerNamesForBout(idx);
   // bc-pnum: the squad member label riding beside each side's name
-  // (squadLabelFor, defined above playerNamesForBout). bc-dnst: on
+  // (squadLabelFor, passed in as a prop from admin_scoring_team.jsx). bc-dnst: on
   // a fixed-order numbered position with no resolved fighter yet,
   // fall back to the seeded BLANK MEMBER's own label (slotLabelFor)
   // -- the number belongs to that member, not to the row, so an
@@ -112,7 +112,8 @@ export function TeamBoutRow({
   // not positions, and legitimately repeat the fighter who stays on.
   //
   // bc-dnst: roster entries are now a mix of squad-member objects
-  // and plain legacy-name strings (rosterForSide above). An entry
+  // and plain legacy-name strings (rosterForSide, passed in as a prop
+  // from admin_scoring_team.jsx). An entry
   // is dropped when its id appears in lineup.memberIds at another
   // position, or its name matches a NON-BLANK name at another
   // position; a blank-named object entry is compared by id only
@@ -150,13 +151,14 @@ export function TeamBoutRow({
   // bc-dnst: pickManual also takes the picked squad-member object
   // (LineupNameInput's second onSelect argument) and stores its id
   // on the sub as `${sideKey}MemberIdOverride`, alongside the name.
-  // playerNamesForBout below reads it ahead of the name-based
+  // playerNamesForBout (passed in as a prop from admin_scoring_team.jsx)
+  // reads it ahead of the name-based
   // overrideId lookup, which cannot resolve a BLANK squad slot (an
   // empty name matches nothing uniquely) -- storing the id directly
   // is what lets the row's member-number label follow a picked
   // blank slot the same way it does for a within-teamSize pick.
   const isManualRow = isKachinuki && !isDaihyoRow && manualBouts.includes(idx + 1);
-  // The write itself (pickManualBoutName above, module scope) is
+  // The write itself (pickManualBoutName, imported from lineup_resolver.jsx) is
   // hoisted out of this row closure; this factory just binds it to
   // the row's own sub/index and this side's key, mirroring
   // pickPlayer above.
@@ -311,7 +313,7 @@ export function TeamBoutRow({
       // bc-dnst: playerName is the DISPLAYED name only -- a rename
       // reaches a bout already fought via resolveBoutSideDisplayName
       // (id-first against the current squad), while playerBName
-      // itself (used by squadLabelFor above and by buildPatch's own
+      // itself (used by squadLabelFor and by buildPatch's own
       // playerNamesForBout on the wire) stays the stored/resolved
       // name untouched. This covers both the live LineupNameInput's
       // `value` and the read-only static row, which both render

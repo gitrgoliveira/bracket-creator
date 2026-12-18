@@ -186,8 +186,9 @@ export function TeamSheetDock({
       {/* F5: "not saved" banner, shared class with ScoreEditorModal so both
           editors read identically. Placed once, above score-nav, which
           `inner` shares between the wide overlay and the narrow shiaijo
-          inline panel (see the two return branches at the bottom of this
-          component) -- so this single site covers both layouts rather than
+          inline panel (see the two return branches at the bottom of
+          TeamScoreEditorModal in admin_scoring_team.jsx) -- so this single
+          site covers both layouts rather than
           needing a second copy for the inline variant. No Retry button:
           unlike the individual editor this component holds no submit
           closure to replay, so the operator re-enters and re-taps instead. */}

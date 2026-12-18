@@ -856,7 +856,7 @@ func TestPauseWindows_UndatedTournamentIsDayOne(t *testing.T) {
 	require.Len(t, breaks, 1)
 	assert.Equal(t, parseClockHHMM("12:00"), breaks[0].start)
 	assert.Equal(t, 1, pauseDayIndex(nil, "01-05-2026"))
-	drafts := draftBreaks(tourn, "01-05-2026")
+	drafts := draftBreaks(tourn, "01-05-2026", []string{"A"})
 	require.Len(t, drafts, 1)
 	assert.Equal(t, "Lunch", drafts[0].Name)
 }

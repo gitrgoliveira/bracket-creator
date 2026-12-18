@@ -2,6 +2,7 @@ package engine
 
 import (
 	"errors"
+	"slices"
 	"sort"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
@@ -119,7 +120,7 @@ func (e *Engine) EstimateDraft(comp *state.Competition, tournament *state.Tourna
 		Timing: DraftTiming{
 			Multiplier:   tournamentMultiplier(tournament),
 			AllowancePct: tournamentAllowancePct(tournament),
-			Breaks:       draftBreaks(tournament, comp.Date),
+			Breaks:       draftBreaks(tournament, comp.Date, InheritedDrawCourts(comp.Courts, tournament)),
 		},
 	}, nil
 }
@@ -177,16 +178,20 @@ func tournamentAllowancePct(tournament *state.Tournament) int {
 	return t.SlowestCourtBufferPct
 }
 
-// draftBreaks returns the list of draft breaks for the given date, preserving
-// pause names while filtering day and duration by dayBreaks' rule (the day is
-// worked out once for the date).
-func draftBreaks(tournament *state.Tournament, date string) []DraftBreak {
+// draftBreaks returns the list of draft breaks for the given date that hold at
+// least one of the competition's shiaijo, preserving pause names while
+// filtering day and duration by dayBreaks' rule (the day is worked out once
+// for the date).
+func draftBreaks(tournament *state.Tournament, date string, courts []string) []DraftBreak {
 	if tournament == nil || len(tournament.Pauses) == 0 {
 		return []DraftBreak{}
 	}
 	out := make([]DraftBreak, 0, len(tournament.Pauses))
 	dayIdx, dayCount := pauseDayIndex(tournament.Days(), date), pauseDayCount(tournament)
 	for _, p := range tournament.Pauses {
+		if !slices.ContainsFunc(courts, func(court string) bool { return tournament.PauseHolds(p, court) }) {
+			continue
+		}
 		windows := pausesOnDay([]state.Pause{p}, dayIdx, dayCount, state.Pause.StopsMatches)
 		if len(windows) == 1 {
 			w := windows[0]

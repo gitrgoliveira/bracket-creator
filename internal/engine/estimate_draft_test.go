@@ -323,6 +323,41 @@ func TestEstimateDraft_Breaks(t *testing.T) {
 	assert.Contains(t, jsonStr, `"timing"`)
 }
 
+// TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts verifies
+// that draft timing breaks include only pauses holding at least one shiaijo the
+// competition uses, matching EstimateForCounts.
+func TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts(t *testing.T) {
+	eng, _, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Name:         "Tourn3Courts",
+		Date:         "01-05-2026",
+		DurationDays: 1,
+		Courts:       []string{"A", "B", "C"},
+		Pauses: []state.Pause{
+			{Name: "Lunch", Start: "12:00", Length: "1h"},
+			{Name: "Court C break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			{Name: "Court A break", Start: "14:00", Length: "30m", Courts: []string{"A"}},
+		},
+	}
+	comp := &state.Competition{
+		Format:    state.CompFormatKnockout,
+		Kind:      "individual",
+		Courts:    []string{"A", "B"},
+		StartTime: "09:00",
+		Date:      "01-05-2026",
+	}
+
+	draft, err := eng.EstimateDraft(comp, tourn, 8)
+	require.NoError(t, err)
+
+	names := make([]string, len(draft.Timing.Breaks))
+	for i, b := range draft.Timing.Breaks {
+		names[i] = b.Name
+	}
+	assert.Equal(t, []string{"Lunch", "Court A break"}, names)
+	assert.NotContains(t, names, "Court C break")
+}
+
 // TestEstimateDraft_Bounds verifies validation on entry counts and nil competition.
 func TestEstimateDraft_Bounds(t *testing.T) {
 	eng, _, _ := setupTestEngine(t)

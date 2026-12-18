@@ -15432,6 +15432,14 @@ components:
             True for a pause matches go on through (its Pause.matchesGoOn):
             drawn on its day, but no match time works around it. Omitted
             when the pause stops matches.
+        courts:
+          type: array
+          items: { type: string }
+          description: >
+            The tournament's shiaijo the pause holds, in the tournament's
+            order. Omitted when the pause holds every shiaijo; an empty list
+            when it names only shiaijo the tournament no longer has, so it
+            holds none.
 
     UnusedPause:
       type: object

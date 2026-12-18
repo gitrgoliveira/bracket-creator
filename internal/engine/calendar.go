@@ -55,6 +55,26 @@ type CalendarBreak struct {
 	// MatchesGoOn marks a pause drawn on its day that moves no match (its
 	// "Matches stop for this pause" box is unticked).
 	MatchesGoOn bool `json:"matchesGoOn,omitempty"`
+	// Courts is the tournament's shiaijo the pause holds (PauseHolds), in the
+	// tournament's order, so the calendar's drag and slot snapping skip only
+	// those. Absent means every shiaijo; an empty list (kept by omitzero) holds
+	// none, for a pause naming only shiaijo the tournament no longer has.
+	Courts []string `json:"courts,omitzero"`
+}
+
+// heldCourts is CalendarBreak.Courts for pause p: nil for a pause with no list
+// (every shiaijo), otherwise the tournament's shiaijo that p holds, never nil.
+func heldCourts(t *state.Tournament, p state.Pause) []string {
+	if len(p.Courts) == 0 {
+		return nil
+	}
+	held := []string{}
+	for _, court := range t.Courts {
+		if t.PauseHolds(p, court) {
+			held = append(held, court)
+		}
+	}
+	return held
 }
 
 // CalendarDay describes a tournament day and its scheduled pauses.
@@ -401,6 +421,7 @@ func calendarDays(t *state.Tournament) ([]CalendarDay, []UnusedPause) {
 					StartMins:   startMins,
 					EndMins:     endMins,
 					MatchesGoOn: !p.StopsMatches(),
+					Courts:      heldCourts(t, p),
 				})
 			}
 		}

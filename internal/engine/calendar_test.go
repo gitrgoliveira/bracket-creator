@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
@@ -495,6 +496,36 @@ func TestCalendar_BreaksAndUnusedPauses(t *testing.T) {
 	assert.Equal(t, "day_not_in_tournament", unusedReasons["Future Day"])
 	assert.Equal(t, "no_length", unusedReasons["No Length"])
 	assert.Equal(t, "no_start_time", unusedReasons["No Start"])
+}
+
+// A break carries the shiaijo its pause holds, so the browser's drag and slot
+// snapping skip only those: absent for a pause with no list (every shiaijo),
+// the tournament's shiaijo it names in tournament order, and an empty list (not
+// absent) for a pause naming only shiaijo the tournament no longer has.
+func TestCalendar_BreaksCarryTheShiaijoTheirPauseHolds(t *testing.T) {
+	tourn := &state.Tournament{
+		Name:         "Tourn",
+		Date:         "01-07-2026",
+		DurationDays: 1,
+		Courts:       []string{"A", "B", "C"},
+		Pauses: []state.Pause{
+			{Name: "Everyone", Start: "10:00", Length: "30m"},
+			{Name: "Some", Start: "11:00", Length: "30m", Courts: []string{"C", "A", "Z"}},
+			{Name: "Gone", Start: "12:00", Length: "30m", Courts: []string{"Z"}},
+		},
+	}
+	days, _ := calendarDays(tourn)
+	require.Len(t, days, 1)
+	require.Len(t, days[0].Breaks, 3)
+
+	raw, err := json.Marshal(days[0].Breaks)
+	require.NoError(t, err)
+	var wire []map[string]any
+	require.NoError(t, json.Unmarshal(raw, &wire))
+
+	assert.NotContains(t, wire[0], "courts", "a pause with no list holds every shiaijo")
+	assert.Equal(t, []any{"A", "C"}, wire[1]["courts"])
+	assert.Equal(t, []any{}, wire[2]["courts"], "a pause naming only missing shiaijo holds none, which is not absent")
 }
 
 func TestCalendar_NoTournamentDatePlacedWithDayZero(t *testing.T) {

@@ -40,7 +40,7 @@ describe('the real bundles', () => {
     // The public pages, and the score editor family the self-run public score
     // sheet opens (window.ScoreEditorModal, window.AdminLineupHelpers).
     for (const f of ['app.jsx', 'viewer.jsx', 'viewer_watchlist.jsx', 'display.jsx', 'registration.jsx', 'reset.jsx',
-      'admin_scoring_modal.jsx', 'admin_scoring_team.jsx', 'admin_lineup.jsx', 'admin_helpers.jsx', 'admin_branding.jsx']) {
+      'admin_scoring_modal.jsx', 'admin_scoring_team.jsx', 'admin_lineup.jsx', 'admin_helpers.jsx', 'branding_theme.jsx']) {
       expect(viewer.has(f), f).toBe(true);
     }
     for (const f of ['admin.jsx', 'admin_shell.jsx', 'admin_shiaijo.jsx', 'admin_pools.jsx', 'admin_schedule.jsx',

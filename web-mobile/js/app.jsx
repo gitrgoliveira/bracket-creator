@@ -7,7 +7,7 @@ import { holdReadSeq, readSeqOf, readRunOf } from './read_seq.jsx';
 import { createTimerPool } from './timer_pool.jsx';
 import { LS_NOTIFICATIONS_ENABLED } from './notification_keys.jsx';
 import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, applyPatchToTree, boardLowersVersion, mergeSnapshotIntoTree, deriveLinkState, freshnessMs } from './court_bridge.jsx';
-import { BRANDING_DEFAULTS } from './admin_branding.jsx';
+import { BRANDING_DEFAULTS } from './branding_theme.jsx';
 import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,

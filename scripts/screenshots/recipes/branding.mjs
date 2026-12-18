@@ -52,7 +52,7 @@ export const families = {
     server: 'mobile',
     // SINCE scoping inputs (lib/scope.mjs): the viewer home it captures, the
     // sponsor strip and the branding fields whose saves the seed makes.
-    sources: [...VIEWER_SOURCES, 'web-mobile/js/sponsor_strip', 'web-mobile/js/admin_branding'],
+    sources: [...VIEWER_SOURCES, 'web-mobile/js/sponsor_strip', 'web-mobile/js/admin_branding', 'web-mobile/js/branding_theme'],
     seed: async ({ api, browser }) => {
       await api.tournament({ name: TOURNAMENT_NAME, date: TOURNAMENT_DATE, venue: 'Northgate Sports Hall', courts: ['A', 'B'] });
 

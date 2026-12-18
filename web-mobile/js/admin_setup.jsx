@@ -155,7 +155,7 @@ function validateSwissSettings(format, swissRounds) {
 // Theme normalization lives next to its canonical user, BrandingManager, so the
 // dirty-tracking snapshot here can't drift from the shape BrandingManager emits
 // (mp-sspn). Importing keeps the defaults in one place.
-import { normalizeTheme } from './admin_branding.jsx';
+import { normalizeTheme } from './branding_theme.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
 import { prefersReducedMotion } from './ui.jsx';

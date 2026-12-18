@@ -54,8 +54,8 @@ var errTournamentChanged = errors.New("tournament changed")
 
 // buildTournamentResponse wraps t with its competitions list. Every handler
 // that returns a tournament object to the SPA builds its response through
-// this rather than returning t bare, closing the gap app.jsx's
-// CreateTournament flow hit: its onCreated used to hand the raw POST
+// this rather than returning t bare, closing the gap the create flow
+// hit: its onCreated used to hand the raw POST
 // response straight to setTournament with "competitions" absent from the
 // JSON entirely (Go omits a struct with no such field, it does not even
 // serialise as null), crashing every render path that reads
@@ -365,6 +365,58 @@ func guardCourtRemoval(c *gin.Context, store *state.Store, courts []string) bool
 		return false
 	}
 	return true
+}
+
+// fieldRefusal is a refusal of one tournament field whose `error` text was
+// worded before the answer named fields: Error() keeps that text, so every
+// reader of `error` is unchanged, while Field and Message say which input it
+// belongs to and the sentence without the field's name.
+type fieldRefusal struct {
+	ValidationError
+	text string
+}
+
+func (e *fieldRefusal) Error() string { return e.text }
+
+// refuseField makes the fieldRefusal for field: text is the `error` the answer
+// has always carried and message the same sentence without the field name.
+func refuseField(field, text, message string) error {
+	return &fieldRefusal{ValidationError: ValidationError{Field: field, Message: message}, text: text}
+}
+
+// courtRefusal wraps a courts refusal (validateCourts words "courts must be..."
+// or "courts[i]: ...") as the refusal of the courts field, its message the
+// sentence without that prefix.
+func courtRefusal(err error) error {
+	msg := err.Error()
+	if rest, ok := strings.CutPrefix(msg, "courts "); ok {
+		msg = rest
+	} else if i := strings.Index(msg, "]: "); strings.HasPrefix(msg, "courts[") && i >= 0 {
+		msg = msg[i+len("]: "):]
+	}
+	return refuseField("courts", err.Error(), msg)
+}
+
+// respondTournamentRefusal answers a 400 for a tournament save the body of
+// which was refused. A refusal that belongs to one field answers
+// {error, field, message}: `error` is the sentence it has always been, `field`
+// the JSON field name (contacts[i].value and contacts[i].label as given,
+// contacts for the list itself) and `message` the sentence without the field's
+// name, the key the court-removal refusal already uses. A refusal with no field
+// (a pause that names none) keeps {error}. POST and PUT both answer through it,
+// so the two never differ.
+func respondTournamentRefusal(c *gin.Context, err error) {
+	var fr *fieldRefusal
+	if errors.As(err, &fr) && fr.Field != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": fr.Error(), "field": fr.Field, "message": fr.Message})
+		return
+	}
+	var ve *ValidationError
+	if errors.As(err, &ve) && ve.Field != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": ve.Error(), "field": ve.Field, "message": ve.Message})
+		return
+	}
+	c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 }
 
 // checkCourtRemoval is the store-walking half of the shrink guard. It returns
@@ -904,7 +956,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// converts the HTML date picker's ISO output to DMY before sending;
 		// direct API callers must send DMY directly. See validateDateDMY.
 		if err := validateDateDMY(t.Date); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, refuseField("date", err.Error(), strings.TrimPrefix(err.Error(), "date ")))
 			return
 		}
 
@@ -919,12 +971,12 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// the competition write paths in
 		// handlers_competition.go + handlers_import.go.
 		if t.Name == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "tournament name is required"})
+			respondTournamentRefusal(c, refuseField("name", "tournament name is required", "is required"))
 			return
 		}
 
 		if err := validateTournamentLengths(&t); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, err)
 			return
 		}
 
@@ -955,7 +1007,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, refuseField("durationDays", err.Error(), strings.TrimPrefix(err.Error(), "durationDays ")))
 			return
 		}
 		// Default 0 → 1 before persisting so round-trips are consistent.
@@ -964,7 +1016,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateCourts(t.Courts); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, courtRefusal(err))
 			return
 		}
 
@@ -1031,7 +1083,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return
 		}
 		if stored == nil && !locked && t.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": errPasswordRequired.Error()})
+			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
 			return
 		}
 		var storedPauses []state.Pause
@@ -1039,7 +1091,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			storedPauses = stored.Pauses
 		}
 		if verr := validatePauseDays(t.Pauses, storedPauses, t.DurationDays); verr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": verr.Error()})
+			respondTournamentRefusal(c, verr)
 			return
 		}
 		// The default public-names option (E2). Changing it sets every
@@ -1184,7 +1236,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return nil
 		})
 		if errors.Is(err, errPasswordRequired) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": errPasswordRequired.Error()})
+			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
 			return
 		}
 		if errors.Is(err, errModeImmutable) {
@@ -1197,7 +1249,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 		var pauseErr *ValidationError
 		if errors.As(err, &pauseErr) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": pauseErr.Error()})
+			respondTournamentRefusal(c, pauseErr)
 			return
 		}
 		if err != nil {
@@ -1264,8 +1316,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		// See PUT handler above. The current CreateTournament UI in
-		// app.jsx trims client-side before submit; this is defense-in-depth
+		// See PUT handler above. The new-tournament form
+		// (tournament_create.jsx) trims client-side before submit; this is defense-in-depth
 		// against direct API callers (curl etc.) sending padded values,
 		// the server-side trim is the canonical defense layer so persisted
 		// records are always canonical.
@@ -1276,24 +1328,24 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 
 		// Same empty-after-trim guard as the PUT handler.
 		if t.Name == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "tournament name is required"})
+			respondTournamentRefusal(c, refuseField("name", "tournament name is required", "is required"))
 			return
 		}
 
 		if err := validateTournamentLengths(&t); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, err)
 			return
 		}
 
 		// Same DD-MM-YYYY guard as the PUT handler.
 		if err := validateDateDMY(t.Date); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, refuseField("date", err.Error(), strings.TrimPrefix(err.Error(), "date ")))
 			return
 		}
 
 		// Same DurationDays guard as the PUT handler.
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, refuseField("durationDays", err.Error(), strings.TrimPrefix(err.Error(), "durationDays ")))
 			return
 		}
 		if t.DurationDays == 0 {
@@ -1301,7 +1353,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateCourts(t.Courts); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, courtRefusal(err))
 			return
 		}
 
@@ -1382,7 +1434,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			storedPauses = existingForPost.Pauses
 		}
 		if verr := validatePauseDays(t.Pauses, storedPauses, t.DurationDays); verr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": verr.Error()})
+			respondTournamentRefusal(c, verr)
 			return
 		}
 
@@ -1399,7 +1451,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 				t.Password = ""
 			}
 		} else if t.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "admin password is required"})
+			respondTournamentRefusal(c, refuseField("password", errPasswordRequired.Error(), "is required"))
 			return
 		}
 

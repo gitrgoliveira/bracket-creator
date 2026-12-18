@@ -35,6 +35,7 @@ import './admin_helpers.jsx';
 import './admin_shell.jsx';
 import './admin_scoring_modal.jsx';
 import './admin_lineup.jsx';
+import './branding_theme.jsx';
 import './admin_participants.jsx';
 import './admin_pools.jsx';
 import './admin_schedule.jsx';

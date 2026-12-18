@@ -44,7 +44,7 @@ A built-in limit also applies to each visitor's address. When the app runs behin
 
 ## Create the tournament
 
-The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
+The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own, except a court display, which keeps showing its own empty board. With the desktop app, only the computer running Bracket Creator gets the form; every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists. With the `mobile-app` command, any device that can reach the address may create the tournament, so create it yourself before you share the address. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
 
 The main fields come first, and only these are needed to create the tournament:
 
@@ -83,6 +83,8 @@ A mistake in a field shows right under that field, which is marked in red and ta
 ![The new tournament form after Create Tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
 
 If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form. If the first attempt did reach the server, the second one is taken as the same tournament, not as a second one.
+
+Keep the same admin password when you press it again, because the second try is only taken as the same tournament with the same password. If the form says "This server already has a tournament", reload the page, sign in with that tournament's password, and add your logo and sponsors again on **Edit details**. On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field; type the one the server was started with.
 
 ### When an image does not save
 

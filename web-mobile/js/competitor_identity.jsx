@@ -23,7 +23,7 @@
 // not a peer comparison) and may still fall back to a name match -- that is
 // the intentional recovery path for resolveSide's own "no id at all"
 // fallback (api_serializers.jsx), and is why callers like
-// match_scoreboard.jsx's useTeamLineups, admin_scoring_team.jsx's
+// match_scoreboard.jsx's useTeamLineups, admin_scoring_team_members.jsx's
 // sideAKey/rosterForSide, and admin_schedule_lineup.jsx's
 // sideKey/matchesKey call sideLookupKey (below) rather than sameCompetitor.
 // admin_lineup.jsx's teamIdOf is the one exception: its legacy ID/Name

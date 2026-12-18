@@ -146,7 +146,7 @@ export const awardBoutIppon = (page, side, waza = 'M') => T.ipponOnRow(editor(pa
 
 // The guard key Record bout and Remove this bout share: the two sit in one
 // place and the sheet takes a bounce of either through one guard
-// (admin_scoring_team.jsx boutChangeTap("bout"), tap_guard.jsx acceptTap), so
+// (admin_scoring_team_taps.jsx boutChangeTap("bout"), tap_guard.jsx acceptTap), so
 // a tap on one within the bounce window of a tap on the other is ignored. A
 // journey that taps either by other means waits it out with
 // pace.mjs dwellOnSide(page, BOUT_CHANGE).
@@ -197,7 +197,7 @@ export async function startUpNextKachinuki(page) {
 export const noPairingLine = (page) => editor(page).getByTestId('kachinuki-no-pairing');
 
 // The representative bout (daihyosen) offer. A kachinuki sheet never carries
-// it (admin_scoring_team.jsx hides the add affordance under isKachinuki), so a
+// it (admin_scoring_team_panels.jsx hides the add affordance under isKachinuki), so a
 // journey asserts both are absent.
 export const daihyosenOffer = (page) => editor(page).getByTestId('scoring-modal-daihyosen-button');
 export const daihyosenControls = (page) => editor(page).locator('.daihyosen-controls');

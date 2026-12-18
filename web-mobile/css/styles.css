@@ -5766,7 +5766,7 @@ tbody .kq-row .kq-name {
 
 /* A squad-member option's number chip (e.g. "T2.3"), bc-dnst: a compact
    monospace muted label mirroring SQUAD_MEMBER_LABEL_STYLE's own
-   declarations (admin_scoring_team.jsx) so the picker's number reads the
+   declarations (admin_scoring_team_bouts.jsx) so the picker's number reads the
    same as every other squad-member label on the score sheet. */
 .pmf__opt-label {
   font-family: var(--font-mono);

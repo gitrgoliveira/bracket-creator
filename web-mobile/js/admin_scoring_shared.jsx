@@ -1025,7 +1025,7 @@ function initialEnchoPeriodsForMatch(m) {
 // it: that is safe because of where it is called from - the team editor
 // adopts whatever verdict the server holds (its adopt effect), so a call
 // into this function can never state an authoritative false about something
-// it has not displayed. But `buildPatch` (admin_scoring_team.jsx) now has a
+// it has not displayed. But `buildPatch` (admin_scoring_team_writes.jsx) now has a
 // SILENT branch (`daihyosenSilent`) that skips this builder entirely for a
 // daihyosen row that is untouched this session AND nothing about it is known
 // locally - that omission, not a call into this function, is how genuine
@@ -1299,7 +1299,7 @@ function FoulCounter({ fouls, setFouls, onIncrement, color, disabled }) {
 //
 // roster entries are either plain name strings (admin_schedule_lineup.jsx's
 // suggestion list) or squad-member objects `{ id, index, name, label }`
-// (admin_scoring_team.jsx's rosterForSide, bc-dnst: the row's list must show
+// (admin_scoring_team_members.jsx's rosterForSide, bc-dnst: the row's list must show
 // every numbered slot the team can field, blank ones included, so the
 // operator can pick a number and name it). Both shapes are normalised to
 // `{ name, label, isObject }` once up front; isObject is what a plain
@@ -1721,7 +1721,7 @@ function withdrawalLabel(decision) {
   // match against an already-withdrawn competitor -- the match's own notice
   // (BarredMatchNotice / defaultWinDecisionBodyForSide, ineligible_match.jsx)
   // -- falls through the branch above. Short label for the same "fact" slots
-  // kiken/fusenpai use (e.g. admin_scoring_team.jsx's team-summary-decision);
+  // kiken/fusenpai use (e.g. admin_scoring_team_frame.jsx's team-summary-decision);
   // the fuller "Fusensho for <winner>" sentence is composed in
   // RecordedWithdrawal, which needs the winner's name this function does not
   // have.

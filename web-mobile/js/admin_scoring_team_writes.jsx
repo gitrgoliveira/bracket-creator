@@ -108,7 +108,7 @@ export function useTeamSheetWrites({
     if (membersUnavailable) notify("warn", `"${value}" was picked, but the team member list could not be read first, so they may have been added as a new team member. ${selfReport ? "Ask the tournament organizer to check the team." : "Check the team on the Lineups page."}`);
   };
   // A typed representative is named by resolveRepresentative, counted in namesResolving for as
-  // long as it is out (Finish, Save and Close wait on it: see namesResolving in admin_scoring_team.jsx).
+  // long as it is out (Finish, Save and Close wait on it: see namesResolving in admin_scoring_team_members.jsx).
   const submitRepresentative = async (pick) => {
     setNamesResolving(n => n + 1);
     try {

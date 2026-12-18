@@ -175,7 +175,7 @@ func TestSeatBracketSide(t *testing.T) {
 	})
 
 	// "Given another team" is judged by id when both sides have one, by name
-	// otherwise (the client's rule in admin_scoring_team.jsx: another team only
+	// otherwise (the client's rule in admin_scoring_team_members.jsx: another team only
 	// when BOTH the side's lookup key and the resolved team changed). The cases
 	// below are legacy, id-less data; the id comparison alone got both wrong.
 	t.Run("an id-less side re-seated under another name is another team: the pick goes", func(t *testing.T) {

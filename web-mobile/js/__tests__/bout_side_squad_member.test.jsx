@@ -4,7 +4,7 @@
 // tie_button_no_term.node.test.jsx's header / build_inline_lineup_write.test.jsx),
 // so this pins the pure logic the row renderer composes at each of its two
 // call sites (renderReadOnlyBout, the editable rowSides builder) via
-// admin_scoring_team.jsx's `squadLabelFor`:
+// admin_scoring_team_labels.jsx's `squadLabelFor`:
 //
 //   const member = resolveSquadMember(squad, memberId, name);
 //   return member ? squadMemberLabel(teamNumber, member.index) : "";
@@ -19,7 +19,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { resolveBoutSideMemberId, resolveSquadMember } from '../lineup_resolver.jsx';
 import { squadMemberLabel } from '../squad_member_label.jsx';
 
-// Mirrors squadLabelFor (admin_scoring_team.jsx) exactly: id-first squad
+// Mirrors squadLabelFor (admin_scoring_team_labels.jsx) exactly: id-first squad
 // lookup, then the ONE label-composing primitive, never restated.
 function labelForBoutSide(squad, teamNumber, memberId, name) {
   const member = resolveSquadMember(squad, memberId, name);

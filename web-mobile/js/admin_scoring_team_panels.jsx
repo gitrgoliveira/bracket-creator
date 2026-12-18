@@ -272,7 +272,7 @@ export function TeamDecisionPanel({
       {recordedWithdrawal && !decisionPromptKind && !selfReport && (
         <RecordedWithdrawal
           match={m} ctl={reopenCtl} disabled={submitting || decisionSubmitting}
-          // null on kachinuki: see the useWithdrawalRemoval call in admin_scoring_team.jsx.
+          // null on kachinuki: see the useWithdrawalRemoval call in admin_scoring_team_rows.jsx.
           removal={withdrawalRemoval} readOnly={readOnly}
         />
       )}

@@ -229,9 +229,12 @@ Reuse these queries rather than inventing new ones. Reduced motion is handled se
 | Top bar | 30 | `.topbar-stack` |
 | Popovers | 50 | `.court-popover` |
 | Sticky action rows | 60 | Admin tab/action sticky bar |
-| Modal | 100 | `.modal-backdrop` |
-| Popover dropdowns | 200 | Court popover dropdown |
-| Toast | 500 | `.toast`: sits above modals and dropdowns but within the same order of magnitude as the rest |
+| Tooltip | 200 | `.tw-tooltip` |
+| Announcement cards | 900 | `.announcement-overlay` |
+| Modals | 1000 | `.modal-backdrop`, including the score editor overlays, the public match card and the lineup panel |
+| Version banner | 1050 | `.version-banner` |
+| Dialogs | 1100 | Confirm and other dialogs, above any modal |
+| Toast | 1200 | `.toast`: sits above everything else |
 
 If a new overlay doesn't fit one of these, lift the layer for the entire band rather than slotting in a one-off value.
 

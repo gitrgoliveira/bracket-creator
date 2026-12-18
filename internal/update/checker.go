@@ -215,11 +215,13 @@ func (c *Checker) ask(ctx context.Context, client *http.Client, running [4]int) 
 	if notesErr == nil {
 		reason = withdrawnReason(own.Body)
 	}
+	// A withdrawn newest release is never offered as the update.
+	newer := version.Before(running, order) && !isWithdrawn(newest.Body)
 	c.answer = Status{
 		CheckedAt:       time.Now(),
 		Latest:          tag,
 		ReleaseURL:      releasePage + tag,
-		Newer:           version.Before(running, order),
+		Newer:           newer,
 		Withdrawn:       reason != "",
 		WithdrawnReason: reason,
 	}

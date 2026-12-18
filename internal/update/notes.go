@@ -27,6 +27,12 @@ var (
 	abbreviation = regexp.MustCompile(`(?i)\b(?:e\.g|i\.e)$`)
 )
 
+// isWithdrawn reports whether the notes open with the mark, whether or not
+// they give a reason after it.
+func isWithdrawn(notes string) bool {
+	return strings.HasPrefix(strings.TrimSpace(notes), withdrawnMark)
+}
+
 // withdrawnReason returns why a release was withdrawn, read from its notes:
 // the first sentence of the blockquote that opens with the mark, as plain text
 // (links, bold, italics and code marks removed). The blockquote may wrap over

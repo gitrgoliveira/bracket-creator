@@ -215,6 +215,27 @@ func TestWithdrawnWithNothingNewer(t *testing.T) {
 	assert.True(t, got.Withdrawn)
 }
 
+// A newest release that was itself withdrawn is not offered as the update,
+// whether or not its notes give a reason.
+func TestWithdrawnNewestIsNotOffered(t *testing.T) {
+	tests := map[string]string{
+		"with a reason":    withdrawnNotes,
+		"with no reason":   "> **Withdrawn:**\n",
+		"after blank line": "\n\n" + withdrawnNotes,
+	}
+	for name, notes := range tests {
+		t.Run(name, func(t *testing.T) {
+			fake := newFake()
+			fake.set("/releases/latest", answerRelease(release{TagName: "v2.8.1", Body: notes}))
+
+			got, _ := checkOnce(t, fake, "v2.7.0")
+
+			assert.False(t, got.Newer)
+			assert.False(t, got.Withdrawn, "the running release is sound")
+		})
+	}
+}
+
 func TestFailedCheckShowsNothingAndLogsOneLine(t *testing.T) {
 	tests := []struct {
 		name   string

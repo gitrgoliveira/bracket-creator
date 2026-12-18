@@ -3619,7 +3619,9 @@ paths:
                       `newer` false, when no later release is out.
                   withdrawnReason:
                     type: string
-                    description: Why, in one sentence; empty unless `withdrawn`.
+                    description: |
+                      Why, in one sentence; empty unless `withdrawn`, and also
+                      empty when the release notes give no reason.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

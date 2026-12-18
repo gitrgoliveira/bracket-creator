@@ -293,11 +293,23 @@ func TestUnreachableServerLogsOneLine(t *testing.T) {
 	}
 }
 
+// A mark with no reason after it still warns, as it does for the newest release.
+func TestWithdrawnMarkWithoutAReasonStillWarns(t *testing.T) {
+	fake := newFake()
+	fake.set("/releases/tags/v2.8.0", answerRelease(release{TagName: "v2.8.0", Body: "> **Withdrawn:**\n"}))
+
+	got, logged := checkOnce(t, fake, "v2.8.0")
+
+	assert.True(t, got.Newer)
+	assert.True(t, got.Withdrawn)
+	assert.Empty(t, got.WithdrawnReason)
+	assert.Equal(t, []string{""}, logged, "nothing logged")
+}
+
 func TestUnreadableNotesFallBackToThePlainNotice(t *testing.T) {
 	tests := map[string]http.HandlerFunc{
-		"not found":    nil,
-		"not JSON":     answerText(http.StatusOK, "oops"),
-		"empty reason": answerRelease(release{TagName: "v2.8.0", Body: "> **Withdrawn:**\n"}),
+		"not found": nil,
+		"not JSON":  answerText(http.StatusOK, "oops"),
 	}
 	for name, notes := range tests {
 		t.Run(name, func(t *testing.T) {

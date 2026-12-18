@@ -20,9 +20,10 @@ var (
 	// openUnderscore and closeUnderscore match the "_" marks of italic and bold
 	// text: a run of them at the start of a word or at its end. An "_" inside
 	// a word (match_queue), a URL or a code span stays, since Markdown reads it
-	// as part of the text, so the backtick counts as part of the word here.
-	openUnderscore  = regexp.MustCompile("(^|[^\\p{L}\\p{N}_`])_+")
-	closeUnderscore = regexp.MustCompile("_+([^\\p{L}\\p{N}_`]|$)")
+	// as part of the text, so the backtick and the slash of a path count as
+	// part of the word here.
+	openUnderscore  = regexp.MustCompile("(^|[^\\p{L}\\p{N}_`/])_+")
+	closeUnderscore = regexp.MustCompile("_+([^\\p{L}\\p{N}_`/]|$)")
 	// emphasis matches the other marks around bold, italic and code: runs of
 	// "*" and backticks.
 	emphasis = regexp.MustCompile("[*`]+")
@@ -30,7 +31,7 @@ var (
 	// stops inside "2.8.1" do not end a sentence.
 	sentenceEnd = regexp.MustCompile(`[.!?](?:\s|$)`)
 	// abbreviation ends the text before a stop that does not end a sentence.
-	abbreviation = regexp.MustCompile(`(?i)\b(?:e\.g|i\.e)$`)
+	abbreviation = regexp.MustCompile(`(?i)\b(?:e\.g|i\.e|vs)$`)
 )
 
 // isWithdrawn reports whether the notes open with the mark, whether or not

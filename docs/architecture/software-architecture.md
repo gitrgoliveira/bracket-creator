@@ -122,8 +122,8 @@ Each arrow is an import. The packages form these layers, top to bottom:
 Every package except `main.go` and `cmd` lives under `internal/`. The
 diagram shows the main imports. Besides these:
 
-- `cmd` also imports `helper`, `excel`, `pdf` and `resources`;
-- `mobileapp` imports `pdf` and `resources`;
+- `cmd` also imports `helper`, `excel`, `pdf`, `resources` and `update`;
+- `mobileapp` imports `pdf`, `resources` and `update`;
 - `export` imports `state` and `helper`;
 - `main.go` imports `helper` and `resources`;
 - `internal/cmd/version` (the build's version stamp) is imported by `cmd`, `mobileapp`, `backup` and `update`;

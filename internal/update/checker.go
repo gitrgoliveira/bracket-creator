@@ -48,7 +48,7 @@ type Status struct {
 	ReleaseURL   string    `json:"releaseURL"`         // the page of Latest
 	Newer        bool      `json:"newer"`              // Latest is later than Running
 	Withdrawn    bool      `json:"withdrawn"`          // Running was withdrawn
-	// WithdrawnReason is one sentence, set exactly when Withdrawn is.
+	// WithdrawnReason is one sentence, empty when the notes give none.
 	WithdrawnReason string `json:"withdrawnReason"`
 }
 
@@ -211,9 +211,9 @@ func (c *Checker) ask(ctx context.Context, client *http.Client, running [4]int) 
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	reason := c.answer.WithdrawnReason
+	withdrawn, reason := c.answer.Withdrawn, c.answer.WithdrawnReason
 	if notesErr == nil {
-		reason = withdrawnReason(own.Body)
+		withdrawn, reason = isWithdrawn(own.Body), withdrawnReason(own.Body)
 	}
 	// A withdrawn newest release is never offered as the update.
 	newer := version.Before(running, order) && !isWithdrawn(newest.Body)
@@ -222,7 +222,7 @@ func (c *Checker) ask(ctx context.Context, client *http.Client, running [4]int) 
 		Latest:          tag,
 		ReleaseURL:      releasePage + tag,
 		Newer:           newer,
-		Withdrawn:       reason != "",
+		Withdrawn:       withdrawn,
 		WithdrawnReason: reason,
 	}
 	if notesErr != nil {

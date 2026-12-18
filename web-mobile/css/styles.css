@@ -91,7 +91,7 @@
      --accent (navy/running) per DESIGN.md Principle 3. Used by the offline
      sync pill, .alert--warn and .tag-badge--warn. */
   --warn: #b45309;        /* amber-700: warning text/icon, >=4.5:1 on --warn-soft */
-  --warn-strong: #f59e0b; /* amber-500: saturated accent (toast ring, partial check-in box, calendar dot) */
+  --warn-strong: #f59e0b; /* amber-500: saturated accent (toast ring, partial check-in box, pending-write dot, DH badge, active day tab's dot) */
   --warn-soft: #fffbeb;   /* amber-50: warning fill */
   --warn-border: #fde68a; /* amber-200: warning hairline border */
   --warn-ink: #78350f;    /* amber-900: strongest warning text, ~8:1 on --warn-soft */

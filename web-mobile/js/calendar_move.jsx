@@ -6,7 +6,7 @@
 // exactly, or says that something changed since.
 
 import { PX_PER_MINUTE } from './calendar_layout.jsx';
-import { formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
+import { firstOpen, formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
 import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
@@ -60,21 +60,20 @@ export function shiftLanes(courts, allCourts, delta) {
 
 /**
  * Snaps a start to 5 minutes; a start that falls inside a pause that stops
- * matches moves to the end of that pause (one matches go on through keeps it).
+ * matches moves to the first time one of courts is open (firstOpen, the
+ * server's rule); a pause matches go on through keeps it. A break with no
+ * courts holds every shiaijo, so without courts only those move a start.
  * Stays within the day: null when the end of a pause leaves no start before
  * the day's last one (never a start pulled back into the pause).
  */
-export function snapStart(mins, breaks) {
+export function snapStart(mins, breaks, courts) {
   let m = Math.round(mins / SNAP_MINUTES) * SNAP_MINUTES;
   m = Math.max(0, Math.min(m, 24 * 60 - SNAP_MINUTES));
   const windows = (breaks || [])
     .filter(pauseStopsMatches)
-    .map((b) => ({ start: b.startMins ?? b.StartMins, end: b.endMins ?? b.EndMins }))
-    .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end))
-    .sort((a, b) => a.start - b.start);
-  for (const w of windows) {
-    if (m >= w.start && m < w.end) m = w.end;
-  }
+    .map((b) => ({ start: b.startMins ?? b.StartMins, end: b.endMins ?? b.EndMins, courts: b.courts }))
+    .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end));
+  m = firstOpen(m, windows, courts);
   return m > 24 * 60 - SNAP_MINUTES ? null : m;
 }
 

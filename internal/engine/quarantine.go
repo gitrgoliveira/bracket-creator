@@ -125,7 +125,15 @@ func (e *Engine) QuarantineCorruptBracket(id string) (*QuarantineResult, error) 
 	if err != nil {
 		return nil, fmt.Errorf("loading the pool matches for %s: %w", id, err)
 	}
-	if err := e.generatePoolPreviewBracket(e.store, comp, poolMatches, nil); err != nil {
+	// Timed off the stored pool times, which may have been set by hand, with
+	// no floor, so a repair never moves times against competitions drawn
+	// later.
+	tournament, err := e.store.LoadTournament()
+	if err != nil {
+		return nil, fmt.Errorf("loading the tournament to rebuild the bracket for %s: %w", id, err)
+	}
+	poolEnds := storedPoolEnds(poolMatches, newDayClock(comp, tournament), false)
+	if err := e.generatePoolPreviewBracket(e.store, comp, tournament, knockoutWaitsFrom(poolEnds, comp, nil)); err != nil {
 		return nil, fmt.Errorf("rebuilding the bracket for %s: %w", id, err)
 	}
 	result.Rebuilt = true

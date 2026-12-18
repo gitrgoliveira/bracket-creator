@@ -68,13 +68,7 @@ func (e *Engine) generatePools(comp *state.Competition, players []domain.Player,
 		return nil, err
 	}
 
-	results, leagueSlots := layoutPoolMatches(comp, pools, drawCourts, hasRounds)
-	if comp.Format == state.CompFormatLeague {
-		results, _ = assignLeagueSlotTimesFrom(results, leagueSlots, comp, tournament, courtFloor)
-	} else {
-		results, _ = assignPoolMatchSlotsFrom(results, comp, tournament, courtFloor)
-	}
-
+	results, _ := layoutPoolMatches(comp, pools, drawCourts, hasRounds, newDayClock(comp, tournament), courtFloor)
 	numberPoolMatchesInPlayingOrder(results)
 	return results, e.store.SavePoolMatches(comp.ID, results)
 }
@@ -218,16 +212,19 @@ func createPoolMatches(comp *state.Competition, pools []helper.Pool) (hasRounds 
 	return false
 }
 
-// layoutPoolMatches lays the pools' matches out as the draw stores them, before
-// any start time: each with its pool's shiaijo (drawCourts is what formPools
+// layoutPoolMatches lays the pools' matches out and times them as the draw
+// stores them: each with its pool's shiaijo (drawCourts is what formPools
 // returned, reused rather than recomputed because the allocation, the seed
-// spread and the deinterleave are one layout), a league's order and slots from
-// the league scheduler, a single pool on several shiaijo spread by round. The
-// slots are the league scheduler's, which assignLeagueSlotTimesFrom reads; nil
-// for every other format. generatePools (which then times and numbers the
-// matches) and the template's blankDraw both call it, so the Pool Matches sheet
-// prints the order and the shiaijo the draw would.
-func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool) (results []state.MatchResult, leagueSlots []int) {
+// spread and the deinterleave are one layout), a single pool on several
+// shiaijo spread by round, each shiaijo's matches one after another from the
+// later of the clock's start and its floor (courtFloor, nil for none). A
+// league is dealt and timed in one step (dealLeague), since a pause on some of
+// its shiaijo decides which are open for a slot. generatePools (which then
+// numbers and saves the matches) and the template's blankDraw both call it, so
+// the Pool Matches sheet prints the order and the shiaijo the draw would.
+// Returns the matches and where the day was left.
+func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts int, hasRounds bool, clock dayClock, courtFloor map[string]time.Time) ([]state.MatchResult, clockEnds) {
+	var results []state.MatchResult
 	courtAssign := helper.AssignPoolsToCourts(len(pools), drawCourts)
 	if fitsOnePerPool(comp) {
 		courtAssign = helper.FillBracketPoolCourts(pools, comp.PoolSize, drawCourts)
@@ -259,8 +256,8 @@ func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts 
 				Status:  state.MatchStatusScheduled,
 				Court:   poolCourts[i%len(poolCourts)],
 				Round:   round,
-				// ScheduledAt is populated by the caller
-				// (assignPoolMatchSlotsFrom), uniform start times were
+				// ScheduledAt is set below (dealLeague or
+				// assignPoolMatchSlotsFrom); uniform start times were
 				// retired in T150.
 			})
 		}
@@ -273,8 +270,9 @@ func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts 
 		// assignment + per-court slot cursors used by the other single-pool
 		// paths. The runtime simultaneity gate (checkSimultaneousMatchTx)
 		// remains the defense-in-depth backstop at match start.
-		// scheduleLeagueSlots treats an empty court list as one unnamed court.
-		return scheduleLeagueSlots(results, comp.Courts)
+		// dealLeague treats an empty court list as one unnamed court.
+		ordered, _, ends := dealLeague(results, comp.Courts, clock, courtFloor)
+		return ordered, ends
 	}
 	// For single-pool multi-court, distribute each round's matches across
 	// courts so that simultaneous matches never share a participant. When a
@@ -297,7 +295,7 @@ func layoutPoolMatches(comp *state.Competition, pools []helper.Pool, drawCourts 
 			roundStart++
 		}
 	}
-	return results, nil
+	return assignPoolMatchSlotsFrom(results, clock, courtFloor)
 }
 
 // numberPoolMatchesInPlayingOrder gives each pool's bouts their ids in the

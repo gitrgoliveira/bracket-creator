@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -23,7 +24,8 @@ var (
 	// draw-ready state: a started competition is never re-timed.
 	ErrRetimeNotDrawReady = errors.New("only a competition that is drawn and not started can be re-timed")
 	// ErrRetimeUnavailable is returned when a league's stored match order
-	// cannot be read back as time slots. Nothing is written.
+	// cannot be replayed: a match has a side with no participant id, so who
+	// rests when cannot be told (replayLeague). Nothing is written.
 	ErrRetimeUnavailable = errors.New("this competition's match order could not be read back, so its matches were not moved")
 	// ErrUndoStale is returned by a restore when a listed match no longer
 	// holds the time the move gave it. Nothing is written.
@@ -44,7 +46,8 @@ var (
 	// written.
 	ErrRetimePastMidnight = errors.New("the new day and start would run some matches past midnight")
 	// ErrRetimeFloorChanged is returned when another competition changed
-	// between reading the court floors and the re-time's transaction, so the
+	// between reading the court floors and the re-time's transaction, or a
+	// match of this one was moved to a shiaijo whose floor was not read, so the
 	// floors it would schedule from may be stale. Nothing is written.
 	ErrRetimeFloorChanged = errors.New("another competition changed while this one was being moved")
 )
@@ -108,13 +111,20 @@ type RetimeInputs struct {
 	// NewFloor is the court floor for the competition as it will be (the new
 	// day, start and shiaijo).
 	NewFloor map[string]time.Time
+	// Courts are the shiaijo NewFloor was read for: the competition's own
+	// and every one its matches were on at the read, a match moved there by
+	// hand included. A match found on any other is ErrRetimeFloorChanged.
+	Courts []string
 	// Floor is taken before the floors are read; RetimeDrawTx asks it under
 	// the competition's lock and refuses when another competition changed.
 	Floor state.FloorToken
 }
 
 // ReadRetimeInputs reads the tournament and both court floors for a re-time
-// of oldComp (as stored) into newComp (as it will be).
+// of oldComp (as stored) into newComp (as it will be). The floors are read on
+// the competition's shiaijo and on every shiaijo its stored matches are on, so
+// a match moved by hand to another shiaijo is timed after whatever else runs
+// there.
 func (e *Engine) ReadRetimeInputs(oldComp, newComp *state.Competition) (RetimeInputs, error) {
 	// Taken before anything is read, so a change landing during the reads is
 	// seen by the transaction's check.
@@ -126,15 +136,51 @@ func (e *Engine) ReadRetimeInputs(oldComp, newComp *state.Competition) (RetimeIn
 	if err != nil {
 		return RetimeInputs{}, err
 	}
-	oldFloor, err := e.courtFloorFor(oldComp, tournament)
+	pool, err := e.store.LoadPoolMatches(oldComp.ID)
 	if err != nil {
 		return RetimeInputs{}, err
 	}
-	newFloor, err := e.courtFloorFor(newComp, tournament)
+	var bracket *state.Bracket
+	if newComp.IsKnockoutEnabled() {
+		if bracket, err = e.store.LoadBracket(oldComp.ID); err != nil {
+			return RetimeInputs{}, err
+		}
+	}
+	drawn := matchCourts(scheduledRows(pool, bracket))
+	oldFloor, _, err := e.floorOnCourts(oldComp, tournament, drawn)
 	if err != nil {
 		return RetimeInputs{}, err
 	}
-	return RetimeInputs{Tournament: tournament, OldFloor: oldFloor, NewFloor: newFloor, Floor: token}, nil
+	newFloor, newCourts, err := e.floorOnCourts(newComp, tournament, drawn)
+	if err != nil {
+		return RetimeInputs{}, err
+	}
+	return RetimeInputs{Tournament: tournament, OldFloor: oldFloor, NewFloor: newFloor, Courts: newCourts, Floor: token}, nil
+}
+
+// floorOnCourts is comp's court floor on its own shiaijo (as the draw
+// resolves them) and on drawn, and the shiaijo it was read for.
+func (e *Engine) floorOnCourts(comp *state.Competition, tournament *state.Tournament, drawn []string) (map[string]time.Time, []string, error) {
+	onCourts := *comp
+	onCourts.Courts = append([]string(nil), InheritedDrawCourts(comp.Courts, tournament)...)
+	for _, c := range drawn {
+		if !slices.Contains(onCourts.Courts, c) {
+			onCourts.Courts = append(onCourts.Courts, c)
+		}
+	}
+	floor, err := e.courtFloorFor(&onCourts, tournament)
+	return floor, onCourts.Courts, err
+}
+
+// matchCourts is every shiaijo the rows are on, in order, each once.
+func matchCourts(rows []scheduledRow) []string {
+	var courts []string
+	for _, r := range rows {
+		if r.court != "" && !slices.Contains(courts, r.court) {
+			courts = append(courts, r.court)
+		}
+	}
+	return courts
 }
 
 // RetimePreview is the dry run of RetimeDrawTx: what a save would change,
@@ -283,6 +329,13 @@ func planRetime(pool []state.MatchResult, bracket *state.Bracket, oldComp, newCo
 	if oldComp.Status != state.CompStatusDrawReady || newComp.Status != state.CompStatusDrawReady {
 		return nil, nil, RetimeOutcome{}, ErrRetimeNotDrawReady
 	}
+	// A match moved since the floors were read to a shiaijo they were not read
+	// for would be timed with no regard to what runs there.
+	for _, c := range matchCourts(scheduledRows(pool, bracket)) {
+		if !slices.Contains(in.Courts, c) {
+			return nil, nil, RetimeOutcome{}, ErrRetimeFloorChanged
+		}
+	}
 	newPool, newBracket, newWraps, err := freshTimes(pool, bracket, newComp, in.Tournament, in.NewFloor)
 	if err != nil {
 		return nil, nil, RetimeOutcome{}, err
@@ -323,37 +376,38 @@ func freshTimes(pool []state.MatchResult, bracket *state.Bracket, comp *state.Co
 	drawn := *comp
 	drawn.Courts = InheritedDrawCourts(comp.Courts, tournament)
 	comp = &drawn
-	dayStart, _ := parseCeremonyParams(comp, tournament)
-	nextDay := time.Date(dayStart.Year(), dayStart.Month(), dayStart.Day()+1, 0, 0, 0, 0, dayStart.Location())
-	// Every assigner returns the cursor after its last slot: a court's last
-	// match starts one slot before it.
-	startsNextDay := func(end time.Time, knockout bool) bool {
-		slot := time.Duration(perMatchElapsedMinutes(comp, tournament, knockout)) * time.Minute
-		return !end.Add(-slot).Before(nextDay)
+	clock := newDayClock(comp, tournament)
+	nextDay := time.Date(clock.start.Year(), clock.start.Month(), clock.start.Day()+1, 0, 0, 0, 0, clock.start.Location())
+	// Every assigner returns each court's end after its last slot: a court's
+	// last match starts one slot before it.
+	startsNextDay := func(ends clockEnds, knockout bool) bool {
+		return !ends.latest(clock.start).Add(-clock.slot(knockout)).Before(nextDay)
 	}
 
 	newPool = append([]state.MatchResult(nil), pool...)
-	var poolEnd time.Time
+	var poolEnds clockEnds
 	if comp.Format == state.CompFormatLeague {
-		slots, err := recoverLeagueSlots(newPool, comp.Courts)
+		newPool, _, poolEnds, err = replayLeague(newPool, comp.Courts, clock, floor)
 		if err != nil {
 			return nil, nil, false, err
 		}
-		newPool, poolEnd = assignLeagueSlotTimesFrom(newPool, slots, comp, tournament, floor)
 	} else {
-		newPool, poolEnd = assignPoolMatchSlotsFrom(newPool, comp, tournament, floor)
+		newPool, poolEnds = assignPoolMatchSlotsFrom(newPool, clock, floor)
 	}
-	wraps = len(newPool) > 0 && startsNextDay(poolEnd, false)
+	wraps = len(newPool) > 0 && startsNextDay(poolEnds, false)
 	if bracket == nil || len(bracket.Rounds) == 0 {
 		return newPool, nil, wraps, nil
 	}
 	newBracket = copyBracketForRetime(bracket)
-	bracketEnd := assignBracketMatchSlots(newBracket.Rounds, comp, tournament, knockoutCourtStart(newPool, comp, tournament, floor))
-	wraps = wraps || startsNextDay(bracketEnd, true)
+	// The knockout waits for each shiaijo's pools and for the matches and pools
+	// that feed each match (FR8), on the clock the pools were just timed on, so
+	// pools that run past midnight keep it after them.
+	bracketEnds := assignKnockoutSlots(newBracket.Rounds, clock, knockoutWaitsFrom(poolEnds, comp, floor))
+	wraps = wraps || (len(bracketEnds.courts) > 0 && startsNextDay(bracketEnds, true))
 	if newBracket.ThirdPlaceMatch != nil {
 		// The bronze pushes the final one slot later, past any pause, after the
 		// check above; that push can leave the day too.
-		if finalStart := scheduleBronze(newBracket, comp, tournament); !finalStart.IsZero() && !finalStart.Before(nextDay) {
+		if finalStart := scheduleBronze(newBracket, clock); !finalStart.IsZero() && !finalStart.Before(nextDay) {
 			wraps = true
 		}
 	}
@@ -390,7 +444,7 @@ type scheduledRow struct {
 // day's first possible start. The assigners only move a time forward from that
 // start, so such a time is one that ran past 24:00 and wrapped to "00:xx".
 func wrapsPastMidnight(rows []scheduledRow, comp *state.Competition) bool {
-	dayStart, _ := parseCeremonyParams(comp, nil)
+	dayStart := parseClockHHMM(comp.StartTime)
 	first := dayStart.Hour()*60 + dayStart.Minute()
 	for _, r := range rows {
 		if mins, ok := state.ParseClockMinutes(r.at); ok && mins < first {
@@ -460,76 +514,4 @@ func retimeCourts(old, moved []scheduledRow, poolMin, knockoutMin int) (int, []R
 	}
 	sort.Slice(courts, func(i, j int) bool { return courts[i].Court < courts[j].Court })
 	return count, courts
-}
-
-// recoverLeagueSlots reads the time slots of a stored league back from its
-// matches, which are kept in playing order. scheduleLeagueSlots fills a slot
-// from the first shiaijo on, so a new slot starts wherever the shiaijo index
-// does not rise; and it leaves one slot empty exactly where the next match
-// would put a player straight back in, so one idle slot sits wherever two
-// consecutive filled slots share a player. The result is checked against the
-// invariants the scheduler guarantees: every slot fills the shiaijo in order
-// from the first (so a match the operator moved to another shiaijo after the
-// draw breaks the pattern and the slot boundaries cannot be trusted), every
-// side carries a participant id, and no player appears twice in a slot or in
-// two adjacent ones. If they do not hold, nothing can be safely re-timed and
-// ErrRetimeUnavailable is returned.
-func recoverLeagueSlots(matches []state.MatchResult, courts []string) ([]int, error) {
-	if len(courts) == 0 {
-		courts = []string{""}
-	}
-	courtIndex := make(map[string]int, len(courts))
-	for i, c := range courts {
-		courtIndex[c] = i
-	}
-	slots := make([]int, len(matches))
-	slot := 0
-	prevIdx := -1
-	var prevPlayers map[string]bool // the filled slot before this one
-	curPlayers := map[string]bool{}
-	adjacent := false // this slot directly follows prevPlayers' slot, with no idle slot between
-	for i, m := range matches {
-		idx, ok := courtIndex[m.Court]
-		if !ok {
-			return nil, ErrRetimeUnavailable
-		}
-		newSlot := i > 0 && idx <= prevIdx
-		if newSlot {
-			prevPlayers, curPlayers = curPlayers, map[string]bool{}
-			slot++
-			adjacent = true
-			if sharesPlayer(prevPlayers, m) {
-				slot++
-				adjacent = false
-			}
-		}
-		wantIdx := prevIdx + 1 // the next shiaijo in the slot
-		if i == 0 || newSlot {
-			wantIdx = 0 // a slot fills from the first shiaijo
-		}
-		if idx != wantIdx {
-			return nil, ErrRetimeUnavailable
-		}
-		if adjacent && sharesPlayer(prevPlayers, m) {
-			return nil, ErrRetimeUnavailable
-		}
-		for _, id := range []string{m.SideAID, m.SideBID} {
-			if id == "" {
-				return nil, ErrRetimeUnavailable
-			}
-			if curPlayers[id] {
-				return nil, ErrRetimeUnavailable
-			}
-			curPlayers[id] = true
-		}
-		slots[i] = slot
-		prevIdx = idx
-	}
-	return slots, nil
-}
-
-// sharesPlayer reports whether m has a side (by participant id) in players. A
-// side with no id never counts as shared.
-func sharesPlayer(players map[string]bool, m state.MatchResult) bool {
-	return (m.SideAID != "" && players[m.SideAID]) || (m.SideBID != "" && players[m.SideBID])
 }

@@ -877,10 +877,10 @@ func TestEstimateForCountsVsSlotAssigner_Balanced(t *testing.T) {
 			state.MatchResult{ID: fmt.Sprintf("A-%d", i), Court: "A"},
 			state.MatchResult{ID: fmt.Sprintf("B-%d", i), Court: "B"})
 	}
-	_, maxCursor := assignPoolMatchSlotsFrom(matches, comp, tournament, nil)
+	clock := newDayClock(comp, tournament)
+	_, ends := assignPoolMatchSlotsFrom(matches, clock, nil)
 
-	dayStart := parseClockHHMM(comp.StartTime)
-	slotDuration := maxCursor.Sub(dayStart).Minutes() // unbuffered (slot assigner ignores buffer)
+	slotDuration := ends.latest(clock.start).Sub(clock.start).Minutes() // unbuffered (slot assigner ignores buffer)
 	expected := int(math.Round(slotDuration * (1 + float64(bufferPct)/100)))
 
 	est := EstimateForCounts(20, 0, comp, tournament)

@@ -76,20 +76,40 @@ export function pauseStopsMatches(pause) {
 }
 
 /**
- * A pause as it is stored: trimmed text, its day (0 for every day), and
- * matchesGoOn only when the box is unticked (absent stops matches).
+ * The shiaijo of the tournament's (courts) that a pause holds, in the
+ * tournament's order: every one for a pause with no list, otherwise those it
+ * names that the tournament still has, so a pause naming only shiaijo that are
+ * gone holds none. The browser's copy of Go's state.Tournament.PauseHolds.
+ * Whether its matches stop is pauseStopsMatches' question, not this one's.
+ */
+export function pauseCourts(pause, courts) {
+  const all = Array.isArray(courts) ? courts : [];
+  const named = Array.isArray(pause?.courts) ? pause.courts : [];
+  if (named.length === 0) return [...all];
+  return all.filter((court) => named.includes(court));
+}
+
+/**
+ * A pause as it is stored: trimmed text, its day (0 for every day),
+ * matchesGoOn only when the box is unticked (absent stops matches), and its
+ * shiaijo sorted, only when it names some (absent is every shiaijo).
  */
 export function normalizePause(p) {
+  const courts = Array.isArray(p?.courts) ? [...p.courts].sort() : [];
   return {
     name: (p?.name || '').trim(),
     start: (p?.start || '').trim(),
     length: (p?.length || '').trim(),
     day: Number.isInteger(p?.day) ? p.day : 0,
     ...(pauseStopsMatches(p) ? {} : { matchesGoOn: true }),
+    ...(courts.length ? { courts } : {}),
   };
 }
 
-/** Whether two pauses are equal in every field. A pause has no id. */
+/**
+ * Whether two pauses are equal in every field, the order of their shiaijo
+ * aside, as Go's state.Pause.Equal. A pause has no id.
+ */
 export function samePause(a, b) {
   return JSON.stringify(normalizePause(a)) === JSON.stringify(normalizePause(b));
 }

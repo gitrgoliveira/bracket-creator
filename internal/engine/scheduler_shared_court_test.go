@@ -418,15 +418,25 @@ func TestSharedCourt_LeagueAnchorIgnoresAConfiguredCourtItDoesNotUse(t *testing.
 		StartTime:                "09:00",
 		PoolMatchDurationSeconds: 180,
 	}
-	matches := []state.MatchResult{{ID: "l1", Court: "A"}, {ID: "l2", Court: "A"}}
+	// Three players: one match a slot, so every match goes on A, the first
+	// shiaijo, and the third waits a slot for its players to rest.
+	matches := []state.MatchResult{
+		{ID: "l1", SideAID: "p1", SideBID: "p2"},
+		{ID: "l2", SideAID: "p1", SideBID: "p3"},
+		{ID: "l3", SideAID: "p2", SideBID: "p3"},
+	}
 	floor := map[string]time.Time{
 		"A": parseClockHHMM("09:30"),
 		"B": parseClockHHMM("12:00"), // no league match plays on B
 	}
 
-	out, _ := assignLeagueSlotTimesFrom(matches, []int{0, 1}, comp, tourn, floor)
+	out, _, _ := dealLeague(matches, comp.Courts, newDayClock(comp, tourn), floor)
+	require.Len(t, out, 3)
+	for _, m := range out {
+		assert.Equal(t, "A", m.Court)
+	}
 	assert.Equal(t, "09:30", out[0].ScheduledAt)
-	assert.Equal(t, "09:35", out[1].ScheduledAt)
+	assert.Equal(t, "09:40", out[1].ScheduledAt, "every match after the first shares a player with the one before, so one slot rests")
 }
 
 // A shared court another competition of the day holds past midnight leaves no

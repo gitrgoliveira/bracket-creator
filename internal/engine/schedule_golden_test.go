@@ -707,9 +707,9 @@ func TestScheduleGolden(t *testing.T) {
 		switch comp.Format {
 		case state.CompFormatLeague:
 			matches := buildLeagueMatches(gc.PlayerCount)
-			ordered, slotIdxs := scheduleLeagueSlots(matches, comp.Courts)
-			ordered, endCursor := assignLeagueSlotTimesFrom(ordered, slotIdxs, comp, tourn, floorTimeMap)
-			maxEnd = endCursor
+			clock := newDayClock(comp, tourn)
+			ordered, _, ends := dealLeague(matches, comp.Courts, clock, floorTimeMap)
+			maxEnd = ends.latest(clock.start)
 			poolCount = len(ordered)
 			koCount = 0
 			for _, m := range ordered {
@@ -722,9 +722,10 @@ func TestScheduleGolden(t *testing.T) {
 
 		case state.CompFormatKnockout:
 			bracket := buildKnockoutBracket(gc.PlayerCount, comp.Courts, gc.Bronze)
-			koEnd := assignBracketMatchSlots(bracket.Rounds, comp, tourn, floorTimeMap)
+			clock := newDayClock(comp, tourn)
+			koEnd := assignBracketMatchSlots(bracket.Rounds, clock, floorTimeMap).latest(clock.start)
 			if gc.Bronze && bracket.ThirdPlaceMatch != nil {
-				scheduleBronze(bracket, comp, tourn)
+				scheduleBronze(bracket, clock)
 			}
 			maxEnd = koEnd
 			if bracket.ThirdPlaceMatch != nil {
@@ -761,7 +762,9 @@ func TestScheduleGolden(t *testing.T) {
 
 		case state.CompFormatMixed:
 			poolMatches, numPools := buildPoolMatches(gc.PlayerCount, comp.PoolSize, comp.Courts)
-			poolMatches, poolEnd := assignPoolMatchSlotsFrom(poolMatches, comp, tourn, floorTimeMap)
+			clock := newDayClock(comp, tourn)
+			poolMatches, poolEnds := assignPoolMatchSlotsFrom(poolMatches, clock, floorTimeMap)
+			poolEnd := poolEnds.latest(clock.start)
 			for _, m := range poolMatches {
 				slots = append(slots, goldenSlot{
 					ID:    m.ID,
@@ -777,9 +780,9 @@ func TestScheduleGolden(t *testing.T) {
 			}
 			bracket := buildKnockoutBracket(qualifiers, comp.Courts, gc.Bronze)
 			koCourtStart := knockoutCourtStart(poolMatches, comp, tourn, floorTimeMap)
-			koEnd := assignBracketMatchSlots(bracket.Rounds, comp, tourn, koCourtStart)
+			koEnd := assignBracketMatchSlots(bracket.Rounds, clock, koCourtStart).latest(clock.start)
 			if gc.Bronze && bracket.ThirdPlaceMatch != nil {
-				scheduleBronze(bracket, comp, tourn)
+				scheduleBronze(bracket, clock)
 			}
 			pushKnockoutPastPools(bracket, comp, tourn, poolMatches)
 

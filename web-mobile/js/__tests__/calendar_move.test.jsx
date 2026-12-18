@@ -99,6 +99,13 @@ describe('snapStart', () => {
     expect(snapStart(780, breaks)).toBe(780);
     expect(snapStart(715, breaks)).toBe(715);
   });
+  it('moves a start only past the pauses of the shiaijo it lands on', () => {
+    const breaks = [{ startMins: 720, endMins: 780, courts: ['B'] }, { startMins: 720, endMins: 750, courts: ['C'] }];
+    expect(snapStart(725, breaks, ['A'])).toBe(725);
+    expect(snapStart(725, breaks, ['B'])).toBe(780);
+    expect(snapStart(725, breaks, ['B', 'C'])).toBe(750);
+    expect(snapStart(725, breaks)).toBe(725);
+  });
   it('keeps a start dropped inside a pause matches go on through', () => {
     expect(snapStart(725, [{ startMins: 720, endMins: 780, matchesGoOn: true }])).toBe(725);
   });

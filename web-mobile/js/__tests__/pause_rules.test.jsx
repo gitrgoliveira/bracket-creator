@@ -8,6 +8,9 @@ import {
   formatClock,
   computePauseRowStatus,
   pauseStopsMatches,
+  pauseCourts,
+  normalizePause,
+  samePause,
 } from '../pause_rules.jsx';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -198,5 +201,45 @@ describe('computePauseRowStatus', () => {
       ];
       expect(computePauseRowStatus(pauses[0], 0, pauses, 1).text).toBe('Matches stop 12:00 to 13:00.');
     });
+  });
+});
+
+describe('pauseCourts', () => {
+  const courts = ['A', 'B', 'C', 'D'];
+  it('holds every shiaijo of the tournament for a pause with no list', () => {
+    expect(pauseCourts({ name: 'Lunch' }, courts)).toEqual(courts);
+    expect(pauseCourts({ name: 'Lunch', courts: [] }, courts)).toEqual(courts);
+  });
+  it('holds the shiaijo it names that the tournament has, in the tournament\'s order', () => {
+    expect(pauseCourts({ courts: ['C', 'A'] }, courts)).toEqual(['A', 'C']);
+    expect(pauseCourts({ courts: ['B', 'E'] }, courts)).toEqual(['B']);
+  });
+  it('holds none when every shiaijo it names is gone', () => {
+    expect(pauseCourts({ courts: ['E'] }, courts)).toEqual([]);
+  });
+  it('tolerates no tournament shiaijo', () => {
+    expect(pauseCourts({ courts: ['A'] }, undefined)).toEqual([]);
+    expect(pauseCourts(undefined, undefined)).toEqual([]);
+  });
+});
+
+describe('normalizePause and samePause keep a pause\'s shiaijo', () => {
+  it('keeps the shiaijo sorted, and none for every shiaijo', () => {
+    expect(normalizePause({ name: ' Lunch ', start: '12:00', length: '1h', courts: ['C', 'A'] }))
+      .toEqual({ name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['A', 'C'] });
+    expect(normalizePause({ name: 'Lunch', courts: [] })).not.toHaveProperty('courts');
+    expect(normalizePause({ name: 'Lunch' })).not.toHaveProperty('courts');
+  });
+  it('does not change the pause it was given', () => {
+    const p = { name: 'Lunch', courts: ['C', 'A'] };
+    normalizePause(p);
+    expect(p.courts).toEqual(['C', 'A']);
+  });
+  it('compares the shiaijo, their order aside', () => {
+    const lunch = { name: 'Lunch', start: '12:00', length: '1h' };
+    expect(samePause({ ...lunch, courts: ['A', 'C'] }, { ...lunch, courts: ['C', 'A'] })).toBe(true);
+    expect(samePause({ ...lunch, courts: ['A'] }, { ...lunch, courts: ['B'] })).toBe(false);
+    expect(samePause({ ...lunch, courts: ['A'] }, lunch)).toBe(false);
+    expect(samePause({ ...lunch, courts: [] }, lunch)).toBe(true);
   });
 });

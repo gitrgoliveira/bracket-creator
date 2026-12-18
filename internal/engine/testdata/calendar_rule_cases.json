@@ -131,6 +131,131 @@
       ]
     }
   ],
+  "shiaijoPauses": [
+    {
+      "name": "a pause for every shiaijo",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch", "start": "12:00", "length": "1h", "day": 0}
+      ],
+      "holds": [["A", "B", "C", "D"]],
+      "skip": [
+        {"court": "A", "at": "12:00", "expected": "13:00"},
+        {"court": "D", "at": "12:30", "expected": "13:00"},
+        {"court": "A", "at": "11:55", "expected": "11:55"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "B"], "at": "12:15", "expected": "13:00"}
+      ]
+    },
+    {
+      "name": "a pause for one shiaijo",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch", "start": "12:00", "length": "1h", "day": 0, "courts": ["B"]}
+      ],
+      "holds": [["B"]],
+      "skip": [
+        {"court": "B", "at": "12:10", "expected": "13:00"},
+        {"court": "A", "at": "12:10", "expected": "12:10"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "B"], "at": "12:10", "expected": "12:10"},
+        {"courts": ["B"], "at": "12:00", "expected": "13:00"}
+      ]
+    },
+    {
+      "name": "a pause for shiaijo that are not neighbours",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch", "start": "12:00", "length": "45m", "day": 0, "courts": ["A", "C"]}
+      ],
+      "holds": [["A", "C"]],
+      "skip": [
+        {"court": "A", "at": "12:00", "expected": "12:45"},
+        {"court": "B", "at": "12:00", "expected": "12:00"},
+        {"court": "C", "at": "12:30", "expected": "12:45"},
+        {"court": "D", "at": "12:30", "expected": "12:30"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "C"], "at": "12:05", "expected": "12:45"},
+        {"courts": ["A", "B", "C"], "at": "12:05", "expected": "12:05"}
+      ]
+    },
+    {
+      "name": "two overlapping pauses sharing one shiaijo join on it",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch A", "start": "12:00", "length": "1h", "day": 0, "courts": ["A", "B"]},
+        {"name": "Lunch B", "start": "12:30", "length": "1h", "day": 0, "courts": ["B", "C"]}
+      ],
+      "holds": [["A", "B"], ["B", "C"]],
+      "skip": [
+        {"court": "A", "at": "12:15", "expected": "13:00"},
+        {"court": "B", "at": "12:15", "expected": "13:30"},
+        {"court": "C", "at": "12:15", "expected": "12:15"},
+        {"court": "C", "at": "12:45", "expected": "13:30"},
+        {"court": "D", "at": "12:45", "expected": "12:45"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "B"], "at": "12:15", "expected": "13:00"},
+        {"courts": ["B", "C"], "at": "12:45", "expected": "13:30"},
+        {"courts": ["B"], "at": "12:00", "expected": "13:30"}
+      ]
+    },
+    {
+      "name": "a pause only for a shiaijo the tournament no longer has holds none",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch", "start": "12:00", "length": "1h", "day": 0, "courts": ["E"]}
+      ],
+      "holds": [[]],
+      "skip": [
+        {"court": "A", "at": "12:15", "expected": "12:15"},
+        {"court": "E", "at": "12:15", "expected": "12:15"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "B", "C", "D"], "at": "12:15", "expected": "12:15"}
+      ]
+    },
+    {
+      "name": "a pause whose matches go on still names its shiaijo and stops none",
+      "courts": ["A", "B"],
+      "pauses": [
+        {"name": "Photos", "start": "12:00", "length": "30m", "day": 0, "matchesGoOn": true, "courts": ["A"]}
+      ],
+      "holds": [["A"]],
+      "skip": [
+        {"court": "A", "at": "12:10", "expected": "12:10"}
+      ],
+      "firstOpen": [
+        {"courts": ["A"], "at": "12:10", "expected": "12:10"}
+      ]
+    },
+    {
+      "name": "a staggered lunch: the first time one shiaijo of a group is open",
+      "courts": ["A", "B", "C", "D"],
+      "pauses": [
+        {"name": "Lunch 1", "start": "12:00", "length": "1h", "day": 0, "courts": ["A", "B"]},
+        {"name": "Lunch 2", "start": "13:00", "length": "1h", "day": 0, "courts": ["C", "D"]},
+        {"name": "Short break", "start": "12:00", "length": "30m", "day": 0, "courts": ["C"]}
+      ],
+      "holds": [["A", "B"], ["C", "D"], ["C"]],
+      "skip": [
+        {"court": "A", "at": "12:30", "expected": "13:00"},
+        {"court": "C", "at": "12:10", "expected": "12:30"},
+        {"court": "C", "at": "13:00", "expected": "14:00"},
+        {"court": "D", "at": "12:10", "expected": "12:10"}
+      ],
+      "firstOpen": [
+        {"courts": ["A", "B", "C", "D"], "at": "12:30", "expected": "12:30"},
+        {"courts": ["A", "B"], "at": "12:30", "expected": "13:00"},
+        {"courts": ["C", "D"], "at": "13:00", "expected": "14:00"},
+        {"courts": ["A", "C"], "at": "12:10", "expected": "12:30"},
+        {"courts": ["A", "B", "C"], "at": "13:15", "expected": "13:15"}
+      ]
+    }
+  ],
   "replayCourt": [
     {
       "name": "simple matches with buffer",

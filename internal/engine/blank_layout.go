@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/excel"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -74,7 +75,19 @@ func (e *Engine) blankLayoutXlsx(comp *state.Competition, tourn *state.Tournamen
 		return nil, err
 	}
 	courts := CompetitionCourts(comp, tourn)
-	layout, err := blankDraw(comp, courts, n)
+	// The floors the draw would start from, so a league is dealt in the
+	// draw's order. A shiaijo another competition holds past midnight refuses
+	// the draw, never the template, which prints no times: it is laid out
+	// without the floors then.
+	onCourts := *comp
+	onCourts.Courts = courts
+	floor, err := e.courtFloorFor(&onCourts, tourn)
+	if errors.Is(err, state.ErrCourtFloorPastMidnight) {
+		floor = nil
+	} else if err != nil {
+		return nil, err
+	}
+	layout, err := blankDraw(comp, tourn, courts, n, floor)
 	if err != nil {
 		return nil, err
 	}
@@ -131,8 +144,10 @@ type blankLayout struct {
 }
 
 // blankDraw draws n empty places over comp's settings, the way runDrawPipeline
-// draws a roster, and stores nothing.
-func blankDraw(comp *state.Competition, courts []string, n int) (*blankLayout, error) {
+// draws a roster, and stores nothing. The pool matches are timed on comp's day
+// in tourn (nil for none) from courtFloor (nil for none), as generatePools
+// times them: a league's order depends on the pauses and the floors.
+func blankDraw(comp *state.Competition, tourn *state.Tournament, courts []string, n int, courtFloor map[string]time.Time) (*blankLayout, error) {
 	// The real draw's own court rule (generateDraw refuses the same count).
 	if err := ValidateCompetitionShiaijoCount(courts, comp.Format); err != nil {
 		return nil, blankUnbuildable(n, err.Error())
@@ -148,14 +163,14 @@ func blankDraw(comp *state.Competition, courts []string, n int) (*blankLayout, e
 	switch c.Format {
 	case state.CompFormatMixed, state.CompFormatLeague:
 		// The draw's own pool phase (formPools, createPoolMatches,
-		// layoutPoolMatches), refusals included, minus the numbering, the start
-		// times and the store.
+		// layoutPoolMatches), refusals included, minus the numbering and the
+		// store.
 		pools, drawCourts, err := formPools(&c, places)
 		if err != nil {
 			return nil, blankUnbuildable(n, err.Error())
 		}
 		hasRounds := createPoolMatches(&c, pools)
-		layout.poolMatches, _ = layoutPoolMatches(&c, pools, drawCourts, hasRounds)
+		layout.poolMatches, _ = layoutPoolMatches(&c, pools, drawCourts, hasRounds, newDayClock(&c, tourn), courtFloor)
 		numberPoolMatchesInPlayingOrder(layout.poolMatches)
 		AttachPoolMatches(pools, layout.poolMatches)
 		layout.pools = pools

@@ -14,11 +14,12 @@ import (
 )
 
 type calendarRuleCasesFile struct {
-	About        string                 `json:"about"`
-	DayBreaks    []dayBreaksTestCase    `json:"dayBreaks"`
-	ReplayCourt  []replayCourtTestCase  `json:"replayCourt"`
-	PastMidnight []pastMidnightTestCase `json:"pastMidnight"`
-	Overlaps     []overlapsTestCase     `json:"overlaps"`
+	About         string                  `json:"about"`
+	DayBreaks     []dayBreaksTestCase     `json:"dayBreaks"`
+	ShiaijoPauses []shiaijoPausesTestCase `json:"shiaijoPauses"`
+	ReplayCourt   []replayCourtTestCase   `json:"replayCourt"`
+	PastMidnight  []pastMidnightTestCase  `json:"pastMidnight"`
+	Overlaps      []overlapsTestCase      `json:"overlaps"`
 }
 
 type dayBreaksTestCase struct {
@@ -31,6 +32,26 @@ type dayBreaksTestCase struct {
 		Start string `json:"start"`
 		End   string `json:"end"`
 	} `json:"expected"`
+}
+
+// shiaijoPausesTestCase is one tournament's shiaijo and pauses, with the
+// shiaijo each pause holds (holds, in pause order), and where the day's clock
+// takes a time on one shiaijo (skip) and on a group of them (firstOpen).
+type shiaijoPausesTestCase struct {
+	Name   string        `json:"name"`
+	Courts []string      `json:"courts"`
+	Pauses []state.Pause `json:"pauses"`
+	Holds  [][]string    `json:"holds"`
+	Skip   []struct {
+		Court    string `json:"court"`
+		At       string `json:"at"`
+		Expected string `json:"expected"`
+	} `json:"skip"`
+	FirstOpen []struct {
+		Courts   []string `json:"courts"`
+		At       string   `json:"at"`
+		Expected string   `json:"expected"`
+	} `json:"firstOpen"`
 }
 
 type replayCourtTestCase struct {
@@ -89,6 +110,38 @@ func TestCalendarRules_DayBreaks(t *testing.T) {
 				endMins := int(windows[i].end.Sub(refMidnight).Minutes())
 				assert.Equal(t, exp.Start, state.FormatClockHHMM(startMins))
 				assert.Equal(t, exp.End, state.FormatClockHHMM(endMins))
+			}
+		})
+	}
+}
+
+// The shiaijo a pause holds (Tournament.PauseHolds) and the day's clock built on
+// it, against the cases the browser's pauseCourts, skipBreaks, firstOpen and
+// snapStart are pinned to.
+func TestCalendarRules_ShiaijoPauses(t *testing.T) {
+	cf := loadCalendarRuleCases(t)
+	require.NotEmpty(t, cf.ShiaijoPauses)
+	for _, tc := range cf.ShiaijoPauses {
+		t.Run(tc.Name, func(t *testing.T) {
+			tourn := &state.Tournament{DurationDays: 1, Courts: tc.Courts, Pauses: tc.Pauses}
+			require.Len(t, tc.Holds, len(tc.Pauses))
+			for i, p := range tc.Pauses {
+				held := []string{}
+				for _, court := range tc.Courts {
+					if tourn.PauseHolds(p, court) {
+						held = append(held, court)
+					}
+				}
+				assert.Equal(t, tc.Holds[i], held, "pause %q", p.Name)
+			}
+			clock := newDayClock(&state.Competition{Courts: tc.Courts, StartTime: "09:00"}, tourn)
+			for _, sk := range tc.Skip {
+				assert.Equal(t, sk.Expected, clock.skip(sk.Court, parseClockHHMM(sk.At)).Format(scheduleClockLayout),
+					"skip %s at %s", sk.Court, sk.At)
+			}
+			for _, fo := range tc.FirstOpen {
+				assert.Equal(t, fo.Expected, clock.firstOpen(fo.Courts, parseClockHHMM(fo.At)).Format(scheduleClockLayout),
+					"firstOpen %v at %s", fo.Courts, fo.At)
 			}
 		})
 	}

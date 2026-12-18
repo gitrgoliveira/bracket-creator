@@ -455,11 +455,19 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 	}
 
 	numCourts := estimateCourtCount(comp, tournament)
+	courtLabels := InheritedDrawCourts(comp.Courts, tournament)
 	comp, tournament = normalizedEstimateInputs(comp, tournament)
 
-	// Common pause parameters (same as the slot assigners).
+	// Common pause parameters (same as the slot assigners): each court is
+	// replayed past the pauses that hold its own shiaijo.
 	// tournament is always non-nil here (copies from caller or zero-value tournCopy).
-	dayStart, breaks := parseCeremonyParams(comp, tournament)
+	clock := newDayClock(comp, tournament)
+	courtBreaks := func(ci int) []breakWindow {
+		if ci < len(courtLabels) {
+			return clock.breaksFor(courtLabels[ci])
+		}
+		return clock.breaksFor("")
+	}
 
 	// Convert clock times back to durations from dayStart.
 	// tournament is always non-nil here (see copy above).
@@ -482,12 +490,13 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 		for ci := 0; ci < numCourts; ci++ {
 			nPool := courtShare(poolCount, numCourts, ci)
 			nKO := courtShare(knockoutCount, numCourts, ci)
+			breaks := courtBreaks(ci)
 			for s := range scenarios {
 				runs := []ReplayRun{
 					{Count: nPool, Minutes: scenarios[s].poolPerMatch},
 					{Count: nKO, Minutes: scenarios[s].knockoutPerMatch},
 				}
-				_, buffered := replayCourt(dayStart, runs, breaks, bufferPct)
+				_, buffered := replayCourt(clock.start, runs, breaks, bufferPct)
 				perCourtLists[s][ci] = int(math.Round(buffered))
 				if buffered > maxDurations[s] {
 					maxDurations[s] = buffered

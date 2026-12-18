@@ -1000,7 +1000,7 @@ func (e *Engine) injectTiebreakerMatches(compID string) ([]state.MatchResult, bo
 		}
 		// Reassign slots so the new TB matches get ScheduledAt values,
 		// keeping operator-adjusted times, and move the knockout past them.
-		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament)
+		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament, injected)
 	})
 	if err != nil {
 		return nil, false, err
@@ -1134,7 +1134,7 @@ func (e *Engine) RunTiebreakerRound(compID, poolName string, memberIDs []string)
 		if tournErr != nil {
 			return tournErr
 		}
-		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament)
+		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament, injected)
 	})
 	if err != nil {
 		return nil, err

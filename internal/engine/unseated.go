@@ -233,7 +233,13 @@ func knockoutFought(b *state.Bracket) bool {
 // and shiaijo, starting on no shiaijo earlier than the old knockout did.
 func (e *Engine) RebuildKnockout(compID string) (*RebuiltKnockout, error) {
 	result := &RebuiltKnockout{}
-	err := e.store.WithTransaction(compID, func(tx state.StoreTx) error {
+	// The pauses each shiaijo's matches are timed around. tournament.md is no
+	// competition file, so it is read before the transaction.
+	tournament, err := e.store.LoadTournament()
+	if err != nil {
+		return nil, err
+	}
+	err = e.store.WithTransaction(compID, func(tx state.StoreTx) error {
 		comp, err := tx.LoadCompetition(compID)
 		if err != nil {
 			return err
@@ -262,7 +268,11 @@ func (e *Engine) RebuildKnockout(compID string) (*RebuiltKnockout, error) {
 		if result.KeptAs, err = tx.SetBracketAside(compID); err != nil {
 			return fmt.Errorf("keeping the old bracket of %s: %w", compID, err)
 		}
-		if err := e.generatePoolPreviewBracket(tx, comp, poolMatches, knockoutStarts(old)); err != nil {
+		// No shiaijo starts earlier than the old knockout did there, and each
+		// match then waits for the matches and pools that feed it (FR8), read
+		// off the stored pool times, which may have been set by hand.
+		poolEnds := storedPoolEnds(poolMatches, newDayClock(comp, tournament), false)
+		if err := e.generatePoolPreviewBracket(tx, comp, tournament, knockoutWaitsFrom(poolEnds, comp, knockoutStarts(old))); err != nil {
 			return err
 		}
 		pools, err := tx.LoadPools(compID)

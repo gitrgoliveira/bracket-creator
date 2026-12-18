@@ -13219,9 +13219,10 @@ components:
             Omitted or empty means every shiaijo, so a pause saved before
             this field existed stops matches everywhere, including a
             shiaijo added later. A full list stays full rather than
-            becoming omitted, so a shiaijo added later is not held by it. A
-            pause naming only shiaijo removed from the tournament is kept
-            stored and holds nothing there.
+            becoming omitted, so a shiaijo added later is not held by it.
+            The pause form never sends a full list: with every box ticked
+            it sends none. A pause naming only shiaijo removed from the
+            tournament is kept stored and holds nothing there.
 
     Competition:
       type: object

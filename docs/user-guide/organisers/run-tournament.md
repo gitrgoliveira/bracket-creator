@@ -779,6 +779,7 @@ The competition **Overview** has an **Est. duration** tile, for example *about 4
 - a pause the schedule skips, because it has no start time or no length yet, with the reason
 - a pause that names only a shiai-jo the tournament no longer has, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*, with a link to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone)
 - a pause that matches go on through
+- when no pause falls on the competition's shiai-jo, a line that reads *No pauses that day*, or *No pauses on its shiaijo that day* when a pause that stops matches falls that day on other shiai-jo only
 
 If the finish falls after midnight, the tile says so.
 
@@ -800,8 +801,6 @@ Use the worst figure for planning the day and the average for a realistic finish
 
 ![The competition Overview for a kachinuki competition: the Average est. duration tile with the best to worst range and the finish time under it, and the strip of per-shiai-jo times and pauses below.](../../screenshots/kachinuki-estimate-range.png)
 
-The strip also says when no pause falls on the competition's shiai-jo. It reads *No pauses that day*, or *No pauses on its shiai-jo that day* when a pause that stops matches falls that day on other shiai-jo only.
-
 ### How an estimate is made
 
 An estimate for a competition that is not drawn yet is worked out by laying out the matches of an empty draw of the same size. It uses the same rules as the real draw: the shiai-jo the competition has, the match lengths, the competition's seeds if it has any, and the pauses that stop matches on each shiai-jo. The finish is therefore the finish the draw will give when no other competition holds those shiai-jo, plus a small allowance for the slowest shiai-jo, which the tournament's timing settings set. An estimate does not read the other competitions on a shared shiai-jo, so a draw that has to wait for them can start and finish later. The Overview, Settings, the **Add competition** form and both calendars all use this one method.
@@ -809,7 +808,7 @@ An estimate for a competition that is not drawn yet is worked out by laying out 
 Two things in the plan can make a finish later than an earlier version showed:
 
 - **A knockout match waits for the matches that feed it.** It never starts before them, wherever they are fought. In pools and knockout it also waits for the last match of each pool its competitors come from, even when that pool is on another shiai-jo.
-- **A league is dealt around a pause.** Nobody fights twice at once or twice in a row, so a small league on several shiai-jo can take longer than an even share of the matches.
+- **A league is dealt so nobody fights twice at once or twice in a row.** A small league on several shiai-jo can therefore take longer than an even share of the matches, with or without a pause.
 
 A competition that is not drawn yet can therefore show a later finish than before the update, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
 
@@ -834,10 +833,10 @@ A pause stops matches on every shiai-jo, or only on the shiai-jo you choose. Eac
 - **Starts at**, a clock time such as `12:00`. An opening or closing ceremony is a pause too, with a start time of its own. Give a closing ceremony the time you expect the last match to end. A pause with no start time is saved, but matches will not stop for it until you give it one.
 - **Length**, how long the pause lasts.
 - **On**, which day it applies to, or **Every day**. This choice appears only for a tournament that lasts more than one day, or for a pause on a day the tournament no longer has. A new or changed pause must be on a day the tournament has. Saving one past the last day is refused with a message naming the pause. A pause can be left on a day the tournament no longer has, because you shortened it. It stays as it was, and matches do not stop for it.
-- **Shiaijo**, a box for **All** and one for each of the tournament's shiai-jo. It shows when the tournament has more than one shiai-jo. A new pause starts with every box ticked. Untick a shiai-jo and matches go on there. Unticking one clears **All**, and ticking the last box again ticks **All**. With no box ticked, **Save pause** is off and the form says *Choose at least one shiaijo.* A pause saved with every box ticked is a pause for all, so a shiai-jo you add to the tournament later is held by it too.
+- **Shiaijo**, a box for **All** and one for each of the tournament's shiai-jo. It shows when the tournament has more than one shiai-jo, and when the pause names a shiai-jo the tournament no longer has. A new pause starts with every box ticked. Untick a shiai-jo and matches go on there. Unticking one clears **All**, and ticking the last box again ticks **All**. With no box ticked, **Save pause** is off and the form says *Choose at least one shiaijo.* A pause saved with every box ticked is a pause for all, so a shiai-jo you add to the tournament later is held by it too.
 - **Matches stop for this pause**, ticked for a new pause. Untick it for a pause that the matches go on through, for example a grading held in another hall while the matches carry on. The calendar still draws that pause on its day, lighter and marked *matches go on*. Match times, estimates and calendar moves do not work around it.
 
-![The form of the Lunch pause, at 12:30 for 1h, with All, A and B ticked under Shiaijo. Its Matches stop for this pause box is ticked, above the line Matches stop 12:30 to 13:30, and the Remove, Cancel and Save pause buttons.](../../screenshots/mobile-pause-editor.png)
+![The form of the Lunch pause, at 12:30 for 1h, with only A ticked under Shiaijo, so All and B are clear. Its Matches stop for this pause box is ticked, above the line Matches stop 12:30 to 13:30 on Shiaijo A, and the Remove, Cancel and Save pause buttons.](../../screenshots/mobile-pause-editor.png)
 
 Every estimate and every new schedule works around the pauses whose **Matches stop for this pause** box is ticked:
 
@@ -958,7 +957,7 @@ Drag a competition's block to another day, start time or shiai-jo. An outline on
 
 Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
 
-Pause times are drawn as bands across each day, over the columns of the shiai-jo the pause holds. A pause for shiai-jo that are not neighbours, such as A and C, is drawn as one band for each run of neighbours, and a click on any of them opens that pause. A click on an empty time beside a band, on a shiai-jo with no pause, offers to add a competition or a pause there, not the pause. A competition's block shows a pause only where the pause holds one of that competition's shiai-jo. A pause that the matches go on through is drawn lighter, and its band ends with *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
+Pause times are drawn as bands across each day, over the columns of the shiai-jo the pause holds. A pause for shiai-jo that are not neighbours, such as A and C, is drawn as one band for each run of neighbours, and a click on any of them opens that pause. A click on an empty time beside a band, on a shiai-jo with no pause, offers to add a competition or a pause there, not the pause. A competition's block shows a pause only where the pause holds one of that competition's shiai-jo. A pause that the matches go on through is drawn lighter and marked *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 
 ![The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual block, with no Move button.](../../screenshots/mobile-calendar-phone.png)
 

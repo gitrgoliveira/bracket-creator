@@ -30,7 +30,7 @@ The repo ships two frontends, both embedded into the Go binary at build time:
 | Surface | Path | Purpose | Stack |
 |---|---|---|---|
 | **Mobile app** | [web-mobile/](web-mobile/) | Tournament admin + spectator/player viewer for the `mobile-app` command. **Primary surface.** | Preact, with JSX compiled to `React.createElement` via esbuild's classic transform (see the `frontend/build` target in the [Makefile](Makefile)). Single >10,000-line `styles.css`. |
-| **Bracket generator** | [web/](web/) | One-shot Excel-bracket generator served by the `serve` command. | Bootstrap 5.3 + plain JS, ~350 lines of overrides |
+| **Bracket generator** | [web/](web/) | One-shot Excel-bracket generator served by the `serve` command. | Bootstrap 5.3 + plain JS, with light overrides in `web/css/styles.css` |
 
 When extending the design system, **mobile-app is the canonical surface**. The bracket generator is a form; keep it functional and visually simple, don't import mobile-app patterns.
 
@@ -122,7 +122,7 @@ Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL
 
 **Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked: never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20); the gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots; a label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
-Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
+Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are `--fs-xs` 11, `--fs-sm` 13, `--fs-base` 16, `--fs-md` 18, `--fs-lg` 22 and `--fs-xl` 26 in `:root`: reference them rather than writing the pixel value. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
 
 | Size | Use |
 |---|---|
@@ -135,7 +135,7 @@ Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between
 | 14px | Compact card/list titles, modal body emphasis: ~30 uses |
 | 15px | Body text |
 | 16–18px | Card titles, modal titles |
-| 22px | Large scoreboard numbers (`.sb-name`, `.match-detail-card__ippons-val`, `.stat-box .v`) |
+| 22px | Large scoreboard numbers (`.sb-name`, `.engi-counter__value`, `.stat-box .v`) |
 | 24px | Secondary headings / large modal numerals |
 | 26px | Page-head titles |
 | 28px | Player-viewer hero (`.my-match__name`): intentionally larger than page-head so the player's name dominates on the viewer screen |
@@ -297,15 +297,15 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 [styles.css](web-mobile/css/styles.css)
 
-`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Variants: `.card--pad-lg` (28px), `.card--flat` (no shadow). Tournament-list items use `.tcard` instead (grid item with hover elevation).
+`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Variant: `.card--pad-lg` (28px). Tournament-list items use `.tcard` instead (grid item with hover elevation).
 
 ### Form fields
 
-`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus ring (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. For dense controls (in modals/tables), use `.input--sm`. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
+`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus ring (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
 
 ### Tables: `.table`, `.pool__table`
 
-Sentence-case, untracked 12px column headers, 13px body, `--line-2` row separators, hover row tint. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green bg + `▲` marker) to mark players progressing to the knockout.
+Sentence-case, untracked column headers, `--line-2` row separators, hover row tint. `.table` uses 12px headers and a 13.5px body; `.pool__table` uses 10.5px headers and a 13px body. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green background and a badge) to mark players progressing to the knockout.
 
 ### Badges: `.badge`
 
@@ -365,10 +365,10 @@ The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--
 
 ### Pools: `.pool`, `.pools-grid`
 
-Auto-fill grid (320px min). Each pool is a card with `.pool__table` inside. `.pool--done` recolors the wrapper to `--accent-soft`.
+One column, or two in landscape from 580px. Each pool is a card with `.pool__table` inside. `.pool--done` has a rule but no screen sets it.
 
 Row modifiers on `<tr>` inside `.pool__table`:
-- `tr.advancing`: light-green background + `▲` marker: player progressing to knockout.
+- `tr.advancing`: light-green background and a badge: player progressing to knockout. It carries no `▲`, which is the hansoku mark.
 - `tr.pool__row--me`: translucent navy tint (`rgba(29,53,87,0.07)`): the followed player (viewer).
 - `tr.pool__row--tied`: amber fill (`--warn-soft`), background-only (same row-tint idiom as `pool__row--me`): two or more competitors tied on all ranking criteria. Scoped as `.pool__table tr.pool__row--tied` so the amber wins over `.advancing` (green) and `.pool__row--me` (navy). Appears only once the tie is observable (pool all-complete for pools format; emerging-tie trigger for league format). Clears automatically when the tie resolves. Uses amber tokens only: never `--red` (Aka/danger) or `--accent` (running state).
 
@@ -413,11 +413,11 @@ Grid: `60px (court) | 70px (time) | 1fr (matchup) | auto (actions)`. `--running`
 
 ### Podium: `.podium-step--{1,2,3}`
 
-Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). Gold/silver/bronze gradients are component-local; don't lift them into tokens.
+Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`.
 
 ### "My Match" hero: `.my-match`
 
-Player-viewer-only. Solid `--accent` background, `--accent-fg` text. The only place white-on-navy body text appears.
+Player-viewer-only. Solid `--accent` background, `--accent-fg` text.
 
 ### Registration desk: `.rd-*`
 
@@ -539,8 +539,8 @@ Before introducing a new component, color, or pattern:
 
 1. **Reuse first.** Check the component list in §4: there is almost always a match (especially for status badges, cards, table rows).
 2. **Extend, don't fork.** A new button shape is a `.btn--<modifier>`, not a new `.action-button`.
-3. **Token-only colors, with four carve-outs.** If you need a hex literal in a CSS rule, you probably need a new token in `:root`: add it there and reference it. Four existing exceptions: (a) the **status palette** in §3 (badge-only colors that live inside `.badge--*` blocks, never lifted into other components), (b) the **podium gold/silver/bronze gradients** in `.podium-step--*`, (c) the **Aka/Shiro side colors**, which point 4 below sanctions and which live inside their own side blocks (`.sb-side--*`, `.tvd-side--*`, `.bc-side--*` and their siblings), and (d) the **announcement banner's amber gradient** (`.announcement-banner`), whose two stops are a designed amber-600 to amber-700 pair with no token for the lighter one: tokenising only the dark stop would let the pair drift apart if `--warn` ever moved. New exceptions need to be argued for, not assumed: and the decision-chip inline styles ([§4 Match cards](#match-cards--bc-match)) are debt, not a precedent. If a hue repeats across components, make it a token, as the `--ok*` ramp does.
-4. **Domain-specific is fine.** Match-side colors and podium gradients live inside their component blocks intentionally. Don't generalize them.
+3. **Token-only colors.** No rule outside `:root` holds a hex literal: add a token there and reference it. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours are still not lifted into other components.
+4. **Domain-specific is fine.** Match-side colors and the podium fills live inside their component blocks intentionally. Don't generalize them.
 5. **Verify visually.** UI changes are validated in a running browser via `make run-mobile`, not by diff inspection: see [CLAUDE.md](CLAUDE.md) "Common Pitfalls".
 6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `sched-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.
 

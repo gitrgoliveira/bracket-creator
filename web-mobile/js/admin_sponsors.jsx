@@ -22,8 +22,8 @@
 //     "sponsorLink". The parent clears its own `error` as the draft changes.
 
 import { useUnsavedInput } from './app_version.jsx';
-import { imageFileProblem, useRegisterInput, HeldFileRow, inputErrorProps, InputError } from './admin_branding.jsx';
-import { publicURLProblem } from './tournament_form.jsx';
+import { imageFileProblem, useRegisterInput, HeldFileRow } from './admin_branding.jsx';
+import { publicURLProblem, inputErrorProps, InputError } from './tournament_form.jsx';
 
 const { useState, useRef, useEffect } = React;
 
@@ -173,8 +173,9 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
       )}
       {list.length >= MAX_SPONSORS ? <SponsorCapReached /> : (
         // No <form> here: this section can sit inside the new tournament form,
-        // and Enter in a sponsor's box must not create the tournament.
-        <div onKeyDown={(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); add(); } }}>
+        // and Enter in a sponsor's box must not create the tournament. The Enter
+        // that confirms an IME conversion is the box's own, never an Add.
+        <div onKeyDown={(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === "Enter" && e.target.tagName === "INPUT" && e.target.type !== "file") { e.preventDefault(); add(); } }}>
           <SponsorFields
             name={draft.name}
             link={draft.link}

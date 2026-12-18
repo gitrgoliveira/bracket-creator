@@ -13,8 +13,6 @@ const Stub = (name) => {
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  SponsorsManager: Stub('SponsorsManager'),
-  BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
   API: {
     // The Public URL field's address status refreshes on server events.

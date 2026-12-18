@@ -1,5 +1,5 @@
 {
-  "about": "The web-address and length rules of the tournament form, shared by the server (public_url_cases_test.go: validateHTTPURL, validateURLHasHost and the MaxLen* caps) and the browser (tournament_form.jsx: publicURLProblem, httpURLProblem, TOURNAMENT_MAX_LEN), so the two cannot drift apart. publicURL is the Public URL's outcome (scheme and host), link the map link's and website link's (scheme only): ok, scheme (must start with http:// or https://) or host (must include a host).",
+  "about": "The web-address, length and count rules of the tournament form (and the logo and sponsor pictures' size and count), shared by the server (public_url_cases_test.go: validateHTTPURL, validateURLHasHost and the MaxLen* caps) and the browser (tournament_form.jsx: publicURLProblem, httpURLProblem, TOURNAMENT_MAX_LEN; admin_branding.jsx: IMAGE_MAX_BYTES; admin_sponsors.jsx: MAX_SPONSORS), so the two cannot drift apart. publicURL is the Public URL's outcome (scheme and host), link the map link's and website link's (scheme only): ok, scheme (must start with http:// or https://) or host (must include a host). A case marked serverOnly is one only the server refuses: the browser's host rule is coarse and lets it through.",
   "maxLengths": {
     "name": 200,
     "venue": 200,
@@ -14,6 +14,8 @@
     "contactValue": 200
   },
   "maxContacts": 10,
+  "maxSponsors": 6,
+  "maxImageBytes": 1048576,
   "cases": [
     { "name": "empty", "value": "", "publicURL": "ok", "link": "ok" },
     { "name": "https with a host", "value": "https://my-tournament.example.com", "publicURL": "ok", "link": "ok" },
@@ -32,14 +34,20 @@
     { "name": "empty host before a path", "value": "https:///cup", "publicURL": "host", "link": "ok" },
     { "name": "user and no host", "value": "https://user@", "publicURL": "host", "link": "ok" },
     { "name": "space in the host", "value": "https://exa mple.com", "publicURL": "host", "link": "ok" },
-    { "name": "pipe in the host", "value": "http://exa|mple.com", "publicURL": "host", "link": "ok" },
+    { "name": "pipe in the host", "value": "http://exa|mple.com", "publicURL": "host", "link": "ok", "serverOnly": true },
     { "name": "port not a number", "value": "http://example.com:abc", "publicURL": "host", "link": "ok" },
     { "name": "IPv6 not closed", "value": "http://[::1", "publicURL": "host", "link": "ok" },
-    { "name": "bad escape in the host", "value": "http://exa%zzmple.com", "publicURL": "host", "link": "ok" },
-    { "name": "low escape in the host", "value": "http://exa%41mple.com", "publicURL": "host", "link": "ok" },
-    { "name": "bad escape in the path", "value": "http://example.com/%zz", "publicURL": "host", "link": "ok" },
-    { "name": "bad escape in the fragment", "value": "http://example.com/#%zz", "publicURL": "host", "link": "ok" },
+    { "name": "bad escape in the host", "value": "http://exa%zzmple.com", "publicURL": "host", "link": "ok", "serverOnly": true },
+    { "name": "low escape in the host", "value": "http://exa%41mple.com", "publicURL": "host", "link": "ok", "serverOnly": true },
+    { "name": "bad escape in the path", "value": "http://example.com/%zz", "publicURL": "host", "link": "ok", "serverOnly": true },
+    { "name": "bad escape in the fragment", "value": "http://example.com/#%zz", "publicURL": "host", "link": "ok", "serverOnly": true },
     { "name": "space in the user", "value": "http://us er@example.com", "publicURL": "host", "link": "ok" },
+    { "name": "colons in a host with no brackets", "value": "http://fe80::1:8080", "publicURL": "host", "link": "ok" },
+    { "name": "two ports", "value": "http://a:b:80", "publicURL": "host", "link": "ok" },
+    { "name": "empty IPv6", "value": "http://[]", "publicURL": "host", "link": "ok" },
+    { "name": "IPv6 that is not an address", "value": "http://[abc]", "publicURL": "host", "link": "ok", "serverOnly": true },
+    { "name": "bad escape in the user", "value": "http://us%zzer@example.com", "publicURL": "host", "link": "ok", "serverOnly": true },
+    { "name": "space in the path", "value": "http://example.com/a b", "publicURL": "ok", "link": "ok" },
     { "name": "tab in the address", "value": "http://exa\tmple.com", "publicURL": "host", "link": "ok" }
   ]
 }

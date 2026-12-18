@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
 // publicURLCases is testdata/public_url_cases.json: the web-address rules and
@@ -16,9 +18,11 @@ import (
 // reads too (tournament_main_fields_validation.test.jsx), so a form that
 // refuses an address before saving refuses exactly what the server would.
 type publicURLCases struct {
-	MaxLengths  map[string]int `json:"maxLengths"`
-	MaxContacts int            `json:"maxContacts"`
-	Cases       []struct {
+	MaxLengths    map[string]int `json:"maxLengths"`
+	MaxContacts   int            `json:"maxContacts"`
+	MaxSponsors   int            `json:"maxSponsors"`
+	MaxImageBytes int64          `json:"maxImageBytes"`
+	Cases         []struct {
 		Name      string `json:"name"`
 		Value     string `json:"value"`
 		PublicURL string `json:"publicURL"`
@@ -85,4 +89,7 @@ func TestPublicURLCases_LengthCapsMatchTheServer(t *testing.T) {
 	}
 	assert.Equal(t, want, c.MaxLengths)
 	assert.Equal(t, MaxTournamentContacts, c.MaxContacts)
+	assert.Equal(t, state.MaxSponsors, c.MaxSponsors)
+	assert.EqualValues(t, BrandingMaxFileBytes, c.MaxImageBytes)
+	assert.EqualValues(t, SponsorMaxFileBytes, c.MaxImageBytes)
 }

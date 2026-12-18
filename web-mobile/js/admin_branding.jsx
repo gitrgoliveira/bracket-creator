@@ -20,6 +20,7 @@
 import { useLatestRef } from './latest_ref.jsx';
 import { normalizeTheme, BRANDING_DEFAULTS } from './branding_theme.jsx';
 import { CheckboxField } from './competition_fields.jsx';
+import { inputErrorProps, InputError } from './tournament_form.jsx';
 
 const { useState, useRef, useEffect } = React;
 
@@ -63,19 +64,6 @@ export function useObjectURL(file) {
     return () => { if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(made); };
   }, [file]);
   return url;
-}
-
-// The a11y of an input with a mistake beside it: aria-invalid, and the
-// mistake's id added to the input's aria-describedby.
-export function inputErrorProps(inputId, message) {
-  return message
-    ? { "aria-invalid": "true", "aria-describedby": `${inputId}-error` }
-    : {};
-}
-
-export function InputError({ inputId, message }) {
-  if (!message) return null;
-  return <div className="field__error" role="alert" id={`${inputId}-error`}>{message}</div>;
 }
 
 // useRegisterInput: registers an input's ref under its field's name in the

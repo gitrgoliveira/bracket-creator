@@ -125,7 +125,9 @@ export function validateMainFields({ name, date, durationDays, courts, pass }, {
 // The server's web-address rules (validateHTTPURL and validateURLHasHost,
 // internal/mobileapp/validation.go), mirrored so both forms refuse a bad
 // address before saving: Edit details' save closes the form before a refusal
-// could come back. Pinned to the Go rules by public_url_cases.json.
+// could come back. The scheme rule is the server's exactly; the host rule
+// refuses the common mistakes and may let an odd address through that the
+// server refuses. Both are pinned by public_url_cases.json.
 const NEEDS_SCHEME = "must start with http:// or https://";
 const NEEDS_HOST = "must include a host (e.g. https://my-tournament.example.com)";
 
@@ -135,26 +137,7 @@ export function httpURLProblem(value) {
   return lower.startsWith("http://") || lower.startsWith("https://") ? null : NEEDS_SCHEME;
 }
 
-const HEX = /^[0-9a-fA-F]{2}$/;
-function escapesValid(s, host) {
-  for (let i = 0; i < s.length; i++) {
-    if (s[i] !== "%") continue;
-    const hex = s.slice(i + 1, i + 3);
-    if (!HEX.test(hex)) return false;
-    // Go's host unescape takes only %25 or an escape of a byte from 0x80 up.
-    if (host && parseInt(hex[0], 16) < 8 && hex !== "25") return false;
-    i += 2;
-  }
-  return true;
-}
-// A host byte Go's url.Parse refuses (shouldEscape in encodeHost mode).
-const HOST_CHAR = /^[A-Za-z0-9\-._~!$&'()*+,;=:[\]<>"%\u0080-￿]$/;
-const USERINFO_CHAR = /^[A-Za-z0-9\-._:~!$&'()*+,;=%@]$/;
-const validPort = (p) => p === "" || /^:[0-9]*$/.test(p);
-const everyChar = (s, re) => {
-  for (const c of s) if (!re.test(c)) return false;
-  return true;
-};
+const validPort = (p) => /^:?[0-9]*$/.test(p);
 // Go's url.Parse refuses an ASCII control byte anywhere in the address.
 const hasControlByte = (s) => {
   for (let i = 0; i < s.length; i++) {
@@ -164,30 +147,25 @@ const hasControlByte = (s) => {
   return false;
 };
 
-// urlHostProblem: whether Go's url.Parse finds a host in an http(s) address.
+// urlHostProblem: whether an http(s) address has a host, judged coarsely on
+// purpose: the mistakes an operator makes (no host, a space or a stray colon in
+// it, a port that is not a number, a bracket left open). The server's
+// url.Parse stays the judge of the rest (an odd byte in the host, a bad %
+// escape, which cases in public_url_cases.json mark serverOnly), and a refusal
+// of those comes back as the save's alert.
 function urlHostProblem(value) {
   if (!value) return null;
   if (hasControlByte(value)) return NEEDS_HOST;
-  const hash = value.indexOf("#");
-  const beforeFragment = hash >= 0 ? value.slice(0, hash) : value;
-  if (hash >= 0 && !escapesValid(value.slice(hash + 1), false)) return NEEDS_HOST;
-  const q = beforeFragment.indexOf("?");
-  const rest = (q >= 0 ? beforeFragment.slice(0, q) : beforeFragment).replace(/^[a-z]+:\/\//i, "");
-  const slash = rest.indexOf("/");
-  const authority = slash >= 0 ? rest.slice(0, slash) : rest;
-  if (slash >= 0 && !escapesValid(rest.slice(slash), false)) return NEEDS_HOST;
-  const at = authority.lastIndexOf("@");
-  if (at >= 0 && !everyChar(authority.slice(0, at), USERINFO_CHAR)) return NEEDS_HOST;
-  const host = authority.slice(at + 1);
+  const authority = value.replace(/^[a-z]+:\/\//i, "").split(/[/?#]/, 1)[0];
+  if (/\s/.test(authority)) return NEEDS_HOST;
+  const host = authority.slice(authority.lastIndexOf("@") + 1);
+  if (host === "") return NEEDS_HOST;
   if (host.startsWith("[")) {
-    const close = host.lastIndexOf("]");
-    if (close < 0 || !validPort(host.slice(close + 1))) return NEEDS_HOST;
-  } else {
-    const colon = host.lastIndexOf(":");
-    if (colon >= 0 && !validPort(host.slice(colon))) return NEEDS_HOST;
+    const close = host.indexOf("]");
+    return close > 1 && validPort(host.slice(close + 1)) ? null : NEEDS_HOST;
   }
-  if (!everyChar(host, HOST_CHAR) || !escapesValid(host, true)) return NEEDS_HOST;
-  return host === "" ? NEEDS_HOST : null;
+  const colon = host.indexOf(":");
+  return colon < 0 || validPort(host.slice(colon)) ? null : NEEDS_HOST;
 }
 
 // publicURLProblem: the Public URL needs the scheme and a host.
@@ -293,25 +271,34 @@ function registerRef(fieldRefs, field) {
   return (el) => { if (fieldRefs) fieldRefs[field] = el; };
 }
 
-// The a11y and identity of one field's input: its id, aria-invalid while the
-// mistake is its own, and aria-describedby with the mistake's id ADDED to any
-// it already had.
-function fieldProps(field, { idPrefix, errorField, error, fieldRefs, describedBy = [] }) {
-  const id = fieldInputId(idPrefix, field);
-  const invalid = !!error && errorField === field;
-  const ids = [...describedBy, invalid && `${id}-error`].filter(Boolean);
+// The a11y of an input with a mistake beside it: aria-invalid, and the
+// mistake's id ADDED to any ids the input is already described by. Every form
+// field's input is built on it, the branding and sponsor boxes' too.
+export function inputErrorProps(inputId, message, describedBy = []) {
+  const ids = [...describedBy, message && `${inputId}-error`].filter(Boolean);
   return {
-    id,
-    ref: registerRef(fieldRefs, field),
-    "aria-invalid": invalid ? "true" : undefined,
+    "aria-invalid": message ? "true" : undefined,
     "aria-describedby": ids.length > 0 ? ids.join(" ") : undefined,
   };
 }
 
+// InputError: an input's mistake, directly under it.
+export function InputError({ inputId, message }) {
+  if (!message) return null;
+  return <div className="field__error" role="alert" id={`${inputId}-error`}>{message}</div>;
+}
+
+// The a11y and identity of one field's input: its id and ref, and the mistake
+// while it is the field's own.
+function fieldProps(field, { idPrefix, errorField, error, fieldRefs, describedBy = [] }) {
+  const id = fieldInputId(idPrefix, field);
+  const own = !!error && errorField === field;
+  return { id, ref: registerRef(fieldRefs, field), ...inputErrorProps(id, own ? error : null, describedBy) };
+}
+
 // FieldErrorLine: a field's mistake, directly under its input.
 export function FieldErrorLine({ field, idPrefix, errorField, error }) {
-  if (!error || errorField !== field) return null;
-  return <div className="field__error" role="alert" id={`${fieldInputId(idPrefix, field)}-error`}>{error}</div>;
+  return <InputError inputId={fieldInputId(idPrefix, field)} message={errorField === field ? error : null} />;
 }
 
 const TYPE_HINT_OFFICIATED = "An operator manages scoring and bracket progression. All admin actions require the admin password. This is the standard setup.";

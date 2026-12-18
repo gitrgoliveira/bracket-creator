@@ -275,6 +275,17 @@ describe('Sponsors, held', () => {
     expect(onList).toHaveBeenCalledTimes(1);
   });
 
+  // The keyCode 229 an IME's Enter carries (the test's React wrapper has no
+  // isComposing, which the page's native event has).
+  it('does not add on the Enter that confirms an IME conversion', async () => {
+    const onList = vi.fn();
+    render(<HeldSponsorsHost onList={onList} />);
+    await type('Sponsor name', 'Northside');
+    await choose(logoInput(), [image('crest.png')]);
+    await act(async () => { fireEvent.keyDown(screen.getByLabelText('Sponsor name'), { key: 'Enter', keyCode: 229 }); });
+    expect(onList).not.toHaveBeenCalled();
+  });
+
   it("stops at the server's cap and opens again after a Remove", async () => {
     const start = Array.from({ length: sponsors.MAX_SPONSORS }, (_, i) => ({ key: i + 1, name: `S${i}`, link: '', file: image(`${i}.png`) }));
     render(<HeldSponsorsHost start={start} />);

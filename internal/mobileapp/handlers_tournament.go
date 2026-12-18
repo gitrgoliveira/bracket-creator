@@ -335,11 +335,11 @@ func (e *courtsInUseError) Error() string {
 		strings.Join(e.courts, ", "), strings.Join(e.blockers, "; "))
 }
 
-// sentence is the refusal as the operator reads it: the app shows a body's
-// `message` as a whole sentence, so the queue's alert adds no "Re-enter it."
-// after it (bc-rrsh r9 L4).
-func (e *courtsInUseError) sentence() string {
-	return strings.Join(e.blockers, "; ") + "."
+// message is the refusal without the courts field's name, like every other
+// single-field refusal's `message` (respondTournamentRefusal): the form puts its
+// own label in front of it, and the queue's alert tells `error` whole.
+func (e *courtsInUseError) message() string {
+	return "cannot lose a shiaijo a competition still uses: " + strings.Join(e.blockers, "; ")
 }
 
 // guardCourtRemoval runs checkCourtRemoval and answers the request itself when
@@ -361,7 +361,7 @@ func guardCourtRemoval(c *gin.Context, store *state.Store, courts []string) bool
 		return false
 	}
 	if validationErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validationErr.Error(), "field": "courts", "message": validationErr.sentence()})
+		respondTournamentRefusal(c, refuseField("courts", validationErr.Error(), validationErr.message()))
 		return false
 	}
 	return true
@@ -424,7 +424,7 @@ func courtRefusal(err error) error {
 // {error, field, message}: `error` is the sentence it has always been, `field`
 // the JSON field name (contacts[i].value and contacts[i].label as given,
 // contacts for the list itself) and `message` the sentence without the field's
-// name, the key the court-removal refusal already uses. A refusal with no field
+// name, which includes the court-removal refusal. A refusal with no field
 // (a pause that names none) keeps {error}. POST and PUT both answer through it,
 // so the two never differ.
 func respondTournamentRefusal(c *gin.Context, err error) {

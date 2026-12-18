@@ -2,7 +2,7 @@
 // address rules both forms check before saving, and the reading of a server
 // refusal that names its field (tournament_form.jsx).
 //
-// The address rules and the length caps are pinned to the server's by the
+// The address rules, the length caps and the picture and sponsor limits are pinned to the server's by the
 // shared table internal/mobileapp/testdata/public_url_cases.json, which the Go
 // test public_url_cases_test.go reads too.
 import { describe, it, expect } from 'vitest';
@@ -14,6 +14,8 @@ import {
   fieldOfServerRefusal, contactsForSave, sectionOfField, fieldInputId,
   TOURNAMENT_MAX_LEN, MAX_CONTACTS, SECTION_PUBLIC,
 } from '../tournament_form.jsx';
+import { IMAGE_MAX_BYTES } from '../admin_branding.jsx';
+import { MAX_SPONSORS } from '../admin_sponsors.jsx';
 import { DATE_ERR_INVALID_FORMAT, DATE_ERR_YEAR_RANGE, MAX_COURTS, MAX_TOURNAMENT_DURATION_DAYS } from '../admin_helpers.jsx';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -72,7 +74,7 @@ describe('validateMainFields', () => {
 describe('the web address rules (shared public_url_cases.json)', () => {
   for (const tc of table.cases) {
     it(tc.name, () => {
-      expect(outcome(publicURLProblem(tc.value))).toBe(tc.publicURL);
+      expect(outcome(publicURLProblem(tc.value))).toBe(tc.serverOnly ? 'ok' : tc.publicURL);
       expect(outcome(httpURLProblem(tc.value))).toBe(tc.link);
     });
   }
@@ -80,6 +82,8 @@ describe('the web address rules (shared public_url_cases.json)', () => {
   it('caps every field at the server length', () => {
     expect(TOURNAMENT_MAX_LEN).toEqual(table.maxLengths);
     expect(MAX_CONTACTS).toBe(table.maxContacts);
+    expect(MAX_SPONSORS).toBe(table.maxSponsors);
+    expect(IMAGE_MAX_BYTES).toBe(table.maxImageBytes);
   });
 });
 
@@ -121,6 +125,9 @@ describe('fieldOfServerRefusal', () => {
       field: 'name', message: 'Tournament Name is required.', section: null,
     });
     expect(fieldOfServerRefusal(refusal('password', 'is required')).message).toBe('Admin Password is required.');
+    // The court-removal refusal is worded like the rest: the label first, then the rest of the sentence.
+    expect(fieldOfServerRefusal(refusal('courts', 'cannot lose a shiaijo a competition still uses: "Mudansha" uses shiaijo D')).message)
+      .toBe('Number of Shiaijo cannot lose a shiaijo a competition still uses: "Mudansha" uses shiaijo D.');
   });
 
   it('words a length cap for a reader', () => {

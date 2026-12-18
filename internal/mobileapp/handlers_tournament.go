@@ -361,7 +361,7 @@ func guardCourtRemoval(c *gin.Context, store *state.Store, courts []string) bool
 		return false
 	}
 	if validationErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validationErr.Error(), "message": validationErr.sentence()})
+		c.JSON(http.StatusBadRequest, gin.H{"error": validationErr.Error(), "field": "courts", "message": validationErr.sentence()})
 		return false
 	}
 	return true

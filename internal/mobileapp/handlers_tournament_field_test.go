@@ -104,6 +104,12 @@ func TestCreateTournament_RefusalNamesItsField(t *testing.T) {
 		}, "courts", "", ""},
 		{"no courts", func(b map[string]any) { b["courts"] = []string{} },
 			"courts", "", ""},
+		{"duplicate court label", func(b map[string]any) { b["courts"] = []string{"A", "A"} },
+			"courts", `duplicate court label "A"`, `courts[1]: duplicate court label "A"`},
+		{"empty court label", func(b map[string]any) { b["courts"] = []string{"A", ""} },
+			"courts", "court label cannot be empty", "courts[1]: court label cannot be empty"},
+		{"multi-character court label", func(b map[string]any) { b["courts"] = []string{"AB"} },
+			"courts", `court label "AB" must be a single character`, `courts[0]: court label "AB" must be a single character`},
 		{"empty password", func(b map[string]any) { b["password"] = "" },
 			"password", "is required", "admin password is required"},
 	}
@@ -178,4 +184,45 @@ func TestUpdateTournament_RefusalNamesItsFieldLikeCreate(t *testing.T) {
 	require.NotNil(t, fromPut.Field)
 	assert.Equal(t, "name", *fromPut.Field)
 	assert.Equal(t, "tournament name is required", fromPut.Error)
+}
+
+// The settings PUT words a refused date, duration, courts and password the way
+// the create does: the same field, the same sentence without the field's name.
+func TestUpdateTournament_RefusalNamesEachSettingsField(t *testing.T) {
+	cases := []struct {
+		name        string
+		change      func(tour *state.Tournament)
+		wantField   string
+		wantMessage string
+	}{
+		{"bad date", func(tour *state.Tournament) { tour.Date = "2026-06-01" },
+			"date", "must be DD-MM-YYYY"},
+		{"too many days", func(tour *state.Tournament) { tour.DurationDays = MaxTournamentDurationDays + 1 },
+			"durationDays", ""},
+		{"duplicate court label", func(tour *state.Tournament) { tour.Courts = []string{"A", "A"} },
+			"courts", `duplicate court label "A"`},
+		{"multi-character court label", func(tour *state.Tournament) { tour.Courts = []string{"AB"} },
+			"courts", `court label "AB" must be a single character`},
+		{"no courts", func(tour *state.Tournament) { tour.Courts = []string{} },
+			"courts", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			r := pauseTestRouter(t, t.TempDir())
+			require.Equal(t, http.StatusCreated, postTournamentBody(t, r, validCreateBody()).Code)
+			tour := getTournamentJSON(t, r)
+			tc.change(&tour)
+			got := decodeRefusal(t, putTournamentJSON(t, r, tour))
+
+			require.NotNil(t, got.Field, "the refusal names no field: %s", got.Error)
+			require.NotNil(t, got.Message, "the refusal carries no message: %s", got.Error)
+			assert.Equal(t, tc.wantField, *got.Field)
+			assert.NotEmpty(t, *got.Message)
+			assert.False(t, strings.HasPrefix(*got.Message, tc.wantField),
+				"message %q repeats the field name", *got.Message)
+			if tc.wantMessage != "" {
+				assert.Equal(t, tc.wantMessage, *got.Message)
+			}
+		})
+	}
 }

@@ -74,10 +74,13 @@ func TestPutTournamentRefusesToOrphanACompetitionsShiaijo(t *testing.T) {
 	// bc-rrsh r9: the refusal names the competition and nothing else, as a
 	// whole sentence the app shows without "Re-enter it." after it.
 	var refusal struct {
+		Field   string `json:"field"`
 		Message string `json:"message"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &refusal))
 	assert.Equal(t, `"Mudansha" uses shiaijo D.`, refusal.Message)
+	// The refusal belongs to the courts field, like every other single-field one.
+	assert.Equal(t, "courts", refusal.Field)
 
 	// Nothing changed on disk: the operator's venue keeps its 4 shiaijo, and
 	// the competition keeps the allocation it is running on.

@@ -257,6 +257,14 @@ describe('a create that got no answer', () => {
     await create();
     expect(screen.getByTestId('create-tournament-error')).toHaveTextContent('This server already has a tournament. Reload this page and sign in with its admin password.');
   });
+
+  it('forgets the public page the visitor came from, so the reload it asks for reaches the sign-in', async () => {
+    window.sessionStorage.setItem('bcSoughtPage', '/competitions/x');
+    await mount();
+    post.mockResolvedValueOnce(answer(401, { error: 'invalid admin password' }));
+    await create();
+    expect(window.sessionStorage.getItem('bcSoughtPage')).toBeNull();
+  });
 });
 
 describe('a locked server', () => {

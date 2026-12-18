@@ -11,6 +11,7 @@
 // undoes the tournament: it is handed to the dashboard, which names it.
 
 import { useUnsavedInput } from './app_version.jsx';
+import { takeSoughtPage } from './bundle_crossing.jsx';
 import {
   TournamentMainFields, OptionalHeading, FormSection, PublicInfoSection, CompetitorNamesSection,
   SECTION_PUBLIC, SECTION_NAMES, SECTION_BRANDING, SECTION_SPONSORS, sectionOfField,
@@ -181,7 +182,12 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
     }
     if (err && err.status === 401) {
       if (locked) showMistake("password", WRONG_LOCKED_PASSWORD);
-      else showMistake(null, ALREADY_CREATED);
+      else {
+        // The tournament exists and the message sends the organiser to its
+        // sign-in: the public page they came from must not bounce the reload.
+        takeSoughtPage();
+        showMistake(null, ALREADY_CREATED);
+      }
       return;
     }
     const refused = fieldOfServerRefusal(err, { contactRows });

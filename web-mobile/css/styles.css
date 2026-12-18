@@ -12658,10 +12658,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* A link's 44 px touch area (.btn--link::before) would reach the line above
-   it where the lines sit 22 px apart: give each line the room of its area. */
+   it where the lines sit 22 px apart: give each line the room of its area,
+   and a gap between lines, so a wrapped line's link sits closer to its own
+   words than to the next line's. */
 @media (pointer: coarse) {
   .cal-unused-pauses {
-    gap: 0;
+    gap: 8px;
   }
   .cal-unused-pause {
     display: flex;
@@ -12949,10 +12951,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   clip: auto;
   white-space: normal;
 }
-/* Its height is its time's, as little as 10 px: it grows to hold the name. */
+/* Its height is its time's, as little as 10 px: it only grows, to hold the
+   name, and keeps the height a taller pause has, so the focus ring marks all
+   of it. */
 .cal-pause-band--edit:focus-visible:has(> .sr-only) {
-  height: auto !important;
-  min-height: 24px;
+  min-height: max-content;
+  padding-block: 4px;
 }
 
 /* A pause on some shiaijo only: its band has sides, since where it ends is

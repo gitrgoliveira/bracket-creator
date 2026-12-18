@@ -717,6 +717,17 @@ describe('admin_calendar pure layout helper', () => {
       expect(body).toMatch(/z-index:\s*3;/);
     });
 
+    it('lets a focused covered pause band only grow, keeping the height a taller pause has', () => {
+      const body = ruleBody('\\.cal-pause-band--edit:focus-visible:has\\(> \\.sr-only\\)');
+      expect(body).toMatch(/min-height:\s*max-content;/);
+      expect(body).not.toMatch(/height:\s*auto/);
+    });
+
+    it('keeps space between the unused-pause lines on a touch screen', () => {
+      const coarse = (css.match(/@media \(pointer: coarse\)\s*\{[\s\S]*?\n\}/g) || []).join('\n');
+      expect(coarse).toMatch(/\.cal-unused-pauses\s*\{\s*gap:\s*8px;/);
+    });
+
     it('keeps the sticky viewer header and tabs above the sticky calendar clock column', () => {
       const headZ = zIndexOf('\\.viewer__head');
       const tabsZ = zIndexOf('\\.viewer__tabs');

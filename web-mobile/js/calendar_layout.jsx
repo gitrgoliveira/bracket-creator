@@ -536,6 +536,44 @@ const PAUSE_WRAP_PAD_PX = 4;
 const PAUSE_CHAR_PX = 6.5;
 // The side space the label leaves inside its columns.
 const PAUSE_LABEL_SIDE_PX = 16;
+// The least a pause band is drawn at: it is a button on the organiser's page,
+// and WCAG 2.5.8 wants a touch target of 24 px.
+const PAUSE_TOUCH_PX = 24;
+
+/**
+ * How many lines words take in room px, wrapped as a browser wraps them: word
+ * by word, a word that does not fit the line going to the next, and a word
+ * wider than a line broken where the line ends. Counting characters over the
+ * room instead came out a line short, since a line is left part empty.
+ */
+export function pauseWrapLines(text, room) {
+  let lines = 1;
+  let used = 0;
+  String(text).split(/\s+/).filter(Boolean).forEach((word) => {
+    const w = word.length * PAUSE_CHAR_PX;
+    if (used > 0 && used + PAUSE_CHAR_PX + w <= room) {
+      used += PAUSE_CHAR_PX + w;
+      return;
+    }
+    if (used > 0) lines += 1;
+    const extra = Math.max(0, Math.ceil(w / room) - 1);
+    lines += extra;
+    used = w - extra * room;
+  });
+  return lines;
+}
+
+/**
+ * The opaque pause bands drawn after others (laterBreaks, in drawing order),
+ * which paint over an earlier band's words, as the stretches
+ * pauseLabelStretch and pauseLabelSpan read from blocks. A band that matches go
+ * on through is transparent and covers nothing.
+ */
+export function laterBandCovers(laterBreaks, courts) {
+  return (laterBreaks || []).filter((b) => !b.matchesGoOn).flatMap((b) => pauseLaneRuns(b, courts).map((run) => ({
+    startMins: pauseStart(b), endMins: pauseEnd(b), minCourtIdx: run.first, maxCourtIdx: run.last,
+  })));
+}
 
 /**
  * Where a pause band's words go and how tall the box must be to show them whole
@@ -553,9 +591,9 @@ export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, l
   const { lane, from, to } = stretch;
   const span = pauseLabelSpan(blocks, lane, lanes[lanes.length - 1], from, to);
   const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
-  const lines = Math.max(1, Math.ceil((text.length * PAUSE_CHAR_PX) / room));
+  const lines = pauseWrapLines(text, room);
   const pad = lines > 1 ? 2 * PAUSE_WRAP_PAD_PX : 0;
-  return { lane, from, to, span, lines, height: lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad };
+  return { lane, from, to, span, lines, height: Math.max(PAUSE_TOUCH_PX, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad) };
 }
 
 // A pause on some shiaijo only: the calendar's data names them only then.
@@ -587,8 +625,10 @@ export const runLanes = (run) => Array.from({ length: run.last - run.first + 1 }
 export function pauseNeeds({ days, blocks, courts, laneWidth }) {
   return (days || []).flatMap((day) => {
     const onDay = blocks.filter((b) => b.day === day.day);
-    return (day.breaks || []).flatMap((b) => pauseLaneRuns(b, courts).flatMap((run) => {
-      const fit = pauseLabelFit(onDay, courts.length, pauseStart(b), pauseEnd(b), runLanes(run), pauseBandText(b), laneWidth);
+    return (day.breaks || []).flatMap((b, i, all) => pauseLaneRuns(b, courts).flatMap((run) => {
+      // Later bands paint over this one, so its words keep clear of them.
+      const covers = [...onDay, ...laterBandCovers(all.slice(i + 1), courts)];
+      const fit = pauseLabelFit(covers, courts.length, pauseStart(b), pauseEnd(b), runLanes(run), pauseBandText(b), laneWidth);
       return fit.lane === null ? [] : [{ start: fit.from, end: fit.to, px: fit.height }];
     }));
   });

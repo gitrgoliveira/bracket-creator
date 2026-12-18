@@ -5,7 +5,7 @@
 // that change anything. What sits where is calendar_layout.jsx's.
 
 import {
-  formatDayDate, isPartPause, pauseBandText, pauseEnd, pauseLabelFit, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
+  formatDayDate, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLabelFit, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { Icon } from './icon.jsx';
@@ -232,17 +232,19 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                 {/* Day pause bands (under blocks). A pause for every shiaijo is
                     one band across the day; one for some shiaijo is a band over
                     each run of neighbouring columns it holds. */}
-                {withPauseKeys(day.breaks).flatMap(({ key, item: b }) => {
+                {withPauseKeys(day.breaks).flatMap(({ key, item: b }, i, all) => {
                   const bStart = pauseStart(b);
                   const bEnd = pauseEnd(b);
                   const part = isPartPause(b);
                   const text = pauseBandText(b);
                   const runs = part ? pauseLaneRuns(b, courts) : [{ first: 0, last: courts.length - 1 }];
+                  // Bands drawn after this one paint over it: keep its words clear of them.
+                  const covers = [...dayBlocks, ...laterBandCovers(all.slice(i + 1).map((e) => e.item), courts)];
                   return runs.map((run) => {
                     // A band names itself in the lane with the longest free
                     // stretch during the pause, and the scale made that
                     // stretch tall enough for its words to show whole.
-                    const fit = pauseLabelFit(dayBlocks, courts.length, bStart, bEnd, runLanes(run), text, laneWidth);
+                    const fit = pauseLabelFit(covers, courts.length, bStart, bEnd, runLanes(run), text, laneWidth);
                     const labelLane = fit.lane;
                     const partial = labelLane !== null && (fit.from > bStart || fit.to < bEnd);
                     const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';

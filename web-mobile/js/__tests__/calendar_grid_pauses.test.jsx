@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNeeds, timeScale } from '../calendar_layout.jsx';
+import { laterBandCovers, pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNeeds, pauseWrapLines, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -103,15 +103,25 @@ describe('pauseLabelSpan', () => {
 describe('pauseLabelFit', () => {
   const text = 'Equipment check 15:00 to 15:15';
   it('needs one line when the words fit the column', () => {
-    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, from: 900, to: 960, lines: 1, height: 17 });
+    expect(pauseLabelFit([], 4, 900, 960, [1], text, 400)).toMatchObject({ lane: 1, from: 900, to: 960, lines: 1, height: 24 });
   });
   it('needs the lines its words wrap to in a narrow column', () => {
     const fit = pauseLabelFit([], 4, 900, 915, [1], text, 120);
     expect(fit.lane).toBe(1);
     expect(fit.from).toBe(900);
     expect(fit.to).toBe(915);
-    expect(fit.lines).toBe(Math.ceil((text.length * 6.5) / (120 - 16)));
+    expect(fit.lines).toBe(2);
     expect(fit.height).toBe(fit.lines * 15 + 2 + 8);
+  });
+  it('is at least 24 px tall, the touch target a pause button needs', () => {
+    expect(pauseLabelFit([], 4, 900, 915, [1], 'Lunch', 400).height).toBe(24);
+  });
+  it('keeps clear of a later opaque band, and not of one matches go on through', () => {
+    const later = [{ name: 'Grading', startMins: 900, endMins: 960, courts: ['B'] }];
+    const covers = laterBandCovers(later, ['A', 'B']);
+    expect(covers).toEqual([{ startMins: 900, endMins: 960, minCourtIdx: 1, maxCourtIdx: 1 }]);
+    expect(pauseLabelFit(covers, 2, 900, 960, [0, 1], text, 120)).toMatchObject({ lane: 0, from: 900, to: 960 });
+    expect(laterBandCovers([{ ...later[0], matchesGoOn: true }], ['A', 'B'])).toEqual([]);
   });
   it('wraps inside the free columns of the stretch and gives null when no stretch reaches 10 minutes', () => {
     const over = { startMins: 910, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };
@@ -131,6 +141,20 @@ describe('pauseLabelFit', () => {
   it('considers every lane when candidates is omitted', () => {
     expect(pauseLabelFit([], 4, 900, 960, undefined, text, 400))
       .toMatchObject({ lane: 0, from: 900, to: 960, span: 4 });
+  });
+});
+
+describe('pauseWrapLines', () => {
+  it('counts a line short of its room, as a browser wraps by words', () => {
+    // Each word is 6.5 px a letter: two 7-letter words need 91 px and a space 6.5.
+    expect(pauseWrapLines('abcdefg abcdefg', 100)).toBe(1);
+    expect(pauseWrapLines('abcdefg abcdefg', 95)).toBe(2);
+    // Three 6-letter words in 60 px: one to a line, where characters over room reckon two lines.
+    expect(pauseWrapLines('abcdef abcdef abcdef', 60)).toBe(3);
+  });
+  it('breaks a word wider than the room where the line ends', () => {
+    expect(pauseWrapLines('abcdefghijklmnopqrst', 65)).toBe(2);
+    expect(pauseWrapLines('', 65)).toBe(1);
   });
 });
 
@@ -177,6 +201,17 @@ describe('pauseNeeds', () => {
     const needs = pauseNeeds({ days: [{ day: 1, breaks: [lunch] }], blocks: [block], courts: ['A', 'B'], laneWidth: 110 });
     expect(needs).toHaveLength(1);
     expect(needs[0]).toMatchObject({ start: 934, end: 990 });
+  });
+  it('asks a pause nothing on a column a later band covers, and the free column its room', () => {
+    const early = { name: 'Equipment check', start: '', end: '', startMins: 900, endMins: 960, courts: ['A', 'B'] };
+    const later = { name: 'Grading', start: '', end: '', startMins: 900, endMins: 960, courts: ['A'] };
+    const needs = pauseNeeds({ days: [{ day: 1, breaks: [early, later] }], blocks: [], courts: ['A', 'B'], laneWidth: 110 });
+    expect(needs).toHaveLength(2);
+    // The earlier band's words go to the column B, a single column wide, so they wrap taller.
+    const alone = pauseNeeds({ days: [{ day: 1, breaks: [early] }], blocks: [], courts: ['A', 'B'], laneWidth: 110 });
+    expect(needs[0].px).toBeGreaterThanOrEqual(alone[0].px);
+    const covering = { ...later, courts: ['A', 'B'] };
+    expect(pauseNeeds({ days: [{ day: 1, breaks: [early, covering] }], blocks: [], courts: ['A', 'B'], laneWidth: 110 })).toHaveLength(1);
   });
   it('asks nothing for a band every block covers', () => {
     const block = { day: 1, startMins: 800, endMins: 1000, minCourtIdx: 1, maxCourtIdx: 1 };

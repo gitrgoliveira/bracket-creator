@@ -840,13 +840,13 @@ A pause stops matches on every shiai-jo, or only on the shiai-jo you choose. Eac
 
 Every estimate and every new schedule works around the pauses whose **Matches stop for this pause** box is ticked:
 
-- A match whose start time falls inside a pause moves to the end of that pause, on the shiai-jo the pause holds only. Matches on the other shiai-jo are not affected.
+- A match whose start time falls inside a pause on its shiai-jo moves to the end of that pause. Matches on the other shiai-jo are not affected.
 - A match that starts just before a pause is not shortened or moved, so it may run into the pause.
 - Pauses that overlap count as one longer pause on a shiai-jo they both hold. The form says so, and names the shiai-jo unless both pauses are for all of them. A pause on A and a pause on B at the same time are not joined.
 
 A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The form names the drawn competitions on a shiai-jo the pause had or now has, under *Already drawn, keeps its times*.
 
-To give a drawn competition times that follow a changed pause, [move it](#moving-a-competition-on-the-calendar) to another start time, or change its **Start time** in **Settings**. Either one re-times its matches by the current pauses. You can also discard the draw and draw again. **Auto-schedule competition** is not a way to do this, because it does not look at pauses.
+To give a drawn competition times that follow a changed pause, [move it](#moving-a-competition-on-the-calendar) to another start time, or change its **Start time** in **Settings**. Either one re-times its matches by the current pauses. To keep the same start time, move the competition to another start time and then back to its start. You can also discard the draw and draw again. **Auto-schedule competition** is not a way to do this, because it does not look at pauses.
 
 A tournament saved by an earlier version is converted when the server starts. A restored backup that still carries the old settings is converted as the restore finishes. The old settings become pauses:
 
@@ -871,9 +871,9 @@ To let the shiai-jo break for lunch one group after another, add one pause for e
 
 Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
 
-A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with each match planned at 5 minutes (what the default 3:00 gives), starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end, and the final waits for both semi-finals. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
+A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with each match planned at 5 minutes (what the default 3:00 gives), starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end and starts at 13:00, and the final waits for both semi-finals and starts at 13:05. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
 
-Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw and a move of a drawn competition give a match a time by them again. A knockout match that pool bouts now run into, because a bout was added or moved, is only pushed later, and keeps any later time you set by hand.
+Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw and a move of a drawn competition give a match a time by them again. A knockout match that pool bouts now run into, because a bout was added or moved, is only pushed later, and keeps any later time you set by hand. A shiai-jo whose knockout has already started is left alone, and no match is pushed past 23:59. **Rebuild the knockout** gives the new matches times by the same rules, and none starts earlier than the old knockout did on its shiai-jo.
 
 #### A pause for a shiai-jo that is gone
 
@@ -970,7 +970,7 @@ A competition that is already drawn moves by day and start time only, and keeps 
 - A time you set by hand.
 - A pause you added or changed.
 - Another competition you moved.
-- A draw made by an earlier version of the app, before a knockout match waited for the matches that feed it and before a league was dealt around a pause.
+- A draw made by an earlier version of the app.
 
 The message then says so, and those matches get new times too. If no match would change its time, the move is saved without asking. The competition and its matches are saved together, or not at all. Changing the **Date** or **Start time** in the competition's **Settings** does the same, with the same message before you save.
 

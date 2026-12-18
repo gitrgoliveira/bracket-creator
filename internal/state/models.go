@@ -28,7 +28,7 @@ import (
 //
 // Courts names the shiaijo the pause is for, stored sorted. No list means
 // every shiaijo, so a pause saved before the field, and one saved with every
-// shiaijo ticked, stops matches everywhere, a shiaijo added later included;
+// shiaijo ticked, holds every shiaijo, a shiaijo added later included;
 // a save writes no key for it, so an old tournament.md needs no write-back and
 // keeps its version. Ask Tournament.PauseHolds, never the field. A slice keeps
 // Pause from being compared with ==: compare with Equal.

@@ -122,7 +122,7 @@ Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL
 
 **Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked: never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20); the gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots; a label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
-Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (11, 11.5, 12.5, 14, 17, 24); treat them as drift to fold back, not as license to invent more.
+Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 17); treat them as drift to fold back, not as license to invent more.
 
 | Size | Use |
 |---|---|
@@ -141,7 +141,7 @@ Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between
 | 28px | Player-viewer hero (`.my-match__name`): intentionally larger than page-head so the player's name dominates on the viewer screen |
 | 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and nothing else. The single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
 
-The former in-between strays (11.5 / 12.5 / 9.5 / 14.5 / 17 / 30) were folded into the scale; `9 / 11 / 14 / 24` are promoted as real sizes (they were used consistently, not accidentally). A few `8` and `20` px values remain on specialized scoreboard surfaces: reconcile when next touching those.
+`9 / 11 / 14 / 24` are real sizes of the scale. The few `8` and `20` px values on specialized scoreboard surfaces are not: reconcile when next touching those.
 
 Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (podium step numbers, running strip); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
 
@@ -207,7 +207,7 @@ Reduced motion is handled by several `@media (prefers-reduced-motion: reduce)` b
 
 ### Breakpoints
 
-Six breakpoint-related media queries exist; match them rather than inventing new ones. (A seventh `@media (prefers-reduced-motion: reduce)` block handles accessibility: see above.)
+Reuse these queries rather than inventing new ones. Reduced motion is handled separately: see §3 Motion.
 
 | Query | Trigger |
 |---|---|
@@ -239,7 +239,7 @@ If a new overlay doesn't fit one of these, lift the layer for the entire band ra
 
 Each component lives in `web-mobile/css/styles.css` and is composed in [web-mobile/js/](web-mobile/js/) via Preact's `React.createElement` (after esbuild). Class naming is loosely BEM with `--` for variants and `is-active` / `.is-` for boolean states.
 
-> **On the line numbers below:** they're accurate at time of writing but `styles.css` is >10,000 lines and edits shift them. If a link points to the wrong rule, **grep the class name in `styles.css`**: that's the durable lookup. New entries should prefer class-name references over line numbers.
+> Entries name the class or symbol; search for it in `styles.css` or the linked module.
 
 ### Index
 
@@ -302,26 +302,26 @@ Sentence-case, untracked 12px column headers, 13px body, `--line-2` row separato
 
 ### Badges: `.badge`
 
-Variant maps to tournament status, **not** to severity. Use `<StatusBadge status={...}/>` from [ui.jsx#L12](web-mobile/js/ui.jsx#L12): don't write the class manually unless adding a new status type. Running dot via `<span className="dot dot--running"/>`.
+Variant maps to tournament status, **not** to severity. Use `<StatusBadge status={...}/>` from [ui.jsx](web-mobile/js/ui.jsx): don't write the class manually unless adding a new status type. Running dot via `<span className="dot dot--running"/>`.
 
 ### Match cards: `.bc-match`
 
 [styles.css](web-mobile/css/styles.css)
 
-Layout variants (composed by [bracket.jsx#L562](web-mobile/js/bracket.jsx#L562) as `bc-match--v${variant}`):
+Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
 - **Default**: plain `.bc-match` (variant `1` carries no extra rules, so passing `variant=1` is equivalent to the default)
 - `bc-match--v2`: filled sides, used in the viewer's "now playing" surface ([styles.css](web-mobile/css/styles.css))
 - `bc-match--v3`: compact, used in dense round columns ([styles.css](web-mobile/css/styles.css))
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
-Side composition (via `PlayerLine` in [bracket.jsx#L448](web-mobile/js/bracket.jsx#L448)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar; v2 floods `--red`/`--accent`). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
+Side composition (via `PlayerLine` in [bracket.jsx](web-mobile/js/bracket.jsx)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar; v2 floods `--red`/`--accent`). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
 
 Meta-row chips (rendered inside `.bc-match-meta`): `.bc-court`, `.bc-time`, `.bc-running` (**`--accent` navy**, 700-weight "● Now": running state, not red), `.bc-bye-tag` (BYE marker, `--ink-4`), `.bc-draw` (X for hikiwake, `--ink-3`), `.bc-encho` ((E), `--accent`, 10px 700), `.bc-decision-chip` ((DH), `--accent`, 10px 700).
 
 #### Match marks on the card
 
-The marks follow the score sheet's two kinds (refer to [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "The middle is a closed set"). Source: [bracket.jsx#L552-L576](web-mobile/js/bracket.jsx#L552).
+The marks follow the score sheet's two kinds (refer to [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "The middle is a closed set"). Source: [bracket.jsx](web-mobile/js/bracket.jsx).
 
 | Mark | Meaning | Where | Class | Color |
 |---|---|---|---|---|
@@ -345,7 +345,7 @@ The one rule that spans **every** surface showing a matchup: scoreboard, score e
 | **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal (use `--shiro-edge` only on dark TV/overlay surfaces) | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
 | **Aka** (Red) | `--red-soft` tint, or solid `--red` when emphasized | `--red` | no badge: the tint carries it. Same `sr-only` rule | **right** (horizontal) / **top** (bracket tree) |
 
-The hatch on Shiro is load-bearing, and more so now that the badge is gone: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue that lets the text badge go. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side. (Until 2026-09-20 this section specified a framed-white `#fff` + `--accent` badge; bc-sccl removed every one, so that rule now has no subject.)
+The hatch on Shiro is load-bearing, and more so now that the badge is gone: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue that lets the text badge go. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side.
 
 **Color area scales with the component** (Principle 2):
 
@@ -368,7 +368,7 @@ Row modifiers on `<tr>` inside `.pool__table`:
 
 ### Modals: `.modal-backdrop > .modal`
 
-`.modal--lg` widens to 720px (default 460). Always wire `useEscapeToClose(onClose)` from [ui.jsx#L664](web-mobile/js/ui.jsx#L664): every modal in the app supports Escape, and operators rely on it.
+`.modal--lg` widens to 720px (default 460). Always wire `useEscapeToClose(onClose)` from [ui.jsx](web-mobile/js/ui.jsx): every modal in the app supports Escape, and operators rely on it.
 
 ### Toasts: `.toast`
 
@@ -471,7 +471,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 ## 6. Accessibility
 
 - **Contrast**: `--ink-4` is the floor at 4.7:1 on `--surface` (WCAG AA). For tournament-critical surfaces that must survive venue glare, use `--ink-1` (~18:1, AAA). Don't introduce new gray tokens without re-checking contrast.
-- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule.jsx](web-mobile/js/admin_schedule.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx#L698](web-mobile/js/ui.jsx#L698)) so they don't clobber inputs.
+- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs.
 - **Touch**: `@media (pointer: coarse)` blocks bump padding on dense controls. The internal floor is ≥ 36px on shared surfaces and ≥ 44px under coarse pointers: note that platform guidance (Apple HIG, WCAG 2.5.5 AAA) wants 44px universally; the 36px floor is a pragmatic choice for laptop-mouse admin surfaces, not a target to aim for. Test any new dense surface on a tablet before merging.
 - **Focus rings**: text-entry controls use the `--focus-ring` token (3px `--accent-soft`); buttons use `outline: 2px solid var(--accent)`. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
 - **Motion**: every ambient animation is gated behind `prefers-reduced-motion: reduce`, but there is no single global block to add to. Gate any new animation as described in §3 Motion, with its keyframes in `styles.css`.
@@ -516,7 +516,7 @@ Shared primitives live in [web-mobile/js/ui.jsx](web-mobile/js/ui.jsx) and are a
 
 ### Build pipeline
 
-`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`), then `//go:embed web-mobile/*` baked into the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
+`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`), The `//go:embed web-mobile/...` lines in `main.go` then embed `dist/`, `index.html`, the two icons and `vendor/fonts` in the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
 
 ## 8. Bracket generator (`web/`)
 

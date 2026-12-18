@@ -573,6 +573,10 @@ export const recipes = [
       await page.locator('#sponsor-logo').setInputFiles(await pictureFile(page, STRIP_SVG, 'northside-bogu.png'));
       await page.getByRole('button', { name: 'Add sponsor', exact: true }).click();
       await page.getByText('Uploaded when you create the tournament', { exact: true }).waitFor({ state: 'visible' });
+      // The form moves the focus to the name box just after the sponsor is
+      // added. The runner clears the focus before the shot, so wait for it
+      // here: landing later, it left a focus ring in some captures.
+      await page.locator('#sponsor-name:focus').waitFor({ state: 'visible' });
     },
   },
 

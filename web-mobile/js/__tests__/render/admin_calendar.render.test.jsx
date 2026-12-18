@@ -217,6 +217,8 @@ describe('AdminCalendarPage render tests', () => {
         fireEvent.click(screen.getByRole('button', { name: '+ Add a pause' }));
         expect(screen.getByRole('dialog', { name: 'Add a pause' })).toBeInTheDocument();
         expect(screen.getByLabelText('Starts at')).toHaveValue('');
+        // The dialog sits at the top so the tick boxes never move when the lines below them come and go.
+        expect(screen.getByTestId('cal-pause-dialog').parentElement).toHaveClass('modal-backdrop--top');
       });
 
       it('a click on a pause opens it, and the calendar is read again once the change is saved', async () => {
@@ -479,6 +481,8 @@ describe('AdminCalendarPage render tests', () => {
       // Fully covered by Open: no visible label peeks out, while the button keeps its accessible name.
       expect(lunch.querySelector('.cal-pause-band__label')).toBeNull();
       expect(lunch.querySelector('.sr-only').textContent).toBe('Lunch 12:00 to 13:00, Shiaijo A and B');
+      // The focus rule reveals it by the child combinator.
+      expect(lunch.querySelector(':scope > .sr-only')).not.toBeNull();
 
       const late = bandsOf(container, 'Late lunch');
       expect(late.map((b) => [b.style.left, b.style.width, b.getAttribute('title')])).toEqual([

@@ -105,7 +105,7 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
   };
 
   return (
-    <div className="modal-backdrop" ref={openedRef} onClickCapture={onClickCapture} onClick={onClose}>
+    <div className="modal-backdrop modal-backdrop--top" ref={openedRef} onClickCapture={onClickCapture} onClick={onClose}>
       <div className="shiaijo-move-confirm cal-move-dialog" role="dialog" aria-modal="true" ref={boxRef}
         aria-labelledby="cal-pause-title" data-testid="cal-pause-dialog" onClick={(e) => e.stopPropagation()}>
         <h3 id="cal-pause-title" className="shiaijo-move-confirm__title">{original ? original.name || 'Pause' : 'Add a pause'}</h3>

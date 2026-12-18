@@ -2996,6 +2996,10 @@ a:hover {
 .modal-backdrop--dialog {
   z-index: 1100;
 }
+/* A dialog whose height changes while it is used stays put at the top, so a control the finger is on never moves. */
+.modal-backdrop--top {
+  place-items: start center;
+}
 
 /* Court-reassignment confirmation, a small, centred confirm card. Moving a
    match to another shiaijo takes it off this court, so it's gated here. */
@@ -12911,6 +12915,18 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   z-index: 3;
+}
+/* A band every block covers has only its hidden name, so a keyboard user's
+   focus shows it. The child combinator matters: the visible label's own nested
+   sr-only span (shiaijo list) must not be un-hidden. */
+.cal-pause-band--edit:focus-visible > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
 }
 
 /* A pause on some shiaijo only: its band has sides, since where it ends is

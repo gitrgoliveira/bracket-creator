@@ -168,6 +168,12 @@ describe('the withdrawn warning', () => {
     expect(textOf(warning())).toContain('This version (2.8.0) was withdrawn.Install 2.8.1.');
   });
 
+  it('keeps the verb and the version together, so the version never wraps alone', async () => {
+    await openPage(ok(WITHDRAWN));
+    // textOf folds a non-breaking space into a plain one, so read the raw text.
+    expect(warning().textContent).toContain('Install\u00a02.8.1.');
+  });
+
   it('with no newer release, names none and opens the releases list', async () => {
     await openPage(ok({ ...WITHDRAWN, latest: 'v2.8.0', releaseURL: `${RELEASES}/tag/v2.8.0`, newer: false }));
     const box = warning();

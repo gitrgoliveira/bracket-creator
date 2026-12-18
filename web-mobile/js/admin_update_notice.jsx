@@ -118,7 +118,7 @@ export function UpdateNotice() {
 
   if (due === 'withdrawn') {
     // With no newer release out there is nothing to install yet.
-    const advice = [answer.withdrawnReason, answer.newer ? `Install ${latest}.` : ''].filter(Boolean).join(' ');
+    const advice = [answer.withdrawnReason, answer.newer ? `Install\u00a0${latest}.` : ''].filter(Boolean).join(' ');
     return (
       <section ref={boxRef} className="update-notice update-notice--withdrawn" aria-label="This version was withdrawn" data-testid="update-warning">
         <span className="update-notice__icon"><Icon name="triangle-alert" size={22} /></span>

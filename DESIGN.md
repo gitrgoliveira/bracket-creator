@@ -48,14 +48,14 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 
    Progress indicators (the loading spinner's rotation, the "Syncing…" dot's opacity fade) sit outside this principle entirely: they mean "work is under way," not "look here," so they may animate without being either a warning or an action. What keeps them distinct from a pulse is that they run only while the work does, and stop when it finishes.
 4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css](web-mobile/css/styles.css). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
-5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
+5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → draw-ready → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
 6. **Domain coupling is allowed.** Class names like `.bc-tree`, `.pool__table`, `.podium-step` exist because they map 1:1 to bracket concepts. Don't generalize a `.match-card` into a `.list-row`: readability wins.
 
 ## 3. Design tokens
 
 All tokens are defined in the `:root` block in [styles.css](web-mobile/css/styles.css). Reference them via `var(--name)`: never hardcode hex or px scales. The file is >10,000 lines on purpose; search before adding, but file growth is not a budget.
 
-**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: call sites drift apart on the fallback's value. A fallback is legitimate in one case, a token that is **optional by design** because JS sets it at runtime and absent is a normal state: set per element (`var(--msb-scale, 1)`, `var(--bar-fill, 0)`) or published from a measured height, some on the root (`--topbar-stack-h`, `--team-pin-h`, `--team-dock-h`). If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
+**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: call sites drift apart on the fallback's value. A fallback is legitimate in one case, a token that is **optional by design** because JS sets it at runtime and absent is a normal state: set per element (`var(--msb-scale, 1)`, `var(--bar-fill, 0)`) or published from a measured height, some on the root (for example `--topbar-stack-h`, `--team-pin-h`, `--team-dock-h`, `--court-control-h`, `--swap-banner-h`, `--posters-pin-h`). If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
 
 ### Color
 
@@ -68,7 +68,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--red-soft` | `#fde7e8` | Aka (Red) side tint (score editor, bracket, pool/schedule rows) |
 | `--danger` | `var(--red)` | **Semantic alias of `--red`** for error/destructive intent (error text/borders, the hansoku ▲, invalid-input outlines, **unsaved work: a refused or parked write whose results have not reached the server**). Prefer `--danger` over `--red` when the meaning is "error", not "Aka side": it reads at the call site and keeps the value single-sourced. Never use for running state. **Unsaved results are danger, not caution:** amber is a warning and work at risk of being lost is bigger than that, so a parked-write state takes red even though it also implies an operator action. |
 | `--danger-soft` | `var(--red-soft)` | Soft danger tint: faint error backgrounds. Alias of `--red-soft`. |
-| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (a static amber banner such as `.alert--warn`: see Principle 3), but pulse hue is no longer fixed to amber, or to any single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
+| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (a static amber banner such as `.alert--warn`: see Principle 3), but a pulse has no fixed hue, amber or any other single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
 | `--warn-strong` | `#f59e0b` | Saturated amber-500 accent border for status pills |
 | `--warn-soft` | `#fffbeb` | Warning fill (amber-50): `.alert--warn`, `.tag-badge--warn`, offline pill background |
 | `--warn-border` | `#fde68a` | Warning hairline border (amber-200) |
@@ -81,7 +81,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--ok-ink` | `#166534` | Strongest success text, AA on `--ok-soft` (green-800) |
 | `--shiro-edge` | `#2a3346` | Shiro framing on dark surfaces (rare; most Shiro frames use `--accent`) |
 | `--shiro-hatch` | `rgba(42,51,70,0.07)` | 45° diagonal hatch on the Shiro side |
-| `--aka-bright` | `#ff3b3b` | Luminous Aka red for dark TV/overlay surfaces (scoreboard glow) |
+| `--aka-bright` | `#ff3b3b` | Luminous Aka red for dark TV/overlay surfaces; used only by the `.tvd-*` rules, which no JSX renders |
 | `--white-side` | `#f6f7fb` | Shiro (White) side background: **not** pure white, to keep both sides visually weighted |
 | `--ink` | `#1a1d24` | Body text |
 | `--ink-1` | `#111827` | **AAA-grade text (~18:1 on white)**: tournament-critical numerals, glossary terms, score displays. Use when `--ink` isn't dark enough. |
@@ -108,6 +108,8 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `knockout` | `#ecfdf5` | `#065f46` | `#a7f3d0` |
 | `completed` | `--accent-soft` | `--accent` | `--accent-line` |
 | `archive` | `#f8fafc` | `--ink-3` | `--line` |
+| `draw-ready` | `#eff6ff` | `#1d4ed8` | `#bfdbfe` |
+| `draw-preparing` (public view of a hidden draw) | `#f8fafc` | `--ink-2` | `--line`, dashed |
 
 ### Typography
 
@@ -116,7 +118,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--font` | Archivo → BC Symbols → system faces |
 | `--font-mono` | JetBrains Mono → BC Symbols → system monospace |
 | `--font-display` | Archivo → BC Symbols → SF Pro Display (hero titles only) |
-| `--font-impact` | Anton → Archivo (scoreboard numerals, big side labels) |
+| `--font-impact` | Anton → Archivo (used only by the `.tvd-*` scoreboard rules, which no JSX renders) |
 
 Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest), subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`), and add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not: an icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
 
@@ -129,10 +131,10 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are
 | 9px | Micro tags/markers (`.pmf__checkin-tag`, scoreboard micro-labels) |
 | 10px | Decision chips, encho marker (`.bc-decision-chip`, `.bc-encho`) |
 | 10.5px | Pill labels, court tags, table column headers |
-| 11px | Dense secondary meta (rail sub-text, row meta, chips): load-bearing |
+| 11px | Dense secondary meta (rail sub-text, row meta, chips) and status badges: load-bearing |
 | 12px | Hints, breadcrumbs, secondary meta |
-| 13–13.5px | Buttons, inputs, badges, bracket sides |
-| 14px | Compact card/list titles, modal body emphasis |
+| 13–13.5px | Buttons, bracket sides |
+| 14px | Inputs (`.input`, `.textarea`, `.select`), compact card/list titles, modal body emphasis |
 | 15px | Top bar, pool and viewer titles, large buttons |
 | 16px | Body text (`--fs-base`) |
 | 16–18px | Card titles, modal titles |
@@ -154,8 +156,8 @@ There is no formal scale; the conventions are honest rather than aspirational. R
 
 | Token | Value | Use |
 |---|---|---|
-| `--r-sm` | 6px | Small buttons, badges |
-| `--r` | 10px | Match cards |
+| `--r-sm` | 6px | Schedule estimate, backup rows, calendar blocks and other small panels |
+| `--r` | 10px | Match cards, draft estimate, schedule filters and other mid-size panels |
 | `--r-lg` | 14px | Tournament cards, pool wrappers, modals, large cards |
 | (literal) | 999px | Pills, chips, the running dot |
 
@@ -165,9 +167,9 @@ Three levels only:
 
 | Token | Use |
 |---|---|
-| `--shadow-sm` | Subtle (pressed-tab indication, `.seg`) |
+| `--shadow-sm` | Subtle (pressed-tab indication, `.seg`, bracket card hover) |
 | `--shadow` | Card-on-hover |
-| `--shadow-lg` | Modal |
+| `--shadow-lg` | Modal, popover, dropdown |
 
 Never combine shadow with a solid border on the same side: pick one elevation language per component.
 
@@ -177,10 +179,10 @@ Two semantic ring tokens, both `0 0 0 3px var(--accent-soft)` today. They carry 
 
 | Token | Use |
 |---|---|
-| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.input/.textarea/.select`, `.radio-pill`, `.lined-textarea`, `.ipt-btn`). Buttons use the separate `outline: 2px solid var(--accent)` convention, not this. |
+| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, `.ipt-btn`, the registration desk search, `.editor-modal` inputs) and some buttons. Buttons take a `2px solid var(--accent)` outline plus this ring; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
 | `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.vsched-item--running`): part of the navy running-signal language (§5). The schedule row `.tw-match--running` / `--highlight` draws its own 2px `--accent-soft` ring with the same navy border, not this token. |
 
-`.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so there's no keyframe left tied to it either.
+`.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so no keyframe is tied to it.
 
 ### Motion
 
@@ -259,7 +261,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Cards | `.card`, `.tcard` | Generic + tournament-list containers |
 | Form fields | `.field`, `.input` | Labeled inputs (debounced via `StableInput` when in SSE trees) |
 | Tables | `.table`, `.pool__table` | Generic + pool tabular data |
-| Badges | `.badge--{status}` | Status pills (setup / pools / knockout / completed / archive) |
+| Badges | `.badge--{status}` | Status pills (setup / draw-ready / draw-preparing / pools / knockout / completed / archive) |
 | Match cards | `.bc-match` | Bracket-tree card with two sides (Aka top / Shiro bottom) |
 | Aka/Shiro side treatment | (cross-cutting) | How Red vs White stays distinguishable on every matchup surface |
 | Pools | `.pool`, `.pools-grid` | Pool standings + matchups |
@@ -298,11 +300,11 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 [styles.css](web-mobile/css/styles.css)
 
-`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Modifiers: `.card--pad-lg` (28px padding instead of 20px), `.card--sm` (14px padding) and `.card--action` (a clickable card: pointer cursor, and on hover a darker border, the shadow and a 1px lift). `.card--flat` removes the shadow. Tournament-list items use `.tcard` instead (grid item with hover elevation).
+`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Modifiers: `.card--pad-lg` (28px padding instead of 20px), `.card--sm` (14px padding) and `.card--action` (a clickable card: pointer cursor, and on hover a darker border, the shadow and a 1px lift). `.card--flat` is in the stylesheet and unused. Tournament-list items use `.tcard` instead (grid item with hover elevation).
 
 ### Form fields
 
-`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus ring (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
+`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
 
 ### Tables: `.table`, `.pool__table`
 
@@ -480,7 +482,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 - **Contrast**: `--ink-4` is the floor at 4.7:1 on `--surface` (WCAG AA). For tournament-critical surfaces that must survive venue glare, use `--ink-1` (~18:1, AAA). Don't introduce new gray tokens without re-checking contrast.
 - **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs.
 - **Touch**: `@media (pointer: coarse)` blocks bump padding on dense controls. The internal floor is ≥ 36px on shared surfaces and ≥ 44px under coarse pointers: note that platform guidance (Apple HIG, WCAG 2.5.5 AAA) wants 44px universally; the 36px floor is a pragmatic choice for laptop-mouse admin surfaces, not a target to aim for. Test any new dense surface on a tablet before merging.
-- **Focus rings**: text-entry controls use the `--focus-ring` token (3px `--accent-soft`); buttons use `outline: 2px solid var(--accent)`. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
+- **Focus rings**: buttons take a `2px solid var(--accent)` outline plus the `--focus-ring` token, other text-entry controls use the token, and plain `.input` draws its own 3px `--accent-soft` outline. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
 - **Motion**: every ambient animation is gated behind `prefers-reduced-motion: reduce`, but there is no single global block to add to. Gate any new animation as described in §3 Motion, with its keyframes in `styles.css`.
 
 ## 7. Frontend conventions

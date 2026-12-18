@@ -33,6 +33,7 @@ import { FORMAT_SWISS, isTeamCompetition } from './competition_shape.jsx';
 import { publicNamesApplies } from './public_names_fields.jsx';
 import { Modal, LoadingSpinner, prefersReducedMotion } from './ui.jsx';
 import { useStableId } from './stable_id.jsx';
+import { focusPageAnchor } from './dialog_focus.jsx';
 import { HELD_PUSH_WAIT_MS } from './refetch_gate.jsx';
 import {
     fetchAddressStatus, confirmAddress, recordPostersPrint, clearPrintRecords, makeCheckCode,
@@ -552,20 +553,6 @@ export function PaperWarning({ url, className = '', id, onEditDetails, qr }) {
             ) : text}
         </div>
     );
-}
-
-// focusPageAnchor: `from` holds the focus and is about to leave the page (a
-// list that clears itself). The focus goes to the dialog it is in, or else
-// the page heading, without scrolling, so a keyboard user keeps their place
-// instead of landing on the top of the document. A focus that has already
-// moved elsewhere is left alone.
-function focusPageAnchor(from) {
-    const active = document.activeElement;
-    if (active && active !== document.body && active !== from) return;
-    const target = from.closest('[role="dialog"]') || document.querySelector('.page-head__title');
-    if (!target) return;
-    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
-    target.focus({ preventScroll: true });
 }
 
 // ReprintList: the printouts made with another address than `publicURL` (FR8),

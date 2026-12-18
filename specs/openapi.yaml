@@ -10900,7 +10900,7 @@ components:
         itself) and `message` is the same sentence without the field's name
         (`must start with http:// or https://`), so a form can put its own
         label in front of it and show it beside the input. `error` is the whole
-        sentence, as it was before `field` existed. A refusal that belongs to no
+        sentence and is always present. A refusal that belongs to no
         one field (the mode, the colours, the poster choices, a pause) answers
         `error` alone.
       content:

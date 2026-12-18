@@ -455,15 +455,6 @@ its end naming every guard that failed.
 
 ## Seeding goes through the interface
 
-The new tournament form is on the operator page. On a server with no
-tournament the public page crosses to `/admin` with a full page load, and a
-field filled before that load is lost, so `waitForCreateForm` (which
-`createTournament` and `enterTournament` call) waits for the address to read
-`/admin` and for the name field to show before anything is typed. Its optional
-sections start closed, and every section of Edit details starts open:
-`openSection(page, id)` opens one only when its header says `aria-expanded` is
-not `true`, so a tap never closes an open one.
-
 Every journey builds its tournament the way an operator does: the new
 tournament form, the real sign-in form, the create wizard, the roster paste box, Generate
 draw and Start. The HTTP API is not a seeding path here, and neither are
@@ -473,6 +464,15 @@ a journey exercises, and a shortcut would skip the part most likely to break.
 `scripts/screenshots` seeds over the API for a different reason (a capture is
 about one screen, not the path to it) and its `api.mjs`, `seed.mjs` and the
 `authAdmin` sign-in shortcut are not used here.
+
+The new tournament form is on the operator page. On a server with no
+tournament the public page crosses to `/admin` with a full page load. A field
+filled before that load is lost. So `waitForCreateForm` (which
+`createTournament` and `enterTournament` call) waits for the address to read
+`/admin` and for the name field to show before anything is typed. Its optional
+sections start closed, and every section of Edit details starts open:
+`openSection(page, id)` opens one only when its header says `aria-expanded` is
+not `true`, so a tap never closes an open one.
 
 Scoring goes through the score editors too. `scripts/screenshots/lib/editor.mjs`
 owns the editor selectors, which `fixtures/scoring.mjs` re-exports beside the

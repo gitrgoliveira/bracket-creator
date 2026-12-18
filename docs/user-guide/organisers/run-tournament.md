@@ -66,7 +66,7 @@ The main fields come first, and only these are needed to create the tournament:
 
 Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
 
-- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn about an address that only works on the local network; **Edit details** and the Posters page do.
+- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not check the address you type; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) warn when it only works on the local network.
 - **Competitor names (default)**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
 - **Sponsors**: logos for the public viewer page, up to 6, PNG or JPEG up to 1 MB each.

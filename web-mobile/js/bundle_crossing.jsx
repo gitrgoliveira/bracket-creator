@@ -48,6 +48,33 @@ export function takeCrossingCredential() {
   return carried;
 }
 
+// The public page a visitor opened before the server had a tournament, kept
+// for the one crossing that replaces it with /admin (the form that makes the
+// tournament). If someone else makes the tournament while this page waits at
+// /admin, the visitor goes back to the page they asked for rather than meeting
+// the organiser's sign-in. Per tab (sessionStorage), taken once.
+const SOUGHT_PAGE = "bcSoughtPage";
+
+export function rememberSoughtPage(path) {
+  try { window.sessionStorage.setItem(SOUGHT_PAGE, path); } catch (_e) { /* storage turned off: the visitor stays on /admin */ }
+}
+
+export function takeSoughtPage() {
+  try {
+    const path = window.sessionStorage.getItem(SOUGHT_PAGE);
+    window.sessionStorage.removeItem(SOUGHT_PAGE);
+    return path;
+  } catch (_e) {
+    return null;
+  }
+}
+
+// loadPage: this tab loads `path` afresh, in place of its history entry. Its
+// own function so a test can see the load jsdom cannot make.
+export function loadPage(path) {
+  window.location.replace(path);
+}
+
 // crossingSignsIn: whether what rode across (takeCrossingCredential) is the
 // sign-in to tournament `id`. One carried by a page that knew no tournament
 // gives way to the sign-in this device keeps for `id`, when it keeps one

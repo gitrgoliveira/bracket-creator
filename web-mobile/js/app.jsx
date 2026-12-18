@@ -13,7 +13,7 @@ import {
   tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
 } from './write_result.jsx';
 import { VersionBanner } from './version_banner.jsx';
-import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing } from './bundle_crossing.jsx';
+import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing, rememberSoughtPage, takeSoughtPage, loadPage } from './bundle_crossing.jsx';
 import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
 import { tapWords } from './match_history_view.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
@@ -934,6 +934,9 @@ function App({ launchConfig = null } = {}) {
         return;
       }
       const here = window.location.pathname;
+      // The page an empty server sent to /admin, to go back to if the
+      // tournament is made elsewhere (the effect beside `creating`).
+      if (replace) rememberSoughtPage(here + window.location.search);
       const url = crossingUrl(now.mode, here, pathFromState(now.mode, now.viewerScreen, now.viewerCompId, now.adminView, now.viewerTab));
       handCredentialAcross(url, now.authed ? now.password : "", openTournamentId(), { replace });
       window.location.reload();
@@ -1123,6 +1126,15 @@ function App({ launchConfig = null } = {}) {
   // A create is out (its image uploads too): the form stays up whatever the
   // pushes about the tournament it just made bring in (the render below).
   const [creating, setCreating] = useState(false);
+  // The tournament was made on another device while a visitor waited at /admin
+  // (the form, above): they go back to the public page they opened, not to the
+  // organiser's sign-in. A device that signs in, or makes the tournament here
+  // (onCreated), has no such page to go back to.
+  useEffect(() => {
+    if (onViewerBundle || mode !== "admin" || creating || !tournament) return;
+    const back = takeSoughtPage();
+    if (back && !authed) loadPage(back);
+  }, [onViewerBundle, mode, authed, creating, tournament]);
   // The images that create could not save, for the dashboard's notice, until it
   // is closed.
   const [createUploadFailures, setCreateUploadFailures] = useState([]);
@@ -2514,6 +2526,7 @@ function App({ launchConfig = null } = {}) {
         // made, and learning it later runs the stored-credential step the
         // mount effect holds, which would sign the organiser straight out.
         learnTournamentId(t.id);
+        takeSoughtPage();
         setCreating(false);
         setCreateUploadFailures(failures);
         setTournament(t);

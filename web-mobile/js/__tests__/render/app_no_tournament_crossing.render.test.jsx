@@ -30,6 +30,7 @@ beforeEach(() => {
   vi.resetModules();
   // A failed read is logged.
   logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+  window.sessionStorage.clear();
 });
 afterEach(() => {
   if (replaced) { replaced.mockRestore(); pushed.mockRestore(); }
@@ -80,6 +81,8 @@ describe('a public page on a server with no tournament', () => {
     expect(toAdmin(replaced)).toBe(1);
     expect(toAdmin(pushed)).toBe(0);
     expect(added).toBe(0);
+    // The page it asked for is kept, to go back to (below).
+    expect(window.sessionStorage.getItem('bcSoughtPage')).toBe('/');
   });
 
   it('waits on this page after Stay, and never asks again', async () => {

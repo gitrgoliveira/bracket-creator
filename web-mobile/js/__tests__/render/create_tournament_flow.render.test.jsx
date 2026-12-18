@@ -207,10 +207,10 @@ describe('the new tournament form', () => {
 });
 
 describe('a create that got no answer', () => {
-  const NO_ANSWER = 'The tournament was not created: the server did not answer. Check the connection, then press Create Tournament again.';
+  const NO_ANSWER = 'The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again.';
 
   it('says so, uploads nothing, and a second press is taken by a server where the first one landed', async () => {
-    const { onCreated } = await mount();
+    const { onCreated, onCreating } = await mount();
     await choose(logoLabel, image('logo.png'));
     let stored = null;
     // The server of handlers_tournament.go behind AuthMiddleware: open while it
@@ -226,6 +226,8 @@ describe('a create that got no answer', () => {
     expect(screen.getByTestId('create-tournament-error')).toHaveTextContent(NO_ANSWER);
     expect(API.uploadBrandingLogo).not.toHaveBeenCalled();
     expect(onCreated).not.toHaveBeenCalled();
+    // The page keeps the form up: the first create may have landed.
+    expect(onCreating.mock.calls).toEqual([[true]]);
 
     await type('Tournament Name', 'London Cup 2026');
     await create();

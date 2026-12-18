@@ -34,7 +34,7 @@ const ID_PREFIX = "first-run";
 const FORM_ERROR = "form";
 const registerFormError = (fieldRefs) => (el) => { fieldRefs[FORM_ERROR] = el; };
 
-const NO_ANSWER = "The tournament was not created: the server did not answer. Check the connection, then press Create Tournament again.";
+const NO_ANSWER = "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again.";
 const ALREADY_CREATED = "This server already has a tournament. Reload this page and sign in with its admin password.";
 const WRONG_LOCKED_PASSWORD = "This is not the password this server was started with.";
 
@@ -216,7 +216,10 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
       created = await window.API.createTournament(body, locked || unansweredRef.current ? password : undefined);
     } catch (err) {
       savingRef.current = false;
-      onCreating(false);
+      // A create that got no answer may have landed, and the page may learn of
+      // the tournament by a push before the retry: the form stays up (the held
+      // logo and sponsors with it) until a second press is answered.
+      if (!isNoConnection(err)) onCreating(false);
       if (mountedRef.current) {
         setSaving(false);
         showCreateFailure(err, rows);

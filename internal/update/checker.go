@@ -173,9 +173,14 @@ func (c *Checker) Run(ctx context.Context) {
 	}
 }
 
+// errSwitchedOff says a check stopped because the organiser switched the
+// update check off, so it holds no answer and needs no log line.
+var errSwitchedOff = errors.New("the update check was switched off")
+
 // check asks once and keeps a good answer, reporting whether it got one. A
 // failure is one log line and leaves the last good answer in place; Run asks
-// again after a short wait, which grows while the failures last.
+// again after a short wait, which grows while the failures last. A check cut
+// short by the switch is no good answer either, so it is asked again soon.
 func (c *Checker) check(ctx context.Context, running [4]int) (ok bool) {
 	defer func() {
 		// This runs beside a live tournament, which it must never take down.
@@ -192,7 +197,7 @@ func (c *Checker) check(ctx context.Context, running [4]int) (ok bool) {
 	defer cancel()
 
 	err := c.ask(timed, client, running)
-	if err != nil && ctx.Err() == nil {
+	if err != nil && ctx.Err() == nil && !errors.Is(err, errSwitchedOff) {
 		c.log().Info("update check: no complete answer; trying again soon", "err", err)
 	}
 	return err == nil
@@ -215,7 +220,7 @@ func (c *Checker) ask(ctx context.Context, client *http.Client, running [4]int) 
 	// Switched off while the first request was out: send no second one, and
 	// keep what an earlier check found.
 	if !c.Enabled() {
-		return nil
+		return errSwitchedOff
 	}
 
 	var own release

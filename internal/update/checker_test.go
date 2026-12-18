@@ -459,6 +459,33 @@ func TestSwitchingOffDuringACheckSendsNoSecondRequest(t *testing.T) {
 	assert.Equal(t, []string{"/releases/latest"}, fake.paths(), "no request for the running release's notes")
 }
 
+// A check cut short by the switch holds no answer, so switching on again
+// soon after asks again after the short wait, not a day later.
+func TestACheckCutShortBySwitchingOffIsAskedAgainSoon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fake := githubFake()
+		c := &Checker{Client: &http.Client{Transport: fake}, Running: "v2.8.0"}
+		fake.set(apiPath+"/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+			c.SetEnabled(false)
+			answerRelease(release{TagName: "v2.8.1", Body: "## Bracket Creator 2.8.1"})(w, r)
+		})
+		go c.Run(t.Context())
+		after(defaultFirstDelay)
+		require.Len(t, fake.paths(), 1)
+		assert.Equal(t, Status{Running: "v2.8.0"}, c.Status())
+
+		fake.set(apiPath+"/releases/latest", answerRelease(release{TagName: "v2.8.1"}))
+		c.SetEnabled(true)
+		synctest.Wait()
+		assert.Len(t, fake.paths(), 1, "switching on soon after a check waits")
+
+		after(defaultMinGap - time.Second)
+		assert.Len(t, fake.paths(), 1)
+		after(time.Second)
+		assert.True(t, c.Status().Newer, "asked again after the short wait")
+	})
+}
+
 func TestSwitchingWhileItRuns(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fake := githubFake()

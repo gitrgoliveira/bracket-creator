@@ -10,7 +10,7 @@ Your browser opens at **Open a tournament**. Choose **A new tournament**, keep t
 
 ![The folder page: recent tournaments, another folder, and a new tournament.](../../screenshots/launch-folder-page.png)
 
-The app then asks you to create the tournament. Fill in the name, start date, number of days, venue, number of shiai-jo, the tournament type and the admin password, then select **Create Tournament**. Before you set the password, read [Operating modes](../organisers/operating-modes.md) to choose between officiated and self-run.
+The app then asks you to create the tournament. Before you start, read [Operating modes](../organisers/operating-modes.md) to choose between officiated and self-run: the tournament type cannot be changed after the tournament is created. Then fill in the name, start date, number of days, venue, number of shiai-jo, the tournament type and the admin password, then select **Create Tournament**.
 
 The form also has an **Optional** part with four closed sections: public information such as the Public URL, the competitor names choice, branding and sponsors. Fill them in now, or leave them for **Edit details** later. A tournament needs only the main fields. Refer to [Create the tournament](../organisers/run-tournament.md#create-the-tournament).
 

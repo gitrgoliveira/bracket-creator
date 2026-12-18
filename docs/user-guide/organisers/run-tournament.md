@@ -44,7 +44,16 @@ A built-in limit also applies to each visitor's address. When the app runs behin
 
 ## Create the tournament
 
-The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own, except a court display, which keeps showing its own empty board. With the desktop app, only the computer running Bracket Creator gets the form; every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists. With the `mobile-app` command, any device that can reach the address may create the tournament, unless the server was started with a locked password, so create it yourself before you share the address. Once the tournament is created on another device, a page that was sent to the form goes back to the public page it opened. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
+The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. It has the same fields, in the same order, as **Edit details**, which shows them again later.
+
+What other devices see while no tournament exists:
+
+- A public page takes you to the form on its own. Once the tournament is created on another device, that page goes back to the public page it opened.
+- A court display keeps showing its own empty board.
+- With the desktop app, only the computer running Bracket Creator gets the form. Every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists.
+- With the `mobile-app` command, any device that can reach the address may create the tournament, unless the server was started with a locked password.
+
+Create the tournament yourself before you share the address.
 
 The main fields come first, and only these are needed to create the tournament:
 
@@ -57,7 +66,7 @@ The main fields come first, and only these are needed to create the tournament:
 
 Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
 
-- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts.
+- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn about an address that only works on the local network; **Edit details** and the Posters page do.
 - **Competitor names (default)**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
 - **Sponsors**: logos for the public viewer page, up to 6, PNG or JPEG up to 1 MB each.
@@ -78,7 +87,7 @@ A sponsor needs both a name and a logo. If you filled in both but did not press 
 
 ### When something is wrong
 
-A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address, such as the Public URL, the map link and the website link, must start with `http://` or `https://`.
+A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address (the Public URL, the map link, the website link or a sponsor's link) must start with `http://` or `https://`. The Public URL and a sponsor's link must also name a site, such as `https://kendo.example.org`.
 
 ![The new tournament form after Create Tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
 
@@ -88,7 +97,7 @@ Keep the same admin password when you press it again, because the second try is 
 
 ### When an image does not save
 
-The tournament is created even when a logo or sponsor does not upload. The dashboard then shows a notice under its heading, for example "Northgate Taikai 2026 was created, but 1 image was not saved". It lists each file with the reason, and says everything else you filled in was saved. Select **Open Edit details** to add the image again there, or close the notice. It stays until you close it, and reloading the page also clears it.
+The tournament is created even when a logo or sponsor does not upload. The dashboard then shows a notice under its heading, for example "Northgate Taikai 2026 was created, but 1 image was not saved". It lists each file with the reason, and says everything else you filled in was saved. Select **Open Edit details** to add the image again there, or close the notice. The notice stays until you close it or reload the page. Note which images it names first, because it is not shown again.
 
 ![The dashboard notice after a sponsor logo did not upload: the tournament name, the file and the reason, and the Open Edit details button.](../../screenshots/create-images-not-saved.png)
 

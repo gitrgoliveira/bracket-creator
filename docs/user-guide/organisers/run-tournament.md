@@ -44,7 +44,7 @@ A built-in limit also applies to each visitor's address. When the app runs behin
 
 ## Create the tournament
 
-The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own, except a court display, which keeps showing its own empty board. With the desktop app, only the computer running Bracket Creator gets the form; every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists. With the `mobile-app` command, any device that can reach the address may create the tournament, so create it yourself before you share the address. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
+The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. A public page on such a server takes you there on its own, except a court display, which keeps showing its own empty board. With the desktop app, only the computer running Bracket Creator gets the form; every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists. With the `mobile-app` command, any device that can reach the address may create the tournament, unless the server was started with a locked password, so create it yourself before you share the address. Once the tournament is created on another device, a page that was sent to the form goes back to the public page it opened. The form is the same one **Edit details** shows later, so each field reads and behaves the same in both places.
 
 The main fields come first, and only these are needed to create the tournament:
 
@@ -70,7 +70,7 @@ Select **Create Tournament** to make it. The app signs you in with the password 
 
 ### What is kept
 
-Everything you typed is sent in one request, so the tournament starts with its public information, colours and competitor names choice.
+Everything you typed is sent in one request, so the tournament starts with its public information, colours and competitor names choice. A contact needs a value: a row with only a label is not saved.
 
 A logo or sponsor you choose here is not uploaded yet. A chosen logo shows as a row with its file name and size, and an added sponsor as a row with its picture and name. Each says it is uploaded when you create the tournament and has a **Remove** button. The app uploads each one right after the tournament exists, the logo first and then the sponsors in the order shown.
 
@@ -176,11 +176,7 @@ Under the heading **Optional**, four sections follow. Each header closes its sec
 
 When you press **Save changes**, a mistake in a field shows right under that field, and the page opens the section that holds it. A Public URL, map link or website link that does not start with `http://` or `https://` is one such mistake. A problem with a logo or sponsor upload shows in a short message instead.
 
-Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has three effects:
-
-- It enables QR codes on competitor tags.
-- It makes every shareable link work.
-- It populates the public info page in the viewer and on spectator display screens.
+Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has two effects: it enables QR codes on competitor tags, and every share link and poster uses it. Left blank, share links use the address the page is open at, and printed tags carry no QR code.
 
 A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When **Public information** is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
@@ -188,7 +184,7 @@ When this computer has moved to another network, the form helps you set the new 
 
 - A line under the field reads "This computer is now at `<address>`." with a **Use this computer's address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address.
 - The button puts that address in the field. Once the field holds that address, the button gives way to the hint "Filled in. Save changes to use it."
-- Opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. So does an **Edit details** button on an address warning or on the **Printed with another address** list.
+- Opening **Edit details** moves the cursor to the Public URL field, under **Public information**. So does an **Edit details** button on an address warning or on the **Printed with another address** list.
 - While the typed address is not one of the addresses listed, the local-address warning is hidden, because the line above it already says what to do. A `localhost` address is the exception: no phone can open it, so its warning stays.
 
 You can also type an IP address with a port number, or a home or venue network address, that this computer does not hold, even when it has not moved. This needs the computer to have a current address of its own: with none, the line does not show and the local-address warning stays. Then the line reads "This computer is not at `<typed address>`; it is at `<address>`." and says that QR codes printed with the typed address only open if that address reaches this server. It has the same **Use this computer's address** button. Once the field holds an address the computer does hold, the line goes away, so the "Filled in" hint does not appear. The local-address warning is hidden while that line shows, as above.
@@ -217,7 +213,7 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 - **Browser tab / window title**: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".
 - **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
-- **Sponsors**: upload full-width images that appear on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.
+- **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. They appear as a small strip on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.
 
 On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the **Show the logo on the lobby display** tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create Tournament**, as [What is kept](#what-is-kept) describes.
 

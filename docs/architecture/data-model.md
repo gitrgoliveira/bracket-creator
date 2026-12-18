@@ -69,6 +69,7 @@ classDiagram
         +string Length
         +int Day
         +bool MatchesGoOn
+        +string[] Courts
     }
 
     class Theme {
@@ -471,6 +472,7 @@ A tournament holds a list of scheduled stops in `pauses` (at most 20 pauses). Ea
 * `length`: The duration text string (such as "1h", "45m", or "1h30m").
 * `day`: The 1-based tournament day index (1 for Day 1, 2 for Day 2). A day index of 0 means the pause applies on every day of the tournament.
 * `matches_go_on`: A bool, written only when true (absent reads false). True when the calendar's **Matches stop for this pause** box is unticked. A pause saved before this field existed carries no key and stops matches, and a save writes no key for it, so an older `tournament.md` needs no rewrite.
+* `courts`: A YAML list of shiaijo letters, written sorted and omitted when empty. Absent means every shiaijo, so an older `tournament.md` needs no rewrite and keeps its version. A full list stays full, so a shiaijo added later is not held by it. A pause naming only shiaijo that were removed is kept stored and holds nothing there. The tournament save refuses with 400 more than 16 shiaijo, an empty letter, or a shiaijo listed twice. It also refuses with 400 a new or changed pause naming a shiaijo the tournament does not have, while a pause equal in every field to a stored one is accepted.
 
 The schedule estimator evaluates pauses under five rules:
 

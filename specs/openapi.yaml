@@ -13132,7 +13132,11 @@ components:
         day past the tournament's durationDays (the body's value, 0 read as
         1); a pause equal in every field to a stored one is unchanged and is
         accepted, so a pause left past the end by shortening the tournament
-        never fails a later save.
+        never fails a later save. For `courts`, the save refuses with 400
+        more than 16 shiaijo, an empty letter, or a shiaijo listed twice.
+        It also refuses with 400 a new or changed pause naming a shiaijo
+        the tournament does not have, while a pause equal in every field to
+        a stored one is accepted.
       properties:
         name:
           type: string
@@ -13162,6 +13166,18 @@ components:
             match time, estimate or calendar move works around it. Omitted
             or false, the pause stops matches (a pause saved before this
             field existed stops matches).
+        courts:
+          type: array
+          items:
+            type: string
+          description: >
+            Shiaijo letters the pause is for, trimmed and stored sorted.
+            Omitted or empty means every shiaijo, so a pause saved before
+            this field existed stops matches everywhere, including a
+            shiaijo added later. A full list stays full rather than
+            becoming omitted, so a shiaijo added later is not held by it. A
+            pause naming only shiaijo removed from the tournament is kept
+            stored and holds nothing there.
 
     Competition:
       type: object

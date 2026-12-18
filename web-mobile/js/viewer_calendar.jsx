@@ -89,6 +89,8 @@ export function useViewerCalendar(active) {
 
 // A finish past midnight reads as the clock does then (24:30 is 00:30).
 const finishClock = (mins) => formatClockHHMM(mins % 1440);
+// An estimate's end is qualified with "about" so it is not read as a fixed finish.
+const endPhrase = (comp, clock) => (comp.placement.lengthSource === 'draw' ? clock : `about ${clock}`);
 // The shiaijo a competition's placement, or a pause for some of them, holds.
 const shiaijoPhrase = (held) => `Shiaijo ${andList(held.courts)}`;
 // Nothing is known of how long it takes (no participants yet), so the finish
@@ -135,7 +137,7 @@ function CalendarDayList({ calendar }) {
                 <div className="pubcal-row__text">
                   <h3 className="pubcal-row__name">{comp.name}</h3>
                   <div className="pubcal-row__sub">
-                    {shiaijoPhrase(comp.placement)}, {lengthUnknown(comp) ? FINISH_UNKNOWN : `until ${finishClock(placementSpan(comp.placement).end)}`}
+                    {shiaijoPhrase(comp.placement)}, {lengthUnknown(comp) ? FINISH_UNKNOWN : `until ${endPhrase(comp, finishClock(placementSpan(comp.placement).end))}`}
                   </div>
                 </div>
               </li>
@@ -154,7 +156,7 @@ function PublicBlock({ block, day, courts, laneWidth }) {
   const { comp } = block;
   const drawn = comp.placement.lengthSource === 'draw';
   const start = formatClockHHMM(block.startMins);
-  const time = lengthUnknown(comp) ? `${start}, ${FINISH_UNKNOWN}` : `${start} to ${finishClock(block.endMins)}`;
+  const time = lengthUnknown(comp) ? `${start}, ${FINISH_UNKNOWN}` : `${start} to ${endPhrase(comp, finishClock(block.endMins))}`;
   const pauses = pausesInBlock(day.breaks, block);
   const label = `${comp.name}, ${formatDayDate(day.date)}, ${shiaijoPhrase(comp.placement)}, ${lengthUnknown(comp) ? `from ${start}, ${FINISH_UNKNOWN}` : time}${drawn ? '' : ' (estimate)'}`;
   return (

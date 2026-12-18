@@ -89,7 +89,7 @@ describe('the Schedule page tabs', () => {
     expect(men.style.height).toBe('10px');
     expect(parseFloat(teams.style.left)).toBe(dayWidth / 2);
     for (const el of [men, teams]) expect(el.className).toContain('cal-block--short');
-    expect(men.querySelector('.cal-block__name').textContent).toBe('men · 09:30 to 09:40');
+    expect(men.querySelector('.cal-block__name').textContent).toBe('men · 09:30 to about 09:40');
     expect(teams.querySelector('.cal-block__name').textContent).toBe('teams · 09:00, finish time not known yet');
   });
 
@@ -159,7 +159,7 @@ describe('the calendar on a phone', () => {
     expect(rows).toEqual([
       ['09:00', 'Opening ceremony, until 09:30'],
       ['09:30', "Men's Individual", 'Shiaijo A and B, until 14:00'],
-      ['09:30', "Women's Individual", 'Shiaijo C, until 12:00'],
+      ['09:30', "Women's Individual", 'Shiaijo C, until about 12:00'],
       ['12:30', 'Lunch, until 13:30'],
       ['14:00', 'Kids', 'Shiaijo C, finish time not known yet'],
       ['15:30', 'Referee briefing, until 16:00 (matches go on)'],
@@ -167,7 +167,9 @@ describe('the calendar on a phone', () => {
     ]);
     expect(within(screen.getByRole('region', { name: '20 Dec 2026' })).getByText('No competitions')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 3, name: 'Kids' })).toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/\babout\b/i);
+    const mensRow = [...container.querySelectorAll('.pubcal-row')].find((r) => r.querySelector('.pubcal-row__name')?.textContent === "Men's Individual");
+    expect(mensRow.querySelector('.pubcal-row__sub').textContent).toBe('Shiaijo A and B, until 14:00');
+    expect(mensRow.textContent).not.toMatch(/\babout\b/i);
   });
 
   it('gives the shiaijo of a pause for some of them on a line under it, as a competition gives its own', async () => {
@@ -202,8 +204,8 @@ describe('the calendar on a phone', () => {
 });
 
 describe('the calendar on a wider screen', () => {
-  it('draws a grid with nothing to press on it, and no "about"', async () => {
-    const { container } = render(page());
+  it('draws a grid with nothing to press on it', async () => {
+    render(page());
     await settle();
     const panel = screen.getByRole('tabpanel');
     expect(within(panel).queryAllByRole('button')).toEqual([]);
@@ -211,7 +213,6 @@ describe('the calendar on a wider screen', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Sat 19 Dec', 'Sun 20 Dec']);
     expect(screen.getByText('Lunch 12:30 to 13:30')).toBeInTheDocument();
     expect(screen.getByText('Referee briefing 15:30 to 16:00 · matches go on')).toBeInTheDocument();
-    expect(container.innerHTML).not.toMatch(/\babout\b/i);
   });
 
   it('draws a drawn competition solid and an estimate dashed, each said whole once, a finish not known yet said so', async () => {
@@ -222,9 +223,11 @@ describe('the calendar on a wider screen', () => {
     expect(womens).toHaveClass('cal-block--estimate');
     const said = (b) => b.querySelector('.sr-only').textContent;
     expect(said(mens)).toBe("Men's Individual, Sat 19 Dec, Shiaijo A and B, 09:30 to 14:00");
-    expect(said(womens)).toBe("Women's Individual, Sat 19 Dec, Shiaijo C, 09:30 to 12:00 (estimate)");
+    expect(said(womens)).toBe("Women's Individual, Sat 19 Dec, Shiaijo C, 09:30 to about 12:00 (estimate)");
     expect(said(kids)).toBe('Kids, Sat 19 Dec, Shiaijo C, from 14:00, finish time not known yet (estimate)');
     expect(said(night)).toBe('Night Cup, Sat 19 Dec, Shiaijo A, 23:00 to 00:30');
+    expect(mens.querySelector('.cal-block__time').textContent).toBe('09:30 to 14:00');
+    expect(womens.querySelector('.cal-block__time').textContent).toBe('09:30 to about 12:00');
     expect(kids.querySelector('.cal-block__time').textContent).toBe('14:00, finish time not known yet');
     for (const b of [mens, womens, kids, night]) {
       expect([...b.children].filter((c) => !c.matches('.sr-only')).every((c) => c.getAttribute('aria-hidden') === 'true')).toBe(true);

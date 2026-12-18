@@ -92,7 +92,6 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
   const list = withPause(pauses, original, pause);
   const at = list ? (original ? (pauses || []).findIndex((p) => samePause(p, original)) : list.length - 1) : -1;
   const status = list && !noneTicked ? computePauseRowStatus(pause, at, list, daysCount, courts) : null;
-  const shownStatus = status || (noneTicked ? { warn: true, text: 'Choose at least one shiaijo.' } : null);
   const drawnHere = drawnOnPause(drawnCompetitions, original, noneTicked && original ? original : pause);
 
   const save = (next) => {
@@ -173,6 +172,9 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
                     Untick Shiaijo {andList(goneTicked)} before you save another change to this pause.
                   </div>
                 )}
+                {!untickFirst && noneTicked && (
+                  <div className="field__hint field__hint--warn">Choose at least one shiaijo.</div>
+                )}
               </div>
             </div>
           )}
@@ -180,8 +182,8 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
             <input type="checkbox" checked={pauseStopsMatches(pause)} onChange={(e) => set('matchesGoOn', !e.target.checked)} />
             Matches stop for this pause
           </label>
-          {shownStatus && (
-            <div className={`pause-row-status ${shownStatus.warn ? 'pause-row-status--warn' : ''}`} aria-live="polite">{shownStatus.text}</div>
+          {status && (
+            <div className={`pause-row-status ${status.warn ? 'pause-row-status--warn' : ''}`} aria-live="polite">{status.text}</div>
           )}
           {drawnHere.length > 0 && (
             <div className="field__hint">Already drawn, keeps its times: {drawnHere.map((c) => c.name).join(', ')}.</div>

@@ -378,7 +378,7 @@ export function useKachinukiBoutMode({
       // _pos, like every other row: a manual bout is always NUMBERED (the
       // daihyosen is never added this way), so its position is its 1-based
       // index. Without it the row has no identity for the position-keyed
-      // reconciliation (reconcileRowsToPositions, admin_scoring_team_rows.jsx)
+      // reconciliation (reconcileRowsToPositions, admin_scoring_team_bouts.jsx)
       // and would be dropped back to the server seed.
       while (out.length < nextPos) {
         out.push({ _pos: out.length + 1, aPts: [], bPts: [], aFouls: 0, bFouls: 0, fusensho: "", draw: false, encho: 0 });
@@ -407,7 +407,7 @@ export function useKachinukiBoutMode({
   // A removal lowers maxSubPos or manualMaxPos, but positionCount is floored at
   // teamSize, so subsRaw must never be trimmed BELOW the new positionCount:
   // otherwise the state array falls short of positions.length (pinned by the
-  // floor), reconcileRowsToPositions (admin_scoring_team_rows.jsx) patches the
+  // floor), reconcileRowsToPositions (admin_scoring_team_bouts.jsx) patches the
   // gap every render without ever committing, updateSub(idx) then silently
   // misses the regrown rows, and the effects keyed on subs there see a fresh
   // identity each render (mp-gmcg review F1). Resize to exactly the

@@ -752,7 +752,7 @@ function AdminCompOverview({ c, tournament, pools, poolMatches, bracket, onSecti
             <div className="l">Matches done</div>
           </div>
           <div className="stat-box">
-            <div className="v" style={{ color: runningCount > 0 ? "var(--red)" : "inherit" }}>
+            <div className="v" style={{ color: runningCount > 0 ? "var(--accent)" : "inherit" }}>
               {runningCount}
             </div>
             <div className="l">Now</div>

@@ -28,6 +28,7 @@ const API = {
   fetchAnnouncements: vi.fn(async () => []),
   fetchCompetitionDetails: vi.fn(async () => null),
   fetchCalendar: vi.fn(async () => ({ days: [], courts: [], competitions: [] })),
+  fetchUpdate: vi.fn(async () => null),
   createTournament: vi.fn(async (config) => {
     created = { id: NEW_ID, name: config.name, courts: config.courts, mode: config.mode, competitions: [] };
     return created;

@@ -270,7 +270,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Segmented control | `.seg` | Pill-group mode switcher |
 | Viewer head & tabs | `.viewer__head`, `.viewer__tabs` | Sticky viewer chrome |
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
-| Running strip chip | `.running-strip__chip` | Court chips in the running banner |
+| Running strip chip | `.running-strip__chip` | One chip per running match in the running banner |
 | Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
 | Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
@@ -404,7 +404,7 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Running strip chip: `.running-strip__chip`
 
-[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
+[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (running state is navy). Each chip represents one running match and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
 
 ### Tournament-card add: `.tcard--add`
 
@@ -470,12 +470,12 @@ If you add new viewer surfaces, design for the 480px-shell mobile case first and
 
 ### Running signal
 
-When any match is running, three things must be true simultaneously:
+When any match is running, every page that shows it carries these signals together:
 1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more")
 2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier
 3. A `.dot--running` (static navy dot, see Principle 3) sits next to the status badge
 
-If a page is meant to carry all three and shows only one or two, it's a bug.
+The strip (1) belongs to the admin pages alone, so the public pages and the court console carry signals 2 and 3. Every other admin page carries all three. A page that lacks a signal it should carry is a bug.
 
 Match-decision visual suffixes are documented in [§4 Match cards](#match-cards--bc-match).
 

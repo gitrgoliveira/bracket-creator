@@ -335,9 +335,11 @@ func (e *courtsInUseError) Error() string {
 		strings.Join(e.courts, ", "), strings.Join(e.blockers, "; "))
 }
 
-// message is the refusal without the courts field's name, like every other
-// single-field refusal's `message` (respondTournamentRefusal): the form puts its
-// own label in front of it, and the queue's alert tells `error` whole.
+// message is the one refusal whose `message` is not `error` less the field's
+// name (respondTournamentRefusal): `error` lists the shiaijo the save asked for,
+// `message` says a shiaijo still in use cannot be lost, and both name the
+// competitions that still use it. The form puts its own label in front of it,
+// and the queue's alert tells `error` whole.
 func (e *courtsInUseError) message() string {
 	return "cannot lose a shiaijo a competition still uses: " + strings.Join(e.blockers, "; ")
 }
@@ -379,7 +381,8 @@ type fieldRefusal struct {
 func (e *fieldRefusal) Error() string { return e.text }
 
 // refuseField makes the fieldRefusal for field: text is the `error` the answer
-// has always carried and message the same sentence without the field name.
+// has always carried and message the sentence without the field name (the
+// court-removal refusal words its message differently, see courtsInUseError).
 func refuseField(field, text, message string) error {
 	return &fieldRefusal{ValidationError: ValidationError{Field: field, Message: message}, text: text}
 }
@@ -424,7 +427,8 @@ func courtRefusal(err error) error {
 // {error, field, message}: `error` is the sentence it has always been, `field`
 // the JSON field name (contacts[i].value and contacts[i].label as given,
 // contacts for the list itself) and `message` the sentence without the field's
-// name, which includes the court-removal refusal. A refusal with no field
+// name; the court-removal refusal words it differently from `error`
+// (courtsInUseError.message). A refusal with no field
 // (a pause that names none) keeps {error}. POST and PUT both answer through it,
 // so the two never differ.
 func respondTournamentRefusal(c *gin.Context, err error) {

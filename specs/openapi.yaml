@@ -10977,8 +10977,10 @@ components:
         (`must start with http:// or https://`), so a form can put its own
         label in front of it and show it beside the input. The refusal of a
         shiaijo a competition still uses words `message` differently from
-        `error`, since the field's name is not the only thing that differs.
-        `error` is the whole sentence and is always present. The others (the mode, the colours,
+        `error`: `error` lists the shiaijo the save asked for, while `message`
+        says a shiaijo still in use cannot be lost, and both name the
+        competitions that still use it. `error` is the whole sentence and is
+        always present. The others (the mode, the colours,
         the window title, the poster choices, a pause, an unknown `defaultPublicNames`, a
         missing `tournamentVersion`, a body that is not valid JSON) answer
         `error` alone.
@@ -11733,7 +11735,9 @@ components:
           example: publicURL
         message:
           type: string
-          description: The refusal without the field's name.
+          description: |
+            The refusal without the field's name. The refusal of a shiaijo a
+            competition still uses words it differently from `error`.
           example: must start with http:// or https://
 
     LauncherRefusal:

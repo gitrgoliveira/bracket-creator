@@ -79,7 +79,7 @@ Select **Create Tournament** to make it. The app signs you in with the password 
 
 ### What is kept
 
-Everything you typed is sent in one request, so the tournament starts with its public information, colours and competitor names choice. A contact needs a value: a row with only a label is not saved.
+Everything except the logo and the sponsors is sent in one request, so the tournament starts with its public information, colours and competitor names choice. A contact needs a value: a row with only a label is not saved.
 
 A logo or sponsor you choose here is not uploaded yet. A chosen logo shows as a row with its file name and size, and an added sponsor as a row with its picture and name. Each says it is uploaded when you create the tournament and has a **Remove** button. The app uploads each one right after the tournament exists, the logo first and then the sponsors in the order shown.
 

@@ -412,11 +412,11 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)
 
-[styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
+[styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. The home board's slot (`.court-slot`) has its own two-column grid, `84px | minmax(0, 1fr)`, with no third column, and the public schedule row sets `border: none`, so on that row `--running` and `--highlight` show only the ring. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
 
 ### Podium: `.podium-step--{1,2,3}`
 
-Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`.
+Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`. The awards view's place accents (the trophy and medal icons) are `--gold`, `--silver` and `--bronze` in `:root`.
 
 ### "My Match" hero: `.my-match`
 

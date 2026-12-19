@@ -211,6 +211,9 @@
   --amber-400: #fbbf24;
   --amber-600: #d97706;
   --amber-700: #b45309;    /* the announcement banner's dark stop; same value as --warn today */
+  --gold: #d4af37;         /* the awards view's place accents: 1st, 2nd and 3rd */
+  --silver: #c0c0c0;
+  --bronze: #cd7f32;
   /* Neutrals and greens outside the ink ramp. */
   --surface-muted: #fafbfc; /* a finished score row */
   --neutral-50: #fafafa;    /* the hantei row */
@@ -10695,7 +10698,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: var(--surface-2);
   border-radius: 6px;
   padding: 8px 12px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 13px;
   /* The URL is one unbroken token, so it must be allowed to break anywhere or
      it overflows the sheet on a phone. user-select:all makes one tap select

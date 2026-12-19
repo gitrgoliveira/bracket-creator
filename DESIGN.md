@@ -544,7 +544,7 @@ Before introducing a new component, color, or pattern:
 
 1. **Reuse first.** Check the component list in §4: there is almost always a match (especially for status badges, cards, table rows).
 2. **Extend, don't fork.** A new button shape is a `.btn--<modifier>`, not a new `.action-button`.
-3. **Token-only colors.** No rule outside `:root` holds a hex literal: add a token there and reference it. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours are still not lifted into other components.
+3. **Token-only colors.** No rule in [styles.css](web-mobile/css/styles.css) outside `:root` holds a hex literal: add a token there and reference it. The one exception is [posters.css](web-mobile/css/posters.css), whose printed posters keep fixed paper colours (`--poster-*` on `.poster`, plus a few plain `#fff` and `#000`) that must not follow the app theme. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours are still not lifted into other components.
 4. **Domain-specific is fine.** Match-side colors and the podium fills live inside their component blocks intentionally. Don't generalize them.
 5. **Verify visually.** UI changes are validated in a running browser via `make run-mobile`, not by diff inspection: see [CLAUDE.md](CLAUDE.md) "Common Pitfalls".
 6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `tw-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.

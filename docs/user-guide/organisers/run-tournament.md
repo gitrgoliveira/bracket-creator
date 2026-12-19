@@ -95,10 +95,10 @@ If the server does not answer, the form says "The server did not answer, so the 
 
 Keep the same admin password when you press it again: if the first attempt did reach the server, the second one is taken as the same tournament only with the same password.
 
-The second try can also be refused:
+The server can also refuse the create, on the first press or a later one:
 
 - If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
-    - If the password you typed the first time you pressed **Create Tournament** works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If the password you typed in the form works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
     - If it does not, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
 - On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
 
@@ -229,7 +229,7 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 - **Browser tab / window title**: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".
 - **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
-- **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. They appear as a small strip on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.
+- **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.
 
 On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the **Show the logo on the lobby display** tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create Tournament**, as [What is kept](#what-is-kept) describes.
 

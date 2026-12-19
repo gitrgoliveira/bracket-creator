@@ -496,6 +496,13 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   // blocked would leave the operator with no way to find out why.
   const { startable, blocked } = window.partitionStartableCompetitions(comps, t.courts);
   const hasStartableWork = startable.length + blocked.length > 0;
+  // Closing the notice takes its close button away, and the focus with it: it
+  // goes to Edit details, the notice's own next step.
+  const editDetailsRef = useRef(null);
+  const dismissUploadFailures = () => {
+    if (editDetailsRef.current) editDetailsRef.current.focus();
+    onDismissCreateUploadFailures();
+  };
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
   const [allWinnersOpen, setAllWinnersOpen] = useState(false);
   const [courtAddressOpen, setCourtAddressOpen] = useState(false);
@@ -626,7 +633,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             {comps.some(c => c.status === "completed") && (
               <button type="button" className="btn" onClick={() => setAllWinnersOpen(true)}><Icon name="trophy" />All winners</button>
             )}
-            <button type="button" className="btn" onClick={onEditTournament}>Edit details</button>
+            <button type="button" className="btn" ref={editDetailsRef} onClick={onEditTournament}>Edit details</button>
             {hasStartableWork && (
               <button type="button" className="btn btn--danger" onClick={onStartAll}>Start all</button>
             )}
@@ -649,7 +656,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           tournamentName={t.name}
           failures={createUploadFailures}
           onOpenEditDetails={onEditTournament}
-          onDismiss={onDismissCreateUploadFailures}
+          onDismiss={dismissUploadFailures}
         />
 
         {/* First-run: an empty tournament has no matches, so the match-count

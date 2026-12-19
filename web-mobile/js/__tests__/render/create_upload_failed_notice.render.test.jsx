@@ -160,6 +160,12 @@ describe('Dashboard: the notice after a create whose images did not save (FR6)',
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it('closing the notice moves the focus to Edit details, not to the page body', async () => {
+    await mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Close this notice' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit details' }));
+  });
+
   it.each([['an empty list', []], ['no list', null]])('shows nothing for %s', async (_w, failures) => {
     await mount({ failures });
     expect(screen.queryByTestId('create-uploads-failed')).toBeNull();

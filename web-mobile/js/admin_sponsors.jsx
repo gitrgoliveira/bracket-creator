@@ -31,7 +31,7 @@ const { useState, useRef, useEffect } = React;
 export const MAX_SPONSORS = 6;
 
 export const SPONSORS_TITLE = "Sponsors";
-export const SPONSORS_SUB = `Logos shown on the public viewer page only. Up to ${MAX_SPONSORS} sponsors, PNG or JPEG up to 1 MB each.`;
+export const SPONSORS_SUB = `Logos shown on the public viewer page and printed on the posters. Up to ${MAX_SPONSORS} sponsors, PNG or JPEG up to 1 MB each.`;
 
 export const EMPTY_SPONSOR_DRAFT = Object.freeze({ name: "", link: "", file: null });
 
@@ -260,11 +260,14 @@ function UploadedSponsors({ tournament, password, showToast }) {
     }
   };
 
+  const { rootRef, removed } = useFocusAfterRemoval(sponsors, "[data-sponsor-remove]", "#sponsor-name");
+
   const handleDelete = async (idx, label) => {
     if (!(await window.confirmDialog({ message: `Remove sponsor "${label}"?`, confirmLabel: "Remove sponsor", danger: true }))) return;
     setBusy(true);
     try {
       await window.API.deleteSponsor(idx, password);
+      removed(idx);
       setSponsors((prev) => prev.filter((_, i) => i !== idx));
       if (showToast) showToast("Sponsor removed", "success");
     } catch (err) {
@@ -275,7 +278,7 @@ function UploadedSponsors({ tournament, password, showToast }) {
   };
 
   return (
-    <div>
+    <div ref={rootRef}>
       {sponsors.length === 0 ? <NoSponsors /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
           {sponsors.map((s, i) => (
@@ -289,7 +292,7 @@ function UploadedSponsors({ tournament, password, showToast }) {
                 style={{ height: 32, width: "auto", maxWidth: 64, objectFit: "contain" }}
               />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{s.name}</div>
+                <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{s.name}</div>
                 {s.link && (
                   <div style={{ fontSize: 12, color: "var(--ink-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {s.link}
@@ -299,6 +302,7 @@ function UploadedSponsors({ tournament, password, showToast }) {
               <button type="button"
                 className="btn btn--danger"
                 disabled={busy}
+                data-sponsor-remove
                 onClick={() => handleDelete(i, s.name)}
               >
                 Remove

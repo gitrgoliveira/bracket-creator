@@ -210,6 +210,8 @@ export function BrandingManager({
       await window.API.deleteBrandingLogo(password);
       setHasLogo(false);
       setLogoKey(k => k + 1);
+      // The Remove button goes with the logo, and the focus to the picker.
+      if (fileRef.current) fileRef.current.focus();
       if (showToast) showToast("Logo removed", "success");
     } catch (err) {
       if (showToast) showToast(err && err.message ? err.message : "Delete failed", "error");

@@ -11082,7 +11082,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .tform-optional-head__sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; line-height: 1.45; }
 /* A refused box looks refused, not only its error line (the folder page's rule). */
 .tform .input[aria-invalid="true"] { border-color: var(--danger); }
-.tform .field__error { margin-top: 6px; margin-bottom: 4px; }
+.tform .field__error { margin-top: 6px; margin-bottom: 4px; overflow-wrap: anywhere; }
 /* An optional section's body, 16px under its header; a closed one stays
    mounted and hidden. */
 .tform-section__heading { margin: 0; font: inherit; }

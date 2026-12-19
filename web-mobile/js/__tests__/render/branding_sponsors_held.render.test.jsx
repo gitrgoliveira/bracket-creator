@@ -406,7 +406,7 @@ describe('Edit details wraps both in the shared section', () => {
     const container = await mount();
     for (const [id, title, sub] of [
       ['branding', 'Branding', 'The browser tab title, accent colors and the tournament logo shown on the viewer, lobby and admin screens.'],
-      ['sponsors', 'Sponsors', 'Logos shown on the public viewer page only. Up to 6 sponsors, PNG or JPEG up to 1 MB each.'],
+      ['sponsors', 'Sponsors', 'Logos shown on the public viewer page and printed on the posters. Up to 6 sponsors, PNG or JPEG up to 1 MB each.'],
     ]) {
       const card = container.querySelector(`[data-section="${id}"]`);
       expect([...card.querySelectorAll('.card__title')].map((t) => t.textContent)).toEqual([title]);

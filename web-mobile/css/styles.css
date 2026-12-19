@@ -99,7 +99,7 @@
 
   /* Success / present, green. The "this is checked-in / advancing / a winner /
      succeeded" signal, distinct from the status-pipeline knockout green
-     (#ecfdf5/#065f46/#a7f3d0, badge-only carve-out) and never used for
+     (--emerald-50/-800/-200, on the knockout badge only) and never used for
      Aka/danger or running. Promoted from per-component literals that had spread
      across check-in rows, the seeding panel, league matrix, alerts and the
      registration desk. Mirrors the --warn ramp. */

@@ -74,7 +74,7 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--warn-border` | `#fde68a` | Warning hairline border (amber-200) |
 | `--warn-ink` | `#78350f` | Strongest warning text (amber-900, ~8:1 on `--warn-soft`) |
 | `--warn-fill` | `#d0700a` | **Saturated** amber fill for a state that stops the operator's work until they act, with `--ink-1` on it (5:1); 3.3:1 against `--bg` and 3.5:1 against white, so it reads in glare where the amber-50 tint does not. Used by the court console's "Control lost" bar (`.shiaijo-control--lost`). Never as a page or card fill. |
-| `--ok` | `#16a34a` | **Success / present** green: check-in fills, win accents, progress-done. The "this succeeded / is checked-in / advancing / won" signal. Mirrors the `--warn` ramp; **never** for Aka/danger (use `--danger`) or running (use `--accent`). Distinct from the **status-pipeline knockout** green (`#ecfdf5`/`#065f46`/`#a7f3d0`, badge-only carve-out). |
+| `--ok` | `#16a34a` | **Success / present** green: check-in fills, win accents, progress-done. The "this succeeded / is checked-in / advancing / won" signal. Mirrors the `--warn` ramp; **never** for Aka/danger (use `--danger`) or running (use `--accent`). Distinct from the **status-pipeline knockout** green of the badge (`--emerald-50`, `--emerald-800`, `--emerald-200`). |
 | `--ok-strong` | `#15803d` | Stronger success text/border on `--ok-soft` (green-700) |
 | `--ok-soft` | `#f0fdf4` | Success fill: checked-in rows, success alerts, hand-over callout (green-50) |
 | `--ok-border` | `#dcfce7` | Success hairline border (green-100) |
@@ -103,13 +103,13 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 
 | Status | Bg | Text | Border |
 |---|---|---|---|
-| `setup` (Pending) | `#f3f4f6` | `--ink-2` | `--line` |
-| `pools` | `#fff7ed` | `#9a3412` | `#fed7aa` |
-| `knockout` | `#ecfdf5` | `#065f46` | `#a7f3d0` |
+| `setup` (Pending) | `--gray-100` | `--ink-2` | `--line` |
+| `pools` | `--orange-50` | `--orange-800` | `--orange-200` |
+| `knockout` | `--emerald-50` | `--emerald-800` | `--emerald-200` |
 | `completed` | `--accent-soft` | `--accent` | `--accent-line` |
-| `archive` | `#f8fafc` | `--ink-3` | `--line` |
-| `draw-ready` | `#eff6ff` | `#1d4ed8` | `#bfdbfe` |
-| `draw-preparing` (public view of a hidden draw) | `#f8fafc` | `--ink-2` | `--line`, dashed |
+| `archive` | `--slate-50` | `--ink-3` | `--line` |
+| `draw-ready` | `--blue-50` | `--blue-700` | `--blue-200` |
+| `draw-preparing` (public view of a hidden draw) | `--slate-50` | `--ink-2` | `--line`, dashed |
 
 ### Typography
 
@@ -117,14 +117,14 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 |---|---|
 | `--font` | Archivo → BC Symbols → system faces |
 | `--font-mono` | JetBrains Mono → BC Symbols → system monospace |
-| `--font-display` | Archivo → BC Symbols → SF Pro Display (page and editor titles, large figures such as stat values and podium places, the score editor's competitor names in the compact editor, the "vs" text of the team sheet when it is not compact (the compact editor draws it in `--font-mono`) and the draw toggle) |
+| `--font-display` | Archivo → BC Symbols → SF Pro Display Page and editor titles; large figures such as stat values and podium places; competitor names in the compact score editor; the draw toggle; the "vs" of the non-compact team sheet. The compact editor draws its "vs" in `--font-mono`. |
 | `--font-impact` | Anton → Archivo (used only by the `.tvd-*` scoreboard rules, which no JSX renders) |
 
 Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest). They are subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`). Then add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not. An icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
 
 **Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked. Never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20). The gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots. A label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
-Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are `--fs-xs` 11, `--fs-sm` 13, `--fs-base` 16, `--fs-md` 18, `--fs-lg` 22 and `--fs-xl` 26 in `:root`: reference them rather than writing the pixel value. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
+Base: 16px (`--fs-base`) with `--lh-base` line height. `--fs-title-page` (26px) and `--fs-title-card` (13px) name the page and card title sizes. Sizes the tokens name are `--fs-xs` 11, `--fs-sm` 13, `--fs-base` 16, `--fs-md` 18, `--fs-lg` 22 and `--fs-xl` 26 in `:root`: reference them rather than writing the pixel value. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
 
 | Size | Use |
 |---|---|
@@ -133,11 +133,11 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. Sizes the tokens name are
 | 10.5px | Pill labels, court tags, table column headers |
 | 11px | Dense secondary meta (rail sub-text, row meta, chips) and status badges: load-bearing |
 | 12px | Hints, breadcrumbs, secondary meta |
-| 13–13.5px | Buttons, bracket sides, `.textarea` (13px, monospace) |
+| 13–13.5px | Buttons, bracket sides, card titles (`.card__title`, `--fs-title-card`), `.textarea` (13px, monospace) |
 | 14px | Inputs (`.input`, `.select`), compact card/list titles, modal body emphasis |
 | 15px | Top bar, pool and viewer titles, large buttons |
 | 16px | Body text (`--fs-base`) |
-| 16–18px | Card titles, modal titles |
+| 16–18px | Tournament card names (`.tcard__name`), modal titles |
 | 22px | Large scoreboard numbers (`.sb-name`, `.engi-counter__value`, `.stat-box .v`) |
 | 24px | Secondary headings / large modal numerals |
 | 26px | Page-head titles |
@@ -290,7 +290,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | `.btn--danger` | Destructive (reset, kiken, archive) |
 | `.btn--warn` | The primary answer of a check that found a cost, in the primary's place (the draw swap check's "Swap anyway"): `--warn` fill, `--warn-ink` on hover. Caution, never destructive |
 | `.btn--ghost` | Tertiary, inline cancels |
-| `.btn--link` | An action inside running text or a hint ("Download CSV template", the viewer's "View full standings →"): `--text-link` ink, no box, underline on hover, takes the surrounding text size (a sibling class may set its own). Under a coarse pointer it keeps the 44px floor as an invisible hit area (`::before`) rather than height, so running text around it is not pushed apart |
+| `.btn--link` | An action inside running text or a hint ("Download CSV template", the viewer's "View full standings"): `--text-link` ink, no box, underline on hover, takes the surrounding text size (a sibling class may set its own). Under a coarse pointer it keeps the 44px floor as an invisible hit area (`::before`) rather than height, so running text around it is not pushed apart |
 | `.btn--sm` / `.btn--lg` | Compact rows / hero CTAs |
 | `.btn--full` | Full-width (forms, modal footers) |
 
@@ -470,12 +470,15 @@ If you add new viewer surfaces, design for the 480px-shell mobile case first and
 
 ### Running signal
 
-A running match is signalled in three ways, and each page carries the ones that suit it:
+A running match is signalled in four ways, and each page carries the ones that suit it:
 1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more"). Its label carries a `.dot--running`.
 2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier. The public schedule rows show this modifier alone, with no dot. Other rows, such as the numbered pool match rows, carry the shared `.is-running` class.
-3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the `StatusBadge` of a pools or knockout competition on the public home and competition pages (`showRunningDot`), the "Shiaijo X" label of each running slot on the public home page, the "On now" and "Now · N" headings of the public competition page's Overview, and the "Now" chip of the court console.
+3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the "Shiaijo X" label of each running slot on the public home page, the "On now" and "Now · N" headings of the public competition page's Overview, and the "Now" chip of the court console.
+4. The navy "● Now" text (`.bc-running`) marks a running match on bracket cards, on the public match card and in the shiaijo headings of the admin and public schedules.
 
-No page has to carry all three. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is, with two exceptions: the admin Swiss round table marks a running row only with a navy "Now" cell, and the league matrix marks a running cell with `league-matrix__cell--running`.
+The `StatusBadge` dot is not a match signal. On the public home and competition pages (`showRunningDot`) it marks a competition in its pools or knockout phase, whether or not a match is running.
+
+No page has to carry all four. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is, with two exceptions: the admin Swiss round table marks a running row only with a navy "Now" cell, and the league matrix marks a running cell with `league-matrix__cell--running`.
 
 Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-bc-match).
 
@@ -544,7 +547,7 @@ Before introducing a new component, color, or pattern:
 
 1. **Reuse first.** Check the component list in §4: there is almost always a match (especially for status badges, cards, table rows).
 2. **Extend, don't fork.** A new button shape is a `.btn--<modifier>`, not a new `.action-button`.
-3. **Token-only colors.** No rule in [styles.css](web-mobile/css/styles.css) outside `:root` holds a hex literal: add a token there and reference it. The one exception is [posters.css](web-mobile/css/posters.css), whose printed posters keep fixed paper colours (`--poster-*` on `.poster`, plus a few plain `#fff` and `#000`) that must not follow the app theme. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours are still not lifted into other components.
+3. **Token-only colors.** No rule in [styles.css](web-mobile/css/styles.css) outside `:root` holds a hex literal: add a token there and reference it. The one exception is [posters.css](web-mobile/css/posters.css), whose printed posters keep fixed paper colours (`--poster-*` on `.poster`, plus a few plain `#fff` and `#000`) that must not follow the app theme. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours stay in their own components.
 4. **Domain-specific is fine.** Match-side colors and the podium fills live inside their component blocks intentionally. Don't generalize them.
 5. **Verify visually.** UI changes are validated in a running browser via `make run-mobile`, not by diff inspection: see [CLAUDE.md](CLAUDE.md) "Common Pitfalls".
 6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `tw-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.

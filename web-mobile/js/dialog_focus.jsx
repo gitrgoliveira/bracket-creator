@@ -1,7 +1,8 @@
 // dialog_focus.jsx: the ONE owner of focus going into a layer that opens over the
 // page and back to the control that opened it (WCAG 2.4.3, the ARIA dialog pattern).
 // The shared Modal (ui.jsx), the court console's confirms, the at-court lineup
-// panel and the calendar's move dialog take it from here; DialogHost (ui.jsx),
+// panel and the calendar's move dialog take it from here, and focusPageAnchor is the
+// one rule for where focus goes when the control that held it leaves the page; DialogHost (ui.jsx),
 // which also locks the page's scroll, keeps its own move in and back but asks
 // keepTabInside, the one rule for Tab inside a layer.
 //
@@ -64,4 +65,18 @@ export function keepTabInside(box, e) {
   const first = f[0], last = f[f.length - 1], active = document.activeElement;
   if (e.shiftKey && (active === first || active === box)) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+}
+
+// focusPageAnchor: `from` holds the focus, or contains the control that does,
+// and is about to leave the page (a list that clears itself, a notice that
+// closes). The focus goes to the dialog it is in, or else the page heading,
+// without scrolling, so a keyboard user keeps their place instead of landing on
+// the top of the document. A focus that has already moved elsewhere is left alone.
+export function focusPageAnchor(from) {
+  const active = document.activeElement;
+  if (active && active !== document.body && !from.contains(active)) return;
+  const target = from.closest('[role="dialog"]') || document.querySelector('.page-head__title');
+  if (!target) return;
+  if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+  target.focus({ preventScroll: true });
 }

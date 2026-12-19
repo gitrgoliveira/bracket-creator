@@ -32,6 +32,7 @@ import './display.jsx';
 import './viewer_watchlist.jsx';
 import './viewer.jsx';
 import './admin_helpers.jsx';
+import './admin_update_notice.jsx';
 import './admin_shell.jsx';
 import './admin_scoring_modal.jsx';
 import './admin_lineup.jsx';

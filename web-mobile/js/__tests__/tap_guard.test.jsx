@@ -2,7 +2,7 @@
 // (bc-dtfn). The hook (useArmedConfirm) is pinned through the editors in
 // render/finish_arm_dwell.render.test.jsx; this pins the pure helpers.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TAP_BOUNCE_MS, isPointerTap, stampTap, clearTap, tapIsBounce, acceptTap, swallowBounce, useOpenedTapGuard } from '../tap_guard.jsx';
+import { TAP_BOUNCE_MS, isPointerTap, stampTap, clearTap, tapIsBounce, acceptTap, swallowBounce, useOpenedTapGuard, useBounceHold } from '../tap_guard.jsx';
 
 const pointer = { detail: 1 };
 const keyboard = { detail: 0 };
@@ -162,5 +162,42 @@ describe('useOpenedTapGuard', () => {
     const onControl = { ...ev(1), target: {}, currentTarget: backdrop };
     onClickCapture(onControl);
     expect(onControl.stopPropagation).not.toHaveBeenCalled();
+  });
+});
+
+// Through the notice itself: render/update_notice.render.test.jsx.
+describe('useBounceHold', () => {
+  let setHeldHeight;
+  let cleanUp;
+  beforeEach(() => {
+    setHeldHeight = vi.fn();
+    vi.spyOn(React, 'useState').mockImplementation((val) => [val, setHeldHeight]);
+    vi.spyOn(React, 'useEffect').mockImplementation((effect) => { cleanUp = effect(); });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('holds the height for the bounce window and then lets it go', () => {
+    const { heldHeight, hold } = useBounceHold();
+    expect(heldHeight).toBeNull();
+    hold(pointer, 58);
+    expect(setHeldHeight).toHaveBeenLastCalledWith(58);
+    vi.advanceTimersByTime(TAP_BOUNCE_MS - 1);
+    expect(setHeldHeight).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(setHeldHeight).toHaveBeenLastCalledWith(null);
+  });
+
+  it('holds nothing for a keyboard click, which has no bounce', () => {
+    const { hold } = useBounceHold();
+    hold(keyboard, 58);
+    expect(setHeldHeight).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('an unmount drops the pending timer', () => {
+    const { hold } = useBounceHold();
+    hold(pointer, 58);
+    cleanUp();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -1696,6 +1696,22 @@ func TestSelfRun_BackupAndRestoreRoutes_RequireMainPassword(t *testing.T) {
 	}
 }
 
+// What the update check knows is the organiser's in self-run too, so the public
+// pages of a self-run tournament are never told the server runs a withdrawn
+// version.
+func TestSelfRun_UpdateRoute_IsOrganiserOnly(t *testing.T) {
+	assert.True(t, isSelfRunMainGatedConfigRoute(http.MethodGet, "/api/update"))
+
+	store := newTempStore(t)
+	seedSelfRunTournament(t, store)
+	r := setupSelfRunRouter(t, store, NewFileVerifier(store))
+	empty, right := "", "main-pw"
+	for _, pw := range []*string{nil, &empty} {
+		assert.Equal(t, http.StatusUnauthorized, getUpdate(r, pw).Code, "anonymous")
+	}
+	assert.Equal(t, http.StatusOK, getUpdate(r, &right).Code, "organiser")
+}
+
 // Publish calendar and Unpublish are the organiser's in self-run too
 // (bc-pcal): an anonymous caller gets the gate's 401 and changes nothing.
 func TestSelfRun_CalendarVisibilityRoutes_AreOrganiserOnly(t *testing.T) {

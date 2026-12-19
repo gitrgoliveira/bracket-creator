@@ -17,3 +17,6 @@ ssh_pubkey = "ssh-ed25519 AAAA... you@laptop"
 # Optional, locked password mode (hash must be bcrypt; see README)
 # lock_password            = true
 # tournament_password_hash = "$2b$12$..."
+
+# Optional, never ask GitHub whether a newer release exists
+# no_update_check = true

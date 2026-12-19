@@ -3555,6 +3555,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/update:
+    get:
+      tags: [tournament]
+      summary: Whether a newer release of the app is available
+      description: |
+        Organiser only, in self-run too. What the server's update check
+        knows: the newest release, whether it is later than the running
+        version, and whether the running release was withdrawn. The server
+        asks GitHub in the background, shortly after it starts and then once
+        a day, and keeps the answer in memory; this route only reads that
+        answer, so it never waits for the internet and a check that failed
+        is not an error here.
+
+        `latest` and `releaseURL` are empty, and `newer` and `withdrawn`
+        false, while the check is switched off, before the first good
+        answer, and always for a build with no release order (a branch, a
+        commit, `dev` or a `-dirty` build), which looks for no release.
+      security:
+        - TournamentPassword: []
+      responses:
+        '200':
+          description: What the update check knows.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [running, checkEnabled, latest, releaseURL, newer, withdrawn, withdrawnReason]
+                properties:
+                  running:
+                    type: string
+                    description: The version the server runs.
+                    example: v2.8.0
+                  checkEnabled:
+                    type: boolean
+                    description: False when the check is switched off.
+                  checkedAt:
+                    type: string
+                    format: date-time
+                    description: |
+                      When GitHub last gave a good answer. Absent before the
+                      first one and while the check is switched off.
+                  latest:
+                    type: string
+                    description: The newest release's tag, or empty.
+                    example: v2.8.1
+                  releaseURL:
+                    type: string
+                    description: The page of the `latest` release, or empty.
+                    example: https://github.com/gitrgoliveira/bracket-creator/releases/tag/v2.8.1
+                  newer:
+                    type: boolean
+                    description: |
+                      `latest` is later than `running`, and was not itself
+                      withdrawn.
+                  withdrawn:
+                    type: boolean
+                    description: |
+                      The running release was withdrawn. It can be true with
+                      `newer` false, when no later release is out.
+                  withdrawnReason:
+                    type: string
+                    description: |
+                      Why, in one sentence; empty unless `withdrawn`, and also
+                      empty when the release notes give no reason.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: No tournament has been set up yet, or it has no password set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/number-prefix-default:
     get:
       tags: [competitions]

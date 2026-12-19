@@ -23,6 +23,7 @@ import * as drawVisibility from './draw_visibility.mjs';
 import * as posters from './posters.mjs';
 import * as launch from './launch.mjs';
 import * as qrAddress from './qr_address.mjs';
+import * as update from './update.mjs';
 
 // Each module paired with its file name, because a module cannot name its own
 // file and the SINCE scoping (lib/scope.mjs) needs to know which recipe files
@@ -44,6 +45,7 @@ const groups = [
   [posters, 'posters.mjs'],
   [launch, 'launch.mjs'],
   [qrAddress, 'qr_address.mjs'],
+  [update, 'update.mjs'],
 ];
 
 // family -> Set of repo-relative recipe file paths that touch it. A family may

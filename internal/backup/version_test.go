@@ -3,6 +3,8 @@ package backup
 import (
 	"errors"
 	"testing"
+
+	"github.com/gitrgoliveira/bracket-creator/internal/cmd/version"
 )
 
 // A backup is restored on the version that made it or a later one, never on
@@ -108,7 +110,7 @@ func TestCheckAppVersion(t *testing.T) {
 // The floor must itself be an ordered version, or beforeOldest would compare
 // every backup against a zero order and refuse none.
 func TestOldestRestorableVersionIsOrdered(t *testing.T) {
-	if _, ok := versionOrder(OldestRestorableVersion); !ok {
+	if _, ok := version.Order(OldestRestorableVersion); !ok {
 		t.Fatalf("OldestRestorableVersion %q has no release order", OldestRestorableVersion)
 	}
 }

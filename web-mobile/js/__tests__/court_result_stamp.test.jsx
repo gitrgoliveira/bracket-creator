@@ -86,6 +86,10 @@ beforeEach(async () => {
 
 afterEach(async () => {
     for (const off of offs) off();
+    // Empty this test's queue, which cancels its flush: a write left failing
+    // (scoreFails) would retry after its backoff and, on a busy machine, send
+    // through a later test's fetch mock.
+    API.clearQueue();
     await settle();
     global.fetch = _orig.fetch;
     global.EventSource = _orig.ES;

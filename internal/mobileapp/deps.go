@@ -22,6 +22,7 @@ import (
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
+	"github.com/gitrgoliveira/bracket-creator/internal/update"
 )
 
 // TournamentLoader is the consumer-boundary view of state.Store used by
@@ -30,6 +31,12 @@ import (
 // satisfies this interface by structural match.
 type TournamentLoader interface {
 	LoadTournament() (*state.Tournament, error)
+}
+
+// UpdateSource is what GET /api/update asks the update checker, one per
+// process and shared by every open folder. *update.Checker satisfies it.
+type UpdateSource interface {
+	Status() update.Status
 }
 
 // DraftEstimator is the consumer-boundary view of engine.Engine used by the

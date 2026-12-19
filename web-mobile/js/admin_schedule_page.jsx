@@ -12,6 +12,7 @@ import { filterMatchesByCourt, CourtPacePanel } from './admin_schedule_pacing.js
 import { formatMinutes, timeToMinutes, timeEdited, clampDurationSeconds, COURT_STORAGE_KEY } from './admin_schedule_utils.jsx';
 import { DurationInput } from './duration.jsx';
 import { Icon } from './icon.jsx';
+import { UpdateNotice } from './admin_update_notice.jsx';
 import { sameCompetitor } from './competitor_identity.jsx';
 import { SideCell } from './side_cell.jsx';
 import { NumberedName } from './numbered_name.jsx';
@@ -319,6 +320,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page page--wide" style={{ maxWidth: 1400 }}>
+        <UpdateNotice />
         <Breadcrumbs items={[
           { label: tournament.name, onClick: onBack },
           { label: "Schedule" }

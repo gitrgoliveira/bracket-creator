@@ -20,6 +20,7 @@ Refer to the [Tournament app guide](../organisers/run-tournament.md) for a full 
 | `--port` | `-p` | `8080` (or `$PORT`) | Port to listen on |
 | `--bind` | `-b` | `localhost` (or `$BIND_ADDRESS`) | Address to bind to. Use `0.0.0.0` to reach the server from other devices on the LAN. |
 | `--lock-password` | (none) | unset (or `$LOCK_PASSWORD=true`) | Switch to locked mode. Requires `TOURNAMENT_PASSWORD_HASH`. Refer to [Authentication](#authentication). |
+| `--no-update-check` | (none) | unset (or `$NO_UPDATE_CHECK=true`) | Never ask GitHub whether a newer release exists. Refer to [Check for updates](../install/update-check.md). |
 
 ## Environment variables
 
@@ -30,6 +31,7 @@ Refer to the [Tournament app guide](../organisers/run-tournament.md) for a full 
 | `LOCK_PASSWORD` | `--lock-password` default | `true` enables locked mode without passing the flag. |
 | `TOURNAMENT_PASSWORD_HASH` | locked mode auth | Bcrypt hash of the admin password. Required when `--lock-password` is set. Generate with [`hash-password`](hash-password.md). |
 | `TRUSTED_PROXIES` | client address | Comma-separated IP addresses and CIDR ranges of the reverse proxies or load balancers in front of the server, for example `172.30.42.2` or `10.0.0.0/24`. Only a request arriving directly from one of them may name the visitor's address in `X-Forwarded-For` or `X-Real-IP`. Unset, no proxy is trusted and the connection's own address is used. An entry that is not an address or range stops the server at startup. Refer to [Behind a proxy or load balancer](#behind-a-proxy-or-load-balancer). |
+| `NO_UPDATE_CHECK` | `--no-update-check` default | `true` switches the check for a newer release off without passing the flag. Either one is enough. A value that is not `true` or `false` (or `1`, `0`, `t`, `f`) stops the server at startup. |
 | `TOURNAMENT_ADMIN_PASSWORD_HASH` | nothing | Ignored. When it is set, the server logs a line at startup saying so. The admin password above covers every action. Refer to [Upgrading from an earlier release](../organisers/operating-modes.md#upgrading-from-an-earlier-release). |
 
 ## Behind a proxy or load balancer

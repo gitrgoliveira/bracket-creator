@@ -4,8 +4,6 @@ package backup
 import (
 	"fmt"
 	"path"
-	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -85,15 +83,6 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("backup %s: %s", e.Code, e.Detail)
 }
 
-// releaseVersion matches the versions that can be put in order: a release
-// tag (v2.4.0), or the git-describe form a build from main carries
-// (v2.4.0-12-gabc1234: 12 commits after v2.4.0). A branch name, a short sha
-// or "dev" (get_build_info.sh) does not match, and nor does a -dirty build
-// (git describe --dirty: an image built with uncommitted changes), whose code
-// no version string describes; runningOrder alone reads one as the version
-// it describes.
-var releaseVersion = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-f]+)?$`)
-
 // OldestRestorableVersion is the earliest version whose backups this app can
 // bring up to date. The store's upgrades on load cover the last two releases
 // (a storage change keeps its migration that long), so when one is retired,
@@ -103,53 +92,22 @@ var releaseVersion = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-
 // after v2.3.0 (v2.3.0-12-gabc1234) restore.
 const OldestRestorableVersion = "v2.3.0"
 
-// lessThan reports whether release order a comes before b.
-func lessThan(a, b [4]int) bool {
-	for i := range a {
-		if a[i] != b[i] {
-			return a[i] < b[i]
-		}
-	}
-	return false
-}
-
 // beforeOldest reports whether made is an ordered version before
 // OldestRestorableVersion.
 func beforeOldest(made string) bool {
-	m, ok := versionOrder(made)
-	oldest, _ := versionOrder(OldestRestorableVersion)
-	return ok && lessThan(m, oldest)
+	m, ok := version.Order(made)
+	oldest, _ := version.Order(OldestRestorableVersion)
+	return ok && version.Before(m, oldest)
 }
 
-// versionOrder returns v's place in release order: major, minor, patch, then
-// the commits since that release (0 for the release itself). ok is false for
-// a version with no order. Not semver precedence, which would put
-// v2.4.0-12-gabc1234 BEFORE v2.4.0; git-describe means 12 commits after it.
-func versionOrder(v string) (order [4]int, ok bool) {
-	m := releaseVersion.FindStringSubmatch(strings.TrimSpace(v))
-	if m == nil {
-		return order, false
-	}
-	for i, s := range m[1:] {
-		if s == "" {
-			continue
-		}
-		n, err := strconv.Atoi(s)
-		if err != nil {
-			return order, false
-		}
-		order[i] = n
-	}
-	return order, true
-}
-
-// runningOrder is the release order of the running version: versionOrder,
-// except that a -dirty build counts as the version it describes, so an image
-// built with uncommitted changes restores what that version and earlier ones
-// made (operator ruling 2026-11-09). Only the running side is read this way:
-// a backup a -dirty build made restores only on that same build.
+// runningOrder is the release order of the running version: version.Order,
+// except that a -dirty build, which has no order there, counts as the version
+// it describes, so an image built with uncommitted changes restores what that
+// version and earlier ones made (operator ruling 2026-11-09). Only the running
+// side is read this way: a backup a -dirty build made restores only on that
+// same build.
 func runningOrder(running string) (order [4]int, ok bool) {
-	return versionOrder(strings.TrimSuffix(strings.TrimSpace(running), "-dirty"))
+	return version.Order(strings.TrimSuffix(strings.TrimSpace(running), "-dirty"))
 }
 
 // RestorableBy reports whether the app version running can restore an
@@ -168,12 +126,12 @@ func RestorableBy(made, running string) bool {
 	if made == running {
 		return true
 	}
-	m, okMade := versionOrder(made)
+	m, okMade := version.Order(made)
 	r, okRunning := runningOrder(running)
 	if !okMade || !okRunning || beforeOldest(made) {
 		return false
 	}
-	return !lessThan(r, m)
+	return !version.Before(r, m)
 }
 
 // RunningVersion answers which version of the app is running: the version a
@@ -209,7 +167,7 @@ func CheckAppVersion(m Manifest, running string) *Error {
 			which, running, OldestRestorableVersion)}
 	}
 	why := ""
-	_, okMade := versionOrder(made)
+	_, okMade := version.Order(made)
 	_, okRunning := runningOrder(running)
 	if made != "" && (!okMade || !okRunning) {
 		why = " These two versions cannot be compared."

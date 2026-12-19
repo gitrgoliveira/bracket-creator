@@ -39,21 +39,23 @@ func stubLaunchRunner(t *testing.T) *int {
 
 // executeRoot runs the root command with args (never the test binary's own
 // flags), its output discarded. pflag keeps a flag's value between two runs
-// of one command, so --help given by an earlier run is cleared first.
+// of one command, so those given by an earlier run are cleared first.
 func executeRoot(t *testing.T, args ...string) error {
 	t.Helper()
-	clearHelp := func() {
-		if f := rootCmd.Flags().Lookup("help"); f != nil {
-			require.NoError(t, f.Value.Set("false"))
-			f.Changed = false
+	clearFlags := func() {
+		for _, name := range []string{"help", noUpdateCheckFlag} {
+			if f := rootCmd.Flags().Lookup(name); f != nil {
+				require.NoError(t, f.Value.Set("false"))
+				f.Changed = false
+			}
 		}
 	}
-	clearHelp()
+	clearFlags()
 	rootCmd.SetOut(io.Discard)
 	rootCmd.SetErr(io.Discard)
 	rootCmd.SetArgs(append([]string{}, args...))
 	t.Cleanup(func() {
-		clearHelp()
+		clearFlags()
 		rootCmd.SetOut(nil)
 		rootCmd.SetErr(nil)
 		rootCmd.SetArgs(nil)
@@ -95,6 +97,23 @@ func TestRoot_VersionFlagStaysUnknown(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "unknown flag: --version")
 	assert.Equal(t, 0, *runs)
+}
+
+// TestRoot_NoUpdateCheckReachesTheLaunch runs the root command as a person
+// does and reads the launch it would run.
+func TestRoot_NoUpdateCheckReachesTheLaunch(t *testing.T) {
+	var got *launch
+	previous := launchRunner
+	launchRunner = func(cmd *cobra.Command) (err error) { got, err = newLaunch(cmd); return err }
+	t.Cleanup(func() { launchRunner = previous })
+
+	require.NoError(t, executeRoot(t))
+	assert.False(t, got.noUpdateCheck, "the check is on unless switched off")
+	require.NoError(t, executeRoot(t, "--no-update-check"))
+	assert.True(t, got.noUpdateCheck)
+
+	err := executeRoot(t, "version", "--no-update-check")
+	require.ErrorContains(t, err, "unknown flag: --no-update-check", "only the commands that check take the option")
 }
 
 // TestRoot_MousetrapIsOff pins the setting that lets a Windows double-click
@@ -563,6 +582,168 @@ func TestLaunch_BadServerEnvironmentStopsBeforeAnyPort(t *testing.T) {
 	err := waitFor(t, tl.start(), "the launch to end")
 	require.EqualError(t, err, "bad TRUSTED_PROXIES")
 	assert.Zero(t, tl.first, "no port was looked for")
+}
+
+func TestLaunch_ABadUpdateSettingStopsBeforeAnyPort(t *testing.T) {
+	for name, value := range map[string]string{
+		NoUpdateCheckEnv:  "yes",
+		UpdateCheckURLEnv: "http://192.0.2.1:8080",
+	} {
+		t.Run(name, func(t *testing.T) {
+			tl := newTestLaunch(t)
+			tl.env[name] = value
+			require.ErrorContains(t, waitFor(t, tl.start(), "the launch to end"), name)
+			assert.Zero(t, tl.first, "no port was looked for")
+		})
+	}
+}
+
+// openClaimedFolder opens a tournament with the admin password "men" from the
+// folder page of the launch at base.
+func (tl *testLaunch) openClaimedFolder(t *testing.T, base string) {
+	t.Helper()
+	folder := filepath.Join(tl.dir, "tournament")
+	store, err := state.NewStore(folder)
+	require.NoError(t, err)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "Spring Taikai", Password: "men"}))
+	require.NoError(t, store.Close())
+	resp := launcherRequest(t, http.MethodPost, base+"/api/launcher/open", map[string]any{"path": folder})
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+}
+
+// recent is this launch's remembered folders, as the next launch reads them.
+func (tl *testLaunch) recent(t *testing.T) *launcher.RecentFolders {
+	t.Helper()
+	file, err := tl.l.recentPath()
+	require.NoError(t, err)
+	return launcher.NewRecentFolders(file)
+}
+
+func TestLaunch_UpdateCheck(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		setUp func(*testing.T, *testLaunch)
+		asks  bool
+	}{
+		{"on by default", func(*testing.T, *testLaunch) {}, true},
+		{"the variable says no to switching it off", func(_ *testing.T, tl *testLaunch) { tl.env[NoUpdateCheckEnv] = "false" }, true},
+		{"off by the option", func(_ *testing.T, tl *testLaunch) { tl.l.noUpdateCheck = true }, false},
+		{"off by the variable", func(_ *testing.T, tl *testLaunch) { tl.env[NoUpdateCheckEnv] = "1" }, false},
+		{"off in the tray on an earlier launch", func(t *testing.T, tl *testLaunch) {
+			require.NoError(t, tl.recent(t).SetUpdateCheckOff(true))
+		}, false},
+		{"what was remembered cannot be read", func(t *testing.T, tl *testLaunch) {
+			file, err := tl.l.recentPath()
+			require.NoError(t, err)
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte("{"), 0o600))
+		}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			releases := fakeReleases(t)
+			tl := newTestLaunch(t)
+			tl.env[UpdateCheckURLEnv] = releases.url
+			tc.setUp(t, tl)
+			done := tl.start()
+			url := waitFor(t, tl.starter.opened, "the browser to open")
+			base := "http://127.0.0.1:" + strings.TrimSuffix(strings.TrimPrefix(url, "http://localhost:"), "/admin")
+			tl.openClaimedFolder(t, base)
+			if tc.asks {
+				requireUpdateStatus(t, base, "men", saysNewer, "the open folder tells of v2.8.1")
+			} else {
+				requireUpdateStatus(t, base, "men", saysOff, "the open folder says the check is off")
+				releases.requireNothingAsked(t)
+			}
+			tl.interrupt(t)
+			require.NoError(t, waitFor(t, done, "the launch to stop"))
+		})
+	}
+}
+
+// clickingTray is a tray whose icon shows and whose menu a test clicks.
+type clickingTray struct {
+	mu     sync.Mutex
+	titles map[int]string
+	click  chan func(int)
+	quit   chan struct{}
+	once   sync.Once
+}
+
+func (*clickingTray) Available() bool { return true }
+func (h *clickingTray) Run(_, _ []byte, _ string, _ []int, ready func(), clicked func(int)) {
+	ready()
+	h.click <- clicked
+	<-h.quit
+}
+func (h *clickingTray) Set(i int, title string, _, _ bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.titles[i] = title
+}
+func (h *clickingTray) Quit() { h.once.Do(func() { close(h.quit) }) }
+
+// entry waits for the menu to show title and answers its index.
+func (h *clickingTray) entry(t *testing.T, title string) (index int) {
+	t.Helper()
+	require.Eventually(t, func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		for i, shown := range h.titles {
+			if shown == title {
+				index = i
+				return true
+			}
+		}
+		return false
+	}, 10*time.Second, 10*time.Millisecond, "the tray menu to show %q", title)
+	return index
+}
+
+func newClickingTray() *clickingTray {
+	return &clickingTray{titles: map[int]string{}, click: make(chan func(int), 1), quit: make(chan struct{})}
+}
+
+// TestLaunch_TheTraySwitchesTheUpdateCheck: the tray's entry switches the same
+// checker the open folders read, and the next launch remembers it.
+func TestLaunch_TheTraySwitchesTheUpdateCheck(t *testing.T) {
+	releases := fakeReleases(t)
+	tl := newTestLaunch(t)
+	tl.env[UpdateCheckURLEnv] = releases.url
+	require.NoError(t, tl.recent(t).SetUpdateCheckOff(true))
+	tray := newClickingTray()
+	tl.l.tray = tray
+	done := tl.start()
+	click := waitFor(t, tray.click, "the tray")
+
+	entry := tray.entry(t, "Check for updates: Off")
+	releases.requireNothingAsked(t)
+	click(entry)
+	tray.entry(t, "Check for updates: On")
+	require.Eventually(t, func() bool { return releases.asked.Load() > 0 }, 10*time.Second, 10*time.Millisecond, "switched on, it asks")
+	off, err := tl.recent(t).UpdateCheckOff()
+	require.NoError(t, err)
+	assert.False(t, off, "the next launch starts with the check on")
+
+	tl.interrupt(t)
+	require.NoError(t, waitFor(t, done, "the launch to stop"))
+}
+
+func TestLaunch_AStartOptionLocksTheTraysSwitch(t *testing.T) {
+	releases := fakeReleases(t)
+	tl := newTestLaunch(t)
+	tl.env[UpdateCheckURLEnv] = releases.url
+	tl.l.noUpdateCheck = true
+	tray := newClickingTray()
+	tl.l.tray = tray
+	done := tl.start()
+	click := waitFor(t, tray.click, "the tray")
+
+	click(tray.entry(t, "Check for updates: Off (start option)"))
+	releases.requireNothingAsked(t)
+
+	tl.interrupt(t)
+	require.NoError(t, waitFor(t, done, "the launch to stop"))
 }
 
 func TestLaunch_NoRememberedFolderFileClosesTheListener(t *testing.T) {

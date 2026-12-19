@@ -36,6 +36,8 @@ type mobileAppOptions struct {
 	bindAddress string
 	port        int
 	lockedMode  bool
+	// noUpdateCheck is --no-update-check.
+	noUpdateCheck bool
 }
 
 func newMobileAppCmd() *cobra.Command {
@@ -81,6 +83,8 @@ func newMobileAppCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&o.lockedMode, "lock-password", false,
 		"disable POST /api/tournament/reset (SPA /reset page still shows a disabled message) and authenticate via bcrypt hash from TOURNAMENT_PASSWORD_HASH")
 
+	cmd.Flags().BoolVar(&o.noUpdateCheck, noUpdateCheckFlag, false, noUpdateCheckUsage)
+
 	cmd.AddCommand(newMobileAppBackupCmd())
 	cmd.AddCommand(newMobileAppRestoreCmd())
 
@@ -125,11 +129,18 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) (runErr error)
 		return err
 	}
 
+	// NO_UPDATE_CHECK and UPDATE_CHECK_URL: a bad value stops startup here too.
+	updates, err := buildUpdateCheck(o.noUpdateCheck, os.Getenv)
+	if err != nil {
+		return err
+	}
+
 	slog.Info("mobile-app: initializing",
 		"tournamentDataDir", o.folder,
 		"bind", o.bindAddress,
 		"port", o.port,
 		"lockedMode", o.lockedMode,
+		"updateCheck", updates.Enabled(),
 	)
 
 	// ENABLE_TOURNAMENT_SCHEDULE feature flag (mp-fwce). Default OFF;
@@ -148,6 +159,7 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) (runErr error)
 			ScheduleEnabled: scheduleEnabled,
 			ListenAddress:   o.bindAddress,
 			Port:            o.port,
+			Updates:         updates,
 		},
 	})
 	if err != nil {
@@ -165,6 +177,7 @@ func (o *mobileAppOptions) run(cmd *cobra.Command, args []string) (runErr error)
 			slog.Error("mobile-app: closing the data folder failed", "err", closeErr)
 		}
 	}()
+	defer updates.start(context.Background())()
 	slog.Info("mobile-app: starting", "bind", o.bindAddress, "port", o.port, "tournamentDataDir", app.Store().GetFolder())
 	slog.Info("mobile-app: trusted proxies", "trustedProxies", env.trustedProxies)
 

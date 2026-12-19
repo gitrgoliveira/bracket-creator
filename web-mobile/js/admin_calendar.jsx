@@ -17,6 +17,7 @@ import { readRetimePreview } from './retime_warning.jsx';
 import { MAX_PAUSES } from './pause_rules.jsx';
 import { PauseDialog, SlotMenu } from './pause_dialog.jsx';
 import { Icon } from './icon.jsx';
+import { UpdateNotice } from './admin_update_notice.jsx';
 import { pushToast } from './toast_queue.jsx';
 import { operatorSnapshot } from './operator_snapshot.jsx';
 import { currentReadAudienceKey } from './api_client_requests.jsx';
@@ -736,6 +737,7 @@ export function AdminCalendarPage({
       <div className="app">
         <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
         <div className="page page--wide cal-page">
+          <UpdateNotice />
           <Breadcrumbs items={[{ label: tournament.name, onClick: onBack }, { label: 'Competition calendar' }]} />
           <div className="cal-state-card">
             <div className="cal-state-title">Loading the calendar…</div>
@@ -751,6 +753,7 @@ export function AdminCalendarPage({
       <div className="app">
         <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
         <div className="page page--wide cal-page">
+          <UpdateNotice />
           <Breadcrumbs items={[{ label: tournament.name, onClick: onBack }, { label: 'Competition calendar' }]} />
           <div className="cal-state-card">
             <div className="cal-state-title">Could not load the calendar.</div>
@@ -770,6 +773,7 @@ export function AdminCalendarPage({
       <div className="app">
         <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
         <div className="page page--wide cal-page">
+          <UpdateNotice />
           <Breadcrumbs items={[{ label: tournament.name, onClick: onBack }, { label: 'Competition calendar' }]} />
           <div className="cal-state-card">
             <div className="cal-state-title">Set the tournament date first.</div>
@@ -990,6 +994,7 @@ export function AdminCalendarPage({
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       <div className="page page--wide cal-page" ref={containerRef}>
+        <UpdateNotice />
         <Breadcrumbs items={[{ label: tournament.name, onClick: onBack }, { label: 'Competition calendar' }]} />
 
         <div className="page-head">

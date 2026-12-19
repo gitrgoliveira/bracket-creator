@@ -44,6 +44,31 @@ flowchart TB
 > (In production HTTPS comes from the proxy, so browser secure-context features work even though
 > the app itself serves plain HTTP.)
 
+### The one outside call
+
+The app makes one call beyond its own network: it asks GitHub's releases API which release is the
+newest, so organisers learn of a newer or a withdrawn version. The server makes the call, never a
+browser.
+
+| Aspect | Value |
+|---|---|
+| Destination | `https://api.github.com/repos/gitrgoliveira/bracket-creator` (outgoing 443) |
+| Requests in one check | `GET /releases/latest`, then, when the server runs an exact release, `GET /releases/tags/<tag>` for that release's notes |
+| Sent | `User-Agent: bracket-creator/<version>` and an `Accept` header; nothing about the tournament |
+| When | 5 s after startup, then every 24 hours. After a failure: 10 minutes, then twice as long each time, up to 24 hours |
+| Limits | 10 s for a whole check, 1 MiB for an answer |
+| Switched off by | `--no-update-check`, `NO_UPDATE_CHECK=true`, or the tray entry in launch mode |
+
+The check runs in the background and nothing waits for it. A failure is one log line and leaves
+the last good answer in place. When only the running release's notes cannot be read, the newest
+release is still kept, and the check is tried again. The answer is held in memory, and pages
+read it from `GET /api/update`, which answers only a signed-in organiser. Each organiser page that can show the notice reads
+it as it opens, so nothing is pushed over SSE. Pages where matches are scored, and the registration desk, never read it. A build whose version names no release (a branch name, a commit id, `dev` or uncommitted changes) asks nothing. A build made some commits after a release, such as the `main` image, has a release to compare and does ask.
+
+The lean container images have no certificate store, so the binary carries the public certificate
+roots and uses them only where the system has none. Refer to
+[Check for updates](../user-guide/install/update-check.md) for what the organiser sees.
+
 ## 2. Protocols on the wire
 
 Two channels share the one HTTPS origin:

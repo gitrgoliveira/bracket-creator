@@ -12,9 +12,9 @@
 // Space carries detail === 0, and keyboard input is never swallowed (bc-kbrw).
 //
 // A leaf with no imports: every consumer ES-imports it directly, and there is
-// no window mirror (the write_result.jsx pattern). useArmedConfirm and
-// useOpenedTapGuard read the React global at CALL time, as ui.jsx's hooks
-// do, so importing this module needs no React.
+// no window mirror (the write_result.jsx pattern). useArmedConfirm,
+// useOpenedTapGuard and useBounceHold read the React global at CALL time, as
+// ui.jsx's hooks do, so importing this module needs no React.
 
 // Longer than a double tap's gap, shorter than a deliberate second tap. Two
 // real ippon calls can never arrive this close: the shushin stops play for
@@ -100,6 +100,28 @@ export function useOpenedTapGuard({ backdropOnly = false } = {}) {
     swallowBounce(stampRef)(ev);
   }, [backdropOnly]);
   return { openedRef, onClickCapture };
+}
+
+// useBounceHold: a control whose tap takes its own box out of the page flow
+// (the update notice's Dismiss) moves everything below it up under the finger,
+// so the bounce of that tap would land on whatever came there. The box empties
+// at once but its height is held for TAP_BOUNCE_MS, so the bounce lands on an
+// empty place. `heldHeight` is null while nothing is held.
+//   const { heldHeight, hold } = useBounceHold();
+//   onClick={(ev) => { hold(ev, box.getBoundingClientRect().height); dismiss(); }}
+//   if (heldHeight !== null) return <div style={{ height: heldHeight }} />;
+// A keyboard click has no bounce, so it holds nothing.
+export function useBounceHold() {
+  const [heldHeight, setHeldHeight] = React.useState(null);
+  const timerRef = React.useRef(null);
+  React.useEffect(() => () => clearTimeout(timerRef.current), []);
+  const hold = React.useCallback((ev, height) => {
+    if (!isPointerTap(ev)) return;
+    clearTimeout(timerRef.current);
+    setHeldHeight(height);
+    timerRef.current = setTimeout(() => setHeldHeight(null), TAP_BOUNCE_MS);
+  }, []);
+  return { heldHeight, hold };
 }
 
 // useArmedConfirm: the two-tap commit (Finish, Finish + Start Next, End

@@ -103,7 +103,7 @@ test('Publish calendar gives spectators the plan of the day, and Unpublish takes
       await expect(page.locator('.pubcal-day')).toHaveCount(1);
       await expect(page.locator('.pubcal-row__time')).toHaveText(['09:15', '10:00', '12:30', '15:00']);
       // No draw yet, so its finish is an estimate and says so.
-      await expect(publicRow(page, COMP)).toContainText(/Shiaijo A and B, until about \d\d:\d\d$/);
+      await expect(publicRow(page, COMP)).toContainText(/Shiaijo A and B, until \d\d:\d\d$/);
       // The pause for one shiaijo names it on a second line; the lunch for
       // every shiaijo has none.
       await expect(publicRow(page, 'Photos')).toContainText('Photos, until 09:45');
@@ -121,7 +121,7 @@ test('Publish calendar gives spectators the plan of the day, and Unpublish takes
       await openSchedule(desk);
       await expect(scheduleTab(desk, 'Calendar')).toHaveAttribute('aria-selected', 'true');
       const grid = desk.locator('.pubcal .cal-grid-frame');
-      await expect(publicBlock(desk, COMP)).toContainText(/10:00 to about \d\d:\d\d/);
+      await expect(publicBlock(desk, COMP)).toContainText(/10:00 to \d\d:\d\d/);
       await expect(grid).toContainText('Lunch 12:30 to 13:30');
       // The pause for shiaijo B is a band over that column only here too.
       const day = desk.locator('.pubcal').locator('.cal-day-body[data-cal-day="1"]');

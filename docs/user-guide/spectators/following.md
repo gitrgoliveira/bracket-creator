@@ -61,7 +61,7 @@ A pause can be for some shiai-jo only, for example when lunch is taken one group
 
 The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read. If the Calendar tab cannot load at all, it says "Calendar not loaded" and loads again by itself once the connection is back.
 
-A competition appears on the calendar once its draw is published or it starts. In a self-run tournament, it appears once its draw is made. The organiser can also publish the whole plan earlier, before any draw. You can then see a competition on the calendar while its matches are not listed yet. Its times are then an estimate, and they can change as people register. On the timetable, a dashed edge marks an estimate, and an estimated finish reads *about* before the time, for example *09:30 to about 15:34*. In the phone list it reads, for example, *until about 15:34*. A competition with no estimate yet says its finish time is not known yet.
+A competition appears on the calendar once its draw is published or it starts. In a self-run tournament, it appears once its draw is made. The organiser can also publish the whole plan earlier, before any draw. You can then see a competition on the calendar while its matches are not listed yet. Its times are then an estimate, and they can change as people register. On the timetable, a dashed edge marks an estimate. The list on a phone does not mark one. A competition with no estimate yet says its finish time is not known yet.
 
 ### Next up on each shiai-jo
 

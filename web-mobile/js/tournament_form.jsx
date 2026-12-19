@@ -91,6 +91,12 @@ export function fieldInputId(idPrefix, field) {
   return `${idPrefix}-${FIELD_ID[field] || field}`;
 }
 
+// hintId: the id of the hint (or note) under a field's input, which the input
+// names in aria-describedby so a screen reader reads it with the box.
+function hintId(idPrefix, field, name = "hint") {
+  return `${fieldInputId(idPrefix, field)}-${name}`;
+}
+
 function fieldLabel(field) {
   const m = CONTACT_FIELD.exec(field || "");
   if (m) return `Contact ${Number(m[1]) + 1} ${m[2]}`;
@@ -360,11 +366,11 @@ function TournamentTypeField({ form, mode, onChange, idPrefix }) {
   return (
     <div className="field">
       <label className="field__label" id={labelId}>Tournament type</label>
-      <div role="group" aria-labelledby={labelId} style={{ display: "flex", gap: 8, marginTop: 4 }}>
+      <div role="group" aria-labelledby={labelId} aria-describedby={hintId(idPrefix, "mode")} style={{ display: "flex", gap: 8, marginTop: 4 }}>
         {pill("officiated", "Officiated")}
         {pill("self-run", "Self-run")}
       </div>
-      <div className="field__hint" style={{ marginTop: 6 }}>{selfRun ? TYPE_HINT_SELF_RUN : TYPE_HINT_OFFICIATED}</div>
+      <div id={hintId(idPrefix, "mode")} className="field__hint" style={{ marginTop: 6 }}>{selfRun ? TYPE_HINT_SELF_RUN : TYPE_HINT_OFFICIATED}</div>
     </div>
   );
 }
@@ -388,7 +394,7 @@ function PasswordField({ form, locked, values, onChange, shared }) {
       </div>
     );
   }
-  const props = fieldProps("password", shared);
+  const props = fieldProps("password", { ...shared, describedBy: [hintId(idPrefix, "password")] });
   const create = form === "create";
   return (
     <div className="field" style={{ marginBottom: 0 }}>
@@ -405,7 +411,7 @@ function PasswordField({ form, locked, values, onChange, shared }) {
         required={create || undefined}
       />
       <FieldErrorLine field="password" idPrefix={idPrefix} errorField={errorField} error={error} />
-      <div className="field__hint">
+      <div id={hintId(idPrefix, "password")} className="field__hint">
         {create ? createPasswordHint(locked, values.mode === "self-run") : "Leave blank to keep the current password. Type a new one to change it."}
       </div>
     </div>
@@ -420,13 +426,16 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
   const line = (field) => <FieldErrorLine field={field} idPrefix={idPrefix} errorField={errorField} error={error} />;
   const numberValue = (n) => (Number.isFinite(n) ? n : "");
   const nameProps = fieldProps("name", shared);
-  const dateProps = fieldProps("date", shared);
-  const daysProps = fieldProps("durationDays", shared);
+  const dateProps = fieldProps("date", { ...shared, describedBy: [hintId(idPrefix, "date")] });
+  const daysProps = fieldProps("durationDays", { ...shared, describedBy: [hintId(idPrefix, "durationDays")] });
   const venueProps = fieldProps("venue", shared);
-  const courtsProps = fieldProps("courts", shared);
   // A count the refusal rejects gets no venue hint: "any number is fine" would
   // contradict the error under the box.
   const countOutsideLimit = Number.isFinite(values.courts) && !(Number.isInteger(values.courts) && values.courts >= 1 && values.courts <= MAX_COURTS);
+  const courtsProps = fieldProps("courts", {
+    ...shared,
+    describedBy: [hintId(idPrefix, "courts"), !countOutsideLimit && hintId(idPrefix, "courts", "venue-hint")].filter(Boolean),
+  });
   return (
     <div className="tform tform-main">
       <div className="field">
@@ -440,14 +449,14 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
           {/* The picker offers only the years validateAndNormalizeDate takes. */}
           <input {...dateProps} className="input" type="date" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(values.date || "")} onChange={(e) => onChange("date", isoToDmy(e.target.value))} required />
           {line("date")}
-          <div className="field__hint">{TOURNAMENT_START_HINT}</div>
+          <div id={hintId(idPrefix, "date")} className="field__hint">{TOURNAMENT_START_HINT}</div>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={daysProps.id}>Number of days</label>
           {/* decideNumericUpdate keeps a cleared box as NaN, shown empty. */}
           <input {...daysProps} className="input" type="number" min="1" max={MAX_TOURNAMENT_DURATION_DAYS} step="1" value={numberValue(values.durationDays)} onChange={(e) => onChange("durationDays", decideNumericUpdate(e.target.value, 1).value)} style={{ maxWidth: 100 }} required />
           {line("durationDays")}
-          <div className="field__hint">{TOURNAMENT_DAYS_HINT}</div>
+          <div id={hintId(idPrefix, "durationDays")} className="field__hint">{TOURNAMENT_DAYS_HINT}</div>
         </div>
       </div>
       <div className="field">
@@ -459,10 +468,10 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
         <label className="field__label" htmlFor={courtsProps.id}>Number of Shiaijo (courts)</label>
         <input {...courtsProps} className="input" type="number" min="1" max={MAX_COURTS} step="1" value={numberValue(values.courts)} onChange={(e) => onChange("courts", decideNumericUpdate(e.target.value, 1).value)} required />
         {line("courts")}
-        <div className="field__hint">{`Enter a number (1-${MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>
+        <div id={hintId(idPrefix, "courts")} className="field__hint">{`Enter a number (1-${MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>
         {/* The rule is about each competition, never the venue: said where a
             shiaijo count is first typed (shiaijoVenueHint, admin_helpers.jsx). */}
-        {!countOutsideLimit && <div className="field__hint" data-testid="venue-shiaijo-hint">{shiaijoVenueHint(values.courts)}</div>}
+        {!countOutsideLimit && <div id={hintId(idPrefix, "courts", "venue-hint")} className="field__hint" data-testid="venue-shiaijo-hint">{shiaijoVenueHint(values.courts)}</div>}
       </div>
       <TournamentTypeField form={form} mode={values.mode || "officiated"} onChange={onChange} idPrefix={idPrefix} />
       <PasswordField form={form} locked={!!locked} values={values} onChange={onChange} shared={shared} />
@@ -542,9 +551,9 @@ function ContactsField({ contacts, onChange, shared }) {
   }, [contacts, rootRef]);
   const headingId = `${idPrefix}-contacts-heading`;
   return (
-    <div className="field" style={{ marginBottom: 0 }} ref={rootRef} role="group" aria-labelledby={headingId}>
+    <div className="field" style={{ marginBottom: 0 }} ref={rootRef} role="group" aria-labelledby={headingId} aria-describedby={hintId(idPrefix, "contacts")}>
       <div className="field__label" id={headingId}>Contacts</div>
-      <div className="field__hint" style={{ marginBottom: 8 }}>{`Add contact methods for attendees (max ${MAX_CONTACTS}).`}</div>
+      <div id={hintId(idPrefix, "contacts")} className="field__hint" style={{ marginBottom: 8 }}>{`Add contact methods for attendees (max ${MAX_CONTACTS}).`}</div>
       {/* One label for many inputs: each input and its remove button carry
           their own name, numbered by row. */}
       {contacts.map((ct, i) => {
@@ -591,17 +600,18 @@ export function PublicInfoSection({ values, onChange, errorField, error, fieldRe
   const shared = { idPrefix, errorField, error, fieldRefs };
   const line = (field) => <FieldErrorLine field={field} idPrefix={idPrefix} errorField={errorField} error={error} />;
   const text = (field) => values[field] || "";
-  const urlHintId = `${fieldInputId(idPrefix, "publicURL")}-hint`;
-  const urlProps = fieldProps("publicURL", { ...shared, describedBy: [urlHintId, ...(publicUrlDescribedBy || [])] });
-  const p = (field) => fieldProps(field, shared);
-  const addressProps = p("venueAddress");
-  const mapProps = p("venueMapURL");
-  const openingProps = p("openingTime");
-  const closingProps = p("closingTime");
-  const websiteProps = p("websiteURL");
-  const awardsProps = p("awardsNote");
-  const notesProps = p("infoNotes");
+  const urlHintId = hintId(idPrefix, "publicURL");
   const deviceNote = text("publicURL").trim() === "" ? deviceAddressNote() : null;
+  const deviceNoteId = hintId(idPrefix, "publicURL", "device-note");
+  const urlProps = fieldProps("publicURL", { ...shared, describedBy: [urlHintId, ...(publicUrlDescribedBy || []), deviceNote && deviceNoteId].filter(Boolean) });
+  const p = (field, describedBy) => fieldProps(field, { ...shared, describedBy });
+  const addressProps = p("venueAddress");
+  const mapProps = p("venueMapURL", [hintId(idPrefix, "venueMapURL")]);
+  const openingProps = p("openingTime", [hintId(idPrefix, "openingTime")]);
+  const closingProps = p("closingTime", [hintId(idPrefix, "closingTime")]);
+  const websiteProps = p("websiteURL", [hintId(idPrefix, "websiteURL")]);
+  const awardsProps = p("awardsNote", namesHidden ? [hintId(idPrefix, "awardsNote")] : []);
+  const notesProps = p("infoNotes");
   return (
     <FormSection id={SECTION_PUBLIC} title="Public information" sub="Shown to attendees on the public tournament page." open={open} onToggle={onToggle} idPrefix={idPrefix}>
       <div className="field">
@@ -612,7 +622,7 @@ export function PublicInfoSection({ values, onChange, errorField, error, fieldRe
             address, printed tags cannot (the export runs on the server). */}
         <div id={urlHintId} className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
         {addressNotes}
-        <FieldError>{deviceNote}</FieldError>
+        <FieldError id={deviceNoteId}>{deviceNote}</FieldError>
       </div>
       <div className="field">
         <label className="field__label" htmlFor={addressProps.id}>Venue address</label>
@@ -623,34 +633,34 @@ export function PublicInfoSection({ values, onChange, errorField, error, fieldRe
         <label className="field__label" htmlFor={mapProps.id}>Map link</label>
         <input {...mapProps} className="input" maxLength={TOURNAMENT_MAX_LEN.venueMapURL} value={text("venueMapURL")} onChange={(e) => onChange("venueMapURL", e.target.value)} placeholder="https://maps.google.com/..." />
         {line("venueMapURL")}
-        <div className="field__hint">Link to venue on Google Maps or similar.</div>
+        <div id={hintId(idPrefix, "venueMapURL")} className="field__hint">Link to venue on Google Maps or similar.</div>
       </div>
       <div className="row">
         <div className="field">
           <label className="field__label" htmlFor={openingProps.id}>Opening time</label>
           <input {...openingProps} className="input" type="time" value={text("openingTime")} onChange={(e) => onChange("openingTime", e.target.value)} />
           {line("openingTime")}
-          <div className="field__hint">Doors open / spectator arrival time.</div>
+          <div id={hintId(idPrefix, "openingTime")} className="field__hint">Doors open / spectator arrival time.</div>
         </div>
         <div className="field">
           <label className="field__label" htmlFor={closingProps.id}>Closing time</label>
           <input {...closingProps} className="input" type="time" value={text("closingTime")} onChange={(e) => onChange("closingTime", e.target.value)} />
           {line("closingTime")}
-          <div className="field__hint">Expected end time for the day.</div>
+          <div id={hintId(idPrefix, "closingTime")} className="field__hint">Expected end time for the day.</div>
         </div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor={websiteProps.id}>Website link</label>
         <input {...websiteProps} className="input" maxLength={TOURNAMENT_MAX_LEN.websiteURL} value={text("websiteURL")} onChange={(e) => onChange("websiteURL", e.target.value)} placeholder="https://..." />
         {line("websiteURL")}
-        <div className="field__hint">Link to the tournament website.</div>
+        <div id={hintId(idPrefix, "websiteURL")} className="field__hint">Link to the tournament website.</div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor={awardsProps.id}>Awards</label>
         <textarea {...awardsProps} className="input" rows={2} maxLength={TOURNAMENT_MAX_LEN.awardsNote} value={text("awardsNote")} onChange={(e) => onChange("awardsNote", e.target.value)} placeholder="Gold, Silver, Bronze per competition" />
         {line("awardsNote")}
         {namesHidden && (
-          <div className="field__hint field__hint--warn" role="note" data-testid="awards-free-text-warning">{WARN_PUBLIC_NAMES_FREE_TEXT}</div>
+          <div id={hintId(idPrefix, "awardsNote")} className="field__hint field__hint--warn" role="note" data-testid="awards-free-text-warning">{WARN_PUBLIC_NAMES_FREE_TEXT}</div>
         )}
       </div>
       <div className="field">

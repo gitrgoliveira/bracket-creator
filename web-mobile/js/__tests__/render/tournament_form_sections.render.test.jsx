@@ -82,7 +82,8 @@ describe('TournamentMainFields', () => {
     expect(line.textContent).toBe('Number of Shiaijo must be a whole number between 1 and 16.');
     expect(line.getAttribute('role')).toBe('alert');
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(input.getAttribute('aria-describedby')).toBe(line.id);
+    // The error comes after the hint the box keeps, and the rejected count's venue hint is gone.
+    expect(input.getAttribute('aria-describedby')).toBe(`edit-courts-hint ${line.id}`);
     expect(line.nextElementSibling.className).toContain('field__hint');
     // No other box is marked.
     expect(container.querySelectorAll('[aria-invalid="true"]')).toHaveLength(1);
@@ -93,6 +94,20 @@ describe('TournamentMainFields', () => {
     expect(hint(16)).not.toBeNull();
     expect(hint(20)).toBeNull();
     expect(hint(0)).toBeNull();
+  });
+
+  it('ties each hint to its box, so a screen reader reads it with the box', () => {
+    for (const [form, idPrefix] of [['create', 'first-run'], ['edit', 'edit']]) {
+      const { container } = render(<TournamentMainFields values={mainValues()} onChange={noop} form={form} idPrefix={idPrefix} fieldRefs={{}} />);
+      const described = (id) => (container.querySelector('#' + id).getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
+      for (const name of ['date', 'days', 'password']) {
+        const ids = described(idPrefix + '-' + name);
+        expect(ids).toEqual([idPrefix + '-' + name + '-hint']);
+        expect(container.querySelector('#' + ids[0]).textContent.length).toBeGreaterThan(0);
+      }
+      expect(described(idPrefix + '-courts')).toEqual([idPrefix + '-courts-hint', idPrefix + '-courts-venue-hint']);
+      expect(container.querySelector('#' + idPrefix + '-courts-venue-hint').getAttribute('data-testid')).toBe('venue-shiaijo-hint');
+    }
   });
 
   it('registers each box in fieldRefs and reports a change by field name', () => {
@@ -297,6 +312,25 @@ describe('PublicInfoSection', () => {
     hidden.unmount();
     const shown = render(<PublicInfoSection values={publicValues()} onChange={noop} form="edit" idPrefix="edit" open onToggle={noop} fieldRefs={{}} />);
     expect(shown.queryByTestId('awards-free-text-warning')).toBeNull();
+  });
+
+  it('ties every Public information hint, and the device address note, to its box', () => {
+    window.isNonPublicOrigin = () => true;
+    const { container } = render(<PublicInfoSection values={publicValues()} onChange={noop} form="edit" idPrefix="edit" open onToggle={noop} namesHidden fieldRefs={{}} />);
+    const note = container.querySelector('#edit-public-url-device-note');
+    expect(note.textContent).toContain("Links will use this device's address");
+    expect(container.querySelector('#edit-public-url').getAttribute('aria-describedby')).toBe('edit-public-url-hint edit-public-url-device-note');
+    for (const [box, hint] of [['map-link', 'Link to venue'], ['opening-time', 'Doors open'], ['closing-time', 'Expected end'], ['website-link', 'Link to the tournament']]) {
+      const ids = (container.querySelector('#edit-' + box).getAttribute('aria-describedby') || '').split(' ');
+      expect(ids).toHaveLength(1);
+      expect(container.querySelector('#' + ids[0]).textContent).toContain(hint);
+    }
+    expect(container.querySelector('#edit-awards').getAttribute('aria-describedby')).toBe(container.querySelector('[data-testid="awards-free-text-warning"]').id);
+  });
+
+  it('clears the sticky top bar when a keyboard moves to a box', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
+    expect(css).toMatch(/\.tform input, \.tform textarea, \.tform button \{[^}]*scroll-margin-top:\s*calc\(var\(--topbar-stack-h, 0px\) \+ 12px\)/);
   });
 
   it('shows the address notes Edit details gives it under the Public URL hint', () => {

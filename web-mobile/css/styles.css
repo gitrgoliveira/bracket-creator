@@ -11085,6 +11085,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* The red edge outranks .input:focus's navy one, so a focused refused box keeps
    it and draws its focus as a firm outline (3:1 on white) the soft ring is not. */
 .tform .input[aria-invalid="true"]:focus { outline: 2px solid var(--danger); outline-offset: 1px; }
+/* A Shift+Tab or a scroll to a box stops clear of Edit details' sticky top bar
+   (WCAG 2.2 SC 2.4.11); the new tournament form has none, so only the 12px. */
+.tform input, .tform textarea, .tform button { scroll-margin-top: calc(var(--topbar-stack-h, 0px) + 12px); }
 .tform .field__error { margin-top: 6px; margin-bottom: 4px; overflow-wrap: anywhere; }
 /* An optional section's body, 16px under its header; a closed one stays
    mounted and hidden. */

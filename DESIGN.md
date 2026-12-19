@@ -416,7 +416,7 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Podium: `.podium-step--{1,2,3}`
 
-Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`. The awards view's place accents (the trophy and medal icons) are `--gold`, `--silver` and `--bronze` in `:root`.
+Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`. The awards view's place accents (the trophy and medal icons, and each podium step's 4px top border) are `--gold`, `--silver` and `--bronze` in `:root`.
 
 ### "My Match" hero: `.my-match`
 
@@ -473,9 +473,9 @@ If you add new viewer surfaces, design for the 480px-shell mobile case first and
 A running match is signalled in three ways, and each page carries the ones that suit it:
 1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more"). Its label carries a `.dot--running`.
 2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier. The public schedule rows show this modifier alone, with no dot. Other rows, such as the numbered pool match rows, carry the shared `.is-running` class.
-3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the `StatusBadge` of a pools or knockout competition on the public home and competition pages (`showRunningDot`), the "Now" labels on those two pages, and the "Now" chip of the court console.
+3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the `StatusBadge` of a pools or knockout competition on the public home and competition pages (`showRunningDot`), the "Shiaijo X" label of each running slot on the public home page, and the "Now" chip of the court console.
 
-No page has to carry all three. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is.
+No page has to carry all three. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is, with two exceptions: the admin Swiss round table marks a running row only with a navy "Now" cell, and the league matrix marks a running cell with `league-matrix__cell--running`.
 
 Match-decision visual suffixes are documented in [§4 Match cards](#match-cards--bc-match).
 

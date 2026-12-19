@@ -133,7 +133,7 @@ async function pictureFile(page, svg, name) {
 async function fillMainFields(page, { password = PASSWORD } = {}) {
   await page.getByLabel('Tournament Name', { exact: true }).fill(NEW_TOURNAMENT_NAME);
   await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
-  await page.getByLabel('Venue', { exact: true }).fill('Northgate Sports Hall');
+  await page.getByLabel('Venue name', { exact: true }).fill('Northgate Sports Hall');
   if (password) await page.getByLabel('Admin Password', { exact: true }).fill(password);
 }
 

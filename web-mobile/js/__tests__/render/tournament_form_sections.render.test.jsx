@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('TournamentMainFields', () => {
-  const ORDER = ['Tournament Name', 'Start date (Day 1)', 'Number of days', 'Venue', 'Number of Shiaijo (courts)', 'Tournament type', 'Admin Password'];
+  const ORDER = ['Tournament Name', 'Start date (Day 1)', 'Number of days', 'Venue name', 'Number of Shiaijo (courts)', 'Tournament type', 'Admin Password'];
 
   it('shows the same fields in the same order on both forms, the admin password last', () => {
     const create = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);

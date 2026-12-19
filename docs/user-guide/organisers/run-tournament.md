@@ -59,7 +59,7 @@ The main fields come first, and only these are needed to create the tournament:
 
 - **Tournament Name**.
 - **Start date (Day 1)** and **Number of days**.
-- **Venue**, which can be left blank.
+- **Venue name**, which can be left blank.
 - **Number of Shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
 - **Tournament type**: **Officiated** or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
 - **Admin Password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
@@ -174,7 +174,7 @@ Refer to [Backup and restore](backup-and-restore.md) for the complete guide on t
 
 Open **Edit details** from the dashboard to change anything you set when you [created the tournament](#create-the-tournament), except the tournament type. It is the same form, with the same fields in the same order, and every section is open.
 
-The **Tournament details** card holds the main fields: **Tournament Name**, **Start date (Day 1)** and **Number of days**, **Venue**, **Number of Shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin Password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
+The **Tournament details** card holds the main fields: **Tournament Name**, **Start date (Day 1)** and **Number of days**, **Venue name**, **Number of Shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin Password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
 
 ![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
 

@@ -10,9 +10,7 @@ const PASSWORD = 'e2e-operator';
 // A form field by its visible label (each label is tied to its input with
 // htmlFor, tournament_form.jsx). Anchored at the start: "Number of Shiaijo
 // (courts)" and a locked server's "Admin Password (from ...)" carry more than
-// the words. A label that is also the start of another ("Venue", "Venue
-// address": the closed Public information section stays mounted) is matched
-// whole instead.
+// the words.
 const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 
 // A section of the new tournament form, by its card's data-section ("public",
@@ -51,7 +49,7 @@ export async function createTournament(page, {
 } = {}) {
   await waitForCreateForm(page);
   await field(page, 'Tournament Name').fill(name);
-  await page.getByLabel('Venue', { exact: true }).fill(venue);
+  await field(page, 'Venue name').fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
   if (days) await field(page, 'Number of days').fill(String(days));

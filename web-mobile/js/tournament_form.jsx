@@ -71,7 +71,7 @@ const CONTACT_FIELD = /^contacts\[(\d+)\]\.(label|value)$/;
 
 // The words a field is named by in a sentence about it.
 const FIELD_LABEL = {
-  name: "Tournament Name", date: "Start date", durationDays: "Number of days", venue: "Venue",
+  name: "Tournament Name", date: "Start date", durationDays: "Number of days", venue: "Venue name",
   courts: "Number of Shiaijo", password: "Admin Password",
   publicURL: "Public URL", venueAddress: "Venue address", venueMapURL: "Map link",
   openingTime: "Opening time", closingTime: "Closing time", websiteURL: "Website link",
@@ -460,7 +460,7 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
         </div>
       </div>
       <div className="field">
-        <label className="field__label" htmlFor={venueProps.id}>Venue</label>
+        <label className="field__label" htmlFor={venueProps.id}>Venue name</label>
         <input {...venueProps} className="input" maxLength={TOURNAMENT_MAX_LEN.venue} value={values.venue || ""} onChange={(e) => onChange("venue", e.target.value)} />
         {line("venue")}
       </div>

@@ -68,7 +68,7 @@ describe('the tournament Edit details form', () => {
     expect(screen.getByLabelText('Tournament Name').value).toBe('Spring Taikai');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
     expect(screen.getByLabelText('Number of days').value).toBe('2');
-    expect(screen.getByLabelText('Venue').value).toBe('Kendo Hall');
+    expect(screen.getByLabelText('Venue name').value).toBe('Kendo Hall');
     expect(screen.getByLabelText('Number of Shiaijo (courts)').value).toBe('2');
     expect(screen.getByLabelText('Public URL').value).toBe('https://example.test');
     expect(screen.getByLabelText('Venue address').tagName).toBe('INPUT');

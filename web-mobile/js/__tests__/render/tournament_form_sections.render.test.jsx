@@ -15,7 +15,7 @@ import {
 const noop = () => {};
 
 const mainValues = (over = {}) => ({
-  name: 'London Cup 2026', date: '12-07-2026', durationDays: 1, venue: 'Budokan', courts: 2, pass: '', mode: 'officiated', ...over,
+  name: 'London Cup 2026', date: '12-07-2026', durationDays: 1, courts: 2, pass: '', mode: 'officiated', ...over,
 });
 
 // The visible labels of a container's fields, in document order.
@@ -26,7 +26,7 @@ afterEach(() => {
 });
 
 describe('TournamentMainFields', () => {
-  const ORDER = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Venue name', 'Number of shiaijo (courts)', 'Tournament type', 'Admin password'];
+  const ORDER = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Number of shiaijo (courts)', 'Tournament type', 'Admin password'];
 
   it('shows the same fields in the same order on both forms, the admin password last', () => {
     const create = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);
@@ -36,15 +36,14 @@ describe('TournamentMainFields', () => {
   });
 
   it('says what each venue box is for and where it shows', () => {
-    const main = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);
-    expect(within(main.container).getByLabelText('Venue name')).toHaveAccessibleDescription(/^The name of the hall or building\. Shown with the date under the tournament name.*Venue address, under Public information\.$/);
     const info = render(<PublicInfoSection values={{}} onChange={noop} fieldRefs={{}} idPrefix="first-run" open onToggle={noop} />);
+    expect(within(info.container).getByLabelText('Venue name')).toHaveAccessibleDescription(/^The name of the hall or building\. Shown with the date under the tournament name.*Venue address, below\.$/);
     expect(within(info.container).getByLabelText('Venue address')).toHaveAccessibleDescription(/^The street address.*public home page, beside the map link\.$/);
   });
 
   it('keeps the ids of today forms', () => {
     const { container } = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);
-    for (const id of ['first-run-name', 'first-run-date', 'first-run-days', 'first-run-venue', 'first-run-courts', 'first-run-password']) {
+    for (const id of ['first-run-name', 'first-run-date', 'first-run-days', 'first-run-courts', 'first-run-password']) {
       expect(container.querySelector(`#${id}`)).not.toBeNull();
     }
   });
@@ -191,7 +190,7 @@ const publicValues = (over = {}) => ({
 describe('PublicInfoSection', () => {
   it('shows every Public information field in order', () => {
     const { container } = render(<PublicInfoSection values={publicValues()} onChange={noop} form="create" idPrefix="first-run" open onToggle={noop} fieldRefs={{}} />);
-    expect(labels(container)).toEqual(['Public URL', 'Venue address', 'Map link', 'Opening time', 'Closing time', 'Website link', 'Awards', 'Notes', 'Contacts']);
+    expect(labels(container)).toEqual(['Public URL', 'Venue name', 'Venue address', 'Map link', 'Opening time', 'Closing time', 'Website link', 'Awards', 'Notes', 'Contacts']);
   });
 
   it('keeps the Public URL descriptions it had and adds the mistake to them', () => {

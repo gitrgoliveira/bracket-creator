@@ -87,6 +87,7 @@ describe('the new tournament form', () => {
   it('sends everything typed in one request, then the logo and each sponsor in order with the password chosen', async () => {
     const { onCreated, onCreating } = await mount();
     await type('Public URL', 'https://taikai.example');
+    await type('Venue name', 'Northgate Sports Hall');
     await type('Website link', 'https://cup.example');
     await type('Primary accent color', '#445566');
     await act(async () => { fireEvent.click(screen.getByLabelText('Show the logo on the lobby display')); });
@@ -100,7 +101,7 @@ describe('the new tournament form', () => {
 
     expect(post).toHaveBeenCalledTimes(1);
     expect(sent()).toMatchObject({
-      publicURL: 'https://taikai.example', websiteURL: 'https://cup.example', defaultPublicNames: '',
+      publicURL: 'https://taikai.example', venue: 'Northgate Sports Hall', websiteURL: 'https://cup.example', defaultPublicNames: '',
       theme: { primaryColor: '#445566', logoOnLobby: true },
     });
     expect(order).toEqual(['create', 'logo', 'Northside', 'Southside']);

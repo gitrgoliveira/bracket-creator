@@ -431,7 +431,7 @@ describe('Edit Tournament: its sections', () => {
     const card = container.querySelector('.edit-stack > .card');
     const labels = [...card.querySelectorAll('.field__label')].map((el) => el.textContent);
     expect(labels).toEqual([
-      'Tournament name', 'Start date (Day 1)', 'Duration in days', 'Venue name',
+      'Tournament name', 'Start date (Day 1)', 'Duration in days',
       'Number of shiaijo (courts)', 'Tournament type', 'Admin password',
     ]);
     expect(card.textContent).toContain('Leave blank to keep the current password. Type a new one to change it.');

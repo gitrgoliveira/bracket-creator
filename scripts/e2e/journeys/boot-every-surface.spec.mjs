@@ -33,6 +33,7 @@ import { openShiaijo } from '../fixtures/shiaijo.mjs';
 const CUP = 'Boot Cup';
 const SPONSOR = 'Boot Sponsor';
 const PUBLIC_URL = 'https://boot-cup.example.org';
+const VENUE = 'Test Hall';
 const boots = (page, url, ready) => bootsOn(page, url, ready, { bundle: 'bundle_operator' });
 
 const h1 = (name) => (page) => page.getByRole('heading', { level: 1, name });
@@ -60,10 +61,10 @@ test('every operator surface boots on the operator bundle', async ({ page }) => 
     // The new tournament form is on the operator page: the public page of a
     // server with no tournament loads /admin for it (the one extra load), and
     // creating the tournament there loads nothing more. The Public URL, the
-    // logo and the sponsor are held under Optional and sent with the create.
+    // venue, the logo and the sponsor are held under Optional and sent with the create.
     const seen = watch(page);
     try {
-      await createTournament(page, { name: CUP, courts: 2, publicURL: PUBLIC_URL, logo, sponsor: { name: SPONSOR, file: sponsor } });
+      await createTournament(page, { name: CUP, courts: 2, publicURL: PUBLIC_URL, venue: VENUE, logo, sponsor: { name: SPONSOR, file: sponsor } });
       await page.waitForTimeout(SETTLE_MS);
     } finally {
       seen.stop();
@@ -79,6 +80,7 @@ test('every operator surface boots on the operator bundle', async ({ page }) => 
     expect(await loadedImage(page.locator('.topbar__logo').first())).toMatchObject({ w: 3, h: 2 });
     await boots(page, '/admin/edit-tournament', h1('Edit tournament details'));
     await expect(page.locator('#edit-public-url')).toHaveValue(PUBLIC_URL);
+    await expect(page.locator('#edit-venue')).toHaveValue(VENUE);
     await expect(page.locator(`img[alt="${SPONSOR}"]`)).toBeVisible();
   });
 

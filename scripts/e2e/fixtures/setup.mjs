@@ -40,16 +40,15 @@ export async function waitForCreateForm(page) {
 // server with no tournament yet. Creating one signs this page in, so a
 // journey that wants the login form next calls signOut() then login().
 //
-// `publicURL`, `logo` (a file path) and `sponsor` ({ name, file }) fill the
+// `publicURL`, `venue`, `logo` (a file path) and `sponsor` ({ name, file }) fill the
 // closed Optional sections, which are opened first; the logo and the sponsor
 // are held by the form and uploaded once Create tournament is pressed.
 export async function createTournament(page, {
-  name = 'E2E Cup', venue = 'Test Hall', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
-  publicURL, logo, sponsor,
+  name = 'E2E Cup', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
+  publicURL, venue, logo, sponsor,
 } = {}) {
   await waitForCreateForm(page);
   await field(page, 'Tournament name').fill(name);
-  await field(page, 'Venue name').fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
   if (days) await field(page, 'Duration in days').fill(String(days));
@@ -59,6 +58,10 @@ export async function createTournament(page, {
   if (publicURL) {
     await openSection(page, 'public');
     await field(page, 'Public URL').fill(publicURL);
+  }
+  if (venue) {
+    await openSection(page, 'public');
+    await field(page, 'Venue name').fill(venue);
   }
   if (logo) {
     await openSection(page, 'branding');

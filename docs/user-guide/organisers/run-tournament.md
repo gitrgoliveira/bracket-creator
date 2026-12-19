@@ -55,18 +55,17 @@ What other devices see while no tournament exists:
 
 Create the tournament yourself before you share the address.
 
-The main fields come first. A red asterisk marks each field you must fill in, and a field without one can be left blank:
+The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in:
 
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.
-- **Venue name**: the name of the hall or building, which can be left blank. It shows with the date under the tournament name, and in the preview of a shared link. The street address goes in **Venue address**, under **Public information**.
 - **Number of shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
 - **Tournament type**: **Officiated** or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
 - **Admin password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
 
 Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
 
-- **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
+- **Public information**: the Public URL, venue name, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
 - **Competitor names visibility**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
 - **Sponsors**: logos for the public viewer page and the QR-code posters, up to 6, PNG or JPEG up to 1 MB each.
@@ -174,7 +173,7 @@ Refer to [Backup and restore](backup-and-restore.md) for the complete guide on t
 
 Open **Edit details** from the dashboard to change anything you set when you [created the tournament](#create-the-tournament), except the tournament type. It is the same form, with the same fields in the same order, and every section is open.
 
-The **Tournament details** card holds the main fields: **Tournament name**, **Start date (Day 1)** and **Duration in days**, **Venue name**, **Number of shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
+The **Tournament details** card holds the main fields: **Tournament name**, **Start date (Day 1)** and **Duration in days**, **Number of shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
 
 ![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names visibility, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
 
@@ -182,6 +181,7 @@ Under the heading **Optional**, four sections follow. Each header closes its sec
 
 - **Public information**, which attendees see on the public pages:
     - The Public URL, described below
+    - **Venue name**, the name of the hall or building. It shows with the date under the tournament name, and in the preview of a shared link
     - **Venue address**, the street address, and a map link. They show on the public home page, so people can find the hall
     - Opening and closing times
     - A website link and an awards note

@@ -172,7 +172,7 @@ describe('sectionOfField and fieldInputId', () => {
   });
 
   it('a main field sits in no optional section', () => {
-    for (const f of ['name', 'date', 'durationDays', 'venue', 'courts', 'password']) expect(sectionOfField(f)).toBeNull();
-    for (const f of ['publicURL', 'venueMapURL', 'infoNotes', 'contacts', 'contacts[0].value']) expect(sectionOfField(f)).toBe(SECTION_PUBLIC);
+    for (const f of ['name', 'date', 'durationDays', 'courts', 'password']) expect(sectionOfField(f)).toBeNull();
+    for (const f of ['publicURL', 'venue', 'venueMapURL', 'infoNotes', 'contacts', 'contacts[0].value']) expect(sectionOfField(f)).toBe(SECTION_PUBLIC);
   });
 });

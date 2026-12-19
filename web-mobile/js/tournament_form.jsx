@@ -79,7 +79,7 @@ const FIELD_LABEL = {
 };
 
 const PUBLIC_FIELDS = new Set([
-  "publicURL", "venueAddress", "venueMapURL", "openingTime", "closingTime",
+  "publicURL", "venue", "venueAddress", "venueMapURL", "openingTime", "closingTime",
   "websiteURL", "awardsNote", "infoNotes", "contacts",
 ]);
 
@@ -428,7 +428,6 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
   const nameProps = fieldProps("name", shared);
   const dateProps = fieldProps("date", { ...shared, describedBy: [hintId(idPrefix, "date")] });
   const daysProps = fieldProps("durationDays", { ...shared, describedBy: [hintId(idPrefix, "durationDays")] });
-  const venueProps = fieldProps("venue", { ...shared, describedBy: [hintId(idPrefix, "venue")] });
   // A count the refusal rejects gets no venue hint: "any number is fine" would
   // contradict the error under the box.
   const countOutsideLimit = Number.isFinite(values.courts) && !(Number.isInteger(values.courts) && values.courts >= 1 && values.courts <= MAX_COURTS);
@@ -458,12 +457,6 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
           {line("durationDays")}
           <div id={hintId(idPrefix, "durationDays")} className="field__hint">{TOURNAMENT_DAYS_HINT}</div>
         </div>
-      </div>
-      <div className="field">
-        <label className="field__label" htmlFor={venueProps.id}>Venue name</label>
-        <input {...venueProps} className="input" maxLength={TOURNAMENT_MAX_LEN.venue} value={values.venue || ""} onChange={(e) => onChange("venue", e.target.value)} placeholder="e.g. Northgate Sports Hall" />
-        {line("venue")}
-        <div id={hintId(idPrefix, "venue")} className="field__hint">The name of the hall or building. Shown with the date under the tournament name, and in the preview of a shared link. Its street address goes in Venue address, under Public information.</div>
       </div>
       <div className="field">
         <label className="field__label field__label--required" htmlFor={courtsProps.id}>Number of shiaijo (courts)</label>
@@ -606,6 +599,7 @@ export function PublicInfoSection({ values, onChange, errorField, error, fieldRe
   const deviceNoteId = hintId(idPrefix, "publicURL", "device-note");
   const urlProps = fieldProps("publicURL", { ...shared, describedBy: [urlHintId, ...(publicUrlDescribedBy || []), deviceNote && deviceNoteId].filter(Boolean) });
   const p = (field, describedBy) => fieldProps(field, { ...shared, describedBy });
+  const venueProps = p("venue", [hintId(idPrefix, "venue")]);
   const addressProps = p("venueAddress", [hintId(idPrefix, "venueAddress")]);
   const mapProps = p("venueMapURL", [hintId(idPrefix, "venueMapURL")]);
   const openingProps = p("openingTime", [hintId(idPrefix, "openingTime")]);
@@ -624,6 +618,12 @@ export function PublicInfoSection({ values, onChange, errorField, error, fieldRe
         <div id={urlHintId} className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
         {addressNotes}
         <FieldError id={deviceNoteId}>{deviceNote}</FieldError>
+      </div>
+      <div className="field">
+        <label className="field__label" htmlFor={venueProps.id}>Venue name</label>
+        <input {...venueProps} className="input" maxLength={TOURNAMENT_MAX_LEN.venue} value={text("venue")} onChange={(e) => onChange("venue", e.target.value)} placeholder="e.g. Northgate Sports Hall" />
+        {line("venue")}
+        <div id={hintId(idPrefix, "venue")} className="field__hint">The name of the hall or building. Shown with the date under the tournament name, and in the preview of a shared link. Its street address goes in Venue address, below.</div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor={addressProps.id}>Venue address</label>

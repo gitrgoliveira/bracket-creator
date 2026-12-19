@@ -130,6 +130,8 @@ describe('the required mark', () => {
   it('marks what a new tournament needs, the admin password included', async () => {
     const { container } = await mountCreate();
     expect(marked(container)).toEqual([...main, 'Admin password', ...sponsor]);
+    // Nothing above the heading Optional can be left blank.
+    expect([...container.querySelectorAll('.tform-main input')].filter((el) => !el.required)).toEqual([]);
     expect(required(container)).toEqual(marked(container));
     expect(readForm(container).filter((label) => /optional/i.test(label))).toEqual([]);
   });

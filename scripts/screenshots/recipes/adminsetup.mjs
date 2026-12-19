@@ -133,7 +133,6 @@ async function pictureFile(page, svg, name) {
 async function fillMainFields(page, { password = PASSWORD } = {}) {
   await page.getByLabel('Tournament name', { exact: true }).fill(NEW_TOURNAMENT_NAME);
   await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
-  await page.getByLabel('Venue name', { exact: true }).fill('Northgate Sports Hall');
   if (password) await page.getByLabel('Admin password', { exact: true }).fill(password);
 }
 
@@ -560,8 +559,8 @@ export const recipes = [
   },
 
   {
-    // Every optional section open, with a Public URL typed and a logo and a
-    // sponsor held until Create tournament.
+    // Every optional section open, with a Public URL and a venue typed and a
+    // logo and a sponsor held until Create tournament.
     name: 'new-tournament-open',
     family: 'newTournament',
     viewport: { width: 860, height: 900 },
@@ -572,6 +571,7 @@ export const recipes = [
       await fillMainFields(page);
       await openAllSections(page);
       await page.getByLabel('Public URL', { exact: true }).fill('https://taikai.example.org');
+      await page.getByLabel('Venue name', { exact: true }).fill('Northgate Sports Hall');
       await page.locator('#branding-logo-file').setInputFiles(await pictureFile(page, CREST_SVG, 'northgate-crest.png'));
       await page.getByText('uploaded when you create the tournament', { exact: false }).first().waitFor({ state: 'visible' });
       await page.locator('#sponsor-name').fill(SPONSOR_NAME);

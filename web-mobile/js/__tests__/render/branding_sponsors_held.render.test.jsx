@@ -161,7 +161,7 @@ describe('Branding, held', () => {
     expect(line.textContent).toBe('huge.png is 1.1 MB: a picture can be at most 1 MB. Choose a smaller file.');
     expect(picker.nextElementSibling).toBe(line);
     expect(picker.getAttribute('aria-invalid')).toBe('true');
-    expect(picker.getAttribute('aria-describedby')).toBe(line.id);
+    expect(picker.getAttribute('aria-describedby')).toBe(`branding-logo-note branding-logo-hint ${line.id}`);
     expect(screen.getByText('good.png')).toBeTruthy();
     expect(onHeld).toHaveBeenCalledTimes(1);
     expect(showToast).not.toHaveBeenCalled();
@@ -297,7 +297,7 @@ describe('Sponsors, held', () => {
     const line = screen.getByRole('alert');
     expect(line.textContent).toBe('Choose a logo for Northside Bogu Repairs, or clear its name. A sponsor needs both.');
     expect(logoInput().nextElementSibling).toBe(line);
-    expect(logoInput().getAttribute('aria-describedby')).toBe(line.id);
+    expect(logoInput().getAttribute('aria-describedby')).toBe(`sponsor-logo-hint ${line.id}`);
 
     // Typing takes the mistake away; a logo with no name is the same mistake.
     await type('Sponsor name', '');

@@ -3,7 +3,7 @@
 
 import { UpdateNotice } from './admin_update_notice.jsx';
 
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useRef, useCallback } = React;
 
 const validateAndNormalizeDate = window.validateAndNormalizeDate;
 const decideNumericUpdate = window.decideNumericUpdate;
@@ -369,6 +369,17 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   // -> null) so the pre- and post-sync snapshots compare equal.
   const initialSnapRef = useRef(null);
   const [dirty, setDirty] = useState(false);
+  // A logo chosen or a sponsor filled in and not added: each has its own
+  // button, so Save changes does not take it. Each box tells this form with a
+  // sentence (or null), which counts as an unsaved change; the first Save that
+  // meets one stops beside it (`warnedFor` holds what it stopped at), and a
+  // second leaves it out.
+  const [waiting, setWaiting] = useState({ logo: null, sponsor: null });
+  const [warnedFor, setWarnedFor] = useState(null);
+  const onLogoWaiting = useCallback((note) => setWaiting((w) => (w.logo === note ? w : { ...w, logo: note })), []);
+  const onSponsorWaiting = useCallback((note) => setWaiting((w) => (w.sponsor === note ? w : { ...w, sponsor: note })), []);
+  const waitingKey = [waiting.logo, waiting.sponsor].filter(Boolean).join(" ");
+  const shownNote = (key) => (waitingKey && warnedFor === waitingKey ? waiting[key] : null);
   // Unsaved edits hold a new build's automatic reload (app_version.jsx).
   useUnsavedInput(dirty);
   useEffect(() => {
@@ -377,10 +388,11 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
       contacts: values.contacts.map(c => ({ label: c.label || "", value: c.value || "" })),
       theme: normalizeTheme(theme),
       logoOnLobby,
+      waiting: waitingKey,
     });
     if (initialSnapRef.current === null) { initialSnapRef.current = snap; return; }
     setDirty(snap !== initialSnapRef.current);
-  }, [values, theme, logoOnLobby]);
+  }, [values, theme, logoOnLobby, waitingKey]);
 
   // mp-sspn: set a field-scoped error, open the section that holds the field,
   // then focus + scroll its input so the message is visible at its cause.
@@ -401,6 +413,13 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     // address could not come back beside its field.
     const badAddress = validatePublicFields(values);
     if (badAddress) return failField(badAddress);
+    if (waitingKey && warnedFor !== waitingKey) {
+      const field = waiting.logo ? "logoWaiting" : "sponsorWaiting";
+      setWarnedFor(waitingKey);
+      openSection(sectionOfField(field));
+      focusField(field);
+      return false;
+    }
     const { defaultPublicNames } = values;
     setError("");
     setErrorField(null);
@@ -636,6 +655,9 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             onThemeChange={setTheme}
             logoOnLobby={logoOnLobby}
             onLogoOnLobbyChange={setLogoOnLobby}
+            fieldRefs={fieldRefs}
+            onWaitingChange={onLogoWaiting}
+            waitingNote={shownNote("logo")}
           />
         </FormSection>
         {/* mp-c38: sponsor management lives on the same edit page so admins
@@ -648,6 +670,9 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
             tournament={tournament}
             password={password}
             showToast={showToast}
+            fieldRefs={fieldRefs}
+            onWaitingChange={onSponsorWaiting}
+            waitingNote={shownNote("sponsor")}
           />
         </FormSection>
         {/* Action bar is the page's final commit, sitting below every card it

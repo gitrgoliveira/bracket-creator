@@ -88,15 +88,15 @@ function SponsorFields({ name, link, onName, onLink, onFile, logoRef, linkRef, p
       </div>
       <div className="field">
         <label className="field__label" htmlFor="sponsor-link">Link (optional)</label>
-        <input id="sponsor-link" ref={linkRef} className="input" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://acme.example" maxLength={500} {...inputErrorProps("sponsor-link", linkProblem)} />
+        <input id="sponsor-link" ref={linkRef} className="input" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://acme.example" maxLength={500} {...inputErrorProps("sponsor-link", linkProblem, ["sponsor-link-hint"])} />
         <InputError inputId="sponsor-link" message={linkProblem} />
-        <div className="field__hint">Opens in a new tab on the viewer surface.</div>
+        <div id="sponsor-link-hint" className="field__hint">Opens in a new tab on the viewer surface.</div>
       </div>
       <div className="field">
         <label className="field__label" htmlFor="sponsor-logo">Logo (PNG or JPEG, ≤1 MB)</label>
-        <input id="sponsor-logo" ref={logoRef} type="file" accept="image/png,image/jpeg" onChange={onFile} {...inputErrorProps("sponsor-logo", logoProblem)} />
+        <input id="sponsor-logo" ref={logoRef} type="file" accept="image/png,image/jpeg" onChange={onFile} {...inputErrorProps("sponsor-logo", logoProblem, ["sponsor-logo-hint"])} />
         <InputError inputId="sponsor-logo" message={logoProblem} />
-        <div className="field__hint">Landscape (wide) image recommended: logos display as a small strip.</div>
+        <div id="sponsor-logo-hint" className="field__hint">Landscape (wide) image recommended: logos display as a small strip.</div>
       </div>
     </>
   );
@@ -208,16 +208,26 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
             {!sponsorDraftIsEmpty(draft) && (
               <button type="button" className="btn" aria-label="Clear this sponsor" onClick={() => { focusAfterRef.current = true; changeDraft(EMPTY_SPONSOR_DRAFT); }}>Clear</button>
             )}
-            <button type="button" className="btn" onClick={add}>Add sponsor</button>
+            <button type="button" className="btn" aria-describedby="sponsor-held-note" onClick={add}>Add sponsor</button>
           </div>
-          <div className="field__hint" style={{ marginTop: 8 }}>A sponsor filled in here and not added yet is added when you create the tournament.</div>
+          <div id="sponsor-held-note" className="field__hint" style={{ marginTop: 8 }}>A sponsor filled in here and not added yet is added when you create the tournament.</div>
         </div>
       )}
     </div>
   );
 }
 
-function UploadedSponsors({ tournament, password, showToast }) {
+// sponsorWaitingNote: what Save changes says, beside Add sponsor, while a sponsor
+// is filled in on Edit details and not added. `label` names it.
+export function sponsorWaitingNote(label) {
+  return `Press Add sponsor to save ${label}, or press Save changes again to leave it out.`;
+}
+
+// `onWaitingChange(note)` tells the form something is filled in and not added
+// (null when nothing is); `waitingNote` is what the form shows beside the Add
+// button after a Save stopped at it, and `fieldRefs` takes that button, so the
+// Save can focus it.
+function UploadedSponsors({ tournament, password, showToast, onWaitingChange, waitingNote, fieldRefs }) {
   // Manage the sponsor list in local state so upload/delete don't
   // force window.location.reload(): that would wipe any unsaved edits
   // in the tournament form above. We seed from the tournament prop on
@@ -229,8 +239,19 @@ function UploadedSponsors({ tournament, password, showToast }) {
   );
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
+  // The logo chosen for it, which only the picker holds.
+  const [fileName, setFileName] = useState("");
   // A sponsor being typed holds a new build's automatic reload (app_version.jsx).
-  useUnsavedInput(name.trim() !== "" || link.trim() !== "");
+  const waiting = name.trim() !== "" || link.trim() !== "" || fileName !== "";
+  useUnsavedInput(waiting);
+  const note = waiting ? sponsorWaitingNote(name.trim() || fileName || "the sponsor you started") : null;
+  useEffect(() => {
+    if (!onWaitingChange) return undefined;
+    onWaitingChange(note);
+    return () => onWaitingChange(null);
+  }, [note, onWaitingChange]);
+  const addRef = useRef(null);
+  useRegisterInput(fieldRefs, "sponsorWaiting", addRef);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
 
@@ -251,6 +272,7 @@ function UploadedSponsors({ tournament, password, showToast }) {
       setSponsors((prev) => [...prev, created]);
       setName("");
       setLink("");
+      setFileName("");
       if (fileRef.current) fileRef.current.value = "";
       if (showToast) showToast("Sponsor added", "success");
     } catch (err) {
@@ -314,12 +336,15 @@ function UploadedSponsors({ tournament, password, showToast }) {
 
       {sponsors.length >= MAX_SPONSORS ? <SponsorCapReached /> : (
         <form onSubmit={handleUpload} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <SponsorFields name={name} link={link} onName={setName} onLink={setLink} logoRef={fileRef} />
+          <SponsorFields name={name} link={link} onName={setName} onLink={setLink}
+            onFile={(e) => setFileName((e.target.files && e.target.files[0] && e.target.files[0].name) || "")} logoRef={fileRef} />
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <button type="submit" className="btn btn--primary" disabled={busy}>
+            <button type="submit" ref={addRef} className="btn btn--primary" disabled={busy}
+              aria-describedby={waitingNote ? "sponsor-waiting-note" : undefined}>
               {busy ? "Uploading…" : "Add sponsor"}
             </button>
           </div>
+          {waitingNote && <div className="field__error" role="alert" id="sponsor-waiting-note">{waitingNote}</div>}
         </form>
       )}
     </div>

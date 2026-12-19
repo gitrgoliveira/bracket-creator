@@ -21,6 +21,7 @@ import { useLatestRef } from './latest_ref.jsx';
 import { normalizeTheme, BRANDING_DEFAULTS } from './branding_theme.jsx';
 import { CheckboxField } from './competition_fields.jsx';
 import { inputErrorProps, InputError } from './tournament_form.jsx';
+import { useUnsavedInput } from './app_version.jsx';
 
 const { useState, useRef, useEffect } = React;
 
@@ -101,12 +102,15 @@ export function HeldFileRow({ file, title, meta, wide, alt, onRemove, removeLabe
 }
 
 const LOGO_INPUT_ID = "branding-logo-file";
+const LOGO_HINT_ID = "branding-logo-hint";
+const LOGO_NOTE_ID = "branding-logo-note";
 const SQUARE_HINT = "Square image recommended: non-square images will be cropped to fit the top bar icon.";
 
 export function BrandingManager({
   tournament, password, showToast, onThemeChange,
   logoOnLobby, onLogoOnLobbyChange,
   held, heldLogo, onHeldLogoChange, error, errorField, fieldRefs,
+  onWaitingChange, waitingNote,
 }) {
   // A held form has no tournament: nothing below reads one.
   const theme = (!held && tournament && tournament.theme) || {};
@@ -126,6 +130,20 @@ export function BrandingManager({
   const [pickError, setPickError] = useState(null);
   const fileRef = useRef(null);
   useRegisterInput(fieldRefs, "logo", fileRef);
+  // Edit details: the logo chosen and not uploaded yet, which only the picker
+  // holds. It holds a new build's reload, and tells the form (`onWaitingChange`,
+  // a note or null) so Save changes can stop at it and show `waitingNote`.
+  const [chosenName, setChosenName] = useState("");
+  const uploadRef = useRef(null);
+  useRegisterInput(fieldRefs, "logoWaiting", uploadRef);
+  const waiting = !held && chosenName !== "";
+  useUnsavedInput(waiting);
+  const note = waiting ? `Press ${hasLogo ? "Replace logo" : "Upload logo"} to save ${chosenName}, or press Save changes again to leave it out.` : null;
+  useEffect(() => {
+    if (!onWaitingChange) return undefined;
+    onWaitingChange(note);
+    return () => onWaitingChange(null);
+  }, [note, onWaitingChange]);
 
   useEffect(() => { setHasLogo(tournamentHasLogo); }, [tournamentHasLogo]);
 
@@ -194,6 +212,7 @@ export function BrandingManager({
       await window.API.uploadBrandingLogo({ file, password });
       setHasLogo(true);
       setLogoKey(k => k + 1);
+      setChosenName("");
       if (fileRef.current) fileRef.current.value = "";
       if (showToast) showToast("Logo updated", "success");
     } catch (err) {
@@ -268,9 +287,9 @@ export function BrandingManager({
       <div className="field">
         <label className="field__label" htmlFor={LOGO_INPUT_ID}>{heldLogo ? "Choose another logo" : "Choose a logo"} (PNG or JPEG, ≤1 MB)</label>
         <input id={LOGO_INPUT_ID} ref={fileRef} type="file" accept="image/png,image/jpeg"
-          onChange={handleHeldChoice} {...inputErrorProps(LOGO_INPUT_ID, logoError)} />
+          onChange={handleHeldChoice} {...inputErrorProps(LOGO_INPUT_ID, logoError, [LOGO_NOTE_ID, LOGO_HINT_ID])} />
         <InputError inputId={LOGO_INPUT_ID} message={logoError} />
-        <div className="field__hint">{heldLogo ? SQUARE_HINT : `${SQUARE_HINT} It is uploaded when you create the tournament.`}</div>
+        <div id={LOGO_HINT_ID} className="field__hint">{heldLogo ? SQUARE_HINT : `${SQUARE_HINT} It is uploaded when you create the tournament.`}</div>
       </div>
     </>
   );
@@ -287,12 +306,16 @@ export function BrandingManager({
       <form onSubmit={handleLogoUpload} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="field">
           <label className="field__label" htmlFor={LOGO_INPUT_ID}>{hasLogo ? "Replace logo" : "Upload logo"} (PNG or JPEG, ≤1 MB)</label>
-          <input id={LOGO_INPUT_ID} ref={fileRef} type="file" accept="image/png,image/jpeg" />
-          <div className="field__hint">{SQUARE_HINT}</div>
+          <input id={LOGO_INPUT_ID} ref={fileRef} type="file" accept="image/png,image/jpeg"
+            onChange={(e) => setChosenName((e.target.files && e.target.files[0] && e.target.files[0].name) || "")}
+            {...inputErrorProps(LOGO_INPUT_ID, null, [LOGO_NOTE_ID, LOGO_HINT_ID])} />
+          <div id={LOGO_HINT_ID} className="field__hint">{SQUARE_HINT}</div>
         </div>
         <div className="branding__logo-actions">
-          <button type="submit" className="btn btn--primary" disabled={busy}>{busy ? "Uploading…" : hasLogo ? "Replace logo" : "Upload logo"}</button>
+          <button type="submit" ref={uploadRef} className="btn btn--primary" disabled={busy}
+            aria-describedby={waitingNote ? "branding-logo-waiting" : undefined}>{busy ? "Uploading…" : hasLogo ? "Replace logo" : "Upload logo"}</button>
         </div>
+        {waitingNote && <div className="field__error" role="alert" id="branding-logo-waiting">{waitingNote}</div>}
       </form>
     </>
   );
@@ -303,28 +326,28 @@ export function BrandingManager({
         <label className="field__label" htmlFor="branding-window-title">Browser tab / window title</label>
         <input id="branding-window-title" className="input" type="text" value={windowTitle} maxLength={100} placeholder="Bracket Creator Mobile"
           onChange={(e) => handleWindowTitleChange(e.target.value)}
-          style={{ width: "100%", boxSizing: "border-box" }} />
-        <div className="field__hint">Shown in the browser tab and title bar on all pages. Defaults to &quot;Bracket Creator Mobile&quot; when blank.</div>
+          style={{ width: "100%", boxSizing: "border-box" }} {...inputErrorProps("branding-window-title", null, ["branding-window-title-hint"])} />
+        <div id="branding-window-title-hint" className="field__hint">Shown in the browser tab and title bar on all pages. Defaults to &quot;Bracket Creator Mobile&quot; when blank.</div>
       </div>
       <div className="branding__colors">
         <div className="field">
           <label className="field__label" htmlFor="branding-primary-color">Primary accent color</label>
           <input id="branding-primary-color" type="color" value={primaryColor}
             onChange={(e) => handleColorChange("primaryColor", e.target.value)}
-            style={{ width: "100%", height: 36, cursor: "pointer", border: "1px solid var(--line)", borderRadius: 6 }} />
-          <div className="field__hint">Used for buttons, headers, and highlights. Default: #1d3557.</div>
+            style={{ width: "100%", height: 36, cursor: "pointer", border: "1px solid var(--line)", borderRadius: 6 }} {...inputErrorProps("branding-primary-color", null, ["branding-primary-color-hint"])} />
+          <div id="branding-primary-color-hint" className="field__hint">Used for buttons, headers, and highlights. Default: #1d3557.</div>
         </div>
         <div className="field">
           <label className="field__label" htmlFor="branding-accent-soft-color">Soft accent (background tint)</label>
           <input id="branding-accent-soft-color" type="color" value={accentSoftColor}
             onChange={(e) => handleColorChange("accentSoftColor", e.target.value)}
-            style={{ width: "100%", height: 36, cursor: "pointer", border: "1px solid var(--line)", borderRadius: 6 }} />
-          <div className="field__hint">Used for row highlights and badges. Default: #e7eaf3.</div>
+            style={{ width: "100%", height: 36, cursor: "pointer", border: "1px solid var(--line)", borderRadius: 6 }} {...inputErrorProps("branding-accent-soft-color", null, ["branding-accent-soft-color-hint"])} />
+          <div id="branding-accent-soft-color-hint" className="field__hint">Used for row highlights and badges. Default: #e7eaf3.</div>
         </div>
       </div>
       <div className="branding__logo">
         <div className="field__label" style={{ marginBottom: 8 }}>Tournament logo</div>
-        <div className="field__hint" style={{ marginBottom: 12 }}>PNG or JPEG, up to 1 MB. Replaces the default kendo logo on all screens. Falls back to the default logo if removed.</div>
+        <div id={LOGO_NOTE_ID} className="field__hint" style={{ marginBottom: 12 }}>PNG or JPEG, up to 1 MB. Replaces the default kendo logo on all screens. Falls back to the default logo if removed.</div>
         {held ? heldLogoPart : uploadLogoPart}
         {onLogoOnLobbyChange && (
           <div style={{ marginTop: 16 }}>

@@ -594,6 +594,9 @@ export const recipes = [
       await page.getByLabel('Admin Password', { exact: true }).fill(PASSWORD);
       await page.getByRole('button', { name: 'Create Tournament', exact: true }).click();
       await page.locator('#first-run-name[aria-invalid="true"]').waitFor({ state: 'visible' });
+      // The form focuses the refused box just after marking it: wait for that,
+      // as new-tournament-open does, or a focus ring lands in some captures.
+      await page.locator('#first-run-name:focus').waitFor({ state: 'visible' });
     },
   },
 

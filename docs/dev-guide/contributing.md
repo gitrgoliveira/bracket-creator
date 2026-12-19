@@ -86,6 +86,19 @@ An explicit `--folder`, `--port`, or `--bind` flag still overrides the env var.
 
 Editing these frontend sources and refreshing the browser does **not** pick up changes. The browser still gets the embedded bundle from the last binary build.
 
+#### Try the update notice
+
+The app compares release numbers, so a build whose version names no release (a branch name, a commit id, `dev` or uncommitted changes) never shows the update notice. A build made some commits after a release, such as the `main` image or `make docker/build`, does check. Stamp the build with an older release to see it:
+
+```sh
+VERSION=v2.8.0 make go/build
+./bin/bracket-creator mobile-app --folder ./tournament-data
+```
+
+Sign in as the organiser a few seconds after the server starts. This asks the real GitHub. Version 2.8.0 was withdrawn, so this build shows the warning. The binary keeps that version until the next plain `make go/build`.
+
+To see an answer GitHub does not give, set `UPDATE_CHECK_URL` to a server of your own. It must answer `/releases/latest` and `/releases/tags/<tag>` with JSON in the shape of GitHub's releases API: `tag_name`, `body`, `draft` and `prerelease`. Only an `http` or `https` address on this computer is accepted (`localhost`, `127.0.0.1` or `[::1]`), and any other stops the app at startup.
+
 ### Check the release on real systems
 
 Before a release is tagged, its packages are tried on the systems people install them on: Windows 11, Windows 10, Ubuntu, Fedora and macOS. A Mac with an Apple chip does all of it. The first four run as virtual machines on plain QEMU, and macOS is the Mac itself. The scripts in `scripts/vm/` build the machines and drive them with no one at the keyboard, and they run the same way when you want a check outside a release.
@@ -312,6 +325,27 @@ When a sentence genuinely must stay over 40 words, place `<!-- long-sentence: th
 The site keeps one version of the docs for each minor release, starting with 2.5. A version picker in the header switches between them. A patch release replaces its minor release's version, so 2.5.1 updates `2.5`. Readers land on `latest`, the newest release, so what they read matches what they downloaded. Every merge to `main` updates the `dev` version, which describes the next release while it is being built. A docs fix you merge therefore shows in `dev` at once and in `latest` with the next release. A link from before the docs had versions still works: it opens the same page under `latest`.
 
 Publishing is automatic. A merge to `main` and a release tag each run `.github/workflows/doc.yaml`, which checks the docs with `make docs/build` and then publishes them with `docs/publish_docs.py`. That script's header lists which version each tag publishes.
+
+## Withdraw a release
+
+A release with a serious fault is withdrawn, not deleted. Its page stays up, and its notes open with a line that says why. The app reads that line and warns every organiser whose server runs the release. Refer to [When your version was withdrawn](../user-guide/install/update-check.md#when-your-version-was-withdrawn) for what they see.
+
+Edit the release's notes on GitHub so that they begin with a blockquote in exactly this form:
+
+```markdown
+> **Withdrawn:** this release can leave pool winners out of the knockout. Use [2.8.1 or later](https://github.com/gitrgoliveira/bracket-creator/releases/latest).
+```
+
+- The marker `> **Withdrawn:**` must be the first text in the notes. Anything above it, a heading included, hides it from the app.
+- The app shows the first sentence only, so put the reason there. Say what can go wrong in words an organiser understands.
+- Keep that sentence within 160 characters. A longer one is cut.
+- Links, bold, italics and code marks are removed, so the sentence must read well as plain text.
+- The sentence may wrap over several lines, each starting with `>`. An empty `>` line ends it.
+- The app adds which release to install, so that advice belongs in the second sentence, for people who read the page.
+
+Withdrawing covers one release at a time. When a fault reaches several releases, mark each one. A running server learns of it at its next daily check, or when it restarts.
+
+The app never offers a withdrawn release as the update. If the newest release is the faulty one, mark it at once, then publish the fix as a new release.
 
 ## Create a commit
 

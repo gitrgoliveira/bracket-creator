@@ -89,6 +89,18 @@ export const tournamentApi = {
             return null;
         }
     },
+    // What the server knows about newer releases (GET /api/update, organiser
+    // only), or null when it was not told: refused, unreachable or unreadable.
+    // A refusal is no more than that here: it never asks for the password
+    // again (readFailure), since the notice is not worth a sign-in dialog.
+    async fetchUpdate() {
+        try {
+            const res = await apiFetch('/api/update', { headers: readHeaders() });
+            return res.ok ? await res.json() : null;
+        } catch {
+            return null;
+        }
+    },
     // Reset the admin password. Unauthenticated by design: the
     // server enforces "is this endpoint enabled" via the verifier's
     // ResetEnabled() (locked mode returns 404). In file mode it answers

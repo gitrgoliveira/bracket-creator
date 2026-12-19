@@ -17,6 +17,7 @@ import { reviewsDraw } from './admin_draw_review.jsx';
 import { leaveThen, confirmLeave } from './unsaved_entries.jsx';
 import { rosterUnreadableIssues } from './data_integrity.jsx';
 import { Icon } from './icon.jsx';
+import { UpdateNotice } from './admin_update_notice.jsx';
 import { andList } from './list_phrase.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { useWaitForQueuedWrites, QueuedWritesWait, queuedWritesNounFor } from './queued_writes_wait.jsx';
@@ -54,6 +55,12 @@ const FightingSpiritAwardsEditor = window.FightingSpiritAwardsEditor;
 const AdminSettings = window.AdminSettings;
 const AdminBracket = window.AdminBracket;
 const AdminSwissRounds = window.AdminSwissRounds;
+
+// The sections that carry the update notice. Never one where matches are
+// scored (Scores, Pools, Bracket, Swiss rounds): the page moving as it comes or
+// goes would put another control under a finger. Named one by one, so a new
+// section carries none until it is added here.
+const UPDATE_NOTICE_SECTIONS = new Set(["overview", "participants", "lineups", "settings", "awards", "export"]);
 
 function AdminCompetition({ tournament, competition, pools, poolMatches, standings, bracket, section, onSection, onBack, onOpenCompetition, onCreateCompetition, onEditTournament, onUpdate, onRefreshCompetition, onMoveCourt, onEditScore, onLogout, onViewerMode, tweaks, password, showToast }) {
   const c = competition;
@@ -466,6 +473,8 @@ function AdminCompetition({ tournament, competition, pools, poolMatches, standin
           wider than the capped page leaves it and the page takes the whole
           window there instead (operator decision). */}
       <div className="page page--wide" style={{ maxWidth: section === "bracket" ? "none" : 1400 }}>
+        {/* Keyed, so each section opened asks again, as each page does. */}
+        {UPDATE_NOTICE_SECTIONS.has(section) && <UpdateNotice key={section} />}
         <Breadcrumbs items={[
           { label: "Dashboard", onClick: leaving(onBack) },
           { label: c.name, onClick: section === "overview" ? null : () => toSection("overview") },

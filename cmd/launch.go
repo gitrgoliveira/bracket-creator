@@ -33,7 +33,20 @@ var launchRunner = runLaunch
 // runLaunch is launch mode on this computer: its terminal, its environment,
 // its browser, its tray and its folder window.
 func runLaunch(cmd *cobra.Command) error {
-	l := &launch{
+	l, err := newLaunch(cmd)
+	if err != nil {
+		return err
+	}
+	return l.run(cmd.Context())
+}
+
+// newLaunch is runLaunch's launch, with the options cmd was given.
+func newLaunch(cmd *cobra.Command) (*launch, error) {
+	noUpdateCheck, err := cmd.Flags().GetBool(noUpdateCheckFlag)
+	if err != nil {
+		return nil, err
+	}
+	return &launch{
 		goos:       runtime.GOOS,
 		getenv:     os.Getenv,
 		out:        cmd.OutOrStdout(),
@@ -53,8 +66,9 @@ func runLaunch(cmd *cobra.Command) error {
 		readEnv:     readServerEnv,
 		openFolder:  openApp,
 		shutdownFor: httpShutdownTimeout,
-	}
-	return l.run(cmd.Context())
+
+		noUpdateCheck: noUpdateCheck,
+	}, nil
 }
 
 // launchDialogs is the computer's folder window and error box (the desktop
@@ -90,6 +104,8 @@ type launch struct {
 	// shutdownFor bounds the stop: the server's wait for its requests and
 	// the open folder's close (httpShutdownTimeout).
 	shutdownFor time.Duration
+	// noUpdateCheck is --no-update-check.
+	noUpdateCheck bool
 
 	// log is the launch log, also written to by slog while the launch runs;
 	// nil when it could not be opened.
@@ -119,6 +135,10 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	display := launcher.DetectDisplay(l.goos, l.getenv)
 
 	env, err := l.readEnv()
+	if err != nil {
+		return err
+	}
+	updates, err := buildUpdateCheck(l.noUpdateCheck, l.getenv)
 	if err != nil {
 		return err
 	}
@@ -153,6 +173,16 @@ func (l *launch) run(parent context.Context) (runErr error) {
 	if err != nil {
 		return errors.Join(fmt.Errorf("the folder where this computer remembers its tournament folders cannot be found: %w", err), choice.Listener.Close())
 	}
+	recent := launcher.NewRecentFolders(recentFile)
+	// The tray's switch, as this computer remembers it. It only ever switches
+	// the check off here: on is how it starts, unless a start option says no.
+	updatesOff, err := recent.UpdateCheckOff()
+	if err != nil {
+		slog.Warn("launch: whether the check for updates was switched off could not be read, so it is on unless a start option switched it off", "err", err)
+	}
+	if updatesOff {
+		updates.SetEnabled(false)
+	}
 	var picker launcher.FolderPicker
 	if !display.Headless {
 		picker = l.dialogs
@@ -179,6 +209,7 @@ func (l *launch) run(parent context.Context) (runErr error) {
 					Port:            choice.Port,
 					Launch:          true,
 					OpenFolder:      folder,
+					Updates:         updates,
 				},
 			})
 			if err != nil {
@@ -187,7 +218,7 @@ func (l *launch) run(parent context.Context) (runErr error) {
 			}
 			return app, nil
 		},
-		Recent:            launcher.NewRecentFolders(recentFile),
+		Recent:            recent,
 		Browse:            launcher.NewBrowse(picker),
 		Suggest:           l.suggest,
 		HomeDir:           l.homeDir,
@@ -215,6 +246,9 @@ func (l *launch) run(parent context.Context) (runErr error) {
 		}
 		serveDone <- err
 	}()
+
+	// Ends with the launch, before its log closes.
+	defer updates.start(ctx)()
 
 	sigCh := make(chan os.Signal, 1)
 	l.notify(sigCh)
@@ -247,8 +281,9 @@ func (l *launch) run(parent context.Context) (runErr error) {
 			}
 			return ""
 		},
-		Icons: trayIconsOf(),
-		GOOS:  l.goos,
+		Updates: updates,
+		Icons:   trayIconsOf(),
+		GOOS:    l.goos,
 	})
 	if err != nil {
 		stop()

@@ -13,7 +13,7 @@ The installer is the easiest route on Windows. It puts Bracket Creator in the St
 3. Windows asks once whether to allow the installer to make changes. Select **Yes**. It installs Bracket Creator for everyone on the computer, in Program Files.
 4. Leave **Launch Bracket Creator** ticked and select **Finish**.
 
-From then on, open **Bracket Creator** from the Start menu. The browser opens at the folder page, and the Bracket Creator icon appears beside the clock (it may be hidden under the **^** arrow). Its menu reopens the organiser page, shows the court address, opens the tournament folder, and quits the app.
+From then on, open **Bracket Creator** from the Start menu. The browser opens at the folder page, and the Bracket Creator icon appears beside the clock (it may be hidden under the **^** arrow). Its menu reopens the organiser page, shows the court address, opens the tournament folder, switches the [check for updates](update-check.md) on or off, and quits the app.
 
 On Windows 11 version 24H2 and later no command window appears. On older Windows a command window shows for a moment and closes by itself; the app keeps running.
 
@@ -77,7 +77,7 @@ brew install --cask bracket-creator
 
 `brew trust` marks the tap as trusted, which Homebrew requires before installing from a third-party tap. Then open **Bracket Creator** from Applications. It opens with no warning.
 
-The browser opens at the folder page, and the Bracket Creator icon appears in the menu bar at the top right. There is no Dock icon and no Terminal window. The icon's menu reopens the organiser page, shows the court address, opens the tournament folder, and quits the app.
+The browser opens at the folder page, and the Bracket Creator icon appears in the menu bar at the top right. There is no Dock icon and no Terminal window. The icon's menu reopens the organiser page, shows the court address, opens the tournament folder, switches the [check for updates](update-check.md) on or off, and quits the app.
 
 macOS may ask two questions:
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -82,6 +83,18 @@ func TestTrayMenuStates(t *testing.T) {
 		assert.False(t, m[trayLineCourts].visible, "no address to show")
 		assert.True(t, m[trayLineCourtAddress].enabled)
 	})
+}
+
+func TestUpdatesLine(t *testing.T) {
+	assert.Equal(t, trayLine{title: "Check for updates: On", enabled: true, visible: true}, updatesLine(&fakeUpdates{on: true}))
+	assert.Equal(t, trayLine{title: "Check for updates: Off", enabled: true, visible: true}, updatesLine(&fakeUpdates{}))
+	assert.Equal(t, trayLine{title: "Check for updates: Off (start option)", visible: true}, updatesLine(&fakeUpdates{locked: true}), "greyed")
+	assert.False(t, updatesLine(nil).visible, "no update check, no entry")
+
+	// The entry is the same whether a folder is open or not.
+	line := updatesLine(&fakeUpdates{on: true})
+	assert.Equal(t, line, trayMenu(trayState{updates: line})[trayLineUpdates])
+	assert.Equal(t, line, trayMenu(trayState{folder: "Spring", running: 2, updates: line})[trayLineUpdates])
 }
 
 func TestTrayIconsPerSystem(t *testing.T) {
@@ -349,6 +362,27 @@ func (f *fakeMatchSource) stopsSoFar() int {
 	return f.stops
 }
 
+// fakeUpdates is the launch's update check in these tests.
+type fakeUpdates struct {
+	mu     sync.Mutex
+	on     bool
+	locked bool
+	sets   int
+}
+
+func (u *fakeUpdates) Enabled() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.on
+}
+func (u *fakeUpdates) Locked() bool { return u.locked }
+func (u *fakeUpdates) SetEnabled(on bool) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.on = on
+	u.sets++
+}
+
 // trayOpenerCalls records what the tray opened.
 type trayOpenerCalls struct {
 	mu      sync.Mutex
@@ -540,7 +574,7 @@ func TestTrayDrawsTheOpenFolderAndRecountsOnEvents(t *testing.T) {
 	f.host.mu.Lock()
 	assert.Equal(t, []byte("png"), f.host.icon, "the macOS colour picture beside the template")
 	assert.Equal(t, []byte("tpl"), f.host.tpl)
-	assert.Equal(t, []int{2, 3, 1}, f.host.groups, "status lines, actions, Quit, separated")
+	assert.Equal(t, []int{2, 3, 1, 1}, f.host.groups, "status lines, actions, the update check, Quit, separated")
 	f.host.mu.Unlock()
 
 	waitFor(t, "the first draw", func() bool { return f.host.line(trayLineQuit).title == "Quit Bracket Creator" })
@@ -648,6 +682,84 @@ func TestTrayClicks(t *testing.T) {
 		t.Fatal("Quit did not end the tray")
 	}
 	assert.GreaterOrEqual(t, f.host.quits.Load(), int32(1), "the icon is removed")
+}
+
+func TestTrayFlipsTheUpdateCheckAndRemembersIt(t *testing.T) {
+	f := newTrayFixture(t)
+	recent := f.server.cfg.Recent
+	updates := &fakeUpdates{on: true}
+	f.tray.cfg.Updates = updates
+	src := &fakeMatchSource{name: "Spring Taikai"}
+	f.open(t, "Spring", src)
+	f.startRun(t)
+	title := func() string { return f.host.line(trayLineUpdates).title }
+	waitFor(t, "the first draw", func() bool { return title() == "Check for updates: On" })
+	waitFor(t, "the first count", func() bool { return src.countsSoFar() == 1 })
+
+	f.host.click(trayLineUpdates)
+	assert.False(t, updates.Enabled(), "off at once")
+	waitFor(t, "the entry to say off", func() bool { return title() == "Check for updates: Off" })
+	off, err := NewRecentFolders(recent.file).UpdateCheckOff()
+	require.NoError(t, err)
+	assert.True(t, off, "the next launch on this computer starts with it off")
+
+	f.host.click(trayLineUpdates)
+	assert.True(t, updates.Enabled())
+	waitFor(t, "the entry to say on", func() bool { return title() == "Check for updates: On" })
+	off, err = NewRecentFolders(recent.file).UpdateCheckOff()
+	require.NoError(t, err)
+	assert.False(t, off)
+	assert.Equal(t, "Spring Taikai is open", f.host.line(trayLineTournament).title, "the rest of the menu stays")
+	assert.Equal(t, 1, src.countsSoFar(), "a flip recounts no matches")
+}
+
+func TestTrayDrawsAFlipWhileARecountWaits(t *testing.T) {
+	f := newTrayFixture(t)
+	f.tray.minGap = time.Hour
+	f.tray.cfg.Updates = &fakeUpdates{on: true}
+	src := &fakeMatchSource{name: "Spring Taikai"}
+	f.open(t, "Spring", src)
+	f.startRun(t)
+	waitFor(t, "the first draw", func() bool { return f.host.line(trayLineUpdates).title == "Check for updates: On" })
+	src.tell(mobileapp.EventMatchUpdated)
+	waitFor(t, "the recount to start its wait", func() bool { return len(f.tray.dirty) == 0 })
+
+	f.host.click(trayLineUpdates)
+	waitFor(t, "the flip", func() bool { return f.host.line(trayLineUpdates).title == "Check for updates: Off" })
+}
+
+func TestTrayUpdateCheckSwitchedOffByAStartOption(t *testing.T) {
+	f := newTrayFixture(t)
+	updates := &fakeUpdates{locked: true}
+	f.tray.cfg.Updates = updates
+	f.startRun(t)
+	locked := trayLine{title: "Check for updates: Off (start option)", visible: true}
+	waitFor(t, "the first draw", func() bool { return f.host.line(trayLineUpdates) == locked })
+
+	f.host.click(trayLineUpdates) // greyed, but some panels may still send it
+	assert.Zero(t, updates.sets, "the start option wins")
+	_, err := os.Stat(f.server.cfg.Recent.file)
+	assert.ErrorIs(t, err, os.ErrNotExist, "and nothing is remembered")
+}
+
+func TestTrayUpdateCheckFlipsWhenItCannotBeRemembered(t *testing.T) {
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(prev)
+
+	f := newTrayFixture(t)
+	close(f.done) // never run: the click alone is under test
+	updates := &fakeUpdates{on: true}
+	f.tray.cfg.Updates = updates
+	// A folder where the file belongs: it can be neither read nor written.
+	require.NoError(t, os.Mkdir(f.server.cfg.Recent.file, 0o700))
+	f.tray.click(trayLineUpdates)
+	assert.False(t, updates.Enabled(), "the choice holds for this run")
+	assert.Contains(t, buf.String(), "could not remember the update check switch")
+
+	f.tray.cfg.Updates = nil
+	f.tray.click(trayLineUpdates) // no update check: nothing to do
 }
 
 func TestTrayStopsListeningWhenItEnds(t *testing.T) {

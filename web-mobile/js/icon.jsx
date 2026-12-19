@@ -40,6 +40,11 @@ export function Icon({ name, size = 16, className }) {
     timer: <><line x1="10" x2="14" y1="2" y2="2" /><line x1="12" x2="15" y1="14" y2="11" /><circle cx="12" cy="14" r="8" /></>,
     check: <path d="M20 6 9 17l-5-5" />,
     "arrow-up": <><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></>,
+    // lucide "circle-arrow-up": a newer release is out (admin_update_notice.jsx).
+    "circle-arrow-up": <><circle cx="12" cy="12" r="10" /><path d="m16 12-4-4-4 4" /><path d="M12 16V8" /></>,
+    // lucide "arrow-up-right": a link that opens outside the app, as the
+    // sponsor banner's badge draws it in CSS (.sponsor-strip__link).
+    "arrow-up-right": <><path d="M7 7h10v10" /><path d="M7 17 17 7" /></>,
     "arrow-down": <><path d="M12 5v14" /><path d="m19 12-7 7-7-7" /></>,
     "grip-vertical": <><circle cx="9" cy="5" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="9" cy="19" r="1" /><circle cx="15" cy="5" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="19" r="1" /></>,
     upload: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m17 8-5-5-5 5" /><path d="M12 3v12" /></>,

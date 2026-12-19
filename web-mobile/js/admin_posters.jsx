@@ -61,6 +61,7 @@ import {
   scrollToPhoneTest,
   useAddressStatus,
 } from "./qr_address.jsx";
+import { UpdateNotice } from "./admin_update_notice.jsx";
 
 const { useState, useEffect, useLayoutEffect, useRef } = React;
 
@@ -415,6 +416,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
     <div className="app">
       {AdminTopbar && <AdminTopbar onLogout={guarded(onLogout)} onViewerMode={guarded(onViewerMode)} beforeLeave={confirmLeave} tournament={t} />}
       <div className="page page--wide posters-page">
+        <UpdateNotice />
         {Breadcrumbs && (
           <Breadcrumbs items={[{ label: t.name || "Tournament", onClick: guarded(onBack) }, { label: "Posters" }]} />
         )}

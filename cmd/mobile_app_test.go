@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -123,6 +124,23 @@ func TestMobileAppOptions_InvalidTrustedProxiesStopsStartup(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), "TRUSTED_PROXIES")
 			assert.Contains(t, err.Error(), `"`+tt.bad+`"`)
+		})
+	}
+}
+
+// A NO_UPDATE_CHECK or UPDATE_CHECK_URL that cannot be used stops startup
+// before the data folder is touched.
+func TestMobileAppOptions_ABadUpdateSettingStopsStartup(t *testing.T) {
+	for name, value := range map[string]string{
+		NoUpdateCheckEnv:  "yes",
+		UpdateCheckURLEnv: "https://releases.example.com",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			folder := filepath.Join(t.TempDir(), "never-made")
+			o := &mobileAppOptions{folder: folder, bindAddress: "127.0.0.1", port: 0}
+			require.ErrorContains(t, o.run(nil, nil), name)
+			assert.NoDirExists(t, folder)
 		})
 	}
 }

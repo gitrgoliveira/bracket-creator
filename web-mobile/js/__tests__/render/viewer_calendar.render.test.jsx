@@ -169,6 +169,36 @@ describe('the calendar on a phone', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Kids' })).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\babout\b/i);
   });
+
+  it('gives the shiaijo of a pause for some of them on a line under it, as a competition gives its own', async () => {
+    window.API.fetchViewerCalendar = vi.fn(async () => ({
+      available: true,
+      days: [
+        { day: 1, date: '19-12-2026', breaks: [
+          { name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['A', 'B'] },
+          { name: 'Late lunch', start: '13:00', end: '14:00', startMins: 780, endMins: 840, courts: ['C'], matchesGoOn: true },
+          { name: 'Closing', start: '17:00', end: '17:30', startMins: 1020, endMins: 1050 },
+          { name: 'Dropped break', start: '14:00', end: '14:30', startMins: 840, endMins: 870, courts: [] },
+        ] },
+      ],
+      courts: ['A', 'B', 'C'],
+      competitions: [comp('m', "Men's Individual", 1, ['A', 'B'], 570, 840)],
+    }));
+    const { container } = render(page());
+    await settle();
+    const pauses = [...container.querySelectorAll('.pubcal-row--pause')].map((r) => [
+      r.querySelector('.pubcal-row__time').textContent,
+      [...r.querySelector('.pubcal-row__text').childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(''),
+      r.querySelector('.pubcal-row__sub')?.textContent ?? null,
+    ]);
+    expect(pauses).toEqual([
+      ['12:00', 'Lunch, until 13:00', 'Shiaijo A and B'],
+      ['13:00', 'Late lunch, until 14:00 (matches go on)', 'Shiaijo C'],
+      // A pause for every shiaijo has no second line.
+      ['17:00', 'Closing, until 17:30', null],
+    ]);
+    expect(screen.queryByText(/Dropped break/)).toBeNull();
+  });
 });
 
 describe('the calendar on a wider screen', () => {
@@ -195,6 +225,8 @@ describe('the calendar on a wider screen', () => {
     expect(said(womens)).toBe("Women's Individual, Sat 19 Dec, Shiaijo C, 09:30 to 12:00 (estimate)");
     expect(said(kids)).toBe('Kids, Sat 19 Dec, Shiaijo C, from 14:00, finish time not known yet (estimate)');
     expect(said(night)).toBe('Night Cup, Sat 19 Dec, Shiaijo A, 23:00 to 00:30');
+    expect(mens.querySelector('.cal-block__time').textContent).toBe('09:30 to 14:00');
+    expect(womens.querySelector('.cal-block__time').textContent).toBe('09:30 to 12:00');
     expect(kids.querySelector('.cal-block__time').textContent).toBe('14:00, finish time not known yet');
     for (const b of [mens, womens, kids, night]) {
       expect([...b.children].filter((c) => !c.matches('.sr-only')).every((c) => c.getAttribute('aria-hidden') === 'true')).toBe(true);
@@ -214,6 +246,87 @@ describe('the calendar on a wider screen', () => {
     expect(await strips(764)).toEqual([['14px', '']]);
     expect(await strips(765)).toEqual([['15px', 'Lunch']]);
     expect(await strips(840)).toEqual([['60px', 'Lunch']]);
+  });
+
+  it('names a pause strip in a one-shiaijo block, and leaves the one too short for a name bare', async () => {
+    const strips = async (courts, end) => {
+      window.API.fetchViewerCalendar.mockResolvedValue({ ...CALENDAR, competitions: [comp('m', "Men's Individual", 1, courts, 570, end)] });
+      const { container, unmount } = render(page());
+      await settle();
+      const found = [...container.querySelectorAll('.cal-block-pause-strip')].map((s) => s.textContent);
+      unmount();
+      return found;
+    };
+    // A block only one column wide is named all the same, as a part strip is.
+    expect(await strips(['A'], 840)).toEqual(['Lunch']);
+    expect(await strips(['A'], 757)).toEqual(['']);
+  });
+
+  describe('a pause for some shiaijo', () => {
+    const PART = {
+      ...CALENDAR,
+      days: [{ day: 1, date: '19-12-2026', breaks: [
+        { name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810, courts: ['A', 'C'] },
+      ] }],
+      competitions: [
+        comp('m', "Men's Individual", 1, ['A', 'B'], 570, 840),
+        comp('w', "Women's Individual", 1, ['C'], 570, 840),
+      ],
+    };
+    const lunchBands = (container) => [...container.querySelectorAll('.cal-pause-band')]
+      .map((b) => [b.style.left, b.style.width, b.getAttribute('title')]);
+    const stripsOf = (name) => {
+      const block = screen.getAllByTestId('cal-block').find((b) => b.querySelector('.cal-block__name').textContent === name);
+      return [...block.querySelectorAll('.cal-block-pause-strip')].map((s) => [s.style.left, s.style.width, s.textContent]);
+    };
+
+    it('covers only its own columns, and inside a competition only the lanes that stop', async () => {
+      window.API.fetchViewerCalendar.mockResolvedValue(PART);
+      const { container } = render(page());
+      await settle();
+      const lane = parseFloat(container.querySelector('[data-cal-day="1"]').style.width) / 3;
+      expect(lunchBands(container)).toEqual([
+        ['0px', `${lane}px`, 'Lunch 12:30 to 13:30, Shiaijo A'],
+        [`${2 * lane}px`, `${lane}px`, 'Lunch 12:30 to 13:30, Shiaijo C'],
+      ]);
+      // Men's Individual stops on A only, so its strip covers A's lane.
+      expect(stripsOf("Men's Individual")).toEqual([['-1.5px', `${lane}px`, expect.any(String)]]);
+      // Women's Individual stops on all of its one shiaijo: the strip is whole.
+      expect(stripsOf("Women's Individual")).toEqual([['', '', expect.any(String)]]);
+    });
+
+    it('follows a change to its shiaijo on an open page', async () => {
+      window.API.fetchViewerCalendar.mockResolvedValue(PART);
+      const { container } = render(page());
+      await settle();
+      const lane = parseFloat(container.querySelector('[data-cal-day="1"]').style.width) / 3;
+      window.API.fetchViewerCalendar.mockResolvedValue({
+        ...PART,
+        days: [{ day: 1, date: '19-12-2026', breaks: [{ ...PART.days[0].breaks[0], courts: ['B'] }] }],
+      });
+      act(() => onEvent({ type: 'tournament_updated', seq: 1 }));
+      await settle(2100);
+      expect(lunchBands(container)).toEqual([[`${lane}px`, `${lane}px`, 'Lunch 12:30 to 13:30, Shiaijo B']]);
+      expect(stripsOf("Men's Individual")).toEqual([[`${lane - 1.5}px`, `${lane}px`, expect.any(String)]]);
+      expect(stripsOf("Women's Individual")).toEqual([]);
+    });
+
+    it('follows a change to its shiaijo on an open phone list', async () => {
+      setWidth(390);
+      window.API.fetchViewerCalendar.mockResolvedValue(PART);
+      const { container } = render(page());
+      await settle();
+      const sub = () => container.querySelector('.pubcal-row--pause .pubcal-row__sub')?.textContent ?? null;
+      expect(sub()).toBe('Shiaijo A and C');
+      window.API.fetchViewerCalendar.mockResolvedValue({
+        ...PART,
+        days: [{ day: 1, date: '19-12-2026', breaks: [{ ...PART.days[0].breaks[0], courts: undefined }] }],
+      });
+      act(() => onEvent({ type: 'tournament_updated', seq: 1 }));
+      await settle(2100);
+      expect(sub()).toBeNull();
+      expect(container.querySelector('.pubcal-row--pause .pubcal-row__text').textContent).toBe('Lunch, until 13:30');
+    });
   });
 
   it('pages through days that do not fit', async () => {

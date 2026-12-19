@@ -229,7 +229,7 @@ func (e *Engine) UpdateMatchCourt(compId string, matchId string, newCourt string
 				if err != nil {
 					return err
 				}
-				return moveKnockoutPastPools(tx, compId, matches, comp, tournament)
+				return moveKnockoutPastPools(tx, compId, matches, comp, tournament, matchId)
 			}
 
 			if err := e.withBracketMatch(tx, compId, matchId, func(m *state.BracketMatch) {

@@ -78,9 +78,12 @@ const maxEstimateMinutes = min(1e15, float64(math.MaxInt/2))
 // final medal ceremony to begin.
 //
 // NOTE the "excluding ceremonies" wording above describes the EstimateSchedule
-// producer (raw scalars, no break model). The other producer, EstimateForCounts,
-// fills PerCourtMinutes from a per-court clock cursor that INCLUDES any
-// pause dead-time from the day's pauses, see its doc comment.
+// producer (raw scalars, no break model). A competition's estimate
+// (Engine.estimateForPlayers) fills PerCourtMinutes from the draw's own timing
+// of an empty draw (laidOutEstimate: each shiaijo's last match end, pauses and
+// waits included, 0 for a shiaijo with no match), or for the kinds that cannot
+// be laid out from EstimateForCounts' per-court cursor, which also INCLUDES
+// pause dead-time; see their doc comments.
 //
 // Best/worst/average (mp-gmcg): kachinuki team matches have a variable
 // bout count, so the estimate is a RANGE. With nominal team size N
@@ -398,7 +401,10 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 
 // EstimateForCounts returns a ScheduleEstimate for a pre-draw competition
 // (no generated matches yet) given the expected number of pool matches and
-// knockout matches. It reuses the slot-model primitives (perMatchElapsedMinutes,
+// knockout matches, shared evenly over its shiaijo. A competition's estimate
+// lays out an empty draw instead (Engine.laidOutEstimate); this even share is
+// kept for the kinds that cannot be laid out: a Swiss competition, a league
+// above maxLaidOutLeague, and settings the draw refuses. It reuses the slot-model primitives (perMatchElapsedMinutes,
 // skipBreaks) so per-match and in-day pause math match the post-draw path, but the
 // aggregate intentionally diverges in two documented ways (the buffer and
 // phase-sequencing notes below), so it is NOT a byte-for-byte equal.
@@ -418,7 +424,7 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 // the slowest court will likely run over the mean. The buffer is applied to
 // MATCH time only (matchMin), not to pause dead-time, which has no runtime
 // variance to pad, matching EstimateSchedule's semantics. The post-draw slot
-// assigners (assignPoolMatchSlotsFrom / assignBracketMatchSlots) do NOT apply
+// assigners (assignPoolMatchSlotsFrom / assignKnockoutSlots) do NOT apply
 // the buffer at all because a real, assigned schedule needs no extra padding.
 // So do NOT assert RAW cross-regime equality, but the buffered relationship
 // (EstimateForCounts ≈ slot duration × (1 + buffer/100)) IS valid, and is exactly what
@@ -431,8 +437,8 @@ func estimateScenarios(comp *state.Competition, tournament *state.Tournament) []
 // matches on the same advancing cursor, pools-then-knockout, which is the
 // realistic order (knockout seeding needs pool results). The post-draw path
 // sequences the phases per court the same way: the knockout slot assigner
-// (assignBracketMatchSlots) starts each court's cursor at the end of that
-// court's stored pool schedule (poolPhaseEndByCourt, bc-kosc), while a
+// (assignKnockoutSlots) starts each court's cursor at the end of that
+// court's stored pool schedule (storedPoolEnds, bc-kosc), while a
 // knockout-only competition keeps the day start. A post-draw estimate must
 // therefore SEQUENCE the two phases rather than max() them.
 //
@@ -455,11 +461,19 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 	}
 
 	numCourts := estimateCourtCount(comp, tournament)
+	courtLabels := InheritedDrawCourts(comp.Courts, tournament)
 	comp, tournament = normalizedEstimateInputs(comp, tournament)
 
-	// Common pause parameters (same as the slot assigners).
+	// Common pause parameters (same as the slot assigners): each court is
+	// replayed past the pauses that hold its own shiaijo.
 	// tournament is always non-nil here (copies from caller or zero-value tournCopy).
-	dayStart, breaks := parseCeremonyParams(comp, tournament)
+	clock := newDayClock(comp, tournament)
+	courtBreaks := func(ci int) []breakWindow {
+		if ci < len(courtLabels) {
+			return clock.breaksFor(courtLabels[ci])
+		}
+		return clock.breaksFor("")
+	}
 
 	// Convert clock times back to durations from dayStart.
 	// tournament is always non-nil here (see copy above).
@@ -482,12 +496,13 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 		for ci := 0; ci < numCourts; ci++ {
 			nPool := courtShare(poolCount, numCourts, ci)
 			nKO := courtShare(knockoutCount, numCourts, ci)
+			breaks := courtBreaks(ci)
 			for s := range scenarios {
 				runs := []ReplayRun{
 					{Count: nPool, Minutes: scenarios[s].poolPerMatch},
 					{Count: nKO, Minutes: scenarios[s].knockoutPerMatch},
 				}
-				_, buffered := replayCourt(dayStart, runs, breaks, bufferPct)
+				_, buffered := replayCourt(clock.start, runs, breaks, bufferPct)
 				perCourtLists[s][ci] = int(math.Round(buffered))
 				if buffered > maxDurations[s] {
 					maxDurations[s] = buffered
@@ -528,10 +543,11 @@ func EstimateForCounts(poolCount, knockoutCount int, comp *state.Competition, to
 	}
 }
 
-// ReplayRun describes a run of count matches of duration minutes each.
+// ReplayRun describes a run of Count matches of Minutes minutes each, one
+// shiaijo's share in the count-based estimate (replayCourt). It is never sent.
 type ReplayRun struct {
-	Count   int `json:"count"`
-	Minutes int `json:"minutes"`
+	Count   int
+	Minutes int
 }
 
 // replayCourt simulates a single court's match execution starting at start,

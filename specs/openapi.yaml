@@ -3862,7 +3862,8 @@ paths:
         then carries `previousTimes` (every match whose time changed, with the time
         before and after, present even when empty), `notFreshCount` (matches that no
         longer held the time a fresh draw would give them: a time set by hand, a
-        pause changed, another competition moved) and `timesChanged`. A save that
+        pause changed, another competition moved, a draw made by an earlier
+        version) and `timesChanged`. A save that
         sends `restoreMatchTimes` (the `previousTimes` of the move it undoes, with
         that answer's `configVersion`) writes those `was` times instead of running
         a re-time; a present list, even an empty one, is a restore, an absent one is
@@ -3950,13 +3951,16 @@ paths:
               that is neither empty nor an `HH:MM` clock, is a 400.
 
             * `retime_retry`: the date or start was moved on a competition that was drawn,
-              or changed, or another competition's schedule changed, between the server's
+              or changed, or a schedule changed, between the server's
               read and the save. Nothing was moved; the
               body is `{code: "retime_retry", error}`; send the save again.
 
             * `retime_unavailable`: a league's stored match order could not be read back as
               time slots, so its matches were not moved and nothing was saved; the body is
-              `{code: "retime_unavailable", error}`.
+              `{code: "retime_unavailable", error}`. It is answered only for a league
+              with a match whose side carries no participant id: without the id the
+              replay cannot tell who rests when. A pause on some shiaijo only, or a
+              competition of any other kind, never causes it.
 
             * `retime_past_midnight`: the new date or start would carry some of the
               drawn competition's own matches past midnight, which a match time
@@ -4193,8 +4197,9 @@ paths:
             day that starts no later, so no slot of that day is left on it
             (`scheduledAt` is a bare "HH:MM"). Nothing is written. `error` is
             the operator's sentence (move this competition to another shiaijo
-            or day, or re-time the other with Auto-schedule); `court` and
-            `competitionId` name the court and the competition holding it.
+            or day, or move the other competition to another start time);
+            `court` and `competitionId` name the court and the competition
+            holding it.
           content:
             application/json:
               schema:
@@ -5095,6 +5100,23 @@ paths:
       description: >
         Pre-draw schedule duration estimate for a specific competition.
         Carries `courtEnds` for a drawn competition.
+        Before the draw the estimate is worked out by laying out an empty draw
+        of the entry count with the draw's own code and timing it as the draw
+        times it: a league is dealt so that nobody is in two matches at once
+        or two in a row, a pool on several shiaijo puts nobody in two matches
+        at once, a knockout match waits for the matches and pools that feed
+        it, and every pause holds only the shiaijo it names (a pause with no
+        shiaijo named holds them all). Each shiaijo's minutes run from the
+        competition's start to the end of its last match, pauses and waits
+        included, plus the slowest-court allowance on its match minutes, and
+        the headline is the longest.
+        The matches are shared evenly over the shiaijo instead, each shiaijo
+        skipping only its own pauses, with no wait for feeders or rest between
+        matches, for a Swiss competition, a league of more than 32 entries and
+        settings the draw refuses. The other competitions' floors are not read,
+        so on a shiaijo they share the draw can start, and finish, later.
+        A kachinuki estimate uses the average number of bouts while the draw
+        plans the fewest, so the drawn finish is earlier.
         In self-run mode this is an organiser action: it requires `X-Tournament-Password`.
       security:
         - TournamentPassword: []
@@ -9851,7 +9873,13 @@ paths:
       description: >
         Stateless schedule estimator. Computes total wall-clock duration
         and per-court breakdown given match counts, durations, and court
-        configuration. No auth required.
+        configuration. No auth required. The open calculator shares the
+        matches evenly over the shiaijo and times each shiaijo alone. It adds
+        the flat `ceremonyMinutes` allowance it is given but knows nothing of
+        the tournament's pauses, a rest between matches or a knockout match
+        waiting for its feeders, so it can finish earlier than the
+        competition's own estimate. It takes a count of shiaijo (`courts`),
+        never letters.
       parameters:
         - in: query
           name: matchDuration
@@ -9938,16 +9966,21 @@ paths:
         Prices a competition that has not been created yet (the Add competition
         form's estimate) for a stated number of participants, against the stored
         tournament: its multiplier, its slowest-court allowance and the chosen
-        day's pauses. Query names are the competition payload's JSON names, and
+        day's pauses. The estimate is worked out as the stored per-competition
+        one is (`GET /api/competitions/{id}/schedule/estimate`): an empty draw
+        of the entry count is laid out and timed with the draw's own code, past
+        each pause on the shiaijo it names, and the matches are shared evenly
+        only for a Swiss competition, a league of more than 32 entries and
+        settings the draw refuses. Query names are the competition payload's JSON names, and
         each is parsed strictly: a malformed or out-of-range value returns 400
         with a sentence naming the field. The shape is checked as the create
-        checks it, except that the shiaijo rules (a power-of-two count, and only
-        shiaijo the tournament has) are not applied: `courts` is a count. Too
-        many shiaijo for the entry is not refused: the estimate is answered with
-        a `too_many_shiaijo` entry in `warnings`. Organiser-only, also in
-        self-run mode, because the caller picks the participant count and an
-        anonymous caller could otherwise make the server build large synthetic
-        draws on demand.
+        checks it, except that the power-of-two shiaijo count rule is not
+        applied; the letters in `courts` are still checked against the
+        tournament's shiaijo. Too many shiaijo for the entry is not refused:
+        the estimate is answered with a `too_many_shiaijo` entry in
+        `warnings`. Organiser-only, also in self-run mode, because the caller
+        picks the participant count and an anonymous caller could otherwise make
+        the server build large synthetic draws on demand.
       security:
         - TournamentPassword: []
       parameters:
@@ -9963,12 +9996,13 @@ paths:
           name: courts
           required: false
           schema:
-            type: integer
-            minimum: 1
-            maximum: 16
+            type: string
+          example: "B,D"
           description: >
-            Number of shiaijo. Absent means the tournament's shiaijo, as a
-            competition created with none chosen gets.
+            Comma-separated shiaijo letters of the tournament (e.g. B,D), kept
+            in the order sent. Absent means the tournament's shiaijo, as a
+            competition created with none chosen gets. A blank or repeated
+            letter, or one the tournament does not have, returns 400.
         - in: query
           name: date
           required: false
@@ -10138,12 +10172,15 @@ paths:
           name: courts
           required: false
           schema:
-            type: integer
-            minimum: 1
-            maximum: 16
+            type: string
+          example: "B,D"
           description: >
-            Number of shiaijo. Absent means the tournament's. A count the draw
-            refuses (not 1, 2, 4, 8 or 16) returns 400.
+            Comma-separated shiaijo letters of the tournament (e.g. B,D), kept
+            in the order sent. Absent means the tournament's shiaijo, as a
+            competition created with none chosen gets. A blank or repeated
+            letter, or one the tournament does not have, returns 400. A set of
+            shiaijo the draw refuses (a count that is not 1, 2, 4, 8 or 16)
+            returns 400.
         - in: query
           name: kind
           required: false
@@ -10212,7 +10249,16 @@ paths:
       description: >
         Produces the complete schedule calendar for the active tournament: days,
         breaks, shiaijo lanes, unused pauses, and placed competitions with their
-        time windows and clash partners.
+        time windows and clash partners. A break names the shiaijo columns it
+        holds (`courts`, absent when it holds every column), and a pause that
+        names a shiaijo the tournament no longer has is listed in
+        `unusedPauses` with the reason `shiaijo_not_in_tournament`, also when it
+        still holds others (`appliesElsewhere`). The length
+        of a competition that is not drawn yet (`lengthSource` `estimate` or
+        `expected`) is worked out as the competition's own estimate is, so it
+        waits for pauses on its own shiaijo and for feeder matches, and it is
+        timed from the competition's start without reading the other
+        competitions' floors.
       security:
         - TournamentPassword: []
       responses:
@@ -10288,8 +10334,9 @@ paths:
         '409':
           description: |
             The move of a drawn competition cannot be previewed. The body always
-            carries a `code`: `retime_unavailable` (a league's stored match order
-            could not be read back), `retime_past_midnight` (the start would carry
+            carries a `code`: `retime_unavailable` (a league with a match whose
+            side has no participant id, so its stored match order could not be
+            read back), `retime_past_midnight` (the start would carry
             the competition's own matches past midnight) or `court_past_midnight`
             (another competition holds a shared shiaijo until after midnight; the
             body also names `court` and `competitionId`).
@@ -13208,7 +13255,11 @@ components:
         day past the tournament's durationDays (the body's value, 0 read as
         1); a pause equal in every field to a stored one is unchanged and is
         accepted, so a pause left past the end by shortening the tournament
-        never fails a later save.
+        never fails a later save. For `courts`, the save refuses with 400
+        more than 16 shiaijo, an empty letter, or a shiaijo listed twice.
+        It also refuses with 400 a new or changed pause naming a shiaijo
+        the tournament does not have, while a pause equal in every field to
+        a stored one is accepted.
       properties:
         name:
           type: string
@@ -13238,6 +13289,19 @@ components:
             match time, estimate or calendar move works around it. Omitted
             or false, the pause stops matches (a pause saved before this
             field existed stops matches).
+        courts:
+          type: array
+          items:
+            type: string
+          description: >
+            Shiaijo letters the pause is for, trimmed and stored sorted.
+            Omitted or empty means every shiaijo, so a pause saved before
+            this field existed holds every shiaijo, including one added
+            later. A full list stays full rather than
+            becoming omitted, so a shiaijo added later is not held by it.
+            The pause form never sends a full list: with every box ticked
+            it sends none. A pause naming only shiaijo removed from the
+            tournament is kept stored and holds nothing there.
 
     Competition:
       type: object
@@ -15219,6 +15283,21 @@ components:
                       end:
                         type: string
                         description: HH:MM
+                      index:
+                        type: integer
+                        description: >
+                          The pause's place in the tournament's list of
+                          pauses, from 0, as on the calendar. A pause with no
+                          name is called "Pause" and this number plus one.
+                      courts:
+                        type: array
+                        description: >
+                          The competition's shiaijo this pause holds, in the
+                          competition's order. Left out when the pause holds
+                          all of them. A pause holding none of them is not
+                          listed.
+                        items:
+                          type: string
             warnings:
               type: array
               description: >
@@ -15407,6 +15486,15 @@ components:
                     matchesGoOn:
                       type: boolean
                       description: True for a pause matches go on through. Omitted otherwise.
+                    courts:
+                      type: array
+                      items: { type: string }
+                      description: >
+                        The public calendar's shiaijo columns the pause holds,
+                        in column order. Never names a shiaijo the tournament
+                        no longer has. Absent when the pause holds every
+                        column; a pause that holds none has no break at all, so
+                        this is never an empty list.
         courts:
           type: array
           items: { type: string }
@@ -15492,6 +15580,14 @@ components:
             True for a pause matches go on through (its Pause.matchesGoOn):
             drawn on its day, but no match time works around it. Omitted
             when the pause stops matches.
+        courts:
+          type: array
+          items: { type: string }
+          description: >
+            The calendar's shiaijo columns the pause holds, in column order.
+            Never names a shiaijo the tournament no longer has. Absent when
+            the pause holds every column; a pause that holds none has no break
+            at all, so this is never an empty list.
 
     UnusedPause:
       type: object
@@ -15504,7 +15600,35 @@ components:
           type: string
         reason:
           type: string
-          description: Reason why the schedule skips the pause (matches will not stop for it).
+          enum: [no_start_time, no_length, day_not_in_tournament, unreadable_start_time, no_tournament_date, shiaijo_not_in_tournament]
+          description: >
+            Why the schedule skips the pause, or does not apply it everywhere
+            it says: `no_start_time`, `no_length`, `day_not_in_tournament`,
+            `unreadable_start_time`, `no_tournament_date`, or
+            `shiaijo_not_in_tournament` (a pause, sound otherwise, that names
+            a shiaijo the tournament no longer has).
+        courts:
+          type: array
+          items: { type: string }
+          description: >
+            For the reason `shiaijo_not_in_tournament`, the shiaijo the pause
+            names that the tournament no longer has. Omitted otherwise.
+        appliesElsewhere:
+          type: boolean
+          description: >
+            For the reason `shiaijo_not_in_tournament`, true when the pause
+            still holds another of the tournament's shiaijo, where it keeps
+            its band. Omitted otherwise.
+        start:
+          type: string
+          description: >
+            For the reason `shiaijo_not_in_tournament`, clock start time,
+            HH:MM. Omitted otherwise.
+        end:
+          type: string
+          description: >
+            For the reason `shiaijo_not_in_tournament`, clock end time,
+            HH:MM. Omitted otherwise.
 
     CalendarCompetition:
       type: object
@@ -15570,10 +15694,6 @@ components:
         worstEnd:
           type: string
           description: Worst-case end time (HH:MM) for kachinuki competitions.
-        replayRecipes:
-          type: object
-          additionalProperties:
-            $ref: '#/components/schemas/ReplayRecipe'
         pastMidnight:
           type: boolean
         minutes:
@@ -15590,39 +15710,6 @@ components:
         end:
           type: integer
           description: End time in minutes from midnight.
-
-    ReplayRecipe:
-      type: object
-      properties:
-        runs:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        bestRuns:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        worstRuns:
-          type: array
-          items:
-            $ref: '#/components/schemas/ReplayRun'
-        bufferPct:
-          type: integer
-        floorMinutes:
-          type: integer
-        slotLengths:
-          type: array
-          items:
-            type: integer
-
-    ReplayRun:
-      type: object
-      required: [count, minutes]
-      properties:
-        count:
-          type: integer
-        minutes:
-          type: integer
 
     CalendarPreviewResponse:
       type: object
@@ -15688,7 +15775,7 @@ components:
           description: >
             Matches whose stored time differs from what a re-time at the competition's
             current day and start would give: a time set by hand, a pause added or
-            changed, or another competition moved since the draw.
+            changed, another competition moved, or a draw made by an earlier version.
         courts:
           type: array
           items:

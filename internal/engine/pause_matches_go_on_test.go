@@ -17,7 +17,7 @@ func TestPauseMatchesGoOn_SlotsRunThroughIt(t *testing.T) {
 		Pauses:                   []state.Pause{{Name: "Opening ceremony", Start: "09:00", Length: "30m", MatchesGoOn: true}},
 	}
 	matches := []state.MatchResult{{ID: "p1-0", Court: "A"}, {ID: "p1-1", Court: "A"}}
-	matches, _ = assignPoolMatchSlotsFrom(matches, comp, tourn, nil)
+	matches, _ = assignPoolMatchSlotsFrom(matches, newDayClock(comp, tourn), nil)
 	assert.Equal(t, "09:00", matches[0].ScheduledAt)
 	assert.Equal(t, "09:05", matches[1].ScheduledAt)
 }

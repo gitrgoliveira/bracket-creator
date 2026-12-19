@@ -18,16 +18,21 @@ import (
 // tournament with two shiaijo.
 func setupDraftEstimateRouter(t *testing.T) http.Handler {
 	t.Helper()
+	return setupDraftEstimateRouterWith(t, state.Tournament{Courts: []string{"A", "B"}})
+}
+
+// setupDraftEstimateRouterWith is setupDraftEstimateRouter over a tournament
+// with the given shiaijo and pauses.
+func setupDraftEstimateRouterWith(t *testing.T, tourn state.Tournament) http.Handler {
+	t.Helper()
 	store := newTempStore(t)
-	require.NoError(t, store.SaveTournament(&state.Tournament{
-		Name:         "Draft Estimate Test",
-		Date:         "01-06-2026",
-		DurationDays: 2,
-		Venue:        "Dojo",
-		Courts:       []string{"A", "B"},
-		Password:     "main-pw",
-		Mode:         state.TournamentModeOfficiated,
-	}))
+	tourn.Name = "Draft Estimate Test"
+	tourn.Date = "01-06-2026"
+	tourn.DurationDays = 2
+	tourn.Venue = "Dojo"
+	tourn.Password = "main-pw"
+	tourn.Mode = state.TournamentModeOfficiated
+	require.NoError(t, store.SaveTournament(&tourn))
 	return setupSelfRunRouter(t, store, NewFileVerifier(store))
 }
 
@@ -122,34 +127,62 @@ func TestDraftEstimate_ParticipantsRefusals(t *testing.T) {
 }
 
 func TestDraftEstimate_Courts(t *testing.T) {
-	r := setupDraftEstimateRouter(t)
+	r := setupDraftEstimateRouterWith(t, state.Tournament{Courts: []string{"A", "B", "C", "D"}})
 
-	for _, q := range []string{"0", "17", "abc", "-1"} {
-		t.Run("refuses courts="+q, func(t *testing.T) {
-			assert.Equal(t, "courts must be between 1 and 16",
-				draftErrorSentence(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts="+q, "main-pw")))
+	cases := []struct{ name, courts, want string }{
+		{"a blank letter", "A,,B", "courts lists a shiaijo with no letter"},
+		{"a blank last letter", "A,", "courts lists a shiaijo with no letter"},
+		{"a repeated letter", "A,B,A", "courts lists shiaijo A twice"},
+		{"a letter the tournament lacks", "A,E", "courts: shiaijo E is not in this tournament (it has A, B, C, D)"},
+		{"a count", "2", "courts: shiaijo 2 is not in this tournament (it has A, B, C, D)"},
+		{"a lower-case letter", "a", "courts: shiaijo a is not in this tournament (it has A, B, C, D)"},
+	}
+	for _, tc := range cases {
+		t.Run("refuses "+tc.name, func(t *testing.T) {
+			assert.Equal(t, tc.want,
+				draftErrorSentence(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts="+tc.courts, "main-pw")))
 		})
 	}
 
 	t.Run("absent takes the tournament's shiaijo", func(t *testing.T) {
 		resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=16&format=knockout", "main-pw"))
-		assert.Len(t, resp.PerCourtMinutes, 2)
+		assert.Len(t, resp.PerCourtMinutes, 4)
 	})
 
-	t.Run("a count prices that many shiaijo", func(t *testing.T) {
-		resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts=4", "main-pw"))
-		assert.Len(t, resp.PerCourtMinutes, 4)
+	t.Run("the letters price those shiaijo", func(t *testing.T) {
+		resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts=B,D", "main-pw"))
+		assert.Len(t, resp.PerCourtMinutes, 2)
 		assert.Empty(t, resp.Warnings)
 	})
 
 	t.Run("no power-of-two refusal", func(t *testing.T) {
-		decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts=3", "main-pw"))
+		decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=16&format=knockout&courts=A,B,C", "main-pw"))
 	})
+
+}
+
+// TestDraftEstimate_PausesFollowTheChosenShiaijo: with lunch on A only, a
+// competition on C is estimated with no lunch, and a competition on A and C
+// lists lunch with the shiaijo it holds (FR11, FR12).
+func TestDraftEstimate_PausesFollowTheChosenShiaijo(t *testing.T) {
+	r := setupDraftEstimateRouterWith(t, state.Tournament{
+		Courts: []string{"A", "B", "C"},
+		Pauses: []state.Pause{{Name: "Lunch", Start: "09:10", Length: "1h", Courts: []string{"A"}}},
+	})
+	const base = "participants=8&format=knockout&date=01-06-2026&startTime=09:00&courts="
+	onC := decodeDraftEstimate(t, getDraftEstimate(t, r, base+"C", "main-pw"))
+	onA := decodeDraftEstimate(t, getDraftEstimate(t, r, base+"A", "main-pw"))
+	onAC := decodeDraftEstimate(t, getDraftEstimate(t, r, base+"A,C", "main-pw"))
+
+	assert.Empty(t, onC.Timing.Breaks)
+	assert.Equal(t, []engine.DraftBreak{{Name: "Lunch", Start: "09:10", End: "10:10"}}, onA.Timing.Breaks)
+	assert.Equal(t, []engine.DraftBreak{{Name: "Lunch", Start: "09:10", End: "10:10", Courts: []string{"A"}}}, onAC.Timing.Breaks)
+	assert.Greater(t, onA.TotalDurationMinutes, onC.TotalDurationMinutes, "A stops for lunch, C does not")
 }
 
 func TestDraftEstimate_TooManyShiaijoWarns(t *testing.T) {
-	r := setupDraftEstimateRouter(t)
-	resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=4&format=knockout&courts=8", "main-pw"))
+	r := setupDraftEstimateRouterWith(t, state.Tournament{Courts: []string{"A", "B", "C", "D", "E", "F", "G", "H"}})
+	resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=4&format=knockout&courts=A,B,C,D,E,F,G,H", "main-pw"))
 	require.Len(t, resp.Warnings, 1)
 	assert.Equal(t, DraftWarning{
 		Code:         "too_many_shiaijo",
@@ -161,7 +194,7 @@ func TestDraftEstimate_TooManyShiaijoWarns(t *testing.T) {
 	assert.Positive(t, resp.TotalDurationMinutes)
 
 	t.Run("exactly the usable count does not warn", func(t *testing.T) {
-		resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=4&format=knockout&courts=2", "main-pw"))
+		resp := decodeDraftEstimate(t, getDraftEstimate(t, r, "participants=4&format=knockout&courts=A,B", "main-pw"))
 		assert.Empty(t, resp.Warnings)
 	})
 }

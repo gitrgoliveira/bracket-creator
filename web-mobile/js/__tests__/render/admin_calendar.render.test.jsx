@@ -1,8 +1,35 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
-import { AdminCalendarPage } from '../../admin_calendar.jsx';
+import { AdminCalendarPage, drawnForPauseForm } from '../../admin_calendar.jsx';
+
+describe('drawnForPauseForm', () => {
+  const tournament = {
+    courts: ['A', 'B', 'C'],
+    competitions: [
+      { id: 'men', name: 'Men', status: 'draw-ready', courts: ['A'] },
+      { id: 'women', name: 'Women', status: 'running', courts: [] },
+      { id: 'teams', name: 'Teams', status: 'completed', courts: ['C'] },
+      { id: 'kids', name: 'Kids', status: 'setup', courts: ['B'] },
+      { id: 'old', name: 'Old', courts: ['A'] },
+    ],
+  };
+
+  it('lists each drawn competition with the calendar\'s shiaijo, moved ones included', () => {
+    const calendar = { competitions: [{ id: 'men', placement: { courts: ['A', 'D'] } }] };
+    expect(drawnForPauseForm(tournament, calendar)).toEqual([
+      { name: 'Men', courts: ['A', 'D'] },
+      // Not on the calendar: its own shiaijo, or the tournament's when it has none.
+      { name: 'Women', courts: ['A', 'B', 'C'] },
+      { name: 'Teams', courts: ['C'] },
+    ]);
+  });
+
+  it('tolerates no calendar and no competitions', () => {
+    expect(drawnForPauseForm({ courts: ['A'] }, null)).toEqual([]);
+  });
+});
 
 const Stub = (id) => function StubComp({ children }) {
   return <div data-testid={id}>{children}</div>;
@@ -190,6 +217,8 @@ describe('AdminCalendarPage render tests', () => {
         fireEvent.click(screen.getByRole('button', { name: '+ Add a pause' }));
         expect(screen.getByRole('dialog', { name: 'Add a pause' })).toBeInTheDocument();
         expect(screen.getByLabelText('Starts at')).toHaveValue('');
+        // The dialog sits at the top so the tick boxes never move when the lines below them come and go.
+        expect(screen.getByTestId('cal-pause-dialog').parentElement).toHaveClass('modal-backdrop--top');
       });
 
       it('a click on a pause opens it, and the calendar is read again once the change is saved', async () => {
@@ -209,6 +238,19 @@ describe('AdminCalendarPage render tests', () => {
         act(() => { expect(onSaveSettings.mock.calls[0][1].onRefusal({ message: 'Lunch: too long.' })).toBe(true); });
         expect(screen.getByLabelText('Length')).toHaveValue('45m');
         expect(screen.getByRole('alert')).toHaveTextContent('Not saved: Lunch: too long.');
+      });
+
+      it('the form offers the tournament\'s shiaijo, and a refused save reopens with the boxes as ticked', async () => {
+        const { onSaveSettings } = await openWithPauses();
+        fireEvent.click(band());
+        expect(screen.getByRole('group', { name: 'Shiaijo' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'B' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save pause' }));
+        expect(onSaveSettings.mock.calls[0][0].pauses).toEqual([{ ...lunch, courts: ['A'] }]);
+        act(() => { onSaveSettings.mock.calls[0][1].onRefusal({ message: 'refused.' }); });
+        expect(screen.getByRole('checkbox', { name: 'A' })).toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'B' })).not.toBeChecked();
+        expect(screen.getByRole('checkbox', { name: 'All' })).not.toBeChecked();
       });
 
       it('opens nothing when the list no longer holds that pause', async () => {
@@ -360,7 +402,7 @@ describe('AdminCalendarPage render tests', () => {
     // Key line skipped pause verbatim: "Matches will not stop for Closing ceremony: it has no start time."
     expect(screen.getByText(/Matches will not stop for Closing ceremony: it has no start time\./)).toBeInTheDocument();
     // It opens that pause, ready to be given one.
-    fireEvent.click(screen.getByRole('button', { name: 'Change it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change it: Closing ceremony' }));
     expect(screen.getByLabelText('Pause name')).toHaveValue('Closing ceremony');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -390,6 +432,300 @@ describe('AdminCalendarPage render tests', () => {
 
     // Empty day head verbatim: "No competitions"
     expect(screen.getByText('No competitions')).toBeInTheDocument();
+  });
+
+  describe('a pause for some shiaijo', () => {
+    const COURTS = ['A', 'B', 'C', 'D'];
+    const PAUSES = [
+      { name: 'Lunch', start: '12:00', length: '1h', day: 1, courts: ['A', 'B'] },
+      { name: 'Late lunch', start: '13:00', length: '30m', day: 1, courts: ['A', 'C'] },
+      { name: 'Closing', start: '17:00', length: '30m', day: 1 },
+    ];
+    const CALENDAR = {
+      days: [{ day: 1, date: '16-05-2026', breaks: [
+        { index: 0, name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['A', 'B'] },
+        { index: 1, name: 'Late lunch', start: '13:00', end: '13:30', startMins: 780, endMins: 810, courts: ['A', 'C'] },
+        { index: 2, name: 'Closing', start: '17:00', end: '17:30', startMins: 1020, endMins: 1050 },
+      ] }],
+      courts: COURTS,
+      competitions: [
+        { id: 'abc', name: 'Open', status: 'setup', placement: { placed: true, day: 1, courts: ['A', 'B', 'C'], lengthSource: 'estimate', windows: { A: { start: 570, end: 900 }, B: { start: 570, end: 900 }, C: { start: 570, end: 900 } } } },
+        { id: 'd', name: 'Kids', status: 'setup', placement: { placed: true, day: 1, courts: ['D'], lengthSource: 'estimate', windows: { D: { start: 570, end: 900 } } } },
+      ],
+    };
+    const renderIt = async () => {
+      window.API.fetchCalendar.mockResolvedValue(CALENDAR);
+      const view = render(
+        <AdminCalendarPage
+          tournament={{ ...TOURNAMENT, courts: COURTS, pauses: PAUSES }}
+          password="pass"
+          onBack={() => {}}
+          onSaveSettings={vi.fn()}
+        />
+      );
+      await waitFor(() => expect(screen.getByText('Open')).toBeInTheDocument());
+      const lane = parseFloat(view.container.querySelector('[data-cal-day="1"]').style.width) / COURTS.length;
+      return { ...view, lane };
+    };
+    const bandsOf = (container, name) => [...container.querySelectorAll('.cal-pause-band')]
+      .filter((b) => b.textContent.startsWith(`${name} `));
+
+    it('draws a band over its own columns only, one for each run of neighbours, and one for every shiaijo as before', async () => {
+      const { container, lane } = await renderIt();
+
+      const [lunch, ...moreLunch] = bandsOf(container, 'Lunch');
+      expect(moreLunch).toEqual([]);
+      expect(lunch).toHaveClass('cal-pause-band--part');
+      expect(lunch).toHaveAttribute('title', 'Lunch 12:00 to 13:00, Shiaijo A and B');
+      expect([lunch.style.left, lunch.style.width]).toEqual(['0px', `${2 * lane}px`]);
+      // Fully covered by Open: no visible label peeks out, while the button keeps its accessible name.
+      expect(lunch.querySelector('.cal-pause-band__label')).toBeNull();
+      expect(lunch.querySelector('.sr-only').textContent).toBe('Lunch 12:00 to 13:00, Shiaijo A and B');
+      // The focus rule reveals it by the child combinator.
+      expect(lunch.querySelector(':scope > .sr-only')).not.toBeNull();
+
+      const late = bandsOf(container, 'Late lunch');
+      expect(late.map((b) => [b.style.left, b.style.width, b.getAttribute('title')])).toEqual([
+        ['0px', `${lane}px`, 'Late lunch 13:00 to 13:30, Shiaijo A'],
+        [`${2 * lane}px`, `${lane}px`, 'Late lunch 13:00 to 13:30, Shiaijo C'],
+      ]);
+
+      const [closing] = bandsOf(container, 'Closing');
+      expect(closing).not.toHaveClass('cal-pause-band--part');
+      expect(closing.style.left).toBe('');
+      expect(closing).not.toHaveAttribute('title');
+      expect(closing.querySelector('.cal-pause-band__label').textContent).toBe('Closing 17:00 to 17:30');
+    });
+
+    it('opens the pause from any of its bands', async () => {
+      const { container } = await renderIt();
+      fireEvent.click(bandsOf(container, 'Late lunch')[1]);
+      expect(screen.getByLabelText('Pause name')).toHaveValue('Late lunch');
+    });
+
+    it('greys only the lanes of a competition that stop, and gives a competition on none of them no strip', async () => {
+      const { container, lane } = await renderIt();
+      const blockOf = (name) => screen.getAllByTestId('cal-block').find((el) => el.querySelector('.cal-block__name').textContent.startsWith(name));
+      const [open, kids] = [blockOf('Open'), blockOf('Kids')];
+      const strips = [...open.querySelectorAll('.cal-block-pause-strip')].map((s) => ({
+        left: s.style.left,
+        width: s.style.width,
+        inner: [s.classList.contains('cal-block-pause-strip--left'), s.classList.contains('cal-block-pause-strip--right')],
+      }));
+      // Its border is 1.5 px: a strip is placed from inside it.
+      expect(strips).toEqual([
+        { left: '-1.5px', width: `${2 * lane}px`, inner: [false, true] },
+        { left: '-1.5px', width: `${lane}px`, inner: [false, true] },
+        { left: `${2 * lane - 1.5}px`, width: `${lane}px`, inner: [true, false] },
+      ]);
+      expect(kids.querySelectorAll('.cal-block-pause-strip')).toHaveLength(0);
+      expect(container.querySelectorAll('.cal-pause-band')).toHaveLength(4);
+    });
+
+    it('names a pause a later pause covers above the calendar, and Change it opens that pause', async () => {
+      // As the server sends them: by start, and in the order saved when two start together, so the later one is on top.
+      const covered = { ...CALENDAR, days: [{ day: 1, date: '16-05-2026', breaks: [
+        { index: 0, name: 'Staff drinks', start: '18:00', end: '18:30', startMins: 1080, endMins: 1110, courts: ['A', 'B'] },
+        { index: 1, name: 'Closing party', start: '18:00', end: '18:40', startMins: 1080, endMins: 1120, courts: ['A', 'B'] },
+      ] }] };
+      window.API.fetchCalendar.mockResolvedValue(covered);
+      render(
+        <AdminCalendarPage
+          tournament={{ ...TOURNAMENT, courts: COURTS, pauses: [
+            { name: 'Staff drinks', start: '18:00', length: '30m', day: 1, courts: ['A', 'B'] },
+            { name: 'Closing party', start: '18:00', length: '40m', day: 1, courts: ['A', 'B'] },
+          ] }}
+          password="pass"
+          onBack={() => {}}
+          onSaveSettings={vi.fn()}
+        />
+      );
+      await waitFor(() => expect(screen.getByText('Open')).toBeInTheDocument());
+      const lines = screen.getByTestId('cal-covered-pauses');
+      expect([...lines.querySelectorAll('.cal-unused-pause')].map((l) => l.textContent)).toEqual([
+        'Staff drinks 18:00 to 18:30 is behind Closing party on Shiaijo A and B. Change it',
+      ]);
+      fireEvent.click(within(lines).getByRole('button', { name: 'Change it: Staff drinks 18:00 to 18:30' }));
+      expect(screen.getByLabelText('Pause name')).toHaveValue('Staff drinks');
+    });
+
+    it('tells a screen reader only the pauses on a competition\'s shiaijo, naming them when it stops only some', async () => {
+      await renderIt();
+      const open = screen.getByRole('button', { name: /^Open, / }).getAttribute('aria-label');
+      expect(open).toContain('Pauses: Lunch 12:00 to 13:00 (Shiaijo A and B only), Late lunch 13:00 to 13:30 (Shiaijo A and C only).');
+      expect(open).not.toContain('Closing');
+      expect(screen.getByRole('button', { name: /^Kids, / }).getAttribute('aria-label')).not.toContain('Pauses:');
+    });
+
+    it('names a pause the competitions hide above the calendar, and Change it opens that pause', async () => {
+      await renderIt();
+      const lines = screen.getByTestId('cal-covered-pauses');
+      expect([...lines.querySelectorAll('.cal-unused-pause')].map((l) => l.textContent)).toEqual([
+        'Lunch 12:00 to 13:00 is behind the competitions on Shiaijo A and B. Change it',
+        'Late lunch 13:00 to 13:30 is behind the competitions on Shiaijo A and C. Change it',
+      ]);
+      fireEvent.click(within(lines).getByRole('button', { name: 'Change it: Late lunch 13:00 to 13:30' }));
+      expect(screen.getByLabelText('Pause name')).toHaveValue('Late lunch');
+    });
+  });
+
+  describe('lines above the calendar and clicks on it, with pauses for some shiaijo', () => {
+    const renderWith = async ({ calendar, tournament }) => {
+      window.API.fetchCalendar.mockResolvedValue(calendar);
+      const view = render(
+        <AdminCalendarPage tournament={{ ...TOURNAMENT, ...tournament }} password="pass" onBack={() => {}} onSaveSettings={vi.fn()} onCreateCompetition={vi.fn()} />,
+      );
+      await screen.findAllByText(/Sat 16 May/);
+      return view;
+    };
+
+    it('says a pause will not stop matches on a shiaijo that is gone, keeps its other band, and opens it', async () => {
+      await renderWith({
+        tournament: {
+          courts: ['A', 'B', 'C'],
+          pauses: [
+            { name: 'Late lunch', start: '13:00', length: '1h', day: 0, courts: ['C', 'D'] },
+            { name: 'Photos', start: '16:00', length: '30m', day: 0, courts: ['D', 'E'] },
+          ],
+        },
+        calendar: {
+          days: [{ day: 1, date: '16-05-2026', breaks: [
+            { index: 0, name: 'Late lunch', start: '13:00', end: '14:00', startMins: 780, endMins: 840, courts: ['C'] },
+          ] }],
+          courts: ['A', 'B', 'C'],
+          competitions: [],
+          unusedPauses: [
+            { index: 0, name: 'Late lunch', reason: 'shiaijo_not_in_tournament', courts: ['D'], appliesElsewhere: true },
+            { index: 1, name: 'Photos', reason: 'shiaijo_not_in_tournament', courts: ['D', 'E'] },
+          ],
+        },
+      });
+      expect(screen.getByText(/^Matches will not stop for Late lunch on Shiaijo D: it is no longer in the tournament\./)).toBeInTheDocument();
+      expect(screen.getByText(/^Matches will not stop for Photos: Shiaijo D and E are no longer in the tournament\./)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Late lunch 13:00 to 14:00, Shiaijo C' })).toBeInTheDocument();
+      expect(screen.queryByTestId('cal-covered-pauses')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Change it: Photos' }));
+      expect(screen.getByLabelText('Pause name')).toHaveValue('Photos');
+    });
+
+    it('opens each of two pauses with the same name and time from its own band', async () => {
+      const { container } = await renderWith({
+        tournament: {
+          courts: ['A', 'B', 'C'],
+          pauses: [
+            { name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['A'] },
+            { name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['C'] },
+          ],
+        },
+        calendar: {
+          days: [{ day: 1, date: '16-05-2026', breaks: [
+            { index: 0, name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['A'] },
+            { index: 1, name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['C'] },
+          ] }],
+          courts: ['A', 'B', 'C'],
+          competitions: [],
+        },
+      });
+      expect(container.querySelectorAll('.cal-pause-band')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Lunch 12:00 to 13:00, Shiaijo C' }));
+      expect(screen.getByRole('checkbox', { name: 'C' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'A' })).not.toBeChecked();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Lunch 12:00 to 13:00, Shiaijo A' }));
+      expect(screen.getByRole('checkbox', { name: 'A' })).toBeChecked();
+      expect(screen.getByRole('checkbox', { name: 'C' })).not.toBeChecked();
+    });
+
+    it('a click on an empty time beside a pause offers the time clicked there, and on the paused shiaijo the end of the pause', async () => {
+      const { container } = await renderWith({
+        tournament: { courts: ['A', 'B'], pauses: [{ name: 'Lunch', start: '12:30', length: '1h', day: 0, courts: ['B'] }] },
+        calendar: {
+          days: [{ day: 1, date: '16-05-2026', breaks: [
+            { index: 0, name: 'Lunch', start: '12:30', end: '13:30', startMins: 750, endMins: 810, courts: ['B'] },
+          ] }],
+          courts: ['A', 'B'],
+          competitions: [],
+        },
+      });
+      const body = container.querySelector('[data-cal-day="1"]');
+      body.getBoundingClientRect = () => ({ left: 100, top: 50, right: 1100, bottom: 890, width: 1000, height: 840 });
+      const laneWidth = parseFloat(body.style.width) / 2;
+      const band = screen.getByRole('button', { name: 'Lunch 12:30 to 13:30, Shiaijo B' });
+      // The band covers Shiaijo B only, so a press on A at 12:50 is on the empty day.
+      expect([band.style.left, band.style.width]).toEqual([`${laneWidth}px`, `${laneWidth}px`]);
+      const lane = body.querySelector('.cal-lane-col');
+      const press = (x, y) => {
+        fireEvent.pointerDown(lane, { pointerType: 'mouse', button: 0, clientX: x, clientY: y });
+        fireEvent.click(lane, { clientX: x, clientY: y, detail: 1 });
+      };
+      press(105, 50 + 350);
+      expect(screen.getByTestId('cal-slot-menu')).toHaveTextContent('12:30 · Shiaijo A');
+      expect(screen.queryByTestId('cal-pause-dialog')).toBeNull();
+      press(100 + laneWidth + 5, 50 + 350);
+      expect(screen.getByTestId('cal-slot-menu')).toHaveTextContent('13:30 · Shiaijo B');
+    });
+
+    describe('a pause hidden on a day that is not on screen', () => {
+      const HIDDEN = {
+        tournament: { courts: ['A', 'B', 'C', 'D', 'E', 'F'], pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 2, courts: ['A'] }] },
+        calendar: {
+          days: [
+            { day: 1, date: '16-05-2026', breaks: [] },
+            { day: 2, date: '17-05-2026', breaks: [
+              { index: 0, name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['A'] },
+            ] },
+          ],
+          courts: ['A', 'B', 'C', 'D', 'E', 'F'],
+          competitions: [
+            { id: 'd2', name: 'Day two', status: 'setup', placement: { placed: true, day: 2, courts: ['A'], lengthSource: 'estimate', windows: { A: { start: 540, end: 900 } } } },
+          ],
+        },
+      };
+      const expectLineOpensIt = () => {
+        expect(screen.getByTestId('cal-covered-pauses'))
+          .toHaveTextContent('Lunch 12:00 to 13:00 on Day 2 is behind the competitions on Shiaijo A.');
+        fireEvent.click(within(screen.getByTestId('cal-covered-pauses')).getByRole('button', { name: 'Change it: Lunch 12:00 to 13:00' }));
+        expect(screen.getByLabelText('Pause name')).toHaveValue('Lunch');
+      };
+
+      it('on a computer', async () => {
+        await renderWith(HIDDEN);
+        expect(screen.getByText('Day 1 of 2')).toBeInTheDocument();
+        expect(screen.queryByText('Day two')).toBeNull();
+        expectLineOpensIt();
+      });
+
+      it('on a phone', async () => {
+        const widthDesc = Object.getOwnPropertyDescriptor(window, 'innerWidth');
+        const savedScrollIntoView = Element.prototype.scrollIntoView;
+        Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true, writable: true });
+        Element.prototype.scrollIntoView = vi.fn();
+        try {
+          await renderWith(HIDDEN);
+          await waitFor(() => expect(screen.getByRole('tab', { name: 'Day 1' })).toHaveAttribute('aria-selected', 'true'));
+          expect(screen.queryByText('Day two')).toBeNull();
+          expectLineOpensIt();
+        } finally {
+          if (widthDesc) Object.defineProperty(window, 'innerWidth', widthDesc);
+          if (savedScrollIntoView === undefined) delete Element.prototype.scrollIntoView;
+          else Element.prototype.scrollIntoView = savedScrollIntoView;
+        }
+      });
+    });
+
+    it('names an unnamed pause by its 1-based place on its calendar band', async () => {
+      await renderWith({
+        tournament: { courts: ['A', 'B'], pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 1 }, { name: '', start: '10:00', length: '15m', day: 1 }] },
+        calendar: {
+          days: [{ day: 1, date: '16-05-2026', breaks: [
+            { index: 1, name: '', start: '10:00', end: '10:15', startMins: 600, endMins: 615 },
+          ] }],
+          courts: ['A', 'B'],
+          competitions: [],
+        },
+      });
+      expect(screen.getByText('Pause 2 10:00 to 10:15')).toBeInTheDocument();
+    });
   });
 
   it('renders off-screen overlap line verbatim and handles click to show day', async () => {

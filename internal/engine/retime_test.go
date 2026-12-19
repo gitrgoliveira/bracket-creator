@@ -3,6 +3,7 @@ package engine
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -306,6 +307,61 @@ func TestRetime_TheBronzeMatchPushingTheFinalPastMidnightIsRefused(t *testing.T)
 	assert.Equal(t, before, storedTimes(t, store, comp))
 }
 
+// On another shiaijo from the final, the bronze match skips that shiaijo's own
+// pauses, after the rounds' own wrap check. A pause holding only the bronze's
+// shiaijo that runs through midnight sends the bronze to the next day at a time
+// after the start, so only the bronze's own start can tell it left the day.
+func TestRetime_TheBronzeMatchOnAnotherShiaijoPastMidnightIsRefused(t *testing.T) {
+	courts := []string{"A", "B"}
+	eng, store, _ := setupTestEngine(t)
+	tourn := retimeTournament(courts)
+	require.NoError(t, store.SaveTournament(tourn))
+	single := false
+	createTestCompetition(t, store, "retime", state.CompFormatKnockout, 4, func(c *state.Competition) {
+		c.Courts = courts
+		c.Date = "01-07-2026"
+		c.StartTime = "09:00"
+		c.TwoThirdPlaces = &single
+	})
+	saveTestParticipants(t, store, "retime", []string{"Fighter 1", "Fighter 2", "Fighter 3", "Fighter 4"})
+	require.NoError(t, eng.GenerateDraw("retime"))
+	comp, err := store.LoadCompetition("retime")
+	require.NoError(t, err)
+	bracket, err := store.LoadBracket(comp.ID)
+	require.NoError(t, err)
+	require.NotNil(t, bracket.ThirdPlaceMatch, "a single third place draws a bronze match")
+	require.Len(t, bracket.Rounds, 2)
+	require.Len(t, bracket.Rounds[0], 2)
+	require.NotEqual(t, bracket.Rounds[0][0].Court, bracket.Rounds[0][1].Court, "the two semi-finals run in parallel on separate shiaijo")
+
+	// A fresh draw puts the bronze on the final's shiaijo; reassign it to the
+	// other shiaijo (as UpdateMatchCourt does).
+	finalCourt := bracket.Rounds[1][0].Court
+	bronzeCourt := "B"
+	if finalCourt == "B" {
+		bronzeCourt = "A"
+	}
+	bracket.ThirdPlaceMatch.Court = bronzeCourt
+	require.NoError(t, store.SaveBracket(comp.ID, bracket))
+
+	out, err := eng.RetimePreview(comp, movedTo(comp, comp.Date, "00:00"))
+	require.NoError(t, err, "with no pause in the way the same move is not refused")
+	assert.True(t, out.AnyChange)
+
+	// Start the pause at the final's slot on the bronze's shiaijo only, so both
+	// semi-finals and the final stay on day 1 while the bronze is pushed into
+	// the next day (at a clock time after StartTime "00:00").
+	_, slot := SlotMinutes(comp, tourn)
+	require.NoError(t, store.SaveTournament(retimeTournament(courts,
+		state.Pause{Name: "Overnight", Start: fmt.Sprintf("%02d:%02d", slot/60, slot%60), Length: "24h", Courts: []string{bronzeCourt}})))
+	before := storedTimes(t, store, comp)
+	_, err = eng.RetimePreview(comp, movedTo(comp, comp.Date, "00:00"))
+	assert.ErrorIs(t, err, ErrRetimePastMidnight)
+	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "00:00"))
+	assert.ErrorIs(t, err, ErrRetimePastMidnight)
+	assert.Equal(t, before, storedTimes(t, store, comp))
+}
+
 // A competition with no shiaijo of its own is drawn on the tournament's
 // (InheritedDrawCourts), so its re-time reads the league's slots on them too.
 func TestRetime_ALeagueOnTheTournamentsShiaijoCanBeRetimed(t *testing.T) {
@@ -333,55 +389,177 @@ func TestRetime_RefusesACompetitionThatIsNotDrawReady(t *testing.T) {
 	assert.ErrorIs(t, err, ErrRetimeNotDrawReady)
 }
 
-func TestRetime_ALeagueWhoseOrderCannotBeReadBackWritesNothing(t *testing.T) {
+// A league match moved by hand to a shiaijo outside the league keeps it: the
+// replay times it there and keeps every match's place in the order.
+func TestRetime_ALeagueMatchMovedOutsideTheLeagueIsRetimedThere(t *testing.T) {
 	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, retimeTournament([]string{"A", "B"}))
 	pool, err := store.LoadPoolMatches(comp.ID)
 	require.NoError(t, err)
 	pool[1].Court = "Z"
 	require.NoError(t, store.SavePoolMatches(comp.ID, pool))
-	before := storedTimes(t, store, comp)
 
-	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "11:00"))
-	assert.ErrorIs(t, err, ErrRetimeUnavailable)
-	assert.Equal(t, before, storedTimes(t, store, comp))
-	_, err = eng.RetimePreview(comp, movedTo(comp, comp.Date, "11:00"))
-	assert.ErrorIs(t, err, ErrRetimeUnavailable)
+	out, err := retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "11:00"))
+	require.NoError(t, err)
+	assert.True(t, out.AnyChange)
+	assertLeagueKeptItsOrder(t, store, comp, pool)
+	assertNoClashes(t, store, comp, nil)
 }
 
-func TestRetime_ALeaguePlayerTwiceInOneSlotCannotBeReadBack(t *testing.T) {
+// A player put twice into one slot by hand is spaced out by the replay: the
+// second match waits until the player has rested.
+func TestRetime_ALeaguePlayerTwiceInOneSlotIsSpacedOut(t *testing.T) {
 	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, retimeTournament([]string{"A", "B"}))
 	pool, err := store.LoadPoolMatches(comp.ID)
 	require.NoError(t, err)
-	// Give the second match of the first slot the first match's player.
+	require.Equal(t, pool[0].ScheduledAt, pool[1].ScheduledAt)
 	pool[1].SideAID = pool[0].SideAID
 	require.NoError(t, store.SavePoolMatches(comp.ID, pool))
-	_, err = eng.RetimePreview(comp, movedTo(comp, comp.Date, "11:00"))
-	assert.ErrorIs(t, err, ErrRetimeUnavailable)
+
+	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "11:00"))
+	require.NoError(t, err)
+	after, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	assert.Less(t, minutesOf(t, after[0].ScheduledAt)+5, minutesOf(t, after[1].ScheduledAt), "the shared player rests a slot between the two")
+	assertLeagueKeptItsOrder(t, store, comp, pool)
 }
 
-// A match the operator moved to another shiaijo after the draw leaves the
-// fill-from-the-first-shiaijo pattern, so the slot boundaries cannot be read
-// back: A,B,A,B becomes A,B,B,B and every later match would be re-timed a slot
-// late. It is refused instead.
-func TestRetime_ALeagueMatchMovedToAnotherShiaijoCannotBeReadBack(t *testing.T) {
+// A match the operator moved to the league's other shiaijo after the draw
+// stays there: the replay times it on that shiaijo, after the match already on
+// it in its slot, and every later match keeps its shiaijo and its place.
+func TestRetime_ALeagueMatchMovedToAnotherOfItsShiaijoIsRetimed(t *testing.T) {
 	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, retimeTournament([]string{"A", "B"}))
 	pool, err := store.LoadPoolMatches(comp.ID)
 	require.NoError(t, err)
 	require.Equal(t, "A", pool[2].Court)
 	pool[2].Court = "B"
 	require.NoError(t, store.SavePoolMatches(comp.ID, pool))
-	before := storedTimes(t, store, comp)
 
-	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "11:00"))
-	assert.ErrorIs(t, err, ErrRetimeUnavailable)
-	assert.Equal(t, before, storedTimes(t, store, comp))
+	out, err := retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "11:00"))
+	require.NoError(t, err)
+	assert.True(t, out.AnyChange)
+	assertLeagueKeptItsOrder(t, store, comp, pool)
+	assertNoClashes(t, store, comp, nil)
 }
 
-func TestRecoverLeagueSlots_RefusesASideWithNoParticipantId(t *testing.T) {
-	_, err := recoverLeagueSlots([]state.MatchResult{
-		{ID: "Pool A-0", SideAID: "p0", SideBID: "", Court: "A"},
-	}, []string{"A"})
-	assert.ErrorIs(t, err, ErrRetimeUnavailable)
+// A league with a pause on one of its shiaijo moves around it: nothing starts
+// on that shiaijo during the pause, the other goes on, nobody is in two
+// matches at once, a re-time at the same day and start changes nothing, and
+// the Undo puts every time back exactly.
+func TestRetime_ALeagueAroundAPauseOnOneShiaijo(t *testing.T) {
+	tourn := retimeTournament([]string{"A", "B"}, state.Pause{Name: "Lunch B", Start: "09:20", Length: "1h", Courts: []string{"B"}})
+	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, tourn)
+	pause := func(court, at string) bool {
+		m := minutesOf(t, at)
+		return court == "B" && m >= 9*60+20 && m < 10*60+20
+	}
+	assertNoClashes(t, store, comp, pause)
+
+	same, err := eng.RetimePreview(comp, comp)
+	require.NoError(t, err)
+	assert.False(t, same.AnyChange, "a re-time at the same day and start reproduces the draw: %+v", same.Changes)
+	assert.Zero(t, same.NotFreshCount)
+
+	before := storedTimes(t, store, comp)
+	out, err := retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "09:10"))
+	require.NoError(t, err)
+	require.True(t, out.AnyChange)
+	assertNoClashes(t, store, comp, pause)
+
+	require.NoError(t, store.WithTransaction(comp.ID, func(tx state.StoreTx) error {
+		return RestoreMatchTimesTx(tx, comp, out.Changes)
+	}))
+	assert.Equal(t, before, storedTimes(t, store, comp), "the Undo puts every time back")
+}
+
+// A match moved by hand onto a shiaijo another competition of the day holds
+// is timed after that competition's matches there: the move reads the floor
+// of every shiaijo the competition's matches are on.
+func TestRetime_AMatchMovedOntoAShiaijoAnotherCompetitionHolds(t *testing.T) {
+	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, retimeTournament([]string{"A", "B", "C"}))
+	createTestCompetition(t, store, "other", state.CompFormatMixed, 4, func(c *state.Competition) {
+		c.Courts = []string{"C"}
+		c.Date = "01-07-2026"
+		c.StartTime = "08:00"
+	})
+	saveTestParticipants(t, store, "other", []string{"O1", "O2", "O3", "O4", "O5", "O6", "O7", "O8"})
+	require.NoError(t, eng.GenerateDraw("other"))
+	ends, err := eng.CourtEnds("other")
+	require.NoError(t, err)
+	otherEnd := minutesOf(t, ends["C"])
+	require.Greater(t, otherEnd, 9*60+5, "the fixture needs C held past the league's new start")
+
+	pool, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	pool[0].Court = "C"
+	require.NoError(t, store.SavePoolMatches(comp.ID, pool))
+
+	_, err = retimeInTx(t, eng, store, comp, movedTo(comp, comp.Date, "09:05"))
+	require.NoError(t, err)
+	after, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "C", after[0].Court)
+	assert.GreaterOrEqual(t, minutesOf(t, after[0].ScheduledAt), otherEnd, "the moved match waits for the other competition on C")
+}
+
+// A match moved to another shiaijo between reading the floors and the save
+// would be timed with no regard to what runs there: the save is refused and
+// writes nothing, and read again it goes through.
+func TestRetime_AMatchMovedAfterTheFloorsWereReadIsRefused(t *testing.T) {
+	eng, store, comp := drawnForRetime(t, state.CompFormatLeague, []string{"A", "B"}, 6, retimeTournament([]string{"A", "B", "C"}))
+	newComp := movedTo(comp, comp.Date, "10:00")
+	in, err := eng.ReadRetimeInputs(comp, newComp)
+	require.NoError(t, err)
+
+	pool, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	pool[0].Court = "C"
+	require.NoError(t, store.SavePoolMatches(comp.ID, pool))
+	before := storedTimes(t, store, comp)
+
+	err = store.WithTransaction(comp.ID, func(tx state.StoreTx) error {
+		_, err := RetimeDrawTx(tx, comp, newComp, in)
+		return err
+	})
+	assert.ErrorIs(t, err, ErrRetimeFloorChanged)
+	assert.Equal(t, before, storedTimes(t, store, comp), "nothing is written")
+
+	out, err := retimeInTx(t, eng, store, comp, newComp)
+	require.NoError(t, err)
+	assert.True(t, out.AnyChange)
+}
+
+// assertLeagueKeptItsOrder checks a re-timed league kept every match's id,
+// sides and shiaijo in the stored order.
+func assertLeagueKeptItsOrder(t *testing.T, store *state.Store, comp *state.Competition, want []state.MatchResult) {
+	t.Helper()
+	got, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	require.Len(t, got, len(want))
+	for i := range want {
+		assert.Equal(t, want[i].ID, got[i].ID)
+		assert.Equal(t, want[i].Court, got[i].Court)
+		assert.Equal(t, want[i].SideAID, got[i].SideAID)
+		assert.Equal(t, want[i].SideBID, got[i].SideBID)
+	}
+}
+
+// assertNoClashes checks the stored league puts nobody in two matches at one
+// time, no shiaijo under two matches at one time, and, when paused is given,
+// no match on a shiaijo it calls paused.
+func assertNoClashes(t *testing.T, store *state.Store, comp *state.Competition, paused func(court, at string) bool) {
+	t.Helper()
+	pool, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	busy := map[string]bool{}
+	for _, m := range pool {
+		for _, key := range []string{"player " + m.SideAID, "player " + m.SideBID, "shiaijo " + m.Court} {
+			assert.Falsef(t, busy[key+" "+m.ScheduledAt], "%s is in two matches at %s", key, m.ScheduledAt)
+			busy[key+" "+m.ScheduledAt] = true
+		}
+		if paused != nil {
+			assert.Falsef(t, paused(m.Court, m.ScheduledAt), "%s starts at %s on %s, inside its pause", m.ID, m.ScheduledAt, m.Court)
+		}
+	}
 }
 
 func TestRestoreMatchTimesTx_PutsEveryMatchBackExactly(t *testing.T) {
@@ -516,28 +694,107 @@ func TestRetime_AnotherCompetitionChangedAfterTheFloorsWereReadIsRefused(t *test
 	assert.True(t, out.AnyChange)
 }
 
-// The slots read back from a stored league equal the ones the scheduler made,
-// idle slots included.
-func TestRecoverLeagueSlots_EqualsSchedulerSlots(t *testing.T) {
-	for courtCount := 1; courtCount <= 4; courtCount++ {
-		for players := 3; players <= 9; players++ {
-			courts := []string{"A", "B", "C", "D"}[:courtCount]
-			t.Run(fmt.Sprintf("%d_courts_%d_players", courtCount, players), func(t *testing.T) {
-				var input []state.MatchResult
-				for i := 0; i < players; i++ {
-					for j := i + 1; j < players; j++ {
-						input = append(input, state.MatchResult{
-							ID:      fmt.Sprintf("Pool A-%d", len(input)),
-							SideAID: fmt.Sprintf("p%d", i), SideBID: fmt.Sprintf("p%d", j),
-							Status: state.MatchStatusScheduled,
-						})
-					}
-				}
-				ordered, slots := scheduleLeagueSlots(input, courts)
-				got, err := recoverLeagueSlots(ordered, courts)
-				require.NoError(t, err)
-				assert.Equal(t, slots, got)
-			})
-		}
+// A drawn knockout moved to a new start gets the times a draw at that start
+// would give it, FR8's waits included: FR8's example drawn at 10:00 and moved
+// to 11:30 has its final at 13:05, after B's semi-final, which waits for B's
+// lunch.
+func TestFreshTimes_KnockoutWaitsForItsFeeders(t *testing.T) {
+	tourn := &state.Tournament{
+		Courts:                   []string{"A", "B"},
+		ClockToElapsedMultiplier: 1,
+		Pauses:                   []state.Pause{{Name: "Lunch", Start: "12:00", Length: "1h", Courts: []string{"B"}}},
 	}
+	pm, b, comp := drawWithTournament(t, tourn, state.CompFormatKnockout, 3, 16, func(c *state.Competition) { c.StartTime = "10:00" })
+	moved := *comp
+	moved.StartTime = "11:30"
+	_, nb, wraps, err := freshTimes(pm, b, &moved, tourn, nil)
+	require.NoError(t, err)
+	assert.False(t, wraps)
+	assert.Equal(t, "13:05", nb.Rounds[3][0].ScheduledAt)
+	assertKnockoutWaits(t, nb, pm, &moved, tourn)
+}
+
+// A knockout match moved by hand to an idle shiaijo (outside the competition's
+// own shiaijo, with no pool bouts and no floor of its own) waits for the latest
+// pool end (or the start, with no pools), never for another shiaijo's floor.
+func TestFreshTimes_AKnockoutMatchOnAnIdleShiaijoIsNotHeldByAnotherShiaijosFloor(t *testing.T) {
+	firstReal := func(b *state.Bracket) *state.BracketMatch {
+		var best *state.BracketMatch
+		for i := range b.Rounds[0] {
+			m := &b.Rounds[0][i]
+			if m.Status == state.MatchStatusCompleted || m.MatchNumber <= 0 {
+				continue
+			}
+			if best == nil || m.MatchNumber < best.MatchNumber {
+				best = m
+			}
+		}
+		require.NotNil(t, best, "first round holds a match to play")
+		return best
+	}
+	matchTime := func(b *state.Bracket, id string) string {
+		for _, r := range b.Rounds {
+			for _, m := range r {
+				if m.ID == id {
+					return m.ScheduledAt
+				}
+			}
+		}
+		t.Fatalf("match %s not found in bracket", id)
+		return ""
+	}
+
+	t.Run("mixed", func(t *testing.T) {
+		tourn := &state.Tournament{
+			Courts:                   []string{"A", "B", "C", "D"},
+			ClockToElapsedMultiplier: 1,
+		}
+		pm, b, comp := drawWithTournament(t, tourn, state.CompFormatMixed, 3, 8, func(c *state.Competition) {
+			c.Courts = []string{"A", "B"}
+		})
+		moved := firstReal(b)
+		moved.Court = "C"
+
+		newPool, withoutFloor, wraps, err := freshTimes(pm, b, comp, tourn, nil)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		floor := map[string]time.Time{"D": parseClockHHMM("20:00")}
+		_, withFloor, wraps, err := freshTimes(pm, b, comp, tourn, floor)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		latestPoolEnd := storedPoolEnds(newPool, newDayClock(comp, tourn), true).latest(parseClockHHMM(comp.StartTime)).Format(scheduleClockLayout)
+		atWithout := matchTime(withoutFloor, moved.ID)
+		atWith := matchTime(withFloor, moved.ID)
+		assert.Equal(t, latestPoolEnd, atWithout)
+		assert.Equal(t, atWithout, atWith)
+		assert.Less(t, minutesOf(t, atWith), minutesOf(t, "20:00"))
+	})
+
+	t.Run("knockout", func(t *testing.T) {
+		tourn := &state.Tournament{
+			Courts:                   []string{"A", "B", "C"},
+			ClockToElapsedMultiplier: 1,
+		}
+		pm, b, comp := drawWithTournament(t, tourn, state.CompFormatKnockout, 3, 8, func(c *state.Competition) {
+			c.Courts = []string{"A", "B"}
+		})
+		moved := firstReal(b)
+		moved.Court = "C"
+
+		_, withoutFloor, wraps, err := freshTimes(pm, b, comp, tourn, nil)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		floor := map[string]time.Time{"A": parseClockHHMM("20:00")}
+		_, withFloor, wraps, err := freshTimes(pm, b, comp, tourn, floor)
+		require.NoError(t, err)
+		assert.False(t, wraps)
+
+		atWithout := matchTime(withoutFloor, moved.ID)
+		atWith := matchTime(withFloor, moved.ID)
+		assert.Equal(t, atWithout, atWith)
+		assert.Less(t, minutesOf(t, atWith), minutesOf(t, "20:00"))
+	})
 }

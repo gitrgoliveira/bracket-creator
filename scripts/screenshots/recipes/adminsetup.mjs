@@ -395,7 +395,8 @@ export const recipes = [
 
   {
     // The form of a pause on the calendar, opened by a click on its band, with
-    // the "On" choice hidden for a one-day tournament.
+    // the "On" choice hidden for a one-day tournament. Shiaijo B is unticked,
+    // so the form shows a lunch for shiaijo A alone, as the calendar draws it.
     name: 'mobile-pause-editor',
     family: 'estimate',
     viewport: { width: 1280, height: 1000 },
@@ -407,6 +408,10 @@ export const recipes = [
     drive: async ({ page }) => {
       await page.getByRole('button', { name: 'Lunch 12:30 to 13:30' }).click();
       await page.getByTestId('cal-pause-dialog').waitFor();
+      // The dialog ignores a tap that lands within the bounce of the one that
+      // opened it, so let that pass before ticking.
+      await page.waitForTimeout(500);
+      await page.getByTestId('cal-pause-dialog').getByLabel('B', { exact: true }).uncheck();
     },
   },
 

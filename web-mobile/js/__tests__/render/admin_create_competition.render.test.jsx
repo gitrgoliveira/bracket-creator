@@ -697,6 +697,53 @@ describe('AdminCreateCompetition expected participants and draft estimate (p2-cr
     expect(shape.courts).toBeUndefined();
   });
 
+  it('(a2) sends the chosen shiaijo as their letters, and its Pauses line names the shiaijo a pause holds', async () => {
+    const estimateDraft = vi.fn().mockResolvedValue(makeSampleDraftEstimate({
+      perCourtMinutes: [248, 242],
+      timing: {
+        multiplier: 1.5,
+        allowancePct: 10,
+        breaks: [{ name: 'Lunch', start: '12:30', end: '13:30', courts: ['C'] }],
+      },
+    }));
+    window.API.estimateDraft = estimateDraft;
+    const { container } = await mountForm({ tournament: makeTournament({ courts: ['A', 'B', 'C'] }) });
+
+    // A and B are chosen at first; swap B for C.
+    await clickPill(container, 'Shiaijo (court) B');
+    await clickPill(container, 'Shiaijo (court) C');
+    await act(async () => {
+      fireEvent.change(getExpectedParticipantsInput(container, false), { target: { value: '16' } });
+    });
+
+    await waitFor(() => expect(estimateDraft).toHaveBeenCalled(), { timeout: 1000 });
+    const shape = estimateDraft.mock.calls[estimateDraft.mock.calls.length - 1][0];
+    expect(shape.courts).toEqual(['A', 'C']);
+    const timing = await waitFor(() => {
+      const el = container.querySelector('[data-testid="draft-estimate-timing"]');
+      expect(el).not.toBeNull();
+      return el;
+    });
+    expect(timing.textContent).toContain('Pauses that day: Lunch 12:30 to 13:30 (Shiaijo C only).');
+    expect(container.querySelector('[data-testid="draft-estimate-per-shiaijo"]').textContent)
+      .toBe('Per shiaijo: A about 4h 08m, C about 4h 02m');
+  });
+
+  it('(a3) leaves a shiaijo the tournament no longer has out of the draft estimate', async () => {
+    const estimateDraft = vi.fn().mockResolvedValue(makeSampleDraftEstimate());
+    window.API.estimateDraft = estimateDraft;
+    const { container } = await mountForm({
+      tournament: makeTournament({ courts: ['A', 'B'] }),
+      initial: { courts: ['B', 'E'] },
+    });
+    await act(async () => {
+      fireEvent.change(getExpectedParticipantsInput(container, false), { target: { value: '16' } });
+    });
+    await waitFor(() => expect(estimateDraft).toHaveBeenCalled(), { timeout: 1000 });
+    const shape = estimateDraft.mock.calls[estimateDraft.mock.calls.length - 1][0];
+    expect(shape.courts).toEqual(['B']);
+  });
+
   it('(b) panel shows the answer from the mocked estimate', async () => {
     window.API.estimateDraft = vi.fn().mockResolvedValue(makeSampleDraftEstimate({ totalDurationMinutes: 248 }));
     const { container } = await mountForm();

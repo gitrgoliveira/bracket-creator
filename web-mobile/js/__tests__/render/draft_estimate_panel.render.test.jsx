@@ -79,7 +79,7 @@ describe('DraftEstimatePanel render tests', () => {
         estimate={estimate}
         loading={false}
         error={null}
-        shape={{ startTime: '09:30', courtLabels: ['B', 'C'] }}
+        shape={{ startTime: '09:30', courts: ['B', 'C'] }}
       />
     );
 
@@ -104,6 +104,57 @@ describe('DraftEstimatePanel render tests', () => {
     );
   });
 
+  it('calls a pause saved with no name "Pause" and its number, as the calendar does', () => {
+    const estimate = makeSampleEstimate({
+      timing: { multiplier: 1.5, allowancePct: 10, breaks: [{ name: '', start: '12:30', end: '13:30', index: 0 }] },
+    });
+    const { getByTestId } = render(
+      <DraftEstimatePanel estimate={estimate} loading={false} error={null} shape={{ startTime: '09:30' }} />
+    );
+    expect(getByTestId('draft-estimate-timing').textContent).toContain('Pauses that day: Pause 1 12:30 to 13:30.');
+  });
+
+  it('names the shiaijo a pause holds when it holds only some of the chosen ones', () => {
+    const estimate = makeSampleEstimate({
+      timing: {
+        multiplier: 1.5,
+        allowancePct: 10,
+        breaks: [
+          { name: 'Opening ceremony', start: '09:30', end: '10:00' },
+          { name: 'Lunch', start: '12:30', end: '13:30', courts: ['A'] },
+          { name: 'Grading', start: '15:00', end: '15:30', courts: ['A', 'C'] },
+        ],
+      },
+    });
+    const { getByTestId } = render(
+      <DraftEstimatePanel
+        estimate={estimate}
+        loading={false}
+        error={null}
+        shape={{ startTime: '09:30', courts: ['A', 'B', 'C'] }}
+      />
+    );
+    expect(getByTestId('draft-estimate-timing').textContent).toContain(
+      'Pauses that day: Opening ceremony 09:30 to 10:00, Lunch 12:30 to 13:30 (Shiaijo A only), Grading 15:00 to 15:30 (Shiaijo A and C only).'
+    );
+  });
+
+  it("names them against the tournament's shiaijo when none is chosen", () => {
+    const estimate = makeSampleEstimate({
+      timing: { multiplier: 1.5, allowancePct: 10, breaks: [{ name: 'Lunch', start: '12:30', end: '13:30', courts: ['B'] }] },
+    });
+    const { getByTestId } = render(
+      <DraftEstimatePanel
+        estimate={estimate}
+        loading={false}
+        error={null}
+        shape={{ startTime: '09:30' }}
+        tournamentCourts={['A', 'B']}
+      />
+    );
+    expect(getByTestId('draft-estimate-timing').textContent).toContain('Pauses that day: Lunch 12:30 to 13:30 (Shiaijo B only).');
+  });
+
   it('renders the no-pauses line when day has no pauses', () => {
     const estimate = makeSampleEstimate({
       timing: { multiplier: 1.5, allowancePct: 10, breaks: [] },
@@ -118,7 +169,7 @@ describe('DraftEstimatePanel render tests', () => {
     );
 
     const timing = getByTestId('draft-estimate-timing');
-    expect(timing.textContent).toContain('No pauses that day.');
+    expect(timing.textContent).toContain('No pauses on these shiaijo that day.');
   });
 
   it('renders past-midnight warn sentence when finish is after midnight', () => {
@@ -173,7 +224,7 @@ describe('DraftEstimatePanel render tests', () => {
         estimate={estimate}
         loading={false}
         error={null}
-        shape={{ startTime: '09:30', courtLabels: ['A', 'B'] }}
+        shape={{ startTime: '09:30', courts: ['A', 'B'] }}
       />
     );
 
@@ -208,7 +259,7 @@ describe('DraftEstimatePanel render tests', () => {
     );
     const timing = getByTestId('draft-estimate-timing');
     expect(timing.textContent).toContain(
-      "Uses this tournament's timing: each match counts as 2.2 times its clock time, plus 15% for the slowest shiaijo. No pauses that day."
+      "Uses this tournament's timing: each match counts as 2.2 times its clock time, plus 15% for the slowest shiaijo. No pauses on these shiaijo that day."
     );
   });
 

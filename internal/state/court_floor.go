@@ -30,7 +30,7 @@ func (e *CourtFloorPastMidnightError) Error() string {
 	if strings.TrimSpace(name) == "" {
 		name = e.CompetitionID
 	}
-	return fmt.Sprintf("Shiaijo %s is planned until after midnight by %s. Move this competition to another shiaijo or day, or re-time %s with Auto-schedule.", e.Court, name, name)
+	return fmt.Sprintf("Shiaijo %s is planned until after midnight by %s. Move this competition to another shiaijo or day, or move %s to another start time.", e.Court, name, name)
 }
 
 // Is lets errors.Is(err, ErrCourtFloorPastMidnight) match.
@@ -43,19 +43,17 @@ func (e *CourtFloorPastMidnightError) Is(target error) bool {
 type SlotMinutes func(comp *Competition, isKnockout bool) int
 
 // CourtWindow holds the first slot start and last slot end on a court, in
-// minutes since midnight (unwrapped, so an end past midnight reads >= 1440),
-// and the match slot lengths on that court in chronological order.
+// minutes since midnight (unwrapped, so an end past midnight reads >= 1440).
 type CourtWindow struct {
-	Start       int   `json:"start"`
-	End         int   `json:"end"`
-	SlotLengths []int `json:"-"`
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 // CourtWindows calculates the planned window [first slot start, last slot end]
 // in minutes since midnight for compID on each court it holds matches on.
 // It reads pool matches and bracket matches (including any 3rd-place match) in
 // ONE walk. A bracket bye (a completed match with an empty side) contributes its
-// start time but zero duration, mirroring assignBracketMatchSlots.
+// start time but zero duration, mirroring assignKnockoutSlots.
 // An end past midnight is not wrapped: it reads >= 1440. Returns an empty/nil map
 // if the competition has no slots.
 func (s *Store) CourtWindows(compID string, minutes SlotMinutes) (map[string]CourtWindow, error) {
@@ -77,11 +75,6 @@ func (s *Store) CourtWindows(compID string, minutes SlotMinutes) (map[string]Cou
 		return nil, err
 	}
 
-	type slotRecord struct {
-		startMins int
-		length    int
-	}
-	courtSlots := make(map[string][]slotRecord)
 	minStart := make(map[string]int)
 	maxEnd := make(map[string]int)
 	observe := func(court, scheduledAt string, isKnockout, isBye bool) {
@@ -104,7 +97,6 @@ func (s *Store) CourtWindows(compID string, minutes SlotMinutes) (map[string]Cou
 		if cur, exists := maxEnd[court]; !exists || endMins > cur {
 			maxEnd[court] = endMins
 		}
-		courtSlots[court] = append(courtSlots[court], slotRecord{startMins: startMins, length: length})
 	}
 
 	for i := range poolMatches {
@@ -119,20 +111,8 @@ func (s *Store) CourtWindows(compID string, minutes SlotMinutes) (map[string]Cou
 		return nil, nil
 	}
 	windows := make(map[string]CourtWindow, len(minStart))
-	for court := range minStart {
-		slots := courtSlots[court]
-		slices.SortStableFunc(slots, func(a, b slotRecord) int {
-			return a.startMins - b.startMins
-		})
-		lengths := make([]int, len(slots))
-		for i, s := range slots {
-			lengths[i] = s.length
-		}
-		windows[court] = CourtWindow{
-			Start:       minStart[court],
-			End:         maxEnd[court],
-			SlotLengths: lengths,
-		}
+	for court, start := range minStart {
+		windows[court] = CourtWindow{Start: start, End: maxEnd[court]}
 	}
 	return windows, nil
 }

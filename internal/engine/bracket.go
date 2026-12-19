@@ -47,7 +47,7 @@ func seededKnockoutDraw(players []domain.Player, courts int) ([]domain.Player, *
 // array. (A mixed competition's pool-fed knockout is NOT built here, it is the
 // preview bracket from generatePoolPreviewBracket, filled in by
 // ResolveQualifiedPools as each pool finishes.)
-func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Player, seeds []domain.SeedAssignment, courtFloor map[string]time.Time) error {
+func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Player, seeds []domain.SeedAssignment, tournament *state.Tournament, courtFloor map[string]time.Time) error {
 	// helper.Player is a type alias for domain.Player (NFR-007); the
 	// Excel-coupled helpers accept domain values directly.
 	if len(seeds) > 0 {
@@ -84,7 +84,10 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 	// bracket never carries it, its competitors are numbered pool by pool
 	// instead, and generatePoolPreviewBracket passes nil for exactly that
 	// reason.
-	bracket, err := e.buildBracketFromDraw(comp, draw, drawOrder, nil, courtFloor)
+	// No pool phase: each shiaijo starts at the day start, or the floor the
+	// other competitions on it leave.
+	waits := knockoutWaitsFrom(clockEnds{}, comp, courtFloor)
+	bracket, err := e.buildBracketFromDraw(comp, draw, drawOrder, tournament, &waits)
 	if err != nil {
 		return err
 	}
@@ -135,11 +138,13 @@ func (e *Engine) generateKnockout(comp *state.Competition, players []domain.Play
 // through buildPoolFedDraw (knockout_skeleton.go), shared with the export
 // path's poolDraw, so both agree on which builder a given competition uses.
 //
-// poolMatches is the saved pool phase (the draw passes what generatePools
-// saved, a rebuild what is on disk): each court's knockout is timed after that
-// court's last pool bout (bc-kosc). h is where the pools are read and the
-// bracket saved: the store, or the transaction of RebuildKnockout.
-func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competition, poolMatches []state.MatchResult, courtFloor map[string]time.Time) error {
+// waits is what the knockout is timed from (knockoutWaitsFrom): each shiaijo's
+// pool end and floor, and each pool's end (bc-kosc, FR8). The draw reads them
+// off the pool phase it has just timed; the rebuild of a damaged bracket file
+// and Rebuild the knockout off the stored pool times. tournament holds the
+// pauses. h is where the pools are read and the bracket saved: the store, or
+// the transaction of RebuildKnockout.
+func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competition, tournament *state.Tournament, waits knockoutWaits) error {
 	pools, err := h.LoadPools(comp.ID)
 	if err != nil {
 		return fmt.Errorf("loading pools for preview bracket: %w", err)
@@ -166,7 +171,7 @@ func (e *Engine) generatePoolPreviewBracket(h state.StoreTx, comp *state.Competi
 	// never resolved competitors at draw time, so there is nothing to stamp
 	// (see buildBracketFromDraw's own doc comment). ResolveQualifiedPools
 	// stamps ids as each placeholder resolves to a real pool finisher.
-	bracket, err := e.buildBracketFromDraw(comp, draw, nil, poolMatches, courtFloor)
+	bracket, err := e.buildBracketFromDraw(comp, draw, nil, tournament, &waits)
 	if err != nil {
 		return err
 	}
@@ -262,17 +267,14 @@ func checkEveryoneSeated(b *state.Bracket, due []string, nameOf func(seat) strin
 // generatePoolPreviewBracket passes nil, since a pool-fed bracket's leaves are
 // unresolved pool placeholders, not competitors, at draw time.
 //
-// poolMatches is the competition's stored pool phase (bc-kosc): when non-nil,
-// each court's knockout slots start after that court's last pool slot
-// (poolPhaseEndByCourt), the same pools-then-knockout sequencing the estimator
-// uses. generateKnockout passes nil, so a knockout-only competition keeps the
-// day start.
-//
-// courtFloor is the earliest start per court that the other competitions
-// sharing a court on the same day leave; nil means no floor. The quarantine
-// rebuild passes nil, so a repair never moves times against competitions
-// drawn later.
-func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.KnockoutDraw, drawOrder []string, poolMatches []state.MatchResult, courtFloor map[string]time.Time) (*state.Bracket, error) {
+// tournament holds the pauses the matches are timed around (nil: none), and
+// waits what each match waits for (assignKnockoutSlots, FR8): each shiaijo's
+// start after its pool phase and the other competitions on it, and each pool's
+// end. The callers read them, so this reads nothing from the store. nil waits
+// starts every shiaijo at the day start, where each match still waits for the
+// matches that feed it; the Knockout qualifiers table passes nil for both, as
+// it reads no times.
+func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.KnockoutDraw, drawOrder []string, tournament *state.Tournament, waits *knockoutWaits) (*state.Bracket, error) {
 	if draw == nil || draw.Root == nil {
 		return nil, fmt.Errorf("buildBracketFromDraw: no draw to build from")
 	}
@@ -352,7 +354,7 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 				Status: state.MatchStatusScheduled,
 				Court:  court,
 				// ScheduledAt is populated below by
-				// assignBracketMatchSlots, uniform start times
+				// assignKnockoutSlots, uniform start times
 				// were retired in T150.
 			}
 
@@ -414,14 +416,6 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 		}
 	}
 
-	// Tournament load failures abort the start so the operator notices the
-	// missing schedule data rather than silently shipping a uniform-start
-	// bracket (the slots are assigned below, once the matches are numbered).
-	tournament, err := e.store.LoadTournament()
-	if err != nil {
-		return nil, err
-	}
-
 	// Display metadata (mp-7f2w): label each match with its effective round and
 	// real feeders so the viewer renders the same effective-round columns as the
 	// Excel Tree sheet (structural byes skip a column). Computed once here, while
@@ -451,9 +445,15 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 	// for the same wiring. Scheduled in number order, so the load-time repair
 	// of the old storage-order scheduling owes it nothing (TimesSettled).
 	// A pools + knockout draw starts each court's knockout after that court's
-	// last pool bout (bc-kosc) and any court floor; knockout-only (nil poolMatches)
-	// gets the floor alone.
-	assignBracketMatchSlots(bracket.Rounds, comp, tournament, knockoutCourtStart(poolMatches, comp, tournament, courtFloor))
+	// last pool bout (bc-kosc) and any court floor, and each match after the
+	// matches and pools that feed it (FR8); knockout-only gets the floor and
+	// the feeders alone.
+	clock := newDayClock(comp, tournament)
+	var w knockoutWaits
+	if waits != nil {
+		w = *waits
+	}
+	assignKnockoutSlots(bracket.Rounds, clock, w)
 	bracket.TimesSettled = true
 
 	// Bronze (3rd-place) knockout: only when this competition's format
@@ -484,10 +484,10 @@ func (e *Engine) buildBracketFromDraw(comp *state.Competition, draw *helper.Knoc
 			Court:        bronzeDefaultCourt(finalCourt, comp.Courts),
 		}
 		// Give the bronze a real time slot just before the final on its court:
-		// assignBracketMatchSlots above only walked Rounds, so the bronze would
+		// assignKnockoutSlots above only walked Rounds, so the bronze would
 		// otherwise stay blank and sort AFTER the final everywhere. Must run
 		// after the bronze's court is set above.
-		scheduleBronze(bracket, comp, tournament)
+		scheduleBronze(bracket, clock)
 	}
 
 	// Freeze the draw-time slot labels (bc-draw). Runs LAST, after byes have

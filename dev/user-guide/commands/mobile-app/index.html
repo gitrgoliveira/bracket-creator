@@ -1335,6 +1335,8 @@
       
         
       
+        
+      
     
     
     
@@ -1446,6 +1448,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -2689,6 +2718,12 @@
 <td>unset (or <code>$LOCK_PASSWORD=true</code>)</td>
 <td>Switch to locked mode. Requires <code>TOURNAMENT_PASSWORD_HASH</code>. Refer to <a href="#authentication">Authentication</a>.</td>
 </tr>
+<tr>
+<td><code>--no-update-check</code></td>
+<td>(none)</td>
+<td>unset (or <code>$NO_UPDATE_CHECK=true</code>)</td>
+<td>Never ask GitHub whether a newer release exists. Refer to <a href="../../install/update-check/">Check for updates</a>.</td>
+</tr>
 </tbody>
 </table>
 <h2 id="environment-variables">Environment variables</h2>
@@ -2725,6 +2760,11 @@
 <td><code>TRUSTED_PROXIES</code></td>
 <td>client address</td>
 <td>Comma-separated IP addresses and CIDR ranges of the reverse proxies or load balancers in front of the server, for example <code>172.30.42.2</code> or <code>10.0.0.0/24</code>. Only a request arriving directly from one of them may name the visitor's address in <code>X-Forwarded-For</code> or <code>X-Real-IP</code>. Unset, no proxy is trusted and the connection's own address is used. An entry that is not an address or range stops the server at startup. Refer to <a href="#behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</a>.</td>
+</tr>
+<tr>
+<td><code>NO_UPDATE_CHECK</code></td>
+<td><code>--no-update-check</code> default</td>
+<td><code>true</code> switches the check for a newer release off without passing the flag. Either one is enough. A value that is not <code>true</code> or <code>false</code> (or <code>1</code>, <code>0</code>, <code>t</code>, <code>f</code>) stops the server at startup.</td>
 </tr>
 <tr>
 <td><code>TOURNAMENT_ADMIN_PASSWORD_HASH</code></td>

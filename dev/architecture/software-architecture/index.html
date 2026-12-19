@@ -1328,6 +1328,8 @@
       
         
       
+        
+      
     
     
     
@@ -1439,6 +1441,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -2566,6 +2595,8 @@ include the competitors, on their phones.</p>
 <li>the legacy one-shot Excel web form (<code>serve</code>);</li>
 <li>the real-time tournament app (<code>mobile-app</code>).</li>
 </ul>
+<p>The tournament app makes one outside call: it asks GitHub which release is the newest (refer to
+<a href="../network-architecture/#the-one-outside-call">The one outside call</a>).</p>
 <p>All web assets are embedded at build time, so there is
 nothing to install beyond the binary itself. Besides its live state, the tournament app exports
 a competition's results as an Excel workbook and prints PDFs on demand.</p>
@@ -2627,11 +2658,12 @@ directly, with the server stopped. <code>create-pools</code> and <code>create-kn
 <p>Every package except <code>main.go</code> and <code>cmd</code> lives under <code>internal/</code>. The
 diagram shows the main imports. Besides these:</p>
 <ul>
-<li><code>cmd</code> also imports <code>helper</code>, <code>excel</code>, <code>pdf</code> and <code>resources</code>;</li>
-<li><code>mobileapp</code> imports <code>pdf</code> and <code>resources</code>;</li>
+<li><code>cmd</code> also imports <code>helper</code>, <code>excel</code>, <code>pdf</code>, <code>resources</code> and <code>update</code>;</li>
+<li><code>mobileapp</code> imports <code>pdf</code>, <code>resources</code> and <code>update</code>;</li>
 <li><code>export</code> imports <code>state</code> and <code>helper</code>;</li>
 <li><code>main.go</code> imports <code>helper</code> and <code>resources</code>;</li>
-<li><code>internal/cmd/version</code> (the build's version stamp) is imported by <code>cmd</code>, <code>mobileapp</code> and <code>backup</code>;</li>
+<li><code>internal/cmd/version</code> (the build's version stamp, and the one rule for which of two versions is later) is imported by <code>cmd</code>, <code>mobileapp</code>, <code>backup</code> and <code>update</code>;</li>
+<li><code>internal/update</code> (asks GitHub which release is the newest) imports only <code>internal/cmd/version</code>;</li>
 <li>every package that works with competitors imports <code>domain</code>.</li>
 </ul>
 <p>Every arrow points down a layer.
@@ -2674,6 +2706,10 @@ Its types carry Excel coordinates (<code>sheetName</code>, <code>cell</code>) ti
 <tr>
 <td><code>internal/backup</code></td>
 <td>Reads and writes tournament backup zip archives and their manifest; used by the <code>mobile-app backup</code> and <code>restore</code> commands, the backup routes and the scheduled backup</td>
+</tr>
+<tr>
+<td><code>internal/update</code></td>
+<td>Asks GitHub, in the background, which release is the newest and whether the running one was withdrawn; it only tells, and never downloads or installs</td>
 </tr>
 <tr>
 <td><code>internal/excel</code></td>
@@ -2776,7 +2812,7 @@ embedded in the binary (<code>internal/resources</code>). Every goroutine a hand
 <li><strong>Matches and scoring:</strong> match, score events, decision, daihyosen, eligibility, match history.</li>
 <li><strong>Teams and people:</strong> participants, registration, lineup, team members.</li>
 <li><strong>Public surfaces:</strong> viewer, display, time, version, auth config.</li>
-<li><strong>Tournament and files:</strong> tournament, announcements, backup and restore, export, print, import, branding, sponsors, reset.</li>
+<li><strong>Tournament and files:</strong> tournament, announcements, backup and restore, export, print, import, branding, sponsors, reset, update check.</li>
 </ul>
 <p>Handlers call the engine for anything rule-bound, and also use the store directly. The viewer
 endpoints read from it, and the score handlers open the transaction themselves (<a href="#5-write-path-recording-a-score-acid-broadcast">Write path</a>).
@@ -2788,6 +2824,10 @@ handlers. It checks on startup and then every hour. It writes a copy to the data
 <code>backups/</code> directory when the newest one is at least a day old and the tournament has changed.
 A clean shutdown takes one more copy when the tournament has changed since the newest one,
 however recent that is.</p>
+<p>The update check (<code>internal/update</code>) also runs beside the handlers. <code>cmd</code> starts one checker for
+the process, not one for each open folder, and passes it to the router. It keeps GitHub's last
+good answer in memory. The organiser-only <code>GET /api/update</code> reads that answer and never waits for
+the network.</p>
 <p>Server hardening (constants in <code>cmd/mobile_app.go</code>):</p>
 <ul>
 <li><code>ReadHeaderTimeout 10s</code>, <code>ReadTimeout 30s</code> and <code>IdleTimeout 120s</code>;</li>

@@ -1328,6 +1328,8 @@
       
         
       
+        
+      
     
     
     
@@ -1439,6 +1441,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -2218,6 +2247,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. Edge topology">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-one-outside-call" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The one outside call
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2432,6 +2478,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. Edge topology">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-one-outside-call" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        The one outside call
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2642,6 +2705,52 @@ Let's Encrypt) sits in front and streams SSE through unbuffered.</p>
 (In production HTTPS comes from the proxy, so browser secure-context features work even though
 the app itself serves plain HTTP.)</p>
 </blockquote>
+<h3 id="the-one-outside-call">The one outside call</h3>
+<p>The app makes one call beyond its own network: it asks GitHub's releases API which release is the
+newest, so organisers learn of a newer or a withdrawn version. The server makes the call, never a
+browser.</p>
+<table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Destination</td>
+<td><code>https://api.github.com/repos/gitrgoliveira/bracket-creator</code> (outgoing 443)</td>
+</tr>
+<tr>
+<td>Requests in one check</td>
+<td><code>GET /releases/latest</code>, then, when the server runs an exact release, <code>GET /releases/tags/&lt;tag&gt;</code> for that release's notes</td>
+</tr>
+<tr>
+<td>Sent</td>
+<td><code>User-Agent: bracket-creator/&lt;version&gt;</code> and an <code>Accept</code> header; nothing about the tournament</td>
+</tr>
+<tr>
+<td>When</td>
+<td>5 s after startup, then every 24 hours. After a failure: 10 minutes, then twice as long each time, up to 24 hours</td>
+</tr>
+<tr>
+<td>Limits</td>
+<td>10 s for a whole check, 1 MiB for an answer</td>
+</tr>
+<tr>
+<td>Switched off by</td>
+<td><code>--no-update-check</code>, <code>NO_UPDATE_CHECK=true</code>, or the tray entry in launch mode</td>
+</tr>
+</tbody>
+</table>
+<p>The check runs in the background and nothing waits for it. A failure is one log line and leaves
+the last good answer in place. When only the running release's notes cannot be read, the newest
+release is still kept, and the check is tried again. The answer is held in memory, and pages
+read it from <code>GET /api/update</code>, which answers only a signed-in organiser. Each organiser page that can show the notice reads
+it as it opens, so nothing is pushed over SSE. Pages where matches are scored, and the registration desk, never read it. A build whose version names no release (a branch name, a commit id, <code>dev</code> or uncommitted changes) asks nothing. A build made some commits after a release, such as the <code>main</code> image, has a release to compare and does ask.</p>
+<p>The lean container images have no certificate store, so the binary carries the public certificate
+roots and uses them only where the system has none. Refer to
+<a href="../../user-guide/install/update-check/">Check for updates</a> for what the organiser sees.</p>
 <h2 id="2-protocols-on-the-wire">2. Protocols on the wire</h2>
 <p>Two channels share the one HTTPS origin:</p>
 <pre class="mermaid"><code>flowchart TB

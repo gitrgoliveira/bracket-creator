@@ -1328,6 +1328,8 @@
       
         
       
+        
+      
     
     
     
@@ -1439,6 +1441,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -1963,6 +1992,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Test the mobile &#x2f; tournament app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#try-the-update-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Try the update notice
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2113,6 +2159,17 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         How the documentation is published
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#withdraw-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Withdraw a release
       </span>
     </span>
   </a>
@@ -2563,6 +2620,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Test the mobile &#x2f; tournament app">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#try-the-update-notice" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Try the update notice
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
           <li class="md-nav__item">
@@ -2720,6 +2794,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#withdraw-a-release" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Withdraw a release
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#create-a-commit" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2825,6 +2910,13 @@
 <li>Restart the server: <code>make run-mobile</code></li>
 </ol>
 <p>Editing these frontend sources and refreshing the browser does <strong>not</strong> pick up changes. The browser still gets the embedded bundle from the last binary build.</p>
+<h4 id="try-the-update-notice">Try the update notice</h4>
+<p>The app compares release numbers, so a build whose version names no release (a branch name, a commit id, <code>dev</code> or uncommitted changes) never shows the update notice. A build made some commits after a release, such as the <code>main</code> image or <code>make docker/build</code>, does check. Stamp the build with an older release to see it:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nv">VERSION</span><span class="o">=</span>v2.8.0<span class="w"> </span>make<span class="w"> </span>go/build
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>./bin/bracket-creator<span class="w"> </span>mobile-app<span class="w"> </span>--folder<span class="w"> </span>./tournament-data
+</code></pre></div>
+<p>Sign in as the organiser a few seconds after the server starts. This asks the real GitHub. Version 2.8.0 was withdrawn, so this build shows the warning. The binary keeps that version until the next plain <code>make go/build</code>.</p>
+<p>To see an answer GitHub does not give, set <code>UPDATE_CHECK_URL</code> to a server of your own. It must answer <code>/releases/latest</code> and <code>/releases/tags/&lt;tag&gt;</code> with JSON in the shape of GitHub's releases API: <code>tag_name</code>, <code>body</code>, <code>draft</code> and <code>prerelease</code>. Only an <code>http</code> or <code>https</code> address on this computer is accepted (<code>localhost</code>, <code>127.0.0.1</code> or <code>[::1]</code>), and any other stops the app at startup.</p>
 <h3 id="check-the-release-on-real-systems">Check the release on real systems</h3>
 <p>Before a release is tagged, its packages are tried on the systems people install them on: Windows 11, Windows 10, Ubuntu, Fedora and macOS. A Mac with an Apple chip does all of it. The first four run as virtual machines on plain QEMU, and macOS is the Mac itself. The scripts in <code>scripts/vm/</code> build the machines and drive them with no one at the keyboard, and they run the same way when you want a check outside a release.</p>
 <p>This is a step of the release, run on a developer's Mac before the tag. It is not part of <code>make go/test</code>, of a pull request's test plan, or of any GitHub workflow.</p>
@@ -2903,7 +2995,7 @@
 </table>
 <p>The four QEMU machines took about 120 GB, downloads included.</p>
 <h4 id="install-the-tools">Install the tools</h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>brew<span class="w"> </span>install<span class="w"> </span>qemu<span class="w"> </span>swtpm<span class="w"> </span>wimlib<span class="w"> </span>samba<span class="w"> </span>jq<span class="w"> </span>ffmpeg
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>brew<span class="w"> </span>install<span class="w"> </span>qemu<span class="w"> </span>swtpm<span class="w"> </span>wimlib<span class="w"> </span>samba<span class="w"> </span>jq<span class="w"> </span>ffmpeg
 </code></pre></div>
 <p>QEMU's file share for the Windows machines runs on Samba, and <code>burst.sh</code> needs ffmpeg. The macOS checks need nothing beyond the Xcode command line tools that <code>make package/macos</code> already needs.</p>
 <h4 id="download-the-images">Download the images</h4>
@@ -2917,10 +3009,10 @@
 </ol>
 <p>No product key is needed: Windows installs for testing without activating.</p>
 <h4 id="build-each-machine-once">Build each machine once</h4>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-11-arm&gt;.iso
-<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>scripts/vm/windows.sh<span class="w"> </span>win10<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-10&gt;.iso
-<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>install
-<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a>scripts/vm/linux.sh<span class="w"> </span>fedora<span class="w"> </span>install
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-11-arm&gt;.iso
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>scripts/vm/windows.sh<span class="w"> </span>win10<span class="w"> </span>install<span class="w"> </span>~/Library/VMs/bracket-creator/dl/&lt;windows-10&gt;.iso
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>install
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>scripts/vm/linux.sh<span class="w"> </span>fedora<span class="w"> </span>install
 </code></pre></div>
 <p>Each build ends by shutting the machine down and keeping it as the golden copy.</p>
 <ul>
@@ -2929,11 +3021,11 @@
 </ul>
 <h4 id="run-the-machines">Run the machines</h4>
 <p>Every run starts from the golden copy:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>reset
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>up
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>wait-ready
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>shot<span class="w"> </span>~/Library/VMs/bracket-creator/win11/run/desktop.png
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>down
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>reset
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>up
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>wait-ready
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>shot<span class="w"> </span>~/Library/VMs/bracket-creator/win11/run/desktop.png
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>down
 </code></pre></div>
 <p><code>linux.sh ubuntu</code> and <code>linux.sh fedora</code> take the same commands. Run a script with no arguments to list all of them. The ones that drive a machine:</p>
 <table>
@@ -2972,16 +3064,16 @@
 </table>
 <p><code>scripts/vm/burst.sh windows.sh win10 &lt;folder&gt;</code> takes a screenshot about every third of a second and joins them into one sheet. It catches what shows only for a moment, such as a command window that opens and closes.</p>
 <p>For example, the Windows version, read as the signed-in user:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'[Environment]::OSVersion.VersionString'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>user
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nb">echo</span><span class="w"> </span><span class="s1">'[Environment]::OSVersion.VersionString'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>user
 </code></pre></div>
 <h4 id="put-the-release-in">Put the release in</h4>
 <p>Build the packages on the Mac, then copy them in:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>make<span class="w"> </span>goreleaser/test<span class="w">   </span><span class="c1"># the zip, .deb and .rpm packages, in dist/</span>
-<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>put<span class="w"> </span>dist/bracket-creator_*_arm64.deb
+<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>make<span class="w"> </span>goreleaser/test<span class="w">   </span><span class="c1"># the zip, .deb and .rpm packages, in dist/</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>scripts/vm/linux.sh<span class="w"> </span>ubuntu<span class="w"> </span>put<span class="w"> </span>dist/bracket-creator_*_arm64.deb
 </code></pre></div>
 <p>The Windows installer is built inside the Windows 11 machine with Inno Setup, as the release builds it on GitHub's Windows runner:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>stage-installer
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>admin<span class="w"> </span><span class="m">900</span><span class="w"> </span>&lt;<span class="w"> </span>scripts/vm/windows/jobs/build-installer.ps1
+<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>stage-installer
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>scripts/vm/windows.sh<span class="w"> </span>win11<span class="w"> </span>job<span class="w"> </span>admin<span class="w"> </span><span class="m">900</span><span class="w"> </span>&lt;<span class="w"> </span>scripts/vm/windows/jobs/build-installer.ps1
 </code></pre></div>
 <p>The installer lands in <code>~/Library/VMs/bracket-creator/win11/share/out/</code>.</p>
 <p>Each QEMU machine's port 8080 is forwarded to the Mac, so a request from the Mac stands in for a phone on the hall network. The ports are 18081 for Windows 11, 18082 for Ubuntu, 18083 for Fedora and 18084 for Windows 10.</p>
@@ -3031,22 +3123,22 @@
 </tbody>
 </table>
 <p>Nothing is deleted: each run's files stay under <code>macos/runs/</code> until you remove them. The privacy answers belong to the app's bundle identifier, so a Bracket Creator you have installed yourself asks for the Documents folder once more after a restore.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a>make<span class="w"> </span>package/macos<span class="w">     </span><span class="c1"># the app and its disk image, in bin/macos/</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a>scripts/vm/macos.sh<span class="w"> </span>save
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a>scripts/vm/macos.sh<span class="w"> </span>install<span class="w"> </span>bin/macos/bracket-creator_&lt;version&gt;_darwin_universal.dmg
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a>scripts/vm/macos.sh<span class="w"> </span>open
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a>scripts/vm/macos.sh<span class="w"> </span>restore<span class="w">   </span><span class="c1"># when the checks are done</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>make<span class="w"> </span>package/macos<span class="w">     </span><span class="c1"># the app and its disk image, in bin/macos/</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>scripts/vm/macos.sh<span class="w"> </span>save
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>scripts/vm/macos.sh<span class="w"> </span>install<span class="w"> </span>bin/macos/bracket-creator_&lt;version&gt;_darwin_universal.dmg
+<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>scripts/vm/macos.sh<span class="w"> </span>open
+<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>scripts/vm/macos.sh<span class="w"> </span>restore<span class="w">   </span><span class="c1"># when the checks are done</span>
 </code></pre></div>
 <p>The user guide offers the Mac app only through the Homebrew cask, which clears that mark as it installs, so the app opens with no Gatekeeper warning. Clear it the same way by command:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>xattr<span class="w"> </span>-dr<span class="w"> </span>com.apple.quarantine<span class="w"> </span>~/Library/VMs/bracket-creator/macos/Applications/<span class="s2">"Bracket Creator.app"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>xattr<span class="w"> </span>-dr<span class="w"> </span>com.apple.quarantine<span class="w"> </span>~/Library/VMs/bracket-creator/macos/Applications/<span class="s2">"Bracket Creator.app"</span>
 </code></pre></div>
 <p>Then check that the app opens with no warning. Check the Documents access question, the browser opening at the folder page with no Terminal window and no Dock icon, <strong>Browse</strong>, the menu-bar icon and its entries, the court address QR code, and <strong>Quit Bracket Creator</strong>. Take each screenshot of the window or dialog alone, never of the whole screen, which shows your own work.</p>
 <h3 id="run-the-end-to-end-journeys">Run the end-to-end journeys</h3>
 <p>The end-to-end journeys drive the tournament app in a real browser, the way a court operator and a spectator use it. The operator gets an iPad-sized touch screen and the public pages get a phone. Run them before you open a pull request that changes <code>web-mobile/</code>. The pull request template asks for it.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>make<span class="w"> </span>e2e<span class="w">                                              </span><span class="c1"># every journey</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs'</span><span class="w">           </span><span class="c1"># one journey file</span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'--grep "score on a shiaijo"'</span><span class="w">       </span><span class="c1"># one test by title</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs --headed'</span><span class="w">  </span><span class="c1"># watch it run</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>make<span class="w"> </span>e2e<span class="w">                                              </span><span class="c1"># every journey</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs'</span><span class="w">           </span><span class="c1"># one journey file</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'--grep "score on a shiaijo"'</span><span class="w">       </span><span class="c1"># one test by title</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>make<span class="w"> </span>e2e<span class="w"> </span><span class="nv">E2E_ARGS</span><span class="o">=</span><span class="s1">'journeys/smoke.spec.mjs --headed'</span><span class="w">  </span><span class="c1"># watch it run</span>
 </code></pre></div>
 <p><code>make e2e</code> builds the binary, then runs each journey file against its own server on a free port with an empty data folder. You need Go, <code>node</code> with <code>npm</code>, and a network connection. The first run installs the harness's packages and its Chromium, and every build downloads the frontend libraries. The journeys are not part of <code>make go/test</code> and do not run in CI.</p>
 <p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/e2e/README.md"><code>scripts/e2e/README.md</code></a>, covers the rest:</p>
@@ -3059,13 +3151,13 @@
 </ul>
 <h2 id="regenerate-the-documentation-screenshots">Regenerate the documentation screenshots</h2>
 <p>Every screenshot and video under <code>docs/screenshots/</code> and <code>docs/videos/</code> is captured from the running application by a script. A picture therefore cannot quietly drift from the product it shows. If your change alters anything a user sees, recapture what it reaches with <code>make docs/media SINCE=main</code> before you open the pull request.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>make<span class="w"> </span>docs/screenshots<span class="w">                        </span><span class="c1"># the application screenshots</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>make<span class="w"> </span>docs/videos<span class="w">                             </span><span class="c1"># the application videos</span>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>make<span class="w"> </span>docs/media<span class="w">                              </span><span class="c1"># both</span>
-<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>
-<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">NAME</span><span class="o">=</span>mobile-dashboard<span class="w">  </span><span class="c1"># one capture</span>
-<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">FAMILY</span><span class="o">=</span>editors<span class="w">         </span><span class="c1"># one group</span>
-<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">SINCE</span><span class="o">=</span>main<span class="w">             </span><span class="c1"># only the groups your changes reach</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>make<span class="w"> </span>docs/screenshots<span class="w">                        </span><span class="c1"># the application screenshots</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>make<span class="w"> </span>docs/videos<span class="w">                             </span><span class="c1"># the application videos</span>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>make<span class="w"> </span>docs/media<span class="w">                              </span><span class="c1"># both</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>
+<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">NAME</span><span class="o">=</span>mobile-dashboard<span class="w">  </span><span class="c1"># one capture</span>
+<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">FAMILY</span><span class="o">=</span>editors<span class="w">         </span><span class="c1"># one group</span>
+<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>make<span class="w"> </span>docs/screenshots<span class="w"> </span><span class="nv">SINCE</span><span class="o">=</span>main<span class="w">             </span><span class="c1"># only the groups your changes reach</span>
 </code></pre></div>
 <p>You need <code>node</code> and <code>python3</code>, and the first run installs the rest. A run writes to <code>scripts/screenshots/out/</code>, never into <code>docs/</code> directly. It ends by listing only the screenshots that differ from the committed ones. Look at those and copy across the ones whose change you meant to make. Anything reported as unchanged needs no review. Videos are never compared, so copy a video only when your change alters what it shows.</p>
 <p>The harness's own guide, <a href="https://github.com/gitrgoliveira/bracket-creator/blob/main/scripts/screenshots/README.md"><code>scripts/screenshots/README.md</code></a>, covers the rest:</p>
@@ -3089,6 +3181,21 @@
 <h2 id="how-the-documentation-is-published">How the documentation is published</h2>
 <p>The site keeps one version of the docs for each minor release, starting with 2.5. A version picker in the header switches between them. A patch release replaces its minor release's version, so 2.5.1 updates <code>2.5</code>. Readers land on <code>latest</code>, the newest release, so what they read matches what they downloaded. Every merge to <code>main</code> updates the <code>dev</code> version, which describes the next release while it is being built. A docs fix you merge therefore shows in <code>dev</code> at once and in <code>latest</code> with the next release. A link from before the docs had versions still works: it opens the same page under <code>latest</code>.</p>
 <p>Publishing is automatic. A merge to <code>main</code> and a release tag each run <code>.github/workflows/doc.yaml</code>, which checks the docs with <code>make docs/build</code> and then publishes them with <code>docs/publish_docs.py</code>. That script's header lists which version each tag publishes.</p>
+<h2 id="withdraw-a-release">Withdraw a release</h2>
+<p>A release with a serious fault is withdrawn, not deleted. Its page stays up, and its notes open with a line that says why. The app reads that line and warns every organiser whose server runs the release. Refer to <a href="../../user-guide/install/update-check/#when-your-version-was-withdrawn">When your version was withdrawn</a> for what they see.</p>
+<p>Edit the release's notes on GitHub so that they begin with a blockquote in exactly this form:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="k">&gt; </span><span class="ge">**Withdrawn:** this release can leave pool winners out of the knockout. Use [2.8.1 or later](https://github.com/gitrgoliveira/bracket-creator/releases/latest).</span>
+</code></pre></div>
+<ul>
+<li>The marker <code>&gt; **Withdrawn:**</code> must be the first text in the notes. Anything above it, a heading included, hides it from the app.</li>
+<li>The app shows the first sentence only, so put the reason there. Say what can go wrong in words an organiser understands.</li>
+<li>Keep that sentence within 160 characters. A longer one is cut.</li>
+<li>Links, bold, italics and code marks are removed, so the sentence must read well as plain text.</li>
+<li>The sentence may wrap over several lines, each starting with <code>&gt;</code>. An empty <code>&gt;</code> line ends it.</li>
+<li>The app adds which release to install, so that advice belongs in the second sentence, for people who read the page.</li>
+</ul>
+<p>Withdrawing covers one release at a time. When a fault reaches several releases, mark each one. A running server learns of it at its next daily check, or when it restarts.</p>
+<p>The app never offers a withdrawn release as the update. If the newest release is the faulty one, mark it at once, then publish the fix as a new release.</p>
 <h2 id="create-a-commit">Create a commit</h2>
 <p>We use Conventional Commits, so write commit messages in that format.</p>
 <p>Refer to <a href="https://www.conventionalcommits.org">Conventional Commits</a> for the specification.</p>

@@ -18,7 +18,7 @@
         <link rel="prev" href="../install/">
       
       
-        <link rel="next" href="../../commands/launch/">
+        <link rel="next" href="../update-check/">
       
       
         
@@ -1337,6 +1337,8 @@
       
         
       
+        
+      
     
     
     
@@ -1556,6 +1558,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#update-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Update check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#backups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1581,6 +1594,33 @@
   
 </nav>
       
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -2425,6 +2465,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#update-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Update check
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#backups" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2528,6 +2579,14 @@
 <p>Do not strip or rewrite the <code>Cache-Control</code>, <code>ETag</code>, <code>Content-Encoding</code> and <code>Vary</code> headers in your proxy, and do not add your own cache for <code>/dist/</code> that ignores them. The Caddy setup in the ready-made deployments needs nothing extra.</p>
 <h2 id="building-from-source">Building from source</h2>
 <p><code>make go/build</code> builds the front end first, with <code>make frontend/build</code>, and then the binary. The front end build needs Node.js, because it runs a pinned esbuild through <code>npx</code>. It also downloads the four Preact files once, and again only when the saved copies do not match their checksums. A packager without <code>npx</code> stages esbuild first and passes it in: <code>make frontend/build ESBUILD=/path/to/esbuild</code>. The binary holds the whole front end, so rebuild it after any change to the web files.</p>
+<h2 id="update-check">Update check</h2>
+<p>The server asks GitHub once a day whether a newer release exists, and tells the organiser on the admin pages. It needs outgoing HTTPS to <code>api.github.com</code>. Where that is blocked, the check fails quietly and the app works as usual. The lean images carry their own certificate roots, so there is nothing to mount.</p>
+<p>To stop the app contacting GitHub, set <code>NO_UPDATE_CHECK=true</code>:</p>
+<ul>
+<li><strong>Docker baseline:</strong> set it in <code>app.env</code>, then run <code>docker compose up -d</code>.</li>
+<li><strong>GCP and Oracle:</strong> set <code>no_update_check = true</code> in <code>terraform.tfvars</code> before the first <code>terraform apply</code>. Terraform writes it into <code>app.env</code> when it creates the instance, and Terraform does not change a running instance afterwards. On one that is already running, also set <code>NO_UPDATE_CHECK=true</code> in <code>/opt/app/app.env</code> (change the line if it is there, add it if not), then run <code>sudo docker compose up -d</code> in <code>/opt/app</code>.</li>
+</ul>
+<p>Refer to <a href="../update-check/">Check for updates</a> for what the request carries and what the organiser sees.</p>
 <h2 id="backups">Backups</h2>
 <p>The app keeps its daily backup copies in the <code>backups/</code> folder of the data directory, on the server's own disk. Download a backup from the admin console to keep a copy off the server, before the event and after each round. Refer to <a href="../../organisers/backup-and-restore/">Backup and restore</a>.</p>
 <h2 id="what-still-needs-printing">What still needs printing</h2>

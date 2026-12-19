@@ -15,7 +15,7 @@
       
       
       
-        <link rel="prev" href="../../install/hosting/">
+        <link rel="prev" href="../../install/update-check/">
       
       
         <link rel="next" href="../mobile-app/">
@@ -1335,6 +1335,8 @@
       
         
       
+        
+      
     
     
     
@@ -1446,6 +1448,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -2490,9 +2519,25 @@
 
 <h1 id="launch">launch</h1>
 <p>Running <code>bracket-creator</code> with no command opens the tournament app the way a double-click does. It is what the Start-menu entry, the Mac app and the Linux application menu start.</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bracket-creator
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>bracket-creator [--no-update-check]
 </code></pre></div>
-<p>It takes no flags and no arguments: a word after it that is not a command is an error. <code>bracket-creator --help</code> lists the commands.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--no-update-check</code></td>
+<td>unset (or <code>$NO_UPDATE_CHECK=true</code>)</td>
+<td>Never ask GitHub whether a newer release exists. Refer to <a href="../../install/update-check/">Check for updates</a>.</td>
+</tr>
+</tbody>
+</table>
+<p>It takes no arguments: a word after it that is not a command is an error. <code>bracket-creator --help</code> lists the commands.</p>
 <h2 id="what-it-does">What it does</h2>
 <ol>
 <li>It looks for Bracket Creator already opened this way on this computer, on ports 8080 to 8099. If it finds one, it opens the browser there and stops. A <code>bracket-creator mobile-app</code> started in a terminal does not count: the new copy passes over its port and starts on its own.</li>
@@ -2548,6 +2593,10 @@
 <td>Opens the open tournament's folder in the file manager.</td>
 </tr>
 <tr>
+<td><strong>Check for updates: On</strong> or <strong>Off</strong></td>
+<td>Selecting it switches the <a href="../../install/update-check/">check for a newer release</a> on or off. Greyed, it reads <strong>Check for updates: Off (start option)</strong> when the flag or the variable switched the check off.</td>
+</tr>
+<tr>
 <td><strong>Quit Bracket Creator</strong></td>
 <td>Stops the app. While matches are running it reads, for example, <strong>Quit (2 matches running: courts disconnect)</strong>.</td>
 </tr>
@@ -2581,6 +2630,10 @@
 <td><code>SSE_MAX_CLIENTS</code></td>
 <td>The most devices that can follow live updates at once, 5000 unless set.</td>
 </tr>
+<tr>
+<td><code>NO_UPDATE_CHECK</code></td>
+<td>As for <a href="../mobile-app/#environment-variables">mobile-app</a>. It wins over the icon's menu.</td>
+</tr>
 </tbody>
 </table>
 <p><code>TOURNAMENT_DATA_DIR</code> and <code>BIND_ADDRESS</code> are not read: the folder is picked on the folder page, and the app always listens on the hall network. Locked mode is not offered. <code>LOCK_PASSWORD</code> counts as set unless it is empty or one of <code>0</code>, <code>f</code>, <code>F</code>, <code>false</code>, <code>FALSE</code> or <code>False</code>. If it is set, or <code>TOURNAMENT_PASSWORD_HASH</code> is set, Bracket Creator says so on the terminal, in the launch log and on the folder page, and ignores them. To run with a locked password, start it with <code>bracket-creator mobile-app --lock-password</code>.</p>
@@ -2597,7 +2650,7 @@
 </thead>
 <tbody>
 <tr>
-<td>Recent tournaments</td>
+<td>Recent tournaments, and whether the check for updates is off</td>
 <td><code>%APPDATA%\bracket-creator\launcher.json</code></td>
 <td><code>~/Library/Application Support/bracket-creator/launcher.json</code></td>
 <td><code>~/.config/bracket-creator/launcher.json</code></td>

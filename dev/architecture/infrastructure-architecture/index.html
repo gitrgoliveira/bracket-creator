@@ -1326,6 +1326,8 @@
       
         
       
+        
+      
     
     
     
@@ -1437,6 +1439,33 @@
     
   
   Host the tournament app
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/install/update-check/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Check for updates
 
     
   </span>
@@ -3004,9 +3033,10 @@ viewers download 2.1 MB gzipped instead of 10.3 MB (25.7 MB instead of 128.3 MB 
     net["Network&lt;br/&gt;PORT · BIND_ADDRESS"] --&gt; app["mobile-app&lt;br/&gt;startup"]
     data["Data&lt;br/&gt;TOURNAMENT_DATA_DIR"] --&gt; app
     auth["Auth&lt;br/&gt;LOCK_PASSWORD&lt;br/&gt;TOURNAMENT_PASSWORD_HASH"] --&gt; app
-    lim["Limits and features&lt;br/&gt;SSE_MAX_CLIENTS&lt;br/&gt;TRUSTED_PROXIES&lt;br/&gt;ENABLE_TOURNAMENT_SCHEDULE"] --&gt; app</code></pre>
+    lim["Limits and features&lt;br/&gt;SSE_MAX_CLIENTS&lt;br/&gt;TRUSTED_PROXIES&lt;br/&gt;NO_UPDATE_CHECK&lt;br/&gt;ENABLE_TOURNAMENT_SCHEDULE"] --&gt; app</code></pre>
 <p>Each variable has a command-line flag where the table lists one; a flag given on the command
-line wins over its variable.</p>
+line wins over its variable. The update check is the exception: the flag or the variable alone
+switches it off.</p>
 <table>
 <thead>
 <tr>
@@ -3060,6 +3090,18 @@ line wins over its variable.</p>
 <td>IP addresses and CIDR ranges of the proxies allowed to name a visitor's address (<code>X-Forwarded-For</code>, <code>X-Real-IP</code>) for the per-address rate limit; the Compose files set it to Caddy's fixed address on their network, <code>172.30.42.2</code></td>
 </tr>
 <tr>
+<td><code>NO_UPDATE_CHECK</code></td>
+<td><code>--no-update-check</code></td>
+<td>false</td>
+<td>never ask GitHub whether a newer release exists (refer to <a href="../network-architecture/#the-one-outside-call">The one outside call</a>)</td>
+</tr>
+<tr>
+<td><code>UPDATE_CHECK_URL</code></td>
+<td>(none)</td>
+<td>GitHub's releases API</td>
+<td>for development only: where the update check reads releases, accepted only on this computer (refer to <a href="../../dev-guide/contributing/#try-the-update-notice">Try the update notice</a>)</td>
+</tr>
+<tr>
 <td><code>ENABLE_TOURNAMENT_SCHEDULE</code></td>
 <td>(none)</td>
 <td>off</td>
@@ -3074,7 +3116,7 @@ are written to a protected, root-owned file on the instance, never baked into th
 <li><strong>Stateless app, stateful disk</strong>: the container can be recreated freely. Only the data volume
   matters. Auto-restart + a persistent disk = self-healing after reboots.</li>
 <li><strong>Zero-dependency runtime</strong>: no DB, no cache, no message broker. Only the binary, a TLS proxy,
-  and a disk.</li>
+  and a disk. The daily update check needs the internet, and nothing depends on its answer.</li>
 <li><strong>Graceful shutdown</strong> (30 s): lets in-flight writes finish and SSE streams close cleanly before
   a container restart. It then takes the closing backup copy if the data changed since the newest
   daily copy.</li>

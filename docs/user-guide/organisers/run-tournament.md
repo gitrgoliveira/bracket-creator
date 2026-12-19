@@ -60,7 +60,7 @@ The main fields come first, and a tournament needs all of them. On this form and
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.
 - **Number of shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
-- **Tournament type**: **Officiated** or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
+- **Tournament type**: **Officiated**, which is chosen when the form opens, or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
 - **Admin password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
 
 Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:

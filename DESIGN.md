@@ -227,8 +227,8 @@ Reuse these queries rather than inventing new ones. Reduced motion is handled se
 |---|---|---|
 | Connectors | 0 | SVG lines under bracket cards |
 | Cards | 1 | `.bc-match` |
-| Viewer tabs | 9 | `.viewer__tabs` |
-| Viewer head | 10 | `.viewer__head` |
+| Viewer tabs | 11 | `.viewer__tabs` |
+| Viewer head | 12 | `.viewer__head` |
 | Team sheet footer dock | 20 | `.scoring-panel--team .editor-modal__foot--nav` (its pinned header sits at 9) |
 | Draw review swap banner | 25 | `.swap-mode--pinned`, under the top bar |
 | Court control strip | 29 | `.shiaijo-control`, just under the top bar |

@@ -432,8 +432,8 @@ func respondTournamentRefusal(c *gin.Context, err error) {
 	var ve *ValidationError
 	if errors.As(err, &fr) {
 		ve = &fr.ValidationError
-	} else if !errors.As(err, &ve) {
-		ve = nil
+	} else {
+		errors.As(err, &ve)
 	}
 	if ve != nil && ve.Field != "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "field": ve.Field, "message": ve.Message})

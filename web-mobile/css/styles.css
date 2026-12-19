@@ -1240,6 +1240,16 @@ a:hover {
   letter-spacing: 0.01em;
 }
 
+/* The red asterisk on a field that must be filled in. A field without one is
+   optional, so no label says "(optional)" beside it. The empty alternative text
+   keeps the asterisk out of the label a screen reader reads: the input itself
+   says it is required. */
+.field__label--required::after {
+  content: " *";
+  content: " *" / "";
+  color: var(--red);
+}
+
 .field__hint {
   font-size: 12px;
   color: var(--ink-3);

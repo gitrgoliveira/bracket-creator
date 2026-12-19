@@ -116,6 +116,32 @@ describe('the two tournament forms read the same', () => {
   });
 });
 
+// The red asterisk (the label's field__label--required) is the one sign of a
+// field that must be filled in, so it has to sit on exactly the inputs that say
+// they are required, and no label says "optional" in words.
+describe('the required mark', () => {
+  const marked = (container) => [...container.querySelectorAll('.field__label--required')].map((el) => el.textContent);
+  const required = (container) => [...container.querySelectorAll('input')]
+    .filter((el) => el.required || el.getAttribute('aria-required') === 'true')
+    .map((el) => container.querySelector(`label[for="${el.id}"]`).textContent);
+  const main = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Number of shiaijo (courts)'];
+  const sponsor = ['Sponsor name', 'Logo (PNG or JPEG, \u22641 MB)'];
+
+  it('marks what a new tournament needs, the admin password included', async () => {
+    const { container } = await mountCreate();
+    expect(marked(container)).toEqual([...main, 'Admin password', ...sponsor]);
+    expect(required(container)).toEqual(marked(container));
+    expect(readForm(container).filter((label) => /optional/i.test(label))).toEqual([]);
+  });
+
+  it('leaves the password unmarked on Edit details, where blank keeps the current one', async () => {
+    const { container } = await mountEdit();
+    expect(marked(container)).toEqual([...main, ...sponsor]);
+    expect(required(container)).toEqual(marked(container));
+    expect(readForm(container).filter((label) => /optional/i.test(label))).toEqual([]);
+  });
+});
+
 describe('Competitor names follows the type on a new tournament', () => {
   it('shows only for Officiated, and a choice left alone is not sent', async () => {
     await mountCreate();

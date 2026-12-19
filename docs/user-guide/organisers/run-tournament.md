@@ -55,7 +55,7 @@ What other devices see while no tournament exists:
 
 Create the tournament yourself before you share the address.
 
-The main fields come first, and only these are needed to create the tournament:
+The main fields come first. A red asterisk marks each field you must fill in, and a field without one can be left blank:
 
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.
@@ -226,7 +226,7 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 
 ## Branding and sponsors
 
-**Branding** and **Sponsors** are the last two sections of the same form, on **Edit details** and on the new tournament form. All fields are optional; the default kendo theme applies when nothing is configured.
+**Branding** and **Sponsors** are the last two sections of the same form, on **Edit details** and on the new tournament form. You can leave both empty, and the default kendo theme then applies. To add a sponsor, fill in its name and logo, the two fields marked with a red asterisk.
 
 - **Browser tab / window title**: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".
 - **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.

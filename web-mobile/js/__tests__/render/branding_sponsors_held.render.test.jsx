@@ -216,7 +216,7 @@ describe('Sponsors, held', () => {
 
     const file = image('crest.png');
     await type('Sponsor name', ' Northside Bogu Repairs ');
-    await type('Link (optional)', 'https://northside.example');
+    await type('Link', 'https://northside.example');
     await choose(logoInput(), [file]);
     await click(addButton());
 
@@ -328,9 +328,9 @@ describe('Sponsors, held', () => {
     await type('Sponsor name', 'Northside');
     await choose(logoInput(), [image('crest.png')]);
     for (const bad of ['northside.example', 'https://', 'https://me@northside.example']) {
-      await type('Link (optional)', bad);
+      await type('Link', bad);
       await click(addButton());
-      expect(screen.getByLabelText('Link (optional)').nextElementSibling.textContent).toContain('The link must be a full web address');
+      expect(screen.getByLabelText('Link').nextElementSibling.textContent).toContain('The link must be a full web address');
     }
     expect(onList).not.toHaveBeenCalled();
   });
@@ -371,7 +371,7 @@ describe('Sponsors, held', () => {
     render(<HeldSponsorsHost errorField="sponsorLogo" error="Choose a logo for X, or clear its name. A sponsor needs both." fieldRefs={refs} />);
     expect(logoInput().nextElementSibling.textContent).toContain('A sponsor needs both.');
     expect(refs.sponsorLogo).toBe(logoInput());
-    expect(refs.sponsorLink).toBe(screen.getByLabelText('Link (optional)'));
+    expect(refs.sponsorLink).toBe(screen.getByLabelText('Link'));
   });
 
   it('judges a draft the way Create tournament does', () => {

@@ -76,25 +76,26 @@ export function sponsorDraftProblem(draft) {
 }
 
 // SponsorFields: the boxes a sponsor is filled in with, the same on both forms.
-// `problemOf(field)` is the mistake to show beside a field, if any.
+// `problemOf(field)` is the mistake to show beside a field, if any. The name and
+// the logo carry the required mark: a sponsor cannot be added without them.
 function SponsorFields({ name, link, onName, onLink, onFile, logoRef, linkRef, problemOf }) {
   const linkProblem = problemOf ? problemOf("sponsorLink") : null;
   const logoProblem = problemOf ? problemOf("sponsorLogo") : null;
   return (
     <>
       <div className="field">
-        <label className="field__label" htmlFor="sponsor-name">Sponsor name</label>
-        <input id="sponsor-name" className="input" value={name} onChange={(e) => onName(e.target.value)} placeholder="Acme Corp" maxLength={80} />
+        <label className="field__label field__label--required" htmlFor="sponsor-name">Sponsor name</label>
+        <input id="sponsor-name" className="input" value={name} onChange={(e) => onName(e.target.value)} placeholder="Acme Corp" maxLength={80} aria-required="true" />
       </div>
       <div className="field">
-        <label className="field__label" htmlFor="sponsor-link">Link (optional)</label>
+        <label className="field__label" htmlFor="sponsor-link">Link</label>
         <input id="sponsor-link" ref={linkRef} className="input" value={link} onChange={(e) => onLink(e.target.value)} placeholder="https://acme.example" maxLength={500} {...inputErrorProps("sponsor-link", linkProblem, ["sponsor-link-hint"])} />
         <InputError inputId="sponsor-link" message={linkProblem} />
         <div id="sponsor-link-hint" className="field__hint">Opens in a new tab on the viewer surface.</div>
       </div>
       <div className="field">
-        <label className="field__label" htmlFor="sponsor-logo">Logo (PNG or JPEG, ≤1 MB)</label>
-        <input id="sponsor-logo" ref={logoRef} type="file" accept="image/png,image/jpeg" onChange={onFile} {...inputErrorProps("sponsor-logo", logoProblem, ["sponsor-logo-hint"])} />
+        <label className="field__label field__label--required" htmlFor="sponsor-logo">Logo (PNG or JPEG, ≤1 MB)</label>
+        <input id="sponsor-logo" ref={logoRef} type="file" accept="image/png,image/jpeg" onChange={onFile} aria-required="true" {...inputErrorProps("sponsor-logo", logoProblem, ["sponsor-logo-hint"])} />
         <InputError inputId="sponsor-logo" message={logoProblem} />
         <div id="sponsor-logo-hint" className="field__hint">Landscape (wide) image recommended: logos display as a small strip.</div>
       </div>

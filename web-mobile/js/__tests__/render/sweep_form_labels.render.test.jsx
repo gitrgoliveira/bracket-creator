@@ -108,7 +108,7 @@ describe('the branding and sponsor managers', () => {
   it('names the sponsor fields', () => {
     render(<SponsorsManager tournament={tournament} password="pw" showToast={noop} />);
     expect(screen.getByLabelText('Sponsor name').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Link (optional)').tagName).toBe('INPUT');
+    expect(screen.getByLabelText('Link').tagName).toBe('INPUT');
     expect(screen.getByLabelText(/^Logo/).type).toBe('file');
   });
 });

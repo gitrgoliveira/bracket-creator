@@ -398,7 +398,7 @@ function PasswordField({ form, locked, values, onChange, shared }) {
   const create = form === "create";
   return (
     <div className="field" style={{ marginBottom: 0 }}>
-      <label className="field__label" htmlFor={props.id}>{create && locked ? "Admin password (from TOURNAMENT_PASSWORD_HASH)" : "Admin password"}</label>
+      <label className={create ? "field__label field__label--required" : "field__label"} htmlFor={props.id}>{create && locked ? "Admin password (from TOURNAMENT_PASSWORD_HASH)" : "Admin password"}</label>
       <input
         {...props}
         className="input"
@@ -439,20 +439,20 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
   return (
     <div className="tform tform-main">
       <div className="field">
-        <label className="field__label" htmlFor={nameProps.id}>Tournament name</label>
+        <label className="field__label field__label--required" htmlFor={nameProps.id}>Tournament name</label>
         <input {...nameProps} className="input" autoFocus={!!autoFocusName} maxLength={TOURNAMENT_MAX_LEN.name} value={values.name || ""} onChange={(e) => onChange("name", e.target.value)} placeholder="e.g. London Cup 2026" required />
         {line("name")}
       </div>
       <div className="row">
         <div className="field">
-          <label className="field__label" htmlFor={dateProps.id}>Start date (Day 1)</label>
+          <label className="field__label field__label--required" htmlFor={dateProps.id}>Start date (Day 1)</label>
           {/* The picker offers only the years validateAndNormalizeDate takes. */}
           <input {...dateProps} className="input" type="date" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(values.date || "")} onChange={(e) => onChange("date", isoToDmy(e.target.value))} required />
           {line("date")}
           <div id={hintId(idPrefix, "date")} className="field__hint">{TOURNAMENT_START_HINT}</div>
         </div>
         <div className="field">
-          <label className="field__label" htmlFor={daysProps.id}>Duration in days</label>
+          <label className="field__label field__label--required" htmlFor={daysProps.id}>Duration in days</label>
           {/* decideNumericUpdate keeps a cleared box as NaN, shown empty. */}
           <input {...daysProps} className="input" type="number" min="1" max={MAX_TOURNAMENT_DURATION_DAYS} step="1" value={numberValue(values.durationDays)} onChange={(e) => onChange("durationDays", decideNumericUpdate(e.target.value, 1).value)} style={{ maxWidth: 100 }} required />
           {line("durationDays")}
@@ -466,7 +466,7 @@ export function TournamentMainFields({ values, onChange, errorField, error, fiel
         <div id={hintId(idPrefix, "venue")} className="field__hint">The name of the hall or building. Shown with the date under the tournament name, and in the preview of a shared link. Its street address goes in Venue address, under Public information.</div>
       </div>
       <div className="field">
-        <label className="field__label" htmlFor={courtsProps.id}>Number of shiaijo (courts)</label>
+        <label className="field__label field__label--required" htmlFor={courtsProps.id}>Number of shiaijo (courts)</label>
         <input {...courtsProps} className="input" type="number" min="1" max={MAX_COURTS} step="1" value={numberValue(values.courts)} onChange={(e) => onChange("courts", decideNumericUpdate(e.target.value, 1).value)} required />
         {line("courts")}
         <div id={hintId(idPrefix, "courts")} className="field__hint">{`Enter a number (1-${MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>

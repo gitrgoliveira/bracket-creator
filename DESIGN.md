@@ -146,7 +146,7 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. `--fs-title-page` (26px) 
 
 `9 / 11 / 14 / 24` are real sizes of the scale. The two `8` px rules (`.hansoku-dot--sm`, `.team-header__color`) are used by no component and can be deleted, and the `20` px values (`.auth__title`, `.viewer-nav-card__icon`, `.rd-headline__metric`, `.rd-tag--lg .rd-tag__value`, and the lineup panel's "Lineup for this match" heading, set inline) are not on the scale: reconcile when next touching those.
 
-Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (competitor names and the "vs" in the compact score editor, the watchlist hero's court letter); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
+Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (for example competitor names and the "vs" in the compact score editor, and the watchlist hero's court letter); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
 
 ### Spacing
 

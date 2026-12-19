@@ -9,6 +9,9 @@ import { render, screen, act, fireEvent, cleanup } from '@testing-library/react'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { stubPictures } from '../helpers/stub_pictures.js';
+import { goToFolderPage } from '../../launch_api.jsx';
+
+vi.mock('../../launch_api.jsx', async (importOriginal) => ({ ...(await importOriginal()), goToFolderPage: vi.fn() }));
 
 const API = { uploadBrandingLogo: vi.fn(), uploadSponsor: vi.fn() };
 let restoreGlobals;
@@ -249,6 +252,18 @@ describe('a create that got no answer', () => {
     expect(sentPassword(1)).toBe('chosen-pass');
   });
 
+  it('keeps the form and its message up when a second press is refused, so the page that has learned of the tournament does not swap it for the sign-in', async () => {
+    const { onCreated, onCreating } = await mount();
+    await choose(logoLabel, image('logo.png'));
+    post.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await create();
+    post.mockResolvedValueOnce(answer(401, { error: 'invalid admin password' }));
+    await create();
+    expect(screen.getByTestId('create-tournament-error')).toHaveTextContent('This server already has a tournament. Reload this page and sign in with its admin password.');
+    expect(onCreating.mock.calls).toEqual([[true], [true]]);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
   it('says what to do when the server already holds a tournament with another password', async () => {
     await mount();
     post.mockResolvedValueOnce(answer(401, { error: 'invalid admin password' }));
@@ -261,6 +276,16 @@ describe('a create that got no answer', () => {
     await mount();
     post.mockResolvedValueOnce(answer(401, { error: 'invalid admin password' }));
     await create();
+    expect(window.sessionStorage.getItem('bcSoughtPage')).toBeNull();
+  });
+});
+
+describe('leaving for the folder page', () => {
+  it('forgets the public page this tab sought, so the next tournament opened here asks for its sign-in', async () => {
+    window.sessionStorage.setItem('bcSoughtPage', '/competitions/x');
+    await mount({ authConfig: { mode: 'file', launch: { canChooseFolder: true } } });
+    await click('Open another tournament');
+    expect(goToFolderPage).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem('bcSoughtPage')).toBeNull();
   });
 });

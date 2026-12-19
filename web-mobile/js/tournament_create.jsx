@@ -144,6 +144,14 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
   useUnsavedInput(JSON.stringify(values) !== JSON.stringify(initial) || !!theme || logoOnLobby
     || !!heldLogo || heldSponsors.length > 0 || !sponsorDraftIsEmpty(sponsorDraft));
 
+  // Leaving for the folder page: the public page this tab sought belonged to
+  // the empty server, so the next tournament opened here must not send the
+  // organiser back to it.
+  const openAnother = () => {
+    takeSoughtPage();
+    goToFolderPage();
+  };
+
   const savingRef = useRef(false);
   // An earlier Create Tournament got no answer, so it may have landed: see submit.
   const unansweredRef = useRef(false);
@@ -232,8 +240,9 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
       // A create that got no answer (or only a gateway's) may have landed, and
       // the page may learn of the tournament by a push before the retry: the
       // form stays up (the held logo and sponsors with it) until a second press
-      // is answered.
-      if (!createGotNoAnswer(err)) onCreating(false);
+      // makes the tournament, and a second press the server refuses keeps it up
+      // too, so its message is read here and not behind the sign-in.
+      if (!unansweredRef.current && !createGotNoAnswer(err)) onCreating(false);
       if (mountedRef.current) {
         setSaving(false);
         showCreateFailure(err, rows);
@@ -317,7 +326,7 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
                   ? <>This tournament will be kept in <span className="folder-where__path">{launch.folder}</span>. Not the folder you meant?</>
                   : "Not the folder you meant?"}
               </div>
-              <button type="button" className="btn" onClick={goToFolderPage}>Open another tournament</button>
+              <button type="button" className="btn" onClick={openAnother}>Open another tournament</button>
               {stopOffered && <StopLaunchButton />}
             </div>
           )}

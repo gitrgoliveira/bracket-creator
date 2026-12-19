@@ -472,10 +472,10 @@ If you add new viewer surfaces, design for the 480px-shell mobile case first and
 
 A running match is signalled in three ways, and each page carries the ones that suit it:
 1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more"). Its label carries a `.dot--running`.
-2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier. The public schedule rows show this modifier alone, with no dot.
+2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier. The public schedule rows show this modifier alone, with no dot. Other rows, such as the numbered pool match rows, carry the shared `.is-running` class.
 3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the `StatusBadge` of a pools or knockout competition on the public home and competition pages (`showRunningDot`), the "Now" labels on those two pages, and the "Now" chip of the court console.
 
-No page has to carry all three. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier is.
+No page has to carry all three. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is.
 
 Match-decision visual suffixes are documented in [§4 Match cards](#match-cards--bc-match).
 

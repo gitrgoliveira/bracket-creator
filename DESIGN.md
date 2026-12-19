@@ -46,7 +46,7 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 
    Hue inside a pulse follows the token table (§3), not a fixed two-value vocabulary: `--danger`/red for a warning that risks data (the dropped-connection dot), `--accent`/navy for an expected action rooted in the running/court language (`.daihyosen-controls--tied`, waiting on a rep bout). A pulse may also depart from its token's usual hue where the surface's own contrast demands it (the sustained-outage strip is solid red, so its dot pulses white/`--accent-fg` rather than red-on-red): that's a contrast accommodation, not a new hue rule, and doesn't license inventing others.
 
-   Progress indicators (the loading spinner's rotation, the "Syncing…" dot's opacity fade) sit outside this principle entirely: they mean "work is under way," not "look here," so they may animate without being either a warning or an action. What keeps them distinct from a pulse is that they run only while the work does, and stop when it finishes.
+   Progress indicators (the loading spinner's rotation, the lobby's page-cycle bar) sit outside this principle entirely: they mean "work is under way," not "look here," so they may animate without being either a warning or an action. What keeps them distinct from a pulse is that they run only while the work does, and stop when it finishes.
 4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css](web-mobile/css/styles.css). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
 5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → draw-ready → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
 6. **Domain coupling is allowed.** Class names like `.bc-tree`, `.pool__table`, `.podium-step` exist because they map 1:1 to bracket concepts. Don't generalize a `.match-card` into a `.list-row`: readability wins.
@@ -146,7 +146,7 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. `--fs-title-page` (26px) 
 
 `9 / 11 / 14 / 24` are real sizes of the scale. The two `8` px rules (`.hansoku-dot--sm`, `.team-header__color`) are used by no component and can be deleted, and the `20` px values (`.auth__title`, `.viewer-nav-card__icon`, `.rd-headline__metric`, `.rd-tag--lg .rd-tag__value`, and the lineup panel's "Lineup for this match" heading, set inline) are not on the scale: reconcile when next touching those.
 
-Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (podium step numbers, running strip); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
+Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (competitor names and the "vs" in the compact score editor, the watchlist hero's court letter); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
 
 ### Spacing
 
@@ -381,7 +381,7 @@ Row modifiers on `<tr>` inside `.pool__table`:
 
 ### Toasts: `.toast`
 
-Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.jsx](web-mobile/js/toast_queue.jsx) holds; `showToast` (app.jsx) hands each toast to its `pushToast`. One toast shows at a time and toasts never stack. A success toast dismisses itself after 2.7s, and a newer toast replaces it at once when none is waiting. An error, a warning or a queue alert is latched: it shows for 8s with a dismiss button, is never replaced, and later toasts wait behind it in arrival order.
+Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.jsx](web-mobile/js/toast_queue.jsx) holds; `showToast` (app.jsx) hands each toast to its `pushToast`. One toast shows at a time and toasts never stack. A success toast dismisses itself after 2.7s, and a newer toast replaces it at once when none is waiting. An error, a warning or a queue alert other than the "N sent" one is latched: it shows for 8s with a dismiss button, is never replaced, and later toasts wait behind it in arrival order.
 
 ### Segmented control: `.seg`
 
@@ -389,13 +389,13 @@ Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.j
 
 ### Viewer head & tabs: `.viewer__head`, `.viewer__tabs`
 
-[styles.css](web-mobile/css/styles.css): `.viewer__head`, `.viewer__tabs`. Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-10), `.viewer__tabs` is the secondary nav below it (z-9). `.viewer__head--hero` swaps to an `--accent` background on the public home page.
+[styles.css](web-mobile/css/styles.css): `.viewer__head`, `.viewer__tabs`. Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-12), `.viewer__tabs` is the secondary nav below it (z-11). `.viewer__head--hero` swaps to an `--accent` background on the public home page.
 
 ### Score input: `.sb-match`, `.ipt-btn`
 
 [styles.css](web-mobile/css/styles.css): `.scoring-board` and `.ipt-btn`. Operator-critical widget for entering ippon, rendered by the individual score editor ([admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx)). Layout: `.scoring-board` wraps `.sb-match`, three columns: `.sb-side` (Shiro), `.sb-center`, `.sb-side` (Aka). Each side is `.sb-side--shiro` or `.sb-side--aka`, which carries the side's tint (see Aka/Shiro side treatment), plus `.sb-name` and the button grid `.sb-points-grid`. There is no visible side badge: the side is named by an `sr-only` `SideLabel` ([side_cell.jsx](web-mobile/js/side_cell.jsx)).
 
-- **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover: a resting red fill read as an alert). A button has no filled or active state; what has been scored shows in the centre.
+- **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover, since a resting red fill reads as an alert). A button has no filled or active state; what has been scored shows in the centre.
 - **The centre** (`.sb-center > .sb-center__marks`) shows the scored marks as `.sb-slot` buttons in `.sb-slots--shiro` and `.sb-slots--aka`, either side of `.sb-vs`. A scored mark is `.sb-slot--filled`, and tapping it removes it. `.sb-draw-toggle` sits below; while it is on, `.sb-vs--quiet` hides the "VS". Fouls show in `.sb-fouls`.
 - **The team editor** ([admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx)) reuses `.sb-match`, `.sb-side--{shiro,aka}`, `.sb-name` and `.sb-center`/`.sb-vs` as its header only ([admin_scoring_team_frame.jsx](web-mobile/js/admin_scoring_team_frame.jsx)). Its ippon buttons are `.ipt-btn.ipt-btn--sm` on each bout row ([admin_scoring_team_bout_row.jsx](web-mobile/js/admin_scoring_team_bout_row.jsx)).
 - **The engi editor** has its own `.engi-side` cards and `.engi-counter__btn` flag counters, since it counts flags rather than ippon.
@@ -416,7 +416,7 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 ### Podium: `.podium-step--{1,2,3}`
 
-Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`. The awards view's place accents (the trophy and medal icons, and each podium step's 4px top border) are `--gold`, `--silver` and `--bronze` in `:root`.
+A league's awards use a three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`, and each step has a 4px top border in its place accent. Other competitions use `.awards-hero` for 1st and `.awards-row` for 2nd and the joint 3rds, where the accent colours the icon only. The place accents (the trophy and medal icons, and the league's top borders) are `--gold`, `--silver` and `--bronze` in `:root`.
 
 ### "My Match" hero: `.my-match`
 

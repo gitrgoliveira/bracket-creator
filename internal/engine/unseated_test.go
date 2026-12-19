@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
@@ -364,4 +365,43 @@ func TestSummariseUnseated_CountsAndReadsNothingForAWholeKnockout(t *testing.T) 
 	got, err = SummariseUnseated(nil, comp, nil, nil)
 	require.NoError(t, err)
 	assert.Nil(t, got, "a bracket or pools that did not load say nothing")
+}
+
+// Rebuild the knockout is a draw of the knockout (FR8): no shiaijo starts
+// earlier than the old knockout did there, and each match then waits for the
+// matches and pools that feed it and skips its own shiaijo's pauses. Here the
+// 2.8.0 bracket ran on A from 13:15, and B is held by a pause until 15:00.
+func TestRebuildKnockout_WaitsForItsFeedersAndEachShiaijosPauses(t *testing.T) {
+	eng, store, _ := setupShortKnockout(t, func(c *state.Competition) { c.Courts = []string{"A", "B"} })
+	tourn := &state.Tournament{
+		Courts:                   []string{"A", "B"},
+		ClockToElapsedMultiplier: 1,
+		Pauses:                   []state.Pause{{Name: "Lunch", Start: "09:00", Length: "6h", Courts: []string{"B"}}},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+	old, err := store.LoadBracket("short")
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"A": "13:15"}, clockStrings(knockoutStarts(old)))
+
+	_, err = eng.RebuildKnockout("short")
+	require.NoError(t, err)
+
+	bracket, err := store.LoadBracket("short")
+	require.NoError(t, err)
+	pm, err := store.LoadPoolMatches("short")
+	require.NoError(t, err)
+	comp, err := store.LoadCompetition("short")
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"A": "13:15", "B": "15:00"}, clockStrings(knockoutStarts(bracket)),
+		"A no earlier than the old knockout, B after its pause")
+	assertKnockoutWaits(t, bracket, pm, comp, tourn)
+}
+
+// clockStrings shows a per-shiaijo map of clock times as "HH:MM".
+func clockStrings(m map[string]time.Time) map[string]string {
+	out := map[string]string{}
+	for k, v := range m {
+		out[k] = v.Format(scheduleClockLayout)
+	}
+	return out
 }

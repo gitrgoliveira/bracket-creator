@@ -120,17 +120,27 @@ async function dismissEditor(page) {
 }
 
 // The competition calendar's fixture: a two-day tournament on shiaijo A and B
-// with an opening ceremony and a lunch every day, one drawn competition (its
-// times come from the draw), one in setup that carries an expected number (an
-// estimate), and a kachinuki competition on the second day. Built over the
-// HTTP API, which is allowed here because the calendar shows placed blocks,
-// not a bout or a point that an HTTP write could silently drop.
+// with an opening ceremony and a staggered lunch every day (shiaijo A eats
+// first, then shiaijo B, each lunch for one shiaijo, so its band covers that
+// column only and the public phone list names it on a second line), one drawn
+// competition (its times come from the draw), one in setup that carries an
+// expected number (an estimate), and a kachinuki competition on the second day.
+// Built over the HTTP API, which is allowed here because the calendar shows
+// placed blocks, not a bout or a point that an HTTP write could silently drop.
 const CAL_DATE_1 = '16-05-2026';
 const CAL_DATE_2 = '17-05-2026';
 const CAL_DRAWN = "Men's Individual";
 const CAL_SETUP = "Women's Individual";
+const CAL_OPENING = { name: 'Opening ceremony', start: '09:00', length: '30m', day: 0 };
 const CAL_PAUSES = [
-  { name: 'Opening ceremony', start: '09:00', length: '30m', day: 0 },
+  CAL_OPENING,
+  { name: 'Lunch', start: '12:30', length: '1h', day: 0, courts: ['A'] },
+  { name: 'Lunch', start: '13:00', length: '1h', day: 0, courts: ['B'] },
+];
+// The overlap fixture keeps one lunch for every shiaijo: its picture is about
+// two competitions on shiaijo C, and that lunch stops them too.
+const CAL_PAUSES_ONE_LUNCH = [
+  CAL_OPENING,
   { name: 'Lunch', start: '12:30', length: '1h', day: 0 },
 ];
 const CAL_ROSTER = [
@@ -189,7 +199,7 @@ const CAL_PAIR_SECOND = 'Ladies Individual';
 
 async function seedCalendarOverlap({ api }) {
   await api.tournament({
-    name: 'Spring Kendo Taikai 2026', date: CAL_DATE_1, durationDays: 2, courts: ['A', 'B', 'C'], pauses: CAL_PAUSES,
+    name: 'Spring Kendo Taikai 2026', date: CAL_DATE_1, durationDays: 2, courts: ['A', 'B', 'C'], pauses: CAL_PAUSES_ONE_LUNCH,
   });
   await api.competition('cal-mens', CAL_DRAWN, {
     date: CAL_DATE_1, courts: ['A', 'B'], startTime: '09:30',

@@ -6,10 +6,12 @@ import {
   parseClockTime,
   formatClockHHMM,
   pastMidnight,
-  dayBreaks,
-  replayCourt,
   overlaps,
+  skipBreaks,
+  firstOpen,
 } from '../calendar_rules.jsx';
+import { pauseCourts, pauseStopsMatches, blockMinutes } from '../pause_rules.jsx';
+import { snapStart } from '../calendar_move.jsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -18,54 +20,76 @@ const casesPath = resolve(__dirname, '../../../internal/engine/testdata/calendar
 const rawData = readFileSync(casesPath, 'utf8');
 const cases = JSON.parse(rawData);
 
-describe('dayBreaks (shared calendar_rule_cases.json)', () => {
-  cases.dayBreaks.forEach((tc) => {
-    it(tc.name, () => {
-      const windows = dayBreaks(tc.pauses, tc.date, tc.days);
-      expect(windows).toHaveLength(tc.expected.length);
-      tc.expected.forEach((exp, i) => {
-        expect(formatClockHHMM(windows[i].start)).toBe(exp.start);
-        expect(formatClockHHMM(windows[i].end)).toBe(exp.end);
+// The pause windows of a case's pauses that stop matches, in minutes, as the
+// calendar's breaks carry them: courts only for a pause that names some, and
+// then only the tournament's (pauseCourts).
+function caseWindows(tc) {
+  return tc.pauses.filter(pauseStopsMatches).map((p) => {
+    const start = parseClockTime(p.start);
+    return {
+      start,
+      end: start + blockMinutes(p.length),
+      ...(p.courts?.length ? { courts: pauseCourts(p, tc.courts) } : {}),
+    };
+  });
+}
+
+// The same windows in the calendar's break shape, which snapStart reads.
+function caseCalendarBreaks(tc) {
+  return tc.pauses.map((p) => {
+    const startMins = parseClockTime(p.start);
+    return {
+      startMins,
+      endMins: startMins + blockMinutes(p.length),
+      ...(p.matchesGoOn ? { matchesGoOn: true } : {}),
+      ...(p.courts?.length ? { courts: pauseCourts(p, tc.courts) } : {}),
+    };
+  });
+}
+
+describe('pauses per shiaijo (shared calendar_rule_cases.json)', () => {
+  expect(cases.shiaijoPauses.length).toBeGreaterThan(0);
+  cases.shiaijoPauses.forEach((tc) => {
+    describe(tc.name, () => {
+      it('pauseCourts says which shiaijo each pause holds', () => {
+        expect(tc.pauses.map((p) => pauseCourts(p, tc.courts))).toEqual(tc.holds);
+      });
+      it('skipBreaks takes a time on one shiaijo past its own pauses', () => {
+        const windows = caseWindows(tc);
+        tc.skip.forEach((sk) => {
+          expect(formatClockHHMM(skipBreaks(parseClockTime(sk.at), windows, sk.court)), `${sk.court} at ${sk.at}`).toBe(sk.expected);
+        });
+      });
+      it('firstOpen is the first time one shiaijo of a group is open', () => {
+        const windows = caseWindows(tc);
+        tc.firstOpen.forEach((fo) => {
+          expect(formatClockHHMM(firstOpen(parseClockTime(fo.at), windows, fo.courts)), `${fo.courts} at ${fo.at}`).toBe(fo.expected);
+        });
+      });
+      it('snapStart lands where the server would start a match', () => {
+        const breaks = caseCalendarBreaks(tc);
+        tc.skip.forEach((sk) => {
+          expect(formatClockHHMM(snapStart(parseClockTime(sk.at), breaks, [sk.court])), `${sk.court} at ${sk.at}`).toBe(sk.expected);
+        });
+        tc.firstOpen.forEach((fo) => {
+          expect(formatClockHHMM(snapStart(parseClockTime(fo.at), breaks, fo.courts)), `${fo.courts} at ${fo.at}`).toBe(fo.expected);
+        });
       });
     });
   });
 
-  it('tolerates undefined pauses and days', () => {
-    expect(dayBreaks(undefined, '01-07-2026', undefined)).toEqual([]);
+  it('skipBreaks with no shiaijo counts every window, a list included', () => {
+    const windows = [{ start: 720, end: 780, courts: ['B'] }];
+    expect(skipBreaks(725, windows)).toBe(780);
+    expect(skipBreaks(725, windows, 'A')).toBe(725);
+    expect(skipBreaks(725, windows, 'B')).toBe(780);
   });
 
-  it('uses day 1 when date is empty string', () => {
-    const pauses = [
-      { name: 'Day 1 Pause', start: '10:00', length: '30m', day: 1 },
-      { name: 'Day 2 Pause', start: '11:00', length: '30m', day: 2 },
-    ];
-    const days = ['01-07-2026', '02-07-2026'];
-    const windows = dayBreaks(pauses, '', days);
-    expect(windows).toHaveLength(1);
-    expect(formatClockHHMM(windows[0].start)).toBe('10:00');
-    expect(formatClockHHMM(windows[0].end)).toBe('10:30');
-  });
-});
-
-describe('replayCourt (shared calendar_rule_cases.json)', () => {
-  cases.replayCourt.forEach((tc) => {
-    it(tc.name, () => {
-      const start = parseClockTime(tc.start);
-      const breaks = tc.breaks.map((b) => ({
-        start: parseClockTime(b.start),
-        end: parseClockTime(b.end),
-      }));
-      const result = replayCourt(start, { runs: tc.runs, bufferPct: tc.bufferPct }, breaks);
-      expect(Math.round(result.duration)).toBe(tc.expectedDurationMinutes);
-      expect(formatClockHHMM(result.end)).toBe(tc.expectedEnd);
-    });
-  });
-
-  it('returns end === start and duration 0 when recipe has no runs', () => {
-    const start = 540;
-    const res = replayCourt(start, { runs: [], bufferPct: 10 }, []);
-    expect(res.end).toBe(start);
-    expect(res.duration).toBe(0);
+  it('firstOpen with no shiaijo counts only the windows for every shiaijo', () => {
+    const windows = [{ start: 720, end: 780, courts: ['B'] }, { start: 600, end: 630 }];
+    expect(firstOpen(725, windows, [])).toBe(725);
+    expect(firstOpen(605, windows, undefined)).toBe(630);
+    expect(firstOpen(725, undefined, ['A'])).toBe(725);
   });
 });
 

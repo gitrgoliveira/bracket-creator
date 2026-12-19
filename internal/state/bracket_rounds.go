@@ -370,7 +370,7 @@ func (b *Bracket) anyNumberedMatchTouched() bool {
 // scheduleNumberedInNumberOrder gives each court's real matches that court's
 // OWN scheduled times, earliest time to the lowest match number, so the court
 // plays in match-number order as a fresh draw does
-// (engine.assignBracketMatchSlots). No time is invented or dropped: a court's
+// (engine.assignKnockoutSlots). No time is invented or dropped: a court's
 // set of times is unchanged, only who holds which. Hidden matches and the
 // bronze keep theirs.
 //

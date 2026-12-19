@@ -165,6 +165,7 @@ import { BrandingManager, BRANDING_TITLE, BRANDING_SUB } from './admin_branding.
 import { SponsorsManager, SPONSORS_TITLE, SPONSORS_SUB } from './admin_sponsors.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
+import { courtsInTournament } from './admin_helpers.jsx';
 import { EXTRA_QUALIFIERS_STANDARD, resetExtraQualifiersOnPoolModeChange } from './qualifier_preview.jsx';
 import { KnockoutQualifiersField } from './knockout_qualifiers.jsx';
 // bc-symm: option lists, copy and coupling rules shared with the
@@ -924,6 +925,9 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     };
   }, [date, tournament.competitions, password, selectedCourtsKey, safeCourtsKey, courtsRef]);
 
+  // The draft routes refuse a shiaijo the tournament lacks, as the form can
+  // open with one a calendar lane named, so only the ones it has are sent.
+  const draftCourts = courtsInTournament(selectedCourts, tournament.courts);
   // Draft estimate shape & hook (task p2-create item 2). Sends nothing while
   // stackPending (startTime: ""), and uses Expected participants value.
   const draftShape = {
@@ -935,8 +939,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     poolSize,
     roundRobin,
     swissRounds,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
-    courtLabels: selectedCourts,
+    courts: draftCourts.length > 0 ? draftCourts : undefined,
     teamSize: effectiveTeamSize,
     teamMatchType: teamFieldsVisible(kind) ? teamMatchType : undefined,
     extraQualifiers: format === FORMAT_MIXED ? extraQualifiers : undefined,
@@ -951,7 +954,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
   const knockoutShape = {
     kind, teamSize: effectiveTeamSize, poolSize, poolSizeMode: poolMode, poolWinners: winners,
     roundRobin, twoThirdPlaces, naginata,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
+    courts: draftCourts.length > 0 ? draftCourts : undefined,
   };
   const applyPoolFix = (fix) => {
     if (fix.poolSizeMode) setPoolMode(fix.poolSizeMode);

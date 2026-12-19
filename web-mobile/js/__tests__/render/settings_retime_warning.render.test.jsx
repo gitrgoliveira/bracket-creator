@@ -270,7 +270,7 @@ describe('Settings re-time warning for draw-ready competitions (c-setretime)', (
     const warning = container.querySelector('[role="status"]');
     expect(warning).not.toBeNull();
     expect(warning.textContent).toContain(
-      '3 of its matches no longer have the times a fresh draw would give them now: a time set by hand, a pause added or changed, or another competition moved since the draw. They get new times too.'
+      '3 of its matches no longer have the times a fresh draw would give them now: a time set by hand, a pause added or changed, another competition moved, or a draw made by an earlier version of the app. They get new times too.'
     );
 
     unmount();

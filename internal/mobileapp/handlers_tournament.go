@@ -641,7 +641,26 @@ func trimPublicInfoFields(t *state.Tournament) {
 		t.Pauses[i].Name = strings.TrimSpace(t.Pauses[i].Name)
 		t.Pauses[i].Start = strings.TrimSpace(t.Pauses[i].Start)
 		t.Pauses[i].Length = strings.TrimSpace(t.Pauses[i].Length)
+		t.Pauses[i].Courts = normalizePauseCourts(t.Pauses[i].Courts)
 	}
+}
+
+// normalizePauseCourts is a pause's shiaijo as the server stores them:
+// trimmed and sorted, an empty list stored as none (every shiaijo). A blank
+// entry is kept so validateTournamentPauses refuses it: dropping it would turn
+// the pause into one for every shiaijo. A full list is NOT turned into none:
+// after a shiaijo is removed, an untouched pause for the others would then
+// silently become one for every shiaijo added later.
+func normalizePauseCourts(courts []string) []string {
+	if len(courts) == 0 {
+		return nil
+	}
+	out := make([]string, len(courts))
+	for i, c := range courts {
+		out[i] = strings.TrimSpace(c)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Pause caps for tournament-wide schedule breaks.
@@ -689,6 +708,9 @@ func validateTournamentPauses(pauses []state.Pause) *ValidationError {
 			}
 		}
 		label := pauseLabel(p.Name, i)
+		if verr := validatePauseCourtList(p.Courts, label); verr != nil {
+			return verr
+		}
 		if p.Start != "" {
 			if _, err := engine.ParseClockTime(p.Start); err != nil {
 				return &ValidationError{
@@ -710,16 +732,16 @@ func validateTournamentPauses(pauses []state.Pause) *ValidationError {
 
 // validatePauseDays refuses a new or changed pause on a day the tournament
 // does not have (durationDays, after the 0 to 1 default). A pause has no id,
-// so "unchanged" is a pause equal in every field to one stored: a pause left
-// past the end by shortening the tournament stays stored and the schedule
-// ignores it, so a save that does not touch it is never refused for it.
-// Day 0 (every day) is always accepted.
+// so "unchanged" is a pause equal in every field to one stored (Pause.Equal):
+// a pause left past the end by shortening the tournament stays stored and the
+// schedule ignores it, so a save that does not touch it is never refused for
+// it. Day 0 (every day) is always accepted.
 func validatePauseDays(pauses, stored []state.Pause, durationDays int) *ValidationError {
 	if durationDays < 1 {
 		durationDays = 1
 	}
 	for i, p := range pauses {
-		if p.Day <= durationDays || slices.Contains(stored, p) {
+		if p.Day <= durationDays || slices.ContainsFunc(stored, p.Equal) {
 			continue
 		}
 		days := "1 day"
@@ -731,6 +753,78 @@ func validatePauseDays(pauses, stored []state.Pause, durationDays int) *Validati
 		}
 	}
 	return nil
+}
+
+// validatePauseCourtList refuses a pause's shiaijo list that no save can
+// hold, stored or not: more entries than a tournament can have, an entry with
+// no letter (only another program can send one), or a shiaijo listed more than
+// once. courts is the list as normalizePauseCourts left it (trimmed, sorted).
+func validatePauseCourtList(courts []string, label string) *ValidationError {
+	if len(courts) > helper.MaxCourts {
+		return &ValidationError{
+			Message: fmt.Sprintf("%s lists more than %d shiaijo.", label, helper.MaxCourts),
+		}
+	}
+	for i, court := range courts {
+		if court == "" {
+			return &ValidationError{
+				Message: fmt.Sprintf("%s lists a shiaijo with no letter.", label),
+			}
+		}
+		if i > 0 && courts[i-1] == court {
+			return &ValidationError{
+				Message: fmt.Sprintf("%s lists Shiaijo %s twice. List each shiaijo once.", label, court),
+			}
+		}
+	}
+	return nil
+}
+
+// validatePauseCourts refuses a new or changed pause that names a shiaijo the
+// tournament does not have (tourn.Courts, the list this save writes). As for
+// the day, a pause equal to one stored (Pause.Equal, the order of its shiaijo
+// aside) is always accepted, so removing a shiaijo is never refused because of
+// a pause: the pause stays stored and stops nothing there.
+func validatePauseCourts(tourn *state.Tournament, stored []state.Pause) *ValidationError {
+	for i, p := range tourn.Pauses {
+		missing := tourn.MissingPauseCourts(p)
+		if len(missing) == 0 || slices.ContainsFunc(stored, p.Equal) {
+			continue
+		}
+		pronoun := "it"
+		if len(missing) > 1 {
+			pronoun = "them"
+		}
+		return &ValidationError{
+			Message: fmt.Sprintf("%s is for Shiaijo %s, which this tournament does not have. Untick %s and save again.",
+				pauseLabel(p.Name, i), joinShiaijo(missing), pronoun),
+		}
+	}
+	return nil
+}
+
+// joinShiaijo words a list of shiaijo letters for a sentence: "D", "D and E",
+// "D, E and F".
+func joinShiaijo(courts []string) string {
+	if len(courts) < 2 {
+		return strings.Join(courts, "")
+	}
+	return strings.Join(courts[:len(courts)-1], ", ") + " and " + courts[len(courts)-1]
+}
+
+// validateStoredPauses judges the body's pauses against the ones stored: the
+// refusals that spare a pause the save leaves as it was (its day, its
+// shiaijo). Every save of the tournament (both PUT checks and the POST) asks
+// it, so none can store a pause another refuses.
+func validateStoredPauses(tourn *state.Tournament, stored *state.Tournament) *ValidationError {
+	var storedPauses []state.Pause
+	if stored != nil {
+		storedPauses = stored.Pauses
+	}
+	if verr := validatePauseDays(tourn.Pauses, storedPauses, tourn.DurationDays); verr != nil {
+		return verr
+	}
+	return validatePauseCourts(tourn, storedPauses)
 }
 
 // validateTournamentLengths enforces the persisted-string caps from
@@ -1113,11 +1207,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
-		var storedPauses []state.Pause
-		if stored != nil {
-			storedPauses = stored.Pauses
-		}
-		if verr := validatePauseDays(t.Pauses, storedPauses, t.DurationDays); verr != nil {
+		if verr := validateStoredPauses(&t, stored); verr != nil {
 			respondTournamentRefusal(c, verr)
 			return
 		}
@@ -1202,12 +1292,9 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			}
 
 			// Judged here, against the pauses stored under this lock, so a
-			// pause the save leaves as it was is never refused for its day.
-			var storedPauses []state.Pause
-			if current != nil {
-				storedPauses = current.Pauses
-			}
-			if verr := validatePauseDays(desired.Pauses, storedPauses, desired.DurationDays); verr != nil {
+			// pause the save leaves as it was is never refused for its day
+			// or its shiaijo.
+			if verr := validateStoredPauses(desired, current); verr != nil {
 				return verr
 			}
 
@@ -1456,11 +1543,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			internalError(c, loadErrPost)
 			return
 		}
-		var storedPauses []state.Pause
-		if existingForPost != nil {
-			storedPauses = existingForPost.Pauses
-		}
-		if verr := validatePauseDays(t.Pauses, storedPauses, t.DurationDays); verr != nil {
+		if verr := validateStoredPauses(&t, existingForPost); verr != nil {
 			respondTournamentRefusal(c, verr)
 			return
 		}

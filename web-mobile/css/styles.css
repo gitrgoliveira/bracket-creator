@@ -1603,6 +1603,30 @@ a:hover {
   width: 100%;
 }
 
+/* Its Shiaijo row: All, then a box for each shiaijo, in columns so the
+   letters line up when they wrap. The whole cell takes the press. */
+.pause-courts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  column-gap: 8px;
+}
+
+.pause-courts .checkbox {
+  min-height: 36px;
+}
+
+/* One the tournament no longer has: on a line of its own, with its reason. */
+.pause-courts .pause-courts__gone {
+  grid-column: 1 / -1;
+  color: var(--warn-ink);
+}
+
+@media (pointer: coarse) {
+  .pause-courts .checkbox {
+    min-height: 44px;
+  }
+}
+
 .pause-row-status {
   font-size: 12px;
   color: var(--ink-2);
@@ -1612,6 +1636,12 @@ a:hover {
 .pause-row-status--warn {
   color: var(--warn-ink);
   font-weight: 500;
+}
+
+/* The live region holding the status stays in the form while it is empty:
+   take back the form's gap above it so the empty one makes no room. */
+.pause-row-live:empty {
+  margin-top: -12px;
 }
 
 /* A competition save refused because it changed elsewhere (Settings). */
@@ -2987,6 +3017,10 @@ a:hover {
 .modal-backdrop--dialog {
   z-index: 1100;
 }
+/* A dialog whose height changes while it is used stays put at the top, so a control the finger is on never moves. */
+.modal-backdrop--top {
+  place-items: start center;
+}
 
 /* Court-reassignment confirmation, a small, centred confirm card. Moving a
    match to another shiaijo takes it off this court, so it's gated here. */
@@ -3219,7 +3253,7 @@ a:hover {
   padding: 14px 16px;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3297,7 +3331,7 @@ a:hover {
   padding: 0 4px;
   position: sticky;
   top: 60px;
-  z-index: 9;
+  z-index: 11;
   overflow-x: auto;
 }
 
@@ -12754,6 +12788,23 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-3);
 }
 
+/* A link's 44 px touch area (.btn--link::before) would reach the line above
+   it where the lines sit 22 px apart: give each line the room of its area,
+   and a gap between lines, so a wrapped line's link sits closer to its own
+   words than to the next line's. */
+@media (pointer: coarse) {
+  .cal-unused-pauses {
+    gap: 8px;
+  }
+  .cal-unused-pause {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    min-height: 44px;
+  }
+}
+
 /* Add a pause and Add competition, above the calendar. */
 .cal-page-actions {
   display: flex;
@@ -13017,6 +13068,40 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .cal-pause-band--edit:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+  z-index: 3;
+}
+/* A band every block covers has only its hidden name, so a keyboard user's
+   focus shows it. The child combinator matters: the visible label's own nested
+   sr-only span (shiaijo list) must not be un-hidden. */
+.cal-pause-band--edit:focus-visible > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+/* Its height is its time's, as little as 10 px: it only grows, to hold the
+   name, and keeps the height a taller pause has, so the focus ring marks all
+   of it. */
+.cal-pause-band--edit:focus-visible:has(> .sr-only) {
+  min-height: max-content;
+  padding-block: 4px;
+}
+
+/* A pause on some shiaijo only: its band has sides, since where it ends is
+   what it says, and its words wrap inside its own columns. The calendar makes
+   its time taller to hold them whole (a touch screen has no hover to read them
+   by), so the band's height is set inline. */
+.cal-pause-band--part {
+  border: 1px solid var(--line-strong);
+  padding: 0 7px;
+}
+.cal-pause-band--part .cal-pause-band__label {
+  min-width: 0;
+  line-height: 15px;
+  overflow-wrap: anywhere;
 }
 
 /* A pause matches go on through: drawn lighter, with a dashed edge, so it
@@ -13025,6 +13110,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: transparent;
   border-top-style: dashed;
   border-bottom-style: dashed;
+}
+
+.cal-pause-band--part.cal-pause-band--matches-go-on {
+  border-left-style: dashed;
+  border-right-style: dashed;
 }
 
 .cal-blocks-layer {
@@ -13141,6 +13231,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    (--cal-covered, set per block): its text wraps inside the part that stays
    in view, and its Move button sits there too. */
 .cal-block__content {
+  position: relative;
+  z-index: 1;
   margin-right: var(--cal-covered, 0px);
 }
 
@@ -13204,6 +13296,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   text-overflow: ellipsis;
 }
 
+/* A block with room for its time line wraps it ("11:00 to about 13:30" in a
+   narrow column); fitBlockLines cuts it to whole lines where the block has
+   less room. A short block shows it only lifted, in one line. */
+.cal-block:not(.cal-block--short) .cal-block__time {
+  white-space: normal;
+}
+
 .cal-block__meta {
   font-size: 11px;
   line-height: 1.3;
@@ -13235,6 +13334,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 .cal-block-pause-strip {
   position: absolute;
+  z-index: 0;
   left: 0;
   right: 0;
   background: var(--line-2);
@@ -13243,11 +13343,25 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 6px;
+  padding: 0 6px;
   box-sizing: border-box;
   pointer-events: none;
   font-size: 11px;
   color: var(--ink-2);
+}
+
+/* A pause on some of the block's shiaijo: its edges inside the block are drawn. */
+.cal-block-pause-strip--left {
+  border-left: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip--right {
+  border-right: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cal-block__move-slot {

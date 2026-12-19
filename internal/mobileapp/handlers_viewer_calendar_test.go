@@ -349,3 +349,32 @@ func TestCalendarPublished_TravelsInABackup(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, tourn.CalendarPublished)
 }
+
+// The public calendar's breaks say which shiaijo a pause holds, judged
+// against the public calendar's own columns, and never mention a shiaijo the
+// tournament no longer has, nor the organiser's line about it.
+func TestPublicCalendar_BreaksSayWhichShiaijoAndNeverAMissingOne(t *testing.T) {
+	rig := newPublicCalendarRig(t, state.TournamentModeOfficiated)
+	tourn, err := rig.store.LoadTournament()
+	require.NoError(t, err)
+	tourn.Pauses = []state.Pause{
+		{Name: "Lunch A", Day: 1, Start: "12:00", Length: "1h", Courts: []string{"A"}},
+		{Name: "Lunch B", Day: 1, Start: "13:00", Length: "1h", Courts: []string{"B", "D"}},
+		{Name: "Photos", Day: 1, Start: "15:00", Length: "30m", Courts: []string{"D"}},
+		{Name: "Bow", Day: 1, Start: "09:00", Length: "15m", Courts: []string{"A", "B"}},
+	}
+	require.NoError(t, rig.store.SaveTournament(tourn))
+	rig.calendarPost(t, "/api/competitions/solo/generate-draw")
+	rig.calendarPost(t, "/api/competitions/solo/publish-draw")
+
+	body, cal := rig.publicCalendar(t)
+	assert.Equal(t, []string{"A", "B"}, cal.Courts)
+	assert.Equal(t, []engine.PublicCalendarBreak{
+		{Name: "Bow", Start: "09:00", End: "09:15", StartMins: 540, EndMins: 555},
+		{Name: "Lunch A", Start: "12:00", End: "13:00", StartMins: 720, EndMins: 780, Courts: []string{"A"}},
+		{Name: "Lunch B", Start: "13:00", End: "14:00", StartMins: 780, EndMins: 840, Courts: []string{"B"}},
+	}, cal.Days[0].Breaks, "a pause naming every column needs no list; Photos holds none")
+	assert.NotContains(t, body, "appliesElsewhere")
+	assert.NotContains(t, body, "shiaijo_not_in_tournament")
+	assert.NotContains(t, body, `"D"`)
+}

@@ -324,7 +324,7 @@ func (e *Engine) GenerateSwissRound(compID string, roundNumber int) ([]state.Mat
 		return nil, err
 	}
 	if roundNumber == 1 {
-		matches, _ = assignPoolMatchSlotsFrom(matches, comp, tournament, courtFloor)
+		matches, _ = assignPoolMatchSlotsFrom(matches, newDayClock(comp, tournament), courtFloor)
 	} else {
 		combined := appendWithSlots(priorMatches, matches, comp, tournament, courtFloor)
 		matches = combined[len(priorMatches):]

@@ -301,7 +301,7 @@ func (e *Engine) InjectPoolDaihyosenMatches(compID string) ([]state.MatchResult,
 		if tournErr != nil {
 			return tournErr
 		}
-		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament)
+		return savePoolMatchesAndKnockoutTimes(tx, compID, appendWithSlots(allMatches, injected, comp, tournament, nil), comp, tournament, injected)
 	})
 	if err != nil {
 		return nil, err
@@ -328,7 +328,8 @@ func appendWithSlots(allMatches, injected []state.MatchResult, comp *state.Compe
 	// already carries the cross-competition floor the draw applied, and the
 	// last row's end is never before it; floor (nil inside a transaction,
 	// which must not read other competitions) can only raise the anchor.
-	perMatch := time.Duration(perMatchElapsedMinutes(comp, tournament, false /*isKnockout*/)) * time.Minute
+	clock := newDayClock(comp, tournament)
+	perMatch := clock.slot(false)
 	courtStart := make(map[string]time.Time)
 	for _, m := range allMatches {
 		if m.ScheduledAt == "" || m.Court == "" {
@@ -358,7 +359,7 @@ func appendWithSlots(allMatches, injected []state.MatchResult, comp *state.Compe
 		}
 	}
 	slotted := append([]state.MatchResult(nil), injected...)
-	slotted, _ = assignPoolMatchSlotsFrom(slotted, comp, tournament, courtStart)
+	slotted, _ = assignPoolMatchSlotsFrom(slotted, clock, courtStart)
 	for i := range slotted {
 		if t, ok := existingTimes[slotted[i].ID]; ok {
 			slotted[i].ScheduledAt = t

@@ -4,12 +4,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
-	"github.com/gitrgoliveira/bracket-creator/internal/helper"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
@@ -57,25 +57,39 @@ func parseDraftQueryOptionalInt(c *gin.Context, key string) (int, bool, bool) {
 	return v, true, true
 }
 
-// parseDraftCourts reads `courts`, a count, as the shiaijo of an unsaved
-// competition; absent means the tournament's, as a competition created with none
-// chosen gets. It answers the request itself when it returns false.
+// parseDraftCourts reads `courts`, the letters of an unsaved competition's
+// shiaijo with commas between them ("A,C"), kept in the order sent; absent
+// means the tournament's, as a competition created with none chosen gets. A
+// blank or repeated letter, or one the tournament does not have, is refused.
+// (Both draft routes answer only once a tournament is stored.) It answers the
+// request itself when it returns false.
 func parseDraftCourts(c *gin.Context, comp *state.Competition, tournament *state.Tournament) bool {
+	known := engine.InheritedDrawCourts(nil, tournament)
 	rawCourts := c.Query("courts")
-	if rawCourts != "" {
-		courtCount, err := strconv.Atoi(rawCourts)
-		if err != nil || courtCount < 1 || courtCount > engine.MaxCourts {
-			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("courts must be between 1 and %d", engine.MaxCourts)})
+	if rawCourts == "" {
+		comp.Courts = known
+		return true
+	}
+	letters := strings.Split(rawCourts, ",")
+	courts := make([]string, 0, len(letters))
+	for _, letter := range letters {
+		letter = strings.TrimSpace(letter)
+		var refusal string
+		switch {
+		case letter == "":
+			refusal = "courts lists a shiaijo with no letter"
+		case slices.Contains(courts, letter):
+			refusal = fmt.Sprintf("courts lists shiaijo %s twice", letter)
+		case !slices.Contains(known, letter):
+			refusal = fmt.Sprintf("courts: shiaijo %s is not in this tournament (it has %s)", letter, strings.Join(known, ", "))
+		}
+		if refusal != "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": refusal})
 			return false
 		}
-		labels := make([]string, courtCount)
-		for i := 0; i < courtCount; i++ {
-			labels[i] = helper.CourtLabel(i)
-		}
-		comp.Courts = labels
-	} else {
-		comp.Courts = engine.InheritedDrawCourts(nil, tournament)
+		courts = append(courts, letter)
 	}
+	comp.Courts = courts
 	return true
 }
 

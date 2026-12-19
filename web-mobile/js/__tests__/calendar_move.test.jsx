@@ -4,7 +4,7 @@ import {
   isMovable, isDrawn, moveFieldsReady, overlapSentence, drawnDragHint,
   edgeScroll, slotAt, withPendingMove,
 } from '../calendar_move.jsx';
-import { PX_PER_MINUTE } from '../calendar_layout.jsx';
+import { PX_PER_MINUTE, timeScale } from '../calendar_layout.jsx';
 
 describe('edgeScroll', () => {
   it('scrolls only near an edge, faster the closer it is', () => {
@@ -25,10 +25,24 @@ describe('slotAt', () => {
   it('is the end of a pause that stops matches', () => {
     expect(slotAt({ ...day, x: 0, y: 70, breaks: [{ startMins: 480, endMins: 540 }] })).toEqual({ startTime: '09:00', courts: ['A'] });
   });
+  it('moves a click only past pauses on the lane\'s shiaijo', () => {
+    const breaks = [{ startMins: 480, endMins: 540, courts: ['B'] }];
+    expect(slotAt({ ...day, x: 0, y: 70, breaks })).toEqual({ startTime: '08:00', courts: ['A'] });
+    expect(slotAt({ ...day, x: 150, y: 70, breaks })).toEqual({ startTime: '09:00', courts: ['B'] });
+    // Half-hour fallback (08:00) also respects pauses on the lane's shiaijo.
+    const shortPause = [{ startMins: 480, endMins: 500, courts: ['B'] }];
+    expect(slotAt({ ...day, x: 0, y: 85, breaks: shortPause })).toEqual({ startTime: '08:00', courts: ['A'] });
+    expect(slotAt({ ...day, x: 150, y: 85, breaks: shortPause })).toEqual({ startTime: '08:20', courts: ['B'] });
+  });
   it('uses the end of an off-half-hour pause when clicked inside it, and keeps the half hour before it', () => {
     const breaks = [{ startMins: 765, endMins: 810 }];
     expect(slotAt({ ...day, x: 0, y: (770 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '13:30', courts: ['A'] });
     expect(slotAt({ ...day, x: 0, y: (755 - 420) * PX_PER_MINUTE, breaks })).toEqual({ startTime: '12:30', courts: ['A'] });
+  });
+  it('reads the pointer through a grid whose pause is taller than its time', () => {
+    // 08:00 to 08:15 is drawn 60 px tall, so 09:00 sits 45 px lower than on a plain grid.
+    const scale = timeScale(420, [{ start: 480, end: 495, px: 60 }]);
+    expect(slotAt({ ...day, scale, x: 0, y: 60 + 60 + 45 + 1 })).toEqual({ startTime: '09:00', courts: ['A'] });
   });
   it('is nothing on a tournament with no shiaijo', () => {
     expect(slotAt({ ...day, courts: [], x: 0, y: 0 })).toBeNull();
@@ -99,6 +113,13 @@ describe('snapStart', () => {
     expect(snapStart(780, breaks)).toBe(780);
     expect(snapStart(715, breaks)).toBe(715);
   });
+  it('moves a start only past the pauses of the shiaijo it lands on', () => {
+    const breaks = [{ startMins: 720, endMins: 780, courts: ['B'] }, { startMins: 720, endMins: 750, courts: ['C'] }];
+    expect(snapStart(725, breaks, ['A'])).toBe(725);
+    expect(snapStart(725, breaks, ['B'])).toBe(780);
+    expect(snapStart(725, breaks, ['B', 'C'])).toBe(750);
+    expect(snapStart(725, breaks)).toBe(725);
+  });
   it('keeps a start dropped inside a pause matches go on through', () => {
     expect(snapStart(725, [{ startMins: 720, endMins: 780, matchesGoOn: true }])).toBe(725);
   });
@@ -148,9 +169,46 @@ describe('dropTarget', () => {
     const t2 = dropTarget({ geometry, blockLeft: 400, blockTop: 100 + 62, pointerX: 420, pointerY: 200, blockCourts: ['A'] });
     expect(t2.courts).toEqual(['B']);
   });
+  it('reads the dragged block\'s place through the grid\'s scale', () => {
+    const scale = timeScale(480, [{ start: 540, end: 555, px: 60 }]);
+    const t = dropTarget({ geometry: { ...geometry, scale }, blockLeft: 310, blockTop: 100 + 60 + 60 + 30, pointerX: 330, pointerY: 200, blockCourts: ['A'] });
+    expect(t.startMins).toBe(585);
+  });
   it('lands a start dropped in a pause at its end', () => {
     const t = dropTarget({ geometry, blockLeft: 300, blockTop: 100 + (12 * 60 + 10 - 8 * 60), pointerX: 320, pointerY: 400, blockCourts: ['A'] });
     expect(t.startMins).toBe(780);
+  });
+  it('lands a start dropped in a pause at its end only on the pause\'s shiaijo', () => {
+    const scoped = {
+      ...geometry,
+      days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks: [{ startMins: 720, endMins: 780, courts: ['B'] }] }],
+    };
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    expect(dropTarget({ geometry: scoped, blockLeft: 0, blockTop, pointerX: 20, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 730, courts: ['A'] });
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 780, courts: ['B'] });
+  });
+  it('judges the start against snapCourts while returning the hovered shiaijo', () => {
+    const scoped = {
+      ...geometry,
+      days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks: [{ startMins: 720, endMins: 780, courts: ['A'] }] }],
+    };
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'], snapCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 780, courts: ['B'] });
+    expect(dropTarget({ geometry: scoped, blockLeft: 100, blockTop, pointerX: 120, pointerY: 400, blockCourts: ['A'] }))
+      .toEqual({ day: 1, startMins: 730, courts: ['B'] });
+  });
+  it('keeps a start where one of the shiaijo a block lands on is open, and waits only where all are paused', () => {
+    const blockTop = 100 + (12 * 60 + 10 - 8 * 60) * PX_PER_MINUTE;
+    const on = (breaks) => ({ ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 1000, breaks }] });
+    const drop = (breaks) => dropTarget({ geometry: on(breaks), blockLeft: 0, blockTop, pointerX: 20, pointerY: 400, blockCourts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['B'] }])).toEqual({ day: 1, startMins: 730, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['A'] }, { startMins: 720, endMins: 750, courts: ['B'] }]))
+      .toEqual({ day: 1, startMins: 750, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['A', 'B'] }])).toEqual({ day: 1, startMins: 780, courts: ['A', 'B'] });
+    expect(drop([{ startMins: 720, endMins: 780, courts: ['C'] }])).toEqual({ day: 1, startMins: 730, courts: ['A', 'B'] });
   });
   it('has no start when a late pause leaves none before midnight', () => {
     const late = { ...geometry, days: [{ day: 1, left: 0, top: 100, right: 300, bottom: 2000, breaks: [{ startMins: 23 * 60 + 40, endMins: 24 * 60 }] }] };

@@ -136,7 +136,7 @@ describe('DraftEstimatePanel Part D copy mapping', () => {
     });
     const el = findTestId(tree, 'draft-estimate-timing');
     expect(getNodeText(el)).toContain(
-      "Uses this tournament's timing: each match counts as 1.5 times its clock time, plus 10% for the slowest shiaijo. No pauses that day."
+      "Uses this tournament's timing: each match counts as 1.5 times its clock time, plus 10% for the slowest shiaijo. No pauses on these shiaijo that day."
     );
   });
 
@@ -188,7 +188,7 @@ describe('DraftEstimatePanel Part D copy mapping', () => {
     });
     const el = findTestId(tree, 'draft-estimate-timing');
     expect(getNodeText(el)).toContain(
-      "Uses this tournament's timing: each match counts as 1.8 times its clock time, plus 12% for the slowest shiaijo. No pauses that day."
+      "Uses this tournament's timing: each match counts as 1.8 times its clock time, plus 12% for the slowest shiaijo. No pauses on these shiaijo that day."
     );
   });
 

@@ -364,7 +364,7 @@ The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--
 
 **Never** swap side order by seeding: geometry is the rule (see Match cards). And the text label (`sr-only`, or visible on the watchlist hero) and position are redundant with color on purpose: color is never the *only* signal, so the distinction holds for color-blind operators and washed-out projectors. The surfaces that carry no text at all are exactly the TV board and the bracket card, each by its own ruling (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
 
-> Reference mock for the full system across all six surfaces: [web-mobile/design/aka-shiro-system.html](web-mobile/design/aka-shiro-system.html) (standalone: not embedded; system-font + token-faithful integration lands in `styles.css`).
+> An early mock of the hatch and tint idea: [web-mobile/design/aka-shiro-system.html](web-mobile/design/aka-shiro-system.html) (standalone, not embedded). Its SHIRO/AKA badges, square S/A badges and flooded scoreboard are not the rule: follow the table above.
 
 ### Pools: `.pool`, `.pools-grid`
 

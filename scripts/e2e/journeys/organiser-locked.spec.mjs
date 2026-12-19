@@ -48,7 +48,7 @@ test.describe('organiser locked mode', () => {
     await test.step('the new tournament form names the password behind the hash', async () => {
       // The public page crosses to /admin for the form; wait for it there.
       await waitForCreateForm(page);
-      await expect(page.getByLabel('Admin Password (from TOURNAMENT_PASSWORD_HASH)')).toBeVisible();
+      await expect(page.getByLabel('Admin password (from TOURNAMENT_PASSWORD_HASH)')).toBeVisible();
       await expect(page.getByText('This server is running in locked mode.')).toBeVisible();
       await shot(page, 'first-run-locked');
     });

@@ -84,8 +84,8 @@ afterAll(() => {
 describe('creating a tournament whose sponsor image does not save', () => {
   it('reaches the dashboard with the notice naming the sponsor, and closing it drops it', async () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Tournament Name'), { target: { value: 'Spring Open' } });
-    fireEvent.change(screen.getByLabelText(/^Admin Password/), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText('Tournament name'), { target: { value: 'Spring Open' } });
+    fireEvent.change(screen.getByLabelText(/^Admin password/), { target: { value: PASSWORD } });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Sponsors/ })); });
     for (const name of ['Northside', 'Southside']) {
       fireEvent.change(screen.getByLabelText('Sponsor name'), { target: { value: name } });
@@ -93,7 +93,7 @@ describe('creating a tournament whose sponsor image does not save', () => {
       await act(async () => { fireEvent.change(screen.getByLabelText(/^Logo/), { target: { files: [logo] } }); });
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add sponsor' })); });
     }
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create Tournament' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create tournament' })); });
     await settle();
 
     expect(API.createTournament).toHaveBeenCalledTimes(1);

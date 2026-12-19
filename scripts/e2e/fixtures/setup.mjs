@@ -8,8 +8,8 @@ import { isCoarse } from './pointer.mjs';
 const PASSWORD = 'e2e-operator';
 
 // A form field by its visible label (each label is tied to its input with
-// htmlFor, tournament_form.jsx). Anchored at the start: "Number of Shiaijo
-// (courts)" and a locked server's "Admin Password (from ...)" carry more than
+// htmlFor, tournament_form.jsx). Anchored at the start: "Number of shiaijo
+// (courts)" and a locked server's "Admin password (from ...)" carry more than
 // the words.
 const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 
@@ -42,20 +42,20 @@ export async function waitForCreateForm(page) {
 //
 // `publicURL`, `logo` (a file path) and `sponsor` ({ name, file }) fill the
 // closed Optional sections, which are opened first; the logo and the sponsor
-// are held by the form and uploaded once Create Tournament is pressed.
+// are held by the form and uploaded once Create tournament is pressed.
 export async function createTournament(page, {
   name = 'E2E Cup', venue = 'Test Hall', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
   publicURL, logo, sponsor,
 } = {}) {
   await waitForCreateForm(page);
-  await field(page, 'Tournament Name').fill(name);
+  await field(page, 'Tournament name').fill(name);
   await field(page, 'Venue name').fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
-  if (days) await field(page, 'Number of days').fill(String(days));
-  await field(page, 'Number of Shiaijo').fill(String(courts));
+  if (days) await field(page, 'Duration in days').fill(String(days));
+  await field(page, 'Number of shiaijo').fill(String(courts));
   await page.getByRole('group', { name: 'Tournament type' }).getByRole('button', { name: mode }).tap();
-  await field(page, 'Admin Password').fill(password);
+  await field(page, 'Admin password').fill(password);
   if (publicURL) {
     await openSection(page, 'public');
     await field(page, 'Public URL').fill(publicURL);
@@ -72,7 +72,7 @@ export async function createTournament(page, {
     await page.getByRole('button', { name: 'Add sponsor' }).tap();
     await expect(page.getByRole('img', { name: `${sponsor.name} logo` })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Create Tournament' }).tap();
+  await page.getByRole('button', { name: 'Create tournament' }).tap();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

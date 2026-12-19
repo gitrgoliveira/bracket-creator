@@ -5,7 +5,7 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 
 // Two surfaces in admin_setup.jsx, mounted with REAL React.
 //
-// 1. The tournament's "Number of Shiaijo (courts)" field: the FIRST place a
+// 1. The tournament's "Number of shiaijo (courts)" field: the FIRST place a
 //    shiaijo count is typed, and the only one that said nothing about the
 //    per-competition count rule. An organiser typed 3 here and met the refusal
 //    two screens later, where it reads as a verdict on their venue.
@@ -399,7 +399,7 @@ describe('Edit Tournament: its sections', () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { container, getByRole } = await mountEdit(makeTournament({ pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0 }] }), onSave);
     const titles = [...container.querySelectorAll('.card__title')].map((el) => el.textContent);
-    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names (default)', 'Branding', 'Sponsors']);
+    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names visibility', 'Branding', 'Sponsors']);
     expect(getByRole('heading', { name: 'Optional' })).toBeTruthy();
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Save changes' })); });
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('pauses');
@@ -431,8 +431,8 @@ describe('Edit Tournament: its sections', () => {
     const card = container.querySelector('.edit-stack > .card');
     const labels = [...card.querySelectorAll('.field__label')].map((el) => el.textContent);
     expect(labels).toEqual([
-      'Tournament Name', 'Start date (Day 1)', 'Number of days', 'Venue name',
-      'Number of Shiaijo (courts)', 'Tournament type', 'Admin Password',
+      'Tournament name', 'Start date (Day 1)', 'Duration in days', 'Venue name',
+      'Number of shiaijo (courts)', 'Tournament type', 'Admin password',
     ]);
     expect(card.textContent).toContain('Leave blank to keep the current password. Type a new one to change it.');
   });
@@ -493,7 +493,7 @@ describe('Edit Tournament: saving and its mistakes', () => {
     await save(view);
     const courts = container.querySelector('#edit-courts');
     expect(onSave).not.toHaveBeenCalled();
-    expect(courts.nextElementSibling.textContent).toBe('Number of Shiaijo must be a whole number between 1 and 16.');
+    expect(courts.nextElementSibling.textContent).toBe('Number of shiaijo must be a whole number between 1 and 16.');
     expect(courts.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(courts);
     expect(view.getAllByRole('alert')).toHaveLength(1);

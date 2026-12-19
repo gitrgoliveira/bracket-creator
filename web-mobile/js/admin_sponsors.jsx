@@ -15,7 +15,7 @@
 //     yet, so nothing is uploaded and no toast is shown. The list
 //     (`heldSponsors`, each { key, name, link, file }) and the sponsor being filled
 //     in (`sponsorDraft`, { name, link, file }, EMPTY_SPONSOR_DRAFT to start)
-//     are the parent's, so Create Tournament can take a complete draft as added
+//     are the parent's, so Create tournament can take a complete draft as added
 //     (withSponsorAdded) and refuse a half-filled one (sponsorDraftProblem)
 //     beside its field.
 //     `errorField` and `fieldRefs` name two of its boxes: "sponsorLogo" and
@@ -114,7 +114,7 @@ function HeldSponsors({ heldSponsors, onHeldSponsorsChange, sponsorDraft, onSpon
   const list = heldSponsors || NO_HELD_SPONSORS;
   const draft = sponsorDraft || EMPTY_SPONSOR_DRAFT;
   // A mistake met here, as a file is chosen or Add sponsor is pressed; the
-  // form's own (Create Tournament met a half-filled draft) comes as `error`.
+  // form's own (Create tournament met a half-filled draft) comes as `error`.
   const [problem, setProblem] = useState(null);
   const fileRef = useRef(null);
   const linkRef = useRef(null);

@@ -62,12 +62,12 @@ afterAll(() => { unmount(); pictures.restore(); });
 describe('creating the first tournament', () => {
   it('keeps the organiser signed in for the tournament just made', async () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Tournament Name'), { target: { value: 'Spring Open' } });
-    fireEvent.change(screen.getByLabelText('Number of days'), { target: { value: '2' } });
-    fireEvent.change(screen.getByLabelText('Admin Password'), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText('Tournament name'), { target: { value: 'Spring Open' } });
+    fireEvent.change(screen.getByLabelText('Duration in days'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Admin password'), { target: { value: PASSWORD } });
     const logo = new File(['x'], 'logo.png', { type: 'image/png' });
     await act(async () => { fireEvent.change(screen.getByLabelText(/^Choose a logo/), { target: { files: [logo] } }); });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create Tournament' })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Create tournament' })); });
     await settle();
 
     // The push about it, while the logo is going up.

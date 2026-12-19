@@ -57,23 +57,23 @@ Create the tournament yourself before you share the address.
 
 The main fields come first, and only these are needed to create the tournament:
 
-- **Tournament Name**.
-- **Start date (Day 1)** and **Number of days**.
-- **Venue name**, which can be left blank.
-- **Number of Shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
+- **Tournament name**.
+- **Start date (Day 1)** and **Duration in days**.
+- **Venue name**: the name of the hall or building, which can be left blank. It shows with the date under the tournament name, and in the preview of a shared link. The street address goes in **Venue address**, under **Public information**.
+- **Number of shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
 - **Tournament type**: **Officiated** or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
-- **Admin Password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
+- **Admin password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
 
 Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
 
 - **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
-- **Competitor names (default)**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- **Competitor names visibility**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
 - **Sponsors**: logos for the public viewer page and the QR-code posters, up to 6, PNG or JPEG up to 1 MB each.
 
-![The new tournament form: the main fields, then the heading Optional over four closed sections, and Create Tournament.](../../screenshots/new-tournament-closed.png)
+![The new tournament form: the main fields, then the heading Optional over four closed sections, and Create tournament.](../../screenshots/new-tournament-closed.png)
 
-Select **Create Tournament** to make it. The app signs you in with the password you typed and opens the dashboard.
+Select **Create tournament** to make it. The app signs you in with the password you typed and opens the dashboard.
 
 ![The new tournament form with every optional section open, a logo and a sponsor chosen, and a Public URL typed.](../../screenshots/new-tournament-open.png)
 
@@ -83,22 +83,22 @@ Everything except the logo and the sponsors is sent in one request, so the tourn
 
 A logo or sponsor you choose here is not uploaded yet. A chosen logo shows as a row with its file name and size, and an added sponsor as a row with its picture and name. Each says it is uploaded when you create the tournament and has a **Remove** button. The app uploads each one right after the tournament exists, the logo first and then the sponsors in the order shown.
 
-A sponsor needs both a name and a logo. If you filled in both but did not press **Add sponsor**, **Create Tournament** adds it for you. A name with no logo, or a logo with no name, is a mistake shown beside the logo field, and nothing is created until you fix or clear it.
+A sponsor needs both a name and a logo. If you filled in both but did not press **Add sponsor**, **Create tournament** adds it for you. A name with no logo, or a logo with no name, is a mistake shown beside the logo field, and nothing is created until you fix or clear it.
 
 ### When something is wrong
 
 A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address (the Public URL, the map link, the website link or a sponsor's link) must start with `http://` or `https://`. The Public URL and a sponsor's link must also name a site, such as `https://kendo.example.org`.
 
-![The new tournament form after Create Tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
+![The new tournament form after Create tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
 
-If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again." Everything you typed and chose stays in the form.
+If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create tournament again." Everything you typed and chose stays in the form.
 
 Keep the same admin password when you press it again: if the first attempt did reach the server, the second one is taken as the same tournament only with the same password.
 
 The server can also refuse the create, on the first press or a later one:
 
 - If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
-    - If the server did not answer an earlier press and the password you typed the first time you pressed **Create Tournament** works, that attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If the server did not answer an earlier press and the password you typed the first time you pressed **Create tournament** works, that attempt landed. Add your logo and sponsors again on **Edit details**.
     - If you pressed it once, or that password does not work, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
 - On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
 
@@ -174,20 +174,20 @@ Refer to [Backup and restore](backup-and-restore.md) for the complete guide on t
 
 Open **Edit details** from the dashboard to change anything you set when you [created the tournament](#create-the-tournament), except the tournament type. It is the same form, with the same fields in the same order, and every section is open.
 
-The **Tournament details** card holds the main fields: **Tournament Name**, **Start date (Day 1)** and **Number of days**, **Venue name**, **Number of Shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin Password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
+The **Tournament details** card holds the main fields: **Tournament name**, **Start date (Day 1)** and **Duration in days**, **Venue name**, **Number of shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
 
-![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
+![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names visibility, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
 
 Under the heading **Optional**, four sections follow. Each header closes its section, and a closed one keeps what you typed in it.
 
 - **Public information**, which attendees see on the public pages:
     - The Public URL, described below
-    - Venue address and a map link
+    - **Venue address**, the street address, and a map link. They show on the public home page, so people can find the hall
     - Opening and closing times
     - A website link and an awards note
     - Free-text info notes (rules, transportation, access details)
     - Contact entries
-- In an officiated tournament, **Competitor names (default)**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- In an officiated tournament, **Competitor names visibility**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding** and **Sponsors**. Refer to [Branding and sponsors](#branding-and-sponsors).
 
 When you press **Save changes**, a mistake in a field shows right under that field, and the page opens the section that holds it. A Public URL, map link or website link that does not start with `http://` or `https://` is one such mistake. A problem with a logo or sponsor upload shows in a short message instead.
@@ -233,7 +233,7 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
 - **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.
 
-On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the **Show the logo on the lobby display** tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create Tournament**, as [What is kept](#what-is-kept) describes.
+On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the **Show the logo on the lobby display** tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create tournament**, as [What is kept](#what-is-kept) describes.
 
 ## QR-code posters
 
@@ -941,7 +941,7 @@ To add a competition, click an empty time on a day and choose **Add competition 
 
 If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, change a pause, or publish the calendar, until the connection is back.
 
-Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
+Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Duration in days**.
 
 ![The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony and lunch are drawn as bands across each day. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect.](../../screenshots/mobile-calendar.png)
 

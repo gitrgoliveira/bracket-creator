@@ -1,4 +1,4 @@
-// The dashboard's notice after a Create Tournament whose images did not save
+// The dashboard's notice after a Create tournament whose images did not save
 // (FR6), mounted with REAL React: under the page head after the moved-network
 // banner, one line per failed file with its reason, Open Edit details and a
 // close button, and nothing at all when the list is empty. The address

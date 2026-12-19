@@ -103,9 +103,9 @@ describe('the two tournament forms read the same', () => {
     // The shared order the design fixes: the main fields end with the password,
     // and every optional section follows.
     const at = (label) => create.indexOf(label);
-    expect(at('Tournament Name')).toBe(0);
-    expect(at('Admin Password')).toBeGreaterThan(at('Tournament type'));
-    for (const name of ['Public URL', 'Awards']) expect(at(name)).toBeGreaterThan(at('Admin Password'));
+    expect(at('Tournament name')).toBe(0);
+    expect(at('Admin password')).toBeGreaterThan(at('Tournament type'));
+    for (const name of ['Public URL', 'Awards']) expect(at(name)).toBeGreaterThan(at('Admin password'));
   });
 
   it('opens every optional section on Edit details too, each one closable', async () => {
@@ -119,8 +119,8 @@ describe('the two tournament forms read the same', () => {
 describe('Competitor names follows the type on a new tournament', () => {
   it('shows only for Officiated, and a choice left alone is not sent', async () => {
     await mountCreate();
-    await type('Tournament Name', 'London Cup');
-    await type(/^Admin Password/, 'chosen-pass');
+    await type('Tournament name', 'London Cup');
+    await type(/^Admin password/, 'chosen-pass');
     expect(screen.getByRole('button', { name: /^Competitor names/ })).toBeInTheDocument();
 
     await click('Self-run');
@@ -131,29 +131,29 @@ describe('Competitor names follows the type on a new tournament', () => {
 
   it('sends no names choice when the default was never changed, and the choice once it was', async () => {
     await mountCreate();
-    await type('Tournament Name', 'London Cup');
-    await type(/^Admin Password/, 'chosen-pass');
-    await click('Create Tournament');
+    await type('Tournament name', 'London Cup');
+    await type(/^Admin password/, 'chosen-pass');
+    await click('Create tournament');
     expect(sent().mode).toBe('officiated');
     expect(sent().defaultPublicNames).toBe('');
     cleanup();
     post.mockClear();
 
     await mountCreate();
-    await type('Tournament Name', 'London Cup');
-    await type(/^Admin Password/, 'chosen-pass');
+    await type('Tournament name', 'London Cup');
+    await type(/^Admin password/, 'chosen-pass');
     await click('Numbers only');
-    await click('Create Tournament');
+    await click('Create tournament');
     expect(sent().defaultPublicNames).toBe('hidden');
   });
 
   it('sends none at all for Self-run, whatever was picked while it was Officiated', async () => {
     await mountCreate();
-    await type('Tournament Name', 'London Cup');
-    await type(/^Admin Password/, 'chosen-pass');
+    await type('Tournament name', 'London Cup');
+    await type(/^Admin password/, 'chosen-pass');
     await click('Numbers only');
     await click('Self-run');
-    await click('Create Tournament');
+    await click('Create tournament');
     expect(sent().mode).toBe('self-run');
     expect(sent()).not.toHaveProperty('defaultPublicNames');
   });

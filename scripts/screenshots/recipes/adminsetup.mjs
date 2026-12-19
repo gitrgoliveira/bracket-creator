@@ -131,10 +131,10 @@ async function pictureFile(page, svg, name) {
 
 // The main fields of the new tournament form, by the labels a person reads.
 async function fillMainFields(page, { password = PASSWORD } = {}) {
-  await page.getByLabel('Tournament Name', { exact: true }).fill(NEW_TOURNAMENT_NAME);
+  await page.getByLabel('Tournament name', { exact: true }).fill(NEW_TOURNAMENT_NAME);
   await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
   await page.getByLabel('Venue name', { exact: true }).fill('Northgate Sports Hall');
-  if (password) await page.getByLabel('Admin Password', { exact: true }).fill(password);
+  if (password) await page.getByLabel('Admin password', { exact: true }).fill(password);
 }
 
 // Open every optional section that is closed, each by its own header.
@@ -556,7 +556,7 @@ export const recipes = [
 
   {
     // Every optional section open, with a Public URL typed and a logo and a
-    // sponsor held until Create Tournament.
+    // sponsor held until Create tournament.
     name: 'new-tournament-open',
     family: 'newTournament',
     viewport: { width: 860, height: 900 },
@@ -581,7 +581,7 @@ export const recipes = [
   },
 
   {
-    // Create Tournament pressed with the name left empty: the box is red and
+    // Create tournament pressed with the name left empty: the box is red and
     // the sentence sits under it. The first card only, where the mistake is.
     name: 'new-tournament-field-error',
     family: 'newTournament',
@@ -591,8 +591,8 @@ export const recipes = [
     waitFor: '#first-run-name',
     drive: async ({ page }) => {
       await page.getByLabel('Start date (Day 1)', { exact: true }).fill(NEW_TOURNAMENT_ISO_DATE);
-      await page.getByLabel('Admin Password', { exact: true }).fill(PASSWORD);
-      await page.getByRole('button', { name: 'Create Tournament', exact: true }).click();
+      await page.getByLabel('Admin password', { exact: true }).fill(PASSWORD);
+      await page.getByRole('button', { name: 'Create tournament', exact: true }).click();
       await page.locator('#first-run-name[aria-invalid="true"]').waitFor({ state: 'visible' });
       // The form focuses the refused box just after marking it: wait for that,
       // as new-tournament-open does, or a focus ring lands in some captures.
@@ -618,7 +618,7 @@ export const recipes = [
         name: 'northside-bogu.png', mimeType: 'image/png', buffer: Buffer.from('this is not a picture'),
       });
       await page.getByRole('button', { name: 'Add sponsor', exact: true }).click();
-      await page.getByRole('button', { name: 'Create Tournament', exact: true }).click();
+      await page.getByRole('button', { name: 'Create tournament', exact: true }).click();
       await page.locator('[data-testid="create-uploads-failed"]').waitFor({ state: 'visible', timeout: 20000 });
     },
   },

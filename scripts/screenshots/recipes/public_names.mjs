@@ -119,7 +119,7 @@ export const recipes = [
   },
   {
     // The tournament's default: what new competitions start with. It is the
-    // Competitor names (default) section of Edit details, open as the page
+    // Competitor names visibility section of Edit details, open as the page
     // opens, and `showGroup` scrolls to the choice inside it.
     name: 'public-names-tournament',
     family: 'publicNames',

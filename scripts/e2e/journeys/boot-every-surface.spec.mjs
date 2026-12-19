@@ -73,7 +73,7 @@ test('every operator surface boots on the operator bundle', async ({ page }) => 
     expect(seen.bundles, 'the viewer bundle first, the operator bundle after it').toEqual(['bundle_viewer', 'bundle_operator']);
   });
 
-  await test.step('what was held under Optional is there after Create Tournament', async () => {
+  await test.step('what was held under Optional is there after Create tournament', async () => {
     // Nothing failed to save, so the dashboard carries no notice about it.
     await expect(page.getByText(/not saved/)).toHaveCount(0);
     expect(await loadedImage(page.locator('.topbar__logo').first())).toMatchObject({ w: 3, h: 2 });

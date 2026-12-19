@@ -11107,7 +11107,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .tform-contact__group { flex: 1 1 244px; min-width: 0; display: flex; gap: 8px; }
 .tform-contact__value { flex: 1 1 0; min-width: 0; }
 .tform-contact__remove { flex: 0 0 auto; padding: 4px 10px; }
-/* A logo or sponsor held until Create Tournament: the branding preview row. */
+/* A logo or sponsor held until Create tournament: the branding preview row. */
 .held-file { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
 .held-file__thumb { height: 40px; width: 40px; object-fit: contain; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }
 .held-file__thumb--wide { width: 72px; }

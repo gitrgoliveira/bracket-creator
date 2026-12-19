@@ -10,7 +10,7 @@
 //       DELETE /api/branding/logo                      (window.API.deleteBrandingLogo)
 //   - held (the new tournament form): there is no tournament and no password
 //     yet, so nothing is uploaded and no toast is shown. The chosen logo is the
-//     parent's (`heldLogo` / `onHeldLogoChange`), held until Create Tournament
+//     parent's (`heldLogo` / `onHeldLogoChange`), held until Create tournament
 //     uploads it; a file that cannot be sent is refused beside the picker as it
 //     is chosen.
 // In both, the colours and the window title go up through onThemeChange and
@@ -87,7 +87,7 @@ export function useRegisterInput(fieldRefs, field, ref) {
   useEffect(() => { if (fieldRefs) Object.assign(fieldRefs, { [field]: ref.current }); });
 }
 
-// HeldFileRow: a file held until Create Tournament, with its picture and Remove.
+// HeldFileRow: a file held until Create tournament, with its picture and Remove.
 export function HeldFileRow({ file, title, meta, wide, alt, onRemove, removeLabel }) {
   return (
     <div className="held-file">

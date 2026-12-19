@@ -1,5 +1,5 @@
 // bc-tfrm: Branding and Sponsors on the new tournament form, where a chosen
-// file is HELD until Create Tournament. There is no tournament and no password
+// file is HELD until Create tournament. There is no tournament and no password
 // yet, so held mode calls no API and shows no toast; a mistake shows beside the
 // field it is about. Also: both draw no card of their own, and Edit details
 // wraps them in the shared open/close section.
@@ -374,7 +374,7 @@ describe('Sponsors, held', () => {
     expect(refs.sponsorLink).toBe(screen.getByLabelText('Link (optional)'));
   });
 
-  it('judges a draft the way Create Tournament does', () => {
+  it('judges a draft the way Create tournament does', () => {
     const { sponsorDraftProblem, sponsorDraftIsEmpty, EMPTY_SPONSOR_DRAFT } = sponsors;
     expect(sponsorDraftIsEmpty(EMPTY_SPONSOR_DRAFT)).toBe(true);
     expect(sponsorDraftIsEmpty({ name: '  ', link: '', file: null })).toBe(true);

@@ -39,12 +39,12 @@ describe('the first-run tournament form', () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
     // The page's one h1, so a screen reader's heading list starts here.
     expect(screen.getByRole('heading', { level: 1, name: 'Welcome to Bracket Creator' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Tournament Name').tagName).toBe('INPUT');
+    expect(screen.getByLabelText('Tournament name').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
-    expect(screen.getByLabelText('Number of days')).toHaveValue(1);
+    expect(screen.getByLabelText('Duration in days')).toHaveValue(1);
     expect(screen.getByLabelText('Venue name').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Number of Shiaijo (courts)').type).toBe('number');
-    expect(screen.getByLabelText('Admin Password').type).toBe('password');
+    expect(screen.getByLabelText('Number of shiaijo (courts)').type).toBe('number');
+    expect(screen.getByLabelText('Admin password').type).toBe('password');
   });
 
   it('names the Tournament type group by its label, its buttons saying which is chosen', () => {

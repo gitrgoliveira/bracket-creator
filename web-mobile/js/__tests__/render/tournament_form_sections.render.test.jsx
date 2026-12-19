@@ -26,13 +26,20 @@ afterEach(() => {
 });
 
 describe('TournamentMainFields', () => {
-  const ORDER = ['Tournament Name', 'Start date (Day 1)', 'Number of days', 'Venue name', 'Number of Shiaijo (courts)', 'Tournament type', 'Admin Password'];
+  const ORDER = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Venue name', 'Number of shiaijo (courts)', 'Tournament type', 'Admin password'];
 
   it('shows the same fields in the same order on both forms, the admin password last', () => {
     const create = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);
     const edit = render(<TournamentMainFields values={mainValues()} onChange={noop} form="edit" idPrefix="edit" fieldRefs={{}} />);
     expect(labels(create.container)).toEqual(ORDER);
     expect(labels(edit.container)).toEqual(ORDER);
+  });
+
+  it('says what each venue box is for and where it shows', () => {
+    const main = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" fieldRefs={{}} />);
+    expect(within(main.container).getByLabelText('Venue name')).toHaveAccessibleDescription(/^The name of the hall or building\. Shown with the date under the tournament name.*Venue address, under Public information\.$/);
+    const info = render(<PublicInfoSection values={{}} onChange={noop} fieldRefs={{}} idPrefix="first-run" open onToggle={noop} />);
+    expect(within(info.container).getByLabelText('Venue address')).toHaveAccessibleDescription(/^The street address.*public home page, beside the map link\.$/);
   });
 
   it('keeps the ids of today forms', () => {
@@ -63,23 +70,23 @@ describe('TournamentMainFields', () => {
     const { container } = render(<TournamentMainFields values={mainValues()} onChange={noop} form="edit" idPrefix="edit" locked fieldRefs={{}} />);
     expect(container.querySelector('#edit-password')).toBeNull();
     expect(container.textContent).toContain('This server is in locked mode.');
-    expect(labels(container).at(-1)).toBe('Admin Password');
+    expect(labels(container).at(-1)).toBe('Admin password');
   });
 
   it('in locked mode a new tournament keeps the locked label, placeholder and hint', () => {
     const { container } = render(<TournamentMainFields values={mainValues()} onChange={noop} form="create" idPrefix="first-run" locked fieldRefs={{}} />);
-    expect(labels(container).at(-1)).toBe('Admin Password (from TOURNAMENT_PASSWORD_HASH)');
+    expect(labels(container).at(-1)).toBe('Admin password (from TOURNAMENT_PASSWORD_HASH)');
     expect(container.querySelector('#first-run-password').getAttribute('placeholder')).toBe('Enter the env-var password');
     expect(container.textContent).toContain('This server is running in locked mode.');
   });
 
   it('puts a mistake directly under its box, above the hints, and marks the box', () => {
     const { container } = render(
-      <TournamentMainFields values={mainValues({ courts: 20 })} onChange={noop} form="edit" idPrefix="edit" errorField="courts" error="Number of Shiaijo must be a whole number between 1 and 16." fieldRefs={{}} />,
+      <TournamentMainFields values={mainValues({ courts: 20 })} onChange={noop} form="edit" idPrefix="edit" errorField="courts" error="Number of shiaijo must be a whole number between 1 and 16." fieldRefs={{}} />,
     );
     const input = container.querySelector('#edit-courts');
     const line = input.nextElementSibling;
-    expect(line.textContent).toBe('Number of Shiaijo must be a whole number between 1 and 16.');
+    expect(line.textContent).toBe('Number of shiaijo must be a whole number between 1 and 16.');
     expect(line.getAttribute('role')).toBe('alert');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     // The error comes after the hint the box keeps, and the rejected count's venue hint is gone.

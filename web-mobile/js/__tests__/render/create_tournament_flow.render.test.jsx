@@ -52,7 +52,7 @@ const image = (name) => new File(['x'], name, { type: 'image/png' });
 const type = (label, value) => act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { value } }); });
 const choose = (label, file) => act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } }); });
 const click = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
-const create = () => click('Create Tournament');
+const create = () => click('Create tournament');
 const isOpen = (name) => screen.getByRole('button', { name }).getAttribute('aria-expanded') === 'true';
 const sent = (n = 0) => JSON.parse(post.mock.calls[n][1].body);
 const sentPassword = (n = 0) => post.mock.calls[n][1].headers['X-Tournament-Password'];
@@ -61,8 +61,8 @@ async function mount({ authConfig = { mode: 'file' } } = {}) {
   const onCreated = vi.fn();
   const onCreating = vi.fn();
   await act(async () => { render(<CreateTournament authConfig={authConfig} onCreated={onCreated} onCreating={onCreating} />); });
-  await type('Tournament Name', 'London Cup');
-  await type(/^Admin Password/, 'chosen-pass');
+  await type('Tournament name', 'London Cup');
+  await type(/^Admin password/, 'chosen-pass');
   return { onCreated, onCreating };
 }
 const logoLabel = /^Choose a logo/;
@@ -190,7 +190,7 @@ describe('the new tournament form', () => {
     expect(onCreated).not.toHaveBeenCalled();
     expect(onCreating.mock.calls).toEqual([[true], [false]]);
     expect(API.uploadBrandingLogo).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Tournament Name')).toHaveValue('London Cup');
+    expect(screen.getByLabelText('Tournament name')).toHaveValue('London Cup');
     expect(screen.getByText('logo.png')).toBeInTheDocument();
     await create();
     expect(sent(1).theme).toMatchObject({ primaryColor: '#445566' });
@@ -208,7 +208,7 @@ describe('the new tournament form', () => {
 });
 
 describe('a create that got no answer', () => {
-  const NO_ANSWER = 'The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again.';
+  const NO_ANSWER = 'The server did not answer, so the tournament may not have been created. Check the connection, then press Create tournament again.';
 
   it('says so, uploads nothing, and a second press is taken by a server where the first one landed', async () => {
     const { onCreated, onCreating } = await mount();
@@ -230,7 +230,7 @@ describe('a create that got no answer', () => {
     // The page keeps the form up: the first create may have landed.
     expect(onCreating.mock.calls).toEqual([[true]]);
 
-    await type('Tournament Name', 'London Cup 2026');
+    await type('Tournament name', 'London Cup 2026');
     await create();
     expect(sentPassword(0)).toBeUndefined();
     expect(sentPassword(1)).toBe('chosen-pass');
@@ -297,6 +297,6 @@ describe('a locked server', () => {
     await create();
     expect(sentPassword()).toBe('chosen-pass');
     expect(screen.getByRole('alert')).toHaveTextContent('This is not the password this server was started with.');
-    expect(screen.getByLabelText(/^Admin Password/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Admin password/)).toHaveFocus();
   });
 });

@@ -5,7 +5,7 @@
 // window.CreateTournament, and a public page on an empty server loads /admin
 // for it, so a spectator never downloads it.
 //
-// Create Tournament sends ONE request with everything typed, then uploads the
+// Create tournament sends ONE request with everything typed, then uploads the
 // held logo and each held sponsor with the password just chosen. A failed
 // create uploads nothing and keeps the form as it was; a failed upload never
 // undoes the tournament: it is handed to the dashboard, which names it.
@@ -35,7 +35,7 @@ const ID_PREFIX = "first-run";
 const FORM_ERROR = "form";
 const registerFormError = (fieldRefs) => (el) => { fieldRefs[FORM_ERROR] = el; };
 
-const NO_ANSWER = "The server did not answer, so the tournament may not have been created. Check the connection, then press Create Tournament again.";
+const NO_ANSWER = "The server did not answer, so the tournament may not have been created. Check the connection, then press Create tournament again.";
 // A gateway answers for a server that did not: a 502, 503 or 504 says nothing
 // of whether the create landed, so it is handled like no answer at all.
 const GATEWAY_STATUSES = [502, 503, 504];
@@ -153,7 +153,7 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
   };
 
   const savingRef = useRef(false);
-  // An earlier Create Tournament got no answer, so it may have landed: see submit.
+  // An earlier Create tournament got no answer, so it may have landed: see submit.
   const unansweredRef = useRef(false);
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -316,7 +316,7 @@ export function CreateTournament({ onCreated, onCreating, authConfig }) {
               />
             </FormSection>
             <button type="submit" className="btn btn--primary btn--lg btn--full" style={{ marginTop: 8 }}>
-              Create Tournament
+              Create tournament
             </button>
           </form>
           {canOpenAnother && (

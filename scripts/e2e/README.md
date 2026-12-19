@@ -323,7 +323,7 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   crosses to /admin for the new tournament form
                                   (two loads), which holds a Public URL, a logo
                                   and a sponsor under Optional that are all
-                                  there after Create Tournament
+                                  there after Create tournament
       boot-every-surface.public   the same for the viewer bundle on a
                                   spectator's phone: the home, schedule,
                                   results, glossary, both displays, the

@@ -450,7 +450,7 @@ function AllWinnersModal({ comps, onClose }) {
   );
 }
 
-// The notice after a Create Tournament whose logo or sponsor images did not
+// The notice after a Create tournament whose logo or sponsor images did not
 // save (FR6). `failures` is [{id, what: "logo" | "sponsor", name, fileName,
 // reason}], the shape tournament_create.jsx hands App. Amber, not red: nothing
 // is lost and the organiser has a next step. It is a plain button to Edit
@@ -650,7 +650,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             the first thing read after the tournament's name. */}
         <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={() => setPhoneTestOpen(true)} />
 
-        {/* The images a Create Tournament could not save (FR6): shown after the
+        {/* The images a Create tournament could not save (FR6): shown after the
             moved-network banner until closed, never when the list is empty. */}
         <CreateUploadFailedNotice
           tournamentName={t.name}

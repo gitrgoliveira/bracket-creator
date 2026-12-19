@@ -33,7 +33,7 @@ describe('validateMainFields', () => {
   });
 
   it.each(['', '   ', undefined])('refuses the name %j with one wording for both forms', (name) => {
-    expect(validateMainFields({ ...valid, name })).toEqual({ field: 'name', message: 'Tournament Name is required.', date: null });
+    expect(validateMainFields({ ...valid, name })).toEqual({ field: 'name', message: 'Tournament name is required.', date: null });
   });
 
   it('checks the date with validateAndNormalizeDate on both forms', () => {
@@ -45,19 +45,19 @@ describe('validateMainFields', () => {
   it.each([0, MAX_TOURNAMENT_DURATION_DAYS + 1, 1.5, NaN])('refuses %s days', (durationDays) => {
     expect(validateMainFields({ ...valid, durationDays })).toMatchObject({
       field: 'durationDays',
-      message: `Number of days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`,
+      message: `Duration in days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`,
     });
   });
 
   it.each([0, MAX_COURTS + 1, NaN, 2.5])('refuses %s courts', (courts) => {
     expect(validateMainFields({ ...valid, courts })).toMatchObject({
       field: 'courts',
-      message: `Number of Shiaijo must be a whole number between 1 and ${MAX_COURTS}.`,
+      message: `Number of shiaijo must be a whole number between 1 and ${MAX_COURTS}.`,
     });
   });
 
   it('asks for the password only where it is required', () => {
-    expect(validateMainFields({ ...valid, pass: '' }, { passwordRequired: true })).toMatchObject({ field: 'password', message: 'Admin Password is required.' });
+    expect(validateMainFields({ ...valid, pass: '' }, { passwordRequired: true })).toMatchObject({ field: 'password', message: 'Admin password is required.' });
     expect(validateMainFields({ ...valid, pass: '' }).field).toBeNull();
   });
 
@@ -122,12 +122,12 @@ describe('fieldOfServerRefusal', () => {
       field: 'publicURL', message: 'Public URL must start with http:// or https://.',
     });
     expect(fieldOfServerRefusal(refusal('name', 'is required'))).toEqual({
-      field: 'name', message: 'Tournament Name is required.',
+      field: 'name', message: 'Tournament name is required.',
     });
-    expect(fieldOfServerRefusal(refusal('password', 'is required')).message).toBe('Admin Password is required.');
+    expect(fieldOfServerRefusal(refusal('password', 'is required')).message).toBe('Admin password is required.');
     // The court-removal refusal is worded like the rest: the label first, then the rest of the sentence.
     expect(fieldOfServerRefusal(refusal('courts', 'cannot lose a shiaijo a competition still uses: "Mudansha" uses shiaijo D')).message)
-      .toBe('Number of Shiaijo cannot lose a shiaijo a competition still uses: "Mudansha" uses shiaijo D.');
+      .toBe('Number of shiaijo cannot lose a shiaijo a competition still uses: "Mudansha" uses shiaijo D.');
   });
 
   it('words a length cap for a reader', () => {

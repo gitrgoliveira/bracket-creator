@@ -140,6 +140,15 @@ variable "api_rate_limit_burst" {
   }
 }
 
+variable "no_update_check" {
+  description = <<-EOT
+    Set to true so the app never asks GitHub whether a newer release exists
+    (NO_UPDATE_CHECK in app.env). The default leaves the daily check on.
+  EOT
+  type        = bool
+  default     = false
+}
+
 variable "ssh_user" {
   description = "Linux username for the SSH public key."
   type        = string

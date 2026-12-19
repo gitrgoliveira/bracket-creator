@@ -76,6 +76,9 @@ type RouterOptions struct {
 	// OpenFolder is the tournament folder a launch has open, told only to a
 	// page on this computer (auth-config's launch block).
 	OpenFolder string
+	// Updates is the process's update checker, which GET /api/update reads;
+	// nil (no checker) answers that the check is off.
+	Updates UpdateSource
 
 	// tournamentIDs reads the open tournament's id for auth-config; set by
 	// NewRouterWithHub, nil (no id told) where a test registers the route
@@ -315,6 +318,9 @@ func NewRouterWithHub(store *state.Store, eng *engine.Engine, res *resources.Res
 	// The addresses other devices in the hall open (the court address
 	// dialog); organiser only, and on the self-run gated list.
 	RegisterNetworkHandlers(adminSmallBody, opts)
+	// What the update check knows; organiser only, unlike GET /api/version,
+	// and on the self-run gated list.
+	RegisterUpdateHandlers(adminSmallBody, opts.Updates)
 	// Deleting a competition or a kept backup asks for the password again
 	// (X-Confirm-Password); this middleware judges only the routes in
 	// confirmedRoutes, after the sign-in, and covers only the routes below.

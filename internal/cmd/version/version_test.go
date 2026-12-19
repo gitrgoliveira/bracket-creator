@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-var regexp = fmt.Sprintf(`^bracket-creator - .*
+var wantOutput = fmt.Sprintf(`^bracket-creator - .*
 
 Git Commit: .*
 Build date: [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} .*
@@ -19,7 +19,7 @@ OS / Arch: %s %s
 `, runtime.GOOS, runtime.GOARCH)
 
 func TestGenerateOutput(t *testing.T) {
-	assert.Regexp(t, regexp, generateOutput())
+	assert.Regexp(t, wantOutput, generateOutput())
 }
 
 func TestPrint(t *testing.T) {
@@ -58,7 +58,7 @@ func TestPrint(t *testing.T) {
 	}
 
 	// Assert the output
-	assert.Regexp(t, regexp, string(out))
+	assert.Regexp(t, wantOutput, string(out))
 }
 
 func TestGetVersion(t *testing.T) {

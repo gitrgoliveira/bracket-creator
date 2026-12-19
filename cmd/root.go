@@ -79,4 +79,8 @@ func init() {
 	// command line tool" unless this is empty; a double-click is how an
 	// organiser starts Bracket Creator.
 	cobra.MousetrapHelpText = ""
+
+	// Launch mode's one option. It is the root's own flag, not a persistent
+	// one, so the commands that never check for a newer release do not take it.
+	rootCmd.Flags().Bool(noUpdateCheckFlag, false, noUpdateCheckUsage)
 }

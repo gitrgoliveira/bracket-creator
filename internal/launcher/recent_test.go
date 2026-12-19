@@ -255,6 +255,7 @@ func TestRecentFolders_UnreadableFolderIsAnError(t *testing.T) {
 	assert.False(t, errors.Is(err, ErrRecentUnreadable))
 	dirs := makeFolders(t, 1)
 	require.Error(t, r.Remember(dirs[0]))
+	require.Error(t, r.SetUpdateCheckOff(true))
 }
 
 func TestRecentFolders_WriteFailsWhenFileIsAFolder(t *testing.T) {
@@ -265,6 +266,74 @@ func TestRecentFolders_WriteFailsWhenFileIsAFolder(t *testing.T) {
 	require.Error(t, err)
 	dirs := makeFolders(t, 1)
 	require.Error(t, r.Remember(dirs[0]))
+}
+
+func TestRecentFolders_UpdateCheckSwitchIsRemembered(t *testing.T) {
+	r, file := newTestRecent(t)
+	isOff := func(r *RecentFolders) bool {
+		t.Helper()
+		off, err := r.UpdateCheckOff()
+		require.NoError(t, err)
+		return off
+	}
+	assert.False(t, isOff(r), "on before anything is remembered")
+	require.NoError(t, r.SetUpdateCheckOff(false))
+	_, err := os.Stat(file)
+	assert.ErrorIs(t, err, os.ErrNotExist, "on already: nothing to write")
+
+	require.NoError(t, r.SetUpdateCheckOff(true))
+	assert.True(t, isOff(NewRecentFolders(file)), "the next launch reads the switch")
+	entries, err := r.List()
+	require.NoError(t, err)
+	assert.Empty(t, entries)
+	data, err := os.ReadFile(file)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"folders": [], "updateCheckOff": true}`, string(data))
+
+	// The folder list and the switch never reset each other.
+	dirs := makeFolders(t, 2)
+	require.NoError(t, r.Remember(dirs[0]))
+	require.NoError(t, r.Remember(dirs[1]))
+	assert.True(t, isOff(r), "remembering a folder keeps the switch")
+	require.NoError(t, r.Forget(dirs[0]))
+	assert.True(t, isOff(r), "forgetting a folder keeps the switch")
+	require.NoError(t, r.SetUpdateCheckOff(false))
+	assert.False(t, isOff(NewRecentFolders(file)))
+	entries, err = r.List()
+	require.NoError(t, err)
+	assert.Equal(t, []string{dirs[1]}, paths(entries), "the switch keeps the folders")
+	data, err = os.ReadFile(file)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "updateCheckOff", "on is not written: it is the default")
+}
+
+func TestRecentFolders_FileWithoutTheSwitchReadsAsOn(t *testing.T) {
+	r, file := newTestRecent(t)
+	require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	require.NoError(t, os.WriteFile(file, []byte(`{"folders": []}`), 0o600))
+	off, err := r.UpdateCheckOff()
+	require.NoError(t, err)
+	assert.False(t, off)
+}
+
+func TestRecentFolders_UnreadableFileReadsAsCheckOn(t *testing.T) {
+	// The first broken file holds the switch: the folders' wrong type makes
+	// the whole file unreadable, so nothing half-read is taken from it.
+	for _, broken := range []string{`{"updateCheckOff": true, "folders": 7}`, "{not json"} {
+		for _, set := range []bool{true, false} {
+			r, file := newTestRecent(t)
+			require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+			require.NoError(t, os.WriteFile(file, []byte(broken), 0o600))
+			off, err := r.UpdateCheckOff()
+			require.ErrorIs(t, err, ErrRecentUnreadable)
+			assert.False(t, off)
+
+			require.NoError(t, r.SetUpdateCheckOff(set), "the next write makes a good file")
+			off, err = r.UpdateCheckOff()
+			require.NoError(t, err)
+			assert.Equal(t, set, off)
+		}
+	}
 }
 
 func TestSameFolder(t *testing.T) {

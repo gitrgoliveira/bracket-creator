@@ -13,6 +13,7 @@ import { useLatestRef } from './latest_ref.jsx';
 import { whenConfirmed } from './unsaved_entries.jsx';
 import { downloadBlob } from './blob_download.jsx';
 import { Icon } from './icon.jsx';
+import { UpdateNotice } from './admin_update_notice.jsx';
 import { andList } from './list_phrase.jsx';
 import { useLinkStatus, pillLabel, outageText } from './link_status.jsx';
 import { acceptTap } from './tap_guard.jsx';
@@ -596,6 +597,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={t} />
       <div className="page page--wide" style={{ maxWidth: 1280 }}>
+        <UpdateNotice />
         <div className="page-head">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>

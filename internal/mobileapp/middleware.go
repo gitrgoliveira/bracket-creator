@@ -420,6 +420,7 @@ func isSelfRunMainGatedConfigRoute(method, fullPath string) bool {
 		http.MethodPut + " /api/courts/:court/control",              // bc-sseq FR9: claiming or taking a shiaijo, organiser only
 		http.MethodDelete + " /api/courts/:court/control",           // bc-sseq FR9: releasing it, organiser only
 		http.MethodGet + " /api/network/addresses",                  // the court address dialog: the server's own addresses on the hall network, organiser only
+		http.MethodGet + " /api/update",                             // bc-updn: whether a newer release is out or this one was withdrawn, organiser only
 		http.MethodGet + " /api/tournament/address-status",          // bc-qrmv: names this computer's network addresses, organiser only
 		http.MethodPost + " /api/tournament/address-confirm",        // bc-qrmv: "This address is right", organiser only
 		http.MethodPost + " /api/tournament/print-records",          // bc-qrpr: recording a posters print, organiser only

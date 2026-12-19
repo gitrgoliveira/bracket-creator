@@ -2,6 +2,7 @@
 // bc-bkrs Phase 3 (P3-C)
 
 import { downloadBlob } from './blob_download.jsx';
+import { UpdateNotice } from './admin_update_notice.jsx';
 
 const { useState, useEffect, useRef, useCallback } = React;
 
@@ -550,6 +551,7 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
         <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
       )}
       <div className="page backup-page">
+        <UpdateNotice />
         {Breadcrumbs && (
           <Breadcrumbs
             items={[

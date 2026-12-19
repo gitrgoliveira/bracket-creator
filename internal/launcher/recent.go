@@ -17,7 +17,7 @@ import (
 const MaxRecentFolders = 5
 
 // RecentFolder is one remembered tournament folder: its path and when it was
-// last opened. The file holds nothing else, never a password.
+// last opened. Nothing else is kept of a folder, never a password.
 type RecentFolder struct {
 	Path       string    `json:"path"`
 	LastOpened time.Time `json:"lastOpened"`
@@ -40,10 +40,15 @@ var ErrRecentUnreadable = errors.New("the remembered-folder file cannot be read"
 // recentFile is the JSON shape of launcher.json.
 type recentFile struct {
 	Folders []RecentFolder `json:"folders"`
+	// UpdateCheckOff is set when the update check was switched off in the
+	// tray. A file that does not name it reads as on, the default.
+	UpdateCheckOff bool `json:"updateCheckOff,omitempty"`
 }
 
-// RecentFolders is this computer's list of remembered tournament folders,
-// kept in one small JSON file (RecentFilePath). Safe for concurrent use.
+// RecentFolders is what this computer remembers between launches, kept in one
+// small JSON file (RecentFilePath): the list of tournament folders, and the
+// tray's update check switch. Each is written without touching the other.
+// Safe for concurrent use.
 type RecentFolders struct {
 	mu   sync.Mutex
 	file string
@@ -63,9 +68,9 @@ func NewRecentFolders(file string) *RecentFolders {
 func (r *RecentFolders) List() ([]RecentEntry, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	folders, err := r.readLocked()
-	entries := make([]RecentEntry, 0, len(folders))
-	for _, f := range folders {
+	file, err := r.readLocked()
+	entries := make([]RecentEntry, 0, len(file.Folders))
+	for _, f := range file.Folders {
 		entries = append(entries, RecentEntry{RecentFolder: f, Missing: folderMissing(f.Path)})
 	}
 	return entries, err
@@ -83,19 +88,20 @@ func (r *RecentFolders) Remember(path string) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	folders, readErr := r.readLocked()
+	file, readErr := r.readLocked()
 	if readErr != nil && !errors.Is(readErr, ErrRecentUnreadable) {
 		return readErr
 	}
 	next := make([]RecentFolder, 0, MaxRecentFolders)
 	next = append(next, RecentFolder{Path: abs, LastOpened: r.now().UTC()})
-	for _, f := range folders {
+	for _, f := range file.Folders {
 		if SameFolder(f.Path, abs) {
 			continue
 		}
 		next = append(next, f)
 	}
-	return r.writeLocked(next)
+	file.Folders = next
+	return r.writeLocked(file)
 }
 
 // Forget removes path (and any other spelling of the same folder) from the
@@ -108,21 +114,49 @@ func (r *RecentFolders) Forget(path string) error {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	folders, err := r.readLocked()
+	file, err := r.readLocked()
 	if err != nil {
 		return err
 	}
-	next := make([]RecentFolder, 0, len(folders))
-	for _, f := range folders {
+	next := make([]RecentFolder, 0, len(file.Folders))
+	for _, f := range file.Folders {
 		if SameFolder(f.Path, abs) {
 			continue
 		}
 		next = append(next, f)
 	}
-	if len(next) == len(folders) {
+	if len(next) == len(file.Folders) {
 		return nil
 	}
-	return r.writeLocked(next)
+	file.Folders = next
+	return r.writeLocked(file)
+}
+
+// UpdateCheckOff reports whether the update check was switched off in the
+// tray on this computer. A file that does not exist, does not say, or cannot
+// be read is on; the last returns the error too, for the caller to log.
+func (r *RecentFolders) UpdateCheckOff() (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	file, err := r.readLocked()
+	return file.UpdateCheckOff, err
+}
+
+// SetUpdateCheckOff remembers the tray's update check switch, leaving the
+// folder list as it is. A file that could not be read is replaced, as
+// Remember replaces it.
+func (r *RecentFolders) SetUpdateCheckOff(off bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	file, err := r.readLocked()
+	if err != nil && !errors.Is(err, ErrRecentUnreadable) {
+		return err
+	}
+	if err == nil && file.UpdateCheckOff == off {
+		return nil
+	}
+	file.UpdateCheckOff = off
+	return r.writeLocked(file)
 }
 
 // SameFolder reports whether a and b name one folder: the same clean path, or
@@ -163,16 +197,17 @@ func cleanAbs(path string) (string, error) {
 	return abs, nil
 }
 
-// readLocked reads the file: most recent first, entries with no path or a
-// second spelling of an earlier folder dropped, at most MaxRecentFolders. A
-// missing file or folder is an empty list.
-func (r *RecentFolders) readLocked() (folders []RecentFolder, err error) {
+// readLocked reads the file, its folders most recent first, entries with no
+// path or a second spelling of an earlier folder dropped, at most
+// MaxRecentFolders. A missing file or folder is an empty one, and so is one
+// that cannot be read, returned with the error.
+func (r *RecentFolders) readLocked() (file recentFile, err error) {
 	root, err := os.OpenRoot(filepath.Dir(r.file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return recentFile{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("opening the remembered-folder file's folder: %w", err)
+		return recentFile{}, fmt.Errorf("opening the remembered-folder file's folder: %w", err)
 	}
 	defer func() {
 		if cerr := root.Close(); cerr != nil && err == nil {
@@ -181,16 +216,17 @@ func (r *RecentFolders) readLocked() (folders []RecentFolder, err error) {
 	}()
 	data, err := root.ReadFile(filepath.Base(r.file))
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return recentFile{}, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", r.file, err)
+		return recentFile{}, fmt.Errorf("reading %s: %w", r.file, err)
 	}
 	var parsed recentFile
 	if err := json.Unmarshal(data, &parsed); err != nil {
-		return nil, fmt.Errorf("%w: %s: %w", ErrRecentUnreadable, r.file, err)
+		return recentFile{}, fmt.Errorf("%w: %s: %w", ErrRecentUnreadable, r.file, err)
 	}
-	return normaliseRecent(parsed.Folders), nil
+	parsed.Folders = normaliseRecent(parsed.Folders)
+	return parsed, nil
 }
 
 // normaliseRecent keeps the list's promises on a file edited by hand: sorted
@@ -220,16 +256,19 @@ func normaliseRecent(in []RecentFolder) []RecentFolder {
 	return out
 }
 
-// writeLocked replaces the file with folders (at most MaxRecentFolders),
+// writeLocked replaces the file with file (at most MaxRecentFolders folders),
 // written to a temporary file first and renamed over the old one, so a crash
 // mid-write never leaves half a file. The folder is made when missing.
-func (r *RecentFolders) writeLocked(folders []RecentFolder) (err error) {
-	if len(folders) > MaxRecentFolders {
-		folders = folders[:MaxRecentFolders]
+func (r *RecentFolders) writeLocked(file recentFile) (err error) {
+	if len(file.Folders) > MaxRecentFolders {
+		file.Folders = file.Folders[:MaxRecentFolders]
 	}
-	data, err := json.MarshalIndent(recentFile{Folders: folders}, "", "  ")
+	if file.Folders == nil {
+		file.Folders = []RecentFolder{} // an empty list in the file, not null
+	}
+	data, err := json.MarshalIndent(file, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encoding the remembered folders: %w", err)
+		return fmt.Errorf("encoding what this computer remembers: %w", err)
 	}
 	dir := filepath.Dir(r.file)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

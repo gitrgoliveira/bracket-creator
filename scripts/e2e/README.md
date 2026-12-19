@@ -368,6 +368,14 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   only the tab holding the lease sends: a
                                   court call is one POST and its withdrawal
                                   one DELETE
+      update-notice               the organiser's notice of a newer release, and
+                                  the warning that the running one was withdrawn,
+                                  on the tablet and on a phone: found by role and
+                                  name, reached with Tab with the focus in full
+                                  view, sized for a thumb, closed with Enter;
+                                  after a reload only the warning is back. The
+                                  journey answers /api/update itself, since a
+                                  build without a release version never asks
     output/                 screenshots, audit.json and traces (below);
                             gitignored
 

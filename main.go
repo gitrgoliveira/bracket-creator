@@ -6,6 +6,11 @@ import (
 	// no /usr/share/zoneinfo exists (Go would otherwise fall back to UTC unseen).
 	_ "time/tzdata"
 
+	// The public certificate roots, for the same image: it has none, and the
+	// check for a newer release would fail there. Used only where the system
+	// has no roots of its own.
+	_ "golang.org/x/crypto/x509roots/fallback"
+
 	"github.com/gitrgoliveira/bracket-creator/cmd"
 	"github.com/gitrgoliveira/bracket-creator/internal/helper"
 	"github.com/gitrgoliveira/bracket-creator/internal/resources"

@@ -22,7 +22,8 @@ type TrayHost interface {
 	Available() bool
 	// Run shows the icon and blocks until Quit. The menu holds the groups'
 	// entries in order, a separator between two groups; ready is called once
-	// the menu exists, and clicked with an entry's index for every click.
+	// the menu exists, and clicked with an entry's index for every click, one
+	// entry's clicks one at a time.
 	// Called from the main goroutine.
 	Run(icon, templateIcon []byte, tooltip string, groups []int, ready func(), clicked func(int))
 	// Set shows entry i reading title, clickable when enabled, drawn only
@@ -37,6 +38,17 @@ type TrayHost interface {
 type TrayOpener interface {
 	OpenURL(rawURL string) error
 	OpenFolder(folder string) error
+}
+
+// UpdateSwitch is the launch's update check as the tray switches it.
+type UpdateSwitch interface {
+	// Enabled reports whether the check is on.
+	Enabled() bool
+	// Locked reports whether a start option switched the check off for this
+	// run: the tray then says so and cannot turn it on.
+	Locked() bool
+	// SetEnabled switches the check on or off, at once.
+	SetEnabled(on bool)
 }
 
 // MatchSource is what the tray reads of an open folder: the open
@@ -163,6 +175,9 @@ type TrayConfig struct {
 	// CourtAddress is the address the courts join at on the hall network,
 	// "" when there is none to show; nil shows none.
 	CourtAddress func() string
+	// Updates is the launch's update check, switched by an entry of its own
+	// and remembered in the server's Config.Recent; nil hides the entry.
+	Updates UpdateSwitch
 	// Icons are the tray pictures, embedded in main.go.
 	Icons resources.TrayIcons
 	// GOOS picks the picture (runtime.GOOS in the program).
@@ -170,19 +185,21 @@ type TrayConfig struct {
 }
 
 // The tray menu's entries, in order. The two status lines head the menu,
-// greyed; a separator; the three actions; a separator; Quit.
+// greyed; a separator; the three actions; a separator; the update check's
+// switch; a separator; Quit.
 const (
 	trayLineTournament = iota
 	trayLineCourts
 	trayLineOrganiser
 	trayLineCourtAddress
 	trayLineFolder
+	trayLineUpdates
 	trayLineQuit
 	trayLineCount
 )
 
 // trayGroups is the menu's entries between its separators.
-var trayGroups = []int{2, 3, 1}
+var trayGroups = []int{2, 3, 1, 1}
 
 const (
 	trayTooltip         = "Bracket Creator"
@@ -190,6 +207,9 @@ const (
 	trayOpenOrganiser   = "Open organiser page"
 	trayShowCourtQR     = "Show court address (QR)"
 	trayOpenFolder      = "Open tournament folder"
+	trayUpdatesOn       = "Check for updates: On"
+	trayUpdatesOff      = "Check for updates: Off"
+	trayUpdatesLocked   = "Check for updates: Off (start option)"
 	trayQuit            = "Quit Bracket Creator"
 	courtAddressShowArg = "?show=court-address"
 )
@@ -208,6 +228,8 @@ type trayState struct {
 	tournament string
 	courts     string
 	running    int
+	// updates is the update check's entry (updatesLine).
+	updates trayLine
 }
 
 // trayMenu is the menu for st, entry by entry, in the words of the tray
@@ -231,8 +253,24 @@ func trayMenu(st trayState) [trayLineCount]trayLine {
 	m[trayLineOrganiser] = trayLine{title: trayOpenOrganiser, enabled: true, visible: true}
 	m[trayLineCourtAddress] = trayLine{title: trayShowCourtQR, enabled: open, visible: true}
 	m[trayLineFolder] = trayLine{title: trayOpenFolder, enabled: open, visible: true}
+	m[trayLineUpdates] = st.updates
 	m[trayLineQuit] = trayLine{title: quitTitle(st.running), enabled: true, visible: true}
 	return m
+}
+
+// updatesLine is the update check's entry: it states the setting, and a click
+// flips it. Switched off by a start option it is greyed and says why.
+func updatesLine(u UpdateSwitch) trayLine {
+	switch {
+	case u == nil:
+		return trayLine{}
+	case u.Locked():
+		return trayLine{title: trayUpdatesLocked, visible: true}
+	case u.Enabled():
+		return trayLine{title: trayUpdatesOn, enabled: true, visible: true}
+	default:
+		return trayLine{title: trayUpdatesOff, enabled: true, visible: true}
+	}
 }
 
 // quitTitle is the Quit entry's words: a warning while matches run, since
@@ -282,6 +320,9 @@ type Tray struct {
 
 	// dirty asks the refresh loop for a recount; a send never blocks.
 	dirty chan struct{}
+	// flipped asks the refresh loop to redraw the update check's entry, with
+	// no recount and no wait; a send never blocks.
+	flipped chan struct{}
 
 	// The refresh loop's own state, read and written on its goroutine only.
 	watched    *openFolder
@@ -289,6 +330,7 @@ type Tray struct {
 	stopListen func()
 	tournament string
 	running    int
+	shown      trayState
 	drawn      [trayLineCount]trayLine
 	drawnOnce  bool
 }
@@ -309,6 +351,7 @@ func NewTray(cfg TrayConfig) (*Tray, error) {
 		minGap:      time.Second,
 		folderCheck: time.Second,
 		dirty:       make(chan struct{}, 1),
+		flipped:     make(chan struct{}, 1),
 	}, nil
 }
 
@@ -363,7 +406,8 @@ func (t *Tray) Run(ctx context.Context) {
 
 // loop keeps the menu up to date: it draws it at once, follows a folder
 // change within folderCheck, and recounts when the open folder's hub says
-// something changed, at most once every minGap.
+// something changed, at most once every minGap. A flip of the update check is
+// drawn at once, also while a recount waits for its gap.
 func (t *Tray) loop(ctx context.Context) {
 	defer t.detach()
 	t.follow()
@@ -380,14 +424,21 @@ func (t *Tray) loop(ctx context.Context) {
 				t.refresh()
 				last = time.Now()
 			}
+		case <-t.flipped:
+			t.redraw()
 		case <-t.dirty:
 			if wait := t.minGap - time.Since(last); wait > 0 {
 				timer := time.NewTimer(wait)
-				select {
-				case <-ctx.Done():
-					timer.Stop()
-					return
-				case <-timer.C:
+				for waiting := true; waiting; {
+					select {
+					case <-ctx.Done():
+						timer.Stop()
+						return
+					case <-t.flipped:
+						t.redraw()
+					case <-timer.C:
+						waiting = false
+					}
 				}
 			}
 			// The recount below reads the state after every event that
@@ -467,7 +518,15 @@ func (t *Tray) refresh() {
 			st.courts = t.cfg.CourtAddress()
 		}
 	}
-	t.draw(trayMenu(st))
+	t.shown = st
+	t.redraw()
+}
+
+// redraw draws the menu from what refresh last read, with the update check as
+// it stands now.
+func (t *Tray) redraw() {
+	t.shown.updates = updatesLine(t.cfg.Updates)
+	t.draw(trayMenu(t.shown))
 }
 
 // draw sets the entries that changed since the last draw.
@@ -500,9 +559,27 @@ func (t *Tray) click(i int) {
 			return
 		}
 		t.logFailure("open the tournament folder", t.cfg.Opener.OpenFolder(folder))
+	case trayLineUpdates:
+		t.flipUpdates()
 	case trayLineQuit:
 		t.cfg.Server.stop()
 	}
+}
+
+// flipUpdates switches the update check the other way and remembers it on
+// this computer. A choice that cannot be remembered still holds for this run.
+func (t *Tray) flipUpdates() {
+	u := t.cfg.Updates
+	if u == nil || u.Locked() {
+		return
+	}
+	on := !u.Enabled()
+	u.SetEnabled(on)
+	select {
+	case t.flipped <- struct{}{}:
+	default:
+	}
+	t.logFailure("remember the update check switch", t.cfg.Server.cfg.Recent.SetUpdateCheckOff(!on))
 }
 
 func (t *Tray) logFailure(what string, err error) {

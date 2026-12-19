@@ -103,6 +103,10 @@ function disarmSignals() {
 // that passes neither starts exactly the server it always did. The e2e harness
 // uses them to start a locked-mode server (--lock-password and
 // TOURNAMENT_PASSWORD_HASH).
+// Every server starts with the update check off: it would ask GitHub, and its
+// notice would appear on every organiser page a capture or a journey opens. A
+// recipe about that notice turns it on with env { NO_UPDATE_CHECK: 'false' } and
+// points UPDATE_CHECK_URL at a server of its own (lib/fake_releases.mjs).
 export async function start(kind, { args = [], env = {} } = {}) {
   if (!fs.existsSync(BIN)) {
     throw new Error(`missing ${BIN} - run "make go/build" first`);
@@ -116,7 +120,7 @@ export async function start(kind, { args = [], env = {} } = {}) {
   // --folder defaults from TOURNAMENT_DATA_DIR (cmd/mobile_app.go), so the env
   // var alone is enough and works for both commands. `serve` keeps no state.
   // Launch mode reads no folder from the environment: dataDir is its home.
-  const baseEnv = { ...process.env, PORT: String(port), TOURNAMENT_DATA_DIR: dataDir };
+  const baseEnv = { ...process.env, PORT: String(port), TOURNAMENT_DATA_DIR: dataDir, NO_UPDATE_CHECK: '1' };
   const child = spawn(BIN, [...COMMAND[kind], ...args], {
     env: { ...(kind === 'launch' ? launchEnv(baseEnv, dataDir) : baseEnv), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],

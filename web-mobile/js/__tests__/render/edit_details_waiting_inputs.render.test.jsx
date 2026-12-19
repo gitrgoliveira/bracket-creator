@@ -87,6 +87,21 @@ describe('a sponsor filled in and not added', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
   });
 
+  it('stops again for a later item with the same sentence, and shows nothing before that Save', async () => {
+    await mount();
+    await type('sponsor-name', 'Second Sponsor');
+    await save();
+    expect(document.getElementById('sponsor-waiting-note')).toBeTruthy();
+    await type('sponsor-name', '');
+    await type('sponsor-name', 'Second Sponsor');
+    expect(document.getElementById('sponsor-waiting-note')).toBeNull();
+    await save();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(document.getElementById('sponsor-waiting-note')).toBeTruthy();
+    await save();
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
   it('names a chosen logo when no name is typed yet', async () => {
     await mount();
     await choose('sponsor-logo', 'acme.png');

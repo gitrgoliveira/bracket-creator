@@ -380,6 +380,9 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   const onSponsorWaiting = useCallback((note) => setWaiting((w) => (w.sponsor === note ? w : { ...w, sponsor: note })), []);
   const waitingKey = [waiting.logo, waiting.sponsor].filter(Boolean).join(" ");
   const shownNote = (key) => (waitingKey && warnedFor === waitingKey ? waiting[key] : null);
+  // Once nothing waits, the stop is spent: a later item with the same sentence
+  // must stop its own first Save, and show nothing before it.
+  useEffect(() => { if (!waitingKey) setWarnedFor(null); }, [waitingKey]);
   // Unsaved edits hold a new build's automatic reload (app_version.jsx).
   useUnsavedInput(dirty);
   useEffect(() => {

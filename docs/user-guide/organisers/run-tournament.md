@@ -69,7 +69,7 @@ Under the heading **Optional**, four closed sections hold the rest. Open any of 
 - **Public information**: the Public URL, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
 - **Competitor names (default)**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 - **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
-- **Sponsors**: logos for the public viewer page, up to 6, PNG or JPEG up to 1 MB each.
+- **Sponsors**: logos for the public viewer page and the QR-code posters, up to 6, PNG or JPEG up to 1 MB each.
 
 ![The new tournament form: the main fields, then the heading Optional over four closed sections, and Create Tournament.](../../screenshots/new-tournament-closed.png)
 
@@ -98,8 +98,8 @@ Keep the same admin password when you press it again: if the first attempt did r
 The server can also refuse the create, on the first press or a later one:
 
 - If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
-    - If the password you typed in the form works, your first attempt landed. Add your logo and sponsors again on **Edit details**.
-    - If it does not, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
+    - If the server did not answer an earlier press and the password you typed the first time you pressed **Create Tournament** works, that attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If you pressed it once, or that password does not work, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
 - On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
 
 ### When an image does not save
@@ -191,6 +191,8 @@ Under the heading **Optional**, four sections follow. Each header closes its sec
 - **Branding** and **Sponsors**. Refer to [Branding and sponsors](#branding-and-sponsors).
 
 When you press **Save changes**, a mistake in a field shows right under that field, and the page opens the section that holds it. A Public URL, map link or website link that does not start with `http://` or `https://` is one such mistake. A problem with a logo or sponsor upload shows in a short message instead.
+
+A logo you chose but did not upload, or a sponsor you filled in but did not add, is not taken by **Save changes**. The first press stops beside that logo or sponsor with a sentence such as "Press Add sponsor to save Second Sponsor, or press Save changes again to leave it out." Press its own button to keep it, or press **Save changes** again to leave it out. Until then the form counts it as an unsaved change, so **Cancel** asks before throwing it away.
 
 Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has two effects: it enables QR codes on competitor tags, and every share link and poster uses it. Left blank, share links use the address the page is open at, and printed tags carry no QR code.
 

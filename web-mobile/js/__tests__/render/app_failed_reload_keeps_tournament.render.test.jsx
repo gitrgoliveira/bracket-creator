@@ -13,6 +13,7 @@ import { act, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterAll } from 'vitest';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
+import '../../tournament_create.jsx';
 
 
 // The public home reads the live window (fetchViewerWindow), not the whole

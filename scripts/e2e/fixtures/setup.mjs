@@ -1,4 +1,4 @@
-// The first-run tournament form, the admin sign-in form, Sign out, and the
+// The new tournament form, the admin sign-in form, Sign out, and the
 // sign-in-or-create step the journeys start from. Every selector for those
 // lives here.
 import { expect } from '@playwright/test';
@@ -8,27 +8,71 @@ import { isCoarse } from './pointer.mjs';
 const PASSWORD = 'e2e-operator';
 
 // A form field by its visible label (each label is tied to its input with
-// htmlFor, app.jsx). Anchored at the start: "Number of Shiaijo (courts)" and a
-// locked server's "Admin Password (from ...)" carry more than the words.
+// htmlFor, tournament_form.jsx). Anchored at the start: "Number of shiaijo
+// (courts)" and a locked server's "Admin password (from ...)" carry more than
+// the words.
 const field = (page, label) => page.getByLabel(new RegExp(`^${label}`));
 
-// The first-run "Welcome to Bracket Creator" form (app.jsx), shown on a
+// A section of the new tournament form, by its card's data-section ("public",
+// "names", "branding", "sponsors"). Every optional section starts closed there
+// and every one starts open on Edit details, so a section is opened only when
+// its header says it is closed: a tap on an open one would close it.
+export async function openSection(page, id) {
+  const header = page.locator(`[data-section="${id}"] button.disclosure`);
+  await expect(header).toBeVisible();
+  if ((await header.getAttribute('aria-expanded')) !== 'true') await header.tap();
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
+
+// Open the root of an empty server and wait for the new tournament form. The
+// public page crosses to /admin (the form is in the operator bundle) with a
+// full page load, so the form is only there once the address reads /admin and
+// its first field has painted: a field filled before that is lost to the
+// reload.
+export async function waitForCreateForm(page) {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.locator('#first-run-name')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Bracket Creator' })).toBeVisible();
+}
+
+// The new tournament form (tournament_create.jsx, under /admin), shown on a
 // server with no tournament yet. Creating one signs this page in, so a
 // journey that wants the login form next calls signOut() then login().
+//
+// `publicURL`, `logo` (a file path) and `sponsor` ({ name, file }) fill the
+// closed Optional sections, which are opened first; the logo and the sponsor
+// are held by the form and uploaded once Create tournament is pressed.
 export async function createTournament(page, {
   name = 'E2E Cup', venue = 'Test Hall', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
+  publicURL, logo, sponsor,
 } = {}) {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Welcome to Bracket Creator' })).toBeVisible();
-  await field(page, 'Tournament Name').fill(name);
-  await field(page, 'Venue').fill(venue);
+  await waitForCreateForm(page);
+  await field(page, 'Tournament name').fill(name);
+  await field(page, 'Venue name').fill(venue);
   // The form offers today; `date` (YYYY-MM-DD) sets another day.
   if (date) await page.locator('#first-run-date').fill(date);
-  if (days) await field(page, 'Number of days').fill(String(days));
-  await field(page, 'Number of Shiaijo').fill(String(courts));
+  if (days) await field(page, 'Duration in days').fill(String(days));
+  await field(page, 'Number of shiaijo').fill(String(courts));
   await page.getByRole('group', { name: 'Tournament type' }).getByRole('button', { name: mode }).tap();
-  await field(page, 'Admin Password').fill(password);
-  await page.getByRole('button', { name: 'Create Tournament' }).tap();
+  await field(page, 'Admin password').fill(password);
+  if (publicURL) {
+    await openSection(page, 'public');
+    await field(page, 'Public URL').fill(publicURL);
+  }
+  if (logo) {
+    await openSection(page, 'branding');
+    await page.locator('#branding-logo-file').setInputFiles(logo);
+    await expect(page.getByRole('img', { name: 'Chosen logo' })).toBeVisible();
+  }
+  if (sponsor) {
+    await openSection(page, 'sponsors');
+    await page.locator('#sponsor-name').fill(sponsor.name);
+    await page.locator('#sponsor-logo').setInputFiles(sponsor.file);
+    await page.getByRole('button', { name: 'Add sponsor' }).tap();
+    await expect(page.getByRole('img', { name: `${sponsor.name} logo` })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Create tournament' }).tap();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
@@ -41,12 +85,14 @@ export async function createTournament(page, {
 // type cannot be changed afterwards and a file's server holds just one.
 export async function enterTournament(page, { name = 'E2E Cup', courts = 2, date, mode } = {}) {
   await page.goto('/');
-  // The first-run form, or the public home of a tournament that exists:
-  // whichever the first paint shows, however long it takes.
+  // The new tournament form (the public page crosses to /admin for it), or
+  // the public home of a tournament that exists: whichever shows first,
+  // however long it takes.
   const welcome = page.getByRole('heading', { name: 'Welcome to Bracket Creator' });
   const home = page.locator('.viewer__body');
   await welcome.or(home).first().waitFor({ state: 'visible' });
   if (await welcome.isVisible()) {
+    await expect(page).toHaveURL(/\/admin$/);
     await createTournament(page, { name, courts, date, ...(mode ? { mode } : {}) });
     return { created: true };
   }

@@ -755,7 +755,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TournamentWithCompetitions'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/TournamentRefused'
         '403':
           $ref: '#/components/responses/LaunchCreateLocalOnly'
         '409':
@@ -878,7 +878,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/TournamentWithCompetitions'
         '400':
-          $ref: '#/components/responses/BadRequest'
+          $ref: '#/components/responses/TournamentRefused'
         '403':
           $ref: '#/components/responses/LaunchCreateLocalOnly'
         '409':
@@ -11015,6 +11015,26 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    TournamentRefused:
+      description: |
+        Invalid input. Most refusals of one field of the body also
+        name it: `field` is the JSON field name (`contacts[0].label` and
+        `contacts[0].value` for one contact's box, `contacts` for the list
+        itself) and `message` is the refusal without the field's name
+        (`must start with http:// or https://`), so a form can put its own
+        label in front of it and show it beside the input. The refusal of a
+        shiaijo a competition still uses words `message` differently from
+        `error`: `error` lists the shiaijo the save asked for, while `message`
+        says a shiaijo still in use cannot be lost, and both name the
+        competitions that still use it. `error` is the whole sentence and is
+        always present. The others (the mode, the colours,
+        the window title, the poster choices, a pause, an unknown `defaultPublicNames`, a
+        missing `tournamentVersion`, a body that is not valid JSON) answer
+        `error` alone.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TournamentFieldRefusal'
     LaunchCreateLocalOnly:
       description: |
         Launch mode only: a request creating the tournament of an empty
@@ -11746,6 +11766,26 @@ components:
       properties:
         error:
           type: string
+
+    TournamentFieldRefusal:
+      type: object
+      description: |
+        The 400 of `POST` and `PUT /api/tournament`. `field` and `message` are
+        present together, only when the refusal belongs to one field.
+      required: [error]
+      properties:
+        error:
+          type: string
+        field:
+          type: string
+          description: The JSON field name the refusal belongs to.
+          example: publicURL
+        message:
+          type: string
+          description: |
+            The refusal without the field's name. The refusal of a shiaijo a
+            competition still uses words it differently from `error`.
+          example: must start with http:// or https://
 
     LauncherRefusal:
       type: object

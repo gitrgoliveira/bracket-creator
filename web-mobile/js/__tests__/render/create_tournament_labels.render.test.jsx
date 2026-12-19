@@ -4,13 +4,14 @@
 // input, so getByLabel found none of them and a screen reader announced
 // unnamed text boxes.
 //
-// CreateTournament is not exported: the real App renders it when the server
-// has no tournament (fetchTournament answers null), so the App is mounted with
-// that answer.
+// The real App renders the form (tournament_create.jsx, through
+// window.CreateTournament) when the server has no tournament (fetchTournament
+// answers null), so the App is mounted with that answer.
 import React from 'react';
 import { act, screen, within, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
+import '../../tournament_create.jsx';
 
 const STUBBED_GLOBALS = {
   API: {
@@ -36,12 +37,14 @@ afterAll(() => { unmount(); });
 describe('the first-run tournament form', () => {
   it('names every field by its visible label', () => {
     expect(screen.getByText('Welcome to Bracket Creator')).toBeInTheDocument();
-    expect(screen.getByLabelText('Tournament Name').tagName).toBe('INPUT');
+    // The page's one h1, so a screen reader's heading list starts here.
+    expect(screen.getByRole('heading', { level: 1, name: 'Welcome to Bracket Creator' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tournament name').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
-    expect(screen.getByLabelText('Number of days')).toHaveValue(1);
-    expect(screen.getByLabelText('Venue').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Number of Shiaijo (courts)').type).toBe('number');
-    expect(screen.getByLabelText('Admin Password').type).toBe('password');
+    expect(screen.getByLabelText('Duration in days')).toHaveValue(1);
+    expect(screen.getByLabelText('Venue name').tagName).toBe('INPUT');
+    expect(screen.getByLabelText('Number of shiaijo (courts)').type).toBe('number');
+    expect(screen.getByLabelText('Admin password').type).toBe('password');
   });
 
   it('names the Tournament type group by its label, its buttons saying which is chosen', () => {

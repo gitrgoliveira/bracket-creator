@@ -40,7 +40,7 @@ describe('the real bundles', () => {
     // The public pages, and the score editor family the self-run public score
     // sheet opens (window.ScoreEditorModal, window.AdminLineupHelpers).
     for (const f of ['app.jsx', 'viewer.jsx', 'viewer_watchlist.jsx', 'display.jsx', 'registration.jsx', 'reset.jsx',
-      'admin_scoring_modal.jsx', 'admin_scoring_team.jsx', 'admin_lineup.jsx', 'admin_helpers.jsx', 'admin_branding.jsx']) {
+      'admin_scoring_modal.jsx', 'admin_scoring_team.jsx', 'admin_lineup.jsx', 'admin_helpers.jsx', 'branding_theme.jsx']) {
       expect(viewer.has(f), f).toBe(true);
     }
     for (const f of ['admin.jsx', 'admin_shell.jsx', 'admin_shiaijo.jsx', 'admin_pools.jsx', 'admin_schedule.jsx',
@@ -52,6 +52,20 @@ describe('the real bundles', () => {
     // The operator bundle carries the viewer code too (settled S2).
     for (const f of viewer) expect(operator.has(f), f).toBe(true);
     for (const f of viewer) if (f.startsWith('admin_')) expect(VIEWER_ADMIN_MODULES.has(f), f).toBe(true);
+  });
+
+  // bc-tfrm FR12: the tournament forms are the operator's alone. A spectator
+  // never downloads the new tournament form, the shared form sections, or the
+  // branding and sponsor forms; the operator bundle carries all four, and a
+  // viewer module importing one of them would fail the bundle gate.
+  it('keep the tournament forms, branding and sponsors out of the viewer bundle', () => {
+    const viewer = bundleClosure(VIEWER_ENTRY, readReal);
+    const operator = bundleClosure(OPERATOR_ENTRY, readReal);
+    for (const f of ['tournament_form.jsx', 'tournament_create.jsx', 'admin_branding.jsx', 'admin_sponsors.jsx']) {
+      expect(viewer.has(f), `${f} in the viewer bundle`).toBe(false);
+      expect(operator.has(f), `${f} in the operator bundle`).toBe(true);
+      expect(VIEWER_ADMIN_MODULES.has(f), `${f} allowed in the viewer bundle`).toBe(false);
+    }
   });
 
   it('load the modules both carry in one order, app.jsx last', () => {

@@ -27,9 +27,9 @@ function ResetPasswordForm({ authConfig, onBack, onSuccess, originatorId }) {
   const [saving, setSaving] = useState(false);
   // submit's catch sets setSaving(false) post-await. On success the
   // parent navigates away so the component unmounts; gate the post-await
-  // setters with mountedRef for symmetry with AuthModal and
-  // CreateTournament (the mountedRef pattern is the convention in
-  // app.jsx for any post-await setState).
+  // setters with mountedRef for symmetry with AuthModal (app.jsx) and
+  // CreateTournament (tournament_create.jsx): the mountedRef pattern is the
+  // convention for any post-await setState.
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
 

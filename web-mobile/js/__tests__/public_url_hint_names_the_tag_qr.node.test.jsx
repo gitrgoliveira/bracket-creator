@@ -26,7 +26,7 @@ import { describe, it, expect } from 'vitest';
 import { readCode } from './helpers/source.js';
 
 const hintAfterPublicURL = () => {
-  const code = readCode('admin_setup.jsx');
+  const code = readCode('tournament_form.jsx');
   const m = code.match(/Public URL<\/label>[\s\S]*?field__hint">([^<]*)</);
   return m ? m[1] : '';
 };

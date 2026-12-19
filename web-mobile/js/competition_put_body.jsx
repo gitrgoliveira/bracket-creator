@@ -222,8 +222,8 @@ export function settingsPutBody(base, edits, configVersion) {
   // same effective name. Send the trimmed value so the value the user
   // sees in the input matches what the server stores.
   const trimmedName = (effective.name || "").trim();
-  // Cross-file guard symmetry with the tournament edit/create paths
-  // (admin_setup.jsx AdminEditTournament:80, app.jsx CreateTournament:410)
+  // Cross-file guard symmetry with the two tournament forms (Edit details
+  // and the new tournament form, through validateMainFields in tournament_form.jsx)
   // and with handlers_competition.go PUT (which now returns 400 on
   // empty-after-trim Name). Without this client-side guard, clicking Save
   // with an empty Name fires a wasted PUT roundtrip and only surfaces the

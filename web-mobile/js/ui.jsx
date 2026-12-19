@@ -517,10 +517,10 @@ function EmptyState({ icon, title, titleAs: Title = "h3", message, cta, ctaNote,
 // escape hatch: spacing between stacked notes is the .field container's job
 // (flex, gap 6px), and a prop for it is the crack the per-site colour drift
 // would come back through.
-function FieldError({ children, testId }) {
+function FieldError({ children, testId, id }) {
   if (!children) return null;
   return (
-    <div className="field__hint field__hint--error" data-testid={testId}>
+    <div className="field__hint field__hint--error" id={id} data-testid={testId}>
       {children}
     </div>
   );

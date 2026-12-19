@@ -142,7 +142,7 @@ Base: 16px (`--fs-base`) with `--lh-base` line height. `--fs-title-page` (26px) 
 | 24px | Secondary headings / large modal numerals |
 | 26px | Page-head titles |
 | 28px | Player-viewer hero (`.my-match__name`): intentionally larger than page-head so the player's name dominates on the viewer screen |
-| 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and nothing else. The single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
+| 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and the champion's name when the Awards view is fullscreen. The court letter is the single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
 
 `9 / 11 / 14 / 24` are real sizes of the scale. The two `8` px rules (`.hansoku-dot--sm`, `.team-header__color`) are used by no component and can be deleted, and the `20` px values (`.auth__title`, `.viewer-nav-card__icon`, `.rd-headline__metric`, `.rd-tag--lg .rd-tag__value`, and the lineup panel's "Lineup for this match" heading, set inline) are not on the scale: reconcile when next touching those.
 

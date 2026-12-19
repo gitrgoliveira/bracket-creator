@@ -11082,6 +11082,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .tform-optional-head__sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; line-height: 1.45; }
 /* A refused box looks refused, not only its error line (the folder page's rule). */
 .tform .input[aria-invalid="true"] { border-color: var(--danger); }
+/* The red edge outranks .input:focus's navy one, so a focused refused box keeps
+   it and draws its focus as a firm outline (3:1 on white) the soft ring is not. */
+.tform .input[aria-invalid="true"]:focus { outline: 2px solid var(--danger); outline-offset: 1px; }
 .tform .field__error { margin-top: 6px; margin-bottom: 4px; overflow-wrap: anywhere; }
 /* An optional section's body, 16px under its header; a closed one stays
    mounted and hidden. */

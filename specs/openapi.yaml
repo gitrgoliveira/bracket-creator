@@ -10901,7 +10901,7 @@ components:
         (`must start with http:// or https://`), so a form can put its own
         label in front of it and show it beside the input. `error` is the whole
         sentence and is always present. The others (the mode, the colours,
-        the poster choices, a pause, an unknown `defaultPublicNames`, a
+        the window title, the poster choices, a pause, an unknown `defaultPublicNames`, a
         missing `tournamentVersion`, a body that is not valid JSON) answer
         `error` alone.
       content:

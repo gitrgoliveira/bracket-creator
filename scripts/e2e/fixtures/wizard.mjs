@@ -46,8 +46,8 @@ async function choose(page, groupLabel, optionLabel) {
   await expect(btn).toHaveAttribute('aria-pressed', 'true');
 }
 
-// Pick the public-names option on whichever form shows it (the wizard or the
-// competition settings), by its stored value.
+// Pick the public-names option on whichever form shows it (the wizard, the
+// competition settings or the new tournament form), by its stored value.
 export async function choosePublicNames(page, value) {
   const label = PUBLIC_NAMES[value];
   if (!label) throw new Error(`choosePublicNames: no option for "${value}"`);

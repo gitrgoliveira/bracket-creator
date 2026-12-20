@@ -4,6 +4,7 @@
 import { expect } from '@playwright/test';
 import { dwell } from './pace.mjs';
 import { isCoarse } from './pointer.mjs';
+import { choosePublicNames } from './wizard.mjs';
 
 const PASSWORD = 'e2e-operator';
 
@@ -40,12 +41,15 @@ export async function waitForCreateForm(page) {
 // server with no tournament yet. Creating one signs this page in, so a
 // journey that wants the login form next calls signOut() then login().
 //
-// `publicURL`, `venue`, `logo` (a file path) and `sponsor` ({ name, file }) fill the
-// closed Optional sections, which are opened first; the logo and the sponsor
-// are held by the form and uploaded once Create tournament is pressed.
+// `publicURL`, `venue`, `contact` ({ label, value }), `publicNames` (a key of
+// wizard.mjs's PUBLIC_NAMES), `primaryColor` ('#rrggbb'), `logo` (a file path)
+// and `sponsor` ({ name, file }) fill the closed Optional sections, which are
+// opened first; the logo and the sponsor are held by the form and uploaded
+// once Create tournament is pressed. `doublePress` presses Create tournament
+// twice in quick succession, as a hurried organiser does.
 export async function createTournament(page, {
   name = 'E2E Cup', courts = 2, mode = 'Officiated', password = PASSWORD, date, days,
-  publicURL, venue, logo, sponsor,
+  publicURL, venue, contact, publicNames, primaryColor, logo, sponsor, doublePress = false,
 } = {}) {
   await waitForCreateForm(page);
   await field(page, 'Tournament name').fill(name);
@@ -63,6 +67,20 @@ export async function createTournament(page, {
     await openSection(page, 'public');
     await field(page, 'Venue name').fill(venue);
   }
+  if (contact) {
+    await openSection(page, 'public');
+    await page.getByRole('button', { name: '+ Add contact' }).tap();
+    await page.getByRole('textbox', { name: 'Contact 1 label' }).fill(contact.label);
+    await page.getByRole('textbox', { name: 'Contact 1 value' }).fill(contact.value);
+  }
+  if (publicNames !== undefined) {
+    await openSection(page, 'names');
+    await choosePublicNames(page, publicNames);
+  }
+  if (primaryColor) {
+    await openSection(page, 'branding');
+    await page.locator('#branding-primary-color').fill(primaryColor);
+  }
   if (logo) {
     await openSection(page, 'branding');
     await page.locator('#branding-logo-file').setInputFiles(logo);
@@ -75,7 +93,10 @@ export async function createTournament(page, {
     await page.getByRole('button', { name: 'Add sponsor' }).tap();
     await expect(page.getByRole('img', { name: `${sponsor.name} logo` })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Create tournament' }).tap();
+  const create = page.getByRole('button', { name: 'Create tournament' });
+  // dblclick presses twice, faster than a thumb. The first press hides the
+  // form, so the second meets the "Creating tournament..." screen.
+  if (doublePress) await create.dblclick(); else await create.tap();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }

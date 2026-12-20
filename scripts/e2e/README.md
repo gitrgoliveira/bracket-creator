@@ -321,10 +321,15 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   never the viewer one, and logs no error. It
                                   starts on an empty server: the public page
                                   crosses to /admin for the new tournament form
-                                  (two loads), which holds a Public URL, a
-                                  venue name, a logo and a sponsor under
-                                  Optional that are all there after Create
-                                  tournament
+                                  (two loads), where a Public URL, a venue
+                                  name, a contact, the names choice, a colour,
+                                  a logo and a sponsor are filled under
+                                  Optional. Create tournament is pressed twice
+                                  in quick succession, and after it the
+                                  organiser finds each one once on Edit details, a
+                                  new competition starts with the names
+                                  choice, and a spectator's phone shows the
+                                  venue, the contact and the colour
       boot-every-surface.public   the same for the viewer bundle on a
                                   spectator's phone: the home, schedule,
                                   results, glossary, both displays, the

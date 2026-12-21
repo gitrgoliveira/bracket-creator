@@ -688,7 +688,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
           <div className="stat-box"><div className="v">{comps.length}</div><div className="l">Competitions</div></div>
           <div className="stat-box"><div className="v">{totalParticipants}</div><div className="l">Participants</div></div>
           <div className="stat-box"><div className="v">{doneMatches}/{totalMatches}</div><div className="l">Matches done</div></div>
-          <div className="stat-box"><div className="v" style={{ color: runningMatches > 0 ? "var(--red)" : "inherit" }}>{runningMatches}</div><div className="l">Now</div></div>
+          <div className="stat-box"><div className="v" style={{ color: runningMatches > 0 ? "var(--accent)" : "inherit" }}>{runningMatches}</div><div className="l">Now</div></div>
         </div>
 
         <div className="row" style={{ marginBottom: 24 }}>
@@ -1195,7 +1195,7 @@ function CompCard({ c, onOpen, onStart, onSetDrawVisibility, tournament, showToa
               label inline so the abbreviation is legible without forking the
               shared helper. */}
           <div className="tcard__stat" title={FORMAT_LABEL_LONG[c.format] || "Format"}><div className="v" aria-label={FORMAT_LABEL_LONG[c.format] || undefined}>{formatLabelShort(c.format)}</div><div className="l">Format</div></div>
-          {runningCount > 0 && <div className="tcard__stat"><div className="v" style={{ color: "var(--red)" }}>{runningCount}</div><div className="l">Now</div></div>}
+          {runningCount > 0 && <div className="tcard__stat"><div className="v" style={{ color: "var(--accent)" }}>{runningCount}</div><div className="l">Now</div></div>}
         </div>
         <div className="tcard__actions">
           {canOfferStart && (

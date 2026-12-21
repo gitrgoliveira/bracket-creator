@@ -414,7 +414,7 @@ export function MatchLineupSideEditor({ comp, team, match, allMatches, password,
       // adding a new name in a position MINTS the member in that one step
       // (see resolveMemberIdsForPositions, admin_lineup.jsx -- the ONE
       // place this resolve/mint contract lives, shared with the inline
-      // in-modal picker in admin_scoring_team.jsx). A resolve/mint failure
+      // in-modal picker in admin_scoring_team_members.jsx). A resolve/mint failure
       // (offline venue wifi -- this panel's whole reason for existing) must
       // never block the save: the helper simply omits that position's id
       // and the write proceeds with the names alone, exactly as it

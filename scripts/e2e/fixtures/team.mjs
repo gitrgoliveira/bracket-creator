@@ -187,7 +187,7 @@ export async function openPanelFromUpNext(page) {
 }
 
 // page -> when the last name-list option was tapped. A pick from the list stamps
-// the score sheet's bout list (stampTap(boutListTapRef), admin_scoring_team.jsx),
+// the score sheet's bout list (stampTap(boutListTapRef), admin_scoring_team_taps.jsx),
 // and that list swallows every click inside it for TAP_BOUNCE_MS afterwards: the
 // next option tap is a bounce of the pick's tap to the app, and a pick made that
 // soon does nothing (the list stays open, no write is sent). A person's next pick

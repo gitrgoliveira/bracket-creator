@@ -135,7 +135,7 @@ describe('TeamScoreEditorModal config matrix (running match, admin surface)', ()
     expect(rows.length).toBe(cell.tmt === 'kachinuki' ? 1 : cell.teamSize);
 
     // Sune: the per-bout ippon buttons gain "S" ONLY when the competition is
-    // naginata (admin_scoring_team.jsx getIpponButtons(isNaginataTeam)).
+    // naginata (admin_scoring_shared.jsx getIpponButtons(isNaginataTeam)).
     const letters = new Set(
       [...container.querySelectorAll('.ipt-btn')].map(b => b.textContent)
     );

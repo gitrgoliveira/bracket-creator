@@ -211,9 +211,9 @@ export async function resolveCompetitionAwards(comp, fetchers) {
 // `icon` is an Icon name; each spot draws it in the place's accent (the icon
 // strokes in currentColor) at the size the spot gives it.
 const PLACE_STYLE = {
-  1: { icon: "trophy", label: "1st Place", accent: "var(--gold, #d4af37)" },
-  2: { icon: "medal", label: "2nd Place", accent: "var(--silver, #c0c0c0)" },
-  3: { icon: "medal", label: "3rd Place", accent: "var(--bronze, #cd7f32)" },
+  1: { icon: "trophy", label: "1st Place", accent: "var(--gold)" },
+  2: { icon: "medal", label: "2nd Place", accent: "var(--silver)" },
+  3: { icon: "medal", label: "3rd Place", accent: "var(--bronze)" },
 };
 
 export function AwardsView({ c, bracket, standings, pools, players }) {

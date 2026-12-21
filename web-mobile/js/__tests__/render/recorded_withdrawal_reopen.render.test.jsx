@@ -601,7 +601,7 @@ describe('a match-level fusensho (bc-rawm)', () => {
   });
 
   // withdrawalLabel's short "fact" form, for the team-summary-decision slot
-  // (admin_scoring_team.jsx) and anywhere else that needs a label rather
+  // (admin_scoring_team_frame.jsx) and anywhere else that needs a label rather
   // than the full winner-naming sentence RecordedWithdrawal composes itself.
   it('withdrawalLabel gives the short "fact" form', () => {
     expect(withdrawalLabel('fusensho')).toBe('Fusensho');

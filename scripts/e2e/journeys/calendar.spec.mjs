@@ -2,7 +2,7 @@
 // on a phone (375 px, touch), over a two-day tournament on three shiaijo with
 // an opening ceremony and a lunch pause.
 //
-// Seeded through the interface on the operator's iPad: the first-run form,
+// Seeded through the interface on the operator's iPad: the new tournament form,
 // the calendar (its pauses) and the wizard (day, shiaijo, start time and
 // expected participants, which size each block's estimate). Two competitions
 // start at 10:00 on shiaijo C on day 2, the same-start pair.
@@ -104,6 +104,13 @@ test.describe('calendar', () => {
     // The days given when the tournament is created are the ones Edit details holds.
     await press(page, page.getByRole('button', { name: 'Edit details' }));
     await expect(page.locator('#edit-days')).toHaveValue('2');
+    // Edit details opens with every section already open (nothing to tap
+    // first), and the admin password is the last of the main fields.
+    for (const id of ['public', 'names', 'branding', 'sponsors']) {
+      await expect(page.locator(`[data-section="${id}"] button.disclosure`)).toHaveAttribute('aria-expanded', 'true');
+    }
+    await expect(page.locator('.tform-main input').last()).toHaveAttribute('id', 'edit-password');
+    await expect(page.locator('#edit-public-url')).toBeVisible();
     // Before the first competition: the empty days, and a tap on Day 2's
     // shiaijo C at 10:00 fills in the form.
     await openCalendar(page);

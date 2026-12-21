@@ -3,7 +3,9 @@
 //
 // Everything here is the organiser's setup, made over the same calls the Edit
 // details page makes (the logo and sponsor uploads, then the tournament save
-// with its theme), so it is scaffolding in api.mjs's sense: no member number,
+// with its theme; the Branding and Sponsors sections of that form draw no card
+// head of their own, the shared section header holds their title), so it is
+// scaffolding in api.mjs's sense: no member number,
 // bout row or point is involved. The two images are drawn here from SVG in
 // the harness's own browser and uploaded as PNG (the upload doors take PNG or
 // JPEG only), so no binary sits in the repository and the club and sponsor
@@ -35,7 +37,7 @@ const SPONSOR_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height
 </svg>`;
 
 // Draw an SVG to a PNG in the harness's browser, as the Blob an upload sends.
-async function rasterise(browser, svg) {
+export async function rasterise(browser, svg) {
   const context = await browser.newContext({ deviceScaleFactor: 1 });
   try {
     const page = await context.newPage();
@@ -52,7 +54,7 @@ export const families = {
     server: 'mobile',
     // SINCE scoping inputs (lib/scope.mjs): the viewer home it captures, the
     // sponsor strip and the branding fields whose saves the seed makes.
-    sources: [...VIEWER_SOURCES, 'web-mobile/js/sponsor_strip', 'web-mobile/js/admin_branding'],
+    sources: [...VIEWER_SOURCES, 'web-mobile/js/sponsor_strip', 'web-mobile/js/admin_branding', 'web-mobile/js/branding_theme', 'web-mobile/js/tournament_form'],
     seed: async ({ api, browser }) => {
       await api.tournament({ name: TOURNAMENT_NAME, date: TOURNAMENT_DATE, venue: 'Northgate Sports Hall', courts: ['A', 'B'] });
 

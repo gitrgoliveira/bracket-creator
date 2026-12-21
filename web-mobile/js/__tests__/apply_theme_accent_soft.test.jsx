@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { applyTheme, tintHex } from '../app.jsx';
-import { normalizeTheme, BRANDING_DEFAULTS } from '../admin_branding.jsx';
+import { normalizeTheme, BRANDING_DEFAULTS } from '../branding_theme.jsx';
 
 // bc-csst: --accent-soft must follow the Branding primary colour.
 //

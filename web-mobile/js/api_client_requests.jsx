@@ -675,11 +675,20 @@ function _downstreamQueueDropCopy(body) {
     return null;
 }
 
+// _asSentence: a server `error` text told as a sentence of its own: capital first, full stop last.
+function _asSentence(text) {
+    const t = String(text).trim();
+    return `${t.charAt(0).toUpperCase()}${t.slice(1)}${/[.!?]$/.test(t) ? '' : '.'}`;
+}
+
 // _replayRefusal: what a queued write the server refused on replay is reported
 // with, in the shape the terminal failure and the queue alert carry: its
 // `reason`, the drop copy's own `advice` where there is one, and `sentence`
 // when the reason is the server's own sentence (`reasonHuman`, else
-// `message`; the court_busy drop copy is marked the same way). A banner and
+// `message`; the court_busy drop copy is marked the same way). A refusal that
+// names its `field` (the settings save's) carries a `message` that is only the
+// end of a sentence ("must start with http://"), so its whole `error` is the
+// sentence, set as one. A banner and
 // the alert show such a sentence as it is
 // (write_result.jsx notSavedText, app.jsx queueAlertMessage): it says what to
 // do, so advice of theirs after it would contradict it. A bare code or HTTP
@@ -687,6 +696,7 @@ function _downstreamQueueDropCopy(body) {
 export function _replayRefusal(body, fallback) {
     const dropCopy = _downstreamQueueDropCopy(body);
     if (dropCopy) return dropCopy;
+    if (body.field && body.error) return { reason: _asSentence(body.error), sentence: true };
     const sentence = body.reasonHuman || body.message;
     if (sentence) return { reason: sentence, sentence: true };
     return { reason: body.error || fallback };

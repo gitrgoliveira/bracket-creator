@@ -8,6 +8,7 @@ import { act, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { CUP_ID, openOperatorOutage, expectOnlyOutageNoise } from '../helpers/operator_outage.jsx';
 import { settle } from '../helpers/mount_app.js';
+import '../../tournament_create.jsx';
 
 let page;
 let answer;

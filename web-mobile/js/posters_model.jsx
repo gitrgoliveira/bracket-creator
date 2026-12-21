@@ -11,11 +11,11 @@
 // disagree about a poster.
 //
 // Not a leaf: it imports viewer_utils.jsx (linkBase), qr.jsx (what fits) and
-// admin_branding.jsx (the default primary colour), so it loads after all three.
+// branding_theme.jsx (the default primary colour), so it loads after all three.
 
 import { linkBase } from "./viewer_utils.jsx";
 import { qrFits, qrLogoPadShare } from "./qr.jsx";
-import { BRANDING_DEFAULTS } from "./admin_branding.jsx";
+import { BRANDING_DEFAULTS } from "./branding_theme.jsx";
 
 // The rules the server owns (internal/state/posters.go), copied here because the
 // browser cannot read the Go package. internal/state/testdata/poster_rules.json

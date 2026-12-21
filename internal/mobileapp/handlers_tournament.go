@@ -54,8 +54,8 @@ var errTournamentChanged = errors.New("tournament changed")
 
 // buildTournamentResponse wraps t with its competitions list. Every handler
 // that returns a tournament object to the SPA builds its response through
-// this rather than returning t bare, closing the gap app.jsx's
-// CreateTournament flow hit: its onCreated used to hand the raw POST
+// this rather than returning t bare, closing the gap the create flow
+// hit: its onCreated used to hand the raw POST
 // response straight to setTournament with "competitions" absent from the
 // JSON entirely (Go omits a struct with no such field, it does not even
 // serialise as null), crashing every render path that reads
@@ -335,11 +335,13 @@ func (e *courtsInUseError) Error() string {
 		strings.Join(e.courts, ", "), strings.Join(e.blockers, "; "))
 }
 
-// sentence is the refusal as the operator reads it: the app shows a body's
-// `message` as a whole sentence, so the queue's alert adds no "Re-enter it."
-// after it (bc-rrsh r9 L4).
-func (e *courtsInUseError) sentence() string {
-	return strings.Join(e.blockers, "; ") + "."
+// message is the one refusal whose `message` is not `error` less the field's
+// name (respondTournamentRefusal): `error` lists the shiaijo the save asked for,
+// `message` says a shiaijo still in use cannot be lost, and both name the
+// competitions that still use it. The form puts its own label in front of it,
+// and the queue's alert tells `error` whole.
+func (e *courtsInUseError) message() string {
+	return "cannot lose a shiaijo a competition still uses: " + strings.Join(e.blockers, "; ")
 }
 
 // guardCourtRemoval runs checkCourtRemoval and answers the request itself when
@@ -361,10 +363,87 @@ func guardCourtRemoval(c *gin.Context, store *state.Store, courts []string) bool
 		return false
 	}
 	if validationErr != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": validationErr.Error(), "message": validationErr.sentence()})
+		respondTournamentRefusal(c, refuseField("courts", validationErr.Error(), validationErr.message()))
 		return false
 	}
 	return true
+}
+
+// fieldRefusal is a refusal of one tournament field whose `error` text was
+// worded before the answer named fields: Error() keeps that text, so every
+// reader of `error` is unchanged, while Field and Message say which input it
+// belongs to and the sentence without the field's name.
+type fieldRefusal struct {
+	ValidationError
+	text string
+}
+
+func (e *fieldRefusal) Error() string { return e.text }
+
+// refuseField makes the fieldRefusal for field: text is the `error` the answer
+// has always carried and message the sentence without the field name (the
+// court-removal refusal words its message differently, see courtsInUseError).
+func refuseField(field, text, message string) error {
+	return &fieldRefusal{ValidationError: ValidationError{Field: field, Message: message}, text: text}
+}
+
+// prefixedRefusal wraps an error worded "<field> must be..." as the refusal of
+// field, its message the sentence without the field's name.
+func prefixedRefusal(field string, err error) error {
+	return refuseField(field, err.Error(), strings.TrimPrefix(err.Error(), field+" "))
+}
+
+// refuseNameRequired and refusePasswordRequired are the two refusals POST and
+// PUT both give for a missing name or password, so the two doors word them once.
+func refuseNameRequired() error {
+	return refuseField("name", "tournament name is required", "is required")
+}
+
+func refusePasswordRequired() error {
+	return refuseField("password", errPasswordRequired.Error(), "is required")
+}
+
+// refusePasswordLocked is the PUT refusal of a password change in locked mode,
+// where the password comes from the TOURNAMENT_PASSWORD_HASH environment variable.
+func refusePasswordLocked() error {
+	return prefixedRefusal("password", errors.New("password rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH"))
+}
+
+// courtRefusal wraps a courts refusal (validateCourts words "courts must be..."
+// or "courts[i]: ...") as the refusal of the courts field, its message the
+// sentence without that prefix.
+func courtRefusal(err error) error {
+	msg := err.Error()
+	if rest, ok := strings.CutPrefix(msg, "courts "); ok {
+		msg = rest
+	} else if i := strings.Index(msg, "]: "); strings.HasPrefix(msg, "courts[") && i >= 0 {
+		msg = msg[i+len("]: "):]
+	}
+	return refuseField("courts", err.Error(), msg)
+}
+
+// respondTournamentRefusal answers a 400 for a tournament save the body of
+// which was refused. A refusal that belongs to one field answers
+// {error, field, message}: `error` is the sentence it has always been, `field`
+// the JSON field name (contacts[i].value and contacts[i].label as given,
+// contacts for the list itself) and `message` the sentence without the field's
+// name; the court-removal refusal words it differently from `error`
+// (courtsInUseError.message). A refusal with no field
+// (a pause that names none) keeps {error}. POST and PUT both answer through it,
+// so the two never differ.
+func respondTournamentRefusal(c *gin.Context, err error) {
+	var fr *fieldRefusal
+	var ve *ValidationError
+	if errors.As(err, &fr) {
+		ve = &fr.ValidationError
+	} else {
+		errors.As(err, &ve)
+	}
+	if ve != nil && ve.Field != "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error(), "field": ve.Field, "message": ve.Message})
+		return
+	}
+	c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 }
 
 // checkCourtRemoval is the store-walking half of the shrink guard. It returns
@@ -998,7 +1077,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// converts the HTML date picker's ISO output to DMY before sending;
 		// direct API callers must send DMY directly. See validateDateDMY.
 		if err := validateDateDMY(t.Date); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, prefixedRefusal("date", err))
 			return
 		}
 
@@ -1013,12 +1092,12 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// the competition write paths in
 		// handlers_competition.go + handlers_import.go.
 		if t.Name == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "tournament name is required"})
+			respondTournamentRefusal(c, refuseNameRequired())
 			return
 		}
 
 		if err := validateTournamentLengths(&t); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, err)
 			return
 		}
 
@@ -1049,7 +1128,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, prefixedRefusal("durationDays", err))
 			return
 		}
 		// Default 0 → 1 before persisting so round-trips are consistent.
@@ -1058,7 +1137,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateCourts(t.Courts); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, courtRefusal(err))
 			return
 		}
 
@@ -1110,7 +1189,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// path when the operator is just editing name/venue/courts).
 		locked := verifier != nil && verifier.RedactStoredPassword()
 		if locked && t.Password != "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "password rotation is disabled in locked mode; restart with a new TOURNAMENT_PASSWORD_HASH"})
+			respondTournamentRefusal(c, refusePasswordLocked())
 			return
 		}
 		// The refusals that do not depend on the competitions are judged before
@@ -1125,11 +1204,11 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return
 		}
 		if stored == nil && !locked && t.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": errPasswordRequired.Error()})
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 		if verr := validateStoredPauses(&t, stored); verr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": verr.Error()})
+			respondTournamentRefusal(c, verr)
 			return
 		}
 		// The default public-names option (E2). Changing it sets every
@@ -1271,7 +1350,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return nil
 		})
 		if errors.Is(err, errPasswordRequired) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": errPasswordRequired.Error()})
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 		if errors.Is(err, errModeImmutable) {
@@ -1284,7 +1363,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 		var pauseErr *ValidationError
 		if errors.As(err, &pauseErr) {
-			c.JSON(http.StatusBadRequest, gin.H{"error": pauseErr.Error()})
+			respondTournamentRefusal(c, pauseErr)
 			return
 		}
 		if err != nil {
@@ -1351,8 +1430,8 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		// See PUT handler above. The current CreateTournament UI in
-		// app.jsx trims client-side before submit; this is defense-in-depth
+		// See PUT handler above. The new-tournament form
+		// (tournament_create.jsx) trims client-side before submit; this is defense-in-depth
 		// against direct API callers (curl etc.) sending padded values,
 		// the server-side trim is the canonical defense layer so persisted
 		// records are always canonical.
@@ -1363,24 +1442,24 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 
 		// Same empty-after-trim guard as the PUT handler.
 		if t.Name == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "tournament name is required"})
+			respondTournamentRefusal(c, refuseNameRequired())
 			return
 		}
 
 		if err := validateTournamentLengths(&t); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, err)
 			return
 		}
 
 		// Same DD-MM-YYYY guard as the PUT handler.
 		if err := validateDateDMY(t.Date); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, prefixedRefusal("date", err))
 			return
 		}
 
 		// Same DurationDays guard as the PUT handler.
 		if err := validateTournamentDurationDays(t.DurationDays); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, prefixedRefusal("durationDays", err))
 			return
 		}
 		if t.DurationDays == 0 {
@@ -1388,7 +1467,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		}
 
 		if err := validateCourts(t.Courts); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			respondTournamentRefusal(c, courtRefusal(err))
 			return
 		}
 
@@ -1465,7 +1544,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 			return
 		}
 		if verr := validateStoredPauses(&t, existingForPost); verr != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": verr.Error()})
+			respondTournamentRefusal(c, verr)
 			return
 		}
 
@@ -1482,7 +1561,7 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 				t.Password = ""
 			}
 		} else if t.Password == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "admin password is required"})
+			respondTournamentRefusal(c, refusePasswordRequired())
 			return
 		}
 
@@ -1518,10 +1597,11 @@ func RegisterTournamentHandlers(r *gin.RouterGroup, store *state.Store, hub *Hub
 		// default sets the competitions already on disk once the organiser has
 		// seen the list.
 		t.DefaultPublicNames = strings.TrimSpace(t.DefaultPublicNames)
-		// A re-bootstrap that names no default (the create flow never sends one)
-		// keeps the stored one, as it keeps the stored mode and password: it is
-		// no move to "shown", which would ask for a confirmation the create
-		// flow cannot give. The settings PUT is the door that moves a default.
+		// A re-bootstrap that names no default (a self-run create never sends
+		// one, nor does an API caller that leaves it out) keeps the stored one,
+		// as it keeps the stored mode and password: it is no move to "shown",
+		// which would ask for a confirmation such a caller cannot give. The
+		// settings PUT is the door that moves a default.
 		if existingForPost != nil && t.DefaultPublicNames == "" {
 			t.DefaultPublicNames = existingForPost.DefaultPublicNames
 		}

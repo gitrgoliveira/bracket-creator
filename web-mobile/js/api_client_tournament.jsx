@@ -143,11 +143,13 @@ export const tournamentApi = {
     // unauthenticated (the AuthMiddleware's uninitialized-bootstrap
     // branch lets it through). In locked mode the server requires the
     // env-var password to authorize even the initial POST: pass
-    // `authPassword` (typed by the operator into the locked-mode
-    // CreateTournament form) so we can attach it as
+    // `authPassword` (typed into the new tournament form,
+    // tournament_create.jsx) so we can attach it as
     // X-Tournament-Password. The handler discards the body's
     // `password` field in locked mode but the header is what gets
-    // verified.
+    // verified. A refusal carries its `status` and, when it belongs to
+    // one field, that `field` with `message` the sentence without the
+    // field's name (fieldOfServerRefusal, tournament_form.jsx, words it).
     async createTournament(config, authPassword) {
         const headers = requestHeaders({ password: authPassword, json: true });
         const res = await _directFetch('/api/tournament', {
@@ -157,7 +159,10 @@ export const tournamentApi = {
         });
         if (!res.ok) {
             const err = await res.json().catch(() => ({}));
-            throw new Error(err.error || "Failed to create tournament");
+            const refused = new Error((err.field && err.message) || err.error || "Failed to create tournament");
+            refused.status = res.status;
+            if (err.field) refused.field = err.field;
+            throw refused;
         }
         return res.json();
     },

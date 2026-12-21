@@ -4,7 +4,7 @@ import {
   calendarStackEnd,
   previewRowCourts, previewRowShiaijoError, importRowErrorText,
 } from '../admin_setup.jsx';
-import { normalizeTheme } from '../admin_branding.jsx';
+import { normalizeTheme } from '../branding_theme.jsx';
 
 describe('calendarStackEnd', () => {
   const sampleCalendar = {

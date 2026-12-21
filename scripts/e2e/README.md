@@ -50,9 +50,11 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             page) and the console policy (below)
     fixtures/devices.mjs    the operator iPad and the spectator phone, and
                             EXPECT_TIMEOUT_MS, the one expect timeout
-    fixtures/setup.mjs      first-run tournament form, sign in, sign out, and
-                            enterTournament (sign in, or create the tournament
-                            when the file's server has none): the one owner
+    fixtures/setup.mjs      the new tournament form (waitForCreateForm,
+                            createTournament, openSection), sign in, sign out,
+                            and enterTournament (sign in, or create the
+                            tournament when the file's server has none): the
+                            one owner
     fixtures/pace.mjs       the dwell the app's tap-bounce guard needs (below),
                             and the two settle helpers, rendered and
                             untilStable (Waiting for the app)
@@ -281,8 +283,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   page per poster, the band in colour with
                                   background graphics off, against a control
                                   without print-color-adjust
-      organiser-locked            locked mode: sign-in with the hashed password,
-                                  no Forgot password, and /reset shows it is
+      organiser-locked            locked mode: the new tournament form names the
+                                  password behind the hash, sign-in with it, no
+                                  Forgot password, and /reset shows it is
                                   disabled.
       spectator.public            a spectator's phone (public project): the
                                   home, competition tabs, schedule; competitor
@@ -315,7 +318,18 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
       boot-every-surface          the operator bundle carries every screen: each
                                   operator page opened with a full page load
                                   loads once, fetches the operator bundle and
-                                  never the viewer one, and logs no error
+                                  never the viewer one, and logs no error. It
+                                  starts on an empty server: the public page
+                                  crosses to /admin for the new tournament form
+                                  (two loads), where a Public URL, a venue
+                                  name, a contact, the names choice, a colour,
+                                  a logo and a sponsor are filled under
+                                  Optional. Create tournament is pressed twice
+                                  in quick succession, and after it the
+                                  organiser finds each one once on Edit details, a
+                                  new competition starts with the names
+                                  choice, and a spectator's phone shows the
+                                  venue, the contact and the colour
       boot-every-surface.public   the same for the viewer bundle on a
                                   spectator's phone: the home, schedule,
                                   results, glossary, both displays, the
@@ -455,8 +469,8 @@ its end naming every guard that failed.
 
 ## Seeding goes through the interface
 
-Every journey builds its tournament the way an operator does: the first-run
-form, the real sign-in form, the create wizard, the roster paste box, Generate
+Every journey builds its tournament the way an operator does: the new
+tournament form, the real sign-in form, the create wizard, the roster paste box, Generate
 draw and Start. The HTTP API is not a seeding path here, and neither are
 hand-written files in the data folder. This is a standing rule, and it couples
 every journey to the wizard's copy: the setup steps are part of what
@@ -464,6 +478,15 @@ a journey exercises, and a shortcut would skip the part most likely to break.
 `scripts/screenshots` seeds over the API for a different reason (a capture is
 about one screen, not the path to it) and its `api.mjs`, `seed.mjs` and the
 `authAdmin` sign-in shortcut are not used here.
+
+The new tournament form is on the operator page. On a server with no
+tournament the public page crosses to `/admin` with a full page load. A field
+filled before that load is lost. So `waitForCreateForm` (which
+`createTournament` and `enterTournament` call) waits for the address to read
+`/admin` and for the name field to show before anything is typed. Its optional
+sections start closed, and every section of Edit details starts open:
+`openSection(page, id)` opens one only when its header says `aria-expanded` is
+not `true`, so a tap never closes an open one.
 
 Scoring goes through the score editors too. `scripts/screenshots/lib/editor.mjs`
 owns the editor selectors, which `fixtures/scoring.mjs` re-exports beside the

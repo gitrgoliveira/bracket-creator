@@ -28,7 +28,7 @@ Each poster keeps its own choices, so the viewer-home poster and the poster for 
 
 ## Add the logo and the sponsors
 
-The posters use the tournament's own logo and sponsor images. Upload them on **Edit details**, in the **Branding** and **Sponsors** sections (refer to [Branding and sponsors](run-tournament.md#branding-and-sponsors)). The Posters page has an **Open Edit details** button under the choices that takes you there, and the posters pick the images up as soon as you come back.
+The posters use the tournament's own logo and sponsor images. Add them when you create the tournament or later on **Edit details**, in the **Branding** and **Sponsors** sections (refer to [Branding and sponsors](run-tournament.md#branding-and-sponsors)). The Posters page has an **Open Edit details** button under the choices that takes you there, and the posters pick the images up as soon as you come back.
 
 Sponsors print along the foot of the poster in one row, evenly spaced, up to six of them. The logos grow into the space the rest of the poster leaves, so fewer sponsors, or a poster with a short heading, get larger logos. A shiai-jo poster has less room to spare than the viewer-home poster, because its court letter comes first.
 
@@ -54,7 +54,7 @@ A code never carries a link that reveals competitor names. If a competition [hid
 
 ## Set the public address first
 
-The codes open the tournament's **Public URL**. Set it on **Edit details** (refer to [Tournament details](run-tournament.md#tournament-details-and-the-public-info-page)), using the address people can reach from their own phones.
+The codes open the tournament's **Public URL**. Set it under **Public information**, either while you [create the tournament](run-tournament.md#create-the-tournament) or later on **Edit details** (refer to [Tournament details](run-tournament.md#tournament-details-and-the-public-info-page)), using the address people can reach from their own phones.
 
 If no public address is set, the codes open the address the page is open at. When that address is one phones may not reach, such as `localhost`, a venue-network address like `192.168.1.20`, or any address with a port number, the page shows a warning above the poster list. The warning shows on screen only and never prints, and its **Set it in Edit details** button takes you to the tournament details. You can still print: the poster prints the address it would use.
 

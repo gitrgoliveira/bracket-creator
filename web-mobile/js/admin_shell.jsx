@@ -450,7 +450,42 @@ function AllWinnersModal({ comps, onClose }) {
   );
 }
 
-function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompetition, onEditTournament, onAnnounce, onOpenSchedule, onOpenCalendar, onOpenScoreEditor, onOpenImport, onOpenBackup, onOpenPosters, onOpenShiaijo, onOpenRegistration, onStartAll, onStartCompetition, onSetDrawVisibility, onLogout, onViewerMode, onUpdate, showToast, authConfig, onOpenAnotherTournament = goToFolderPage }) {
+// The notice after a Create tournament whose logo or sponsor images did not
+// save (FR6). `failures` is [{id, what: "logo" | "sponsor", name, fileName,
+// reason}], the shape tournament_create.jsx hands App. Amber, not red: nothing
+// is lost and the organiser has a next step. It is a plain button to Edit
+// details, so "+ Add competition" stays the page's one primary action, and it
+// stays until the close button is pressed.
+function uploadFailureLine({ what, name, fileName, reason }) {
+  const who = what === "logo" ? "The logo" : `The sponsor ${name}`;
+  const why = String(reason || "").trim();
+  return `${who}, ${fileName}: ${why}${/[.!?]$/.test(why) ? "" : "."}`;
+}
+
+function CreateUploadFailedNotice({ tournamentName, failures, onOpenEditDetails, onDismiss }) {
+  if (!failures || failures.length === 0) return null;
+  const n = failures.length;
+  return (
+    <div className="alert alert--warn upload-failed" role="alert" data-testid="create-uploads-failed">
+      <span className="upload-failed__icon"><Icon name="triangle-alert" size={18} /></span>
+      <div className="upload-failed__body">
+        <div className="upload-failed__title">
+          {tournamentName} was created, but {n} {n === 1 ? "image was" : "images were"} not saved
+        </div>
+        <ul className="upload-failed__list">
+          {failures.map((f) => <li key={f.id}>{uploadFailureLine(f)}</li>)}
+        </ul>
+        <div>Everything else you filled in was saved. Add {n === 1 ? "it" : "these"} again in Edit details.</div>
+        <div className="upload-failed__actions" style={{ marginTop: 10 }}>
+          <button type="button" className="btn" onClick={onOpenEditDetails}>Open Edit details</button>
+        </div>
+      </div>
+      <button type="button" className="btn btn--ghost btn--icon-sm upload-failed__close" aria-label="Close this notice" onClick={onDismiss}><Icon name="x" size={16} /></button>
+    </div>
+  );
+}
+
+function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompetition, onEditTournament, onAnnounce, onOpenSchedule, onOpenCalendar, onOpenScoreEditor, onOpenImport, onOpenBackup, onOpenPosters, onOpenShiaijo, onOpenRegistration, onStartAll, onStartCompetition, onSetDrawVisibility, onLogout, onViewerMode, onUpdate, showToast, authConfig, createUploadFailures, onDismissCreateUploadFailures, onOpenAnotherTournament = goToFolderPage }) {
   const t = tournament;
   const comps = t.competitions || NO_COMPETITIONS;
   // Whether "Start all" has anything to offer, answered by the same helper the
@@ -461,6 +496,13 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
   // blocked would leave the operator with no way to find out why.
   const { startable, blocked } = window.partitionStartableCompetitions(comps, t.courts);
   const hasStartableWork = startable.length + blocked.length > 0;
+  // Closing the notice takes its close button away, and the focus with it: it
+  // goes to Edit details, the notice's own next step.
+  const editDetailsRef = useRef(null);
+  const dismissUploadFailures = () => {
+    if (editDetailsRef.current) editDetailsRef.current.focus();
+    onDismissCreateUploadFailures();
+  };
   const [exportPdfOpen, setExportPdfOpen] = useState(false);
   const [allWinnersOpen, setAllWinnersOpen] = useState(false);
   const [courtAddressOpen, setCourtAddressOpen] = useState(false);
@@ -591,7 +633,7 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
             {comps.some(c => c.status === "completed") && (
               <button type="button" className="btn" onClick={() => setAllWinnersOpen(true)}><Icon name="trophy" />All winners</button>
             )}
-            <button type="button" className="btn" onClick={onEditTournament}>Edit details</button>
+            <button type="button" className="btn" ref={editDetailsRef} onClick={onEditTournament}>Edit details</button>
             {hasStartableWork && (
               <button type="button" className="btn btn--danger" onClick={onStartAll}>Start all</button>
             )}
@@ -607,6 +649,15 @@ function AdminDashboard({ tournament, password, onOpenCompetition, onCreateCompe
         {/* The computer moved to another network (FR5): under the page head,
             the first thing read after the tournament's name. */}
         <MovedBanner qr={qr} onEditDetails={onEditTournament} onTestPhone={() => setPhoneTestOpen(true)} />
+
+        {/* The images a Create tournament could not save (FR6): shown after the
+            moved-network banner until closed, never when the list is empty. */}
+        <CreateUploadFailedNotice
+          tournamentName={t.name}
+          failures={createUploadFailures}
+          onOpenEditDetails={onEditTournament}
+          onDismiss={dismissUploadFailures}
+        />
 
         {/* First-run: an empty tournament has no matches, so the match-count
             stat strip ("Matches done 0/0", "Now 0"), the tournament-wide score

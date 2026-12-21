@@ -330,7 +330,7 @@ export async function loadedImage(locator) {
 }
 
 // Today as the manifest's DD-MM-YYYY date (the machine's own day, which is the
-// day the first-run form offers the tournament).
+// day the new tournament form offers the tournament).
 export function todayDMY(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}`;

@@ -6,7 +6,7 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 // bc-qrfw, bc-qrpr: Edit details judges the Public URL as typed. A local
 // address shows the paper warning, printouts made with another address are
 // listed, the blank-URL warning stays as it was and never shows with the paper
-// warning, and the collapsed "Public information" card opens by itself when
+// warning, and a closed "Public information" section opens by itself when
 // either shows.
 
 const noop = () => {};
@@ -25,15 +25,13 @@ vi.mock('../../api_client_requests.jsx', async (importOriginal) => ({
   ...req,
 }));
 
-// admin_setup.jsx reads window.isNonPublicOrigin once at load, for the
-// blank-URL warning, so the test flips what this stub answers.
+// The blank-URL warning asks window.isNonPublicOrigin, so the test flips what
+// this stub answers.
 const browserOrigin = { local: false };
 
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  BrandingManager: Stub('BrandingManager'),
-  SponsorsManager: Stub('SponsorsManager'),
   isNonPublicOrigin: () => browserOrigin.local,
   confirmDialog: vi.fn(),
   API: {
@@ -98,6 +96,7 @@ async function mountEditor(tournament, extra = {}) {
 }
 
 const urlInput = (c) => c.querySelector('#edit-public-url');
+const publicHeader = (c) => c.querySelector('[data-section="public"] button.disclosure');
 const setUrl = async (c, value) => {
   await act(async () => { fireEvent.change(urlInput(c), { target: { value } }); });
 };
@@ -148,7 +147,6 @@ describe('Edit details: the Public URL as typed', () => {
     browserOrigin.local = true;
     try {
       const { container, queryByTestId, queryByText } = await mountEditor(makeTournament({ publicURL: '' }));
-      await act(async () => { fireEvent.click(container.querySelector('button.disclosure')); });
       expect(queryByText(/Links will use this device's address/)).not.toBeNull();
       expect(queryByTestId('qr-paper-warning')).toBeNull();
       await setUrl(container, NEW);
@@ -159,19 +157,51 @@ describe('Edit details: the Public URL as typed', () => {
     }
   });
 
-  it('opens the collapsed Public information card by itself when the list arrives', async () => {
-    // Nothing else is set, so the card starts collapsed: a blank Public URL
-    // draws no paper warning, but the tags' record still lists.
-    req.fetchAddressStatus.mockResolvedValue(status({ records: [{ kind: 'tags-workbook', competitionId: 'c1', address: OLD, at: Date.now() - 86400000 }] }));
+  it('opens a closed Public information section by itself when the list arrives', async () => {
+    // The organiser closes the section before the status read lands: a blank
+    // Public URL draws no paper warning, but the tags' record still lists.
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
     const { container, queryByTestId } = await mountEditor(makeTournament({ publicURL: '', competitions: [{ id: 'c1', name: 'Men' }] }));
-    expect(container.querySelector('button.disclosure').getAttribute('aria-expanded')).toBe('true');
+    const header = publicHeader(container);
+    await act(async () => { fireEvent.click(header); });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    await act(async () => { land(status({ records: [{ kind: 'tags-workbook', competitionId: 'c1', address: OLD, at: Date.now() - 86400000 }] })); });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(queryByTestId('qr-reprint-list')).not.toBeNull();
   });
 
-  it('leaves the card collapsed when nothing warns', async () => {
+  it('leaves the section closed when nothing warns', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
     const { container } = await mountEditor(makeTournament({ publicURL: '' }));
-    expect(container.querySelector('button.disclosure').getAttribute('aria-expanded')).toBe('false');
-    expect(urlInput(container)).toBeNull();
+    const header = publicHeader(container);
+    await act(async () => { fireEvent.click(header); });
+    await act(async () => { land(status()); });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens a closed Public information section and focuses Public URL when the computer turns out to have moved', async () => {
+    let land;
+    req.fetchAddressStatus.mockReturnValue(new Promise((resolve) => { land = resolve; }));
+    const { container } = await mountEditor(makeTournament({ publicURL: OLD }));
+    const header = publicHeader(container);
+    await act(async () => { fireEvent.click(header); });
+    await act(async () => { land(status({ publicURL: OLD, host: '192.168.1.20', held: false, addresses: ['10.0.4.37'] })); });
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(urlInput(container));
+  });
+
+  it('keeps the hint and the warnings in the description beside a refused address', async () => {
+    const { container } = await mountEditor(makeTournament({ publicURL: NEW }));
+    await setUrl(container, 'kendo.local:8093');
+    await act(async () => { fireEvent.click(Array.from(container.querySelectorAll('button')).find((b) => b.textContent === 'Save changes')); });
+    const input = urlInput(container);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    const ids = input.getAttribute('aria-describedby').split(' ');
+    expect(ids).toContain('edit-public-url-hint');
+    expect(ids).toContain('edit-public-url-error');
+    ids.forEach((id) => expect(document.getElementById(id), id).not.toBeNull());
   });
 
   it('shows no reprint list when the status read fails', async () => {

@@ -11,6 +11,7 @@ import { act, screen, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle } from '../helpers/mount_app.js';
 import { LAUNCH_POLL_MS } from '../../launch_api.jsx';
+import '../../tournament_create.jsx';
 
 let fail = true;
 const STUBBED_GLOBALS = {

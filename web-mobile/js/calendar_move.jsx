@@ -5,8 +5,8 @@
 // save). Undo puts back the settings and, for a drawn one, every match time
 // exactly, or says that something changed since.
 
-import { PX_PER_MINUTE } from './calendar_layout.jsx';
-import { formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
+import { timeScale } from './calendar_layout.jsx';
+import { firstOpen, formatClockHHMM, parseClockTime } from './calendar_rules.jsx';
 import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
@@ -60,21 +60,20 @@ export function shiftLanes(courts, allCourts, delta) {
 
 /**
  * Snaps a start to 5 minutes; a start that falls inside a pause that stops
- * matches moves to the end of that pause (one matches go on through keeps it).
+ * matches moves to the first time one of courts is open (firstOpen, the
+ * server's rule); a pause matches go on through keeps it. A break with no
+ * courts holds every shiaijo, so without courts only those move a start.
  * Stays within the day: null when the end of a pause leaves no start before
  * the day's last one (never a start pulled back into the pause).
  */
-export function snapStart(mins, breaks) {
+export function snapStart(mins, breaks, courts) {
   let m = Math.round(mins / SNAP_MINUTES) * SNAP_MINUTES;
   m = Math.max(0, Math.min(m, 24 * 60 - SNAP_MINUTES));
   const windows = (breaks || [])
     .filter(pauseStopsMatches)
-    .map((b) => ({ start: b.startMins ?? b.StartMins, end: b.endMins ?? b.EndMins }))
-    .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end))
-    .sort((a, b) => a.start - b.start);
-  for (const w of windows) {
-    if (m >= w.start && m < w.end) m = w.end;
-  }
+    .map((b) => ({ start: b.startMins ?? b.StartMins, end: b.endMins ?? b.EndMins, courts: b.courts }))
+    .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end));
+  m = firstOpen(m, windows, courts);
   return m > 24 * 60 - SNAP_MINUTES ? null : m;
 }
 
@@ -84,24 +83,28 @@ export function snapStart(mins, breaks) {
  * geometry: {
  *   days: [{ day, left, top, right, bottom, breaks }]  // each day body on screen
  *   laneWidth, startHour, courts: all shiaijo labels in lane order
+ *   scale: the grid's timeScale (one pixel a minute when left out)
  * }
  * block: { left, top } the dragged block's top left corner on screen,
  *        { courts } its shiaijo labels, { minCourtIdx }
+ * snapCourts: optional shiaijo the start is judged against (defaults to the
+ *             hovered courts; used for a drawn competition that keeps its own)
  *
  * Returns { day, startMins, courts } or null when the block is not over a day;
  * startMins is null when no start fits there (snapStart).
  */
-export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, blockCourts }) {
+export function dropTarget({ geometry, blockLeft, blockTop, pointerX, pointerY, blockCourts, snapCourts }) {
   const days = geometry?.days || [];
   const over = days.find((d) => pointerX >= d.left && pointerX < d.right && pointerY >= d.top - 40 && pointerY <= d.bottom + 40);
   if (!over) return null;
   const laneWidth = geometry.laneWidth || 1;
-  const startMins = snapStart(geometry.startHour * 60 + (blockTop - over.top) / PX_PER_MINUTE, over.breaks);
   const allCourts = geometry.courts || [];
   const indices = (blockCourts || []).map((c) => allCourts.indexOf(c)).filter((i) => i !== -1);
   const currentMin = indices.length ? Math.min(...indices) : 0;
   const wantedMin = Math.round((blockLeft - over.left) / laneWidth);
   const courts = shiftLanes(blockCourts, allCourts, wantedMin - currentMin);
+  const scale = geometry.scale ?? timeScale(geometry.startHour * 60);
+  const startMins = snapStart(scale.minutes(blockTop - over.top), over.breaks, snapCourts ?? courts);
   return { day: over.day, startMins, courts };
 }
 
@@ -120,18 +123,20 @@ export function edgeScroll(pos, start, end) {
 
 /**
  * The start and shiaijo of an empty place clicked on a day: the half hour under
- * the pointer (after a pause it falls in) and the lane's shiaijo. x and y are
- * measured from the day body's top left corner. Null when no start fits there.
+ * the pointer (after a pause on the lane's shiaijo it falls in) and the lane's
+ * shiaijo. x and y are measured from the day body's top left corner. Null when
+ * no start fits there.
  */
-export function slotAt({ x, y, laneWidth, startHour, courts, breaks }) {
+export function slotAt({ x, y, laneWidth, startHour, scale = timeScale(startHour * 60), courts, breaks }) {
   const lane = Math.max(0, Math.min(Math.floor(x / laneWidth), courts.length - 1));
-  const clicked = startHour * 60 + y / PX_PER_MINUTE;
+  if (!courts[lane]) return null;
+  const clicked = scale.minutes(y);
   const rounded = Math.max(0, Math.min(Math.round(clicked / SNAP_MINUTES) * SNAP_MINUTES, 24 * 60 - SNAP_MINUTES));
-  const fromClick = snapStart(clicked, breaks);
+  const fromClick = snapStart(clicked, breaks, [courts[lane]]);
   const startMins = fromClick === null || fromClick > rounded
     ? fromClick
-    : snapStart(startHour * 60 + Math.floor(y / PX_PER_MINUTE / 30) * 30, breaks);
-  if (startMins === null || !courts[lane]) return null;
+    : snapStart(Math.floor(clicked / 30) * 30, breaks, [courts[lane]]);
+  if (startMins === null) return null;
   return { startTime: formatClockHHMM(startMins), courts: [courts[lane]] };
 }
 

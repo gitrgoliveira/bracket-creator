@@ -427,6 +427,40 @@ describe('moving a competition on the calendar', () => {
       expect(toastSnapshot()?.message).toMatch(/^Moved Open from .+ at 09:00 on Shiaijo A to .+ at 09:00 on Shiaijo B\.$/);
     });
 
+    it('outlines where a dragged block lands: at the time dropped beside a pause, after it on the paused shiaijo', async () => {
+      window.API.fetchCalendar.mockResolvedValue({
+        ...CALENDAR,
+        days: [
+          { day: 1, date: '14-03-2026', breaks: [{ index: 0, name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780, courts: ['B'] }] },
+          { day: 2, date: '15-03-2026', breaks: [] },
+        ],
+      });
+      window.API.fetchCompetitions.mockResolvedValue([
+        { ...CONFIG, id: 'c1', name: 'Open', status: 'setup', configVersion: 'v1', courts: ['A'] },
+      ]);
+      window.API.updateCompetition.mockResolvedValue({ ...CONFIG, id: 'c1', configVersion: 'v2', courts: ['B'], startTime: '13:00' });
+      const { container } = await open();
+      const laneWidth = parseFloat(container.querySelector('[data-cal-day="1"]').style.width) / 2;
+      const block = screen.getByRole('button', { name: /^Open, / });
+      // Picked up 5 px inside its corner: the block's top is 5 px above the pointer.
+      fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 225 });
+      // 12:00 on Shiaijo A, where nothing stops.
+      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 405 });
+      let slot = screen.getByTestId('cal-drop-slot');
+      expect([slot.style.top, slot.style.left]).toEqual(['300px', '0px']);
+      expect(container.querySelector('.cal-ghost')).toHaveTextContent('12:00 to 13:00, Shiaijo A');
+      // 12:00 on Shiaijo B, lunch there until 13:00.
+      const onB = 100 + laneWidth + 5;
+      fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: onB, clientY: 405 });
+      slot = screen.getByTestId('cal-drop-slot');
+      expect([slot.style.top, slot.style.left]).toEqual(['360px', `${laneWidth}px`]);
+      expect(container.querySelector('.cal-ghost')).toHaveTextContent('13:00 to 14:00, Shiaijo B');
+      fireEvent.pointerUp(window, { pointerId: 1, pointerType: 'mouse', clientX: onB, clientY: 405 });
+      await waitFor(() => expect(window.API.updateCompetition).toHaveBeenCalledTimes(1));
+      const body = window.API.updateCompetition.mock.calls[0][1];
+      expect([body.startTime, body.courts]).toEqual(['13:00', ['B']]);
+    });
+
     it('clamps the drop-slot outline at the top of the day body', async () => {
       await open();
       const block = screen.getByRole('button', { name: /^Open, / });

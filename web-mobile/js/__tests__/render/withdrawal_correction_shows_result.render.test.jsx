@@ -190,7 +190,7 @@ describe('individual editor: correcting a match a withdrawal ended', () => {
 });
 
 // bc-tmfn: DecisionPrompt (admin_scoring_shared.jsx) has no slot for extra
-// copy, so the consequence is stated beside it in admin_scoring_team.jsx
+// copy, so the consequence is stated beside it in admin_scoring_team_panels.jsx
 // instead -- generically (the credited TEAM's name isn't known until the
 // operator picks a side inside the prompt's own radio), naming the concrete
 // bout count.

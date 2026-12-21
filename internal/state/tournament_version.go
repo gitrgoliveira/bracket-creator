@@ -80,7 +80,7 @@ func TournamentVersion(t *Tournament) string {
 		Venue:                    cp.Venue,
 		Courts:                   versionList(cp.Courts),
 		DurationDays:             cp.DurationDays,
-		Pauses:                   versionList(cp.Pauses),
+		Pauses:                   versionPauses(cp.Pauses),
 		ClockToElapsedMultiplier: cp.ClockToElapsedMultiplier,
 		SlowestCourtBufferPct:    cp.SlowestCourtBufferPct,
 		Mode:                     cp.Mode,
@@ -109,6 +109,19 @@ func AwardsVersion(c *Competition) string {
 		return ""
 	}
 	return versionHash(versionList(c.FightingSpiritAwards))
+}
+
+// versionPauses is the pauses as the version hashes them: each pause's
+// shiaijo sorted, as Pause.Equal compares them, so two copies that differ only
+// in that order have one version. A pause with no list hashes with no courts
+// key, so a tournament stored before the field keeps its version.
+func versionPauses(pauses []Pause) []Pause {
+	out := make([]Pause, len(pauses))
+	for i, p := range pauses {
+		p.Courts = p.sortedCourts()
+		out[i] = p
+	}
+	return out
 }
 
 // versionList hashes an absent list and an empty one alike.

@@ -103,7 +103,7 @@ describe('LineupNameInput click-outside / blur commit', () => {
 
 // bc-dnst: roster entries are now either plain name strings (unchanged
 // rendering/commit) or squad-member objects `{ id, index, name, label }`
-// (admin_scoring_team.jsx's rosterForSide). An object entry renders its
+// (admin_scoring_team_members.jsx's rosterForSide). An object entry renders its
 // number chip and a "no name yet" placeholder for a blank name, and
 // picking one hands the WHOLE entry back as onSelect's second argument.
 describe('LineupNameInput object-entry roster (bc-dnst)', () => {

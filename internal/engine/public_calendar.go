@@ -24,14 +24,17 @@ type PublicCalendarDay struct {
 }
 
 // PublicCalendarBreak is a CalendarBreak without the pause's place in the
-// organiser's list.
+// organiser's list. Courts is the public calendar's columns the pause holds,
+// absent when it holds them all; it never names a shiaijo the tournament no
+// longer has.
 type PublicCalendarBreak struct {
-	Name        string `json:"name"`
-	Start       string `json:"start"`
-	End         string `json:"end"`
-	StartMins   int    `json:"startMins"`
-	EndMins     int    `json:"endMins"`
-	MatchesGoOn bool   `json:"matchesGoOn,omitempty"`
+	Name        string   `json:"name"`
+	Start       string   `json:"start"`
+	End         string   `json:"end"`
+	StartMins   int      `json:"startMins"`
+	EndMins     int      `json:"endMins"`
+	MatchesGoOn bool     `json:"matchesGoOn,omitempty"`
+	Courts      []string `json:"courts,omitempty"`
 }
 
 // PublicCalendarCompetition is one competition on the public calendar.
@@ -124,18 +127,6 @@ func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*Pu
 	}
 	out.Available = true
 
-	days, _ := calendarDays(tourn)
-	for _, d := range days {
-		breaks := make([]PublicCalendarBreak, len(d.Breaks))
-		for i, b := range d.Breaks {
-			breaks[i] = PublicCalendarBreak{
-				Name: b.Name, Start: b.Start, End: b.End,
-				StartMins: b.StartMins, EndMins: b.EndMins, MatchesGoOn: b.MatchesGoOn,
-			}
-		}
-		out.Days = append(out.Days, PublicCalendarDay{Day: d.Day, Date: d.Date, Breaks: breaks})
-	}
-
 	placements := make([]CompetitionPlacement, 0, len(comps))
 	for _, entry := range comps {
 		comp := entry.comp
@@ -158,6 +149,20 @@ func (e *Engine) PublicCalendar(readsAsSetup func(*state.Competition) bool) (*Pu
 			},
 		})
 	}
+	// The columns come first: each break says which of them it holds.
 	out.Courts = calendarLanes(tourn, placements)
+	days, _ := calendarDays(tourn, out.Courts)
+	for _, d := range days {
+		breaks := make([]PublicCalendarBreak, len(d.Breaks))
+		for i, b := range d.Breaks {
+			breaks[i] = PublicCalendarBreak{
+				Name: b.Name, Start: b.Start, End: b.End,
+				StartMins: b.StartMins, EndMins: b.EndMins, MatchesGoOn: b.MatchesGoOn,
+				Courts: b.Courts,
+			}
+		}
+		out.Days = append(out.Days, PublicCalendarDay{Day: d.Day, Date: d.Date, Breaks: breaks})
+	}
+
 	return out, nil
 }

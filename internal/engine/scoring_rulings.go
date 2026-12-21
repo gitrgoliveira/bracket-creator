@@ -24,7 +24,7 @@ import (
 // ALL (nil, the key absent from the payload), never on whether the array is
 // empty of SCORING ippons. The two are not the same thing.
 //
-// WHO ACTUALLY SENDS NIL. The team editor (web-mobile/js/admin_scoring_team.jsx
+// WHO ACTUALLY SENDS NIL. The team editor (web-mobile/js/admin_scoring_team_writes.jsx
 // buildPatch) is the one client this engine has to reason about, and it is
 // NOT silent by default: it states the daihyosen row's ippons explicitly
 // (built from the bout's own point totals, then round-tripped through

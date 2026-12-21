@@ -191,7 +191,7 @@ describe('bc-dnst: kachinuki row beyond teamSize routes name picks off the lineu
   });
 
   // bc-dnst: a rename reaches a bout already fought (renderReadOnlyBout,
-  // admin_scoring_team.jsx). Bout 1's stored AKA text ('Old Winner Name')
+  // admin_scoring_team_labels.jsx). Bout 1's stored AKA text ('Old Winner Name')
   // is frozen on the SubMatchResult, but its sideAMemberId ('m-kept')
   // resolves to SQUAD_A's "Kept Winner" (the member's CURRENT name), so
   // the read-only row must display that instead.

@@ -42,7 +42,7 @@ const STUBBED_GLOBALS = {
   confirmDialog: vi.fn().mockResolvedValue(true),
   API: {
     fetchCompetitionDetails: vi.fn().mockResolvedValue(null),
-    // A landed body: saveRunningSheet (admin_scoring_team.jsx) and Start
+    // A landed body: saveRunningSheet (admin_scoring_team_writes.jsx) and Start
     // match read a falsy result as the host having already reported a
     // failure, so the default here must be truthy.
     recordScore: vi.fn().mockResolvedValue({}),

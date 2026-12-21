@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,18 +25,70 @@ import (
 // no match. The zero value stops matches, so a pause saved before the box
 // existed loads as ticked and a save writes no key for it (no write-back).
 // Ask StopsMatches, never the field.
+//
+// Courts names the shiaijo the pause is for, stored sorted. No list means
+// every shiaijo, so a pause saved before the field, and one saved with every
+// shiaijo ticked, holds every shiaijo, a shiaijo added later included;
+// a save writes no key for it, so an old tournament.md needs no write-back and
+// keeps its version. Ask Tournament.PauseHolds, never the field. A slice keeps
+// Pause from being compared with ==: compare with Equal.
 type Pause struct {
-	Name        string `yaml:"name" json:"name"`
-	Start       string `yaml:"start,omitempty" json:"start"`
-	Length      string `yaml:"length,omitempty" json:"length"`
-	Day         int    `yaml:"day,omitempty" json:"day"`
-	MatchesGoOn bool   `yaml:"matches_go_on,omitempty" json:"matchesGoOn,omitempty"`
+	Name        string   `yaml:"name" json:"name"`
+	Start       string   `yaml:"start,omitempty" json:"start"`
+	Length      string   `yaml:"length,omitempty" json:"length"`
+	Day         int      `yaml:"day,omitempty" json:"day"`
+	MatchesGoOn bool     `yaml:"matches_go_on,omitempty" json:"matchesGoOn,omitempty"`
+	Courts      []string `yaml:"courts,omitempty" json:"courts,omitempty"`
 }
 
 // StopsMatches reports whether the schedule works around this pause: the one
 // owner of that question for every slot, estimate and retime.
 func (p Pause) StopsMatches() bool {
 	return !p.MatchesGoOn
+}
+
+// Equal reports whether two pauses are the same in every field, the order of
+// their shiaijo aside (no list and an empty one are the same: every shiaijo).
+// A pause has no id, so this is how a save tells a pause it left alone from
+// one it changed.
+func (p Pause) Equal(o Pause) bool {
+	return p.Name == o.Name && p.Start == o.Start && p.Length == o.Length &&
+		p.Day == o.Day && p.MatchesGoOn == o.MatchesGoOn &&
+		slices.Equal(p.sortedCourts(), o.sortedCourts())
+}
+
+// sortedCourts is a sorted copy of the pause's shiaijo, nil for none.
+func (p Pause) sortedCourts() []string {
+	if len(p.Courts) == 0 {
+		return nil
+	}
+	return slices.Sorted(slices.Values(p.Courts))
+}
+
+// PauseHolds reports whether pause p holds shiaijo court: the one owner of
+// that question. A pause with no list holds every shiaijo; one with a list
+// holds a shiaijo it names that is one of the tournament's, so a pause naming
+// only shiaijo the tournament no longer has holds none, even where a drawn
+// competition still has matches. Holding says where the pause applies, not
+// whether it stops matches there, which is StopsMatches.
+func (t *Tournament) PauseHolds(p Pause, court string) bool {
+	if len(p.Courts) == 0 {
+		return true
+	}
+	return t != nil && slices.Contains(p.Courts, court) && slices.Contains(t.Courts, court)
+}
+
+// MissingPauseCourts lists, sorted and once each, the shiaijo pause p names
+// that the tournament does not have; nil when there are none.
+func (t *Tournament) MissingPauseCourts(p Pause) []string {
+	var missing []string
+	for _, court := range p.sortedCourts() {
+		if slices.Contains(missing, court) || (t != nil && slices.Contains(t.Courts, court)) {
+			continue
+		}
+		missing = append(missing, court)
+	}
+	return missing
 }
 
 type Tournament struct {

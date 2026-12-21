@@ -65,12 +65,11 @@ describe('the tournament Edit details form', () => {
           onViewerMode={noop} authConfig={{ mode: 'file' }} password="pw" showToast={noop} />
       );
     });
-    expect(screen.getByLabelText('Name').value).toBe('Spring Taikai');
+    expect(screen.getByLabelText('Tournament name').value).toBe('Spring Taikai');
     expect(screen.getByLabelText('Start date (Day 1)').type).toBe('date');
-    expect(screen.getByLabelText('Number of days').value).toBe('2');
-    expect(screen.getByLabelText('Venue').value).toBe('Kendo Hall');
-    expect(screen.getByLabelText('Number of Shiaijo (courts)').value).toBe('2');
-    // The public block opens by default because the tournament has public data.
+    expect(screen.getByLabelText('Duration in days').value).toBe('2');
+    expect(screen.getByLabelText('Venue name').value).toBe('Kendo Hall');
+    expect(screen.getByLabelText('Number of shiaijo (courts)').value).toBe('2');
     expect(screen.getByLabelText('Public URL').value).toBe('https://example.test');
     expect(screen.getByLabelText('Venue address').tagName).toBe('INPUT');
     expect(screen.getByLabelText('Map link').tagName).toBe('INPUT');
@@ -109,7 +108,7 @@ describe('the branding and sponsor managers', () => {
   it('names the sponsor fields', () => {
     render(<SponsorsManager tournament={tournament} password="pw" showToast={noop} />);
     expect(screen.getByLabelText('Sponsor name').tagName).toBe('INPUT');
-    expect(screen.getByLabelText('Link (optional)').tagName).toBe('INPUT');
+    expect(screen.getByLabelText('Link').tagName).toBe('INPUT');
     expect(screen.getByLabelText(/^Logo/).type).toBe('file');
   });
 });

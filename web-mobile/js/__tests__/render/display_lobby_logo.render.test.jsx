@@ -13,8 +13,6 @@ const Stub = (name) => {
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  SponsorsManager: Stub('SponsorsManager'),
-  BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
   API: {
     // The Public URL field's address status refreshes on server events.
@@ -114,6 +112,8 @@ describe('AdminEditTournament "Show the logo on the lobby display" checkbox', ()
 
     const checkbox = screen.getByLabelText('Show the logo on the lobby display');
     expect(checkbox.type).toBe('checkbox');
+    // It sits in Branding, under the logo, not in a card of its own.
+    expect(checkbox.closest('[data-section]').dataset.section).toBe('branding');
     expect(checkbox.checked).toBe(false);
     expect(container.querySelector('.edit-actions__dirty')).toBeNull();
 

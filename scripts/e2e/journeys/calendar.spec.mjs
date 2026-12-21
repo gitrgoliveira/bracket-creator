@@ -2,7 +2,7 @@
 // on a phone (375 px, touch), over a two-day tournament on three shiaijo with
 // an opening ceremony and a lunch pause.
 //
-// Seeded through the interface on the operator's iPad: the first-run form,
+// Seeded through the interface on the operator's iPad: the new tournament form,
 // the calendar (its pauses) and the wizard (day, shiaijo, start time and
 // expected participants, which size each block's estimate). Two competitions
 // start at 10:00 on shiaijo C on day 2, the same-start pair.
@@ -26,6 +26,10 @@
 //      block's name.
 //   h. A mouse drags a morning competition to an afternoon that held nothing,
 //      through a scroll at the window's edge; Undo puts it back.
+//   i. A pause for shiaijo C alone, saved while the same-start pair holds C
+//      all through it, sits behind them: the line above the calendar names it,
+//      on the desk and on a phone showing the other day, and its Change it
+//      opens the pause's form (the phone's removes it).
 //   The seed also checks the calendar before any competition exists: it draws
 //   the empty days, pauses are added from the button and from a tap on an
 //   empty time, changed and removed by a tap on them, and the same tap's menu
@@ -38,8 +42,8 @@ import { createTournament, login } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { toastText } from '../fixtures/roster.mjs';
 import {
-  block, blockOpen, blockTimes, clockY, dayBody, intersects, lineBoxes, moveBlock, moveButton,
-  holdAndDrag, movedLine, openCalendar, ownsItsCentre, fillPause, pauseBand, press, pressInLayer, undoMove,
+  block, blockOpen, blockTimes, clockY, coveredPauseLine, dayBody, intersects, lineBoxes, moveBlock, moveButton,
+  holdAndDrag, movedLine, openCalendar, ownsItsCentre, fillPause, partPauseBand, pauseBand, press, pressInLayer, undoMove,
 } from '../fixtures/calendar.mjs';
 
 const DESK = { viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false, deviceScaleFactor: 1 };
@@ -50,6 +54,10 @@ const MOVED = "Women's Individual";
 const FIRST = 'Kids Individual';
 const SECOND = 'Ladies Individual';
 const PAIR_START = 10 * 60;
+// A pause for shiaijo C alone on day 2, inside the same-start pair's time.
+const HIDDEN_NAME = 'Kata demo';
+const HIDDEN = { name: HIDDEN_NAME, day: 2, start: '11:00', length: '15m', courts: ['C'] };
+const HIDDEN_LINE = `${HIDDEN_NAME} 11:00 to 11:15 on Day 2 is behind the competitions on Shiaijo C.`;
 // A pixel or two: the block's border and sub-pixel rounding.
 const SLACK_PX = 2;
 
@@ -96,6 +104,13 @@ test.describe('calendar', () => {
     // The days given when the tournament is created are the ones Edit details holds.
     await press(page, page.getByRole('button', { name: 'Edit details' }));
     await expect(page.locator('#edit-days')).toHaveValue('2');
+    // Edit details opens with every section already open (nothing to tap
+    // first), and the admin password is the last of the main fields.
+    for (const id of ['public', 'names', 'branding', 'sponsors']) {
+      await expect(page.locator(`[data-section="${id}"] button.disclosure`)).toHaveAttribute('aria-expanded', 'true');
+    }
+    await expect(page.locator('.tform-main input').last()).toHaveAttribute('id', 'edit-password');
+    await expect(page.locator('#edit-public-url')).toBeVisible();
     // Before the first competition: the empty days, and a tap on Day 2's
     // shiaijo C at 10:00 fills in the form.
     await openCalendar(page);
@@ -335,6 +350,48 @@ test.describe('calendar', () => {
       await shot(page, 'tablet');
     } finally {
       await ctx.close();
+    }
+  });
+
+  test('i. a pause the competitions hide is opened from its line, on the desk and on the phone', async ({ browser, baseURL }) => {
+    const desk = await calendarOn(browser, baseURL, DESK);
+    try {
+      const { page } = desk;
+      await press(page, page.getByRole('button', { name: '+ Add a pause' }));
+      await fillPause(page, HIDDEN);
+      // Shiaijo C holds the same-start pair all through it, so no part of its
+      // band can be pressed: the line above the calendar names it instead.
+      const line = coveredPauseLine(page, HIDDEN_NAME);
+      await expect(line).toHaveText(`${HIDDEN_LINE} Change it`);
+      await expect(partPauseBand(page, `${HIDDEN_NAME} 11:00 to 11:15`, 'C')).toHaveCount(1);
+      await shot(page, 'desk-hidden-pause');
+      await press(page, line.getByRole('button', { name: 'Change it' }));
+      const form = page.getByTestId('cal-pause-dialog');
+      await expect(form.getByRole('heading', { name: HIDDEN_NAME })).toBeVisible();
+      await expect(form.getByLabel('Starts at')).toHaveValue('11:00');
+      await expect(form.getByRole('group', { name: 'Shiaijo' }).getByRole('checkbox', { name: 'C', exact: true })).toBeChecked();
+      await pressInLayer(page, form.getByRole('button', { name: 'Cancel' }), Date.now());
+      await expect(form).toHaveCount(0);
+    } finally {
+      await desk.ctx.close();
+    }
+    // The phone opens on Day 1, which the pause does not fall on: its line is
+    // there all the same, and it opens the form that removes it.
+    const phone = await calendarOn(browser, baseURL, PHONE);
+    try {
+      const { page } = phone;
+      await expect(page.getByRole('tab', { name: /^Day 1/ })).toHaveAttribute('aria-selected', 'true');
+      const line = coveredPauseLine(page, HIDDEN_NAME);
+      await expect(line).toHaveText(`${HIDDEN_LINE} Change it`);
+      await shot(page, 'phone-hidden-pause');
+      await press(page, line.getByRole('button', { name: 'Change it' }));
+      const form = page.getByTestId('cal-pause-dialog');
+      await expect(form.getByRole('heading', { name: HIDDEN_NAME })).toBeVisible();
+      await pressInLayer(page, form.getByRole('button', { name: 'Remove' }), Date.now());
+      await expect(form).toHaveCount(0);
+      await expect(coveredPauseLine(page, HIDDEN_NAME)).toHaveCount(0);
+    } finally {
+      await phone.ctx.close();
     }
   });
 });

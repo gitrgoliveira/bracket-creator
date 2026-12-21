@@ -72,6 +72,8 @@ describe('BrandingManager and the custom logo', () => {
     expect(API.deleteBrandingLogo).toHaveBeenCalledWith('pw');
     expect(screen.queryByText('Current logo')).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
+    // The Remove button went with the logo; the focus goes to the picker.
+    expect(document.activeElement).toBe(screen.getByLabelText(/Upload logo/));
   });
 
   it('follows the tournament when another organiser changes the logo', async () => {

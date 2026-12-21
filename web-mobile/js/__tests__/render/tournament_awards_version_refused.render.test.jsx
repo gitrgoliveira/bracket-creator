@@ -41,8 +41,6 @@ const STUBBED_GLOBALS = {
   subscribeUnsentWrites: (fn) => { unsentListeners.add(fn); return () => unsentListeners.delete(fn); },
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  SponsorsManager: Stub('SponsorsManager'),
-  BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
   API: {
     subscribeToEvents: vi.fn(() => () => {}),

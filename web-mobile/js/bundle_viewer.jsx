@@ -15,10 +15,11 @@
 // admin_* module outside VIEWER_ADMIN_MODULES enters this bundle.
 //
 // The admin_* modules here are the ones the public pages reach through
-// window.*: the shared helpers (hasBothSides and the date helpers), the score
-// editor family the self-run public score sheet opens (ScoreEditorModal, with
-// the lineup helpers its team editor resolves members through), and the
-// branding defaults app.jsx imports. app.jsx comes last: it mounts the page as
+// window.*: the shared helpers (hasBothSides and the date helpers) and the
+// score editor family the self-run public score sheet opens (ScoreEditorModal,
+// with the lineup helpers its team editor resolves members through). The
+// branding defaults app.jsx imports sit in the branding_theme leaf, so the
+// branding form itself stays out of this bundle. app.jsx comes last: it mounts the page as
 // it loads.
 import './api_serializers.jsx';
 import './api_client.jsx';
@@ -38,5 +39,5 @@ import './viewer.jsx';
 import './admin_helpers.jsx';
 import './admin_scoring_modal.jsx';
 import './admin_lineup.jsx';
-import './admin_branding.jsx';
+import './branding_theme.jsx';
 import './app.jsx';

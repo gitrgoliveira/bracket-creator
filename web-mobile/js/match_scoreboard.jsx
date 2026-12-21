@@ -28,7 +28,7 @@ import { useLatestRef } from './latest_ref.jsx';
 
 // bc-pnum: inline style for the squad member label riding beside a bout
 // row's fighter name (BoutSubRow below), the public twin of
-// admin_scoring_team.jsx's identical SQUAD_MEMBER_LABEL_STYLE badge. Kept
+// admin_scoring_team_bouts.jsx's identical SQUAD_MEMBER_LABEL_STYLE badge. Kept
 // local (not imported) since importing from an admin_*.jsx module into this
 // PUBLIC-surface shared component is exactly the layering lineup_resolver.jsx's
 // own header warns against for admin_lineup.jsx specifically -- the same

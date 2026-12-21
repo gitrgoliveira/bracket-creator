@@ -1269,7 +1269,7 @@ describe('kept boards', () => {
 
     it('marks the engi and team editors\' boards by their pending taps, through their one builders', async () => {
         const engi = await import('../admin_scoring_engi.jsx');
-        const team = await import('../admin_scoring_team.jsx');
+        const team = await import('../admin_scoring_team_sync.jsx');
         const m = running({ compEngi: true });
         outbox.setPending([{ ...ev.makeEvent({ kind: ev.FLAG_ADD, side: 'a' }), id: 'f1', session: 's1', seq: 1 }]);
         const e = engi.engiBoardFor(m);
@@ -1519,7 +1519,7 @@ describe('kept boards stopped by queued send back and court moves (bc-dfol)', ()
         mod = await import('../court_bridge.jsx');
         ind = await import('../admin_scoring_individual.jsx');
         engi = await import('../admin_scoring_engi.jsx');
-        team = await import('../admin_scoring_team.jsx');
+        team = await import('../admin_scoring_team_sync.jsx');
         ev = await import('../score_events.jsx');
         // This tab runs shiaijo A's court console (bc-dkal).
         mod.setCourtAnswerer((court) => court === 'A');

@@ -61,8 +61,8 @@ export function RetimeWarning({ preview, lead = "Saving moves" }) {
       {preview.notFreshCount > 0 && (
         <div className="retime-warning__stale">
           {preview.notFreshCount === 1
-            ? "1 of its matches no longer has the time a fresh draw would give it now: a time set by hand, a pause added or changed, or another competition moved since the draw. It gets a new time too."
-            : `${preview.notFreshCount} of its matches no longer have the times a fresh draw would give them now: a time set by hand, a pause added or changed, or another competition moved since the draw. They get new times too.`}
+            ? "1 of its matches no longer has the time a fresh draw would give it now: a time set by hand, a pause added or changed, another competition moved, or a draw made by an earlier version of the app. It gets a new time too."
+            : `${preview.notFreshCount} of its matches no longer have the times a fresh draw would give them now: a time set by hand, a pause added or changed, another competition moved, or a draw made by an earlier version of the app. They get new times too.`}
         </div>
       )}
       <div className="retime-warning__note">

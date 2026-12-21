@@ -4,7 +4,7 @@
 // team_editor_superseded.render.test.jsx covers the team editor's [Start
 // match]. The other two — the INDIVIDUAL editor's [Start match]
 // (admin_scoring_individual.jsx) and the team editor's kachinuki [Record bout]
-// (admin_scoring_team.jsx) — could both be neutered to `const banner = null;`
+// (admin_scoring_team_writes.jsx) — could both be neutered to `const banner = null;`
 // with the entire JS suite still green. That is the same class of gap the
 // owner module exists to close: a rule stated at three sites, verified at one.
 //

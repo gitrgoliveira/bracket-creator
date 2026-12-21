@@ -53,7 +53,7 @@
 // well (askFirstResult, api_client_matches.jsx): they are the two calls that
 // record a result. The representative bout add, API.recordDaihyosen, also
 // starts a not-started match; its one caller (runRepBoutChange in
-// admin_scoring_team.jsx) asks first and pre-saves a scheduled match through
+// admin_scoring_team_writes.jsx) asks first and pre-saves a scheduled match through
 // the score path before the add. A new way to record or start a match must go
 // through those calls, or ask for itself.
 //

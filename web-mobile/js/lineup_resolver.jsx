@@ -315,7 +315,7 @@ export async function resolveTypedMemberName(compId, teamId, key, value, squad, 
 }
 
 // buildInlineLineupWrite computes exactly what the inline lineup picker
-// (submitInlineLineup, inside TeamScoreEditorModal in admin_scoring_team.jsx)
+// (submitInlineLineup, in admin_scoring_team_members.jsx)
 // writes with putMatchLineup: the one position it changes, `changed: [posKey]`
 // (operator decision 2026-10-07, "Only changed positions": the server puts it on
 // the lineup it holds), and the lineup as it will be, `lineup` (what the sheet
@@ -541,7 +541,7 @@ export function resolveLineupTeamId(sideKey, players) {
 // Used by pickFromLineup to look up positions[key] in the lineup object.
 export const POS_KEYS_5 = ["senpo", "jiho", "chuken", "fukusho", "taisho"];
 // Title-case labels for display (Senpo, Jiho, ...), derived from POS_KEYS_5.
-// Consumed by admin_scoring_team.jsx and streaming_overlay.jsx (single source).
+// Consumed by admin_lineup.jsx (single source).
 export const POS_LABELS_5 = POS_KEYS_5.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 // A 3-person team's positions read Senpo, Chuken and Taisho (operator ruling
 // 2026-11-07), taken from the five names so they are spelled once. Display
@@ -688,7 +688,7 @@ export function pickMemberIdFromLineup(lineup, index, teamSize) {
 // resolveBoutSideName was given for the SAME row, and must independently
 // block an operator's free-typed override (which has no valid lineup key to
 // resolve an id from at all) before ever reaching this function -- see
-// admin_scoring_team.jsx's playerNamesForBout for that guard.
+// admin_scoring_team_labels.jsx's playerNamesForBout for that guard.
 export function resolveBoutSideMemberId({ isKachinuki, isDaihyosen, existingMemberId, lineupMemberId }) {
   if (isDaihyosen) return existingMemberId || "";
   if (isKachinuki) return existingMemberId || lineupMemberId || "";
@@ -799,7 +799,7 @@ export function resolveBoutSideDisplayName({ squad, memberId, storedName }) {
 // on which, and that disagreement predates this helper) keeps reading
 // whichever field it already used.
 //
-// admin_scoring_team.jsx's bout rows do NOT go through this: their base
+// admin_scoring_team_bout_row.jsx's bout rows do NOT go through this: their base
 // identity comes from playerNamesForBout, which layers a manual-override
 // short-circuit (a picked or typed fighter beats the lineup/server
 // priority below) ahead of resolveBoutSideName, so folding it in here would
@@ -815,7 +815,7 @@ export function boutSideView({ isKachinuki, isDaihyosen, existingName, lineupNam
 // pickManualBoutName: the write behind a name typed or picked on a bout row
 // with no lineup slot to route through -- a beyond-teamSize kachinuki bout,
 // or any row forced onto the manual path (see the call site's own doc
-// comment, above the `pickManual` factory in TeamScoreEditorModal, for
+// comment, above the `pickManual` factory in admin_scoring_team_bout_row.jsx, for
 // exactly which rows that covers). Hoisted to module scope so this exact
 // rename-vs-substitute contract is pinned directly, and so it is built ONCE
 // rather than once per bout row on every render -- it used to be a closure

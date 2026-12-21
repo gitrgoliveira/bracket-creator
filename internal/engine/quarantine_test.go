@@ -206,3 +206,46 @@ func TestQuarantineCorruptBracket_RebuildDoesNotReFloorAgainstLaterDrawnCompetit
 	require.NoError(t, err)
 	assert.Equal(t, origScheduledAt, rebuiltBracket.Rounds[0][0].ScheduledAt, "rebuilt bracket times must not move against later-drawn neighbour")
 }
+
+// The rebuild of a damaged bracket file times the knockout as the draw did
+// (FR8): after each shiaijo's pools and the pools and matches that feed each
+// match, past its own shiaijo's pauses, read off the stored pool times.
+func TestQuarantineCorruptBracket_RebuildWaitsAsTheDrawDid(t *testing.T) {
+	eng, store, dir := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Courts:                   []string{"A", "B"},
+		ClockToElapsedMultiplier: 1,
+		Pauses:                   []state.Pause{{Name: "Lunch", Start: "09:10", Length: "1h", Courts: []string{"B"}}},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+	createTestCompetition(t, store, "q-fr8", state.CompFormatMixed, 3, func(c *state.Competition) {
+		c.Courts = []string{"A", "B"}
+		c.KnockoutMatchDurationSeconds, c.PoolMatchDurationSeconds = 300, 300
+	})
+	saveTestParticipants(t, store, "q-fr8", []string{"Alice", "Bob", "Charlie", "Dave", "Erin", "Frank", "Grace", "Heidi", "Ivan", "Judy", "Mallory", "Niaj"})
+	require.NoError(t, eng.GenerateDraw("q-fr8"))
+	drawn, err := store.LoadBracket("q-fr8")
+	require.NoError(t, err)
+	breakBracket(t, filepath.Join(dir, "competitions", "q-fr8", "bracket.json"))
+
+	res, err := eng.QuarantineCorruptBracket("q-fr8")
+	require.NoError(t, err)
+	require.True(t, res.Rebuilt)
+	rebuilt, err := store.LoadBracket("q-fr8")
+	require.NoError(t, err)
+	pm, err := store.LoadPoolMatches("q-fr8")
+	require.NoError(t, err)
+	comp, err := store.LoadCompetition("q-fr8")
+	require.NoError(t, err)
+	assertKnockoutWaits(t, rebuilt, pm, comp, tourn)
+	times := func(b *state.Bracket) map[string]string {
+		out := map[string]string{}
+		for _, r := range b.Rounds {
+			for _, m := range r {
+				out[m.ID] = m.Court + " " + m.ScheduledAt
+			}
+		}
+		return out
+	}
+	assert.Equal(t, times(drawn), times(rebuilt), "the same times the draw gave")
+}

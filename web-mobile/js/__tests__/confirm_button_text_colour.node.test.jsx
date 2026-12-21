@@ -4,7 +4,7 @@ import { cssBlock, readStylesheet } from './helpers/source.js';
 // The armed "tap again to confirm" state (.btn--confirm) was written for
 // buttons that also carry .btn--primary, which sets color: var(--accent-fg).
 // A plain .btn with no .btn--primary alongside it -- e.g. the kachinuki End
-// match button (admin_scoring_team.jsx, data-testid
+// match button (admin_scoring_team_dock.jsx, data-testid
 // "kachinuki-end-match-button"), className={`btn ${endArmed ?
 // "btn--confirm" : ""}`} -- gets the default dark ink on the rule's navy
 // (--accent-strong) fill, which is unreadable (confirmed in a real browser

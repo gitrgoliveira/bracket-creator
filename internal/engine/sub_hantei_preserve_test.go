@@ -255,7 +255,7 @@ func TestPreserveSubHantei(t *testing.T) {
 // correction and the stored verdict survives in storage.
 //
 // The incoming patch below hand-builds the exact wire shape
-// web-mobile/js/admin_scoring_team.jsx buildPatch now sends for a daihyosen
+// web-mobile/js/admin_scoring_team_writes.jsx buildPatch now sends for a daihyosen
 // row that is untouched THIS session and carries nothing known locally (its
 // `daihyosenSilent` gate): ipponsA/ipponsB simply absent from the JSON, which
 // decodes to nil. Before that gate existed, buildPatch stated the row's
@@ -873,7 +873,7 @@ func TestPreserveSubHanteiRestoresOutstandingHansoku(t *testing.T) {
 // A review finding on PR #389: withdrawing a 0-0 daihyosen hantei was
 // impossible because the verdict resurrected on save. The team editor's
 // withdrawal reaches the wire as an EXPLICIT empty ippon array on both
-// sides (web-mobile/js/admin_scoring_team.jsx buildPatch builds
+// sides (web-mobile/js/admin_scoring_team_writes.jsx buildPatch builds
 // ipponsA/ipponsB from the bout's own point totals whenever the operator has
 // touched the daihyosen row or its verdict/score is already known locally,
 // and api_serializers.jsx's toBackendMatchResult folds decidedByHantei into
@@ -918,7 +918,7 @@ func TestPreserveSubHantei_ZeroZeroWithdrawalIsNotSilence(t *testing.T) {
 	t.Run("omitted (nil) arrays + no winner still restores the mark and winner: the stale-snapshot case must not regress", func(t *testing.T) {
 		// A genuinely silent writer omits the ippons keys entirely, which
 		// decodes to nil, not []. This is now a REAL client shape, not just a
-		// hand-built one: web-mobile/js/admin_scoring_team.jsx buildPatch
+		// hand-built one: web-mobile/js/admin_scoring_team_writes.jsx buildPatch
 		// sends exactly this (daihyosenSilent gate) for a daihyosen row that
 		// is untouched THIS session and carries nothing known locally (no
 		// recorded verdict, no score, no fouls, no overtime) - the case of a

@@ -90,7 +90,7 @@ type EstimateMatchCountsInput struct {
 //
 // Returned counts reflect court-time-consuming matches only. Auto-resolved
 // bracket byes (player-vs-bye leaf matches marked Completed at generation time)
-// are excluded because assignBracketMatchSlots does not advance the court
+// are excluded because assignKnockoutSlots does not advance the court
 // cursor for them (its Status == Completed branch in scheduler_slots.go). Pool-side byes are not
 // applicable (pools have no bye mechanism). Negative PlayerCount or
 // zero-round Swiss are clamped to zero matches rather than erroring,
@@ -266,7 +266,7 @@ func poolMatchesPerPool(size int, roundRobin bool) int {
 
 // bracketMatchCount returns the number of bracket matches that CONSUME COURT
 // TIME for `players` competitors, i.e., matches whose Status is NOT Completed
-// at draw-generation time. The court cursor in assignBracketMatchSlots is NOT
+// at draw-generation time. The court cursor in assignKnockoutSlots is NOT
 // advanced for auto-resolved (Completed) matches, so they must NOT be counted
 // for duration estimation.
 //

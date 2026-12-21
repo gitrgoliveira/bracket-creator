@@ -280,6 +280,10 @@ func TestEstimateDraft_Breaks(t *testing.T) {
 	assert.Equal(t, "Lunch", draft1.Timing.Breaks[1].Name)
 	assert.Equal(t, "12:00", draft1.Timing.Breaks[1].Start)
 	assert.Equal(t, "12:45", draft1.Timing.Breaks[1].End)
+	// Each carries its place in the tournament's list, not in the sorted answer,
+	// so an unnamed pause is "Pause N" here as on the calendar.
+	assert.Equal(t, 1, draft1.Timing.Breaks[0].Index)
+	assert.Equal(t, 0, draft1.Timing.Breaks[1].Index)
 
 	// Comp on Day 2: Date == "02-05-2026"
 	compDay2 := &state.Competition{
@@ -321,6 +325,152 @@ func TestEstimateDraft_Breaks(t *testing.T) {
 	assert.Contains(t, jsonStr, `"poolMatches"`)
 	assert.Contains(t, jsonStr, `"knockoutMatches"`)
 	assert.Contains(t, jsonStr, `"timing"`)
+}
+
+// TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts verifies
+// that draft timing breaks include only pauses holding at least one shiaijo the
+// competition uses, matching EstimateForCounts.
+func TestEstimateDraft_BreaksListOnlyPausesHoldingTheCompetitionsCourts(t *testing.T) {
+	eng, _, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Name:         "Tourn3Courts",
+		Date:         "01-05-2026",
+		DurationDays: 1,
+		Courts:       []string{"A", "B", "C"},
+		Pauses: []state.Pause{
+			{Name: "Lunch", Start: "12:00", Length: "1h"},
+			{Name: "Court C break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			{Name: "Court A break", Start: "14:00", Length: "30m", Courts: []string{"A"}},
+		},
+	}
+	comp := &state.Competition{
+		Format:    state.CompFormatKnockout,
+		Kind:      "individual",
+		Courts:    []string{"A", "B"},
+		StartTime: "09:00",
+		Date:      "01-05-2026",
+	}
+
+	draft, err := eng.EstimateDraft(comp, tourn, 8)
+	require.NoError(t, err)
+
+	names := make([]string, len(draft.Timing.Breaks))
+	for i, b := range draft.Timing.Breaks {
+		names[i] = b.Name
+	}
+	assert.Equal(t, []string{"Lunch", "Court A break"}, names)
+	assert.NotContains(t, names, "Court C break")
+
+	// A pause on every one of the competition's shiaijo names none; one on
+	// only some of them names those, so the form can say "(Shiaijo A only)".
+	assert.Nil(t, draft.Timing.Breaks[0].Courts)
+	assert.Equal(t, []string{"A"}, draft.Timing.Breaks[1].Courts)
+	raw, err := json.Marshal(draft.Timing.Breaks)
+	require.NoError(t, err)
+	assert.JSONEq(t, `[{"name":"Lunch","start":"12:00","end":"13:00","index":0},{"name":"Court A break","start":"14:00","end":"14:30","courts":["A"],"index":2}]`, string(raw))
+}
+
+// TestEstimateDraft_UsesTheChosenShiaijo: with lunch on A only, a competition
+// on C is estimated with no lunch, and one on A with it (FR11).
+func TestEstimateDraft_UsesTheChosenShiaijo(t *testing.T) {
+	eng, _, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Name:         "LunchOnA",
+		Date:         "01-05-2026",
+		DurationDays: 1,
+		Courts:       []string{"A", "B", "C"},
+		Pauses:       []state.Pause{{Name: "Lunch", Start: "09:10", Length: "1h", Courts: []string{"A"}}},
+	}
+	draftOn := func(court string) DraftEstimate {
+		t.Helper()
+		comp := &state.Competition{
+			Format:    state.CompFormatKnockout,
+			Kind:      "individual",
+			Courts:    []string{court},
+			StartTime: "09:00",
+			Date:      "01-05-2026",
+		}
+		d, err := eng.EstimateDraft(comp, tourn, 8)
+		require.NoError(t, err)
+		return d
+	}
+	onA, onC := draftOn("A"), draftOn("C")
+	assert.Empty(t, onC.Timing.Breaks, "lunch is not on C")
+	require.Len(t, onA.Timing.Breaks, 1)
+	assert.Nil(t, onA.Timing.Breaks[0].Courts, "lunch holds every shiaijo the competition uses")
+	assert.Greater(t, onA.TotalDurationMinutes, onC.TotalDurationMinutes, "A stops for lunch, C does not")
+}
+
+// TestEstimateDraft_BreaksCourtInheritanceAndDefaults checks draft break filtering
+// for inherited competition shiaijo, pauses naming removed shiaijo, and raw
+// tournaments with no shiaijo set.
+func TestEstimateDraft_BreaksCourtInheritanceAndDefaults(t *testing.T) {
+	cases := []struct {
+		name        string
+		tournCourts []string
+		compCourts  []string
+		want        []string
+		pauses      []state.Pause
+	}{
+		{
+			name:        "competition with no courts inherits tournament courts",
+			tournCourts: []string{"A", "B", "C"},
+			compCourts:  nil,
+			want:        []string{"Lunch", "Court C break"},
+			pauses: []state.Pause{
+				{Name: "Lunch", Start: "12:00", Length: "1h"},
+				{Name: "Court C break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			},
+		},
+		{
+			name:        "pause naming only removed shiaijo holds none",
+			tournCourts: []string{"A", "B"},
+			compCourts:  []string{"A", "B"},
+			want:        []string{"Lunch"},
+			pauses: []state.Pause{
+				{Name: "Lunch", Start: "12:00", Length: "1h"},
+				{Name: "Removed court break", Start: "13:00", Length: "30m", Courts: []string{"C"}},
+			},
+		},
+		{
+			name:        "raw tournament with empty courts defaults to A",
+			tournCourts: nil,
+			compCourts:  nil,
+			want:        []string{"Court A break"},
+			pauses: []state.Pause{
+				{Name: "Court A break", Start: "13:00", Length: "30m", Courts: []string{"A"}},
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			eng, _, _ := setupTestEngine(t)
+			tourn := &state.Tournament{
+				Name:         "TournBreaks",
+				Date:         "01-05-2026",
+				DurationDays: 1,
+				Courts:       tc.tournCourts,
+				Pauses:       tc.pauses,
+			}
+			comp := &state.Competition{
+				Format:    state.CompFormatKnockout,
+				Kind:      "individual",
+				Courts:    tc.compCourts,
+				StartTime: "09:00",
+				Date:      "01-05-2026",
+			}
+
+			draft, err := eng.EstimateDraft(comp, tourn, 8)
+			require.NoError(t, err)
+
+			names := make([]string, len(draft.Timing.Breaks))
+			for i, b := range draft.Timing.Breaks {
+				names[i] = b.Name
+			}
+			assert.Equal(t, tc.want, names)
+		})
+	}
 }
 
 // TestEstimateDraft_Bounds verifies validation on entry counts and nil competition.

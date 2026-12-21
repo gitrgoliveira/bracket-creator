@@ -772,6 +772,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#create-the-tournament" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Create the tournament
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create the tournament">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-is-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When something is wrong
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-an-image-does-not-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an image does not save
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-admin-console" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3022,6 +3072,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#create-the-tournament" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Create the tournament
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Create the tournament">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-is-kept" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What is kept
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-something-is-wrong" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When something is wrong
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#when-an-image-does-not-save" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When an image does not save
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-admin-console" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3794,6 +3894,55 @@
 <p>For events with hundreds of simultaneous spectators, consider raising both rate-limit values before the tournament starts.</p>
 </div>
 <p>A built-in limit also applies to each visitor's address. When the app runs behind a reverse proxy or load balancer, set <code>TRUSTED_PROXIES</code> to the address range the proxy connects from, or every visitor counts as the proxy's one address. Refer to <a href="../../commands/mobile-app/#behind-a-proxy-or-load-balancer">Behind a proxy or load balancer</a>.</p>
+<h2 id="create-the-tournament">Create the tournament</h2>
+<p>The first visit to a server that holds no tournament opens <strong>Welcome to Bracket Creator</strong>, the form that creates it. It has the same fields, in the same order, as <strong>Edit details</strong>, which shows them again later.</p>
+<p>What other devices see while no tournament exists:</p>
+<ul>
+<li>A public page takes you to the form on its own. Once the tournament is created on another device, that page goes back to the public page it opened. Anything typed in the form on that device and not yet created is lost.</li>
+<li>A court display keeps showing its own empty board.</li>
+<li>With the desktop app, only the computer running Bracket Creator gets the form. Every other device shows <strong>The tournament is not open yet</strong> and loads the tournament by itself once it exists.</li>
+<li>With the <code>mobile-app</code> command, any device that can reach the address may create the tournament, unless the server was started with a locked password.</li>
+</ul>
+<p>Create the tournament yourself before you share the address.</p>
+<p>The main fields come first, and a tournament needs all of them. On this form and on <strong>Edit details</strong>, a red asterisk marks each field you must fill in:</p>
+<ul>
+<li><strong>Tournament name</strong>.</li>
+<li><strong>Start date (Day 1)</strong> and <strong>Duration in days</strong>.</li>
+<li><strong>Number of shiaijo (courts)</strong>, from 1 to 16. Refer to <a href="#assigning-shiai-jo">Assigning shiai-jo</a> for how competitions share them.</li>
+<li><strong>Tournament type</strong>: <strong>Officiated</strong>, which is chosen when the form opens, or <strong>Self-run</strong>. It cannot be changed after the tournament is created. Refer to <a href="../operating-modes/">Operating modes</a>.</li>
+<li><strong>Admin password</strong>, the last of the main fields. When the server was started with a locked password (<code>--lock-password</code>), type the password it was started with. Refer to <a href="../operating-modes/#security-notes">Operating modes</a>.</li>
+</ul>
+<p>Under the heading <strong>Optional</strong>, four closed sections hold the rest. Open any of them now, or leave them for <strong>Edit details</strong> later:</p>
+<ul>
+<li><strong>Public information</strong>: the Public URL, venue name, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; <strong>Edit details</strong> and the screens you print from (<strong>Posters</strong>, <strong>Export PDFs</strong> and <strong>Export &amp; print</strong>) do.</li>
+<li><strong>Competitor names visibility</strong>: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose <strong>Self-run</strong>. The choice is the starting choice for every competition you add. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
+<li><strong>Branding</strong>: the browser tab title, the accent colours, the tournament logo and <strong>Show the logo on the lobby display</strong>.</li>
+<li><strong>Sponsors</strong>: logos for the public viewer page and the QR-code posters, up to 6, PNG or JPEG up to 1 MB each.</li>
+</ul>
+<p><img alt="The new tournament form: the main fields, then the heading Optional over four closed sections, and Create tournament." src="../../../screenshots/new-tournament-closed.png" /></p>
+<p>Select <strong>Create tournament</strong> to make it. The app signs you in with the password you typed and opens the dashboard.</p>
+<p><img alt="The new tournament form with every optional section open, a logo and a sponsor chosen, and a Public URL typed." src="../../../screenshots/new-tournament-open.png" /></p>
+<h3 id="what-is-kept">What is kept</h3>
+<p>One press of <strong>Create tournament</strong> saves everything on the form, the logo and sponsors included. Nothing is saved before you press it, so you can fill in the sections in any order. A contact needs a value: a row with only a label is not saved.</p>
+<p>A chosen logo shows as a row with its file name and size, and an added sponsor as a row with its picture and name. Each row says it is uploaded when you create the tournament, and has a <strong>Remove</strong> button. A picture needs a tournament to belong to, so the app makes the tournament first and uploads the pictures straight after: the logo, then the sponsors in the order shown.</p>
+<p>A sponsor needs both a name and a logo. If you filled in both but did not press <strong>Add sponsor</strong>, <strong>Create tournament</strong> adds it for you. A name with no logo, or a logo with no name, is a mistake shown beside the logo field, and nothing is created until you fix or clear it.</p>
+<h3 id="when-something-is-wrong">When something is wrong</h3>
+<p>A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address (the Public URL, the map link, the website link or a sponsor's link) must start with <code>http://</code> or <code>https://</code>. The Public URL and a sponsor's link must also name a site, such as <code>https://kendo.example.org</code>.</p>
+<p><img alt="The new tournament form after Create tournament was pressed with the name left empty: the box is red and the sentence sits under it." src="../../../screenshots/new-tournament-field-error.png" /></p>
+<p>If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create tournament again." Everything you typed and chose stays in the form.</p>
+<p>Keep the same admin password when you press it again: if the first attempt did reach the server, the second one is taken as the same tournament only with the same password.</p>
+<p>The server can also refuse the create, on the first press or a later one:</p>
+<ul>
+<li>If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.<ul>
+<li>If the server did not answer an earlier press and the password you typed the first time you pressed <strong>Create tournament</strong> works, that attempt landed. Add your logo and sponsors again on <strong>Edit details</strong>.</li>
+<li>If you pressed it once, or that password does not work, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on <strong>Edit details</strong>. The tournament type cannot be changed there.</li>
+</ul>
+</li>
+<li>On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.</li>
+</ul>
+<h3 id="when-an-image-does-not-save">When an image does not save</h3>
+<p>The tournament is created even when a logo or sponsor does not upload. The dashboard then shows a notice under its heading, for example "Northgate Taikai 2026 was created, but 1 image was not saved". It lists each file with the reason, and says everything else you filled in was saved. The notice stays until you close it, reload the page, open the public viewer or sign out, and is not shown again after that. Note which images it names first. Then select <strong>Open Edit details</strong> to add the image again there, or close the notice. A sponsor that was not saved needs its name and link typed again as well as its logo.</p>
+<p><img alt="The dashboard notice after a sponsor logo did not upload: the tournament name, the file and the reason, and the Open Edit details button." src="../../../screenshots/create-images-not-saved.png" /></p>
 <h2 id="the-admin-console">The admin console</h2>
 <p>Click <strong>Admin</strong> in the navigation bar and enter the admin password. The rules for who can access which features depend on your tournament's operating mode. Refer to <a href="../operating-modes/">Operating modes</a> for the full access-control rules.</p>
 <p>Some organiser actions are sent directly and are not held for later:</p>
@@ -3843,27 +3992,33 @@
 <p>You can download an archive of the entire tournament or an individual competition. You can also review restore plans before applying changes, and undo a restore if needed. The server also takes daily backup copies automatically when data changes.</p>
 <p>Refer to <a href="../backup-and-restore/">Backup and restore</a> for the complete guide on taking archives, making restore choices, and managing safety copies.</p>
 <h2 id="tournament-details-and-the-public-info-page">Tournament details and the public info page</h2>
-<p>Open <strong>Edit details</strong> from the dashboard to fill in the public information your attendees see:</p>
+<p>Open <strong>Edit details</strong> from the dashboard to change anything you set when you <a href="#create-the-tournament">created the tournament</a>, except the tournament type. It is the same form, with the same fields in the same order, and every section is open.</p>
+<p>The <strong>Tournament details</strong> card holds the main fields: <strong>Tournament name</strong>, <strong>Start date (Day 1)</strong> and <strong>Duration in days</strong>, <strong>Number of shiaijo (courts)</strong>, the <strong>Tournament type</strong> (shown, and fixed once the tournament exists) and <strong>Admin password</strong>, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.</p>
+<p><img alt="Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names visibility, Branding and Sponsors, all open." src="../../../screenshots/edit-details-open.png" /></p>
+<p>Under the heading <strong>Optional</strong>, four sections follow. Each header closes its section, and a closed one keeps what you typed in it.</p>
 <ul>
-<li>Venue address and a map link</li>
+<li><strong>Public information</strong>, which attendees see on the public pages:<ul>
+<li>The Public URL, described below</li>
+<li><strong>Venue name</strong>, the name of the hall or building. It shows with the date under the tournament name, and in the preview of a shared link</li>
+<li><strong>Venue address</strong>, the street address, and a map link. They show on the public home page, so people can find the hall</li>
 <li>Opening and closing times</li>
 <li>A website link and an awards note</li>
 <li>Free-text info notes (rules, transportation, access details)</li>
 <li>Contact entries</li>
-<li>In an officiated tournament, <strong>Competitor names on public pages</strong>: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
 </ul>
-<p>Set the <strong>Public URL</strong> field to the externally reachable address of your app (for example, <code>https://my-tournament.example.com</code>). Setting this field has three effects:</p>
-<ul>
-<li>It enables QR codes on competitor tags.</li>
-<li>It makes every shareable link work.</li>
-<li>It populates the public info page in the viewer and on spectator display screens.</li>
+</li>
+<li>In an officiated tournament, <strong>Competitor names visibility</strong>: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
+<li><strong>Branding</strong> and <strong>Sponsors</strong>. Refer to <a href="#branding-and-sponsors">Branding and sponsors</a>.</li>
 </ul>
-<p>A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers <code>localhost</code>, a home or venue network address like <code>192.168.1.20</code>, and any address with a port number. The warning names the address, for example "<code>http://192.168.1.40:8080</code> only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a <code>localhost</code> address, it says "<code>http://localhost:8080</code> only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to <a href="#printouts-made-with-another-address">Printouts made with another address</a>).</p>
+<p>When you press <strong>Save changes</strong>, a mistake in a field shows right under that field, and the page opens the section that holds it. A Public URL, map link or website link that does not start with <code>http://</code> or <code>https://</code> is one such mistake. A problem with a logo or sponsor upload shows in a short message instead.</p>
+<p>A logo you chose but did not upload, or a sponsor you filled in but did not add, is not taken by <strong>Save changes</strong>. The first press stops beside that logo or sponsor with a sentence such as "Press Add sponsor to save Second Sponsor, or press Save changes again to leave it out." Press its own button to keep it, or press <strong>Save changes</strong> again to leave it out. Until then the form counts it as an unsaved change, so <strong>Cancel</strong> asks before throwing it away.</p>
+<p>Set the <strong>Public URL</strong> field to the externally reachable address of your app (for example, <code>https://my-tournament.example.com</code>). Setting this field has two effects: it enables QR codes on competitor tags, and every share link and poster uses it. Left blank, share links use the address the page is open at, and printed tags carry no QR code.</p>
+<p>A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers <code>localhost</code>, a home or venue network address like <code>192.168.1.20</code>, and any address with a port number. The warning names the address, for example "<code>http://192.168.1.40:8080</code> only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a <code>localhost</code> address, it says "<code>http://localhost:8080</code> only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When <strong>Public information</strong> is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to <a href="#printouts-made-with-another-address">Printouts made with another address</a>).</p>
 <p>When this computer has moved to another network, the form helps you set the new address:</p>
 <ul>
 <li>A line under the field reads "This computer is now at <code>&lt;address&gt;</code>." with a <strong>Use this computer's address</strong> button. When the computer holds several addresses, there is one line and one button per address, each button reading <strong>Use</strong> and the address.</li>
 <li>The button puts that address in the field. Once the field holds that address, the button gives way to the hint "Filled in. Save changes to use it."</li>
-<li>Opening <strong>Edit details</strong> also opens the public information part of the form and moves the cursor to the Public URL field. So does an <strong>Edit details</strong> button on an address warning or on the <strong>Printed with another address</strong> list.</li>
+<li>Opening <strong>Edit details</strong> moves the cursor to the Public URL field, under <strong>Public information</strong>. So does an <strong>Edit details</strong> button on an address warning or on the <strong>Printed with another address</strong> list.</li>
 <li>While the typed address is not one of the addresses listed, the local-address warning is hidden, because the line above it already says what to do. A <code>localhost</code> address is the exception: no phone can open it, so its warning stays.</li>
 </ul>
 <p>You can also type an IP address with a port number, or a home or venue network address, that this computer does not hold, even when it has not moved. This needs the computer to have a current address of its own: with none, the line does not show and the local-address warning stays. Then the line reads "This computer is not at <code>&lt;typed address&gt;</code>; it is at <code>&lt;address&gt;</code>." and says that QR codes printed with the typed address only open if that address reaches this server. It has the same <strong>Use this computer's address</strong> button. Once the field holds an address the computer does hold, the line goes away, so the "Filled in" hint does not appear. The local-address warning is hidden while that line shows, as above.</p>
@@ -3893,12 +4048,14 @@
 <p>For guidance on making the app reachable over the internet, refer to <a href="../../install/hosting/">Hosting</a>.</p>
 </div>
 <h2 id="branding-and-sponsors">Branding and sponsors</h2>
-<p>The same <strong>Edit details</strong> page also has branding and sponsor fields, below tournament details. All fields are optional; the default kendo theme applies when nothing is configured.</p>
+<p><strong>Branding</strong> and <strong>Sponsors</strong> are the last two sections of the same form, on <strong>Edit details</strong> and on the new tournament form. You can leave both empty, and the default kendo theme then applies. To add a sponsor, fill in its name and logo, the two fields marked with a red asterisk.</p>
 <ul>
-<li><strong>Logo</strong>: upload an image file shown on the viewer and the admin screens. It also shows on the lobby display when <strong>Show the logo on the lobby display</strong> is ticked on this page. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.</li>
+<li><strong>Browser tab / window title</strong>: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".</li>
+<li><strong>Logo</strong>: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick <strong>Show the logo on the lobby display</strong> under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.</li>
 <li><strong>Accent colours</strong>: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.</li>
-<li><strong>Sponsors</strong>: upload full-width images that appear on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.</li>
+<li><strong>Sponsors</strong>: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.</li>
 </ul>
+<p>On <strong>Edit details</strong>, <strong>Save changes</strong> saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the <strong>Show the logo on the lobby display</strong> tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until <strong>Create tournament</strong>, as <a href="#what-is-kept">What is kept</a> describes.</p>
 <h2 id="qr-code-posters">QR-code posters</h2>
 <p>Click <strong>Posters</strong> on the dashboard to print a poster for the viewer home and one for each shiai-jo, each with a QR code that opens the right page on a spectator's phone. Refer to <a href="../posters/">Print QR-code posters</a> for the choices, saving and printing. The codes open the <strong>Public URL</strong> set above. When it is not set and the page is open at an address phones may not reach, such as <code>localhost</code>, the poster page warns you.</p>
 <h2 id="printed-qr-codes-and-the-network">Printed QR codes and the network</h2>
@@ -4478,7 +4635,7 @@ Switching back to the original format keeps them.</p>
 <p>Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the <strong>Open the calendar</strong> button is on the dashboard of a new tournament.</p>
 <p>To add a competition, click an empty time on a day and choose <strong>Add competition here</strong>. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that holds the shiai-jo you clicked. <strong>+ Add competition</strong> above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a <a href="#pauses">pause</a>.</p>
 <p>If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, change a pause, or publish the calendar, until the connection is back.</p>
-<p>Until the tournament has a date, the calendar shows <em>Set the tournament date first.</em> in place of the days. Click <strong>Edit tournament</strong> and fill in <strong>Start date (Day 1)</strong> and <strong>Number of days</strong>.</p>
+<p>Until the tournament has a date, the calendar shows <em>Set the tournament date first.</em> in place of the days. Click <strong>Edit tournament</strong> and fill in <strong>Start date (Day 1)</strong> and <strong>Duration in days</strong>.</p>
 <p><img alt="The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony is a band across each day. Lunch is staggered: a band over shiai-jo A from 12:30 and one over shiai-jo B from 13:00. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect." src="../../../screenshots/mobile-calendar.png" /></p>
 <p>When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.</p>
 <p><img alt="Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other on shiai-jo C." src="../../../screenshots/mobile-calendar-overlap.png" /></p>

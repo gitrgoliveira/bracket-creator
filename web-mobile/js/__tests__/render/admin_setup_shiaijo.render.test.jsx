@@ -5,7 +5,7 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 
 // Two surfaces in admin_setup.jsx, mounted with REAL React.
 //
-// 1. The tournament's "Number of Shiaijo (courts)" field: the FIRST place a
+// 1. The tournament's "Number of shiaijo (courts)" field: the FIRST place a
 //    shiaijo count is typed, and the only one that said nothing about the
 //    per-competition count rule. An organiser typed 3 here and met the refusal
 //    two screens later, where it reads as a verdict on their venue.
@@ -27,8 +27,6 @@ const Stub = (name) => {
 const STUBBED_GLOBALS = {
   AdminTopbar: Stub('AdminTopbar'),
   Breadcrumbs: Stub('Breadcrumbs'),
-  SponsorsManager: Stub('SponsorsManager'),
-  BrandingManager: Stub('BrandingManager'),
   isNonPublicOrigin: () => false,
   confirmDialog: vi.fn().mockResolvedValue(false),
   API: {
@@ -67,7 +65,7 @@ const makeTournament = (over = {}) => ({
   ...over,
 });
 
-async function mountEdit(tournament = makeTournament(), onSave = noop) {
+async function mountEdit(tournament = makeTournament(), onSave = noop, extra = {}) {
   let result;
   await act(async () => {
     result = render(
@@ -80,6 +78,7 @@ async function mountEdit(tournament = makeTournament(), onSave = noop) {
         authConfig={{ mode: 'file' }}
         password=""
         showToast={noop}
+        {...extra}
       />
     );
   });
@@ -389,16 +388,164 @@ describe('Import warning: a reassigned row surfaces without being mistaken for a
   });
 });
 
-// Operator decision 2026-12-14: pauses are edited on the calendar only, and the
-// sections the public sees come together, with the password last.
+// bc-tfrm: Edit details is the shared form. The main fields end with the admin
+// password, and every optional section below them opens with the page.
+// Operator decision 2026-12-14: pauses are edited on the calendar only.
 describe('Edit Tournament: its sections', () => {
+  const SECTIONS = ['public', 'names', 'branding', 'sponsors'];
+  const header = (container, id) => container.querySelector(`[data-section="${id}"] button.disclosure`);
+
   it('come in order, with no pauses among them or in the save', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { container, getByRole } = await mountEdit(makeTournament({ pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0 }] }), onSave);
     const titles = [...container.querySelectorAll('.card__title')].map((el) => el.textContent);
-    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names (default)', 'Branding', 'Access & security']);
+    expect(titles).toEqual(['Tournament details', 'Public information', 'Competitor names visibility', 'Branding', 'Sponsors']);
+    expect(getByRole('heading', { name: 'Optional' })).toBeTruthy();
     await act(async () => { fireEvent.click(getByRole('button', { name: 'Save changes' })); });
     expect(onSave.mock.calls[0][0]).not.toHaveProperty('pauses');
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('mode');
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('pass');
+  });
+
+  it('are all open when the page opens, whatever they hold, and each closes', async () => {
+    const { container } = await mountEdit();
+    for (const id of SECTIONS) {
+      const h = header(container, id);
+      const body = document.getElementById(h.getAttribute('aria-controls'));
+      expect(h.getAttribute('aria-expanded'), id).toBe('true');
+      expect(body.hidden, id).toBe(false);
+      await act(async () => { fireEvent.click(h); });
+      expect(h.getAttribute('aria-expanded'), id).toBe('false');
+      expect(body.hidden, id).toBe(true);
+    }
+  });
+
+  it('offers no competitor names in a self-run tournament', async () => {
+    const { container } = await mountEdit(makeTournament({ mode: 'self-run' }));
+    expect(header(container, 'names')).toBeNull();
+    expect(header(container, 'public')).not.toBeNull();
+  });
+
+  it('puts the admin password last among the tournament details', async () => {
+    const { container } = await mountEdit();
+    const card = container.querySelector('.edit-stack > .card');
+    const labels = [...card.querySelectorAll('.field__label')].map((el) => el.textContent);
+    expect(labels).toEqual([
+      'Tournament name', 'Start date (Day 1)', 'Duration in days',
+      'Number of shiaijo (courts)', 'Tournament type', 'Admin password',
+    ]);
+    expect(card.textContent).toContain('Leave blank to keep the current password. Type a new one to change it.');
+  });
+
+  it('says where the password comes from in locked mode, with no box to type one', async () => {
+    const { container } = await mountEdit(makeTournament(), noop, { authConfig: { mode: 'locked' } });
+    expect(container.querySelector('#edit-password')).toBeNull();
+    expect(container.querySelector('.edit-stack > .card').textContent).toContain('This server is in locked mode.');
+  });
+
+  it('says what Save changes covers', async () => {
+    const { container } = await mountEdit();
+    expect(container.querySelector('.edit-actions__note').textContent.replace(/\s+/g, ' ').trim()).toBe(
+      'Saves the tournament details, admin password, public information, competitor names and branding colors. The logo and sponsors save on their own buttons.'
+    );
+  });
+});
+
+describe('Edit Tournament: saving and its mistakes', () => {
+  const change = async (container, id, value) => {
+    await act(async () => { fireEvent.change(container.querySelector(id), { target: { value } }); });
+  };
+  const save = async (view) => {
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: 'Save changes' })); });
+  };
+
+  it('sends every field as it was typed, trimmed, and the password only when one was typed', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('no')).mockResolvedValue(undefined);
+    const view = await mountEdit(makeTournament({ tournamentVersion: 'v7' }), onSave);
+    const { container } = view;
+    await save(view);
+    expect(onSave.mock.calls[0][0].password).toBeUndefined();
+
+    await change(container, '#edit-name', '  Autumn Taikai ');
+    await change(container, '#edit-date', '2026-08-09');
+    await change(container, '#edit-days', '2');
+    await change(container, '#edit-venue', ' Sports Centre ');
+    await change(container, '#edit-courts', '2');
+    await change(container, '#edit-password', 'new-secret');
+    await change(container, '#edit-public-url', ' https://cup.example.com ');
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: '+ Add contact' })); });
+    await act(async () => { fireEvent.click(view.getByRole('button', { name: '+ Add contact' })); });
+    await act(async () => { fireEvent.change(view.getByLabelText('Contact 2 label'), { target: { value: 'Email' } }); });
+    await act(async () => { fireEvent.change(view.getByLabelText('Contact 2 value'), { target: { value: ' a@b.test ' } }); });
+    await save(view);
+    expect(onSave.mock.calls[1][0]).toMatchObject({
+      tournamentVersion: 'v7', name: 'Autumn Taikai', date: '09-08-2026', durationDays: 2,
+      venue: 'Sports Centre', courts: ['A', 'B'], password: 'new-secret',
+      publicURL: 'https://cup.example.com', contacts: [{ label: 'Email', value: 'a@b.test' }],
+    });
+  });
+
+  it('shows a mistake right under its input, focuses it, and sends nothing until it is fixed', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const view = await mountEdit(makeTournament(), onSave);
+    const { container } = view;
+    await change(container, '#edit-courts', '20');
+    await save(view);
+    const courts = container.querySelector('#edit-courts');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(courts.nextElementSibling.textContent).toBe('Number of shiaijo must be a whole number between 1 and 16.');
+    expect(courts.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(courts);
+    expect(view.getAllByRole('alert')).toHaveLength(1);
+
+    await change(container, '#edit-courts', '4');
+    expect(container.querySelector('.field__error')).toBeNull();
+    await save(view);
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a closed Public information section on a web address the server would refuse', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const view = await mountEdit(makeTournament(), onSave);
+    const { container } = view;
+    await change(container, '#edit-website-link', 'www.example.com');
+    const header = container.querySelector('[data-section="public"] button.disclosure');
+    await act(async () => { fireEvent.click(header); });
+    await save(view);
+    const input = container.querySelector('#edit-website-link');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(input.nextElementSibling.textContent).toBe('Website link must start with http:// or https://.');
+    expect(document.activeElement).toBe(input);
+  });
+
+  it('marks the form changed by any field, and unchanged again when it is put back', async () => {
+    const { container } = await mountEdit(makeTournament({ contacts: [{ label: 'Email', value: 'a@b.test' }] }));
+    const dirty = () => container.querySelector('.edit-actions__dirty');
+    expect(dirty()).toBeNull();
+    await change(container, '#edit-notes', 'Bring a towel');
+    expect(dirty()).not.toBeNull();
+    await change(container, '#edit-notes', '');
+    expect(dirty()).toBeNull();
+    await change(container, '#edit-password', 'x');
+    expect(dirty()).not.toBeNull();
+  });
+
+  it('saves on Ctrl+S, and Escape asks before it drops changes', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('refused'));
+    const onCancel = vi.fn();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      const { container } = await mountEdit(makeTournament(), onSave, { onCancel });
+      await change(container, '#edit-venue', 'Elsewhere');
+      await act(async () => { fireEvent.keyDown(window, { key: 's', ctrlKey: true }); });
+      expect(onSave).toHaveBeenCalledTimes(1);
+      await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+      expect(ask).toHaveBeenCalledWith('Discard unsaved changes?');
+      expect(onCancel).not.toHaveBeenCalled();
+    } finally {
+      ask.mockRestore();
+    }
   });
 });
 

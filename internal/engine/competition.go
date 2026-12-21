@@ -1648,8 +1648,12 @@ func (e *Engine) runDrawPipeline(id string) error {
 		// leaves) so the operator sees the elimination structure on the
 		// source competition at draw time, mirroring the Excel Tree sheet.
 		// League has no knockout stage, so skip it there.
+		// Its matches wait for their shiaijo's pools and for the pools they
+		// are fed from (FR8), read off the times just given: all lie within a
+		// day of the start, so one before it is past midnight.
 		if comp.Format == state.CompFormatMixed {
-			if err := e.generatePoolPreviewBracket(e.store, comp, poolMatches, courtFloor); err != nil {
+			poolEnds := storedPoolEnds(poolMatches, newDayClock(comp, tourn), true)
+			if err := e.generatePoolPreviewBracket(e.store, comp, tourn, knockoutWaitsFrom(poolEnds, comp, courtFloor)); err != nil {
 				return err
 			}
 		}
@@ -1700,7 +1704,7 @@ func (e *Engine) runDrawPipeline(id string) error {
 		if err := clearEarlierDraw(); err != nil {
 			return err
 		}
-		if err := e.generateKnockout(comp, players, seeds, courtFloor); err != nil {
+		if err := e.generateKnockout(comp, players, seeds, tourn, courtFloor); err != nil {
 			return err
 		}
 		comp.Status = state.CompStatusDrawReady

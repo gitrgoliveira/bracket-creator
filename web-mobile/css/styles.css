@@ -91,7 +91,7 @@
      --accent (navy/running) per DESIGN.md Principle 3. Used by the offline
      sync pill, .alert--warn and .tag-badge--warn. */
   --warn: #b45309;        /* amber-700: warning text/icon, >=4.5:1 on --warn-soft */
-  --warn-strong: #f59e0b; /* amber-500: saturated accent border (status pills) */
+  --warn-strong: #f59e0b; /* amber-500: saturated accent (toast ring, partial check-in box, pending-write dot, DH badge, active day tab's dot) */
   --warn-soft: #fffbeb;   /* amber-50: warning fill */
   --warn-border: #fde68a; /* amber-200: warning hairline border */
   --warn-ink: #78350f;    /* amber-900: strongest warning text, ~8:1 on --warn-soft */
@@ -99,7 +99,7 @@
 
   /* Success / present, green. The "this is checked-in / advancing / a winner /
      succeeded" signal, distinct from the status-pipeline knockout green
-     (#ecfdf5/#065f46/#a7f3d0, badge-only carve-out) and never used for
+     (--emerald-50/-800/-200, on the knockout badge only) and never used for
      Aka/danger or running. Promoted from per-component literals that had spread
      across check-in rows, the seeding panel, league matrix, alerts and the
      registration desk. Mirrors the --warn ramp. */
@@ -157,9 +157,10 @@
   --shadow-lg: 0 12px 32px -16px rgba(20, 25, 40, 0.25);
 
   /* Focus ring (DESIGN.md §6): the soft 3px ring on text-entry controls
-     (.radio-pill, .lined-textarea, .ipt-btn; .input/.textarea/.select draw the
-     same ring as a 3px --accent-soft outline).
-     Buttons use the solid `outline: 2px solid var(--accent)` convention instead. */
+     (.lined-textarea, .editor-modal inputs; .input/.textarea/.select draw the
+     same ring as a 3px --accent-soft outline) and on buttons.
+     Most buttons (.btn, .radio-pill, .ipt-btn) pair it with a solid
+     `outline: 2px solid var(--accent)`; .tsm-caret-btn and .encho-pill draw the ring alone. */
   --focus-ring: 0 0 0 3px var(--accent-soft);
   /* Active/highlight card ring (DESIGN.md §5 "Running signal"): the navy
      running/highlight halo on cards (.bc-match--running/--highlight,
@@ -210,6 +211,9 @@
   --amber-400: #fbbf24;
   --amber-600: #d97706;
   --amber-700: #b45309;    /* the announcement banner's dark stop; same value as --warn today */
+  --gold: #d4af37;         /* the awards view's place accents: 1st, 2nd and 3rd */
+  --silver: #c0c0c0;
+  --bronze: #cd7f32;
   /* Neutrals and greens outside the ink ramp. */
   --surface-muted: #fafbfc; /* a finished score row */
   --neutral-50: #fafafa;    /* the hantei row */
@@ -1240,6 +1244,16 @@ a:hover {
   letter-spacing: 0.01em;
 }
 
+/* The red asterisk on a field that must be filled in. A field without one is
+   optional, so no label says "(optional)" beside it. The empty alternative text
+   keeps the asterisk out of the label a screen reader reads: the input itself
+   says it is required. */
+.field__label--required::after {
+  content: " *";
+  content: " *" / "";
+  color: var(--red);
+}
+
 .field__hint {
   font-size: 12px;
   color: var(--ink-3);
@@ -1593,6 +1607,30 @@ a:hover {
   width: 100%;
 }
 
+/* Its Shiaijo row: All, then a box for each shiaijo, in columns so the
+   letters line up when they wrap. The whole cell takes the press. */
+.pause-courts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  column-gap: 8px;
+}
+
+.pause-courts .checkbox {
+  min-height: 36px;
+}
+
+/* One the tournament no longer has: on a line of its own, with its reason. */
+.pause-courts .pause-courts__gone {
+  grid-column: 1 / -1;
+  color: var(--warn-ink);
+}
+
+@media (pointer: coarse) {
+  .pause-courts .checkbox {
+    min-height: 44px;
+  }
+}
+
 .pause-row-status {
   font-size: 12px;
   color: var(--ink-2);
@@ -1602,6 +1640,12 @@ a:hover {
 .pause-row-status--warn {
   color: var(--warn-ink);
   font-weight: 500;
+}
+
+/* The live region holding the status stays in the form while it is empty:
+   take back the form's gap above it so the empty one makes no room. */
+.pause-row-live:empty {
+  margin-top: -12px;
 }
 
 /* A competition save refused because it changed elsewhere (Settings). */
@@ -2977,6 +3021,10 @@ a:hover {
 .modal-backdrop--dialog {
   z-index: 1100;
 }
+/* A dialog whose height changes while it is used stays put at the top, so a control the finger is on never moves. */
+.modal-backdrop--top {
+  place-items: start center;
+}
 
 /* Court-reassignment confirmation, a small, centred confirm card. Moving a
    match to another shiaijo takes it off this court, so it's gated here. */
@@ -3209,7 +3257,7 @@ a:hover {
   padding: 14px 16px;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 12;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3287,7 +3335,7 @@ a:hover {
   padding: 0 4px;
   position: sticky;
   top: 60px;
-  z-index: 9;
+  z-index: 11;
   overflow-x: auto;
 }
 
@@ -5732,7 +5780,7 @@ tbody .kq-row .kq-name {
 
 /* A squad-member option's number chip (e.g. "T2.3"), bc-dnst: a compact
    monospace muted label mirroring SQUAD_MEMBER_LABEL_STYLE's own
-   declarations (admin_scoring_team.jsx) so the picker's number reads the
+   declarations (admin_scoring_team_bouts.jsx) so the picker's number reads the
    same as every other squad-member label on the score sheet. */
 .pmf__opt-label {
   font-family: var(--font-mono);
@@ -10660,7 +10708,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: var(--surface-2);
   border-radius: 6px;
   padding: 8px 12px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 13px;
   /* The URL is one unbroken token, so it must be allowed to break anywhere or
      it overflows the sheet on a phone. user-select:all makes one tap select
@@ -11071,6 +11119,64 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .branding__logo { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 4px; }
 .branding__logo-preview { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
 .branding__logo-actions { display: flex; justify-content: flex-end; }
+
+/* ---------- The tournament form's shared sections (bc-tfrm) ----------
+   tournament_form.jsx: the new tournament form and Edit details are one stack
+   of cards with the same fields. */
+/* The heading over the optional sections, outside the cards so no card nests
+   in another: a heading with its line under it, never a small label above. */
+.tform-optional-head { margin: 12px 2px 0; }
+.tform-optional-head__title { text-wrap: balance; font-size: 18px; font-weight: 600; color: var(--ink); margin: 0; }
+.tform-optional-head__sub { font-size: 13px; color: var(--ink-3); margin-top: 2px; line-height: 1.45; }
+/* A refused box looks refused, not only its error line (the folder page's rule). */
+.tform .input[aria-invalid="true"] { border-color: var(--danger); }
+/* The red edge outranks .input:focus's navy one, so a focused refused box keeps
+   it and draws its focus as a firm outline (3:1 on white) the soft ring is not. */
+.tform .input[aria-invalid="true"]:focus { outline: 2px solid var(--danger); outline-offset: 1px; }
+/* A Shift+Tab or a scroll to a box stops clear of Edit details' sticky top bar
+   (WCAG 2.2 SC 2.4.11); the new tournament form has none, so only the 12px. */
+.tform input, .tform textarea, .tform button { scroll-margin-top: calc(var(--topbar-stack-h, 0px) + 12px); }
+.tform .field__error { margin-top: 6px; margin-bottom: 4px; overflow-wrap: anywhere; }
+/* An optional section's body, 16px under its header; a closed one stays
+   mounted and hidden. */
+.tform-section__heading { margin: 0; font: inherit; }
+.tform-section__body { margin-top: 16px; }
+.tform-section__body[hidden] { display: none; }
+/* One contact row: its label and value boxes and the remove button, with any
+   mistake about the row under it. */
+.tform-contact { margin-bottom: 6px; }
+/* An input keeps its own width as its minimum, so without min-width: 0 the
+   two boxes pushed the remove button off a phone's card. The value box and the
+   remove button are one nowrap group, so on a narrow card the group wraps
+   under the label and the button stays at the right of the value it removes,
+   at every width. */
+.tform-contact__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.tform-contact__label { flex: 0 1 120px; min-width: 0; }
+.tform-contact__group { flex: 1 1 244px; min-width: 0; display: flex; gap: 8px; }
+.tform-contact__value { flex: 1 1 0; min-width: 0; }
+.tform-contact__remove { flex: 0 0 auto; padding: 4px 10px; }
+/* A logo or sponsor held until Create tournament: the branding preview row. */
+.held-file { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+.held-file__thumb { height: 40px; width: 40px; object-fit: contain; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }
+.held-file__thumb--wide { width: 72px; }
+.held-file__text { flex: 1 1 140px; min-width: 0; }
+.held-file__name { font-weight: 600; font-size: 13.5px; overflow-wrap: break-word; }
+.held-file__meta { font-size: 12px; color: var(--ink-3); overflow-wrap: break-word; }
+/* The new tournament form: a stack of cards like Edit details, then the one
+   primary button. */
+.tform-create { max-width: 600px; margin-top: 40px; }
+.tform-create .edit-stack { gap: 16px; }
+.tform-create__intro h1 { font-size: 1.5em; margin: 0.83em 0 8px; }
+.tform-create__intro p { color: var(--ink-3); margin-bottom: 24px; }
+/* The dashboard notice after a create whose logo or sponsor did not save. It
+   stays until closed (it is not a toast). */
+.upload-failed { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-bottom: 16px; font-size: 13.5px; }
+.upload-failed__icon { flex-shrink: 0; margin-top: 1px; }
+.upload-failed__body { flex: 1; min-width: 0; }
+.upload-failed__title { font-weight: 600; font-size: 14px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.upload-failed__list { margin: 6px 0 10px 18px; padding: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.upload-failed__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.upload-failed__close { flex-shrink: 0; }
 
 
 /* ── Shiaijo operator console (Direction C, mp-c2yr) ──────────────────────
@@ -12686,6 +12792,23 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-3);
 }
 
+/* A link's 44 px touch area (.btn--link::before) would reach the line above
+   it where the lines sit 22 px apart: give each line the room of its area,
+   and a gap between lines, so a wrapped line's link sits closer to its own
+   words than to the next line's. */
+@media (pointer: coarse) {
+  .cal-unused-pauses {
+    gap: 8px;
+  }
+  .cal-unused-pause {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    min-height: 44px;
+  }
+}
+
 /* Add a pause and Add competition, above the calendar. */
 .cal-page-actions {
   display: flex;
@@ -12949,6 +13072,40 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .cal-pause-band--edit:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+  z-index: 3;
+}
+/* A band every block covers has only its hidden name, so a keyboard user's
+   focus shows it. The child combinator matters: the visible label's own nested
+   sr-only span (shiaijo list) must not be un-hidden. */
+.cal-pause-band--edit:focus-visible > .sr-only {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+}
+/* Its height is its time's, as little as 10 px: it only grows, to hold the
+   name, and keeps the height a taller pause has, so the focus ring marks all
+   of it. */
+.cal-pause-band--edit:focus-visible:has(> .sr-only) {
+  min-height: max-content;
+  padding-block: 4px;
+}
+
+/* A pause on some shiaijo only: its band has sides, since where it ends is
+   what it says, and its words wrap inside its own columns. The calendar makes
+   its time taller to hold them whole (a touch screen has no hover to read them
+   by), so the band's height is set inline. */
+.cal-pause-band--part {
+  border: 1px solid var(--line-strong);
+  padding: 0 7px;
+}
+.cal-pause-band--part .cal-pause-band__label {
+  min-width: 0;
+  line-height: 15px;
+  overflow-wrap: anywhere;
 }
 
 /* A pause matches go on through: drawn lighter, with a dashed edge, so it
@@ -12957,6 +13114,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: transparent;
   border-top-style: dashed;
   border-bottom-style: dashed;
+}
+
+.cal-pause-band--part.cal-pause-band--matches-go-on {
+  border-left-style: dashed;
+  border-right-style: dashed;
 }
 
 .cal-blocks-layer {
@@ -13073,6 +13235,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    (--cal-covered, set per block): its text wraps inside the part that stays
    in view, and its Move button sits there too. */
 .cal-block__content {
+  position: relative;
+  z-index: 1;
   margin-right: var(--cal-covered, 0px);
 }
 
@@ -13136,6 +13300,13 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   text-overflow: ellipsis;
 }
 
+/* A block with room for its time line wraps it ("11:00 to about 13:30" in a
+   narrow column); fitBlockLines cuts it to whole lines where the block has
+   less room. A short block shows it only lifted, in one line. */
+.cal-block:not(.cal-block--short) .cal-block__time {
+  white-space: normal;
+}
+
 .cal-block__meta {
   font-size: 11px;
   line-height: 1.3;
@@ -13167,6 +13338,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 .cal-block-pause-strip {
   position: absolute;
+  z-index: 0;
   left: 0;
   right: 0;
   background: var(--line-2);
@@ -13175,11 +13347,25 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 6px;
+  padding: 0 6px;
   box-sizing: border-box;
   pointer-events: none;
   font-size: 11px;
   color: var(--ink-2);
+}
+
+/* A pause on some of the block's shiaijo: its edges inside the block are drawn. */
+.cal-block-pause-strip--left {
+  border-left: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip--right {
+  border-right: 1px solid var(--ink-4);
+}
+.cal-block-pause-strip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cal-block__move-slot {

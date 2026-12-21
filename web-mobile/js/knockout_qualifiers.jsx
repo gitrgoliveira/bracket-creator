@@ -116,7 +116,7 @@ function fixText({ fix, choices }, { poolSizeMode, poolSize, sizes, isTeam }) {
 }
 
 // KnockoutQualifiersField: `shape` holds the competition fields the draw reads
-// (courts as a count), `entered` and `seeds` the people the draw would be made
+// (courts as their letters), `entered` and `seeds` the people the draw would be made
 // over, `onFix(fix)` makes a change to the pool settings. Once a draw exists
 // (`locked`) the choice is fixed and the draw itself says what it gave, so only
 // the choice is shown.

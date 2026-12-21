@@ -216,7 +216,7 @@ func TestPutRetime_ALeagueThatCannotBeReadBackKeepsTheSettingsAndTheTimes(t *tes
 	r, store, _, version, cid := retimeFixture(t, state.CompFormatLeague)
 	pool, err := store.LoadPoolMatches(cid)
 	require.NoError(t, err)
-	pool[1].Court = "Z"
+	pool[1].SideBID = ""
 	require.NoError(t, store.SavePoolMatches(cid, pool))
 	before := retimeTimes(t, store, cid)
 

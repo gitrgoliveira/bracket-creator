@@ -73,7 +73,7 @@ export async function tapIppon(page, side, waza = 'M') {
 
 // Finish is a two-tap guard on every editor: the first tap arms the button
 // ("Tap again to finish"), only the second submits (admin_scoring_individual.jsx
-// and admin_scoring_team.jsx, the `finishArmed` label). The engi editor's is
+// and admin_scoring_team_dock.jsx, the `finishArmed` label). The engi editor's is
 // "Save result", armed as "Tap again to save" (admin_scoring_engi.jsx,
 // `saveArmed`). The overlay editors these recipes drive are the admin hosts',
 // whose Finish never starts the next match (the court console's inline editor

@@ -20,7 +20,9 @@ export async function pressInLayer(page, loc, shown) {
 }
 
 // Fills in the pause form that is open and saves it, then waits for its band.
-// p: { name, day (0 for every day), start, length, matchesGoOn }.
+// p: { name, day (0 for every day), start, length, matchesGoOn, courts }.
+// courts lists the shiaijo the pause is for, by letter; left out, every box
+// stays as the form opened it (a new pause is for every shiaijo).
 export async function fillPause(page, p) {
   const form = page.getByTestId('cal-pause-dialog');
   await expect(form).toBeVisible();
@@ -29,13 +31,59 @@ export async function fillPause(page, p) {
   if (p.day !== undefined) await form.getByLabel('On', { exact: true }).selectOption(String(p.day));
   await form.getByLabel('Starts at').fill(p.start);
   await form.getByLabel('Length').fill(p.length);
+  if (p.courts) await tickPauseCourts(page, form, p.courts, shown);
   if (p.matchesGoOn) await pressInLayer(page, form.getByLabel('Matches stop for this pause'), shown);
   await pressInLayer(page, form.getByRole('button', { name: 'Save pause' }), shown);
   await expect(form).toHaveCount(0);
 }
 
+// Ticks exactly the shiaijo `courts` in the open pause form's Shiaijo boxes
+// (each box's label is its letter, beside All), one press on the label of each
+// box to change.
+async function tickPauseCourts(page, form, courts, shown) {
+  const labels = form.getByRole('group', { name: 'Shiaijo' }).locator('label');
+  const count = await labels.count();
+  for (let i = 0; i < count; i += 1) {
+    const label = labels.nth(i);
+    const name = (await label.innerText()).trim();
+    if (name === 'All') continue;
+    const box = label.getByRole('checkbox');
+    const want = courts.includes(name);
+    if ((await box.isChecked()) !== want) await pressInLayer(page, label, shown);
+    await expect(box, `the box of Shiaijo ${name}`).toBeChecked({ checked: want });
+  }
+}
+
 // A pause's band, named by the text it shows ("Lunch 12:30 to 13:30").
 export const pauseBand = (scope, label) => scope.getByRole('button', { name: label, exact: true });
+
+// The band of a pause for some shiaijo: its name adds them after the text it
+// shows, from a part only a screen reader reads ("Photos 09:15 to 09:45, Shiaijo
+// B"), which the name computation may set off with a space.
+export const partPauseBand = (scope, label, shiaijo) => scope.getByRole('button', {
+  name: new RegExp(`^${escape(label)}\\s*, Shiaijo ${escape(shiaijo)}$`),
+});
+
+// A pause's band by the text it shows, where it is not a button (the public
+// grid, which nothing on can be pressed).
+export const pauseBandShowing = (scope, text) => scope.locator('.cal-pause-band').filter({ hasText: text });
+
+// Checks that `band` covers the shiaijo columns `first` to `last` (0-based, in
+// the calendar's column order) of `day` (a day's body), and no other.
+export async function expectBandOverColumns(band, day, first, last) {
+  const lanes = day.locator('.cal-lane-col');
+  const b = await band.boundingBox();
+  const from = await lanes.nth(first).boundingBox();
+  const to = await lanes.nth(last).boundingBox();
+  const slack = 2; // a border and sub-pixel rounding
+  expect(Math.abs(b.x - from.x), `the band starts at ${b.x}, its first column at ${from.x}`).toBeLessThanOrEqual(slack);
+  expect(Math.abs(b.x + b.width - (to.x + to.width)), `the band ends at ${b.x + b.width}, its last column at ${to.x + to.width}`)
+    .toBeLessThanOrEqual(slack);
+}
+
+// The lines above the organiser's calendar that name a pause the competitions
+// hide, each with its Change it button.
+export const coveredPauseLine = (page, text) => page.getByTestId('cal-covered-pauses').locator('.cal-unused-pause').filter({ hasText: text });
 
 export async function openCalendar(page) {
   await page.goto('/admin/calendar');

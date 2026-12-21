@@ -3,7 +3,7 @@
 
 import { UpdateNotice } from './admin_update_notice.jsx';
 
-const { useState, useEffect, useRef } = React;
+const { useState, useEffect, useRef, useCallback } = React;
 
 const validateAndNormalizeDate = window.validateAndNormalizeDate;
 const decideNumericUpdate = window.decideNumericUpdate;
@@ -11,7 +11,6 @@ const dmyToIso = window.dmyToIso;
 const isoToDmy = window.isoToDmy;
 const deriveTournamentDays = window.deriveTournamentDays;
 const MAX_TEAM_SIZE = window.MAX_TEAM_SIZE;
-const MAX_TOURNAMENT_DURATION_DAYS = window.MAX_TOURNAMENT_DURATION_DAYS;
 const MIN_YEAR = window.MIN_YEAR;
 const MAX_YEAR = window.MAX_YEAR;
 // Canonical courts cap (admin_helpers.jsx): mirrors helper.MaxCourts
@@ -20,8 +19,6 @@ const MAX_COURTS = window.MAX_COURTS;
 const pluralize = window.pluralize;
 const AdminTopbar = window.AdminTopbar;
 const Breadcrumbs = window.Breadcrumbs;
-// mp-s1gl: link-base helpers from viewer.jsx (exposed on window at load time).
-const isNonPublicOrigin = window.isNonPublicOrigin || (() => false);
 
 // Returns the final competition name, trimming the raw user input before
 // the empty-check so a whitespace-only string ("   ") falls through to the
@@ -154,13 +151,21 @@ function validateSwissSettings(format, swissRounds) {
   return { ok: !error, error };
 }
 
-// Theme normalization lives next to its canonical user, BrandingManager, so the
-// dirty-tracking snapshot here can't drift from the shape BrandingManager emits
-// (mp-sspn). Importing keeps the defaults in one place.
-import { normalizeTheme } from './admin_branding.jsx';
+// Theme normalization lives in the branding_theme.jsx leaf, shared with
+// BrandingManager, so the dirty-tracking snapshot here can't drift from the
+// shape BrandingManager emits (mp-sspn). Importing keeps the defaults in one place.
+import { normalizeTheme } from './branding_theme.jsx';
+import {
+  TournamentMainFields, OptionalHeading, FormSection, PublicInfoSection, CompetitorNamesSection,
+  SECTION_PUBLIC, SECTION_NAMES, SECTION_BRANDING, SECTION_SPONSORS, sectionOfField, fieldInputId,
+  validateMainFields, validatePublicFields, contactsForSave,
+  useFieldRefs, useFocusField, useSectionsOpen, courtLabels,
+} from './tournament_form.jsx';
+import { BrandingManager, BRANDING_TITLE, BRANDING_SUB } from './admin_branding.jsx';
+import { SponsorsManager, SPONSORS_TITLE, SPONSORS_SUB } from './admin_sponsors.jsx';
 import { teamMatchTypeHint } from './pool_ids.jsx';
 import { Icon } from './icon.jsx';
-import { prefersReducedMotion } from './ui.jsx';
+import { courtsInTournament } from './admin_helpers.jsx';
 import { EXTRA_QUALIFIERS_STANDARD, resetExtraQualifiersOnPoolModeChange } from './qualifier_preview.jsx';
 import { KnockoutQualifiersField } from './knockout_qualifiers.jsx';
 // bc-symm: option lists, copy and coupling rules shared with the
@@ -185,7 +190,7 @@ import {
   LABEL_POOL_SIZE_MODE, POOL_SIZE_MODE_OPTIONS,
   HINT_ZEKKEN, HINT_ENGI, HINT_TEAM_SIZE,
   LABEL_NAGINATA, HINT_NAGINATA,
-  LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies, SELF_RUN_NO_CHECK_IN,
+  LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies,
   LABEL_NUMBER_PREFIX, HINT_NUMBER_PREFIX, cutNumberPrefix, LABEL_COURTS,
 } from './competition_shape.jsx';
 import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField } from './competition_fields.jsx';
@@ -197,20 +202,46 @@ import { useDraftEstimate, DraftEstimatePanel } from './draft_estimate.jsx';
 import {
   PublicNamesFields, publicNamesApplies, publicNamesHides, publicNamesHasLinks,
   anyCompetitionHidesNames, publicNamesApplyTargets, confirmPublicNamesApply, PUBLIC_NAMES_APPLY_FAILED,
-  HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT,
 } from './public_names_fields.jsx';
 import {
   useAddressStatus, PaperWarning, ReprintList, publicURLIsLocal, publicURLIsLoopback, reprintRecords, addressKeyOf,
   computerMoved, currentAddressURLs, typedCurrentAddressURLs,
 } from './qr_address.jsx';
 
-function focusAndScrollField(el) {
-  if (!el) return;
-  try { el.focus({ preventScroll: true }); } catch (_e) { el.focus(); }
-  // Respect reduced-motion: smooth scroll is motion the user may have opted out of.
-  if (typeof el.scrollIntoView === "function") {
-    el.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }
+// The id prefix of the Edit details fields (`edit-name`, `edit-public-url`, ...).
+const EDIT_ID_PREFIX = "edit";
+
+// Every optional section is open when Edit details opens, whatever it holds.
+const EDIT_SECTIONS_OPEN = {
+  [SECTION_PUBLIC]: true, [SECTION_NAMES]: true, [SECTION_BRANDING]: true, [SECTION_SPONSORS]: true,
+};
+
+// editFormValues: the form's values as a stored tournament fills them, keyed as
+// the shared sections (tournament_form.jsx) read them.
+function editFormValues(tournament) {
+  return {
+    name: tournament.name || "",
+    venue: tournament.venue || "",
+    date: tournament.date || "",
+    // 1 for tournaments that predate this field (undefined or 0).
+    durationDays: tournament.durationDays || 1,
+    courts: window.courtCount(tournament.courts),
+    // Read-only after creation (mp-7h7): shown, and never in the save.
+    mode: tournament.mode || "officiated",
+    pass: "", // empty keeps the current password
+    publicURL: tournament.publicURL || "",
+    venueAddress: tournament.venueAddress || "",
+    venueMapURL: tournament.venueMapURL || "",
+    openingTime: tournament.openingTime || "",
+    closingTime: tournament.closingTime || "",
+    websiteURL: tournament.websiteURL || "",
+    awardsNote: tournament.awardsNote || "",
+    infoNotes: tournament.infoNotes || "",
+    contacts: (tournament.contacts || []).map((ct, i) => ({ ...ct, _key: i })),
+    // bc-hnam: what the public pages show for a competition that does not say
+    // otherwise. Saving a change sets every competition (see handleSave).
+    defaultPublicNames: tournament.defaultPublicNames || "",
+  };
 }
 
 function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onReload, refusal, onLogout, onViewerMode, authConfig, password, showToast }) {
@@ -225,32 +256,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   // not the freshest copy's: a save made after another device saved is then
   // refused (tournament_changed) instead of writing the old values over theirs.
   const openedVersionRef = useRef(tournament.tournamentVersion);
-  const [name, setName] = useState(tournament.name);
-  const [venue, setVenue] = useState(tournament.venue);
-  const [date, setDate] = useState(tournament.date);
-  // DurationDays: default 1 for tournaments that predate this field
-  // (tournament.durationDays is undefined / 0 for older records).
-  const [durationDays, setDurationDays] = useState(tournament.durationDays || 1);
-  const [courts, setCourts] = useState(window.courtCount(tournament.courts));
-  // Tournament mode (mp-7h7): read-only after creation: shown for
-  // information only and NEVER included in the PUT payload.
-  const tournamentMode = tournament.mode || "officiated";
-  // mp-ef3: public tournament info fields.
-  // mp-s1gl: externally-shareable base URL for QR codes / share links.
-  const [publicURL, setPublicURL] = useState(tournament.publicURL || "");
-  const [venueAddress, setVenueAddress] = useState(tournament.venueAddress || "");
-  const [venueMapURL, setVenueMapURL] = useState(tournament.venueMapURL || "");
-  const [openingTime, setOpeningTime] = useState(tournament.openingTime || "");
-  const [closingTime, setClosingTime] = useState(tournament.closingTime || "");
-  const [websiteURL, setWebsiteURL] = useState(tournament.websiteURL || "");
-  const [awardsNote, setAwardsNote] = useState(tournament.awardsNote || "");
-  // bc-hnam: what the public pages show for a competition that does not say
-  // otherwise. Saving a change sets every competition (see handleSave).
-  const [defaultPublicNames, setDefaultPublicNames] = useState(tournament.defaultPublicNames || "");
-  const [infoNotes, setInfoNotes] = useState(tournament.infoNotes || "");
-  const [contacts, setContacts] = useState((tournament.contacts || []).map((ct, i) => ({ ...ct, _key: i })));
-  const nextKeyRef = useRef((tournament.contacts || []).length);
-  const [pass, setPass] = useState(""); // Leave empty to keep existing, unless changed
+  const [values, setValues] = useState(() => editFormValues(tournament));
   const [error, setError] = useState("");
   // mp-sspn: which field the current validation error belongs to, so the
   // message renders inline beside its cause instead of only at the page top.
@@ -304,24 +310,25 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
 
-  // mp-sspn: refs for the four validated fields so a failed save can focus +
-  // scroll the offending input into view: on a 4-card form the top banner
-  // alone lands off-screen when Save is clicked from the bottom.
-  const nameRef = useRef(null);
-  const dateRef = useRef(null);
-  const daysRef = useRef(null);
-  const courtsRef = useRef(null);
-  const publicUrlRef = useRef(null);
+  // mp-sspn: the inputs by field name, so a failed save can focus + scroll the
+  // offending one into view: on this long form a message alone lands
+  // off-screen when Save is clicked from the bottom.
+  const fieldRefs = useFieldRefs();
+  const focusField = useFocusField(fieldRefs);
+  const { open: sectionsOpen, toggle: toggleSection, openSection } = useSectionsOpen(EDIT_SECTIONS_OPEN);
   const movedFocusHandledRef = useRef(false);
-  const [pendingMovedFocus, setPendingMovedFocus] = useState(false);
-  const fieldRefs = { name: nameRef, date: dateRef, durationDays: daysRef, courts: courtsRef };
 
-  // mp-sspn: progressive disclosure for the long optional public-info block.
-  // Open by default only when the tournament already has public data, so
-  // existing values are never hidden behind a collapsed section.
-  const hasPublicInfo = !!(publicURL || venueAddress || venueMapURL || openingTime ||
-    closingTime || websiteURL || awardsNote || infoNotes || (contacts && contacts.length));
-  const [publicOpen, setPublicOpen] = useState(hasPublicInfo);
+  // The one way a shared section changes a value. Typing anywhere takes the
+  // last mistake off the screen; typing a Public URL also ends the wait to
+  // focus it (below).
+  const changeValue = (field, value) => {
+    if (field === "publicURL") movedFocusHandledRef.current = true;
+    setValues((v) => ({ ...v, [field]: value }));
+    setError("");
+    setErrorField(null);
+  };
+  const { publicURL } = values;
+
   // bc-qrpr, bc-qrfw: the Public URL as typed is judged for paper: a local
   // address only works on this network (the paper warning), and printouts
   // made with another address are listed (the reprint list). The status is
@@ -339,8 +346,8 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   const paperWarns = addressQr.loaded && publicURLIsLocal(publicURL) && (currentAddresses.length === 0 || typedIsCurrent || publicURLIsLoopback(publicURL));
   const reprintShows = !!addressQr.status && reprintRecords(addressQr.status.records, publicURL).length > 0;
   const addressWarns = paperWarns || reprintShows;
-  // A warning must never sit behind a collapsed card: open it when one shows.
-  useEffect(() => { if (addressWarns) setPublicOpen(true); }, [addressWarns]);
+  // A warning must never sit in a closed section: open it when one shows.
+  useEffect(() => { if (addressWarns) openSection(SECTION_PUBLIC); }, [addressWarns, openSection]);
   // When Edit details opens after a network move, or from an address warning
   // (`focusPublicURL`), open Public information once and focus Public URL
   // unless the organiser already started typing in a field.
@@ -349,14 +356,9 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     movedFocusHandledRef.current = true;
     const active = typeof document !== "undefined" ? document.activeElement : null;
     if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName || "") || active.isContentEditable)) return;
-    setPublicOpen(true);
-    setPendingMovedFocus(true);
-  }, [moved, focusPublicURL]);
-  useEffect(() => {
-    if (!pendingMovedFocus || !publicOpen) return;
-    setPendingMovedFocus(false);
-    focusAndScrollField(publicUrlRef.current);
-  }, [pendingMovedFocus, publicOpen]);
+    openSection(SECTION_PUBLIC);
+    focusField("publicURL");
+  }, [moved, focusPublicURL, openSection, focusField]);
 
   // mp-sspn: dirty tracking for the unsaved-changes cue + cancel guard.
   // Branding colours/title ride along on "Save changes" (via onThemeChange ->
@@ -368,51 +370,61 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
   // -> null) so the pre- and post-sync snapshots compare equal.
   const initialSnapRef = useRef(null);
   const [dirty, setDirty] = useState(false);
+  // A logo chosen or a sponsor filled in and not added: each has its own
+  // button, so Save changes does not take it. Each box tells this form with a
+  // sentence (or null), which counts as an unsaved change; the first Save that
+  // meets one stops beside it (`warnedFor` holds what it stopped at), and a
+  // second leaves it out.
+  const [waiting, setWaiting] = useState({ logo: null, sponsor: null });
+  const [warnedFor, setWarnedFor] = useState(null);
+  const onLogoWaiting = useCallback((note) => setWaiting((w) => (w.logo === note ? w : { ...w, logo: note })), []);
+  const onSponsorWaiting = useCallback((note) => setWaiting((w) => (w.sponsor === note ? w : { ...w, sponsor: note })), []);
+  const waitingKey = [waiting.logo, waiting.sponsor].filter(Boolean).join(" ");
+  const shownNote = (key) => (waitingKey && warnedFor === waitingKey ? waiting[key] : null);
+  // Once nothing waits, the stop is spent: a later item with the same sentence
+  // must stop its own first Save, and show nothing before it.
+  useEffect(() => { if (!waitingKey) setWarnedFor(null); }, [waitingKey]);
   // Unsaved edits hold a new build's automatic reload (app_version.jsx).
   useUnsavedInput(dirty);
   useEffect(() => {
     const snap = JSON.stringify({
-      name, venue, date, durationDays, courts,
-      publicURL, venueAddress, venueMapURL, openingTime, closingTime, websiteURL,
-      awardsNote, infoNotes, pass, defaultPublicNames,
-      contacts: contacts.map(c => ({ label: c.label || "", value: c.value || "" })),
+      ...values,
+      contacts: values.contacts.map(c => ({ label: c.label || "", value: c.value || "" })),
       theme: normalizeTheme(theme),
       logoOnLobby,
+      waiting: waitingKey,
     });
     if (initialSnapRef.current === null) { initialSnapRef.current = snap; return; }
     setDirty(snap !== initialSnapRef.current);
-  }, [name, venue, date, durationDays, courts,
-    publicURL, venueAddress, venueMapURL, openingTime, closingTime, websiteURL,
-    awardsNote, infoNotes, pass, defaultPublicNames, contacts, theme, logoOnLobby]);
+  }, [values, theme, logoOnLobby, waitingKey]);
 
-  // mp-sspn: set a field-scoped error, then focus + scroll its input so the
-  // message is visible at its cause. Returns false so callers can `return
-  // failField(...)` in one line. The public-info fields aren't validated
-  // here, so failField only targets the four basics that are.
-  const failField = (field, message) => {
+  // mp-sspn: set a field-scoped error, open the section that holds the field,
+  // then focus + scroll its input so the message is visible at its cause.
+  // Returns false so callers can `return failField(...)` in one line.
+  const failField = ({ field, message }) => {
     setError(message);
     setErrorField(field);
-    const ref = fieldRefs[field];
-    if (ref && ref.current) focusAndScrollField(ref.current);
+    openSection(sectionOfField(field));
+    focusField(field);
     return false;
   };
 
   const handleSave = async () => {
     if (savingRef.current || conflict) return; // synchronous re-entry guard (see savingRef)
-    // Trim early and send the trimmed value. The empty-name check below
-    // already used `name.trim()`, but the onSave payload was passing the
-    // raw `name`: so " Tournament " on the wire would round-trip to the
-    // backend's trim and produce a canonical "Tournament" that diverges
-    // from what the user sees in the input until next refresh.
-    const trimmedName = name.trim();
-    if (!trimmedName) return failField("name", "Tournament name is required.");
-    const { norm, error: dateError } = validateAndNormalizeDate(date);
-    if (dateError) return failField("date", dateError);
-    const daysError = window.tournamentDaysError(durationDays);
-    if (daysError) return failField("durationDays", daysError);
-    if (!Number.isInteger(courts) || courts < 1 || courts > MAX_COURTS) {
-      return failField("courts", `Number of courts must be a whole number between 1 and ${MAX_COURTS}.`);
+    const main = validateMainFields(values, { maxCourts: MAX_COURTS });
+    if (main.field) return failField(main);
+    // Checked here because the save closes the form: a refusal of a web
+    // address could not come back beside its field.
+    const badAddress = validatePublicFields(values);
+    if (badAddress) return failField(badAddress);
+    if (waitingKey && warnedFor !== waitingKey) {
+      const field = waiting.logo ? "logoWaiting" : "sponsorWaiting";
+      setWarnedFor(waitingKey);
+      openSection(sectionOfField(field));
+      focusField(field);
+      return false;
     }
+    const { defaultPublicNames } = values;
     setError("");
     setErrorField(null);
     savingRef.current = true; // latch set synchronously, before the first await
@@ -422,7 +434,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
       // operator is shown which ones first (the server asks for the same yes:
       // confirmPublicNames). Cancelling sends nothing.
       let confirmPublicNames = false;
-      if (tournamentMode !== "self-run" && (applyUnfinishedRef.current || defaultPublicNames !== (tournament.defaultPublicNames || ""))) {
+      if (values.mode !== "self-run" && (applyUnfinishedRef.current || defaultPublicNames !== (tournament.defaultPublicNames || ""))) {
         const targets = publicNamesApplyTargets(tournament.competitions, defaultPublicNames);
         if (targets.length > 0) {
           if (!(await confirmPublicNamesApply(targets, defaultPublicNames))) return;
@@ -431,29 +443,31 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
       }
       await onSave({
         tournamentVersion: openedVersionRef.current,
-        name: trimmedName,
-        venue: venue.trim(),
-        date: norm,
-        durationDays,
-        password: pass || undefined,
-        courts: Array.from({ length: courts }, (_, i) => String.fromCharCode(65 + i)),
+        // Trimmed, as the server stores it, so the value on the wire is the
+        // one the operator sees after the next refresh.
+        name: values.name.trim(),
+        venue: values.venue.trim(),
+        date: main.date,
+        durationDays: values.durationDays,
+        password: values.pass || undefined,
+        courts: courtLabels(values.courts),
         // An emptied optional field goes as "", not undefined: JSON drops an
         // undefined key, so a queued save read back after a reload (or from
         // another tab) would not say the field was cleared and the overlay
         // would put the old stored value back (the server trims, and stores "" as none).
-        publicURL: publicURL.trim(),
-        venueAddress: venueAddress.trim(),
-        venueMapURL: venueMapURL.trim(),
-        openingTime: openingTime.trim(),
-        closingTime: closingTime.trim(),
-        websiteURL: websiteURL.trim(),
-        awardsNote: awardsNote.trim(),
-        infoNotes: infoNotes.trim(),
+        publicURL: values.publicURL.trim(),
+        venueAddress: values.venueAddress.trim(),
+        venueMapURL: values.venueMapURL.trim(),
+        openingTime: values.openingTime.trim(),
+        closingTime: values.closingTime.trim(),
+        websiteURL: values.websiteURL.trim(),
+        awardsNote: values.awardsNote.trim(),
+        infoNotes: values.infoNotes.trim(),
         // Always sent: a save that left it out would read as the default
         // being cleared.
         defaultPublicNames,
         ...(confirmPublicNames ? { confirmPublicNames: true } : {}),
-        contacts: contacts.filter(c => (c.value || "").trim()).map(c => ({ label: (c.label || "").trim(), value: (c.value || "").trim() })),
+        contacts: contactsForSave(values.contacts).contacts,
         theme: { ...theme, logoOnLobby: !!logoOnLobby },
       });
       applyUnfinishedRef.current = false;
@@ -522,6 +536,73 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
     return () => window.removeEventListener("keydown", onKey);
   }, [handleSaveRef, handleCancelRef]);
 
+  // The address warnings under the Public URL hint (`addressNotes`), and the
+  // ids the input is described by while they show.
+  const publicUrlId = fieldInputId(EDIT_ID_PREFIX, "publicURL");
+  const currentAddressId = (i) => `${publicUrlId}-current-address-${i}`;
+  const paperWarningId = `${publicUrlId}-paper-warning`;
+  const addressNoteIds = [
+    ...currentAddresses.map((_, i) => currentAddressId(i)),
+    paperWarns && paperWarningId,
+  ].filter(Boolean);
+  const addressNotes = (
+    <>
+      {currentAddresses.length > 0 && (
+        <div className="alert alert--warn qr-banner qr-current-address" data-testid="qr-current-address">
+          <span className="qr-banner__icon"><Icon name="triangle-alert" size={16} /></span>
+          <div className="qr-banner__body">
+            {currentAddresses.map((u, i) => (
+              <div key={u} className="qr-current-address__line">
+                <span id={currentAddressId(i)}>
+                  {moved ? (
+                    <>This computer is now at <code>{u}</code>.</>
+                  ) : (
+                    <>
+                      This computer is not at <code>{publicURL.trim()}</code>; it is at <code>{u}</code>.
+                      {i === 0 && " QR codes printed with the typed address only open if that address reaches this server."}
+                    </>
+                  )}
+                </span>
+                {addressKeyOf(publicURL) === addressKeyOf(u) ? (
+                  <span className="field__hint">Filled in. Save changes to use it.</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => {
+                      changeValue("publicURL", u);
+                      if (fieldRefs.publicURL) fieldRefs.publicURL.focus();
+                    }}
+                  >
+                    {currentAddresses.length === 1 ? "Use this computer's address" : `Use ${u}`}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {addressWarns && (
+        <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
+          {paperWarns && <PaperWarning id={paperWarningId} url={publicURL} qr={addressQr} />}
+          <ReprintList
+            qr={addressQr}
+            publicURL={publicURL}
+            competitions={tournament.competitions}
+            className=""
+            clearable={!moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+            movedFirst={moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
+            useAddressFirst={typedUnheldAddresses.length > 0 && addressKeyOf(publicURL) !== addressKeyOf(tournament.publicURL)}
+          />
+        </div>
+      )}
+    </>
+  );
+
+  // What every shared section takes.
+  const shared = { values, onChange: changeValue, errorField, error, fieldRefs, form: "edit", idPrefix: EDIT_ID_PREFIX };
+  const sectionProps = (id) => ({ idPrefix: EDIT_ID_PREFIX, open: sectionsOpen[id], onToggle: toggleSection });
+
   return (
     <div className="app">
       <AdminTopbar onLogout={onLogout} onViewerMode={onViewerMode} tournament={tournament} />
@@ -546,320 +627,58 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
         <div className="edit-stack">
         <div className="card card--pad-lg">
           <div className="card__head"><div className="card__title">Tournament details</div></div>
-          <div className="field"><label className="field__label" htmlFor="edit-name">Name</label><input id="edit-name" ref={nameRef} className="input" value={name} onChange={(e) => { setName(e.target.value); setError(""); }} />{errorField === "name" && error && <div className="field__error" role="alert">{error}</div>}</div>
-          <div className="row">
-            <div className="field">
-              <label className="field__label" htmlFor="edit-date">Start date (Day 1)</label>
-              {/* Picker bounds mirror AdminSettings's date input in */}
-              {/* admin_competition.jsx and the MIN_YEAR/MAX_YEAR range */}
-              {/* that validateAndNormalizeDate enforces at handleSave: */}
-              {/* keeps the picker from offering years the validator */}
-              {/* will then reject on submit. */}
-              <input id="edit-date" ref={dateRef} className="input" type="date" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(date)} onChange={(e) => { setDate(isoToDmy(e.target.value)); setError(""); }} />
-              <div className="field__hint">{window.TOURNAMENT_START_HINT}</div>
-              {errorField === "date" && error && <div className="field__error" role="alert">{error}</div>}
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-days">Number of days</label>
-              {/* decideNumericUpdate stores NaN for cleared input so render */}
-              {/* side can use Number.isFinite check (same pattern as courts). */}
-              <input
-                id="edit-days"
-                ref={daysRef}
-                className="input"
-                type="number"
-                min="1"
-                max={MAX_TOURNAMENT_DURATION_DAYS}
-                step="1"
-                value={Number.isFinite(durationDays) ? durationDays : ""}
-                onChange={(e) => { setDurationDays(decideNumericUpdate(e.target.value, 1).value); setError(""); }}
-                style={{ maxWidth: 100 }}
-              />
-              <div className="field__hint">{window.TOURNAMENT_DAYS_HINT}</div>
-              {errorField === "durationDays" && error && <div className="field__error" role="alert">{error}</div>}
-            </div>
-          </div>
-          <div className="row">
-            <div className="field"><label className="field__label" htmlFor="edit-venue">Venue</label><input id="edit-venue" className="input" value={venue} onChange={(e) => { setVenue(e.target.value); setError(""); }} /></div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-courts">Number of Shiaijo (courts)</label>
-              {/* decideNumericUpdate stores NaN for an empty input; render */}
-              {/* NaN as "" so React doesn't warn ("Received NaN for the value */}
-              {/* attribute") and the cleared input stays visually empty. */}
-              {/* handleSave's Number.isInteger(courts) && courts >= 1 && */}
-              {/* courts <= MAX_COURTS guard catches NaN, so the explicit Save */}
-              {/* click can't push an invalid value to onSave. MAX_COURTS */}
-              {/* mirrors helper.MaxCourts (admin_helpers.jsx). */}
-              <input
-                id="edit-courts"
-                ref={courtsRef}
-                className="input"
-                type="number"
-                min="1"
-                max={MAX_COURTS}
-                step="1"
-                value={Number.isFinite(courts) ? courts : ""}
-                onChange={(e) => { setCourts(decideNumericUpdate(e.target.value, 1).value); setError(""); }}
-              />
-              <div className="field__hint">{`Enter a number (1-${MAX_COURTS}). Courts will be automatically labeled A, B, C, etc.`}</div>
-              {/* The FIRST place shiaijo are chosen said nothing about the
-                  per-competition count rule, so an organiser typed 3 here and
-                  met the refusal two screens later, reading it as a verdict on
-                  their venue. shiaijoVenueHint (admin_helpers.jsx) states the
-                  rule's SCOPE up front and, for a number like 3, shows the
-                  split that keeps every shiaijo busy. Live on the typed value,
-                  so the example is about their hall and not a worked one. */}
-              <div className="field__hint" data-testid="venue-shiaijo-hint">{window.shiaijoVenueHint(courts)}</div>
-              {errorField === "courts" && error && <div className="field__error" role="alert">{error}</div>}
-            </div>
-          </div>
-          {/* Tournament type (mp-7h7): read-only after creation. Displayed
-              for information: it affects the auth boundary (officiated:
-              main password gates everything; self-run: play is public and
-              organiser actions need the password). Never submitted on PUT. */}
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label className="field__label">Tournament type</label>
-            <div className="field__hint" style={{ marginTop: 4 }}>
-              <strong>{tournamentMode === "self-run" ? "Self-run" : "Officiated"}</strong>
-              {tournamentMode === "self-run"
-                ? `: Scoring is public, and so are starting and completing a competition. Anyone can add and edit participants. ${SELF_RUN_NO_CHECK_IN} Organiser setup, corrections and destructive actions such as deleting and importing need the admin password, and deleting a competition asks for it again.`
-                : ": All admin actions require the admin password."}
-              {" "}This setting was fixed at creation and cannot be changed.
-            </div>
-          </div>
+          <TournamentMainFields {...shared} locked={locked} />
         </div>
-        {/* mp-ef3: Tournament Information (Public) */}
-        {/* mp-sspn: collapsible: all fields here are optional, so the section */}
-        {/* is a disclosure that opens by default only when data already exists. */}
-        <div className="card card--pad-lg">
-          <button
-            type="button"
-            className="disclosure"
-            aria-expanded={publicOpen}
-            onClick={() => setPublicOpen((o) => !o)}
-          >
-            <span className="disclosure__text">
-              <span className="card__title">Public information</span>
-              <span className="card__sub">Shown to attendees on the public tournament page.{!publicOpen && hasPublicInfo ? " Configured." : ""}</span>
-            </span>
-            <Icon name={publicOpen ? "chevron-down" : "chevron-right"} size={16} className="disclosure__toggle" />
-          </button>
-          {publicOpen && (
-          <div style={{ marginTop: 16 }}>
-            {/* mp-s1gl: Public URL: single source of truth for externally-shareable links */}
-            <div className="field">
-              <label className="field__label" htmlFor="edit-public-url">Public URL</label>
-              <input
-                id="edit-public-url"
-                ref={publicUrlRef}
-                className="input"
-                value={publicURL}
-                aria-describedby={[
-                  "edit-public-url-hint",
-                  ...currentAddresses.map((_, i) => `edit-public-url-current-address-${i}`),
-                  paperWarns && "edit-public-url-paper-warning",
-                ].filter(Boolean).join(" ")}
-                onChange={(e) => { movedFocusHandledRef.current = true; setPublicURL(e.target.value); }}
-                placeholder="https://my-tournament.example.com"
-              />
-              {/* Both outcomes named, because they are NOT the same outcome
-                  and the shorter wording implied they were. "Leave blank to
-                  use the current browser address" is true of the share links,
-                  which fall back to window.location.origin (linkBase,
-                  viewer_utils.jsx), and false of the printed tag: the Excel
-                  export runs on the SERVER, reads tourn.PublicURL with no
-                  fallback available to it, and CreateTagsSheet then embeds
-                  nothing at all (engine/export.go). So an operator who
-                  followed this hint printed a full set of tags with no QR on
-                  them and found out afterwards. The docs have always said
-                  this in four places, including the scanner's side of it in
-                  the spectator guide; the field the operator actually reads
-                  while deciding did not. */}
-              <div id="edit-public-url-hint" className="field__hint">The address participants reach this tournament at. Set it to put a QR code on every printed competitor tag. Leave it blank and share links use the current browser address instead, but printed tags carry no QR code.</div>
-              {currentAddresses.length > 0 && (
-                <div className="alert alert--warn qr-banner qr-current-address" data-testid="qr-current-address">
-                  <span className="qr-banner__icon"><Icon name="triangle-alert" size={16} /></span>
-                  <div className="qr-banner__body">
-                    {currentAddresses.map((u, i) => (
-                      <div key={u} className="qr-current-address__line">
-                        <span id={`edit-public-url-current-address-${i}`}>
-                          {moved ? (
-                            <>This computer is now at <code>{u}</code>.</>
-                          ) : (
-                            <>
-                              This computer is not at <code>{publicURL.trim()}</code>; it is at <code>{u}</code>.
-                              {i === 0 && " QR codes printed with the typed address only open if that address reaches this server."}
-                            </>
-                          )}
-                        </span>
-                        {addressKeyOf(publicURL) === addressKeyOf(u) ? (
-                          <span className="field__hint">Filled in. Save changes to use it.</span>
-                        ) : (
-                          <button
-                            type="button"
-                            className="btn"
-                            onClick={() => {
-                              setPublicURL(u);
-                              movedFocusHandledRef.current = true;
-                              if (publicUrlRef.current) publicUrlRef.current.focus();
-                            }}
-                          >
-                            {currentAddresses.length === 1 ? "Use this computer's address" : `Use ${u}`}
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {publicURL.trim() === "" && isNonPublicOrigin(window.location.origin) && (
-                <window.FieldError>
-                  {(() => {
-                    const o = window.location.origin;
-                    const label = (!o || o === "null") ? "an unknown local address" : o;
-                    return `Links will use this device's address (${label}), which may not be reachable by remote attendees. Set a Public URL to fix this.`;
-                  })()}
-                </window.FieldError>
-              )}
-              {addressWarns && (
-                <div className={`qr-field-notes${paperWarns ? "" : " qr-field-notes--spaced"}`}>
-                  {paperWarns && <PaperWarning id="edit-public-url-paper-warning" url={publicURL} qr={addressQr} />}
-                  <ReprintList
-                    qr={addressQr}
-                    publicURL={publicURL}
-                    competitions={tournament.competitions}
-                    className=""
-                    clearable={!moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
-                    movedFirst={moved && addressKeyOf(publicURL) === addressKeyOf(tournament.publicURL)}
-                    useAddressFirst={typedUnheldAddresses.length > 0 && addressKeyOf(publicURL) !== addressKeyOf(tournament.publicURL)}
-                  />
-                </div>
-              )}
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-venue-address">Venue address</label>
-              <input id="edit-venue-address" className="input" value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} placeholder="123 Sport Centre Dr, City" />
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-map-link">Map link</label>
-              <input id="edit-map-link" className="input" value={venueMapURL} onChange={(e) => setVenueMapURL(e.target.value)} placeholder="https://maps.google.com/..." />
-              <div className="field__hint">Link to venue on Google Maps or similar.</div>
-            </div>
-            <div className="row">
-              <div className="field">
-                <label className="field__label" htmlFor="edit-opening-time">Opening time</label>
-                <input id="edit-opening-time" className="input" type="time" value={openingTime} onChange={(e) => setOpeningTime(e.target.value)} />
-                <div className="field__hint">Doors open / spectator arrival time.</div>
-              </div>
-              <div className="field">
-                <label className="field__label" htmlFor="edit-closing-time">Closing time</label>
-                <input id="edit-closing-time" className="input" type="time" value={closingTime} onChange={(e) => setClosingTime(e.target.value)} />
-                <div className="field__hint">Expected end time for the day.</div>
-              </div>
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-website-link">Website link</label>
-              <input id="edit-website-link" className="input" value={websiteURL} onChange={(e) => setWebsiteURL(e.target.value)} placeholder="https://..." />
-              <div className="field__hint">Link to the tournament website.</div>
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-awards">Awards</label>
-              <textarea id="edit-awards" className="input" rows={2} value={awardsNote} onChange={(e) => setAwardsNote(e.target.value)} placeholder="Gold, Silver, Bronze per competition" />
-              {(publicNamesHides(defaultPublicNames) || anyCompetitionHidesNames(tournament)) && publicNamesApplies(tournament) && (
-                <div className="field__hint field__hint--warn" role="note" data-testid="awards-free-text-warning">{WARN_PUBLIC_NAMES_FREE_TEXT}</div>
-              )}
-            </div>
-            <div className="field">
-              <label className="field__label" htmlFor="edit-notes">Notes</label>
-              <textarea id="edit-notes" className="input" rows={3} value={infoNotes} onChange={(e) => setInfoNotes(e.target.value)} placeholder="General information for attendees" />
-            </div>
-            <div className="field">
-              <label className="field__label">Contacts</label>
-              <div className="field__hint" style={{ marginBottom: 8 }}>Add contact methods for attendees (max 10).</div>
-              {/* The list has one label for many inputs, so each input and its
-                  remove button carry their own name, numbered by row. */}
-              {contacts.map((ct, i) => (
-                <div key={ct._key} style={{ display: "flex", gap: 8, marginBottom: 6 }}>
-                  <input className="input" aria-label={`Contact ${i + 1} label`} style={{ flex: "0 0 120px" }} value={ct.label} onChange={(e) => { const next = [...contacts]; next[i] = { ...next[i], label: e.target.value }; setContacts(next); }} placeholder="Label" />
-                  <input className="input" aria-label={`Contact ${i + 1} value`} style={{ flex: 1 }} value={ct.value} onChange={(e) => { const next = [...contacts]; next[i] = { ...next[i], value: e.target.value }; setContacts(next); }} placeholder="Value (email, phone, URL, etc.)" />
-                  <button type="button" className="btn" aria-label={`Remove contact ${i + 1}`} style={{ padding: "4px 10px" }} onClick={() => setContacts(contacts.filter((_, j) => j !== i))}><Icon name="x" size={14} /></button>
-                </div>
-              ))}
-              {contacts.length < 10 && (
-                <button type="button" className="btn" style={{ fontSize: 12, marginTop: 4 }} onClick={() => setContacts([...contacts, { label: "", value: "", _key: nextKeyRef.current++ }])}>+ Add contact</button>
-              )}
-            </div>
-          </div>
-          )}
-        </div>
+        <OptionalHeading form="edit" />
+        <PublicInfoSection
+          {...shared}
+          {...sectionProps(SECTION_PUBLIC)}
+          addressNotes={addressNotes}
+          publicUrlDescribedBy={addressNoteIds}
+          namesHidden={publicNamesApplies(tournament) && (publicNamesHides(values.defaultPublicNames) || anyCompetitionHidesNames(tournament))}
+        />
         {/* bc-hnam: the tournament default for competitor names on public pages */}
-        {publicNamesApplies(tournament) && (
-          <div className="card card--pad-lg">
-            <div className="card__head">
-              <div>
-                <div className="card__title">Competitor names (default)</div>
-                <div className="card__sub">Optional. Each competition has its own setting for what the public pages show. This is the choice a new competition starts with.</div>
-              </div>
-            </div>
-            <PublicNamesFields
-              tournament={tournament}
-              value={defaultPublicNames}
-              onChange={setDefaultPublicNames}
-              applyNote={HINT_PUBLIC_NAMES_APPLY}
-            />
-          </div>
-        )}
+        <CompetitorNamesSection
+          {...sectionProps(SECTION_NAMES)}
+          form="edit"
+          tournament={tournament}
+          value={values.defaultPublicNames}
+          onChange={changeValue}
+        />
         {/* mp-scf: branding (colors + logo). Appears before sponsors so the
             brand-identity section leads the page. onThemeChange propagates
             color changes back to this component's theme state so they are
             included in the tournament PUT payload when Save is clicked.
             Sits above the action bar because the colors/title it edits ARE
             committed by "Save changes"; the logo self-saves on upload. */}
-        {window.BrandingManager && (
-          <window.BrandingManager
+        <FormSection id={SECTION_BRANDING} title={BRANDING_TITLE} sub={BRANDING_SUB} {...sectionProps(SECTION_BRANDING)}>
+          <BrandingManager
             tournament={tournament}
             password={password}
             showToast={showToast}
             onThemeChange={setTheme}
+            logoOnLobby={logoOnLobby}
+            onLogoOnLobbyChange={setLogoOnLobby}
+            fieldRefs={fieldRefs}
+            onWaitingChange={onLogoWaiting}
+            waitingNote={shownNote("logo")}
           />
-        )}
-        <div className="card card--pad-lg">
-          <CheckboxField
-            label="Show the logo on the lobby display"
-            checked={logoOnLobby}
-            onChange={setLogoOnLobby}
-            hint="Upload a logo above for this to show."
-          />
-        </div>
+        </FormSection>
         {/* mp-c38: sponsor management lives on the same edit page so admins
             don't need to navigate elsewhere. SponsorsManager owns its own
             sponsors list (seeded from the tournament prop, updated locally
             from the API response on upload/delete) so unsaved edits in the
             tournament form above survive a sponsor change: no page reload. */}
-        {window.SponsorsManager && (
-          <window.SponsorsManager
+        <FormSection id={SECTION_SPONSORS} title={SPONSORS_TITLE} sub={SPONSORS_SUB} {...sectionProps(SECTION_SPONSORS)}>
+          <SponsorsManager
             tournament={tournament}
             password={password}
             showToast={showToast}
+            fieldRefs={fieldRefs}
+            onWaitingChange={onSponsorWaiting}
+            waitingNote={shownNote("sponsor")}
           />
-        )}
-        <div className="card card--pad-lg">
-          <div className="card__head"><div className="card__title">Access &amp; security</div></div>
-          {locked ? (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label className="field__label">Admin password</label>
-              <div className="field__hint" style={{ marginTop: 4 }}>
-                This server is in locked mode. The admin password comes from <code>TOURNAMENT_PASSWORD_HASH</code> and can only be rotated by restarting the server with a new hash.
-              </div>
-            </div>
-          ) : (
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label className="field__label" htmlFor="edit-password">Admin password</label>
-              <input id="edit-password" className="input" type="password" value={pass} onChange={(e) => { setPass(e.target.value); setError(""); }} placeholder="••••••••" autoComplete="new-password" />
-              <div className="field__hint">Enter a new password to change it. Leave blank to keep the current one.</div>
-            </div>
-          )}
-        </div>
+        </FormSection>
         {/* Action bar is the page's final commit, sitting below every card it
             (partly) persists. Branding colors + main password ride along on
             this Save; logo and sponsors self-save via their own buttons. */}
@@ -867,7 +686,7 @@ function AdminEditTournament({ tournament, focusPublicURL, onCancel, onSave, onR
           {/* mp-sspn: make the split persistence model explicit so the single */}
           {/* Save button's scope isn't a guess. */}
           <div className="edit-actions__note">
-            Saves the tournament details, public information, competitor names, branding colors, and admin password.
+            Saves the tournament details, admin password, public information, competitor names and branding colors.
             The logo and sponsors save on their own buttons.
           </div>
           <div className="edit-actions__buttons">
@@ -1106,6 +925,9 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     };
   }, [date, tournament.competitions, password, selectedCourtsKey, safeCourtsKey, courtsRef]);
 
+  // The draft routes refuse a shiaijo the tournament lacks, as the form can
+  // open with one a calendar lane named, so only the ones it has are sent.
+  const draftCourts = courtsInTournament(selectedCourts, tournament.courts);
   // Draft estimate shape & hook (task p2-create item 2). Sends nothing while
   // stackPending (startTime: ""), and uses Expected participants value.
   const draftShape = {
@@ -1117,8 +939,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
     poolSize,
     roundRobin,
     swissRounds,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
-    courtLabels: selectedCourts,
+    courts: draftCourts.length > 0 ? draftCourts : undefined,
     teamSize: effectiveTeamSize,
     teamMatchType: teamFieldsVisible(kind) ? teamMatchType : undefined,
     extraQualifiers: format === FORMAT_MIXED ? extraQualifiers : undefined,
@@ -1133,7 +954,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
   const knockoutShape = {
     kind, teamSize: effectiveTeamSize, poolSize, poolSizeMode: poolMode, poolWinners: winners,
     roundRobin, twoThirdPlaces, naginata,
-    courts: selectedCourts.length > 0 ? selectedCourts.length : undefined,
+    courts: draftCourts.length > 0 ? draftCourts : undefined,
   };
   const applyPoolFix = (fix) => {
     if (fix.poolSizeMode) setPoolMode(fix.poolSizeMode);

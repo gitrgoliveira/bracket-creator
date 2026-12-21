@@ -4,7 +4,7 @@
 // (calendar_layout.jsx, calendar_grid.jsx) with nothing to press on it but the
 // buttons to the other days.
 
-import { PHONE_MAX_PX, calendarLayout, fitBlockLines, formatDayDate, placementSpan, withContentKeys } from './calendar_layout.jsx';
+import { PHONE_MAX_PX, calendarLayout, fitBlockText, formatDayDate, pauseLineName, placementSpan, withContentKeys } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { formatClockHHMM } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
@@ -87,9 +87,12 @@ export function useViewerCalendar(active) {
   return { calendar, failed };
 }
 
-// A finish past midnight reads as the clock does then (24:30 is 00:30).
+// A finish past midnight reads as the clock does then (24:30 is 00:30). An
+// estimated finish reads like any other, with no "about" (operator ruling on
+// bc-pcal): the timetable marks an estimate by its dashed edge.
 const finishClock = (mins) => formatClockHHMM(mins % 1440);
-const shiaijoPhrase = (placement) => `Shiaijo ${andList(placement.courts)}`;
+// The shiaijo a competition's placement, or a pause for some of them, holds.
+const shiaijoPhrase = (held) => `Shiaijo ${andList(held.courts)}`;
 // Nothing is known of how long it takes (no participants yet), so the finish
 // is said to be unknown rather than given.
 const lengthUnknown = (comp) => comp.placement.lengthSource === 'minimum';
@@ -98,7 +101,9 @@ export const FINISH_UNKNOWN = 'finish time not known yet';
 // The rows of one day, in time order, a pause before a competition that starts
 // with it.
 function dayRows(day, competitions) {
-  const pauses = withContentKeys(day.breaks, (b) => `pause|${b.name}|${b.startMins}`)
+  const heldBreaks = (day.breaks || []).filter((b) => !(Array.isArray(b.courts) && b.courts.length === 0));
+  // A pause's key names its shiaijo, so a change to them draws its row again.
+  const pauses = withContentKeys(heldBreaks, (b) => `pause|${b.name}|${b.startMins}|${(b.courts || []).join(',')}`)
     .map(({ key, item }) => ({ key, start: item.startMins, pause: item }));
   const comps = competitions
     .filter((c) => c.placement.day === day.day)
@@ -119,9 +124,12 @@ function CalendarDayList({ calendar }) {
             {rows.map(({ key, start, pause, comp }) => (pause ? (
               <li key={key} className="pubcal-row pubcal-row--pause">
                 <span className="pubcal-row__time">{pause.start}</span>
-                <span className="pubcal-row__text">
-                  {pause.name}, until {pause.end}{pause.matchesGoOn ? ' (matches go on)' : ''}
-                </span>
+                <div className="pubcal-row__text">
+                  {pauseLineName(pause)}, until {pause.end}{pause.matchesGoOn ? ' (matches go on)' : ''}
+                  {/* A pause for some shiaijo names them where a competition
+                      names its own; one for every shiaijo has no second line. */}
+                  {pause.courts?.length > 0 && <div className="pubcal-row__sub">{shiaijoPhrase(pause)}</div>}
+                </div>
               </li>
             ) : (
               <li key={key} className="pubcal-row">
@@ -144,7 +152,7 @@ function CalendarDayList({ calendar }) {
 // One competition on the grid: a solid edge once drawn, a dashed one while its
 // times are an estimate. Its whole text is said once, whatever its height has
 // room to show.
-function PublicBlock({ block, day }) {
+function PublicBlock({ block, day, courts, laneWidth, scale }) {
   const { comp } = block;
   const drawn = comp.placement.lengthSource === 'draw';
   const start = formatClockHHMM(block.startMins);
@@ -166,7 +174,7 @@ function PublicBlock({ block, day }) {
     >
       <span className="sr-only">{label}</span>
       <div aria-hidden="true">
-        <BlockPauseStrips pauses={pauses} block={block} />
+        <BlockPauseStrips pauses={pauses} block={block} courts={courts} laneWidth={laneWidth} scale={scale} />
         <div className="cal-block__open">
           <div className="cal-block__content">
             <div className="cal-block__name">
@@ -193,7 +201,7 @@ export function ViewerCalendar({ calendar, failed, sseConnected = true }) {
     () => (calendar && !phone ? calendarLayout({ calendar, width: containerWidth, frameWidth, page }) : null),
     [calendar, phone, containerWidth, frameWidth, page],
   );
-  useEffect(() => { fitBlockLines(containerRef.current); }, [layout]);
+  useEffect(() => { fitBlockText(containerRef.current); }, [layout]);
 
   const EmptyState = window.EmptyState;
   let body = null;
@@ -230,7 +238,7 @@ export function ViewerCalendar({ calendar, failed, sseConnected = true }) {
           readOnly
           courts={calendar.courts}
           layout={layout}
-          renderBlock={(block, day) => <PublicBlock key={block.comp.id} block={block} day={day} />}
+          renderBlock={(block, day) => <PublicBlock key={block.comp.id} block={block} day={day} courts={calendar.courts} laneWidth={layout.laneWidth} scale={layout.scale} />}
         />
       </>
     );

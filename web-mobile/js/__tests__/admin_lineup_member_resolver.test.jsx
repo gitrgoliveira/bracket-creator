@@ -1,7 +1,7 @@
 // bc-pnum gap closure: resolveMemberIdForName / resolveMemberIdsForPositions
 // (admin_lineup.jsx) are the ONE shared resolve/mint contract the two
 // match-scoped lineup writers (admin_schedule_lineup.jsx's free-text panel,
-// admin_scoring_team.jsx's inline in-modal picker) use to turn a typed/
+// admin_scoring_team_members.jsx's inline in-modal picker) use to turn a typed/
 // picked NAME into a squad member id. Pinned directly here, without
 // mounting anything.
 
@@ -360,7 +360,7 @@ describe('typedNameTarget', () => {
 
 // bc-cse gap closure: memberIdentityWarning is the ONE composer all three
 // lineup-writing surfaces (admin_lineup.jsx, admin_schedule_lineup.jsx,
-// admin_scoring_team.jsx) call to tell the operator a save's squad-member
+// admin_scoring_team_members.jsx) call to tell the operator a save's squad-member
 // attachment fell short, without ever blocking the save that already
 // succeeded.
 describe('memberIdentityWarning', () => {

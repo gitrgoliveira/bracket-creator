@@ -3,8 +3,10 @@ package engine
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -760,7 +762,7 @@ func storedCounts(t *testing.T, eng *Engine, store *state.Store, compID string) 
 	require.NoError(t, err)
 	n, _, seedRanks, err := eng.estimateParticipantCount(comp, tourn)
 	require.NoError(t, err)
-	_, pool, knockout, err = estimateForPlayers(comp, tourn, n, seedRanks)
+	_, pool, knockout, err = (&Engine{}).estimateForPlayers(comp, tourn, n, seedRanks)
 	require.NoError(t, err)
 	return pool, knockout, seedRanks
 }
@@ -941,7 +943,7 @@ func TestEstimateForPlayers_TypedError(t *testing.T) {
 		PoolSizeMode: "min",
 	}
 	// 3 players < poolSize 5 in min mode
-	_, _, _, err := estimateForPlayers(comp, nil, 3, nil)
+	_, _, _, err := (&Engine{}).estimateForPlayers(comp, nil, 3, nil)
 	require.Error(t, err)
 
 	var valErr *ValidationError
@@ -1120,15 +1122,450 @@ func TestEstimateForPlayers_CountsMatchesOnTheInheritedShiaijo(t *testing.T) {
 	tourn := &state.Tournament{Courts: []string{"A", "B", "C", "D"}}
 	seedRanks := []int{1, 2, 3, 4}
 
-	_, inheritedPool, inheritedKO, err := estimateForPlayers(comp(nil), tourn, 18, seedRanks)
+	_, inheritedPool, inheritedKO, err := (&Engine{}).estimateForPlayers(comp(nil), tourn, 18, seedRanks)
 	require.NoError(t, err)
-	_, ownPool, ownKO, err := estimateForPlayers(comp([]string{"A", "B", "C", "D"}), tourn, 18, seedRanks)
+	_, ownPool, ownKO, err := (&Engine{}).estimateForPlayers(comp([]string{"A", "B", "C", "D"}), tourn, 18, seedRanks)
 	require.NoError(t, err)
-	_, onePool, oneKO, err := estimateForPlayers(comp([]string{"A"}), tourn, 18, seedRanks)
+	_, onePool, oneKO, err := (&Engine{}).estimateForPlayers(comp([]string{"A"}), tourn, 18, seedRanks)
 	require.NoError(t, err)
 
 	assert.Equal(t, ownPool, inheritedPool)
 	assert.Equal(t, ownKO, inheritedKO)
 	require.NotEqual(t, []int{onePool, oneKO}, []int{inheritedPool, inheritedKO},
 		"the shiaijo count must change the counts for this test to mean anything")
+}
+
+// ---------------------------------------------------------------------------
+// The estimate is the draw's own timing (FR11, task 3.1)
+// ---------------------------------------------------------------------------
+
+// drawnCourtMinutes is each of courts' minutes as the stored draw of comp
+// takes them, counted the way an estimate counts them: the end of its last
+// match (a pool match, a played knockout match or the match for third place)
+// less the start, plus the slowest-court allowance on its match minutes. A
+// stored time before the start is the next day's.
+func drawnCourtMinutes(t *testing.T, store *state.Store, comp *state.Competition, tourn *state.Tournament, courts []string) []int {
+	t.Helper()
+	poolMin, koMin := SlotMinutes(comp, tourn)
+	start := parseClockHHMM(comp.StartTime)
+	at := func(s string) time.Time {
+		v := parseClockHHMM(s)
+		require.False(t, v.IsZero(), "a stored time %q", s)
+		if v.Before(start) {
+			v = v.AddDate(0, 0, 1)
+		}
+		return v
+	}
+	ends := map[string]time.Time{}
+	matchMin := map[string]int{}
+	note := func(court, scheduledAt string, minutes int) {
+		end := at(scheduledAt).Add(time.Duration(minutes) * time.Minute)
+		if cur, ok := ends[court]; !ok || end.After(cur) {
+			ends[court] = end
+		}
+		matchMin[court] += minutes
+	}
+	pm, err := store.LoadPoolMatches(comp.ID)
+	require.NoError(t, err)
+	for _, m := range pm {
+		note(m.Court, m.ScheduledAt, poolMin)
+	}
+	if comp.EffectiveFormat() != state.CompFormatLeague {
+		b, err := store.LoadBracket(comp.ID)
+		require.NoError(t, err)
+		if b != nil {
+			for _, round := range b.Rounds {
+				for _, m := range round {
+					if m.Status != state.MatchStatusCompleted {
+						note(m.Court, m.ScheduledAt, koMin)
+					}
+				}
+			}
+			if m := b.ThirdPlaceMatch; m != nil {
+				note(m.Court, m.ScheduledAt, koMin)
+			}
+		}
+	}
+	buffer := tournamentAllowancePct(tourn)
+	out := make([]int, len(courts))
+	for ci, c := range courts {
+		end, ok := ends[c]
+		if !ok {
+			continue
+		}
+		out[ci] = int(math.Round(end.Sub(start).Minutes() + float64(matchMin[c]*buffer)/100))
+	}
+	return out
+}
+
+// estimateShape is one competition the estimate is compared with its draw on.
+type estimateShape struct {
+	name     string
+	format   string
+	poolSize int
+	n        int
+	seeds    int
+	opts     func(*state.Competition)
+}
+
+func estimateShapes() []estimateShape {
+	fit := func(winners int) func(*state.Competition) {
+		return func(c *state.Competition) {
+			c.ExtraQualifiers, c.PoolWinners = state.ExtraQualifiersFillBracket, winners
+		}
+	}
+	oversized := func(winners int) func(*state.Competition) {
+		return func(c *state.Competition) {
+			c.ExtraQualifiers, c.PoolWinners = state.ExtraQualifiersLargerPools, winners
+		}
+	}
+	one := func(c *state.Competition) { c.PoolWinners = 1 }
+	return []estimateShape{
+		{name: "knockout 5", format: state.CompFormatKnockout, n: 5},
+		{name: "knockout 13", format: state.CompFormatKnockout, n: 13},
+		{name: "knockout 32", format: state.CompFormatKnockout, n: 32},
+		{name: "pools 12, two winners", format: state.CompFormatMixed, poolSize: 3, n: 12},
+		{name: "pools 21, one winner", format: state.CompFormatMixed, poolSize: 3, n: 21, opts: one},
+		{name: "pools 33, seeded", format: state.CompFormatMixed, poolSize: 3, n: 33, seeds: 4},
+		{name: "fit 22, one winner", format: state.CompFormatMixed, poolSize: 3, n: 22, opts: fit(1)},
+		{name: "fit 26, two winners", format: state.CompFormatMixed, poolSize: 3, n: 26, opts: fit(2)},
+		{name: "oversized 23, one winner", format: state.CompFormatMixed, poolSize: 3, n: 23, opts: oversized(1)},
+		{name: "oversized 29, two winners, seeded", format: state.CompFormatMixed, poolSize: 4, n: 29, seeds: 3, opts: oversized(2)},
+		{name: "league 4", format: state.CompFormatLeague, n: 4},
+		{name: "league 7", format: state.CompFormatLeague, n: 7},
+		{name: "league 10", format: state.CompFormatLeague, n: 10},
+	}
+}
+
+// Every estimate before a draw is the draw: over formats, sizes, one to four
+// shiaijo, and no pause, a pause for every shiaijo and a pause for one, each
+// shiaijo's minutes and the headline equal the stored draw's, counted the same
+// way. A seeded roster is laid out with its seed ranks.
+func TestEstimate_IsTheDrawsOwnTiming(t *testing.T) {
+	const date = "01-07-2026"
+	pauses := map[string][]state.Pause{
+		"no pause":        nil,
+		"pause for all":   {{Name: "Lunch", Start: "09:40", Length: "45m"}},
+		"pause for one":   {{Name: "Lunch B", Start: "09:40", Length: "45m", Courts: []string{"B"}}},
+		"staggered lunch": {{Name: "Lunch A", Start: "09:30", Length: "30m", Courts: []string{"A", "C"}}, {Name: "Lunch B", Start: "10:00", Length: "30m", Courts: []string{"B", "D"}}},
+	}
+	courtSets := [][]string{{"A"}, {"A", "B"}, {"A", "B", "C"}, {"A", "B", "C", "D"}}
+	for _, sh := range estimateShapes() {
+		for _, courts := range courtSets {
+			if sh.format == state.CompFormatMixed && len(courts) == 3 {
+				continue // the draw takes no pools + knockout on 3 shiaijo (ValidateShiaijoCount)
+			}
+			for pname, ps := range pauses {
+				name := fmt.Sprintf("%s on %d, %s", sh.name, len(courts), pname)
+				t.Run(name, func(t *testing.T) {
+					eng, store, _ := setupTestEngine(t)
+					tourn := &state.Tournament{Date: date, Courts: []string{"A", "B", "C", "D"}, Pauses: ps}
+					require.NoError(t, store.SaveTournament(tourn))
+					createTestCompetition(t, store, "c", sh.format, sh.poolSize, func(c *state.Competition) {
+						c.Courts, c.Date, c.StartTime = courts, date, "09:00"
+						c.PoolMatchDurationSeconds, c.KnockoutMatchDurationSeconds = 180, 240
+						if sh.opts != nil {
+							sh.opts(c)
+						}
+					})
+					roster := drawnRoster(sh.n)
+					require.NoError(t, store.SaveParticipants("c", roster))
+					if sh.seeds > 0 {
+						loaded, err := store.LoadParticipants("c", false)
+						require.NoError(t, err)
+						var seeds []domain.SeedAssignment
+						for i := range sh.seeds {
+							seeds = append(seeds, domain.SeedAssignment{ID: loaded[i].ID, Name: loaded[i].Name, Dojo: loaded[i].Dojo, SeedRank: i + 1})
+						}
+						require.NoError(t, store.SaveSeeds("c", seeds))
+					}
+
+					est, err := eng.EstimateScheduleForCompetition("c")
+					require.NoError(t, err)
+					setup, err := store.LoadCompetition("c")
+					require.NoError(t, err)
+					if drawErr := eng.GenerateDraw("c"); drawErr != nil {
+						// Settings the draw refuses are shared evenly.
+						_, ok := eng.laidOutEstimate(setup, tourn, sh.n, nil)
+						assert.False(t, ok, "the draw refused (%v), so the estimate must not be laid out", drawErr)
+						return
+					}
+
+					comp, err := store.LoadCompetition("c")
+					require.NoError(t, err)
+					stored, err := store.LoadTournament()
+					require.NoError(t, err)
+					drawn := drawnCourtMinutes(t, store, comp, stored, courts)
+					assert.Equal(t, drawn, est.PerCourtMinutes, "each shiaijo's minutes")
+					assert.Equal(t, slices.Max(drawn), est.TotalDurationMinutes, "the headline")
+					assert.Equal(t, est.TotalDurationMinutes, est.BestCaseMinutes)
+					assert.Equal(t, est.TotalDurationMinutes, est.WorstCaseMinutes)
+
+					// Drawn, and finished, the estimate is the same: one way to
+					// estimate, whatever the status.
+					after, err := eng.EstimateScheduleForCompetition("c")
+					require.NoError(t, err)
+					assert.Equal(t, est.PerCourtMinutes, after.PerCourtMinutes, "drawn")
+					comp.Status = state.CompStatusComplete
+					require.NoError(t, store.SaveCompetition(comp))
+					finished, err := eng.EstimateScheduleForCompetition("c")
+					require.NoError(t, err)
+					assert.Equal(t, est.PerCourtMinutes, finished.PerCourtMinutes, "finished")
+				})
+			}
+		}
+	}
+}
+
+// layOutCounts is the pool and knockout matches of a blank draw of n places:
+// the pool matches, and the knockout's played matches with the match for
+// third place. ok is false when the draw refuses the settings.
+func layOutCounts(t *testing.T, comp *state.Competition, n int) (pool, knockout int, ok bool) {
+	t.Helper()
+	norm, tourn := normalizedEstimateInputs(comp, nil)
+	layout, err := blankDraw(norm, tourn, comp.Courts, n, nil, nil, nil)
+	if err != nil {
+		return 0, 0, false
+	}
+	pool = len(layout.poolMatches)
+	if layout.knockout != nil {
+		b, err := (&Engine{}).buildBracketFromDraw(layout.comp, layout.knockout, nil, nil, nil)
+		require.NoError(t, err)
+		for _, round := range b.Rounds {
+			for _, m := range round {
+				if m.Status != state.MatchStatusCompleted {
+					knockout++
+				}
+			}
+		}
+		if b.ThirdPlaceMatch != nil {
+			knockout++
+		}
+	}
+	return pool, knockout, true
+}
+
+// The match counts shown beside an estimate (helper.EstimateMatchCounts) are
+// the laid-out draw's, over every format, many sizes and every knockout
+// qualifiers choice, wherever the draw accepts the settings. There is no check
+// at run time, so this is what keeps the two together.
+func TestEstimate_MatchCountsAreTheLaidOutDraws(t *testing.T) {
+	courtSets := [][]string{{"A"}, {"A", "B"}, {"A", "B", "C", "D"}}
+	compared := 0
+	check := func(comp *state.Competition, n int) {
+		t.Helper()
+		pool, ko, ok := layOutCounts(t, comp, n)
+		if !ok {
+			return
+		}
+		wantPool, wantKO, err := estimateMatchCounts(comp, nil, n, nil)
+		require.NoError(t, err, "%s %d on %v (%s, %d)", comp.Format, n, comp.Courts, comp.ExtraQualifiers, comp.PoolWinners)
+		assert.Equal(t, wantPool, pool, "pool matches: %s %d on %v (%s, size %d, winners %d)", comp.Format, n, comp.Courts, comp.ExtraQualifiers, comp.PoolSize, comp.PoolWinners)
+		assert.Equal(t, wantKO, ko, "knockout matches: %s %d on %v (%s, size %d, winners %d)", comp.Format, n, comp.Courts, comp.ExtraQualifiers, comp.PoolSize, comp.PoolWinners)
+		compared++
+	}
+	for _, courts := range courtSets {
+		for n := 2; n <= 64; n++ {
+			check(&state.Competition{Format: state.CompFormatKnockout, Courts: courts, StartTime: "09:00"}, n)
+		}
+		for n := 3; n <= maxLaidOutLeague; n++ {
+			check(&state.Competition{Format: state.CompFormatLeague, Courts: courts, StartTime: "09:00"}, n)
+		}
+		for _, extra := range []string{state.ExtraQualifiersNone, state.ExtraQualifiersLargerPools, state.ExtraQualifiersFillBracket} {
+			for winners := 1; winners <= 2; winners++ {
+				for size := 3; size <= 5; size++ {
+					for n := 6; n <= 72; n++ {
+						check(&state.Competition{
+							Format: state.CompFormatMixed, Courts: courts, StartTime: "09:00",
+							PoolSize: size, PoolSizeMode: "min", PoolWinners: winners, RoundRobin: true, ExtraQualifiers: extra,
+						}, n)
+					}
+				}
+			}
+		}
+	}
+	assert.Greater(t, compared, 2000, "the draw must accept most of these")
+}
+
+// fiveMinuteLeague is a league of n on courts whose matches take 5 minutes.
+func fiveMinuteLeague(n int, courts []string) (*state.Competition, *state.Tournament) {
+	return &state.Competition{
+		Format: state.CompFormatLeague, Courts: courts, StartTime: "09:00", PoolMatchDurationSeconds: 300, KnockoutMatchDurationSeconds: 300,
+	}, &state.Tournament{
+		Courts: []string{"A", "B", "C", "D"}, ClockToElapsedMultiplier: 1,
+	}
+}
+
+// The figures the operator was shown (plan, Decisions): small leagues on
+// several shiaijo, before the allowance, against the even share, and a league
+// of 3 or 4 on one shiaijo, 10 minutes later because the draw rests a person
+// between two matches.
+func TestEstimate_TheDecisionFigures(t *testing.T) {
+	cases := []struct {
+		n             int
+		courts        []string
+		even, laidOut int
+	}{
+		{7, []string{"A", "B"}, 55, 85},
+		{9, []string{"A", "B", "C"}, 60, 95},
+		{10, []string{"A", "B", "C", "D"}, 60, 105},
+		{3, []string{"A"}, 15, 25},
+		{4, []string{"A"}, 30, 40},
+	}
+	for _, tc := range cases {
+		t.Run(fmt.Sprintf("league %d on %d", tc.n, len(tc.courts)), func(t *testing.T) {
+			comp, tourn := fiveMinuteLeague(tc.n, tc.courts)
+			norm, normTourn := normalizedEstimateInputs(comp, tourn)
+			layout, err := blankDraw(norm, normTourn, tc.courts, tc.n, nil, nil, nil)
+			require.NoError(t, err)
+			raw, err := (&Engine{}).timeBlankLayout(layout, tc.courts, 0)
+			require.NoError(t, err)
+			assert.Equal(t, float64(tc.laidOut), slices.Max(raw), "laid out, before the allowance")
+
+			pool, _, err := estimateMatchCounts(comp, tourn, tc.n, nil)
+			require.NoError(t, err)
+			assert.Equal(t, tc.even, (pool+len(tc.courts)-1)/len(tc.courts)*5, "the even share it replaces")
+		})
+	}
+}
+
+// A competition on one shiaijo with no pause takes as long laid out as shared
+// evenly (every match one after another), except a league of 3 or 4.
+func TestEstimate_OneShiaijoIsUnchanged(t *testing.T) {
+	tourn := &state.Tournament{Courts: []string{"A"}}
+	for _, comp := range []*state.Competition{
+		{Format: state.CompFormatKnockout, Courts: []string{"A"}, StartTime: "09:00"},
+		{Format: state.CompFormatMixed, Courts: []string{"A"}, StartTime: "09:00", PoolSize: 3, PoolSizeMode: "min", PoolWinners: 2, RoundRobin: true},
+		{Format: state.CompFormatLeague, Courts: []string{"A"}, StartTime: "09:00"},
+	} {
+		for n := 5; n <= 30; n++ {
+			if comp.Format == state.CompFormatLeague && n > 12 {
+				break
+			}
+			laid, pool, ko, err := (&Engine{}).estimateForPlayers(comp, tourn, n, nil)
+			require.NoError(t, err)
+			even := EstimateForCounts(pool, ko, comp, tourn)
+			assert.Equal(t, even.TotalDurationMinutes, laid.TotalDurationMinutes, "%s of %d", comp.Format, n)
+		}
+	}
+}
+
+// The three kinds an estimate shares evenly: a Swiss competition (never laid
+// out as a knockout), a league above 32, and settings the draw refuses (pools
+// + knockout on 3 shiaijo).
+func TestEstimate_TheKindsThatShareEvenly(t *testing.T) {
+	tourn := &state.Tournament{Courts: []string{"A", "B", "C", "D"}}
+	cases := []struct {
+		name string
+		comp *state.Competition
+		n    int
+	}{
+		{"swiss", &state.Competition{Format: state.CompFormatSwiss, SwissRounds: 4, Courts: []string{"A", "B"}, StartTime: "09:00"}, 16},
+		{"league of 33", &state.Competition{Format: state.CompFormatLeague, Courts: []string{"A", "B"}, StartTime: "09:00"}, 33},
+		{"pools on 3", &state.Competition{Format: state.CompFormatMixed, Courts: []string{"A", "B", "C"}, StartTime: "09:00", PoolSize: 3, PoolSizeMode: "min", PoolWinners: 2, RoundRobin: true}, 18},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, ok := (&Engine{}).laidOutEstimate(tc.comp, tourn, tc.n, nil)
+			assert.False(t, ok, "not laid out")
+			est, pool, ko, err := (&Engine{}).estimateForPlayers(tc.comp, tourn, tc.n, nil)
+			require.NoError(t, err)
+			want := EstimateForCounts(pool, ko, tc.comp, tourn)
+			want.Participants = tc.n
+			assert.Equal(t, want, est)
+		})
+	}
+	// A league of 32 is still laid out.
+	_, ok := (&Engine{}).laidOutEstimate(&state.Competition{Format: state.CompFormatLeague, Courts: []string{"A", "B"}, StartTime: "09:00"}, tourn, 32, nil)
+	assert.True(t, ok)
+}
+
+// A finish after midnight is laid out too: the end is read from the clock,
+// which keeps the day, so a late start takes as long as a morning one.
+func TestEstimate_AFinishAfterMidnight(t *testing.T) {
+	tourn := &state.Tournament{Courts: []string{"A", "B"}}
+	at := func(start string) ScheduleEstimate {
+		comp := &state.Competition{Format: state.CompFormatMixed, Courts: []string{"A", "B"}, StartTime: start, PoolSize: 3, PoolSizeMode: "min", PoolWinners: 2, RoundRobin: true}
+		est, _, _, err := (&Engine{}).estimateForPlayers(comp, tourn, 60, nil)
+		require.NoError(t, err)
+		return est
+	}
+	morning, late := at("09:00"), at("22:30")
+	assert.Greater(t, late.TotalDurationMinutes, 90, "the fixture must run past midnight")
+	assert.Equal(t, morning, late)
+}
+
+// A kachinuki estimate lays the draw out once per case, each timed with its
+// own match length: the best case is the draw's own timing (the draw times a
+// team match at its team size), and best <= average <= worst on every shiaijo.
+func TestEstimate_KachinukiRange(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Courts: []string{"A", "B"}}))
+	createTestCompetition(t, store, "k", state.CompFormatKnockout, 0, func(c *state.Competition) {
+		c.Kind, c.TeamSize, c.TeamMatchType = "team", 3, state.TeamMatchTypeKachinuki
+		c.Courts = []string{"A", "B"}
+	})
+	require.NoError(t, store.SaveParticipants("k", drawnRoster(11)))
+	est, err := eng.EstimateScheduleForCompetition("k")
+	require.NoError(t, err)
+	assert.Less(t, est.BestCaseMinutes, est.TotalDurationMinutes)
+	assert.Less(t, est.TotalDurationMinutes, est.WorstCaseMinutes)
+
+	require.NoError(t, eng.GenerateDraw("k"))
+	comp, err := store.LoadCompetition("k")
+	require.NoError(t, err)
+	stored, err := store.LoadTournament()
+	require.NoError(t, err)
+	drawn := drawnCourtMinutes(t, store, comp, stored, comp.Courts)
+	assert.Equal(t, slices.Max(drawn), est.BestCaseMinutes, "the best case is the draw's timing")
+}
+
+// A standalone knockout's estimate does not depend on who is seeded: its byes
+// fall on the same leaves, so the same shiaijo play the same matches.
+func TestEstimate_AKnockoutsByesDoNotFollowItsSeeds(t *testing.T) {
+	tourn := &state.Tournament{Courts: []string{"A", "B"}}
+	comp := &state.Competition{Format: state.CompFormatKnockout, Courts: []string{"A", "B"}, StartTime: "09:00"}
+	for n := 5; n <= 40; n++ {
+		plain, ok := (&Engine{}).laidOutEstimate(comp, tourn, n, nil)
+		require.True(t, ok)
+		seeded, ok := (&Engine{}).laidOutEstimate(comp, tourn, n, []int{1, 2, 3, 4})
+		require.True(t, ok)
+		assert.Equal(t, plain, seeded, "knockout of %d", n)
+	}
+}
+
+// A calendar of 20 competitions, four of them leagues of 32 on one shiaijo, is
+// read in under 100 ms: every competition's estimate is laid out.
+func TestEstimate_ACalendarOfTwentyIsFast(t *testing.T) {
+	if raceEnabled {
+		t.Skip("the race detector slows the layout about ten times")
+	}
+	eng, store, _ := setupTestEngine(t)
+	const date = "01-07-2026"
+	require.NoError(t, store.SaveTournament(&state.Tournament{
+		Date: date, Courts: []string{"A", "B", "C", "D"},
+		Pauses: []state.Pause{{Name: "Lunch A", Start: "12:00", Length: "45m", Courts: []string{"A", "B"}}},
+	}))
+	for i := range 20 {
+		id := fmt.Sprintf("c%02d", i)
+		format, courts, expected := state.CompFormatMixed, []string{"A", "B"}, 48
+		switch {
+		case i < 4:
+			format, courts, expected = state.CompFormatLeague, []string{string(rune('A' + i))}, 32
+		case i < 10:
+			format, courts, expected = state.CompFormatKnockout, []string{"C", "D"}, 40
+		}
+		createTestCompetition(t, store, id, format, 3, func(c *state.Competition) {
+			c.Courts, c.Date, c.ExpectedParticipants = courts, date, expected
+		})
+	}
+	best := time.Hour
+	for range 5 {
+		began := time.Now()
+		cal, err := eng.TournamentCalendar()
+		best = min(best, time.Since(began))
+		require.NoError(t, err)
+		require.NotNil(t, cal)
+	}
+	assert.Less(t, best, 100*time.Millisecond)
 }

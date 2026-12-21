@@ -877,10 +877,10 @@ func TestEstimateForCountsVsSlotAssigner_Balanced(t *testing.T) {
 			state.MatchResult{ID: fmt.Sprintf("A-%d", i), Court: "A"},
 			state.MatchResult{ID: fmt.Sprintf("B-%d", i), Court: "B"})
 	}
-	_, maxCursor := assignPoolMatchSlotsFrom(matches, comp, tournament, nil)
+	clock := newDayClock(comp, tournament)
+	_, ends := assignPoolMatchSlotsFrom(matches, clock, nil)
 
-	dayStart := parseClockHHMM(comp.StartTime)
-	slotDuration := maxCursor.Sub(dayStart).Minutes() // unbuffered (slot assigner ignores buffer)
+	slotDuration := ends.latest(clock.start).Sub(clock.start).Minutes() // unbuffered (slot assigner ignores buffer)
 	expected := int(math.Round(slotDuration * (1 + float64(bufferPct)/100)))
 
 	est := EstimateForCounts(20, 0, comp, tournament)
@@ -892,4 +892,85 @@ func TestEstimateForCountsVsSlotAssigner_Balanced(t *testing.T) {
 	assert.LessOrEqual(t, delta, 1,
 		"EstimateForCounts (%d) should equal buffered slot-assigner duration (%d) for balanced fixture",
 		est.TotalDurationMinutes, expected)
+}
+
+// The count-based estimate (EstimateForCounts, kept for Swiss, a league above
+// maxLaidOutLeague and settings the draw refuses) shares the matches evenly and
+// walks each shiaijo past its own pauses. These cases were the shared table's
+// replayCourt cases, whose browser copy is gone: a start inside a pause,
+// overlapping pauses, the allowance on match time only, a finish after
+// midnight, and each shiaijo skipping only the pauses that hold it. Matches
+// take exactly their clock minutes (multiplier 1.0); the allowance is 10%.
+func TestEstimateForCounts_PausesAllowanceAndMidnight(t *testing.T) {
+	pause := func(start, length string, courts ...string) state.Pause {
+		return state.Pause{Name: "P " + start, Start: start, Length: length, Courts: courts}
+	}
+	cases := []struct {
+		name          string
+		start         string
+		courts        []string
+		pool, ko      int
+		poolMin       int
+		koMin         int
+		pauses        []state.Pause
+		wantTotal     int
+		wantPerCourts []int
+	}{
+		// 2 x 20m = 40m of matches, +10% allowance.
+		{name: "allowance on match time", start: "09:00", courts: []string{"A"}, pool: 2, poolMin: 20,
+			wantTotal: 44, wantPerCourts: []int{44}},
+		// Starts inside lunch: 45m waiting (no allowance) + 10m x 1.1.
+		{name: "a start inside a pause waits for its end", start: "12:15", courts: []string{"A"}, pool: 1, poolMin: 10,
+			pauses: []state.Pause{pause("12:00", "1h")}, wantTotal: 56, wantPerCourts: []int{56}},
+		// 12:10 -> 12:45 -> 13:15: 65m waiting + 11.
+		{name: "overlapping pauses join", start: "12:10", courts: []string{"A"}, pool: 1, poolMin: 10,
+			pauses: []state.Pause{pause("12:00", "45m"), pause("12:30", "45m")}, wantTotal: 76, wantPerCourts: []int{76}},
+		// Pools then knockout on one cursor: 11:00, 11:20, knockout 11:40,
+		// then 12:10 waits to 13:00 and ends 13:30: 50m waiting + 100m x 1.1.
+		{name: "pools then knockout through a pause", start: "11:00", courts: []string{"A"},
+			pool: 2, poolMin: 20, ko: 2, koMin: 30,
+			pauses: []state.Pause{pause("12:00", "1h")}, wantTotal: 160, wantPerCourts: []int{160}},
+		// 23:00 + 80m x 1.1 ends at 00:28 the next day, never wrapped.
+		{name: "a finish after midnight", start: "23:00", courts: []string{"A"}, pool: 2, poolMin: 40,
+			wantTotal: 88, wantPerCourts: []int{88}},
+		// 23:00 -> 23:40 waits to 23:50 -> 00:30: 10m waiting + 88.
+		{name: "past midnight through a pause", start: "23:00", courts: []string{"A"}, pool: 2, poolMin: 40,
+			pauses: []state.Pause{pause("23:20", "30m")}, wantTotal: 98, wantPerCourts: []int{98}},
+		// Two matches each: A runs 11:50 and 12:00 straight through; B's
+		// second waits for its lunch, 60m + 22.
+		{name: "each shiaijo skips only its own pauses", start: "11:50", courts: []string{"A", "B"}, pool: 4, poolMin: 10,
+			pauses: []state.Pause{pause("12:00", "1h", "B")}, wantTotal: 82, wantPerCourts: []int{22, 82}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			comp := newIndivComp(tc.courts, tc.poolMin, tc.koMin, tc.start)
+			tourn := &state.Tournament{
+				ClockToElapsedMultiplier: 1.0, SlowestCourtBufferPct: 10,
+				Courts: tc.courts, Pauses: tc.pauses,
+			}
+			est := EstimateForCounts(tc.pool, tc.ko, comp, tourn)
+			assert.Equal(t, tc.wantTotal, est.TotalDurationMinutes)
+			assert.Equal(t, tc.wantPerCourts, est.PerCourtMinutes)
+		})
+	}
+}
+
+// A kachinuki competition's best, average and worst cases each walk the same
+// pause with their own match length. Team of 3, 2-minute bouts: 8, 11 and 14
+// minutes a match. From 11:40 with lunch at 12:00, the best case's three
+// matches end 12:04 (24m + 10%), the average's third waits to 13:00 and ends
+// 13:11 (58m waiting + 33m x 1.1), the worst's ends 13:14 (52m + 42m x 1.1).
+func TestEstimateForCounts_KachinukiRangeThroughAPause(t *testing.T) {
+	comp := &state.Competition{
+		Kind: "team", TeamSize: 3, TeamMatchType: state.TeamMatchTypeKachinuki,
+		Courts: []string{"A"}, PoolMatchDurationSeconds: 120, KnockoutMatchDurationSeconds: 120, StartTime: "11:40",
+	}
+	tourn := &state.Tournament{
+		ClockToElapsedMultiplier: 1.0, SlowestCourtBufferPct: 10, Courts: []string{"A"},
+		Pauses: []state.Pause{{Name: "Lunch", Start: "12:00", Length: "1h"}},
+	}
+	est := EstimateForCounts(3, 0, comp, tourn)
+	assert.Equal(t, 26, est.BestCaseMinutes)
+	assert.Equal(t, 94, est.TotalDurationMinutes)
+	assert.Equal(t, 98, est.WorstCaseMinutes)
 }

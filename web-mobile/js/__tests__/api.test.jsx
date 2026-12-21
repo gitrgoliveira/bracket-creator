@@ -1832,13 +1832,13 @@ describe('API Utils', () => {
     });
 
     describe('draftKnockout', () => {
-      it('asks with the shape, the seed ranks and the shiaijo as a count', async () => {
+      it('asks with the shape, the seed ranks and the shiaijo as letters', async () => {
         const payload = { participants: 34, choices: [] };
         global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => payload });
         const answer = await API.draftKnockout({
           participants: 34, seeds: '1,2', kind: 'individual', teamSize: 0, poolSize: 3,
           poolSizeMode: 'min', poolWinners: 1, roundRobin: true, twoThirdPlaces: true,
-          naginata: false, courts: ['A', 'B'],
+          naginata: false, courts: ['A', 'C'],
         }, 'pw');
         expect(answer).toEqual(payload);
         const [url, init] = global.fetch.mock.calls[0];
@@ -1846,7 +1846,7 @@ describe('API Utils', () => {
         expect(Object.fromEntries(new URLSearchParams(url.split('?')[1]))).toEqual({
           participants: '34', seeds: '1,2', kind: 'individual', teamSize: '0', poolSize: '3',
           poolSizeMode: 'min', poolWinners: '1', roundRobin: 'true', twoThirdPlaces: 'true',
-          naginata: 'false', courts: '2',
+          naginata: 'false', courts: 'A,C',
         });
         expect(init.headers['X-Tournament-Password']).toBe('pw');
       });
@@ -1929,41 +1929,26 @@ describe('API Utils', () => {
         expect(params.get('extraQualifiers')).toBe('0');
       });
 
-      it('handles courts array, number, and empty or zero values while omitting courtLabels', async () => {
+      it('sends the chosen shiaijo as their letters, and nothing when none is chosen', async () => {
         global.fetch = vi.fn().mockResolvedValue({
           ok: true,
           json: async () => ({ totalDurationMinutes: 60 }),
         });
+        const courtsSent = async (shape) => {
+          global.fetch.mockClear();
+          await API.estimateDraft(shape, 'pw');
+          const [url] = global.fetch.mock.calls[0];
+          return new URLSearchParams(url.includes('?') ? url.split('?')[1] : '').get('courts');
+        };
 
-        await API.estimateDraft({ courts: ['A', 'B', 'C'], courtLabels: ['A', 'B', 'C'] }, 'pw');
-        const [url1] = global.fetch.mock.calls[0];
-        const params1 = new URLSearchParams(url1.split('?')[1]);
-        expect(params1.get('courts')).toBe('3');
-        expect(params1.has('courtLabels')).toBe(false);
-        expect(url1).not.toContain('courtLabels');
-        expect(url1).not.toContain('A');
-        expect(url1).not.toContain('B');
-        expect(url1).not.toContain('C');
-
-        await API.estimateDraft({ courts: 2 }, 'pw');
-        const [url2] = global.fetch.mock.calls[1];
-        const params2 = new URLSearchParams(url2.split('?')[1]);
-        expect(params2.get('courts')).toBe('2');
-
-        await API.estimateDraft({ courts: 0 }, 'pw');
-        const [url3] = global.fetch.mock.calls[2];
-        const params3 = new URLSearchParams(url3.includes('?') ? url3.split('?')[1] : '');
-        expect(params3.has('courts')).toBe(false);
-
-        await API.estimateDraft({ courts: [] }, 'pw');
-        const [url4] = global.fetch.mock.calls[3];
-        const params4 = new URLSearchParams(url4.includes('?') ? url4.split('?')[1] : '');
-        expect(params4.has('courts')).toBe(false);
-
-        await API.estimateDraft({ courts: undefined }, 'pw');
-        const [url5] = global.fetch.mock.calls[4];
-        const params5 = new URLSearchParams(url5.includes('?') ? url5.split('?')[1] : '');
-        expect(params5.has('courts')).toBe(false);
+        // In the order chosen, so the server lays the draw out on those shiaijo.
+        expect(await courtsSent({ courts: ['C', 'A'] })).toBe('C,A');
+        expect(await courtsSent({ courts: ['B'] })).toBe('B');
+        // None chosen: the server takes the tournament's.
+        expect(await courtsSent({ courts: [] })).toBeNull();
+        expect(await courtsSent({ courts: undefined })).toBeNull();
+        // A count is not a list of shiaijo, so it is never sent.
+        expect(await courtsSent({ courts: 2 })).toBeNull();
       });
 
       it('sends the X-Tournament-Password header', async () => {

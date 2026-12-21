@@ -42,6 +42,71 @@ Two environment variables tune the API rate limiter for large events:
 
 A built-in limit also applies to each visitor's address. When the app runs behind a reverse proxy or load balancer, set `TRUSTED_PROXIES` to the address range the proxy connects from, or every visitor counts as the proxy's one address. Refer to [Behind a proxy or load balancer](../commands/mobile-app.md#behind-a-proxy-or-load-balancer).
 
+## Create the tournament
+
+The first visit to a server that holds no tournament opens **Welcome to Bracket Creator**, the form that creates it. It has the same fields, in the same order, as **Edit details**, which shows them again later.
+
+What other devices see while no tournament exists:
+
+- A public page takes you to the form on its own. Once the tournament is created on another device, that page goes back to the public page it opened. Anything typed in the form on that device and not yet created is lost.
+- A court display keeps showing its own empty board.
+- With the desktop app, only the computer running Bracket Creator gets the form. Every other device shows **The tournament is not open yet** and loads the tournament by itself once it exists.
+- With the `mobile-app` command, any device that can reach the address may create the tournament, unless the server was started with a locked password.
+
+Create the tournament yourself before you share the address.
+
+The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in:
+
+- **Tournament name**.
+- **Start date (Day 1)** and **Duration in days**.
+- **Number of shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
+- **Tournament type**: **Officiated**, which is chosen when the form opens, or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
+- **Admin password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
+
+Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
+
+- **Public information**: the Public URL, venue name, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
+- **Competitor names visibility**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- **Branding**: the browser tab title, the accent colours, the tournament logo and **Show the logo on the lobby display**.
+- **Sponsors**: logos for the public viewer page and the QR-code posters, up to 6, PNG or JPEG up to 1 MB each.
+
+![The new tournament form: the main fields, then the heading Optional over four closed sections, and Create tournament.](../../screenshots/new-tournament-closed.png)
+
+Select **Create tournament** to make it. The app signs you in with the password you typed and opens the dashboard.
+
+![The new tournament form with every optional section open, a logo and a sponsor chosen, and a Public URL typed.](../../screenshots/new-tournament-open.png)
+
+### What is kept
+
+One press of **Create tournament** saves everything on the form, the logo and sponsors included. Nothing is saved before you press it, so you can fill in the sections in any order. A contact needs a value: a row with only a label is not saved.
+
+A chosen logo shows as a row with its file name and size, and an added sponsor as a row with its picture and name. Each row says it is uploaded when you create the tournament, and has a **Remove** button. A picture needs a tournament to belong to, so the app makes the tournament first and uploads the pictures straight after: the logo, then the sponsors in the order shown.
+
+A sponsor needs both a name and a logo. If you filled in both but did not press **Add sponsor**, **Create tournament** adds it for you. A name with no logo, or a logo with no name, is a mistake shown beside the logo field, and nothing is created until you fix or clear it.
+
+### When something is wrong
+
+A mistake in a field shows right under that field, which is marked in red and takes the cursor. A closed section that holds the mistake opens by itself. A web address (the Public URL, the map link, the website link or a sponsor's link) must start with `http://` or `https://`. The Public URL and a sponsor's link must also name a site, such as `https://kendo.example.org`.
+
+![The new tournament form after Create tournament was pressed with the name left empty: the box is red and the sentence sits under it.](../../screenshots/new-tournament-field-error.png)
+
+If the server does not answer, the form says "The server did not answer, so the tournament may not have been created. Check the connection, then press Create tournament again." Everything you typed and chose stays in the form.
+
+Keep the same admin password when you press it again: if the first attempt did reach the server, the second one is taken as the same tournament only with the same password.
+
+The server can also refuse the create, on the first press or a later one:
+
+- If the form says "This server already has a tournament", note down what you typed, because the next step clears the form. Reload the page and sign in.
+    - If the server did not answer an earlier press and the password you typed the first time you pressed **Create tournament** works, that attempt landed. Add your logo and sponsors again on **Edit details**.
+    - If you pressed it once, or that password does not work, another device created the tournament first and none of what you typed was saved. Ask whoever created it for the admin password and enter your details on **Edit details**. The tournament type cannot be changed there.
+- On a server started with a locked password, a wrong password shows "This is not the password this server was started with." under the password field. Type the one the server was started with.
+
+### When an image does not save
+
+The tournament is created even when a logo or sponsor does not upload. The dashboard then shows a notice under its heading, for example "Northgate Taikai 2026 was created, but 1 image was not saved". It lists each file with the reason, and says everything else you filled in was saved. The notice stays until you close it, reload the page, open the public viewer or sign out, and is not shown again after that. Note which images it names first. Then select **Open Edit details** to add the image again there, or close the notice. A sponsor that was not saved needs its name and link typed again as well as its logo.
+
+![The dashboard notice after a sponsor logo did not upload: the tournament name, the file and the reason, and the Open Edit details button.](../../screenshots/create-images-not-saved.png)
+
 ## The admin console
 
 Click **Admin** in the navigation bar and enter the admin password. The rules for who can access which features depend on your tournament's operating mode. Refer to [Operating modes](operating-modes.md) for the full access-control rules.
@@ -106,28 +171,38 @@ Refer to [Backup and restore](backup-and-restore.md) for the complete guide on t
 
 ## Tournament details and the public info page
 
-Open **Edit details** from the dashboard to fill in the public information your attendees see:
+Open **Edit details** from the dashboard to change anything you set when you [created the tournament](#create-the-tournament), except the tournament type. It is the same form, with the same fields in the same order, and every section is open.
 
-- Venue address and a map link
-- Opening and closing times
-- A website link and an awards note
-- Free-text info notes (rules, transportation, access details)
-- Contact entries
-- In an officiated tournament, **Competitor names on public pages**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+The **Tournament details** card holds the main fields: **Tournament name**, **Start date (Day 1)** and **Duration in days**, **Number of shiaijo (courts)**, the **Tournament type** (shown, and fixed once the tournament exists) and **Admin password**, always the last of them. Leave the password blank to keep the current one, or type a new one to change it. When the server was started with a locked password, the password field says so and has no box.
 
-Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has three effects:
+![Edit details: the Tournament details card, then the heading Optional over Public information, Competitor names visibility, Branding and Sponsors, all open.](../../screenshots/edit-details-open.png)
 
-- It enables QR codes on competitor tags.
-- It makes every shareable link work.
-- It populates the public info page in the viewer and on spectator display screens.
+Under the heading **Optional**, four sections follow. Each header closes its section, and a closed one keeps what you typed in it.
 
-A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When the part of the form that holds the field is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
+- **Public information**, which attendees see on the public pages:
+    - The Public URL, described below
+    - **Venue name**, the name of the hall or building. It shows with the date under the tournament name, and in the preview of a shared link
+    - **Venue address**, the street address, and a map link. They show on the public home page, so people can find the hall
+    - Opening and closing times
+    - A website link and an awards note
+    - Free-text info notes (rules, transportation, access details)
+    - Contact entries
+- In an officiated tournament, **Competitor names visibility**: what the public sees for a competitor's name, and the starting choice for new competitions. It is optional, since each competition has its own setting. Saving a new choice also sets every competition except a Swiss one. You first confirm the list of competitions it will change. Refer to [Hide competitor names from the public](hide-competitor-names.md).
+- **Branding** and **Sponsors**. Refer to [Branding and sponsors](#branding-and-sponsors).
+
+When you press **Save changes**, a mistake in a field shows right under that field, and the page opens the section that holds it. A Public URL, map link or website link that does not start with `http://` or `https://` is one such mistake. A problem with a logo or sponsor upload shows in a short message instead.
+
+A logo you chose but did not upload, or a sponsor you filled in but did not add, is not taken by **Save changes**. The first press stops beside that logo or sponsor with a sentence such as "Press Add sponsor to save Second Sponsor, or press Save changes again to leave it out." Press its own button to keep it, or press **Save changes** again to leave it out. Until then the form counts it as an unsaved change, so **Cancel** asks before throwing it away.
+
+Set the **Public URL** field to the externally reachable address of your app (for example, `https://my-tournament.example.com`). Setting this field has two effects: it enables QR codes on competitor tags, and every share link and poster uses it. Left blank, share links use the address the page is open at, and printed tags carry no QR code.
+
+A Public URL that only works on the network this computer is on now gets a warning under the field as you type. That covers `localhost`, a home or venue network address like `192.168.1.20`, and any address with a port number. The warning names the address, for example "`http://192.168.1.40:8080` only works on the network this computer is on now. QR codes printed with it stop working if the computer moves to another network, such as the venue's." For a `localhost` address, it says "`http://localhost:8080` only opens on this computer. No phone can open QR codes printed with it." It is advice only: you can still save the address and print with it. When **Public information** is closed, it opens by itself to show the warning. Under it, the form lists any printouts made with another address (refer to [Printouts made with another address](#printouts-made-with-another-address)).
 
 When this computer has moved to another network, the form helps you set the new address:
 
 - A line under the field reads "This computer is now at `<address>`." with a **Use this computer's address** button. When the computer holds several addresses, there is one line and one button per address, each button reading **Use** and the address.
 - The button puts that address in the field. Once the field holds that address, the button gives way to the hint "Filled in. Save changes to use it."
-- Opening **Edit details** also opens the public information part of the form and moves the cursor to the Public URL field. So does an **Edit details** button on an address warning or on the **Printed with another address** list.
+- Opening **Edit details** moves the cursor to the Public URL field, under **Public information**. So does an **Edit details** button on an address warning or on the **Printed with another address** list.
 - While the typed address is not one of the addresses listed, the local-address warning is hidden, because the line above it already says what to do. A `localhost` address is the exception: no phone can open it, so its warning stays.
 
 You can also type an IP address with a port number, or a home or venue network address, that this computer does not hold, even when it has not moved. This needs the computer to have a current address of its own: with none, the line does not show and the local-address warning stays. Then the line reads "This computer is not at `<typed address>`; it is at `<address>`." and says that QR codes printed with the typed address only open if that address reaches this server. It has the same **Use this computer's address** button. Once the field holds an address the computer does hold, the line goes away, so the "Filled in" hint does not appear. The local-address warning is hidden while that line shows, as above.
@@ -151,11 +226,14 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 
 ## Branding and sponsors
 
-The same **Edit details** page also has branding and sponsor fields, below tournament details. All fields are optional; the default kendo theme applies when nothing is configured.
+**Branding** and **Sponsors** are the last two sections of the same form, on **Edit details** and on the new tournament form. You can leave both empty, and the default kendo theme then applies. To add a sponsor, fill in its name and logo, the two fields marked with a red asterisk.
 
-- **Logo**: upload an image file shown on the viewer and the admin screens. It also shows on the lobby display when **Show the logo on the lobby display** is ticked on this page. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
+- **Browser tab / window title**: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".
+- **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
-- **Sponsors**: upload full-width images that appear on the public viewer page only. Sponsor images do not appear on the TV lobby boards or scoring displays.
+- **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.
+
+On **Edit details**, **Save changes** saves the details, the admin password, the public information, the competitor names, the browser tab title, the accent colours and the **Show the logo on the lobby display** tick. The logo and sponsors save on their own buttons, as you upload them. On the new tournament form nothing is uploaded until **Create tournament**, as [What is kept](#what-is-kept) describes.
 
 ## QR-code posters
 
@@ -754,7 +832,9 @@ Refer to [Data model](../../architecture/data-model.md) for every file in the fo
 Open **Tournament schedule** from the dashboard to configure timing for each competition:
 
 1. Set start times and the time per match, typed as minutes and seconds (for example `2:30`).
-2. Click **Auto-schedule competition** to distribute all pool matches across the assigned shiai-jo automatically.
+2. Click **Auto-schedule competition** to give the competition's matches new times, one after another on each assigned shiai-jo, from that start time.
+
+**Auto-schedule competition** only spaces the matches by the match length. It does not look at [pauses](#pauses), at other competitions on the same shiai-jo, or at the matches that feed a knockout match. Only matches whose two competitors are known get a time. To re-time a drawn competition around pauses, [move it](#moving-a-competition-on-the-calendar) instead.
 
 The view shows an estimated end time per court based on match duration and the number of assigned matches.
 
@@ -773,9 +853,11 @@ Changing a match duration never invalidates a generated draw. Pools, brackets an
 The competition **Overview** has an **Est. duration** tile, for example *about 4h 08m*, with *Finishes about 13:38* under it. A strip below the tiles lists:
 
 - the time for each shiai-jo
-- the [pauses](#pauses) the estimate worked around
+- the [pauses](#pauses) the estimate worked around, with the shiai-jo of one that holds only some of the competition's shiai-jo, for example *Lunch 12:00 to 13:00 (Shiaijo B only)*
 - a pause the schedule skips, because it has no start time or no length yet, with the reason
+- a pause that names only a shiai-jo the tournament no longer has, when this competition is still assigned to that shiai-jo, for example *Lunch: Shiaijo D is no longer in the tournament, matches will not stop*. Refer to [a pause for a shiai-jo that is gone](#a-pause-for-a-shiai-jo-that-is-gone).
 - a pause that matches go on through
+- when no pause falls on the competition's shiai-jo, a line that reads *No pauses that day*, or *No pauses on its shiaijo that day* when a pause that stops matches falls that day on other shiai-jo only
 
 If the finish falls after midnight, the tile says so.
 
@@ -797,6 +879,25 @@ Use the worst figure for planning the day and the average for a realistic finish
 
 ![The competition Overview for a kachinuki competition: the Average est. duration tile with the best to worst range and the finish time under it, and the strip of per-shiai-jo times and pauses below.](../../screenshots/kachinuki-estimate-range.png)
 
+### How an estimate is made
+
+An estimate for a competition that is not drawn yet is worked out by laying out the matches of an empty draw of the same size. It uses the same rules as the real draw: the shiai-jo the competition has, the match lengths, the competition's seeds if it has any, and the pauses that stop matches on each shiai-jo. The finish is therefore the finish the draw will give when no other competition holds those shiai-jo, plus a small allowance for the slowest shiai-jo, which the tournament's timing settings set. A kachinuki competition is the exception: its estimate uses the average number of bouts, while the draw plans the fewest, so the drawn finish is earlier. An estimate does not read the other competitions on a shared shiai-jo, so a draw that has to wait for them can start and finish later. The Overview, Settings, the **Add competition** form and both calendars all use this one method.
+
+Two rules of the plan decide when a match can start:
+
+- **A knockout match waits for the matches that feed it.** It never starts before them, wherever they are fought. In pools and knockout it also waits for the last match of each pool its competitors come from, even when that pool is on another shiai-jo.
+- **A league is dealt so nobody fights twice at once or twice in a row.** A small league on several shiai-jo can therefore take longer than an even share of the matches, with or without a pause.
+
+These rules can make a competition that is not drawn yet show a later finish than an earlier version of the app did, with nothing changed by you. A day that was tight can then show an overlap. A competition that is already drawn keeps its times.
+
+Three kinds share the matches evenly between the shiai-jo, because laying them out is not possible or not worth the time:
+
+- A Swiss competition, because each round is paired only after the one before it.
+- A league of more than 32 entrants.
+- A competition whose settings cannot form a draw.
+
+Each shiai-jo still skips only its own pauses there. How an estimate is made does not change the number of matches shown beside it.
+
 ### Pauses
 
 A pause is a time when no matches are fought, such as lunch or an opening or closing ceremony. You add and change pauses on the [competition calendar](#competition-calendar), which draws each one as a band across its day. A tournament can have up to 20 pauses.
@@ -804,23 +905,26 @@ A pause is a time when no matches are fought, such as lunch or an opening or clo
 - **To add one**, click **+ Add a pause** above the calendar. You can also click an empty time on a day and choose **Add a pause at** that time, which fills it in.
 - **To change or remove one**, click its band. Change the fields and click **Save pause**, or click **Remove**.
 
-A pause applies to every shiai-jo. Each pause has:
+A pause stops matches on every shiai-jo, or only on the shiai-jo you choose. Each pause has:
 
 - **Pause name**, for example `Lunch` or `Closing ceremony`.
 - **Starts at**, a clock time such as `12:00`. An opening or closing ceremony is a pause too, with a start time of its own. Give a closing ceremony the time you expect the last match to end. A pause with no start time is saved, but matches will not stop for it until you give it one.
 - **Length**, how long the pause lasts.
 - **On**, which day it applies to, or **Every day**. This choice appears only for a tournament that lasts more than one day, or for a pause on a day the tournament no longer has. A new or changed pause must be on a day the tournament has. Saving one past the last day is refused with a message naming the pause. A pause can be left on a day the tournament no longer has, because you shortened it. It stays as it was, and matches do not stop for it.
+- **Shiaijo**, a box for **All** and one for each of the tournament's shiai-jo. It shows when the tournament has more than one shiai-jo, and when the pause names a shiai-jo the tournament no longer has. A new pause starts with every box ticked. Untick a shiai-jo and matches go on there. Unticking one clears **All**, and ticking the last box again ticks **All**. With no box ticked, **Save pause** is off and the form says *Choose at least one shiaijo.* A pause saved with every box ticked is a pause for all, so a shiai-jo you add to the tournament later is held by it too.
 - **Matches stop for this pause**, ticked for a new pause. Untick it for a pause that the matches go on through, for example a grading held in another hall while the matches carry on. The calendar still draws that pause on its day, lighter and marked *matches go on*. Match times, estimates and calendar moves do not work around it.
 
-![The form of the Lunch pause, at 12:30 for 1h: its Matches stop for this pause box ticked, the line Matches stop 12:30 to 13:30, and the Remove, Cancel and Save pause buttons.](../../screenshots/mobile-pause-editor.png)
+![The form of the Lunch pause, at 12:30 for 1h, with only A ticked under Shiaijo, so All and B are clear. Its Matches stop for this pause box is ticked, above the line Matches stop 12:30 to 13:30 on Shiaijo A, and the Remove, Cancel and Save pause buttons.](../../screenshots/mobile-pause-editor.png)
 
 Every estimate and every new schedule works around the pauses whose **Matches stop for this pause** box is ticked:
 
-- A match whose start time falls inside a pause moves to the end of that pause.
+- A match whose start time falls inside a pause on its shiai-jo moves to the end of that pause. Matches on the other shiai-jo are not affected.
 - A match that starts just before a pause is not shortened or moved, so it may run into the pause.
-- Pauses that overlap count as one longer pause, and the form says so.
+- Pauses that overlap count as one longer pause on a shiai-jo they both hold. The form says so, and names the shiai-jo unless both pauses are for all of them. A pause on A and a pause on B at the same time are not joined.
 
-A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The form names the competitions affected. To re-time one of them, use **Auto-schedule competition**. You can also [move the competition](#moving-a-competition-on-the-calendar), which re-times its matches too.
+A pause that ends after midnight is marked as such. The form of a pause the schedule skips says why, for example *Matches will not stop for this pause: give it a start time.* A competition that is already drawn keeps its match times when you add or change a pause. The form names the drawn competitions on a shiai-jo the pause had or now has, under *Already drawn, keeps its times*.
+
+To give a drawn competition times that follow a changed pause, [move it](#moving-a-competition-on-the-calendar) to another start time, or change its **Start time** in **Settings**. Either one re-times its matches by the current pauses, but a drawn league keeps its order and its shiai-jo, so its other shiai-jo may wait during a pause on one of them ([see Staggered lunch](#staggered-lunch)). To keep the same start time, move the competition to another start time and then back to its start. You can also discard the draw and draw again. **Auto-schedule competition** is not a way to do this, because it does not look at pauses.
 
 A tournament saved by an earlier version is converted when the server starts. A restored backup that still carries the old settings is converted as the restore finishes. The old settings become pauses:
 
@@ -839,11 +943,31 @@ If the settings of one of the competitions cannot be read, the conversion waits:
 
 Repair its `config.md` file, then restart the server, and the conversion runs again.
 
+#### Staggered lunch
+
+To let the shiai-jo break for lunch one group after another, add one pause for each group. Untick the other shiai-jo in each. For example, give `Lunch` at 12:00 for 1h to **A** and **B**, and a second `Lunch` at 13:00 for 1h to **C** and **D**. Matches go on at C and D while A and B eat, and the reverse after.
+
+Pools, Swiss rounds and knockouts follow it. A league does too: while some of its shiai-jo are paused, the others keep fighting. Nobody is put in two matches at the same time or two in a row, and every pairing is still fought once. If all of a league's shiai-jo are paused, it waits for the first one to open.
+
+That holds for a league drawn after the pause was set. A drawn league you move keeps its order and its shiai-jo, so its other shiai-jo can wait during the pause too. Discard the draw and draw it again to have them keep fighting.
+
+A knockout match never starts before the matches that feed it have ended, wherever they are fought. Take a knockout of 16 on A and B with each match planned at 5 minutes (what the default 3:00 gives), starting at 11:30 with lunch at 12:00 for 1h on B only. The semi-final on B waits for lunch to end and starts at 13:00, and the final waits for both semi-finals and starts at 13:05. The Bracket page shows it, and a final never comes before a semi-final that feeds it. A knockout match also waits for the last match of every pool its competitors come from, even on another shiai-jo.
+
+Setting a match's time by hand is not checked against these rules. They apply when the app works out times: a draw and a move of a drawn competition give a match a time by them again. A knockout match that pool bouts now run into, because a bout was added or moved, is only pushed later, and keeps any later time you set by hand. A shiai-jo whose knockout has already started is left alone, and no match is pushed past 23:59. **Rebuild the knockout** gives the new matches times by the same rules, and none starts earlier than the old knockout did on its shiai-jo.
+
+#### A pause for a shiai-jo that is gone
+
+If you lower the number of shiai-jo, a pause that names a shiai-jo the tournament no longer has is kept. It holds nothing there. A pause that names only missing shiai-jo stops no match anywhere, and is never read as a pause for all. A pause that names some missing and some present shiai-jo keeps its band on those present.
+
+A line above the [calendar](#competition-calendar) names the pause and the missing shiai-jo, for example *Matches will not stop for Lunch 12:00 to 13:00 on Shiaijo D: it is no longer in the tournament.* **Change it** opens the pause. Its form shows the missing shiai-jo ticked, marked *no longer in the tournament*. Untick it before you save any other change to the pause, and **Save pause** stays off until you do. Unticking only the missing shiai-jo keeps the pause for the shiai-jo it still names. The exception is a pause that names every shiai-jo the tournament has: unticking the missing one then ticks **All**, and the pause is saved for every shiai-jo, including any you add later. If the pause names only missing shiai-jo, tick the ones it should hold as well, or click **Remove**. Pressing **All** instead makes it a pause for every shiai-jo, including any you add later, so use it only if that is what you want.
+
+A pause never stops you lowering the number of shiai-jo. Add the shiai-jo back and the pause applies there again. Spectators do not see the line above the calendar.
+
 ### Expected participants and the estimate on a new competition
 
 The **Add competition** form has an **Expected participants** field (**Expected teams** for a team competition). Enter how many you expect to register, so you can plan the day before the entries are in. It accepts a whole number from 0 to 1024. Every estimate uses your number until more people than that have registered. If fewer register, it still uses your number, so lower it to use the registrations. When the competition uses check-in, the estimate compares your number with the people who have checked in. The number is kept with the competition, and you can change it in the competition's **Settings**. A line under the field there says which count the estimates use now. If you leave the field empty, the calendar and the competition's Overview assume 10 entries until someone registers. Once the draw is made, the estimate uses the participants in the draw and your number no longer matters.
 
-While you fill in the form, a live estimate below the fields shows about how long the competition will take and when it finishes. It uses the format, the number of shiai-jo, the match durations and the tournament's pauses. It appears once the form has an expected number above 0 and a start time, and updates as you change the fields. If the finish falls after midnight, the estimate says so and suggests an earlier start or more shiai-jo. Once the draw is made, the finish comes from the draw itself and no longer from the estimate.
+While you fill in the form, a live estimate below the fields shows about how long the competition will take and when it finishes. It uses the format, the shiai-jo you ticked, the match durations and the tournament's pauses. A pause that holds only other shiai-jo is left out, so with lunch on A only, a competition on C is estimated with no lunch. The pauses listed under the estimate say *No pauses on these shiaijo that day.* when none falls on yours. It appears once the form has an expected number above 0 and a start time, and updates as you change the fields. If the finish falls after midnight, the estimate says so and suggests an earlier start or more shiai-jo. Once the draw is made, the finish comes from the draw itself and no longer from the estimate.
 
 If you pick more shiai-jo than the entry can use at once, a warning says so. An example is *With 2 participants only 1 match can run at a time, so a second shiaijo would stand empty. Use 1 shiaijo.* Its **Change shiaijo** button takes you to the shiai-jo field. The warning does not stop you creating the competition. If the estimate cannot be worked out, the form says why and that you can still create the competition. An example is *Could not work out an estimate right now. You can still create the competition.*, with a **Try again** button.
 
@@ -859,13 +983,13 @@ Open **Competition calendar** from the dashboard to see every competition on its
 
 Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the **Open the calendar** button is on the dashboard of a new tournament.
 
-To add a competition, click an empty time on a day and choose **Add competition here**. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that covers it. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a [pause](#pauses).
+To add a competition, click an empty time on a day and choose **Add competition here**. The form opens with that day, start time and shiai-jo filled in. The start time is the half hour you clicked, or the end of a pause that holds the shiai-jo you clicked. **+ Add competition** above the calendar opens the form without them. Both bring you back to the calendar once the competition is created. The same click also offers a [pause](#pauses).
 
 If the server cannot be reached, the calendar opens from the copy this tablet saved. You can look at it, but you cannot add or move a competition, change a pause, or publish the calendar, until the connection is back.
 
-Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Number of days**.
+Until the tournament has a date, the calendar shows *Set the tournament date first.* in place of the days. Click **Edit tournament** and fill in **Start date (Day 1)** and **Duration in days**.
 
-![The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony and lunch are drawn as bands across each day. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect.](../../screenshots/mobile-calendar.png)
+![The competition calendar of a two-day tournament with shiai-jo A and B. A line at the top says it is not published, and Publish calendar sits beside Add a pause and Add competition. The opening ceremony is a band across each day. Lunch is staggered: a band over shiai-jo A from 12:30 and one over shiai-jo B from 13:00. A drawn competition has its times from the draw, and two dashed estimate blocks say how many entries they expect.](../../screenshots/mobile-calendar.png)
 
 When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.
 
@@ -876,7 +1000,8 @@ The calendar can also show the following:
 - **Not on the calendar**, a tray of competitions that cannot be placed yet. For example, one needs a start time or a date, or its date is outside the tournament. Each one names the reason, so open the competition's **Settings** to fix it. A line above the calendar tells you how many there are. It has a **Show them** button that scrolls to the tray.
 - **A competition of unknown length.** With nobody registered and no expected number, the calendar plans a competition for 10 entries. If its settings give no estimate for 10, for example because it needs at least 12 in a pool, it is drawn as a dotted block with a **?** and the words *No participants yet: length unknown*. The tray counts these too. Set **Expected participants** in its **Settings** to give it a length.
 - **Settings that could not be read.** A competition whose settings file cannot be read is left off the calendar. The notice gives its id, so you can check that competition's `config.md` file rather than think it was never created.
-- **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, or that its day is outside the tournament. **Change it** opens that pause so you can correct it.
+- **A pause the schedule skips**, in a line such as *Matches will not stop for Lunch: it has no start time.* The other reasons are that it has no length, that its start time could not be read, that its day is outside the tournament, or that it names a [shiai-jo the tournament no longer has](#a-pause-for-a-shiai-jo-that-is-gone). **Change it** opens that pause so you can correct it.
+- **A pause hidden behind competitions or another pause**, in a line such as *Lunch 12:00 to 13:00 is behind the competitions on Shiaijo B.* or *Staff drinks 18:00 to 18:30 is behind Closing party on Shiaijo A and B.* **Change it** opens that pause, so you can still reach a pause no band shows.
 
 ### Show the calendar to spectators
 
@@ -898,33 +1023,34 @@ Good to know:
 - A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.
 - In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it. Before you publish, the calendar there reads "Not published. Spectators see only competitions whose draw is made."
 
-![The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, the pauses as bands across each day, and each competition with its start and finish.](../../screenshots/public-calendar.png)
+![The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, and each competition with its start and finish. The opening ceremony is a band across each day, and each shiai-jo's lunch a band over its own column.](../../screenshots/public-calendar.png)
 
 Refer to [The Schedule page](../spectators/following.md#the-schedule-page) for how spectators use it.
 
 ### Moving a competition on the calendar
 
-Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press **Esc** to put it back. Each kind of device adds its own way:
+Drag a competition's block to another day, start time or shiai-jo. An outline on the calendar shows where it would land. Hold the block near the edge of the window to scroll to a time that is not on screen. Press **Esc** to put it back. When you drag a block, its start snaps to 5 minutes. A start that falls inside a pause on every shiai-jo the competition would use moves to the first time one of them is open. If any of them is open at that start, the start stays. Each kind of device adds its own way:
 
 - On a touch screen, press and hold the block first, then drag. Let go without dragging and the Move dialog opens.
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.
 - A phone shows no Move buttons: tap a block to open its competition.
 
-Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
+Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. Where a pause needs room for its words, that time is drawn taller across the whole day. The clock, lines, blocks and drag snapping follow, so a short pause can look taller than a longer match. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
 
-Pause times are drawn as bands across each day. A pause that the matches go on through is drawn lighter, and its band ends with *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
+Pause times are drawn as bands across each day, over the columns of the shiai-jo the pause holds. A pause for shiai-jo that are not neighbours, such as A and C, is drawn as one band for each run of neighbours, and a click on any of them opens that pause. A click on an empty time beside a band, on a shiai-jo with no pause, offers to add a competition or a pause there, not the pause. A competition's block shows a pause only where the pause holds one of that competition's shiai-jo. A pause that the matches go on through is drawn lighter and marked *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 
 ![The calendar on a phone: buttons for Day 1 and Day 2, the first day's shiai-jo A and B, and the Men's Individual block, with no Move button.](../../screenshots/mobile-calendar-phone.png)
 
-The Move dialog lets you pick the day, the start time and the shiai-jo. Starts snap to 5 minutes, and a start that falls inside a pause moves to the end of that pause.
+The Move dialog lets you pick the day, the start time and the shiai-jo. It keeps the start you type, even inside a pause, and the matches still wait for the pause.
 
-![The Move dialog for Women's Individual: the day, a start time of 11:00, shiai-jo A and B chosen, and the line Runs 11:00 to about 12:17, with Cancel and Move.](../../screenshots/mobile-calendar-move.png)
+![The Move dialog for Women's Individual: the day, a start time of 11:00, shiai-jo A and B chosen, and the line Runs 11:00 to about 12:34, with Cancel and Move.](../../screenshots/mobile-calendar-move.png)
 
-A competition that is already drawn moves by day and start time only, and keeps its shiai-jo. Its matches move with it. Each match gets the time the draw would give it at the new day and start, in the same order. Nothing else about the pools, the bracket or the competitor numbers changes. Before you confirm, the message shows each shiai-jo's old and new times. Its matches at their new times may overlap another competition on a shared shiai-jo. The Move dialog then names that competition and the shiai-jo, as it does for a competition not drawn yet. You can still move it. Some matches may no longer have the times a fresh draw would give them. The cause can be one of these:
+A competition that is already drawn moves by day and start time only, and keeps its shiai-jo. Its matches move with it. Each match gets the time the draw would give it at the new day and start, in the same order. A league keeps its order and its shiai-jo, so with a pause on only some of its shiai-jo its times can be later than a new draw's. The message does not warn about that ([see Staggered lunch](#staggered-lunch)). Nothing else about the pools, the bracket or the competitor numbers changes. Before you confirm, the message shows each shiai-jo's old and new times. Its matches at their new times may overlap another competition on a shared shiai-jo. The Move dialog then names that competition and the shiai-jo, as it does for a competition not drawn yet. You can still move it. Some matches may no longer have the times a fresh draw would give them. The cause can be one of these:
 
 - A time you set by hand.
 - A pause you added or changed.
 - Another competition you moved.
+- A draw made by an earlier version of the app.
 
 The message then says so, and those matches get new times too. If no match would change its time, the move is saved without asking. The competition and its matches are saved together, or not at all. Changing the **Date** or **Start time** in the competition's **Settings** does the same, with the same message before you save.
 
@@ -934,7 +1060,7 @@ A drawn competition cannot move, on the calendar or from its **Settings**, in th
 
 - Some of its matches would run past midnight at the new start, because a match time cannot show the next day. The message says *At that start some matches would run past midnight, which a match time cannot show. Choose an earlier start. Nothing was changed.*
 - Another competition plans a shared shiai-jo until after midnight on the new day. The message names that shiai-jo and competition.
-- It is a league whose stored match order no longer follows the draw's pattern, for example after you moved one of its matches to another shiai-jo. Such a league cannot be re-timed, and the message says its match order could not be read back.
+- It is a league with a match that has a side with no competitor recorded. Its match order cannot be read back, and the message says so. A league with a match you moved to another shiai-jo can be moved, and the match stays on the shiai-jo you gave it.
 
 In each case nothing is moved.
 
@@ -942,7 +1068,7 @@ In each case nothing is moved.
 
 After a move, a message names where the competition moved from and to. A line saying it was moved just now, with an **Undo** button, stays above the calendar. It stays until you move something else or leave the page. Undo puts the settings back. For a drawn competition, it also puts every match back to its exact earlier time. If anything changed in the meantime, such as a match time you edited, Undo says *Changed since the move; Undo not applied.* and changes nothing.
 
-![The calendar after the move: the line Moved Women's Individual just now, Undo puts it back where it was, and its Undo button, and the block in its new place before lunch.](../../screenshots/mobile-calendar-moved.png)
+![The calendar after the move: the line Moved Women's Individual just now, Undo puts it back where it was, and its Undo button, and the block in its new place, from 11:00 to about 12:34.](../../screenshots/mobile-calendar-moved.png)
 
 Someone else may have changed the competition after the calendar loaded (another screen, another device or its **Settings** page). The move is then refused with *This competition changed, reload it.* and nothing is moved. The **Settings** page does the same. If the competition changed somewhere else after you opened it, **Save** is refused, and the message lists what you had changed. Click **Reload** to see the current settings and make your change again.
 
@@ -950,7 +1076,7 @@ Someone else may have changed the competition after the calendar loaded (another
 
 Several competitions may be assigned the same shiai-jo. By default they run one after another, not on top of each other. When you draw a competition, its first match on a shared shiai-jo is placed no earlier than the planned end of the last match there of the competitions below. This counts every other competition on the same day that is already drawn there and starts at the same time or earlier. If two competitions have the same start time, the one drawn second goes after the one drawn first. Only competitions on the same day count. A tie-break or representative bout added later, and a later Swiss round, go after the competition's own matches. They are placed after the planned end of the last match the competition already has on that shiai-jo (a match you moved to a later time included). They therefore do not land on top of it or of the other competition.
 
-Scheduled times are clock times within one day. Another competition on a shared shiai-jo may be planned to run until midnight or later. The draw is then refused with a message naming the shiai-jo and that competition. Move this competition to another shiai-jo or day, or re-time the other one with **Auto-schedule competition**.
+Scheduled times are clock times within one day. Another competition on a shared shiai-jo may be planned to run until midnight or later. The draw is then refused with a message naming the shiai-jo and that competition. Move this competition to another shiai-jo or day, or [move the other one](#moving-a-competition-on-the-calendar) to another start time.
 
 The **Add competition** form fills in the start time for you. It is set to the latest planned end of the other same-day competitions that share one of the shiai-jo you pick. That uses the plan of the ones already drawn, and an estimate for those not yet drawn. If none shares a shiai-jo, it stays at 09:00. Change the start time yourself and your value stays. A start time filled in from a click on the competition calendar stays too. Changing the shiai-jo or date before you touch the start time recalculates it. The hint under the shiai-jo field repeats this. Competitions on the same shiai-jo run one after another, and the start time is filled in that way until you change it.
 
@@ -960,7 +1086,7 @@ A few limits apply:
 - A later phase (for example the knockout after the pools) is only placed after competitions that start no later than its own. Take an earlier-starting competition whose knockout is drawn after a later competition has taken the shiai-jo. Its knockout follows its own pool phase and can overlap the later one.
 - A start time you set by hand can still overlap another competition. The schedule warns about an overlap when you create or save settings.
 
-To re-time a competition, use **Auto-schedule competition** on the **Tournament schedule**. It is not held back by the other competitions. Use it after drawing in an unusual order, or to interleave competitions on one shiai-jo on purpose. It distributes that competition's matches across its shiai-jo by its own settings.
+To give a competition's matches new times by hand, use **Auto-schedule competition** on the **Tournament schedule**. It is not held back by the other competitions. Use it after drawing in an unusual order, or to interleave competitions on one shiai-jo on purpose. It spaces that competition's matches on each of its shiai-jo from the start time you give it, and it ignores pauses and the matches that feed a knockout match. To re-time a drawn competition by the rules of a draw, pauses included, [move it](#moving-a-competition-on-the-calendar) instead.
 
 On the spectator views, there is [one "Next up" bout per shiai-jo](../spectators/following.md#next-up-on-each-shiai-jo) across all competitions sharing that court. The public home page shows it as **Next**, with **Get ready** and **Go to court** behind it. Refer to [Now, Next, Get ready and Go to court](../spectators/following.md#now-next-get-ready-and-go-to-court).
 

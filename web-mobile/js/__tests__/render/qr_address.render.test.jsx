@@ -120,6 +120,37 @@ describe('MovedBanner', () => {
         expect(qr.refresh).toHaveBeenCalled();
     });
 
+    it('keeps the focus on This address is right while the save is out, and after it is refused', async () => {
+        let refuse;
+        req.confirmAddress.mockReturnValue(new Promise((_, reject) => { refuse = reject; }));
+        render(<MovedBanner qr={qrOf(status())} />);
+        const button = screen.getByRole('button', { name: ADDRESS_RIGHT_LABEL });
+        button.focus();
+        fireEvent.click(button);
+        await act(() => new Promise((r) => setTimeout(r, 100)));
+        fireEvent.click(button);
+        expect(req.confirmAddress).toHaveBeenCalledTimes(1);
+        await act(async () => refuse(new Error('No connection.')));
+        expect(screen.getByTestId('qr-moved-error')).toBeVisible();
+        expect(button).toHaveFocus();
+    });
+
+    it('moves the focus to the page heading when the confirmation takes the banner away', async () => {
+        req.confirmAddress.mockResolvedValue(status({ confirmation: { publicURL: OLD, addresses: ['10.0.4.37'], at: 5 } }));
+        const heading = document.createElement('h1');
+        heading.className = 'page-head__title';
+        document.body.appendChild(heading);
+        try {
+            render(<MovedBanner qr={qrOf(status())} />);
+            const button = screen.getByRole('button', { name: ADDRESS_RIGHT_LABEL });
+            button.focus();
+            fireEvent.click(button);
+            await waitFor(() => expect(heading).toHaveFocus());
+        } finally {
+            heading.remove();
+        }
+    });
+
     it('shows why a confirmation was refused, and reads again when the Public URL changed', async () => {
         const err = Object.assign(new Error('The Public URL changed. Check it and try again.'), { code: 'public_url_changed' });
         req.confirmAddress.mockRejectedValue(err);
@@ -276,7 +307,8 @@ describe('ReprintList', () => {
     });
 
     it('keeps the focus on its button when a printout made again keeps the list', async () => {
-        req.clearPrintRecords.mockResolvedValue({ records });
+        let answer;
+        req.clearPrintRecords.mockReturnValue(new Promise((r) => { answer = r; }));
         const heading = document.createElement('h1');
         heading.className = 'page-head__title';
         document.body.appendChild(heading);
@@ -286,7 +318,14 @@ describe('ReprintList', () => {
             const button = screen.getByRole('button', { name: REPRINTED_LABEL });
             button.focus();
             fireEvent.click(button);
-            await waitFor(() => expect(qr.apply).toHaveBeenCalledWith({ records }));
+            // The browser takes the focus off a disabled control at the next
+            // frame, and a real request outlasts many, so let some pass first.
+            await act(() => new Promise((r) => setTimeout(r, 100)));
+            expect(button).toHaveFocus();
+            fireEvent.click(button);
+            expect(req.clearPrintRecords).toHaveBeenCalledTimes(1);
+            await act(async () => answer({ records }));
+            expect(qr.apply).toHaveBeenCalledWith({ records });
             expect(button).toHaveFocus();
         } finally {
             heading.remove();

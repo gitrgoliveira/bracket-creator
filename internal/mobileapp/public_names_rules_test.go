@@ -589,8 +589,8 @@ func TestPublicNames_APostThatLeavesAStoredHidingDefaultAloneIsNotRefused(t *tes
 	assert.Equal(t, codePublicNamesSelfRun, codeOf(t, w))
 }
 
-// The create flow sends no default, so a POST over a tournament that exists and
-// names none keeps the stored default: it is no move to showing names, which
+// A POST over a tournament that exists and names no default (a self-run create
+// sends none) keeps the stored default: it is no move to showing names, which
 // would be answered 409 public_names_apply_confirm to a client that cannot
 // confirm it, and the competitions are left as they are.
 func TestPublicNames_APostThatNamesNoDefaultKeepsTheStoredOne(t *testing.T) {

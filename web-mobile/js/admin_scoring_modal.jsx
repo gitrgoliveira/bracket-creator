@@ -5,9 +5,12 @@
 //
 // Implementation lives in the sibling modules:
 //   admin_scoring_autosave.jsx   : autosave/sync infra
-//   admin_scoring_team.jsx       : TeamScoreEditorModal
+//   admin_scoring_team.jsx       : TeamScoreEditorModal (the editor; its state, props and wiring)
 //   admin_scoring_team_bouts.jsx : team bout and result rules
 //   admin_scoring_team_kachinuki.jsx: team kachinuki rules
+//   admin_scoring_team_*.jsx     : the rest of the team editor, split out of it, one job
+//                                  each (frame, bout row, dock, panels, rows, labels,
+//                                  members, lineups, sync, taps, writes, kachinuki mode)
 //   admin_scoring_individual.jsx: ScoreEditorModal (individual editor)
 
 import { ScoreEditorModal } from './admin_scoring_individual.jsx';

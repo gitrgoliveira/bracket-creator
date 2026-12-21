@@ -147,8 +147,20 @@ const CHECK_MODULES = [
   'admin_schedule_pacing.jsx',
   'admin_schedule_page.jsx',
   'admin_schedule_utils.jsx',
+  'admin_scoring_team_bout_row.jsx',
   'admin_scoring_team_bouts.jsx',
+  'admin_scoring_team_dock.jsx',
+  'admin_scoring_team_frame.jsx',
   'admin_scoring_team_kachinuki.jsx',
+  'admin_scoring_team_kachinuki_mode.jsx',
+  'admin_scoring_team_labels.jsx',
+  'admin_scoring_team_lineups.jsx',
+  'admin_scoring_team_members.jsx',
+  'admin_scoring_team_panels.jsx',
+  'admin_scoring_team_rows.jsx',
+  'admin_scoring_team_sync.jsx',
+  'admin_scoring_team_taps.jsx',
+  'admin_scoring_team_writes.jsx',
   'admin_shiaijo_calls.jsx',
   'admin_shiaijo_control.jsx',
   'admin_shiaijo_context.jsx',
@@ -182,6 +194,7 @@ const CHECK_MODULES = [
   'barred_match_notice.jsx',
   'base_sender_lease.jsx',
   'blob_download.jsx',
+  'branding_theme.jsx',
   'bronze_feeders.jsx',
   'bundle_crossing.jsx',
   'bundle_operator.jsx',
@@ -274,6 +287,9 @@ const CHECK_MODULES = [
   'timer_pool.jsx',
   'toast_queue.jsx',
   'told_taps.jsx',
+  // bc-tfrm: the new tournament form, and the sections it shares with Edit details.
+  'tournament_create.jsx',
+  'tournament_form.jsx',
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',
   'unsaved_entries.jsx',
@@ -388,11 +404,11 @@ export const LAST_IMPORT = 'app.jsx';
 // viewer reads through window.* (hasBothSides, the date helpers), the score
 // editor family the self-run public score sheet opens (ScoreEditorModal and
 // the editors and helpers it imports, with the lineup helpers its team editor
-// resolves members through, window.AdminLineupHelpers), and the branding
-// defaults app.jsx imports. Any other admin_* module in the viewer bundle fails
-// the check.
+// resolves members through, window.AdminLineupHelpers). The branding
+// defaults app.jsx imports live in the branding_theme leaf, so the branding
+// form (admin_branding.jsx) is not here. Any other admin_* module in the
+// viewer bundle fails the check.
 export const VIEWER_ADMIN_MODULES = new Set([
-  'admin_branding.jsx',
   'admin_helpers.jsx',
   'admin_lineup.jsx',
   'admin_scoring_autosave.jsx',
@@ -401,8 +417,20 @@ export const VIEWER_ADMIN_MODULES = new Set([
   'admin_scoring_modal.jsx',
   'admin_scoring_shared.jsx',
   'admin_scoring_team.jsx',
+  'admin_scoring_team_bout_row.jsx',
   'admin_scoring_team_bouts.jsx',
+  'admin_scoring_team_dock.jsx',
+  'admin_scoring_team_frame.jsx',
   'admin_scoring_team_kachinuki.jsx',
+  'admin_scoring_team_kachinuki_mode.jsx',
+  'admin_scoring_team_labels.jsx',
+  'admin_scoring_team_lineups.jsx',
+  'admin_scoring_team_members.jsx',
+  'admin_scoring_team_panels.jsx',
+  'admin_scoring_team_rows.jsx',
+  'admin_scoring_team_sync.jsx',
+  'admin_scoring_team_taps.jsx',
+  'admin_scoring_team_writes.jsx',
 ]);
 
 // relativeImports: every sibling module a module's comment-free source loads,

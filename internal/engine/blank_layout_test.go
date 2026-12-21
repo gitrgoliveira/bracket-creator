@@ -572,3 +572,81 @@ func TestBlankLayout_RefusesWhatTheDrawRefuses(t *testing.T) {
 		})
 	}
 }
+
+// The blank template deals a league as the draw deals it: with the pauses on
+// some of its shiaijo and the floors other competitions leave, the template's
+// matches are in the draw's order, on the draw's shiaijo.
+func TestBlankLayout_ALeagueIsDealtAsTheDrawDealsIt(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	tourn := &state.Tournament{
+		Date: "01-07-2026", Courts: []string{"A", "B"},
+		Pauses: []state.Pause{{Name: "Briefing A", Start: "09:10", Length: "50m", Courts: []string{"A"}}},
+	}
+	require.NoError(t, store.SaveTournament(tourn))
+	createTestCompetition(t, store, "early", state.CompFormatMixed, 4, func(c *state.Competition) {
+		c.Courts, c.Date, c.StartTime = []string{"B"}, "01-07-2026", "08:00"
+	})
+	saveTestParticipants(t, store, "early", []string{"E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8"})
+	require.NoError(t, eng.GenerateDraw("early"))
+
+	league := func(c *state.Competition) {
+		c.Courts, c.Date, c.StartTime, c.ExpectedParticipants = []string{"A", "B"}, "01-07-2026", "09:00", 6
+	}
+	// The template is laid out before the twin is drawn, which would hold the
+	// same shiaijo.
+	createTestCompetition(t, store, "blank", state.CompFormatLeague, 6, league)
+	comp, err := store.LoadCompetition("blank")
+	require.NoError(t, err)
+	stored, err := store.LoadTournament()
+	require.NoError(t, err)
+	floor, err := eng.courtFloorFor(comp, stored)
+	require.NoError(t, err)
+	require.NotEmpty(t, floor, "the fixture needs a floor on B")
+	layout, err := blankDraw(comp, stored, comp.Courts, 6, floor, nil, nil)
+	require.NoError(t, err)
+
+	createTestCompetition(t, store, "drawn", state.CompFormatLeague, 6, league)
+	require.NoError(t, store.SaveParticipants("drawn", drawnRoster(6)))
+	require.NoError(t, eng.GenerateDraw("drawn"))
+	drawn, err := store.LoadPoolMatches("drawn")
+	require.NoError(t, err)
+
+	require.Len(t, layout.poolMatches, len(drawn))
+	sawPausedB := false
+	for i := range drawn {
+		assert.Equal(t, drawn[i].ID, layout.poolMatches[i].ID)
+		assert.Equal(t, drawn[i].Court, layout.poolMatches[i].Court, "match %s", drawn[i].ID)
+		assert.Equal(t, drawn[i].ScheduledAt, layout.poolMatches[i].ScheduledAt, "match %s", drawn[i].ID)
+		if drawn[i].Court == "B" && drawn[i].ScheduledAt < "10:00" {
+			sawPausedB = true
+		}
+	}
+	assert.True(t, sawPausedB, "the fixture must deal onto B during A's briefing, or it compares no pause")
+}
+
+// A shiaijo another competition holds past midnight refuses the draw, but not
+// the blank template, which prints no times: it is laid out without the
+// floors.
+func TestBlankLayout_BesideACompetitionPastMidnightIsStillPrinted(t *testing.T) {
+	eng, store, _ := setupTestEngine(t)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Date: "2026-11-01"}))
+	createTestCompetition(t, store, "comp-late", state.CompFormatLeague, 3, func(c *state.Competition) {
+		c.Date, c.Courts, c.StartTime = "2026-11-01", []string{"A"}, "21:00"
+		c.PoolMatchDurationSeconds = 180
+		c.Status = state.CompStatusDrawReady
+	})
+	require.NoError(t, store.SavePoolMatches("comp-late", []state.MatchResult{
+		{ID: "Pool A-0", Court: "A", ScheduledAt: "23:50", Status: state.MatchStatusScheduled},
+		{ID: "Pool A-1", Court: "A", ScheduledAt: "23:58", Status: state.MatchStatusScheduled},
+	}))
+	for _, format := range []string{state.CompFormatLeague, state.CompFormatMixed} {
+		createTestCompetition(t, store, "next-"+format, format, 3, func(c *state.Competition) {
+			c.Date, c.Courts, c.StartTime, c.ExpectedParticipants = "2026-11-01", []string{"A"}, "22:00", 6
+		})
+		_, err := eng.ExportCompetitionXlsx("next-" + format)
+		require.NoErrorf(t, err, "%s: the template is printed", format)
+
+		saveTestParticipants(t, store, "next-"+format, []string{"Dave", "Eve", "Frank", "Grace", "Heidi", "Ivan"})
+		assert.ErrorIsf(t, eng.GenerateDraw("next-"+format), state.ErrCourtFloorPastMidnight, "%s: the draw is refused", format)
+	}
+}

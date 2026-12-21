@@ -4,7 +4,7 @@
 // sits, and how a day is written. No React, and nothing that moves a
 // competition (calendar_move.jsx), since the public pages load this.
 
-import { overlaps } from './calendar_rules.jsx';
+import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { andList } from './list_phrase.jsx';
 
 export const MIN_LANE_PX = 110;
@@ -29,8 +29,40 @@ export const CASCADE_PX = 24;
 // A block that starts this close below an earlier one it overlaps would hide
 // the earlier one's name and time, so it is inset to half the earlier block.
 export const NEAR_START_PX = 60;
-// One minute of the day is one pixel of the grid.
+// One minute of the day is one pixel of the grid, except where a pause's words
+// need more room (timeScale).
 export const PX_PER_MINUTE = 1;
+
+/**
+ * Where each minute of a day sits down the grid, from the top of its first
+ * minute (startMin): one pixel a minute, except where a pause needs more room
+ * for its words. needs is [{ start, end, px }], the least height [start, end)
+ * is drawn at; where several overlap, the tallest wins, and the clock, the
+ * lines and every block move together. px(minute) is that minute's place and
+ * minutes(y) the minute at a place, both whole-day figures (a minute before
+ * startMin or past the last need keeps the one pixel a minute).
+ */
+export function timeScale(startMin, needs = []) {
+  const edges = [startMin, ...[...new Set(needs.flatMap((n) => [n.start, n.end]))]
+    .filter((m) => m > startMin).sort((a, b) => a - b)];
+  const density = edges.map((from, i) => (i === edges.length - 1 ? PX_PER_MINUTE
+    : Math.max(PX_PER_MINUTE, ...needs.filter((n) => n.start <= from && edges[i + 1] <= n.end)
+      .map((n) => n.px / (n.end - n.start)))));
+  const at = [0];
+  edges.forEach((from, i) => { if (i < edges.length - 1) at.push(at[i] + (edges[i + 1] - from) * density[i]); });
+  return {
+    px(minute) {
+      if (minute <= startMin) return (minute - startMin) * PX_PER_MINUTE;
+      const i = edges.filter((e) => e <= minute).length - 1;
+      return at[i] + (minute - edges[i]) * density[i];
+    },
+    minutes(y) {
+      if (y <= 0) return startMin + y / PX_PER_MINUTE;
+      const i = at.filter((a) => a <= y).length - 1;
+      return edges[i] + (y - at[i]) / density[i];
+    },
+  };
+}
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -249,7 +281,7 @@ export function placementSpan(placement) {
 /**
  * Computes block coordinates and clipping for placed competitions.
  */
-export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, startHour, endHour }) {
+export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, startHour, endHour, scale = timeScale(startHour * 60) }) {
   const visibleDayNums = new Set((visibleDays || []).map(d => d.day));
   const comps = calendar?.competitions || [];
   const compMap = new Map(comps.map(c => [c.id, c]));
@@ -279,8 +311,8 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
     const maxRangeEnd = Math.min(1440, endHour * 60);
     const effectiveEnd = Math.min(endMins, maxRangeEnd);
 
-    const top = (effectiveStart - startHour * 60) * PX_PER_MINUTE;
-    const rawHeight = Math.max(0, (effectiveEnd - effectiveStart) * PX_PER_MINUTE);
+    const top = scale.px(effectiveStart);
+    const rawHeight = Math.max(0, scale.px(effectiveEnd) - top);
     const height = isPlaceholder ? Math.max(PLACEHOLDER_MIN_PX, rawHeight) : rawHeight;
 
     const pastMidnight = !!c.placement.pastMidnight || endMins > 1440;
@@ -398,20 +430,333 @@ export function fitBlockLines(root) {
   });
 }
 
+// The boxes a line's words are drawn in, as the browser lays them out: the
+// line's own box is the block's whole width, but its words fill only the start
+// of it. Cut at the line's bottom, since a line clamped to fewer lines still
+// has its cut words laid out.
+function wordRects(el) {
+  const box = el.getBoundingClientRect();
+  if (typeof Node === 'undefined' || !(el instanceof Node) || !el.ownerDocument?.createRange) return [box];
+  const range = el.ownerDocument.createRange();
+  range.selectNodeContents(el);
+  if (typeof range.getClientRects !== 'function') return [box];
+  const rects = Array.from(range.getClientRects()).filter((r) => r.right > r.left && r.top < box.bottom);
+  return rects.length > 0 ? rects : [box];
+}
+
 /**
- * The lane a pause band's name goes in: the first one no block covers during
- * the pause, or the first lane when every lane is covered (each block then
- * names the pause in its own strip).
+ * Leaves out the name of a pause strip inside a block where the block's own
+ * words run, or its Move button sits: the name sits at the strip's right edge,
+ * so it is left out only where a word of a line (or the button) is printed
+ * under it, across and down. Measured as drawn, since how far a block's text
+ * runs down depends on its width.
  */
-export function pauseLabelLane(blocks, laneCount, start, end) {
-  const covered = new Set();
-  for (const b of blocks || []) {
-    if (b.startMins < end && start < b.endMins) {
-      for (let i = b.minCourtIdx; i <= b.maxCourtIdx; i++) covered.add(i);
+export function fitStripNames(root) {
+  if (!root) return;
+  const meets = (r, mine) => r.top < mine.bottom && r.bottom > mine.top
+    && r.left < mine.right && r.right > mine.left;
+  root.querySelectorAll('.cal-block-pause-strip__name').forEach((nameEl) => {
+    nameEl.style.visibility = '';
+    const block = nameEl.closest('.cal-block');
+    const content = block?.querySelector('.cal-block__content');
+    if (!content) return;
+    const mine = nameEl.getBoundingClientRect();
+    const slot = block.querySelector('.cal-block__move-slot');
+    const under = Array.from(content.children).some((el) => el.offsetHeight > 0
+      && wordRects(el).some((r) => meets(r, mine)))
+      || (slot?.offsetHeight > 0 && meets(slot.getBoundingClientRect(), mine));
+    if (under) nameEl.style.visibility = 'hidden';
+  });
+}
+
+/** A block's lines kept to whole lines (fitBlockLines), then the pause names clear of them. */
+export function fitBlockText(root) {
+  fitBlockLines(root);
+  fitStripNames(root);
+}
+
+// The minutes a block's box covers: its own, and for a placeholder its least
+// height (PLACEHOLDER_MIN_PX) running past its end. At one pixel a minute or
+// denser, so a free stretch by these minutes is free as drawn.
+const blockMinutes = (b) => [
+  b.startMins,
+  b.isPlaceholder ? Math.max(b.endMins, b.startMins + PLACEHOLDER_MIN_PX / PX_PER_MINUTE) : b.endMins,
+];
+
+const candidateLanes = (laneCount, candidates) => (Array.isArray(candidates)
+  ? candidates
+  : Array.from({ length: laneCount }, (_, i) => i));
+
+/**
+ * The lane and free minute stretch { lane, from, to } a pause band's name goes
+ * in: among candidates (or every lane 0..laneCount-1 when omitted), the lane
+ * with the longest stretch of [start, end) no block covers (ties go to the
+ * earlier lane), or null when even the best stretch is shorter than
+ * Math.min(PAUSE_REACHABLE_MINS, end - start).
+ */
+export function pauseLabelStretch(blocks, laneCount, start, end, candidates) {
+  if (end <= start) return null;
+  const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
+  const lanes = candidateLanes(laneCount, candidates);
+  let best = null;
+  for (const lane of lanes) {
+    const stretch = longestFreeStretch(blocks, lane, start, end);
+    const len = stretch.to - stretch.from;
+    if (len >= need && (!best || len > best.to - best.from)) {
+      best = { lane, from: stretch.from, to: stretch.to };
     }
   }
-  for (let i = 0; i < laneCount; i++) if (!covered.has(i)) return i;
-  return 0;
+  return best;
+}
+
+/**
+ * The lane a pause band's name goes in: pauseLabelStretch's lane, or null when
+ * no candidate lane has a reachable free stretch during the pause. When
+ * candidates is omitted, every lane 0..laneCount-1 is considered.
+ */
+export function pauseLabelLane(blocks, laneCount, start, end, candidates) {
+  return pauseLabelStretch(blocks, laneCount, start, end, candidates)?.lane ?? null;
+}
+
+/**
+ * How a pause is named on the calendar and its notices: its own name when
+ * set, "Pause N" from its 0-based index when it has none, or "Pause".
+ */
+export function pauseLineName(p) {
+  const name = typeof p?.name === 'string' ? p.name.trim() : '';
+  if (name) return name;
+  return Number.isInteger(p?.index) ? `Pause ${p.index + 1}` : 'Pause';
+}
+
+/**
+ * How many lanes from labelLane on, up to lastLane, stay free of blocks during
+ * the pause: the width a pause band's name can take without going under a
+ * block. Always at least the label's own lane.
+ */
+export function pauseLabelSpan(blocks, labelLane, lastLane, start, end) {
+  const free = (i) => !(blocks || []).some((b) => {
+    const [bs, be] = blockMinutes(b);
+    return bs < end && start < be && b.minCourtIdx <= i && i <= b.maxCourtIdx;
+  });
+  let n = 1;
+  while (labelLane + n <= lastLane && free(labelLane + n)) n += 1;
+  return n;
+}
+
+// What a pause band's words take: a line's height (the band's own CSS), the
+// band's two borders, and a width each character is reckoned to need (a little
+// over the 11 px type's average, so the box is never short).
+const PAUSE_LINE_PX = 15;
+const PAUSE_BORDER_PX = 2;
+// Words on two lines or more get this much air above and below them.
+const PAUSE_WRAP_PAD_PX = 4;
+const PAUSE_CHAR_PX = 6.5;
+// The side space the label leaves inside its columns.
+const PAUSE_LABEL_SIDE_PX = 16;
+// The least a pause band is drawn at: it is a button on the organiser's page,
+// and WCAG 2.5.8 wants a touch target of 24 px.
+const PAUSE_TOUCH_PX = 24;
+
+/**
+ * How many lines words take in room px, wrapped as a browser wraps them: word
+ * by word, a word that does not fit the line going to the next, and a word
+ * wider than a line broken where the line ends. Counting characters over the
+ * room instead came out a line short, since a line is left part empty.
+ */
+export function pauseWrapLines(text, room) {
+  let lines = 1;
+  let used = 0;
+  String(text).split(/\s+/).filter(Boolean).forEach((word) => {
+    const w = word.length * PAUSE_CHAR_PX;
+    if (used > 0 && used + PAUSE_CHAR_PX + w <= room) {
+      used += PAUSE_CHAR_PX + w;
+      return;
+    }
+    if (used > 0) lines += 1;
+    const extra = Math.max(0, Math.ceil(w / room) - 1);
+    lines += extra;
+    used = w - extra * room;
+  });
+  return lines;
+}
+
+/**
+ * The pause bands drawn after others (laterBreaks, in drawing order), which
+ * print over an earlier band's words and take its presses, as the stretches
+ * pauseLabelStretch and pauseLabelSpan read from blocks. A band that matches go
+ * on through has a clear background but is still a full-size band on top, with
+ * its own name, so it covers as the others do.
+ */
+export function laterBandCovers(laterBreaks, courts) {
+  return (laterBreaks || []).flatMap((b) => pauseLaneRuns(b, courts).map((run) => ({
+    startMins: pauseStart(b), endMins: pauseEnd(b), minCourtIdx: run.first, maxCourtIdx: run.last,
+  })));
+}
+
+/**
+ * Where a pause band's words go and how tall the box must be to show them whole
+ * ({ lane, from, to, span, lines, height }, lane null when no candidate lane
+ * has a reachable free stretch; candidates may be omitted for every lane
+ * 0..laneCount-1). The words wrap inside the columns no block covers during the
+ * stretch, so a short stretch in a narrow column can need more lines than its
+ * time is tall: the calendar then makes that stretch taller (timeScale) rather
+ * than cut them.
+ */
+export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, laneWidth) {
+  const lanes = candidateLanes(laneCount, candidates);
+  const stretch = pauseLabelStretch(blocks, laneCount, start, end, lanes);
+  if (!stretch) return { lane: null, span: 0, lines: 1, height: 0 };
+  const { lane, from, to } = stretch;
+  const span = pauseLabelSpan(blocks, lane, lanes[lanes.length - 1], from, to);
+  const room = Math.max(1, span * laneWidth - PAUSE_LABEL_SIDE_PX);
+  const lines = pauseWrapLines(text, room);
+  const pad = lines > 1 ? 2 * PAUSE_WRAP_PAD_PX : 0;
+  return { lane, from, to, span, lines, height: Math.max(PAUSE_TOUCH_PX, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad) };
+}
+
+// A pause on some shiaijo only: the calendar's data names them only then.
+export const isPartPause = (b) => Array.isArray(b.courts);
+export const pauseStart = (b) => b.startMins ?? b.StartMins;
+export const pauseEnd = (b) => b.endMins ?? b.EndMins;
+
+/**
+ * What a pause band says. On a few columns the words wrap, so a pause for some
+ * shiaijo gives what it is before its times, which the clock beside it shows too.
+ */
+export function pauseBandText(b) {
+  const name = pauseLineName(b);
+  const when = `${b.start} to ${b.end}`;
+  return isPartPause(b)
+    ? `${name}${b.matchesGoOn ? ' (matches go on)' : ''} ${when}`
+    : `${name} ${when}${b.matchesGoOn ? ' · matches go on' : ''}`;
+}
+
+/** The lanes of a run ({ first, last }) in order. */
+export const runLanes = (run) => Array.from({ length: run.last - run.first + 1 }, (_, i) => run.first + i);
+
+/**
+ * The room the pauses need for their words, as timeScale's needs: for each
+ * band over a run of lanes on a day (a pause for every shiaijo is one run over
+ * all of them), the height its words take where no block covers them. blocks are the day's placed blocks (their minutes,
+ * lanes and whether they are placeholders are all it reads).
+ */
+export function pauseNeeds({ days, blocks, courts, laneWidth }) {
+  return (days || []).flatMap((day) => {
+    const onDay = blocks.filter((b) => b.day === day.day);
+    return (day.breaks || []).flatMap((b, i, all) => pauseLaneRuns(b, courts).flatMap((run) => {
+      // Later bands paint over this one, so its words keep clear of them.
+      const covers = [...onDay, ...laterBandCovers(all.slice(i + 1), courts)];
+      const fit = pauseLabelFit(covers, courts.length, pauseStart(b), pauseEnd(b), runLanes(run), pauseBandText(b), laneWidth);
+      return fit.lane === null ? [] : [{ start: fit.from, end: fit.to, px: fit.height }];
+    }));
+  });
+}
+
+/**
+ * The runs of neighbouring lanes a pause is drawn over, [{ first, last }] in
+ * lane order: one run over every lane for a pause with no shiaijo of its own,
+ * one for each group of neighbouring columns it holds otherwise (windowHolds),
+ * none when it holds no column.
+ */
+export function pauseLaneRuns(pause, courts) {
+  const runs = [];
+  (courts || []).forEach((court, i) => {
+    if (!windowHolds(pause, court)) return;
+    const open = runs[runs.length - 1];
+    if (open && open.last === i - 1) open.last = i;
+    else runs.push({ first: i, last: i });
+  });
+  return runs;
+}
+
+// The least of a pause's band, in minutes, that has to show for a press to
+// find it (the whole pause when it is shorter).
+export const PAUSE_REACHABLE_MINS = 10;
+
+// The longest stretch { from, to } of [start, end) that no block covers on lane.
+// A block covers every lane from its first shiaijo to its last, and the minutes
+// blockMinutes(b) gives. On equal lengths the earlier stretch wins.
+function longestFreeStretch(blocks, lane, start, end) {
+  const covered = (blocks || [])
+    .filter((b) => b.minCourtIdx <= lane && lane <= b.maxCourtIdx)
+    .map((b) => {
+      const [bs, be] = blockMinutes(b);
+      return [Math.max(start, bs), Math.min(end, be)];
+    })
+    .filter(([s, e]) => s < e)
+    .sort((x, y) => x[0] - y[0]);
+  let best = { from: start, to: start };
+  let free = start;
+  const offer = (from, to) => {
+    if (to - from > best.to - best.from) best = { from, to };
+  };
+  for (const [s, e] of covered) {
+    offer(free, s);
+    free = Math.max(free, e);
+  }
+  offer(free, end);
+  return best;
+}
+
+// Whether a cover (a placed block or a later band) lies over a pause's
+// minutes in any of its lanes.
+const coversPause = (cover, start, end, lanes) => {
+  const [cs, ce] = blockMinutes(cover);
+  return cs < end && start < ce && lanes.some((l) => cover.minCourtIdx <= l && l <= cover.maxCourtIdx);
+};
+
+/**
+ * The pauses no press can reach on the calendar, each once, as its calendar
+ * break (the first day's): on every day it falls on, competitions cover every
+ * column it holds, so no free stretch of PAUSE_REACHABLE_MINS (or the whole
+ * pause) shows anywhere on its band. A later pause's opaque band covers an
+ * earlier one as a competition does. Judged on every day of the tournament,
+ * not only the days on screen, and on exact minutes. Each carries `days`, the
+ * days it falls on, and `behind`, what hides it: { competitions, pauses } (the
+ * names of the later pauses over it).
+ */
+export function coveredPauses(calendar, hourRange) {
+  const courts = calendar?.courts || [];
+  const days = calendar?.days || [];
+  const blocks = computeBlocksLayout({
+    calendar, visibleDays: days, courts, laneWidth: 1,
+    startHour: hourRange.startHour, endHour: hourRange.endHour,
+  });
+  const seen = new Map();
+  for (const day of days) {
+    const onDay = blocks.filter((b) => b.day === day.day);
+    const breaks = day.breaks || [];
+    breaks.forEach((p, i) => {
+      const start = pauseStart(p);
+      const end = pauseEnd(p);
+      const need = Math.min(PAUSE_REACHABLE_MINS, end - start);
+      const runs = pauseLaneRuns(p, courts);
+      // Bands drawn after this one paint over it, as competitions do.
+      const later = breaks.slice(i + 1);
+      const covers = [...onDay, ...laterBandCovers(later, courts)];
+      const shows = runs.some((run) => runLanes(run).some((lane) => {
+        const stretch = longestFreeStretch(covers, lane, start, end);
+        return stretch.to - stretch.from >= need;
+      }));
+      const lanes = runs.flatMap(runLanes);
+      const behind = {
+        competitions: onDay.some((b) => coversPause(b, start, end, lanes)),
+        pauses: later
+          .filter((b) => laterBandCovers([b], courts).some((c) => coversPause(c, start, end, lanes)))
+          .map(pauseLineName),
+      };
+      const was = seen.get(p.index);
+      if (was) {
+        was.shows = was.shows || shows;
+        was.pause.days.push(day.day);
+        was.behind.competitions = was.behind.competitions || behind.competitions;
+        was.behind.pauses = [...new Set([...was.behind.pauses, ...behind.pauses])];
+      } else {
+        seen.set(p.index, { pause: { ...p, days: [day.day] }, shows, behind: { ...behind, pauses: [...new Set(behind.pauses)] } });
+      }
+    });
+  }
+  return [...seen.values()].filter((s) => !s.shows).map((s) => ({ ...s.pause, behind: s.behind }));
 }
 
 /**
@@ -499,14 +844,20 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
   const paging = computePaging({ days, daysShown, page });
   const offScreenOverlaps = detectOffScreenOverlaps({ calendar, currentPageDays: paging.visibleDays });
 
-  const placedBlocks = computeBlocksLayout({
+  const blockArgs = {
     calendar,
     visibleDays: paging.visibleDays,
     courts,
     laneWidth,
     startHour: hourRange.startHour,
     endHour: hourRange.endHour,
-  });
+  };
+  // Where the blocks sit decides which columns a pause's words can use, and
+  // those decide how much room the pause needs, so the blocks are placed twice.
+  const scale = timeScale(hourRange.startHour * 60, pauseNeeds({
+    days: paging.visibleDays, blocks: computeBlocksLayout(blockArgs), courts, laneWidth,
+  }));
+  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale });
 
   return {
     isPhone,
@@ -515,6 +866,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     dayGridWidth,
     lanesScrollSideways,
     hourRange,
+    scale,
     paging,
     offScreenOverlaps,
     placedBlocks,

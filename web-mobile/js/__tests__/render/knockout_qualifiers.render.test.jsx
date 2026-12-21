@@ -301,7 +301,7 @@ describe('who the numbers are about', () => {
 
   it('Settings: the people entered and their seeds', async () => {
     const view = await mountSettingsOf(mixed({ players: players(34, (i) => (i < 2 ? { seed: i + 1 } : {})), expectedParticipants: 60, courts: ['A', 'B'] }));
-    expect(lastShape()).toMatchObject({ participants: 34, seeds: '1,2', courts: 2 });
+    expect(lastShape()).toMatchObject({ participants: 34, seeds: '1,2', courts: ['A', 'B'] });
     expect(basis(view)).toContain('Counted from the 34 people entered. If that number changes, so does this.');
   });
 

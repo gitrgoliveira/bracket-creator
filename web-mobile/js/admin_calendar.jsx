@@ -4,7 +4,7 @@
 
 import { formatClockHHMM } from './calendar_rules.jsx';
 import {
-  CLOCK_COL_PX, PHONE_MAX_PX, PX_PER_MINUTE, calendarLayout, fitBlockLines, formatDayDate, getNextDayFormatted, withContentKeys,
+  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockText, formatDayDate, getNextDayFormatted, pauseLineName,
 } from './calendar_layout.jsx';
 import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
 import { andList } from './list_phrase.jsx';
@@ -14,7 +14,7 @@ import {
   saveMove, shiftClock, slotAt, undoMove, withPendingMove,
 } from './calendar_move.jsx';
 import { readRetimePreview } from './retime_warning.jsx';
-import { MAX_PAUSES } from './pause_rules.jsx';
+import { MAX_PAUSES, onlyOnShiaijo } from './pause_rules.jsx';
 import { PauseDialog, SlotMenu } from './pause_dialog.jsx';
 import { Icon } from './icon.jsx';
 import { UpdateNotice } from './admin_update_notice.jsx';
@@ -48,6 +48,23 @@ export function touchMoveFits(height, narrow) {
 }
 export const REFRESH_DEBOUNCE_MS = 1000;
 
+/**
+ * The drawn competitions the pause form lists ("Already drawn, keeps its
+ * times"), each { name, courts } with its real shiaijo: the calendar's, which
+ * are its own (the tournament's when it has none) and any a match was moved
+ * to, or, for one the calendar could not place, its own or the tournament's.
+ */
+export function drawnForPauseForm(tournament, calendar) {
+  const placed = new Map((calendar?.competitions || []).map((c) => [c.id, c.placement?.courts || []]));
+  return (tournament?.competitions || [])
+    .filter((c) => c.status && c.status !== 'setup')
+    .map((c) => {
+      const onCalendar = placed.get(c.id) || [];
+      const own = Array.isArray(c.courts) && c.courts.length ? c.courts : (tournament.courts || []);
+      return { name: c.name, courts: onCalendar.length ? onCalendar : own };
+    });
+}
+
 const CALENDAR_SSE_EVENTS = new Set([
   'tournament_updated',
   'schedule_updated',
@@ -78,6 +95,52 @@ export function formatUnusedPauseReason(reason) {
     default:
       return 'it cannot be placed on the schedule.';
   }
+}
+
+// A pause's name, with its clock times when both are known (e.g. two staggered
+// lunches, or a pause hidden behind competitions).
+const pauseTimedName = (p) => (p.start && p.end
+  ? `${pauseLineName(p)} ${p.start} to ${p.end}`
+  : pauseLineName(p));
+
+/**
+ * The line above the calendar for a pause the schedule skips, or skips on
+ * some shiaijo: unusedPauses' entry p. A pause naming a shiaijo the tournament
+ * no longer has names it, and says where the pause still stops matches.
+ */
+export function unusedPauseText(p) {
+  if (p.reason !== 'shiaijo_not_in_tournament') {
+    return `Matches will not stop for ${pauseLineName(p)}: ${formatUnusedPauseReason(p.reason)}`;
+  }
+  const name = pauseTimedName(p);
+  const gone = p.courts || [];
+  const several = gone.length > 1;
+  if (p.appliesElsewhere) {
+    return `Matches will not stop for ${name} on Shiaijo ${andList(gone)}: ${several ? 'they are' : 'it is'} no longer in the tournament.`;
+  }
+  return `Matches will not stop for ${name}: Shiaijo ${andList(gone)} ${several ? 'are' : 'is'} no longer in the tournament.`;
+}
+
+/**
+ * The line above the calendar for a pause competitions or later pauses hide
+ * (coveredPauses' entry p), so it can still be opened: it says what it is
+ * behind. On a tournament of several days it names the day of a pause that
+ * falls on one only.
+ */
+export function coveredPauseText(p, dayCount) {
+  const day = dayCount > 1 && p.days?.length === 1 ? ` on Day ${p.days[0]}` : '';
+  const on = Array.isArray(p.courts) ? ` on Shiaijo ${andList(p.courts)}` : '';
+  const { competitions, pauses } = p.behind;
+  const by = competitions || pauses.length === 0 ? ['the competitions', ...pauses] : pauses;
+  return `${pauseTimedName(p)}${day} is behind ${andList(by)}${on}.`;
+}
+
+/**
+ * Accessible name for the "Change it" button beside a pause notice: keeps
+ * the visible text first and names the pause (and its times when set).
+ */
+export function pauseChangeLabel(p) {
+  return `Change it: ${pauseTimedName(p)}`;
 }
 
 /**
@@ -319,16 +382,22 @@ export function AdminCalendarPage({
       phone: isPhoneScreen,
     });
   }, [shown, containerWidth, frameWidth, activePage, isPhoneScreen]);
+  // The pauses competitions hide on every day they fall on, the days off
+  // screen included: a line above the calendar opens them.
+  const hiddenPauses = useMemo(
+    () => (shown ? coveredPauses(shown, layout.hourRange) : []),
+    [shown, layout.hourRange],
+  );
 
   const refitBlock = useCallback((e) => {
     const el = e.currentTarget;
-    requestAnimationFrame(() => fitBlockLines(el));
+    requestAnimationFrame(() => fitBlockText(el));
   }, []);
 
   // A block shows only whole lines: the line its height cuts through is
   // clamped to the lines that fit, and the lines after it are left out.
   useEffect(() => {
-    fitBlockLines(containerRef.current);
+    fitBlockText(containerRef.current);
   }, [layout]);
 
   // Slop detection for click vs drag
@@ -477,7 +546,7 @@ export function AdminCalendarPage({
       const info = (calendar?.days || []).find((d) => d.day === num);
       days.push({ day: num, left: r.left, top: r.top, right: r.right, bottom: r.bottom, breaks: info?.breaks || [] });
     });
-    return { days, laneWidth: layout.laneWidth, startHour: layout.hourRange.startHour, courts: calendar?.courts || [] };
+    return { days, laneWidth: layout.laneWidth, startHour: layout.hourRange.startHour, scale: layout.scale, courts: calendar?.courts || [] };
   };
 
   // Pointer down on a movable block: a mouse picks it up after a few pixels,
@@ -500,6 +569,7 @@ export function AdminCalendarPage({
       const target = dropTarget({
         geometry: readGeometry(), blockLeft: x - st.grabX, blockTop: y - st.grabY,
         pointerX: x, pointerY: y, blockCourts: comp.placement.courts || [],
+        snapCourts: isDrawn(comp) ? comp.placement.courts || [] : undefined,
       });
       const hint = target ? drawnDragHint(comp, target.courts) : '';
       if (target && isDrawn(comp)) target.courts = comp.placement.courts || [];
@@ -509,7 +579,7 @@ export function AdminCalendarPage({
       const label = target && target.startMins === null
         ? 'No start fits there before midnight'
         : target && info
-        ? `${formatDayDate(info.date)}, ${formatClockHHMM(target.startMins)} to ${formatClockHHMM((target.startMins + dur) % 1440)}${isDrawn(comp) ? '' : `, Shiaijo ${target.courts.join(' and ')}`}`
+        ? `${formatDayDate(info.date)}, ${formatClockHHMM(target.startMins)} to ${formatClockHHMM((target.startMins + dur) % 1440)}${isDrawn(comp) ? '' : `, Shiaijo ${andList(target.courts)}`}`
         : 'Drop it on a day';
       setDrag({ comp, x: x - st.grabX, y: y - st.grabY, width: st.width, height: st.height, label, hint,
         slot: target && target.startMins !== null ? { day: target.day, startMins: target.startMins, courts: target.courts, dur } : null,
@@ -695,7 +765,7 @@ export function AdminCalendarPage({
     const rect = e.currentTarget.getBoundingClientRect();
     const slot = slotAt({
       x: e.clientX - rect.left, y: e.clientY - rect.top, laneWidth: layout.laneWidth,
-      startHour: layout.hourRange.startHour, courts: calendar?.courts || [], breaks: day.breaks || [],
+      startHour: layout.hourRange.startHour, scale: layout.scale, courts: calendar?.courts || [], breaks: day.breaks || [],
     });
     if (!slot) return;
     setSlotMenu({ x: e.clientX, y: e.clientY, day, slot });
@@ -778,7 +848,7 @@ export function AdminCalendarPage({
           <div className="cal-state-card">
             <div className="cal-state-title">Set the tournament date first.</div>
             <div className="cal-state-sub">
-              The tournament has no date set yet. Add its start date and number of days in Edit tournament to place competitions on the calendar.
+              The tournament has no date set yet. Add its start date and duration in Edit tournament to place competitions on the calendar.
             </div>
             <button type="button" className="btn btn--primary" onClick={onEditTournament}>
               Edit tournament
@@ -826,8 +896,8 @@ export function AdminCalendarPage({
         data-testid="cal-drop-slot"
         aria-hidden="true"
         style={{
-          top: `${(visibleStart - dayStart) * PX_PER_MINUTE}px`,
-          height: `${Math.max(0, visibleEnd - visibleStart) * PX_PER_MINUTE}px`,
+          top: `${layout.scale.px(visibleStart)}px`,
+          height: `${Math.max(0, layout.scale.px(visibleEnd) - layout.scale.px(visibleStart))}px`,
           left: `${first * layout.laneWidth}px`,
           width: `${(Math.max(...lanes) - first + 1) * layout.laneWidth}px`,
         }}
@@ -901,10 +971,11 @@ export function AdminCalendarPage({
       : '';
 
     // Screen reader description: every line the block shows, and the
-    // pauses it holds.
+    // pauses it holds, each naming its shiaijo when it stops only some of the
+    // competition's.
     const heldPauses = pausesInBlock(day.breaks, block);
     const pauseSummary = heldPauses.length > 0
-      ? ` Pauses: ${heldPauses.map(p => `${p.name} ${p.start} to ${p.end}`).join(', ')}.`
+      ? ` Pauses: ${heldPauses.map((p) => `${pauseLineName(p)} ${p.start} to ${p.end}${onlyOnShiaijo(p, comp.placement?.courts)}`).join(', ')}.`
       : '';
     const spokenLines = [rangeLine, expectedLine, statusLine, overlapLine, midnightLine]
       .filter(Boolean)
@@ -935,7 +1006,7 @@ export function AdminCalendarPage({
         onFocus={refitBlock}
         onBlur={refitBlock}
       >
-        <BlockPauseStrips pauses={heldPauses} block={block} />
+        <BlockPauseStrips pauses={heldPauses} block={block} courts={calendar.courts || []} laneWidth={layout.laneWidth} scale={layout.scale} />
 
         <div
           role="button"
@@ -1027,11 +1098,25 @@ export function AdminCalendarPage({
             )}
             {unusedPauses.length > 0 && (
               <div className="cal-unused-pauses">
-                {withContentKeys(unusedPauses, (u) => `${u.name}|${u.reason}`).map(({ key, item: p }) => (
-                  <div key={key} className="cal-unused-pause">
-                    Matches will not stop for {p.name}: {formatUnusedPauseReason(p.reason)}{' '}
+                {unusedPauses.map((p) => (
+                  <div key={p.index} className="cal-unused-pause">
+                    {unusedPauseText(p)}{' '}
                     {canEdit && (
-                      <button type="button" className="btn btn--link" onClick={() => openPause(p)}>
+                      <button type="button" className="btn btn--link" aria-label={pauseChangeLabel(p)} onClick={() => openPause(p)}>
+                        Change it
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {hiddenPauses.length > 0 && (
+              <div className="cal-unused-pauses" data-testid="cal-covered-pauses">
+                {hiddenPauses.map((p) => (
+                  <div key={p.index} className="cal-unused-pause">
+                    {coveredPauseText(p, calendar.days.length)}{' '}
+                    {canEdit && (
+                      <button type="button" className="btn btn--link" aria-label={pauseChangeLabel(p)} onClick={() => openPause(p)}>
                         Change it
                       </button>
                     )}
@@ -1215,7 +1300,8 @@ export function AdminCalendarPage({
           error={pauseDialog.error}
           pauses={pauses}
           dayOptions={calendar.days.map((d) => ({ day: d.day, label: `${formatDayDate(d.date)} (Day ${d.day})` }))}
-          drawnCompetitions={(tournament.competitions || []).filter((c) => c.status && c.status !== 'setup').map((c) => c.name)}
+          courts={tournament.courts || []}
+          drawnCompetitions={drawnForPauseForm(tournament, calendar)}
           onSave={savePauses}
           onClose={() => setPauseDialog(null)}
         />

@@ -355,12 +355,12 @@ const MAX_TOURNAMENT_DURATION_DAYS = 30;
 // The words of the two fields that say when a tournament runs, shared by the
 // new-tournament form (app.jsx) and Edit details (admin_setup.jsx).
 const TOURNAMENT_START_HINT = "Pick the first day of the tournament.";
-const TOURNAMENT_DAYS_HINT = `Duration in days (1 to ${MAX_TOURNAMENT_DURATION_DAYS}). Multi-day tournaments constrain competitions to their day.`;
+const TOURNAMENT_DAYS_HINT = `From 1 to ${MAX_TOURNAMENT_DURATION_DAYS}. With more than one day, you choose the day of each competition.`;
 
 // tournamentDaysError: why a typed number of days is refused, "" when it is fine.
 function tournamentDaysError(durationDays) {
   if (Number.isInteger(durationDays) && durationDays >= 1 && durationDays <= MAX_TOURNAMENT_DURATION_DAYS) return "";
-  return `Number of days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`;
+  return `Duration in days must be a whole number between 1 and ${MAX_TOURNAMENT_DURATION_DAYS}.`;
 }
 
 // deriveTournamentDays returns an ordered array of DD-MM-YYYY strings
@@ -655,7 +655,7 @@ function shiaijoCountHintFor(format, venueCourtCount, includeReason = true) {
   return shiaijoCountHint(venueCourtCount, includeReason);
 }
 
-// The hint for the TOURNAMENT-level "Number of Shiaijo (courts)" field: the
+// The hint for the TOURNAMENT-level "Number of shiaijo (courts)" field: the
 // first place an organiser types a shiaijo count, and until now the only one
 // that said nothing about the rule. They typed 3, met the refusal two screens
 // later, and read it as a verdict on their hall.
@@ -720,6 +720,15 @@ function courtsOutsideTournament(compCourts, tournamentCourts) {
     seen.add(cc);
     return true;
   });
+}
+
+// Returns the competition's assigned shiaijo that the tournament still has, in
+// the competition's order (the complement of courtsOutsideTournament: an empty
+// tournament list drops nothing).
+function courtsInTournament(compCourts, tournamentCourts) {
+  const sel = Array.isArray(compCourts) ? compCourts : [];
+  const outside = courtsOutsideTournament(sel, tournamentCourts);
+  return sel.filter((cc) => !outside.includes(cc));
 }
 
 // The shiaijo pills a competition-settings screen must render, so that what
@@ -1088,6 +1097,7 @@ export {
   VALID_SHIAIJO_COUNTS,
   formatDrawsBracket,
   courtsOutsideTournament,
+  courtsInTournament,
   inheritedDrawCourts,
   courtPillOptions,
   orphanedShiaijoError,

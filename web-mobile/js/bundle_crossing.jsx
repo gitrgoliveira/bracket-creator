@@ -25,16 +25,19 @@ export function modeCrossesBundle(mode) {
 // page about to load, never in the URL or window.name, so that page is signed
 // in even where localStorage throws (storage turned off). handCredentialAcross
 // writes it into the entry of `url`, a new one, or this one again when the
-// address bar already shows it; the caller then reloads. The page that loads
+// address bar already shows it or `replace` is asked (the crossing of a server
+// with no tournament: Back must not land on the public page, which would cross
+// again); the caller then reloads. The page that loads
 // takes it at once and clears the entry (takeCrossingCredential), so a later
 // back or forward signs nobody in. The tournament it signs in to rides beside
 // it (null when the page knew none), since the server may open another one
 // while the page loads (crossingSignsIn, bc-dclk FR15).
 const CROSSING_CREDENTIAL = "bcCrossingCredential";
 
-export function handCredentialAcross(url, password, tournamentId) {
+export function handCredentialAcross(url, password, tournamentId, { replace = false } = {}) {
   const state = password ? { [CROSSING_CREDENTIAL]: { password, tournamentId } } : null;
   if (url === window.location.pathname) window.history.replaceState(state, "");
+  else if (replace) window.history.replaceState(state, "", url);
   else window.history.pushState(state, "", url);
 }
 
@@ -43,6 +46,33 @@ export function takeCrossingCredential() {
   const carried = (state && state[CROSSING_CREDENTIAL]) || null;
   if (carried) window.history.replaceState(null, "");
   return carried;
+}
+
+// The public page a visitor opened before the server had a tournament, kept
+// for the one crossing that replaces it with /admin (the form that makes the
+// tournament). If someone else makes the tournament while this page waits at
+// /admin, the visitor goes back to the page they asked for rather than meeting
+// the organiser's sign-in. Per tab (sessionStorage), taken once.
+const SOUGHT_PAGE = "bcSoughtPage";
+
+export function rememberSoughtPage(path) {
+  try { window.sessionStorage.setItem(SOUGHT_PAGE, path); } catch (_e) { /* storage turned off: the visitor stays on /admin */ }
+}
+
+export function takeSoughtPage() {
+  try {
+    const path = window.sessionStorage.getItem(SOUGHT_PAGE);
+    window.sessionStorage.removeItem(SOUGHT_PAGE);
+    return path;
+  } catch (_e) {
+    return null;
+  }
+}
+
+// loadPage: this tab loads `path` afresh, in place of its history entry. Its
+// own function so a test can see the load jsdom cannot make.
+export function loadPage(path) {
+  window.location.replace(path);
 }
 
 // crossingSignsIn: whether what rode across (takeCrossingCredential) is the

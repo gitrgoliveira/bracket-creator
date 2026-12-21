@@ -2,7 +2,6 @@ package engine
 
 import (
 	"encoding/json"
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,11 +13,11 @@ import (
 )
 
 type calendarRuleCasesFile struct {
-	About        string                 `json:"about"`
-	DayBreaks    []dayBreaksTestCase    `json:"dayBreaks"`
-	ReplayCourt  []replayCourtTestCase  `json:"replayCourt"`
-	PastMidnight []pastMidnightTestCase `json:"pastMidnight"`
-	Overlaps     []overlapsTestCase     `json:"overlaps"`
+	About         string                  `json:"about"`
+	DayBreaks     []dayBreaksTestCase     `json:"dayBreaks"`
+	ShiaijoPauses []shiaijoPausesTestCase `json:"shiaijoPauses"`
+	PastMidnight  []pastMidnightTestCase  `json:"pastMidnight"`
+	Overlaps      []overlapsTestCase      `json:"overlaps"`
 }
 
 type dayBreaksTestCase struct {
@@ -33,17 +32,24 @@ type dayBreaksTestCase struct {
 	} `json:"expected"`
 }
 
-type replayCourtTestCase struct {
-	Name   string      `json:"name"`
-	Start  string      `json:"start"`
-	Runs   []ReplayRun `json:"runs"`
-	Breaks []struct {
-		Start string `json:"start"`
-		End   string `json:"end"`
-	} `json:"breaks"`
-	BufferPct               int    `json:"bufferPct"`
-	ExpectedDurationMinutes int    `json:"expectedDurationMinutes"`
-	ExpectedEnd             string `json:"expectedEnd"`
+// shiaijoPausesTestCase is one tournament's shiaijo and pauses, with the
+// shiaijo each pause holds (holds, in pause order), and where the day's clock
+// takes a time on one shiaijo (skip) and on a group of them (firstOpen).
+type shiaijoPausesTestCase struct {
+	Name   string        `json:"name"`
+	Courts []string      `json:"courts"`
+	Pauses []state.Pause `json:"pauses"`
+	Holds  [][]string    `json:"holds"`
+	Skip   []struct {
+		Court    string `json:"court"`
+		At       string `json:"at"`
+		Expected string `json:"expected"`
+	} `json:"skip"`
+	FirstOpen []struct {
+		Courts   []string `json:"courts"`
+		At       string   `json:"at"`
+		Expected string   `json:"expected"`
+	} `json:"firstOpen"`
 }
 
 type pastMidnightTestCase struct {
@@ -94,35 +100,34 @@ func TestCalendarRules_DayBreaks(t *testing.T) {
 	}
 }
 
-func TestCalendarRules_ReplayCourt(t *testing.T) {
+// The shiaijo a pause holds (Tournament.PauseHolds) and the day's clock built on
+// it, against the cases the browser's pauseCourts, skipBreaks, firstOpen and
+// snapStart are pinned to.
+func TestCalendarRules_ShiaijoPauses(t *testing.T) {
 	cf := loadCalendarRuleCases(t)
-	baseDate := time.Date(0, 1, 1, 0, 0, 0, 0, time.UTC)
-	for _, tc := range cf.ReplayCourt {
+	require.NotEmpty(t, cf.ShiaijoPauses)
+	for _, tc := range cf.ShiaijoPauses {
 		t.Run(tc.Name, func(t *testing.T) {
-			startMins, ok := state.ParseClockMinutes(tc.Start)
-			require.True(t, ok)
-
-			startTime := baseDate.Add(time.Duration(startMins) * time.Minute)
-
-			var breaks []breakWindow
-			for _, b := range tc.Breaks {
-				bStartMins, ok1 := state.ParseClockMinutes(b.Start)
-				bEndMins, ok2 := state.ParseClockMinutes(b.End)
-				require.True(t, ok1)
-				require.True(t, ok2)
-				breaks = append(breaks, breakWindow{
-					start: baseDate.Add(time.Duration(bStartMins) * time.Minute),
-					end:   baseDate.Add(time.Duration(bEndMins) * time.Minute),
-				})
+			tourn := &state.Tournament{DurationDays: 1, Courts: tc.Courts, Pauses: tc.Pauses}
+			require.Len(t, tc.Holds, len(tc.Pauses))
+			for i, p := range tc.Pauses {
+				held := []string{}
+				for _, court := range tc.Courts {
+					if tourn.PauseHolds(p, court) {
+						held = append(held, court)
+					}
+				}
+				assert.Equal(t, tc.Holds[i], held, "pause %q", p.Name)
 			}
-
-			end, duration := replayCourt(startTime, tc.Runs, breaks, tc.BufferPct)
-			durInt := int(math.Round(duration))
-			assert.Equal(t, tc.ExpectedDurationMinutes, durInt)
-
-			endMins := int(math.Round(end.Sub(baseDate).Minutes()))
-			actualEnd := state.FormatClockHHMM(endMins)
-			assert.Equal(t, tc.ExpectedEnd, actualEnd)
+			clock := newDayClock(&state.Competition{Courts: tc.Courts, StartTime: "09:00"}, tourn)
+			for _, sk := range tc.Skip {
+				assert.Equal(t, sk.Expected, clock.skip(sk.Court, parseClockHHMM(sk.At)).Format(scheduleClockLayout),
+					"skip %s at %s", sk.Court, sk.At)
+			}
+			for _, fo := range tc.FirstOpen {
+				assert.Equal(t, fo.Expected, clock.firstOpen(fo.Courts, parseClockHHMM(fo.At)).Format(scheduleClockLayout),
+					"firstOpen %v at %s", fo.Courts, fo.At)
+			}
 		})
 	}
 }

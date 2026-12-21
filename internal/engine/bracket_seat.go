@@ -62,7 +62,7 @@ import (
 //     already seated): neither clears the pick, and the stored id is never
 //     thrown away for a writer that did not know it.
 //
-// This mirrors the client's rule (admin_scoring_team.jsx: a side is given
+// This mirrors the client's rule (admin_scoring_team_members.jsx: a side is given
 // another team only when BOTH its lookup key and the team it resolves to
 // change; "a side that carried only its team's name gaining that team's id is
 // not one") and the carve-out BracketMatch has in CLAUDE.md (resolve by id when

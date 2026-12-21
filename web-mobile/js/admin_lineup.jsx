@@ -38,7 +38,7 @@
 //
 // bc-pnum gap closure: the OTHER two lineup-writing surfaces --
 // admin_schedule_lineup.jsx's free-text match-scoped panel and
-// admin_scoring_team.jsx's inline in-modal picker -- carry no select-by-id
+// admin_scoring_team_members.jsx's inline in-modal picker -- carry no select-by-id
 // affordance of their own; an operator there types or picks a bare NAME.
 // resolveMemberIdForName / resolveMemberIdsForPositions below are the ONE
 // place that turns such a name into a squad member id (matching an
@@ -251,7 +251,7 @@ function typedNameTarget(members, posKey, name, ids) {
 // resolveMemberIdsForPositions resolves a WHOLE positions map (posKey →
 // name) to its memberIds counterpart against an already-loaded `squad`.
 // Shared by BOTH match-scoped lineup writers (admin_schedule_lineup.jsx's
-// free-text panel and admin_scoring_team.jsx's inline in-modal picker) so
+// free-text panel and admin_scoring_team_members.jsx's inline in-modal picker) so
 // the resolve/attach contract lives once.
 //
 // bc-dnst (operator ruling 2026-09-15): the number shown on a bout row
@@ -372,7 +372,7 @@ function memberWriteFailure(position, name, e) {
 // memberIdentityWarning composes the ONE operator-facing sentence every
 // lineup-writing surface shows after a save whose squad-member attachment
 // partially or wholly failed (see resolveMemberIdsForPositions above), so
-// admin_lineup.jsx, admin_schedule_lineup.jsx and admin_scoring_team.jsx
+// admin_lineup.jsx, admin_schedule_lineup.jsx and admin_scoring_team_members.jsx
 // never grow three different wordings for the same event. Order is fixed by
 // the operator's ruling: the lineup WAS saved, which positions lack an
 // identity and why, then that scores are unaffected. Copy rules this repo

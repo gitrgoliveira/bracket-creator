@@ -1,6 +1,6 @@
 // result_slot.jsx owns ONE display rule, shared by the viewer/display
-// scoreboard (match_scoreboard.jsx) and the admin team score editor
-// (admin_scoring_team.jsx): a result mark naming one competitor fills that
+// scoreboard (match_scoreboard.jsx) and the admin team score editor's bout row
+// (admin_scoring_team_bout_row.jsx): a result mark naming one competitor fills that
 // side's next FREE ippon slot, outside-to-inside, and never the shared centre.
 import { describe, it, expect } from 'vitest';
 import { resultSlot, sideSlotOrder, attributeWinnerSide, placeHtForWinner, struckIppons, DEFAULT_WIN_IPPON } from '../result_slot.jsx';

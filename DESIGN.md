@@ -30,7 +30,7 @@ The repo ships two frontends, both embedded into the Go binary at build time:
 | Surface | Path | Purpose | Stack |
 |---|---|---|---|
 | **Mobile app** | [web-mobile/](web-mobile/) | Tournament admin + spectator/player viewer for the `mobile-app` command. **Primary surface.** | Preact, with JSX compiled to `React.createElement` via esbuild's classic transform (see the `frontend/build` target in the [Makefile](Makefile)). Single >10,000-line `styles.css`. |
-| **Bracket generator** | [web/](web/) | One-shot Excel-bracket generator served by the `serve` command. | Bootstrap 5.3 + plain JS, ~350 lines of overrides |
+| **Bracket generator** | [web/](web/) | One-shot Excel-bracket generator served by the `serve` command. | Bootstrap 5.3 + plain JS, with light overrides in `web/css/styles.css` |
 
 When extending the design system, **mobile-app is the canonical surface**. The bracket generator is a form; keep it functional and visually simple, don't import mobile-app patterns.
 
@@ -39,23 +39,23 @@ When extending the design system, **mobile-app is the canonical surface**. The b
 ## 2. Principles
 
 1. **Clarity over decoration.** Operators run tournaments under time pressure; a glanceable card beats a beautiful one. No gratuitous animation, no decorative shadows.
-2. **Kendo first.** Red (Aka) and White (Shiro) are positional, never swapped. Web bracket cards put Aka first/top; the horizontal scoreboard and list rows put Shiro left / Aka right; Excel puts White in the left column. The two sides must be **distinguishable at a glance on every surface**: the distinction is carried by *treatment*, not hue alone (so it survives glare, projectors, and color-blindness): Aka = solid/red-tinted fill, Shiro = framed white (cool border + diagonal hatch) so "white" never dissolves into the page. **Color area must scale with the surface.** A full-screen scoreboard can flood half the screen; a dense schedule row cannot rely on a 5px spine. Give each side a tinted cell or a colored header so the signal stays legible as the component shrinks. **Not a badge**: a tinted surface carries no SHIRO/AKA badge (operator ruling 2026-09-20, bc-sccl), and every one in the app was removed with it. See [§4 Match cards](#match-cards--bc-match), [§4 Aka/Shiro side treatment](#akashiro-side-treatment), and [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors" for the full rule.
+2. **Kendo first.** Red (Aka) and White (Shiro) are positional, never swapped. Web bracket cards put Aka first/top; the horizontal scoreboard and list rows put Shiro left / Aka right; Excel puts White in the left column. The two sides must be **distinguishable at a glance on every surface**: the distinction is carried by *treatment*, not hue alone (so it survives glare, projectors, and color-blindness): Aka = solid/red-tinted fill, Shiro = framed white (cool border + diagonal hatch) so "white" never dissolves into the page. **Color area must scale with the surface.** A full-screen scoreboard sets large names and figures in each side's colour; a dense schedule row cannot rely on a 5px spine. Give each side a tinted cell or a colored header so the signal stays legible as the component shrinks. **Not a badge**: a tinted surface carries no SHIRO/AKA badge (operator ruling 2026-09-20, bc-sccl). See [§4 Match cards](#match-cards-bc-match), [§4 Aka/Shiro side treatment](#akashiro-side-treatment), and [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors" for the full rule.
 3. **Running state is loud, but not red.** Anything currently happening on a court gets the **`--accent` (navy) treatment**: navy border, soft-navy ring, navy dot. Anything else stays neutral. Don't dilute it. **Red is reserved for Aka (side) and danger only.** Running state must never use red, so the two never collide on the same card (a running match still shows its Aka side in red while the running ring stays navy).
 
-   **Motion is reserved for attention, never for "this is normal and ongoing"** (operator ruling, 2026-09-19: a pulse "would mean it needs an action or it's a warning"; the running state "does not need a pulse"). A pulse means one of two things: a **warning** (the SSE connection dropped) or an **expected operator action** (a tied team encounter waiting on a daihyosen). Ordinary ongoing state, a match currently running, a write in flight, is carried by **hue and treatment alone**: the running dot keeps its navy fill and soft ring, it simply doesn't move. A state that qualifies for attention *may* pulse, but nothing requires it to: the court console's competition-switch nudge (`.shiaijo-nudge`, composing `.alert--warn`) is a clickable but *static* amber banner with an icon and a "Switch" call to action, and it is fully compliant: motion is a permission, not an obligation.
+   **Motion is reserved for attention, never for "this is normal and ongoing"** (operator ruling, 2026-09-19: a pulse "would mean it needs an action or it's a warning"; the running state "does not need a pulse"). A pulse means one of two things: a **warning** (the SSE connection dropped) or an **expected operator action** (a tied team encounter waiting on a daihyosen). Ordinary ongoing state, a match currently running, a write in flight, is carried by **hue and treatment alone**: the running dot keeps its navy fill and soft ring, it simply doesn't move. A state that qualifies for attention *may* pulse, but nothing requires it to: a static amber banner (`.alert--warn`) with an icon and a call to action is fully compliant, since motion is a permission, not an obligation.
 
    Hue inside a pulse follows the token table (§3), not a fixed two-value vocabulary: `--danger`/red for a warning that risks data (the dropped-connection dot), `--accent`/navy for an expected action rooted in the running/court language (`.daihyosen-controls--tied`, waiting on a rep bout). A pulse may also depart from its token's usual hue where the surface's own contrast demands it (the sustained-outage strip is solid red, so its dot pulses white/`--accent-fg` rather than red-on-red): that's a contrast accommodation, not a new hue rule, and doesn't license inventing others.
 
-   Progress indicators (the loading spinner's rotation, the "Syncing…" dot's opacity fade) sit outside this principle entirely: they mean "work is under way," not "look here," so they may animate without being either a warning or an action. What keeps them distinct from a pulse is that they run only while the work does, and stop when it finishes.
-4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css#L4491](web-mobile/css/styles.css#L4491). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
-5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
+   Progress indicators sit outside this principle: they show work under way (the loading spinner) or the time left before a page turns (the lobby's page-cycle bar), not "look here." The spinner stops when the work finishes; the bar shows only while the lobby turns pages.
+4. **Touch-friendly dense surfaces.** Operators score on tablets; players check brackets on phones. The existing pattern bumps tap targets under `@media (pointer: coarse)`, see `.btn--icon-sm` at 44px in [styles.css](web-mobile/css/styles.css). Aim for ≥ 36px in shared surfaces, ≥ 44px under coarse pointers.
+5. **Status drives color, color doesn't drive meaning.** The pipeline `setup → draw-ready → pools → knockout → completed` has its own palette; reuse the existing `.badge--*` rather than inventing local hues.
 6. **Domain coupling is allowed.** Class names like `.bc-tree`, `.pool__table`, `.podium-step` exist because they map 1:1 to bracket concepts. Don't generalize a `.match-card` into a `.list-row`: readability wins.
 
 ## 3. Design tokens
 
 All tokens are defined in the `:root` block in [styles.css](web-mobile/css/styles.css). Reference them via `var(--name)`: never hardcode hex or px scales. The file is >10,000 lines on purpose; search before adding, but file growth is not a budget.
 
-**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: `--red` once carried `#c00`, `#b91c1c` and `#dc2626` at different call sites, and `--ink-2` carried four different values. A fallback is legitimate in exactly one case, a token that is **optional by design** because it is set per-element from JS and absent is a normal state: `var(--msb-scale, 1)` and `var(--bar-fill, 0)`. If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
+**Never give a `:root` token a `var()` fallback.** `var(--accent, #1d3557)` reads like defensive coding but is not: the fallback fires only when the token is *undefined*, and a browser too old for custom properties drops the whole declaration anyway, fallback included. So on a `:root` token it is dead code, and worse, a frozen copy that will not follow a rebrand when `--accent` is re-set at runtime. It also rots unnoticed: call sites drift apart on the fallback's value. A fallback is legitimate in one case, a token that is **optional by design** because JS sets it at runtime and absent is a normal state: set per element (`var(--msb-scale, 1)`, `var(--bar-fill, 0)`) or published from a measured height, some on the root (for example `--topbar-stack-h`, `--team-pin-h`, `--team-dock-h`, `--court-control-h`, `--swap-banner-h`, `--posters-pin-h`). If you find yourself writing a fallback for anything else, the token is missing from `:root`, so add it there.
 
 ### Color
 
@@ -68,20 +68,20 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 | `--red-soft` | `#fde7e8` | Aka (Red) side tint (score editor, bracket, pool/schedule rows) |
 | `--danger` | `var(--red)` | **Semantic alias of `--red`** for error/destructive intent (error text/borders, the hansoku ▲, invalid-input outlines, **unsaved work: a refused or parked write whose results have not reached the server**). Prefer `--danger` over `--red` when the meaning is "error", not "Aka side": it reads at the call site and keeps the value single-sourced. Never use for running state. **Unsaved results are danger, not caution:** amber is a warning and work at risk of being lost is bigger than that, so a parked-write state takes red even though it also implies an operator action. |
 | `--danger-soft` | `var(--red-soft)` | Soft danger tint: faint error backgrounds. Alias of `--red-soft`. |
-| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (e.g. the court-console competition-switch nudge, a static banner: see Principle 3), but pulse hue is no longer fixed to amber, or to any single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
-| `--warn-strong` | `#f59e0b` | Saturated amber-500 accent border for status pills |
+| `--warn` | `#b45309` | Warning text/icon (amber-700, >=4.5:1 on `--warn-soft`). Caution/attention, **never error** (use `--danger`) and **never running** (use `--accent`). It's the customary colour for a state where the operator has something to do next (a static amber banner such as `.alert--warn`: see Principle 3), but a pulse has no fixed hue, amber or any other single colour: Principle 3 ties motion to attention in general, not to one hue. **Amber's caution meaning doesn't make it the colour of every state that wants an operator action**: a state that also carries error or data-loss meaning takes `--danger` regardless of whether it pulses (see the parked-write case there). |
+| `--warn-strong` | `#f59e0b` | Saturated amber-500 accent: the warning toast's ring, a partly checked-in row's box, the pending-write banner's dot, the streaming overlay's DH badge, the calendar's warning dot on the active day tab |
 | `--warn-soft` | `#fffbeb` | Warning fill (amber-50): `.alert--warn`, `.tag-badge--warn`, offline pill background |
 | `--warn-border` | `#fde68a` | Warning hairline border (amber-200) |
 | `--warn-ink` | `#78350f` | Strongest warning text (amber-900, ~8:1 on `--warn-soft`) |
 | `--warn-fill` | `#d0700a` | **Saturated** amber fill for a state that stops the operator's work until they act, with `--ink-1` on it (5:1); 3.3:1 against `--bg` and 3.5:1 against white, so it reads in glare where the amber-50 tint does not. Used by the court console's "Control lost" bar (`.shiaijo-control--lost`). Never as a page or card fill. |
-| `--ok` | `#16a34a` | **Success / present** green: check-in fills, win accents, progress-done. The "this succeeded / is checked-in / advancing / won" signal. Mirrors the `--warn` ramp; **never** for Aka/danger (use `--danger`) or running (use `--accent`). Distinct from the **status-pipeline knockout** green (`#ecfdf5`/`#065f46`/`#a7f3d0`, badge-only carve-out). |
+| `--ok` | `#16a34a` | **Success / present** green: check-in fills, win accents, progress-done. The "this succeeded / is checked-in / advancing / won" signal. Mirrors the `--warn` ramp; **never** for Aka/danger (use `--danger`) or running (use `--accent`). Distinct from the **status-pipeline knockout** green of the badge (`--emerald-50`, `--emerald-800`, `--emerald-200`). |
 | `--ok-strong` | `#15803d` | Stronger success text/border on `--ok-soft` (green-700) |
 | `--ok-soft` | `#f0fdf4` | Success fill: checked-in rows, success alerts, hand-over callout (green-50) |
 | `--ok-border` | `#dcfce7` | Success hairline border (green-100) |
 | `--ok-ink` | `#166534` | Strongest success text, AA on `--ok-soft` (green-800) |
-| `--shiro-edge` | `#2a3346` | Shiro framing on dark surfaces (rare; most Shiro frames use `--accent`) |
+| `--shiro-edge` | `#2a3346` | Defined and unused: no rule or component reads it (Shiro frames use `--accent`) |
 | `--shiro-hatch` | `rgba(42,51,70,0.07)` | 45° diagonal hatch on the Shiro side |
-| `--aka-bright` | `#ff3b3b` | Luminous Aka red for dark TV/overlay surfaces (scoreboard glow) |
+| `--aka-bright` | `#ff3b3b` | Luminous Aka red for dark TV/overlay surfaces; used only by the `.tvd-*` rules, which no JSX renders |
 | `--white-side` | `#f6f7fb` | Shiro (White) side background: **not** pure white, to keep both sides visually weighted |
 | `--ink` | `#1a1d24` | Body text |
 | `--ink-1` | `#111827` | **AAA-grade text (~18:1 on white)**: tournament-critical numerals, glossary terms, score displays. Use when `--ink` isn't dark enough. |
@@ -103,11 +103,13 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 
 | Status | Bg | Text | Border |
 |---|---|---|---|
-| `setup` (Pending) | `#f3f4f6` | `--ink-2` | (none) |
-| `pools` | `#fff7ed` | `#9a3412` | `#fed7aa` |
-| `knockout` | `#ecfdf5` | `#065f46` | `#a7f3d0` |
-| `completed` | `--accent-soft` | `--accent` | `--accent-soft` |
-| `archive` | `#f8fafc` | `--ink-3` | `--line` |
+| `setup` (Pending) | `--gray-100` | `--ink-2` | `--line` |
+| `pools` | `--orange-50` | `--orange-800` | `--orange-200` |
+| `knockout` | `--emerald-50` | `--emerald-800` | `--emerald-200` |
+| `completed` | `--accent-soft` | `--accent` | `--accent-line` |
+| `archive` | `--slate-50` | `--ink-3` | `--line` |
+| `draw-ready` | `--blue-50` | `--blue-700` | `--blue-200` |
+| `draw-preparing` (public view of a hidden draw) | `--slate-50` | `--ink-2` | `--line`, dashed |
 
 ### Typography
 
@@ -115,35 +117,36 @@ All tokens are defined in the `:root` block in [styles.css](web-mobile/css/style
 |---|---|
 | `--font` | Archivo → BC Symbols → system faces |
 | `--font-mono` | JetBrains Mono → BC Symbols → system monospace |
-| `--font-display` | Archivo → BC Symbols → SF Pro Display (hero titles only) |
-| `--font-impact` | Anton → Archivo (scoreboard numerals, big side labels) |
+| `--font-display` | Archivo → BC Symbols → SF Pro Display. Page and editor titles; large figures such as stat values and podium places; competitor names in the compact score editor; the draw toggle; the "vs" of the non-compact team sheet. The compact editor draws its "vs" in `--font-mono`. |
+| `--font-impact` | Anton → Archivo (used only by the `.tvd-*` scoreboard rules, which no JSX renders) |
 
-Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest), subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`), and add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not: an icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
+Every face the UI draws with ships with the app (`web-mobile/vendor/fonts/`, SIL OFL 1.1), so a page looks the same on every device and in every capture. The CLI web UI uses the same files and stacks. **BC Symbols** holds the symbols the UI writes as text that Archivo has no glyph for (the arrow keys a hint names, ✓ in a pressed toggle's label, the ● ○ ▲ of the score notation, ≥ and the rest). They are subset from Noto Sans Symbols 2 and Noto Sans Math. A new symbol goes into one of those subsets: subset the Noto source font again with fonttools, listing that face's code points plus the new one (`pyftsubset NotoSansSymbols2-Regular.ttf --unicodes=<code points> --flavor=woff2 --layout-features='' --no-hinting --desubroutinize --output-file=symbols-subset.woff2`). Then add the code point to that face's `unicode-range` in both `web-mobile/css/styles.css` and `web/css/styles.css`. A character never stands in for an icon, emoji or not. An icon (a caret, a warning, a pencil, a pin, a close button's ×-shape) is drawn by `Icon` (`web-mobile/js/icon.jsx`). The system faces at the end of each stack draw only what no shipped face holds, such as a name typed in a non-Latin script.
 
-**Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked: never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20); the gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots; a label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
+**Labels and meta lines** (operator decisions 2026-11-18, the Hallmark restyle). A label, caption, table head, tag, chip or nav link is the body face a step smaller, in sentence case and untracked. Never `text-transform: uppercase` or small caps, and letter-spacing at most 0.03em at 15px or under and 0.04em above it. TV and lobby display type is read from across a hall, so it is exempt from the letter-spacing limit, never from the capitals rule (operator ruling 2026-11-20). The gate (`web-mobile/js/__tests__/no_tracked_caps.node.test.jsx`) names those screens, since their type is sized by screen height. Nothing sits above a heading to announce it (no eyebrow): its words open the meta line under the heading. A meta line reads as a phrase with its parts separated by commas ("Individual, 11 May 2026, starts 11:00, shiaijo A and B"), never joined by middle dots. A label joined by a single dot keeps it ("Pool A · Match 1", the operator match label). A link or button label carries no arrow (a verb says it goes somewhere), and copy carries no en or em dash; the "–" of an empty score cell is notation and stays.
 
-Base: 15px / 1.4. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (11, 11.5, 12.5, 14, 17, 24); treat them as drift to fold back, not as license to invent more.
+Base: 16px (`--fs-base`) with `--lh-base` line height. `--fs-title-page` (26px) and `--fs-title-card` (13px) name the page and card title sizes. Sizes the tokens name are `--fs-xs` 11, `--fs-sm` 13, `--fs-base` 16, `--fs-md` 18, `--fs-lg` 22 and `--fs-xl` 26 in `:root`: reference them rather than writing the pixel value. Use the documented sizes below: don't introduce new in-between values. The CSS today contains a few stragglers (12.5, 32); treat them as drift to fold back, not as license to invent more.
 
 | Size | Use |
 |---|---|
 | 9px | Micro tags/markers (`.pmf__checkin-tag`, scoreboard micro-labels) |
 | 10px | Decision chips, encho marker (`.bc-decision-chip`, `.bc-encho`) |
 | 10.5px | Pill labels, court tags, table column headers |
-| 11px | Dense secondary meta (rail sub-text, row meta, chips): load-bearing at ~70 uses |
+| 11px | Dense secondary meta (rail sub-text, row meta, chips) and status badges: load-bearing |
 | 12px | Hints, breadcrumbs, secondary meta |
-| 13–13.5px | Buttons, inputs, badges, bracket sides |
-| 14px | Compact card/list titles, modal body emphasis: ~30 uses |
-| 15px | Body text |
-| 16–18px | Card titles, modal titles |
-| 22px | Large scoreboard numbers (`.sb-name`, `.match-detail-card__ippons-val`, `.stat-box .v`) |
+| 13–13.5px | Buttons, bracket sides, card titles (`.card__title`, `--fs-title-card`), `.textarea` (13px, monospace) |
+| 14px | Inputs (`.input`, `.select`), compact card/list titles, modal body emphasis |
+| 15px | Top bar, pool and viewer titles, large buttons |
+| 16px | Body text (`--fs-base`) |
+| 16–18px | Tournament card names (`.tcard__name`), modal titles |
+| 22px | Large scoreboard numbers (`.sb-name`, `.engi-counter__value`, `.stat-box .v`) |
 | 24px | Secondary headings / large modal numerals |
 | 26px | Page-head titles |
 | 28px | Player-viewer hero (`.my-match__name`): intentionally larger than page-head so the player's name dominates on the viewer screen |
-| 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and nothing else. The single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
+| 34px | The watchlist hero's court letter (`.wl-hero__where-v`), and the champion's name when the Awards view is fullscreen. The court letter is the single token telling a competitor where to walk, on a card read at arm's length in a noisy hall; it tops the scale deliberately (bc-wlhc, operator decision 2026-09-20) |
 
-The former in-between strays (11.5 / 12.5 / 9.5 / 14.5 / 17 / 30) were folded into the scale; `9 / 11 / 14 / 24` are promoted as real sizes (they were used consistently, not accidentally). A few `8` and `20` px values remain on specialized scoreboard surfaces: reconcile when next touching those.
+`9 / 11 / 14 / 24` are real sizes of the scale. The two `8` px rules (`.hansoku-dot--sm`, `.team-header__color`) are used by no component and can be deleted, and the `20` px values (`.auth__title`, `.viewer-nav-card__icon`, `.rd-headline__metric`, `.rd-tag--lg .rd-tag__value`, and the lineup panel's "Lineup for this match" heading, set inline) are not on the scale: reconcile when next touching those.
 
-Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (podium step numbers, running strip); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
+Common weights: 500 (default UI), 600 (titles, active state), 700 (badges, scores). 800 appears in localized emphasis (for example competitor names and the "vs" in the compact score editor, and the watchlist hero's court letter); 400 in de-emphasis. Prefer the common three unless matching an existing emphasis pattern.
 
 ### Spacing
 
@@ -153,9 +156,9 @@ There is no formal scale; the conventions are honest rather than aspirational. R
 
 | Token | Value | Use |
 |---|---|---|
-| `--r-sm` | 6px | Small buttons, badges |
-| `--r` | 10px | Match cards, pool wrappers, modals |
-| `--r-lg` | 14px | Tournament cards, large cards, full modals |
+| `--r-sm` | 6px | Schedule estimate, backup rows, calendar blocks and other small panels |
+| `--r` | 10px | Match cards, draft estimate, schedule filters and other mid-size panels |
+| `--r-lg` | 14px | Tournament cards, pool wrappers, modals, large cards |
 | (literal) | 999px | Pills, chips, the running dot |
 
 ### Shadows
@@ -164,9 +167,9 @@ Three levels only:
 
 | Token | Use |
 |---|---|
-| `--shadow-sm` | Subtle (pressed-tab indication, `.seg`) |
-| `--shadow` | Card-on-hover, toast |
-| `--shadow-lg` | Modal |
+| `--shadow-sm` | Subtle (pressed-tab indication, `.seg`, bracket card hover) |
+| `--shadow` | Card-on-hover |
+| `--shadow-lg` | Modal, popover, dropdown |
 
 Never combine shadow with a solid border on the same side: pick one elevation language per component.
 
@@ -176,10 +179,10 @@ Two semantic ring tokens, both `0 0 0 3px var(--accent-soft)` today. They carry 
 
 | Token | Use |
 |---|---|
-| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.input/.textarea/.select`, `.radio-pill`, `.lined-textarea`, `.ipt-btn`). Buttons use the separate `outline: 2px solid var(--accent)` convention, not this. |
-| `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.sched-row--running`, `.vsched-item--running`): part of the navy running-signal language (§5). |
+| `--focus-ring` | Keyboard-focus halo on **text-entry controls** (`.lined-textarea`, the registration desk search, `.editor-modal` inputs) and buttons. Most buttons (`.btn`, `.radio-pill`, `.ipt-btn`, the court chips) take a `2px solid var(--accent)` outline plus this ring, while a few (`.tsm-caret-btn`, `.encho-pill`) draw the ring alone; plain `.input` draws its own 3px `--accent-soft` outline, so changing the token does not restyle it. |
+| `--ring-active` | The **running/highlight card** halo (`.bc-match--running` / `--highlight`, `.vsched-item--running`): part of the navy running-signal language (§5). The schedule row `.tw-match--running` / `--highlight` draws its own 2px `--accent-soft` ring with the same navy border, not this token. |
 
-`.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so there's no keyframe left tied to it either.
+`.dot--running` declares its own static 4px ring inline (`box-shadow: 0 0 0 4px var(--accent-soft)`), not one of these tokens: the dot doesn't pulse (Principle 3), so no keyframe is tied to it.
 
 ### Motion
 
@@ -192,7 +195,7 @@ Durations remain literals (de facto tokens, fold new work toward these):
 | Duration (de facto) | Use |
 |---|---|
 | `120ms` | Color/border transitions on buttons, chips, badges |
-| `140ms` | Card hovers (tcard, pool, sched-row) |
+| `140ms` | Card hovers (tcard, bc-match, card--action) |
 | `160ms` | Match-decision modal entrance (`decision-prompt-in`) |
 | `300ms` | Progress bars, toast slide-in |
 
@@ -207,7 +210,7 @@ Reduced motion is handled by several `@media (prefers-reduced-motion: reduce)` b
 
 ### Breakpoints
 
-Six breakpoint-related media queries exist; match them rather than inventing new ones. (A seventh `@media (prefers-reduced-motion: reduce)` block handles accessibility: see above.)
+Reuse these queries rather than inventing new ones. Reduced motion is handled separately: see §3 Motion.
 
 | Query | Trigger |
 |---|---|
@@ -224,14 +227,21 @@ Six breakpoint-related media queries exist; match them rather than inventing new
 |---|---|---|
 | Connectors | 0 | SVG lines under bracket cards |
 | Cards | 1 | `.bc-match` |
-| Body tabs | 9 | Sticky secondary nav |
-| Viewer tabs | 10 | Sticky primary nav |
+| Viewer tabs | 11 | `.viewer__tabs` |
+| Viewer head | 12 | `.viewer__head` |
+| Team sheet footer dock | 20 | `.scoring-panel--team .editor-modal__foot--nav` (its pinned header sits at 9) |
+| Draw review swap banner | 25 | `.swap-mode--pinned`, under the top bar |
+| Court control strip | 29 | `.shiaijo-control`, just under the top bar |
 | Top bar | 30 | `.topbar-stack` |
 | Popovers | 50 | `.court-popover` |
-| Sticky action rows | 60 | Admin tab/action sticky bar |
-| Modal | 100 | `.modal-backdrop` |
-| Popover dropdowns | 200 | Court popover dropdown |
-| Toast | 500 | `.toast`: sits above modals and dropdowns but within the same order of magnitude as the rest |
+| Picker lists | 60 | `.pmf__dropdown`, `.lineup-name__dropdown` |
+| Tooltip, participant Edit dialog | 200 | `.tw-tooltip`; the Edit dialog (inline `zIndex`, `admin_participants.jsx`) is a `role="dialog"` that sits here, below the modal band |
+| Held-writes indicator | 850 | `.public-held`, below the announcement cards and every modal |
+| Announcement cards | 900 | `.announcement-overlay` |
+| Modals | 1000 | `.modal-backdrop`, including the score editor overlays, the public match card and the lineup panel; also the calendar's empty-time menu (`.cal-slot-menu__layer`) and dragged block (`.cal-ghost`) |
+| Version banner | 1050 | `.version-banner` |
+| Dialogs | 1100 | Confirm and other dialogs, above any modal |
+| Toast | 1200 | `.toast`: sits above everything else |
 
 If a new overlay doesn't fit one of these, lift the layer for the entire band rather than slotting in a one-off value.
 
@@ -239,7 +249,7 @@ If a new overlay doesn't fit one of these, lift the layer for the entire band ra
 
 Each component lives in `web-mobile/css/styles.css` and is composed in [web-mobile/js/](web-mobile/js/) via Preact's `React.createElement` (after esbuild). Class naming is loosely BEM with `--` for variants and `is-active` / `.is-` for boolean states.
 
-> **On the line numbers below:** they're accurate at time of writing but `styles.css` is >10,000 lines and edits shift them. If a link points to the wrong rule, **grep the class name in `styles.css`**: that's the durable lookup. New entries should prefer class-name references over line numbers.
+> Entries name the class or symbol; search for it in `styles.css` or the linked module.
 
 ### Index
 
@@ -251,7 +261,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Cards | `.card`, `.tcard` | Generic + tournament-list containers |
 | Form fields | `.field`, `.input` | Labeled inputs (debounced via `StableInput` when in SSE trees) |
 | Tables | `.table`, `.pool__table` | Generic + pool tabular data |
-| Badges | `.badge--{status}` | Status pills (setup / pools / knockout / completed / archive) |
+| Badges | `.badge--{status}` | Status pills (setup / draw-ready / draw-preparing / pools / knockout / completed / archive) |
 | Match cards | `.bc-match` | Bracket-tree card with two sides (Aka top / Shiro bottom) |
 | Aka/Shiro side treatment | (cross-cutting) | How Red vs White stays distinguishable on every matchup surface |
 | Pools | `.pool`, `.pools-grid` | Pool standings + matchups |
@@ -260,9 +270,9 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Segmented control | `.seg` | Pill-group mode switcher |
 | Viewer head & tabs | `.viewer__head`, `.viewer__tabs` | Sticky viewer chrome |
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
-| Running strip chip | `.running-strip__chip` | Court chips in the running banner |
-| Tournament-card add | `.tcard--add` | Dashed "create tournament" tile |
-| Schedule rows | `.sched-row` (admin), `.vsched-item` (viewer) | Schedule list items |
+| Running strip chip | `.running-strip__chip` | One chip per running match in the running banner |
+| Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
+| Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
 | "My Match" hero | `.my-match` | Competition-overview hero card |
 | Watchlist hero | `.wl-hero` | Viewer-home watchlist hero card (bc-wlhc). Its own block, NOT a variant of `.my-match`, which `ViewerOverview` still uses |
@@ -271,7 +281,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 
 ### Buttons: `.btn`
 
-[styles.css#L662](web-mobile/css/styles.css#L662)
+[styles.css](web-mobile/css/styles.css)
 
 | Modifier | Use |
 |---|---|
@@ -280,7 +290,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | `.btn--danger` | Destructive (reset, kiken, archive) |
 | `.btn--warn` | The primary answer of a check that found a cost, in the primary's place (the draw swap check's "Swap anyway"): `--warn` fill, `--warn-ink` on hover. Caution, never destructive |
 | `.btn--ghost` | Tertiary, inline cancels |
-| `.btn--link` | An action inside running text or a hint ("Download CSV template", the viewer's "View full standings →"): `--text-link` ink, no box, underline on hover, takes the surrounding text size (a sibling class may set its own). Under a coarse pointer it keeps the 44px floor as an invisible hit area (`::before`) rather than height, so running text around it is not pushed apart |
+| `.btn--link` | An action inside running text or a hint ("Download CSV template", the viewer's "View full standings"): `--text-link` ink, no box, underline on hover, takes the surrounding text size (a sibling class may set its own). Under a coarse pointer it keeps the 44px floor as an invisible hit area (`::before`) rather than height, so running text around it is not pushed apart |
 | `.btn--sm` / `.btn--lg` | Compact rows / hero CTAs |
 | `.btn--full` | Full-width (forms, modal footers) |
 
@@ -288,40 +298,39 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 ### Cards: `.card`
 
-[styles.css#L867](web-mobile/css/styles.css#L867)
+[styles.css](web-mobile/css/styles.css)
 
-`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Variants: `.card--pad-lg` (28px), `.card--flat` (no shadow). Tournament-list items use `.tcard` instead (grid item with hover elevation).
+`.card` + `.card__head` / `.card__title` / `.card__sub` / `.card__body`. Modifiers: `.card--pad-lg` (28px padding instead of 20px), `.card--sm` (14px padding) and `.card--action` (a clickable card: pointer cursor, and on hover a darker border, the shadow and a 1px lift). `.card--flat` is in the stylesheet and unused. Tournament-list items use `.tcard` instead (grid item with hover elevation).
 
 ### Form fields
 
-`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus ring (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor; a disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. For dense controls (in modals/tables), use `.input--sm`. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
+`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor. A disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
 
 ### Tables: `.table`, `.pool__table`
 
-Sentence-case, untracked 12px column headers, 13px body, `--line-2` row separators, hover row tint. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green bg + `▲` marker) to mark players progressing to the knockout.
+Sentence-case, untracked column headers and `--line-2` row separators. `.table` uses 12px headers and a 13.5px body, with a `--line-2` tint on row hover. `.pool__table` has no row hover: its headers are 10.5px and its body 13px, except the numeric columns (`.num`), which are 12px in both header and body. Numeric columns get `font-family: var(--font-mono)`. Pool tables add `tr.advancing` (light-green background and a badge) to mark players progressing to the knockout.
 
 ### Badges: `.badge`
 
-Variant maps to tournament status, **not** to severity. Use `<StatusBadge status={...}/>` from [ui.jsx#L12](web-mobile/js/ui.jsx#L12): don't write the class manually unless adding a new status type. Running dot via `<span className="dot dot--running"/>`.
+Variant maps to tournament status, **not** to severity. Use `<StatusBadge status={...}/>` from [ui.jsx](web-mobile/js/ui.jsx): don't write the class manually unless adding a new status type. Running dot via `<span className="dot dot--running"/>`.
 
 ### Match cards: `.bc-match`
 
-[styles.css#L1565](web-mobile/css/styles.css#L1565)
+[styles.css](web-mobile/css/styles.css)
 
-Layout variants (composed by [bracket.jsx#L562](web-mobile/js/bracket.jsx#L562) as `bc-match--v${variant}`):
-- **Default**: plain `.bc-match` (variant `1` carries no extra rules, so passing `variant=1` is equivalent to the default)
-- `bc-match--v2`: filled sides, used in the viewer's "now playing" surface ([styles.css#L1749](web-mobile/css/styles.css#L1749))
-- `bc-match--v3`: compact, used in dense round columns ([styles.css#L1808](web-mobile/css/styles.css#L1808))
+Layout variants (composed by [bracket.jsx](web-mobile/js/bracket.jsx) as `bc-match--v${variant}`):
+- **Default**: variant `1` (`.bc-match--v1`), which adds the side tints; a card without the class has no tint
+- `bc-match--v2` (filled sides) and `bc-match--v3` (compact): CSS rules only ([styles.css](web-mobile/css/styles.css)). No screen renders either. The viewer's and the admin's brackets pass the app's `cardVariant`, which is `1`. The court console's bracket passes none and takes `BracketTree`'s default, also `1`, so every bracket card is the default.
 
 State modifiers: `bc-match--running` (**navy `--accent` ring**: running state is navy, not red), `bc-match--highlight` (accent ring), and `bc-match--done` (0.75 opacity: completed matches fade back so active ones stand out) all have CSS rules.
 
-Side composition (via `PlayerLine` in [bracket.jsx#L448](web-mobile/js/bracket.jsx#L448)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar; v2 floods `--red`/`--accent`). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
+Side composition (via `PlayerLine` in [bracket.jsx](web-mobile/js/bracket.jsx)): sides are `bc-side--a` (Aka/Red) and `bc-side--b` (Shiro/White), rendered in that order with a `.bc-divider` between them. In the horizontal bracket-tree layout this places Aka on top and Shiro on bottom. Each side carries a leading colour bar (red for Aka / navy for Shiro) and, on v1, a faint side tint (`--red-soft` / hatched `--white-side`); the Shiro side adds the 45° hatch so white reads as a deliberate side. Winner side gets `bc-side--winner` (bolder name + thicker leading bar). **Never swap side order based on seeding**: the geometry is the rule. TBD/empty rows reuse the same structure with `bc-side--empty` and a `.bc-name--tbd` text node.
 
 Meta-row chips (rendered inside `.bc-match-meta`): `.bc-court`, `.bc-time`, `.bc-running` (**`--accent` navy**, 700-weight "● Now": running state, not red), `.bc-bye-tag` (BYE marker, `--ink-4`), `.bc-draw` (X for hikiwake, `--ink-3`), `.bc-encho` ((E), `--accent`, 10px 700), `.bc-decision-chip` ((DH), `--accent`, 10px 700).
 
 #### Match marks on the card
 
-The marks follow the score sheet's two kinds (refer to [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "The middle is a closed set"). Source: [bracket.jsx#L552-L576](web-mobile/js/bracket.jsx#L552).
+The marks follow the score sheet's two kinds (refer to [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "The middle is a closed set"). Source: [bracket.jsx](web-mobile/js/bracket.jsx).
 
 | Mark | Meaning | Where | Class | Color |
 |---|---|---|---|---|
@@ -342,76 +351,76 @@ The one rule that spans **every** surface showing a matchup: scoreboard, score e
 
 | Side | Fill | Edge / frame | Naming | Position |
 |---|---|---|---|---|
-| **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal (use `--shiro-edge` only on dark TV/overlay surfaces) | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
+| **Shiro** (White) | `--white-side` (`#f6f7fb`) or framed pure-white | `--accent` navy border + 45° `--shiro-hatch` diagonal | no badge: the tint plus the hatch carry it. Name the side in text with an `sr-only` span (never an `aria-label` on a bare `<div>`, where ARIA prohibits naming). One exception, by SIZE: the watchlist hero (`.wl-hero__side-lbl`) is a large personal card, not a dense row, and keeps a visible word | **left** (horizontal) / **bottom** (bracket tree) |
 | **Aka** (Red) | `--red-soft` tint, or solid `--red` when emphasized | `--red` | no badge: the tint carries it. Same `sr-only` rule | **right** (horizontal) / **top** (bracket tree) |
 
-The hatch on Shiro is load-bearing, and more so now that the badge is gone: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue that lets the text badge go. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side. (Until 2026-09-20 this section specified a framed-white `#fff` + `--accent` badge; bc-sccl removed every one, so that rule now has no subject.)
+The hatch on Shiro is load-bearing: pure white on a white card is invisible, `--white-side` alone is too faint on dense rows, and the hatch is the one NON-COLOUR cue besides position. The diagonal hatch (`repeating-linear-gradient(-45deg, …)`) plus the navy frame/leading-bar is what makes "white" register as a deliberate side.
 
 **Color area scales with the component** (Principle 2):
 
-- **Full scoreboard** ([display.jsx](web-mobile/js/display.jsx)): flood the whole half: tinted background, 6px top bar. No side label: the SHIRO/AKA headings went with bc-sccl, position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
-- **Score editor / bracket card / pool row / schedule row**: these are dense and were the weak spot: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge: bc-sccl removed every one. Don't rely on a hairline.
-- **Smallest rows**: the tinted segment IS the minimum: the compact schedule's 14×14 `A`/`S` squares were removed with every other badge (bc-sccl) and the row's two names are tinted instead. Below that, stop shrinking the cue and give the side real area.
+- **Full scoreboard** ([display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx)): the board is a white surface sized in vw and vh, so it scales with the screen. Each side takes its colour through its name and its IV/PW figures (`--ink-1` for Shiro, `--red` for Aka), not through a tinted half or a top bar. No side label: position and each name's colour carry it, and a projector has no screen-reader audience (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
+- **Score editor / bracket card / pool row / schedule row**: these are dense: a thin spine reads as decoration, not signal. Give each side **real area**: a tinted cell (`--red-soft` / hatched white) or an always-on colored header (present *before* a winner is chosen). Never a filled badge. Don't rely on a hairline.
+- **Smallest rows**: the tinted segment IS the minimum: the compact schedule row tints its two names and carries no `A`/`S` square. Below that, stop shrinking the cue and give the side real area.
 
 **Never** swap side order by seeding: geometry is the rule (see Match cards). And the text label (`sr-only`, or visible on the watchlist hero) and position are redundant with color on purpose: color is never the *only* signal, so the distinction holds for color-blind operators and washed-out projectors. The surfaces that carry no text at all are exactly the TV board and the bracket card, each by its own ruling (see [match-results-and-marks.md](.claude/rules/match-results-and-marks.md) "Match Colors").
 
-> Reference mock for the full system across all six surfaces: [web-mobile/design/aka-shiro-system.html](web-mobile/design/aka-shiro-system.html) (standalone: not embedded; system-font + token-faithful integration lands in `styles.css`).
+> An early mock of the hatch and tint idea: [web-mobile/design/aka-shiro-system.html](web-mobile/design/aka-shiro-system.html) (standalone, not embedded). Its SHIRO/AKA badges, square S/A badges and flooded scoreboard are not the rule: follow the table above.
 
 ### Pools: `.pool`, `.pools-grid`
 
-Auto-fill grid (320px min). Each pool is a card with `.pool__table` inside. `.pool--done` recolors the wrapper to `--accent-soft`.
+One column, or two in landscape from 580px. Each pool is a card with `.pool__table` inside. `.pool--done` has a rule but no screen sets it.
 
 Row modifiers on `<tr>` inside `.pool__table`:
-- `tr.advancing`: light-green background + `▲` marker: player progressing to knockout.
-- `tr.pool__row--me`: translucent navy tint (`rgba(29,53,87,0.07)`): the followed player (viewer).
+- `tr.advancing`: light-green background and a badge: player progressing to knockout. It carries no `▲`, which is the hansoku mark.
+- `tr.pool__row--me`: translucent navy tint (`color-mix(in oklch, var(--accent) 7%, transparent)`): the followed player (viewer).
 - `tr.pool__row--tied`: amber fill (`--warn-soft`), background-only (same row-tint idiom as `pool__row--me`): two or more competitors tied on all ranking criteria. Scoped as `.pool__table tr.pool__row--tied` so the amber wins over `.advancing` (green) and `.pool__row--me` (navy). Appears only once the tie is observable (pool all-complete for pools format; emerging-tie trigger for league format). Clears automatically when the tie resolves. Uses amber tokens only: never `--red` (Aka/danger) or `--accent` (running state).
 
 ### Modals: `.modal-backdrop > .modal`
 
-`.modal--lg` widens to 720px (default 460). Always wire `useEscapeToClose(onClose)` from [ui.jsx#L664](web-mobile/js/ui.jsx#L664): every modal in the app supports Escape, and operators rely on it.
+`.modal--lg` widens to 720px (default 460). Always wire `useEscapeToClose(onClose)` from [ui.jsx](web-mobile/js/ui.jsx): every modal in the app supports Escape, and operators rely on it.
 
 ### Toasts: `.toast`
 
-Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.jsx](web-mobile/js/toast_queue.jsx) holds; `showToast` (app.jsx) hands each toast to its `pushToast`. One toast shows at a time and toasts never stack. A success toast dismisses itself after 2.7s, and a newer toast replaces it at once when none is waiting. An error, a warning or a queue alert is latched: it shows for 8s with a dismiss button, is never replaced, and later toasts wait behind it in arrival order.
+Mount via the `<Toast>` primitive (ui.jsx), which only draws what [toast_queue.jsx](web-mobile/js/toast_queue.jsx) holds; `showToast` (app.jsx) hands each toast to its `pushToast`. One toast shows at a time and toasts never stack. A success toast dismisses itself after 2.7s, and a newer toast replaces it at once when none is waiting. An error, a warning or a queue alert other than the "N sent" one is latched: it shows for 8s with a dismiss button, is never replaced, and later toasts wait behind it in arrival order.
 
 ### Segmented control: `.seg`
 
-[styles.css#L1227](web-mobile/css/styles.css#L1227). Pill-group control for a choice between a few modes (the score editor's match status). `.seg button.is-active` lifts to `--surface` background + `--shadow-sm`: the active button is a tile on a tinted track. Use this rather than inventing a new tab pattern.
+[styles.css](web-mobile/css/styles.css). Pill-group control for a choice between a few modes (the score editor's match status). `.seg button.is-active` lifts to `--surface` background + `--shadow-sm`: the active button is a tile on a tinted track. Use this rather than inventing a new tab pattern.
 
 ### Viewer head & tabs: `.viewer__head`, `.viewer__tabs`
 
-[styles.css#L2572](web-mobile/css/styles.css#L2572), [#L2646](web-mobile/css/styles.css#L2646). Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-10), `.viewer__tabs` is the secondary nav below it (z-9). `.viewer__head--hero` swaps to `--accent` background for the player's "My Match" landing.
+[styles.css](web-mobile/css/styles.css): `.viewer__head`, `.viewer__tabs`. Two distinct sticky elements: `.viewer__head` is the title/breadcrumb row (z-12), `.viewer__tabs` is the secondary nav below it (z-11). `.viewer__head--hero` swaps to an `--accent` background on the public home page.
 
 ### Score input: `.sb-match`, `.ipt-btn`
 
-[styles.css#L5550](web-mobile/css/styles.css#L5550) (`.scoring-board`), [#L2539](web-mobile/css/styles.css#L2539) (`.ipt-btn`). Operator-critical widget for entering ippon, rendered by the individual score editor ([admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx)). Layout: `.scoring-board` wraps `.sb-match`, three columns: `.sb-side` (Shiro), `.sb-center`, `.sb-side` (Aka). Each side is `.sb-side--shiro` or `.sb-side--aka`, which carries the side's tint (see Aka/Shiro side treatment), plus `.sb-name` and the button grid `.sb-points-grid`. There is no visible side badge: the side is named by an `sr-only` `SideLabel` ([side_cell.jsx](web-mobile/js/side_cell.jsx)).
+[styles.css](web-mobile/css/styles.css): `.scoring-board` and `.ipt-btn`. Operator-critical widget for entering ippon, rendered by the individual score editor ([admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx)). Layout: `.scoring-board` wraps `.sb-match`, three columns: `.sb-side` (Shiro), `.sb-center`, `.sb-side` (Aka). Each side is `.sb-side--shiro` or `.sb-side--aka`, which carries the side's tint (see Aka/Shiro side treatment), plus `.sb-name` and the button grid `.sb-points-grid`. There is no visible side badge: the side is named by an `sr-only` `SideLabel` ([side_cell.jsx](web-mobile/js/side_cell.jsx)).
 
-- **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover: a resting red fill read as an alert). A button has no filled or active state; what has been scored shows in the centre.
+- **Ippon buttons** are `.ipt-btn`, one per letter from `getIpponButtons` ([admin_scoring_shared.jsx](web-mobile/js/admin_scoring_shared.jsx)): M, K, D, T and H, plus S for naginata. H is the hansoku point, so it adds `.ipt-btn--h` (red ink and border, tinted only on hover, since a resting red fill reads as an alert). A button has no filled or active state; what has been scored shows in the centre.
 - **The centre** (`.sb-center > .sb-center__marks`) shows the scored marks as `.sb-slot` buttons in `.sb-slots--shiro` and `.sb-slots--aka`, either side of `.sb-vs`. A scored mark is `.sb-slot--filled`, and tapping it removes it. `.sb-draw-toggle` sits below; while it is on, `.sb-vs--quiet` hides the "VS". Fouls show in `.sb-fouls`.
-- **The team editor** ([admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx)) reuses `.sb-match`, `.sb-side--{shiro,aka}`, `.sb-name` and `.sb-center`/`.sb-vs` as its header only. Its ippon buttons are `.ipt-btn.ipt-btn--sm` on each bout row.
+- **The team editor** ([admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx)) reuses `.sb-match`, `.sb-side--{shiro,aka}`, `.sb-name` and `.sb-center`/`.sb-vs` as its header only ([admin_scoring_team_frame.jsx](web-mobile/js/admin_scoring_team_frame.jsx)). Its ippon buttons are `.ipt-btn.ipt-btn--sm` on each bout row ([admin_scoring_team_bout_row.jsx](web-mobile/js/admin_scoring_team_bout_row.jsx)).
 - **The engi editor** has its own `.engi-side` cards and `.engi-counter__btn` flag counters, since it counts flags rather than ippon.
 
 Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-entry surface, rather than inventing a parallel button or side style.
 
 ### Running strip chip: `.running-strip__chip`
 
-[styles.css#L536](web-mobile/css/styles.css#L536). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (recoloured off red: running state is navy). Each chip represents one in-progress court and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
+[styles.css](web-mobile/css/styles.css). **Navy (`--accent`)-bordered** pill rendered inside `.running-strip__chips` (running state is navy). Each chip represents one running match and is clickable to jump to the corresponding match. When adding a running-state entry-point, surface it here rather than introducing a parallel chip strip.
 
 ### Tournament-card add: `.tcard--add`
 
-[styles.css#L3650](web-mobile/css/styles.css#L3650). The dashed-border "create new tournament" tile that lives in the tournament-list grid. Use this pattern when adding a "create" CTA inline with a list of cards.
+[styles.css](web-mobile/css/styles.css). The dashed-border action tile at the end of the competition-list grid (Add competition, Import competitions, Backup and restore, Posters, Open another tournament). Use this pattern when adding an action tile inline with a list of cards.
 
-### Schedule rows: `.sched-row` (admin), `.vsched-item` (viewer)
+### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)
 
-Grid: `60px (court) | 70px (time) | 1fr (matchup) | auto (actions)`. `--running` adds the **navy `--accent` ring** (running state, not red); `--done` drops opacity to 0.7. Court chips reuse `--accent-soft`.
+[styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. The home board's slot (`.court-slot`) has its own two-column grid, `84px | minmax(0, 1fr)`, with no third column, and the public schedule row sets `border: none`, so on that row `--running` and `--highlight` show only the ring. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
 
 ### Podium: `.podium-step--{1,2,3}`
 
-Three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). Gold/silver/bronze gradients are component-local; don't lift them into tokens.
+A league's awards use a three-column layout with `order:` reordering so 1st sits in the middle (visual hierarchy: 2-1-3 left-to-right). The steps use flat token fills: `--yellow-100`, `--surface` and `--orange-50`, and each step has a 4px top border in its place accent. Other competitions use `.awards-hero` for 1st and `.awards-row` for 2nd and the joint 3rds, where the accent colours the icon only. The place accents (the trophy and medal icons, and the league's top borders) are `--gold`, `--silver` and `--bronze` in `:root`.
 
 ### "My Match" hero: `.my-match`
 
-Player-viewer-only. Solid `--accent` background, `--accent-fg` text. The only place white-on-navy body text appears.
+Player-viewer-only. Solid `--accent` background, `--accent-fg` text.
 
 ### Registration desk: `.rd-*`
 
@@ -434,7 +443,7 @@ Admin-only cross-competition check-in surface ([admin_registration_desk.jsx](web
 .app
   ├── .topbar-stack            (sticky z-30)
   │   ├── .topbar              (logo + nav + actions)
-  │   └── .running-strip          (navy banner, only when any match is running)
+  │   └── .running-strip          (soft-navy strip with navy chips, only when any match is running)
   └── .page                    (max-width 1280, 24×32 padding)
       └── route content
 ```
@@ -455,25 +464,30 @@ The spectator/player viewer is mobile-first but adapts at two breakpoints:
 
 The mobile constraint still holds for phone-sized screens: content layout, typography, and component density are tuned around a single column. Tablet and desktop simply widen the gutter so the same column doesn't feel pinched on larger displays. The desktop tier also switches `.vsched` from a flex list to a 2-column grid so the schedule packs more matches per row.
 
+The Bracket tab is the one exception: `.viewer__shell--bracket` allows 1440px from 768px up, because a bracket is a wide diagram rather than a reading column.
+
 If you add new viewer surfaces, design for the 480px-shell mobile case first and let the tablet/desktop breakpoints relax the container: don't introduce desktop-only layouts inside the viewer.
 
 ### Running signal
 
-When any match is running, three things must be true simultaneously:
-1. `.running-strip` appears in the topbar stack with one chip per running court
-2. The relevant `.bc-match`, `.sched-row`, `.vsched-item` carry the `--running` modifier
-3. A `.dot--running` (static navy dot, see Principle 3) sits next to the status badge
+A running match is signalled in four ways, and each page carries the ones that suit it:
+1. On the admin pages, except the court console (which hides it), `.running-strip` appears in the topbar stack with one chip per running match (six at most, then "+N more"). Its label carries a `.dot--running`.
+2. The relevant `.bc-match`, `.tw-match`, `.vsched-item` carry the `--running` modifier. The public schedule rows show this modifier alone, with no dot. Other rows, such as the numbered pool match rows, carry the shared `.is-running` class.
+3. A `.dot--running` (static navy dot, see Principle 3) marks the running state where a label names it: the "Shiaijo X" label of each running slot on the public home page, the "On now" and "Now · N" headings of the public competition page's Overview, and the "Now" chip of the court console.
+4. The navy "● Now" text (`.bc-running`) marks a running match on bracket cards, on the public match card and in the shiaijo headings of the admin and public schedules.
 
-If only one or two surface the signal, it's a bug.
+The `StatusBadge` dot is not a match signal. On the public home and competition pages (`showRunningDot`) it marks a competition in its pools or knockout phase, whether or not a match is running.
 
-Match-decision visual suffixes are documented in [§4 Match cards](#match-cards--bc-match).
+No page has to carry all four. A missing dot or strip where the list above does not name one is not a bug; a card or row of a running match without its `--running` modifier or `.is-running` class is, with two exceptions: the admin Swiss round table marks a running row only with a navy "Now" cell, and the league matrix marks a running cell with `league-matrix__cell--running`.
+
+Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-bc-match).
 
 ## 6. Accessibility
 
 - **Contrast**: `--ink-4` is the floor at 4.7:1 on `--surface` (WCAG AA). For tournament-critical surfaces that must survive venue glare, use `--ink-1` (~18:1, AAA). Don't introduce new gray tokens without re-checking contrast.
-- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule.jsx](web-mobile/js/admin_schedule.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx#L698](web-mobile/js/ui.jsx#L698)) so they don't clobber inputs.
+- **Keyboard**: every modal honors Escape via `useEscapeToClose`. The admin score editor supports `←` / `→` to navigate between matches **on the same shiaijo**: see [CLAUDE.md](CLAUDE.md) and the note in [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx). When adding keyboard shortcuts, gate them on `!isTextEntry(e.target)` (defined in [ui.jsx](web-mobile/js/ui.jsx)) so they don't clobber inputs.
 - **Touch**: `@media (pointer: coarse)` blocks bump padding on dense controls. The internal floor is ≥ 36px on shared surfaces and ≥ 44px under coarse pointers: note that platform guidance (Apple HIG, WCAG 2.5.5 AAA) wants 44px universally; the 36px floor is a pragmatic choice for laptop-mouse admin surfaces, not a target to aim for. Test any new dense surface on a tablet before merging.
-- **Focus rings**: text-entry controls use the `--focus-ring` token (3px `--accent-soft`); buttons use `outline: 2px solid var(--accent)`. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
+- **Focus rings**: most buttons take a `2px solid var(--accent)` outline plus the `--focus-ring` token (a few draw the token alone), text-entry controls use the token, and plain `.input` draws its own 3px `--accent-soft` outline. Don't suppress `:focus-visible`: operators tab through forms. See §3 Rings.
 - **Motion**: every ambient animation is gated behind `prefers-reduced-motion: reduce`, but there is no single global block to add to. Gate any new animation as described in §3 Motion, with its keyframes in `styles.css`.
 
 ## 7. Frontend conventions
@@ -481,7 +495,7 @@ Match-decision visual suffixes are documented in [§4 Match cards](#match-cards-
 ### Naming
 
 - Components: BEM-ish: `.block`, `.block__elem`, `.block--mod`, plus `.is-active` / `.is-done` for boolean state.
-- Domain blocks: keep the short prefix (`bc-` = bracket, `pool-`, `sched-`, `vsched-` = viewer schedule, `tcard-` = tournament card). New domain concepts get their own short prefix.
+- Domain blocks: keep the short prefix (`bc-` = bracket, `pool-`, `tw-` = schedule row, `vsched-` = viewer schedule, `tcard-` = tournament card). New domain concepts get their own short prefix.
 - Don't reach for utility classes (no `.mt-4`, no `.flex-1`): add semantic class names instead.
 
 ### Which JSX owns which surface
@@ -491,13 +505,13 @@ When a screenshot lands on your desk, this is where to start reading:
 | Surface | File |
 |---|---|
 | App shell, routing, toast host | [app.jsx](web-mobile/js/app.jsx) |
-| Admin tournament list & landing | [admin.jsx](web-mobile/js/admin.jsx) |
+| Admin tournament list & landing | [admin_shell.jsx](web-mobile/js/admin_shell.jsx) (`AdminDashboard`) |
 | Admin competition CRUD (config, participants, pools setup) | [admin_competition.jsx](web-mobile/js/admin_competition.jsx), [admin_setup.jsx](web-mobile/js/admin_setup.jsx), [admin_participants.jsx](web-mobile/js/admin_participants.jsx), [admin_pools.jsx](web-mobile/js/admin_pools.jsx) |
-| Admin scoring & schedule | [admin_schedule.jsx](web-mobile/js/admin_schedule.jsx), [admin_scoring_modal.jsx](web-mobile/js/admin_scoring_modal.jsx), [admin_lineup.jsx](web-mobile/js/admin_lineup.jsx) |
+| Admin scoring & schedule | [admin_schedule_page.jsx](web-mobile/js/admin_schedule_page.jsx), [admin_schedule_score_editor.jsx](web-mobile/js/admin_schedule_score_editor.jsx), [admin_scoring_individual.jsx](web-mobile/js/admin_scoring_individual.jsx), [admin_scoring_engi.jsx](web-mobile/js/admin_scoring_engi.jsx), [admin_scoring_team.jsx](web-mobile/js/admin_scoring_team.jsx) (with its `admin_scoring_team_*.jsx` modules), [admin_lineup.jsx](web-mobile/js/admin_lineup.jsx) |
 | Admin chrome (nav, side-nav, breadcrumbs) | [admin_shell.jsx](web-mobile/js/admin_shell.jsx) |
-| Spectator/player viewer | [viewer.jsx](web-mobile/js/viewer.jsx) |
+| Spectator/player viewer | [viewer_home.jsx](web-mobile/js/viewer_home.jsx), [viewer_competition.jsx](web-mobile/js/viewer_competition.jsx), [viewer_schedule.jsx](web-mobile/js/viewer_schedule.jsx), [viewer_match.jsx](web-mobile/js/viewer_match.jsx), [viewer_standings.jsx](web-mobile/js/viewer_standings.jsx), [viewer_awards.jsx](web-mobile/js/viewer_awards.jsx) (podiums) |
 | Bracket tree rendering | [bracket.jsx](web-mobile/js/bracket.jsx) |
-| Read-only display components (cards, podiums) | [display.jsx](web-mobile/js/display.jsx) |
+| Read-only display boards (scoreboard, lobby, streaming overlay) | [display_scoreboard.jsx](web-mobile/js/display_scoreboard.jsx), [display_lobby.jsx](web-mobile/js/display_lobby.jsx), [streaming_overlay.jsx](web-mobile/js/streaming_overlay.jsx) |
 | Glossary popover (kendo terms) | [glossary.jsx](web-mobile/js/glossary.jsx) |
 | Auth/reset page | [reset.jsx](web-mobile/js/reset.jsx) |
 
@@ -516,7 +530,7 @@ Shared primitives live in [web-mobile/js/ui.jsx](web-mobile/js/ui.jsx) and are a
 
 ### Build pipeline
 
-`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`), then `//go:embed web-mobile/*` baked into the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
+`make go/build` runs `make frontend/build`, which bundles `web-mobile/js/bundle_viewer.jsx` and `bundle_operator.jsx` into `web-mobile/dist/` (two bundles, `vendor.js`, `app.css`). The `//go:embed web-mobile/...` lines in `main.go` then embed `dist/`, `index.html`, the two icons and `vendor/fonts` in the binary. **Edits to JSX or CSS require a rebuild to take effect** in a running server: `make run-mobile` rebuilds automatically.
 
 ## 8. Bracket generator (`web/`)
 
@@ -533,9 +547,9 @@ Before introducing a new component, color, or pattern:
 
 1. **Reuse first.** Check the component list in §4: there is almost always a match (especially for status badges, cards, table rows).
 2. **Extend, don't fork.** A new button shape is a `.btn--<modifier>`, not a new `.action-button`.
-3. **Token-only colors, with four carve-outs.** If you need a hex literal in a CSS rule, you probably need a new token in `:root`: add it there and reference it. Four existing exceptions: (a) the **status palette** in §3 (badge-only colors that live inside `.badge--*` blocks, never lifted into other components), (b) the **podium gold/silver/bronze gradients** in `.podium-step--*`, (c) the **Aka/Shiro side colors**, which point 4 below sanctions and which live inside their own side blocks (`.sb-side--*`, `.tvd-side--*`, `.bc-side--*` and their siblings), and (d) the **announcement banner's amber gradient** (`.announcement-banner`), whose two stops are a designed amber-600 to amber-700 pair with no token for the lighter one: tokenising only the dark stop would let the pair drift apart if `--warn` ever moved. New exceptions need to be argued for, not assumed: and the decision-chip inline styles ([§4 Match cards](#match-cards--bc-match)) are debt, not a precedent. (The success/present green was exactly this kind of spreading literal: it lived in ~8 component blocks before being promoted to the `--ok*` ramp; if you find another hue repeating across components, tokenize it the same way.)
-4. **Domain-specific is fine.** Match-side colors and podium gradients live inside their component blocks intentionally. Don't generalize them.
+3. **Token-only colors.** No rule in [styles.css](web-mobile/css/styles.css) outside `:root` holds a hex literal: add a token there and reference it. The one exception is [posters.css](web-mobile/css/posters.css), whose printed posters keep fixed paper colours (`--poster-*` on `.poster`, plus a few plain `#fff` and `#000`) that must not follow the app theme. If a hue repeats across components, make it a token, as the `--ok*` ramp does. Status, podium and side colours stay in their own components.
+4. **Domain-specific is fine.** Match-side colors and the podium fills live inside their component blocks intentionally. Don't generalize them.
 5. **Verify visually.** UI changes are validated in a running browser via `make run-mobile`, not by diff inspection: see [CLAUDE.md](CLAUDE.md) "Common Pitfalls".
-6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `sched-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.
+6. **Match the prefix.** Pick the existing prefix that covers your concept (`bc-`, `pool-`, `tw-`, `vsched-`, `tcard-`, `viewer-`, `score-`, `running-`, `my-match-`, `wl-`) before inventing a new one.
 
 When in doubt, read the equivalent block in `styles.css` and copy its structure. This system favors visible consistency over abstraction.

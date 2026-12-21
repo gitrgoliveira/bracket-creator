@@ -91,7 +91,7 @@
      --accent (navy/running) per DESIGN.md Principle 3. Used by the offline
      sync pill, .alert--warn and .tag-badge--warn. */
   --warn: #b45309;        /* amber-700: warning text/icon, >=4.5:1 on --warn-soft */
-  --warn-strong: #f59e0b; /* amber-500: saturated accent border (status pills) */
+  --warn-strong: #f59e0b; /* amber-500: saturated accent (toast ring, partial check-in box, pending-write dot, DH badge, active day tab's dot) */
   --warn-soft: #fffbeb;   /* amber-50: warning fill */
   --warn-border: #fde68a; /* amber-200: warning hairline border */
   --warn-ink: #78350f;    /* amber-900: strongest warning text, ~8:1 on --warn-soft */
@@ -99,7 +99,7 @@
 
   /* Success / present, green. The "this is checked-in / advancing / a winner /
      succeeded" signal, distinct from the status-pipeline knockout green
-     (#ecfdf5/#065f46/#a7f3d0, badge-only carve-out) and never used for
+     (--emerald-50/-800/-200, on the knockout badge only) and never used for
      Aka/danger or running. Promoted from per-component literals that had spread
      across check-in rows, the seeding panel, league matrix, alerts and the
      registration desk. Mirrors the --warn ramp. */
@@ -157,9 +157,10 @@
   --shadow-lg: 0 12px 32px -16px rgba(20, 25, 40, 0.25);
 
   /* Focus ring (DESIGN.md §6): the soft 3px ring on text-entry controls
-     (.radio-pill, .lined-textarea, .ipt-btn; .input/.textarea/.select draw the
-     same ring as a 3px --accent-soft outline).
-     Buttons use the solid `outline: 2px solid var(--accent)` convention instead. */
+     (.lined-textarea, .editor-modal inputs; .input/.textarea/.select draw the
+     same ring as a 3px --accent-soft outline) and on buttons.
+     Most buttons (.btn, .radio-pill, .ipt-btn) pair it with a solid
+     `outline: 2px solid var(--accent)`; .tsm-caret-btn and .encho-pill draw the ring alone. */
   --focus-ring: 0 0 0 3px var(--accent-soft);
   /* Active/highlight card ring (DESIGN.md §5 "Running signal"): the navy
      running/highlight halo on cards (.bc-match--running/--highlight,
@@ -210,6 +211,9 @@
   --amber-400: #fbbf24;
   --amber-600: #d97706;
   --amber-700: #b45309;    /* the announcement banner's dark stop; same value as --warn today */
+  --gold: #d4af37;         /* the awards view's place accents: 1st, 2nd and 3rd */
+  --silver: #c0c0c0;
+  --bronze: #cd7f32;
   /* Neutrals and greens outside the ink ramp. */
   --surface-muted: #fafbfc; /* a finished score row */
   --neutral-50: #fafafa;    /* the hantei row */
@@ -5766,7 +5770,7 @@ tbody .kq-row .kq-name {
 
 /* A squad-member option's number chip (e.g. "T2.3"), bc-dnst: a compact
    monospace muted label mirroring SQUAD_MEMBER_LABEL_STYLE's own
-   declarations (admin_scoring_team.jsx) so the picker's number reads the
+   declarations (admin_scoring_team_bouts.jsx) so the picker's number reads the
    same as every other squad-member label on the score sheet. */
 .pmf__opt-label {
   font-family: var(--font-mono);
@@ -10694,7 +10698,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   background: var(--surface-2);
   border-radius: 6px;
   padding: 8px 12px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 13px;
   /* The URL is one unbroken token, so it must be allowed to break anywhere or
      it overflows the sheet on a phone. user-select:all makes one tap select

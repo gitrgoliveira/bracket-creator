@@ -54,7 +54,7 @@ function _stampCourtControl(payload, court) {
 // it asked sooner; one that did has its answer remembered and is not asked
 // again. The representative bout add, recordDaihyosen, also starts a
 // not-started match, and its one caller (runRepBoutChange in
-// admin_scoring_team.jsx) asks first and saves a scheduled match through the
+// admin_scoring_team_writes.jsx) asks first and saves a scheduled match through the
 // score path before the add. Any new way to record or start a match must go
 // through those calls, or ask for itself. Null when nothing is asked, so such
 // a write still goes out in the same tick.

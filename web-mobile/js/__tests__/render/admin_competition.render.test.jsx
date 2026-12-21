@@ -946,6 +946,19 @@ describe('AdminCompetition survives a null courts list (U1)', () => {
     expect(box.querySelector('.v').textContent).toBe('2');
   });
 
+  it('draws the Now count of a running match in the accent colour, never red', async () => {
+    // Running state is navy (--accent); red means Aka or a problem.
+    const comp = makeCompetition({ format: 'knockout', status: 'knockout' });
+    const bracket = {
+      rounds: [[{ sideA: { id: 'p1', name: 'Alice' }, sideB: { id: 'p2', name: 'Bob' }, status: 'running' }]],
+    };
+    const { container } = await mountSection('overview', { comp, bracket });
+    const box = Array.from(container.querySelectorAll('.stat-box'))
+      .find((b) => b.querySelector('.l').textContent === 'Now');
+    expect(box.querySelector('.v').textContent).toBe('1');
+    expect(box.querySelector('.v').style.color).toBe('var(--accent)');
+  });
+
   it('renders the league/partial court hint, the sibling read that was unguarded', async () => {
     // `local.courts.length` in the league suggestion branch of the settings
     // screen: guarding only the page head would have moved the crash here.

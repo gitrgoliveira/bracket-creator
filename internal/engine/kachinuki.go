@@ -2541,7 +2541,7 @@ func applyKachinukiMerge(comp *state.Competition, prior, result *state.MatchResu
 //
 // Scoped STRICTLY to decision == kachinuki-exhaustion: that value is UNIQUE
 // to the plain bout-driven End-match write (buildPatch("completed",
-// {endOutcome}) in admin_scoring_team.jsx always sends it for a decisive
+// {endOutcome}) in admin_scoring_team_dock.jsx always sends it for a decisive
 // end, "hikiwake" for a drawn one). kiken/fusenpai/fusensho/daihyosen
 // completions reach this SAME merge point (RecordDecisionTx ->
 // RecordMatchResultWithIneligibilityTx -> applyKachinukiMerge) with THEIR

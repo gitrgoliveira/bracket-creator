@@ -4,7 +4,7 @@
 **Status:** Approved and implemented on branch `feat/kachinuki-operator-led-mp-gmcg`
 (PR #379). The "Resolved decisions" below are the authority cited by the code
 comments in `internal/engine/kachinuki.go`, `internal/mobileapp/handlers_match.go`,
-`internal/mobileapp/handlers_match_score.go` and `web-mobile/js/admin_scoring_team.jsx`; see Implementation plan below.
+`internal/mobileapp/handlers_match_score.go` and `web-mobile/js/admin_scoring_team.jsx` with its `admin_scoring_team_*.jsx` modules; see Implementation plan below.
 
 ## Problem
 
@@ -161,7 +161,7 @@ Operators need best / average / worst.
 
 - [x] **[End match]** button + context-derived outcome (winner from the last
   scored bout; tie → draw in pools/league, blocked-with-hint in knockout; NO
-  picker) in `admin_scoring_team.jsx`; derivation as a pure helper
+  picker) in `admin_scoring_team_dock.jsx` (the sheet's footer); derivation as a pure helper
   (`deriveKachinukiEndOutcome`, in `admin_scoring_team_kachinuki.jsx`), unit-tested.
 - [x] **Encho** path: `applyKachinukiEncho` marks the tied final bout encho,
   bumps the match-level counter for the "(E)" suffix, keeps scoring same pair.

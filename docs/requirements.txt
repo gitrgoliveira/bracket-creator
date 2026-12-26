@@ -16,11 +16,11 @@ Markdown==3.11.4
 MarkupSafe==3.0.4
 mike @ git+https://github.com/squidfunk/mike.git@2d4ad799442f4592db8ad53b179bfb33db8c69ac
 pathspec==1.1.1
-Pygments==2.21.0
-pymdown-extensions==14.0
+Pygments==2.21.1
+pymdown-extensions==14.0.1
 pyparsing==3.3.4
 PyYAML==6.0.5
 tomli==2.5.0
 verspec==0.2.1
-zensical==0.1.6
-zensical-ui==0.0.45
+zensical==0.1.7
+zensical-ui==0.0.46

@@ -133,9 +133,11 @@ describe('the required mark', () => {
     expect(saysOptional(container)).toEqual([]);
   });
 
-  it('leaves the password unmarked on Edit details, where blank keeps the current one', async () => {
+  // Edit details sends a logo on its own button, which refuses an empty picker;
+  // a new tournament holds the file until Create, which needs none.
+  it('marks the logo picker on Edit details and leaves the password, where blank keeps the current one', async () => {
     const { container } = await mountEdit();
-    expect(marked(container)).toEqual([...main, ...sponsor]);
+    expect(marked(container)).toEqual([...main, 'Upload logo (PNG or JPEG, \u22641 MB)', ...sponsor]);
     expect(required(container)).toEqual(marked(container));
     expect(saysOptional(container)).toEqual([]);
   });

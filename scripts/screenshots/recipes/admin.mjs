@@ -66,11 +66,11 @@ async function uploadArchive(page, archivePath) {
   await page.locator('text=Restore plan').first().waitFor({ state: 'visible', timeout: 15000 });
 }
 
-// A competition's choices are one group, named by the competition; each
+// A competition's choices are one radio group, named by the competition; each
 // label inside says only what it does ("Replace it"). The group's name starts
 // with the competition's, so "Mens Individual" never finds "Womens Individual".
 function choice(page, compName, label) {
-  return page.getByRole('group', { name: new RegExp(`^${compName} `) }).getByLabel(label, { exact: true });
+  return page.getByRole('radiogroup', { name: new RegExp(`^${compName} `) }).getByLabel(label, { exact: true });
 }
 
 // Select "Replace" for an existing competition.

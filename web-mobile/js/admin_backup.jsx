@@ -803,8 +803,8 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                         ) : !c.asked ? (
                           <div className="backup-row__note">{UNASKED_NOTES[c.action]}</div>
                         ) : isMissingFromArchive(c) ? (
-                          <fieldset className="backup-choices" aria-labelledby={labelledBy}>
-                            <legend id={`${nameId}-note`} className="backup-row__note">This competition is not in the backup archive:</legend>
+                          <fieldset className="backup-choices" role="radiogroup" aria-labelledby={labelledBy} aria-required="true">
+                            <legend id={`${nameId}-note`} className="backup-row__note field__label--required">This competition is not in the backup archive:</legend>
                             <label className="backup-choice">
                               <input
                                 type="radio"
@@ -827,8 +827,8 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                             </label>
                           </fieldset>
                         ) : (
-                          <fieldset className="backup-choices" aria-labelledby={labelledBy}>
-                            <legend id={`${nameId}-note`} className="backup-row__note">This competition already exists:</legend>
+                          <fieldset className="backup-choices" role="radiogroup" aria-labelledby={labelledBy} aria-required="true">
+                            <legend id={`${nameId}-note`} className="backup-row__note field__label--required">This competition already exists:</legend>
                             <label className="backup-choice">
                               <input
                                 type="radio"

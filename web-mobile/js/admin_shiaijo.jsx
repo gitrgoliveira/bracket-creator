@@ -160,13 +160,14 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // confirm.
     const editorUnsavedRef = useRef(null);
     // The newest announcement this console made per match (Call to court), keyed
-    // by matchKey, as { id, msg, endsAt, answered, seq }: the announcement id the device made and
-    // the text sent, so the call can be withdrawn once its match leaves
-    // scheduled (bc-cdbl), and when its time is over (endsAt, in the server's
-    // clock frame: made-at plus CALL_MINUTES until the server answers, then the
-    // expiry it answered). A reload forgets them; the 5-minute expiry is the
-    // backstop. The Called mark is not here: it is on the match. Declared ahead of the court feed's handler, which withdraws one;
-    // the calls hook (useCourtCalls, admin_shiaijo_calls.jsx) keeps it.
+    // by matchKey, as { id, msg, endsAt, answered, seq }: the announcement id
+    // the device made and the text sent, so the call can be withdrawn once its
+    // match leaves scheduled (bc-cdbl), and when its time is over (endsAt, in
+    // the server's clock frame: made-at plus CALL_MINUTES until the server
+    // answers, then the expiry it answered). A reload forgets them; the
+    // 5-minute expiry is the backstop. The Called mark is not here: it is on
+    // the match. Declared ahead of the court feed's handler, which withdraws
+    // one; the calls hook (useCourtCalls, admin_shiaijo_calls.jsx) keeps it.
     const callIdsRef = useRef(new Map());
     // Bound by the calls hook's layout effect to the render's withdrawCall,
     // for the court feed's handler below, which is set up before that hook is

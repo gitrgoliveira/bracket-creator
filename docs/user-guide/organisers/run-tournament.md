@@ -55,7 +55,7 @@ What other devices see while no tournament exists:
 
 Create the tournament yourself before you share the address.
 
-The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in, and the others can stay blank. The main fields are:
+The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in, and the others can stay blank. Under **Optional**, an asterisk marks only what adding a sponsor or uploading a logo needs. Leave those fields empty if you are doing neither. The main fields are:
 
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.

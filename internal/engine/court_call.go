@@ -80,7 +80,12 @@ func (e *Engine) SetCourtCall(compID, matchID string, req CourtCallRequest) (*Co
 				if err != nil {
 					return err
 				}
-				if msg := notCallable(m, statuses, label); msg != "" {
+				// A bar names the match it was recorded in, a knockout one too.
+				bracket, err := tx.LoadBracket(compID)
+				if err != nil {
+					return err
+				}
+				if msg := notCallable(comp, bracket, m, statuses, label); msg != "" {
 					res.Reason, res.Message = CourtCallNotCallable, msg
 					return nil
 				}
@@ -143,10 +148,15 @@ func courtCallOutdated(m *state.MatchResult, req CourtCallRequest, label string)
 	switch {
 	case older:
 		return fmt.Sprintf("%s changed after it was %s here. %s", SentenceCase(label), was, again)
-	case !strings.EqualFold(req.Court, m.Court) && m.Court == "":
-		return fmt.Sprintf("%s is no longer on a shiaijo. Give it one first.", SentenceCase(label))
 	case !strings.EqualFold(req.Court, m.Court):
-		return fmt.Sprintf("%s is now on shiaijo %s. Call it from there.", SentenceCase(label), m.Court)
+		where, next := "no longer on a shiaijo", "Give it one first."
+		if m.Court != "" {
+			where, next = "now on shiaijo "+m.Court, "Call it from there."
+		}
+		if !req.Called {
+			next = again
+		}
+		return fmt.Sprintf("%s is %s. %s", SentenceCase(label), where, next)
 	case req.SideAID != m.SideAID || req.SideBID != m.SideBID:
 		return fmt.Sprintf("%s now has different competitors. Check who fights. %s", SentenceCase(label), again)
 	}
@@ -154,7 +164,8 @@ func courtCallOutdated(m *state.MatchResult, req CourtCallRequest, label string)
 }
 
 // notCallable says why m cannot be called to its shiaijo, or "" when it can.
-func notCallable(m *state.MatchResult, statuses map[string]domain.CompetitorStatus, label string) string {
+// comp and bracket only name the match a barred competitor was barred in.
+func notCallable(comp *state.Competition, bracket *state.Bracket, m *state.MatchResult, statuses map[string]domain.CompetitorStatus, label string) string {
 	switch {
 	case m.Status == state.MatchStatusRunning:
 		return fmt.Sprintf("%s has already started, so there is no need to call it.", SentenceCase(label))
@@ -163,14 +174,31 @@ func notCallable(m *state.MatchResult, statuses map[string]domain.CompetitorStat
 	case !state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID):
 		return fmt.Sprintf("%s does not have both competitors yet. Call it once the matches before it are finished.", SentenceCase(label))
 	}
+	// One side barred: the sentence a refused start shows.
+	oneBarred := func(name, opponent string, st *domain.CompetitorStatus) string {
+		where := "an earlier match"
+		if st.MatchID != "" {
+			where = OperatorMatchLabel(comp, bracket, st.MatchID)
+		}
+		decision, _, _ := domain.SplitStatusReason(st.Reason)
+		return fmt.Sprintf("%s was not called. %s", SentenceCase(label), BarredCompetitorSentence(name, where, decision, opponent))
+	}
 	a, b := BarredSides(statuses, m.ID, m.SideAID, m.SideBID)
 	switch {
 	case a != nil && b != nil:
-		return fmt.Sprintf("%s was not called: %s and %s cannot fight any more. Record its result instead.", SentenceCase(label), m.SideA, m.SideB)
+		// Only a pool or league match can be recorded as drawn.
+		remedy := "correct the earlier withdrawal or the draw."
+		if IsPoolMatchID(m.ID) {
+			remedy = "record it as drawn."
+		}
+		if a.Reinstateable || b.Reinstateable {
+			remedy = "reinstate whoever withdrew injured if they can fight again, or " + remedy
+		}
+		return fmt.Sprintf("%s was not called: neither %s nor %s can fight. %s", SentenceCase(label), m.SideA, m.SideB, SentenceCase(remedy))
 	case a != nil:
-		return fmt.Sprintf("%s was not called: %s cannot fight any more. Record the fusensho for %s instead.", SentenceCase(label), m.SideA, m.SideB)
+		return oneBarred(m.SideA, m.SideB, a)
 	case b != nil:
-		return fmt.Sprintf("%s was not called: %s cannot fight any more. Record the fusensho for %s instead.", SentenceCase(label), m.SideB, m.SideA)
+		return oneBarred(m.SideB, m.SideA, b)
 	}
 	return ""
 }

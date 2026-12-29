@@ -329,7 +329,7 @@ func TestCourtCall_Refusals(t *testing.T) {
 		{
 			name:   "a barred competitor",
 			before: func(t *testing.T, w *callWorld, compID, _, _ string) { bar(t, w, compID) },
-			body:   call, reason: engine.CourtCallNotCallable, contains: "Bob Baba cannot fight any more",
+			body:   call, reason: engine.CourtCallNotCallable, contains: "Bob Baba withdrew in another-match and cannot fight again",
 		},
 	}
 	for _, tc := range cases {

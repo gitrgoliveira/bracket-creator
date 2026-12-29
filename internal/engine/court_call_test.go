@@ -204,6 +204,46 @@ func TestSetCourtCall_ABarredCompetitorIsNotCalledButCanBeUndone(t *testing.T) {
 	})
 }
 
+func TestSetCourtCall_ABarredRefusalSaysWhatToDo(t *testing.T) {
+	onEachHome(t, func(t *testing.T, f *callFix) {
+		m := f.match()
+		bar := func(id, decision string) {
+			require.NoError(t, f.store.SetCompetitorStatus(f.compID, domain.CompetitorStatus{
+				PlayerID: id, Eligible: false, Reinstateable: decision == "kiken-injury",
+				Reason: decision + " at Pool B-0", MatchID: "Pool B-0",
+			}))
+		}
+		refusal := func() string {
+			res := f.send(f.request(true, f.base))
+			f.refused(res, CourtCallNotCallable)
+			return res.Message
+		}
+
+		bar(m.SideBID, "kiken-injury")
+		assert.Contains(t, refusal(), "was not called. "+m.SideB+" withdrew injured in Pool B · Match 1. Reinstate "+
+			m.SideB+" if they can fight again, or record the fusensho for "+m.SideA+".")
+
+		drawn, upstream := "record it as drawn.", "correct the earlier withdrawal or the draw."
+		remedy := upstream
+		if IsPoolMatchID(f.id) {
+			remedy = drawn
+		}
+		bar(m.SideAID, "kiken-voluntary")
+		assert.Contains(t, refusal(), "neither "+m.SideA+" nor "+m.SideB+
+			" can fight. Reinstate whoever withdrew injured if they can fight again, or "+remedy)
+
+		bar(m.SideBID, "fusenpai")
+		assert.Contains(t, refusal(), "can fight. "+SentenceCase(remedy))
+	})
+}
+
+func TestCourtCallOutdated_AnUndoIsNeverToldToCall(t *testing.T) {
+	for court, where := range map[string]string{"B": "is now on shiaijo B", "": "is no longer on a shiaijo"} {
+		msg := courtCallOutdated(&state.MatchResult{Court: court}, CourtCallRequest{Court: "A", ModifiedAt: 1}, "match 1")
+		assert.Equal(t, "Match 1 "+where+". Check whether it still shows as called.", msg)
+	}
+}
+
 func TestSetCourtCall_UnknownCompetitionOrMatch(t *testing.T) {
 	onEachHome(t, func(t *testing.T, f *callFix) {
 		var notFound *NotFoundError

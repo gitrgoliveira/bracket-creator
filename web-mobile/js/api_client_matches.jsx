@@ -271,7 +271,8 @@ export const matchesApi = {
     // turns it away when the match has changed since. Shown at once, and put
     // back as the server has it on a refusal, which comes through `settled`
     // ({applied: false, reason, message, match}, or a rejection) and
-    // `opts.onRefusal`. The announcement is a write of its own.
+    // `opts.onRefusal`. The announcement is a write of its own; a call names it
+    // (`opts.announcementId`) on the mark, so any console can take it down.
     async setMatchCalled(compID, matchID, called, password, match, opts = {}) {
         _noteShownMatch(compID, match);
         const call = _shownCallBeforeOwn(compID, matchID, match);
@@ -281,8 +282,10 @@ export const matchesApi = {
         // queued ones are counted by the outbox (_afterOwnStamp).
         const seen = Math.max(Number(match && match.modifiedAt) || 0, Number(call && call.at) || 0);
         const { sideAId = '', sideBId = '' } = seenSideIds(match);
+        const announcementId = opts && opts.announcementId;
         const payload = _stampPayload(
-            { called: !!called, court: (match && match.court) || '', sideAId, sideBId }, _serverNowMs(), seen,
+            { called: !!called, court: (match && match.court) || '', sideAId, sideBId, ...(announcementId ? { announcementId } : {}) },
+            _serverNowMs(), seen,
         );
         const answer = _outboxWrite({
             kind: 'called', compID, matchID, method: 'PUT',

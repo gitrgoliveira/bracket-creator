@@ -320,10 +320,9 @@ While any competition hides competitor names, the announcement box carries a sho
 
 Posting the same text again while it is still showing replaces the banner rather than adding a second one. Viewers see one message, and its time starts again from the full duration.
 
-A court call, made with **Call to court** on the court console, is announced the same way. It disappears once the match starts, or is closed with a decision such as a fusensho, from any device. That depends on the court console that made the call:
+A court call, made with **Call to court** on the court console, is announced the same way. **Undo call** takes it down, on whichever court console you tap it, also after a reload.
 
-- If that console is still open, the call disappears, even if another console called the same match again meanwhile.
-- If that console was closed or reloaded meanwhile, the call stays up until its five minutes run out.
+The call also comes down once the match starts, moves to another court, or is closed with a decision such as a fusensho, from any device. For this, a court console that showed the match as called must still be open. It need not be the one that made the call. With none open, the call stays up until its five minutes run out.
 
 An announcement, a court call, a dismissal (the × beside an active announcement) or **Clear all** made while the connection is down is held on the device. It is sent when the connection returns, so there is no need to click **Send announcement** or **Call to court** again. A held announcement or call follows these rules:
 

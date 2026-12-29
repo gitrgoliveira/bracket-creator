@@ -132,6 +132,15 @@ describe('the request', () => {
         expect(stored()).toEqual([]);
     });
 
+    it('names the announcement on the mark it shows and sends', async () => {
+        const sent = server(accepts);
+        const annId = 'a1b2c3d4-0000-4000-8000-0000000000e1';
+        const p = call({ announcementId: annId });
+        expect(shown().call.announcementId).toBe(annId);
+        await (await p).settled;
+        expect(sent[0].body.announcementId).toBe(annId);
+    });
+
     it('an undo from a tablet whose clock runs behind is stamped after the mark and the result it shows', async () => {
         const at = NOW + 2000;
         showMatch({ call: { on: true, at, court: 'A', sideAId: 'p1', sideBId: 'p2' } });

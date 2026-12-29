@@ -1241,6 +1241,8 @@ var courtCallCarriesNoName = map[string]string{
 	"Court":   "the shiaijo, which the match names too",
 	"SideAID": "the competitor's id, which the masked match keeps",
 	"SideBID": "the competitor's id, which the masked match keeps",
+
+	"AnnouncementID": "the announcement's id, a UUID the console minted",
 }
 
 func TestPublicNamesLeak_CourtCallPassesTheMask(t *testing.T) {
@@ -1252,7 +1254,8 @@ func TestPublicNamesLeak_CourtCallPassesTheMask(t *testing.T) {
 	}
 	require.Len(t, courtCallCarriesNoName, rt.NumField(), "a classified field that state.CourtCall no longer has")
 
-	want := &state.CourtCall{On: true, At: 1_800_000_060_000, Court: "A", SideAID: pnAlice, SideBID: pnBob}
+	want := &state.CourtCall{On: true, At: 1_800_000_060_000, Court: "A", SideAID: pnAlice, SideBID: pnBob,
+		AnnouncementID: "a1b2c3d4-0000-4000-8000-0000000000e1"}
 	v := maskView{m: individualMask()}
 	m := state.MatchResult{ID: "Pool A-0", SideA: "Alice Arai", SideAID: pnAlice, SideB: "Bob Baba", SideBID: pnBob,
 		Court: "A", Status: state.MatchStatusScheduled, Call: want.Clone()}

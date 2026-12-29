@@ -23,6 +23,9 @@ type CourtCallRequest struct {
 	Called           bool
 	Court            string
 	SideAID, SideBID string
+	// AnnouncementID names the announcement made with a call, kept on the mark
+	// (state.CourtCall). Empty on an undo.
+	AnnouncementID string
 	// ModifiedAt is when the call was made, in unix milliseconds of server
 	// time. The caller has checked that it is set and not ahead of the server.
 	ModifiedAt int64
@@ -93,6 +96,7 @@ func (e *Engine) SetCourtCall(compID, matchID string, req CourtCallRequest) (*Co
 			call := &state.CourtCall{
 				On: req.Called, At: req.ModifiedAt,
 				Court: m.Court, SideAID: m.SideAID, SideBID: m.SideBID,
+				AnnouncementID: req.AnnouncementID,
 			}
 			if h.Pool != nil {
 				h.Pool.Call = call

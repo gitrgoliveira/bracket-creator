@@ -1,9 +1,10 @@
 // mp-pk7t: "Called" on the court console. The mark is on the match (`call`),
-// so a reload and every other device show it; the announcement is this
-// console's own and only words the line under the Next card. Call to court
-// makes both, Undo call takes both back, and a refusal puts the match back as
-// the server holds it, says why once, and leaves no announcement up for a call
-// that did not stand.
+// so a reload and every other device show it, and it names the announcement
+// made with the call, so any console can take that down. This console's own
+// announcement also words the line under the Next card. Call to court makes
+// both, Undo call takes both back, a start takes the announcement down, and a
+// refusal puts the match back as the server holds it, says why once, and leaves
+// no announcement up for a call that did not stand.
 //
 // The outbox door is a stub that does to the page what the real one does
 // (court_call_door.test.jsx): the mark goes on or off at once through the local
@@ -85,7 +86,9 @@ beforeEach(() => {
   });
   window.API.deleteAnnouncement = vi.fn(async () => ({ applied: true, pending: true, key: 'k', settled: Promise.resolve(true) }));
   window.API.setMatchCalled = vi.fn(async (compID, matchID, called, password, match, opts) => {
-    patchCall(matchID, { on: called, at: Date.now(), court: match.court, sideAId: match.sideA.id, sideBId: match.sideB.id });
+    const { announcementId } = opts;
+    patchCall(matchID, { on: called, at: Date.now(), court: match.court, sideAId: match.sideA.id, sideBId: match.sideB.id,
+      ...(announcementId ? { announcementId } : {}) });
     const door = {
       matchID, called,
       // The server's refusal: its copy goes back first, then the caller is asked.
@@ -112,6 +115,9 @@ const row = (n, a, b, over = {}) => ({
 const NEXT = row(1, 'Yamada', 'Tanaka');
 const LATER = row(2, 'Suzuki', 'Sato');
 const called = (m, over) => ({ ...m, call: callOf(m), ...over });
+// Called from another console: its mark names that console's announcement.
+const calledElsewhere = (m, over) => called(m, { call: callOf(m, { announcementId: 'ann-other' }), ...over });
+const withdrawn = () => window.API.deleteAnnouncement.mock.calls.map((c) => c[0]);
 
 async function open(matches = [NEXT, LATER]) {
   const comp = { id: 'c1', name: 'Cup', status: 'pools', poolMatches: matches };
@@ -210,7 +216,7 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expect(within(place()).getAllByTestId('called-mark')).toHaveLength(1);
   });
 
-  it('Undo call takes the mark off at once, withdraws this console\'s announcement and says so', async () => {
+  it('Undo call takes the mark off at once, withdraws the announcement and says so', async () => {
     const { showToast } = await open();
     await pointerTap(callButton(place()));
     await wait(TAP_BOUNCE_MS + 50);
@@ -218,18 +224,42 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     await pointerTap(undoButton(place()));
     expect(doors.map((d) => [d.matchID, d.called])).toEqual([[match.id, true], [match.id, false]]);
     expectNotCalled(place());
-    expect(window.API.deleteAnnouncement).toHaveBeenCalledTimes(1);
-    expect(window.API.deleteAnnouncement.mock.calls[0][0]).toBe('ann-1');
+    expect(window.API.setMatchCalled.mock.calls[0][5]).toMatchObject({ announcementId: 'ann-1' });
+    expect(withdrawn()).toEqual(['ann-1']);
     expect(showToast).toHaveBeenCalledTimes(1);
     expect(showToast).toHaveBeenCalledWith(`Call undone: ${match.sideB.name} and ${match.sideA.name}`);
     expect(window.confirmDialog).not.toHaveBeenCalled();
   });
 
-  it('Undo call of a call made elsewhere withdraws no announcement', async () => {
-    await open(others(called(match)));
+  // A console reloaded since its call holds nothing of its own either: the
+  // mark names the announcement.
+  it('Undo call withdraws the announcement the mark names, whichever console called', async () => {
+    await open(others(calledElsewhere(match)));
     await pointerTap(undoButton(place()));
     expect(doors.map((d) => d.called)).toEqual([false]);
     expectNotCalled(place());
+    expect(withdrawn()).toEqual(['ann-other']);
+  });
+
+  it('a match called elsewhere and started takes its announcement down, once', async () => {
+    await open(others(calledElsewhere(match)));
+    const running = { ...match, status: 'running', call: callOf(match, { announcementId: 'ann-other', on: false, at: 2000 }) };
+    window.API.fetchCourtMatches.mockResolvedValue([{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: others(running) }]);
+    await act(async () => { push({ type: 'match_updated', data: { competitionId: 'c1', matchId: match.id, result: { id: match.id, status: 'running', call: running.call } } }); });
+    await wait(1000);
+    expect(withdrawn()).toEqual(['ann-other']);
+  });
+
+  it('a call undone elsewhere leaves nothing for this console to take down later', async () => {
+    await open(others(calledElsewhere(match)));
+    const live = async (m) => {
+      window.API.fetchCourtMatches.mockResolvedValue([{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: others(m) }]);
+      await act(async () => { push({ type: 'match_updated', data: { competitionId: 'c1', matchId: match.id, result: { id: match.id, status: m.status, call: m.call } } }); });
+      await wait(1000);
+    };
+    const undone = { ...match, call: callOf(match, { announcementId: 'ann-other', on: false, at: 2000 }) };
+    await live(undone);
+    await live({ ...undone, status: 'running' });
     expect(window.API.deleteAnnouncement).not.toHaveBeenCalled();
   });
 
@@ -256,6 +286,18 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expectCalled(place());
     expect(showToast.mock.calls).toEqual([['Match 1 changed after it was un-called here.', 'error']]);
     expect(doors[0].claimed).toBe(true);
+  });
+
+  // Another console called after this one: its mark is already on screen when
+  // this console's call is refused as out of date.
+  it('a refused call leaves another console\'s call and announcement up', async () => {
+    await open();
+    await pointerTap(callButton(place()));
+    const theirs = callOf(match, { announcementId: 'ann-other', at: Date.now() + 1 });
+    await act(async () => { patchCall(match.id, theirs); });
+    await doors[0].refuse('Match 1 changed after it was called here.', theirs);
+    expectCalled(place());
+    expect(withdrawn()).toEqual(['ann-1']);
   });
 
   it('a refused call takes the mark and the announcement down and says why, once', async () => {

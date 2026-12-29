@@ -231,6 +231,28 @@ func TestCourtCall_CallAndUndoAreRecordedAnsweredAndPushed(t *testing.T) {
 	})
 }
 
+// The mark remembers the announcement made with the call, so any console can
+// take it down (admin_shiaijo_calls.jsx).
+func TestCourtCall_TheMarkRemembersTheAnnouncement(t *testing.T) {
+	onEachCallHome(t, func(t *testing.T, w *callWorld, compID, matchID, court string) {
+		const annID = "a1b2c3d4-0000-4000-8000-0000000000e1"
+		body := ccCallBody(true, court, w.tick())
+		body["announcementId"] = annID
+		a := w.put(t, compID, matchID, body)
+		require.True(t, a.Applied, a.Message)
+		assert.Equal(t, annID, a.Match.Call.AnnouncementID)
+		assert.Equal(t, annID, w.stored(t, compID, matchID).Call.AnnouncementID)
+		sent := w.pushes(t, compID, matchID)
+		require.Len(t, sent, 1)
+		assert.Contains(t, sent[0].raw, annID, "every console learns it")
+
+		body = ccCallBody(true, court, w.tick())
+		body["announcementId"] = "ann-1"
+		rec := w.admin(http.MethodPut, ccPath(compID, matchID, "called"), body)
+		assert.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
+	})
+}
+
 func TestCourtCall_LogLineNamesTheMatchAndNoCompetitor(t *testing.T) {
 	w := buildCallWorld(t, state.TournamentModeOfficiated)
 	logs := captureLog(t)

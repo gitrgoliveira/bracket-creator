@@ -935,7 +935,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // action area is a disabled fieldset, and every handler below asks
     // refusedNotHeld(controlRef) before it acts (the outbox's own gate,
     // court_control.jsx, refuses any write that still reaches it). The
-    // automatic withdrawal of this console's court calls is not gated:
+    // automatic withdrawal of court calls is not gated:
     // taking a call down is cleanup the new holder wants too.
     const control = useShiaijoControl(courtKnown ? court : "", password, showToast);
     const { controlRef, canWrite } = control;

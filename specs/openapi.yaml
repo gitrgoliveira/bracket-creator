@@ -7572,7 +7572,8 @@ paths:
         (`call`, see CourtCall), so it outlives a restart and every read of the
         match carries it. It is not the announcement banner
         (`POST /api/tournament/announce`), which is held in memory only and which
-        this route neither sends nor withdraws.
+        this route neither sends nor withdraws; the mark only names it
+        (`announcementId`).
 
         Organiser only, in a self-run tournament too.
 
@@ -7625,6 +7626,14 @@ paths:
                   type: string
                   maxLength: 64
                   description: The participant (or team) id of side B as the console sees it.
+                announcementId:
+                  type: string
+                  format: uuid
+                  description: >
+                    With a call, the `id` of the announcement made with it
+                    (`POST /api/tournament/announce`), a lowercase UUID v4. It is
+                    kept on the mark so any console can withdraw the
+                    announcement. Left out on an undo.
                 modifiedAt:
                   type: integer
                   format: int64
@@ -7649,7 +7658,8 @@ paths:
             `{error}` naming the fault: an invalid competition id, a match id
             longer than 128 characters, a body that is not valid JSON for this
             schema, no `called`, a `court` longer than 32 characters or a side id
-            longer than 64, or a missing or non-positive `modifiedAt`.
+            longer than 64, an `announcementId` that is not a lowercase UUID v4,
+            or a missing or non-positive `modifiedAt`.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -14845,6 +14855,12 @@ components:
         sideBId:
           type: string
           description: The participant (or team) id of side B that was called.
+        announcementId:
+          type: string
+          format: uuid
+          description: >
+            The announcement made with the call, when one was. A console takes
+            it down once the call is undone or the match starts.
 
     CourtCallAnswer:
       type: object

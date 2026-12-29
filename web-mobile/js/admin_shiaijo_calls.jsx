@@ -1,15 +1,16 @@
 // The court console's call to court, its undo and its withdrawal
 // (admin_shiaijo.jsx), as a hook. It does NOT start the match. One tap on Call
 // to court makes two separate things (mp-pk7t):
-//   - the announcement, shown to spectators and competitors for CALL_MINUTES.
-//     It knows nothing about matches, so this console keeps the newest one it
-//     made per match and takes it down once that match leaves scheduled, moves
-//     to another court or leaves the court's feed (bc-cdbl);
+//   - the announcement, shown to spectators and competitors for CALL_MINUTES;
 //   - the Called mark, kept by the server on the match itself
 //     (API.setMatchCalled), which every screen reads through called_mark.jsx
 //     and which stays until the match starts, moves or changes sides, or
 //     Undo call takes it back.
-// So an announcement that ends or is dismissed never un-calls the match.
+// The announcement knows nothing about matches, but the mark names it, so Undo
+// call takes both down, and a console takes it down once a match it showed as
+// called leaves scheduled, moves to another court or leaves the court's feed.
+// Any court console does so, whichever one called, after a reload too. An
+// announcement that ends or is dismissed never un-calls the match.
 //
 // The page keeps callIdsRef and withdrawCallRef and passes them in, because
 // its court feed handler, set up before this hook is called, reads them when
@@ -25,9 +26,10 @@ import { matchKey } from './admin_shiaijo_feed.jsx';
 import { competitionCallsByNumber } from './competition_shape.jsx';
 import { numberOf } from './competitor_identity.jsx';
 // A new call is a write: a tab that does not run the shiaijo makes none (bc-sseq
-// FR9). Taking this console's earlier calls down is not gated (withdrawCall).
+// FR9). Taking a call down is not gated (withdrawCall).
 import { refusedNotHeld } from './admin_shiaijo_control.jsx';
 import { drawHiddenFromPublic, callHiddenDrawMessage, CALL_ANYWAY_LABEL } from './draw_visibility.jsx';
+import { isMatchCalled } from './called_mark.jsx';
 
 const { useState, useEffect, useRef } = React;
 
@@ -64,6 +66,9 @@ export function useCourtCalls({
     const callSeqRef = useRef(0);
     // The court's matches as last rendered, for a call answered after a question.
     const courtMatchesRef = useRef(courtMatchesRaw);
+    // The announcement each standing call on this court names, per match key,
+    // whichever console made it.
+    const markCallsRef = useRef(new Map());
 
     // takeDown: withdraw the court call `id` (the device made it, so it is known
     // at once, sent or not). Fire and forget: the withdrawal is an outbox entry
@@ -131,6 +136,7 @@ export function useCourtCalls({
         const label = (side, colour) => (hides ? numberOf(side) : (side && side.name)) || colour;
         return `${label(m.sideB, "Shiro")} and ${label(m.sideA, "Aka")}`;
     };
+    const callMessage = (m) => `Now calling ${calledSides(m)} to Shiaijo ${court}.`.slice(0, 200);
     // tellRefused: say why the server refused a call or an undo, once. The
     // outbox has already put the match back as the server holds it. Answers
     // whether this console said it: with the console gone, the outbox does.
@@ -174,15 +180,15 @@ export function useCourtCalls({
             m = courtMatchesRef.current.find((x) => matchKey(x) === key) || m;
         }
         const who = calledSides(m);
-        const msg = `Now calling ${who} to Shiaijo ${court}.`.slice(0, 200);
+        const msg = callMessage(m);
         const seq = ++callSeqRef.current;
         setCallingKey(key);
-        // The mark: shown at once and queued by the outbox, apart from the
-        // announcement. A refusal takes this console's announcement for the
-        // match down too, unless a later call has replaced it since.
+        // A refused mark takes this console's announcement for the match down
+        // too, unless a later call has replaced it since. A call another console
+        // made stays up.
         const markRefused = (err) => {
             const kept = callIdsRef.current.get(key);
-            if (kept && kept.seq <= seq) withdrawCallRef.current(key);
+            if (kept && kept.seq <= seq) withdrawCallRef.current(key, { ownOnly: true });
             return tellRefused(err, "The match was not marked as called. Check it, and call it again if it is still waiting.");
         };
         // The call already up for this match, if any: { id, msg }. It comes down
@@ -203,12 +209,14 @@ export function useCourtCalls({
             keepCalled(key);
         };
         try {
-            window.API.setMatchCalled(m.compId, m.id, true, password, m, { onRefusal: markRefused });
             // The answer is the outbox's pending one and carries the id the
             // device made, so starting the match can withdraw this call before
             // it has landed (the withdrawal then takes the unsent call out of the
             // outbox). `settled` is the server's word on it.
             const sent = await window.API.sendAnnouncement(msg, CALL_MINUTES, password);
+            // The mark: shown at once and queued by the outbox, apart from the
+            // announcement it names.
+            window.API.setMatchCalled(m.compId, m.id, true, password, m, { announcementId: sent.id, onRefusal: markRefused });
             // Keep the newest call per match, with its text, so starting the match
             // can withdraw it (bc-cdbl). A refused send leaves the earlier call
             // and its entry in place while its time is not over.
@@ -256,11 +264,10 @@ export function useCourtCalls({
         }
     };
 
-    // Undo call: takes the Called mark back on every screen, whichever console
-    // called, and withdraws this console's own announcement while it is still
-    // showing (one made elsewhere is not this console's to withdraw). Nothing is
-    // asked first: Call to court puts the mark back. The mark, and the link
-    // with it, goes at once; a refusal brings both back with the reason.
+    // Undo call: takes the Called mark back on every screen and withdraws the
+    // announcement, whichever console made the call. Nothing is asked first:
+    // Call to court puts both back. The mark, and the link with it, goes at
+    // once; a refusal brings the mark back with the reason.
     const undoCall = (m, ev) => {
         if (!acceptTap(callTapRef, ev, matchKey(m))) return;
         if (!window.API || typeof window.API.setMatchCalled !== "function") return;
@@ -272,17 +279,24 @@ export function useCourtCalls({
         if (showToast) showToast(`Call undone: ${calledSides(m)}`);
     };
 
-    // withdrawCall: take this console's announcement for the match keyed `key`
-    // back down, once that match has left scheduled (bc-cdbl) or its call is
-    // undone or refused. Fire and forget: the withdrawal is an outbox entry, never allowed to fail the
-    // start, and the 5-minute expiry still clears the banner.
-    const withdrawCall = (key) => {
+    // withdrawCall: take the announcement for the match keyed `key` back down,
+    // once that match has left scheduled (bc-cdbl) or its call is undone or
+    // refused. That is this console's own, and, unless `ownOnly`, the one the
+    // match's mark names. Fire and forget: the withdrawal is an outbox entry,
+    // never allowed to fail the start, and the 5-minute expiry still clears the
+    // banner.
+    const withdrawCall = (key, { ownOnly = false } = {}) => {
         const entry = callIdsRef.current.get(key);
-        if (!entry) return;
-        callIdsRef.current.delete(key);
-        clearCallEnd(key);
-        callsChanged();
-        takeDown(entry.id, entry.msg);
+        if (entry) {
+            callIdsRef.current.delete(key);
+            clearCallEnd(key);
+            callsChanged();
+            takeDown(entry.id, entry.msg);
+        }
+        if (ownOnly) return;
+        const mark = markCallsRef.current.get(key);
+        markCallsRef.current.delete(key);
+        if (mark && !(entry && entry.id === mark.id)) takeDown(mark.id, mark.msg);
     };
     React.useLayoutEffect(() => {
         withdrawCallRef.current = withdrawCall;
@@ -294,10 +308,17 @@ export function useCourtCalls({
     // match shows on another court, whatever its status, or once the loaded
     // court feed no longer holds the match (its competition dropped from this
     // court); a key no list holds is left alone until the court feed has loaded.
+    // A waiting match no longer called is forgotten here: after an Undo call
+    // elsewhere, the console that made it took the announcement down.
     useEffect(() => {
-        if (callIdsRef.current.size === 0) return;
+        for (const m of courtMatchesRaw) {
+            const id = isMatchCalled(m) && m.call.announcementId;
+            if (id) markCallsRef.current.set(matchKey(m), { id, msg: callMessage(m), compId: m.compId, matchId: m.id });
+        }
+        const calls = new Map([...markCallsRef.current, ...callIdsRef.current]);
+        if (calls.size === 0) return;
         const feedMatches = window.tournamentMatches({ competitions: courtCompetitions }) || [];
-        for (const [key, entry] of callIdsRef.current.entries()) {
+        for (const [key, entry] of calls) {
             const m = courtMatchesRaw.find((x) => matchKey(x) === key);
             if (m && m.status !== "scheduled") {
                 withdrawCallRef.current(key);
@@ -316,7 +337,9 @@ export function useCourtCalls({
                 if (!(window.API && window.API.courtMoveQueued(entry.compId, entry.matchId))) {
                     withdrawCallRef.current(key);
                 }
+                continue;
             }
+            if (m && !isMatchCalled(m)) markCallsRef.current.delete(key);
         }
     }, [courtMatchesRaw, courtCompetitions, courtComps, court, callIdsRef, withdrawCallRef]);
 

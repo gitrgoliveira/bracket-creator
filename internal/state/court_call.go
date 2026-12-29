@@ -25,6 +25,10 @@ type CourtCall struct {
 	// SideAID and SideBID are the two competitors it was called for.
 	SideAID string `json:"sideAId"`
 	SideBID string `json:"sideBId"`
+	// AnnouncementID names the announcement made with the call
+	// (AnnouncementStore), so any court console can take it down once the call
+	// is undone or the match starts. Empty when none was made.
+	AnnouncementID string `json:"announcementId,omitempty"`
 }
 
 // Clone returns a copy of c that shares nothing with it (nil stays nil).

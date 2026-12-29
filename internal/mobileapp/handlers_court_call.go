@@ -8,6 +8,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/engine"
+	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
 // courtCallRequest is the body of the called request: the match as the console
@@ -20,6 +21,9 @@ type courtCallRequest struct {
 	Court   string `json:"court"`
 	SideAID string `json:"sideAId"`
 	SideBID string `json:"sideBId"`
+	// AnnouncementID is the id of the announcement made with a call, a
+	// lowercase UUID v4 minted by the console. Empty on an undo.
+	AnnouncementID string `json:"announcementId"`
 	// ModifiedAt is the tap's time, in unix milliseconds of server time.
 	ModifiedAt int64 `json:"modifiedAt"`
 }
@@ -31,6 +35,9 @@ func (r courtCallRequest) Validate() error {
 	}
 	if err := validateMaxLen("court", r.Court, MaxLenMatchCourt); err != nil {
 		return err
+	}
+	if r.AnnouncementID != "" && !state.IsClientUUID(r.AnnouncementID) {
+		return errors.New("announcementId must be a lowercase UUID v4")
 	}
 	if err := validateMaxLen("sideAId", r.SideAID, MaxLenEntityID); err != nil {
 		return err
@@ -77,7 +84,7 @@ func RegisterCourtCallHandler(r *gin.RouterGroup, eng CourtCallEngine, store mat
 
 		res, err := eng.SetCourtCall(id, mid, engine.CourtCallRequest{
 			Called: *req.Called, Court: req.Court,
-			SideAID: req.SideAID, SideBID: req.SideBID, ModifiedAt: at,
+			SideAID: req.SideAID, SideBID: req.SideBID, AnnouncementID: req.AnnouncementID, ModifiedAt: at,
 		})
 		if err != nil {
 			respondEngineError(c, err)

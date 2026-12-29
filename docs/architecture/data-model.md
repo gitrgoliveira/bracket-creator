@@ -810,6 +810,8 @@ this in `Call`, so every screen can show it and it survives a restart. `Call` ho
 * `at`: when the match was last called, undone or ended, in unix milliseconds. It only grows.
 * `court`: the shiai-jo the match was called to, spelled as the match stores it.
 * `sideAId` and `sideBId`: the two competitors it was called for.
+* `announcementId`: the announcement made with the call, so that any court console can take it
+  down. It is absent after an undo.
 
 It holds no name, so hiding competitors' names has nothing to hide in it. A match counts as
 called only while `on` is true, the match is `scheduled`, and its shiai-jo and both side ids

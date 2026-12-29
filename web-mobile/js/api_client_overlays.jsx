@@ -385,7 +385,8 @@ export function _showStoredMatch(compID, matchID, body) {
 // _pendingCall: the mark a queued call to court (or its undo) leaves on the
 // match, in the shape the server stores it (state.CourtCall).
 function _pendingCall(p) {
-    return { on: p.called === true, at: p.modifiedAt, court: p.court, sideAId: p.sideAId, sideBId: p.sideBId };
+    const announcementId = p.announcementId ? { announcementId: p.announcementId } : {};
+    return { on: p.called === true, at: p.modifiedAt, court: p.court, sideAId: p.sideAId, sideBId: p.sideBId, ...announcementId };
 }
 
 // What the court, time and called entries still queued for a match hold, the

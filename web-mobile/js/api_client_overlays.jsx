@@ -220,6 +220,7 @@ export function _noteOwnStatusAnswer(key, d, outcome) {
     // A refusal that carries the stored match shows it first (FR6), so the
     // move this entry held never gives way to the copy the refusal replaces.
     if (d) _showStoredMatch(d.compID, d.matchID, v);
+    _calledAnswered(d, v);
     const status = _statusMoveOf(d);
     if (!status) return;
     const base = _baseOf(key);
@@ -318,7 +319,9 @@ export function _forgetOwnStatusMovesNotIn(matches) {
 // shows the old one; and a refusal, or an operator's discard, puts back what
 // the match had (`was`, which the caller hands over and the entry keeps), or
 // the value an entry still queued after it holds.
-const _LOCAL_FIELD = { court: 'court', time: 'scheduledAt' };
+// A call to court and its undo (mp-pk7t, kind `called`) show the same way, as
+// the match's `call` (_pendingCall).
+const _LOCAL_FIELD = { court: 'court', time: 'scheduledAt', called: 'call' };
 const _localPatchListeners = new Set();
 
 export function subscribeLocalMatchPatch(cb) {
@@ -379,12 +382,21 @@ export function _showStoredMatch(compID, matchID, body) {
     return true;
 }
 
-// The court and time entries still queued for a match hold, the later winning.
+// _pendingCall: the mark a queued call to court (or its undo) leaves on the
+// match, in the shape the server stores it (state.CourtCall).
+function _pendingCall(p) {
+    return { on: p.called === true, at: p.modifiedAt, court: p.court, sideAId: p.sideAId, sideBId: p.sideBId };
+}
+
+// What the court, time and called entries still queued for a match hold, the
+// later winning.
 export function _pendingMatchFields(compID, matchID) {
     const out = {};
     for (const [, d] of _entriesFor(_revKey(compID, matchID))) {
         const f = _LOCAL_FIELD[d.kind];
-        if (f && d.payload && f in d.payload) out[f] = d.payload[f];
+        if (!f || !d.payload) continue;
+        if (d.kind === 'called') out[f] = _pendingCall(d.payload);
+        else if (f in d.payload) out[f] = d.payload[f];
     }
     return out;
 }
@@ -403,9 +415,47 @@ export function _revertLocalFields(d) {
     _emitLocalMatchPatch(d.compID, d.matchID, { [f]: f in still ? still[f] : d.was[f] });
 }
 
+// _shownCallBeforeOwn: the mark the match has under this device's queued calls
+// and undos: what the first of them replaced, else the mark `match` shows. An
+// undo queued behind a call never takes the call's own mark as what to put
+// back, so when both are refused none is left.
+export function _shownCallBeforeOwn(compID, matchID, match) {
+    const first = _entriesFor(_revKey(compID, matchID)).find(([, d]) => d.kind === 'called');
+    return (first ? first[1].was && first[1].was.call : match && match.call) || null;
+}
+
+// _showPendingCall: the match shows the mark its queued call (or undo) leaves:
+// as it is made, and again when its stamp moves (a re-stamp for the clock). A
+// mark left at the refused stamp, ahead of the server's time, would outrank the
+// server's own later one (laterCall, data.jsx).
+export function _showPendingCall(compID, matchID) {
+    const { call } = _pendingMatchFields(compID, matchID);
+    if (call) _emitLocalMatchPatch(compID, matchID, { call });
+}
+
+// _calledAnswered: a call to court or its undo left the queue with the
+// server's answer `body`, here or in another tab. The match it carries is the
+// server's copy: what a later queued one puts back on a refusal, and, when the
+// server did not apply this one, what the match shows now (no mark when it
+// holds no call), unless a later one is still queued. Said as a field of its
+// own: the whole stored match (_showStoredMatch) loses to a mark later than
+// its own call.
+export function _calledAnswered(d, body) {
+    if (!d || d.kind !== 'called' || !body || typeof body !== 'object' || writeWasRefusedForClock(body)) return;
+    const m = body.match;
+    if (!m || typeof m !== 'object' || String(m.id) !== String(d.matchID)) return;
+    const call = m.call || null;
+    for (const [, e] of _entriesFor(_revKey(d.compID, d.matchID))) {
+        if (e !== d && e.kind === 'called') e.was = { call };
+    }
+    if (!writeWasSuperseded(body)) return;
+    const still = _pendingMatchFields(d.compID, d.matchID);
+    _emitLocalMatchPatch(d.compID, d.matchID, { call: 'call' in still ? still.call : call });
+}
+
 // _overlayPendingFields: a fetched competition (a list item or a detail) with
-// the court and time this device still has queued for its matches put on, and
-// its queued check-ins (_overlayPendingCheckIns) and awards save
+// the court, time and call to court this device still has queued for its
+// matches put on, and its queued check-ins (_overlayPendingCheckIns) and awards save
 // (overlayPendingAwards).
 export function _overlayPendingFields(comp, compID) {
     const id = compID || (comp && (comp.id || (comp.config && comp.config.id)));

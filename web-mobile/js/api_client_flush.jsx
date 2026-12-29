@@ -20,7 +20,7 @@ import { mintedAddId } from './minted_members.jsx';
 import {
     _refusalText, _refusalError, _reopenRefusal, _downstreamRefusalError, _courtBusyError,
     _leagueFinishedError, _lotsReplacedError, _replayRefusal, _serverKeepsRetrying, _doorValue,
-    _reasonHumanError, _fetchJson, LINEUP_NOT_REMOVED,
+    _reasonHumanError, _fetchJson, LINEUP_NOT_REMOVED, START_CHECK_NOT_FOUND_MESSAGE,
     requestHeaders, isOtherTournament, noteOtherTournament, otherTournamentOpen, readAuthConfig,
 } from './api_client_requests.jsx';
 import {
@@ -32,7 +32,7 @@ import {
     _dequeue, _baseOf, _byEntryOrder, _entriesFor, _claimRefusal, _settleAnsweredElsewhere, _shareAnswer,
     _afterKeys, _keepForClock,
 } from './api_client_queue.jsx';
-import { _CHECKIN_KINDS, _checkInAnswered, rebaseQueuedVersion, _showStoredMatch } from './api_client_overlays.jsx';
+import { _CHECKIN_KINDS, _checkInAnswered, rebaseQueuedVersion, _showStoredMatch, _showPendingCall } from './api_client_overlays.jsx';
 import {
     TAP_BATCH_MAX, _tellTurnedAway, _sendTapBatch, _tapBatchBody, _tapBatchUnanswered, _settleTapBatch,
 } from './api_client_taps.jsx';
@@ -163,6 +163,7 @@ async function _restampQueuedEntryForSkew(descriptor, base) {
         _stampAfterSeen(_restampFor(enqueuedAt, descriptor.perfAtEnqueue), descriptor.seenModifiedAt));
     descriptor.skewRetried = true;
     _persistQueue();
+    if (descriptor.kind === 'called') _showPendingCall(descriptor.compID, descriptor.matchID);
 }
 
 // _resendForClock: a write the server refused for clock_skew (it logged
@@ -727,6 +728,33 @@ function _markWaitersHeld() {
     return marked;
 }
 
+// _calledRefusal: the Error a refused call to court, or undo of one, settles
+// with (mp-pk7t): the server's sentence when it sent one. A 404 is a match the
+// draw no longer holds, whose own words name it by its id.
+function _calledRefusal(d, status, b) {
+    const undo = !(d.payload && d.payload.called);
+    let sentence = b.message;
+    if (!sentence && status === 404) sentence = START_CHECK_NOT_FOUND_MESSAGE;
+    if (!sentence) sentence = undo ? 'Check whether the match still shows as called.' : 'Check the match, and call it again if it is still waiting.';
+    const err = new Error(sentence);
+    const reason = b.reason || b.error;
+    if (reason) err.reason = reason;
+    return err;
+}
+
+// _tellCallRefused: a call to court (or its undo) that was refused, said once:
+// by the caller that takes it (onRefusal, the console, which also withdraws
+// its announcement), else by an alert naming the match. Never as a result that
+// was not saved: nothing of the match's score is at stake.
+function _tellCallRefused(key, d, err) {
+    if (_claimRefusal(key, err)) return;
+    const where = _whereOf(d);
+    _notifyQueueAlert({
+        kind: 'called_refused', count: 1, terminalCount: 0, compID: d.compID, matchID: d.matchID,
+        called: !!(d.payload && d.payload.called), detail: err.message, ...(where ? { where } : {}),
+    });
+}
+
 function _doorRefusal(d, status, body) {
     const b = body || {};
     const ineligible = b.error === 'ineligible_competitor' || b.error === 'already_ineligible';
@@ -750,6 +778,8 @@ function _doorRefusal(d, status, body) {
             return _refusalError(b, d.payload && d.payload.matchId ? 'Failed to save match lineup' : 'Failed to save lineup');
         case 'court':
             return _refusalError(b, 'Failed to move match court');
+        case 'called':
+            return _calledRefusal(d, status, b);
         case 'time':
             return new Error(b.error || 'Failed to update match time');
         case 'member': {
@@ -807,18 +837,21 @@ function _doorRefusal(d, status, body) {
 // refusal) read by the branch it gates in _sendEntry. A lineup save, a team
 // member write, a lineup removal and a reinstatement answer their own records,
 // never a match write's refusal shape; so do a check-in, a court call, its
-// withdrawal, the clear and the two document saves (bc-obox).
+// withdrawal, the clear and the two document saves (bc-obox). The mark a call to
+// court leaves on its match (`called`, mp-pk7t) is no result either: its refusal
+// has the same shape, but is told as a call's (_tellCallRefused).
 const _NOT_MATCH_WRITE_KINDS = new Set([
     'lineup', 'lineup-remove', 'member', 'reinstate', 'pool-ranks',
     'checkin', 'checkin-bulk', 'announce', 'announce-remove', 'announce-clear', 'tournament', 'awards',
+    'called',
 ]);
 function _answersMatchWrite(d) {
     return !!d && !!d.terminal && !_NOT_MATCH_WRITE_KINDS.has(d.kind);
 }
-// The doors outside a match whose body carries its stamp (`modifiedAt`), which
-// the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
+// The doors that record no result and whose body carries its stamp
+// (`modifiedAt`), which the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
 // wrote nothing, and the entry is re-stamped and sent again (_resendForClock).
-const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear']);
+const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear', 'called']);
 // _leaveQueue: the entry out of the queue AND out of storage at once, not at
 // the end of the pass: a page that goes away while a later entry is still out
 // (a reload, the tab closed) would leave this one stored, and the next load
@@ -1017,6 +1050,13 @@ function _settleEntry(key, descriptor, pass, res, body) {
             // the participant as stored, told once when it is not what the
             // tap asked (C2).
             if (_CHECKIN_KINDS.has(kind) && _writeQueue.get(key) === descriptor) _checkInAnswered(key, descriptor, body);
+            // A call to court (or its undo) the match no longer fits: the
+            // operator is told, and the match shows the server's copy as the
+            // entry leaves (_calledAnswered).
+            if (kind === 'called' && body.applied === false && _writeQueue.get(key) === descriptor) {
+                if (body.reason === 'superseded') _relearnClockThrottled();
+                _tellCallRefused(key, descriptor, _calledRefusal(descriptor, res.status, body));
+            }
         }
         // A change turned away because the match was finished (writeMatchClosed)
         // is the operator's to correct, never routine noise, so it is said
@@ -1109,6 +1149,12 @@ function _settleEntry(key, descriptor, pass, res, body) {
     // correction whose later match was played meanwhile.
     console.warn(`[sync] queued ${kind || 'running'} write rejected (${res.status}):`, body);
     const err = _doorRefusal(descriptor, res.status, body);
+    if (kind === 'called') {
+        // Its own words; what waits behind it in the match's queue goes on.
+        _tellCallRefused(key, descriptor, err);
+        leaveQueue({ error: err });
+        return 'settled';
+    }
     // A document save refused as made against an older copy: a save of the
     // same document queued behind it at the same version would be refused
     // the same way, so it leaves with it, and the operator is told once.

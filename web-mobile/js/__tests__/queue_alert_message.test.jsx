@@ -178,3 +178,23 @@ describe('the lineup warning', () => {
         expect(queueAlertMessage(alert)).toBe(alert.detail);
     });
 });
+
+// mp-pk7t: a call to court the match no longer fits is a warning in a call's
+// words: nothing of the match's result is at stake.
+describe('a refused call to court', () => {
+    const alert = {
+        kind: 'called_refused', count: 1, terminalCount: 0, called: true, where: 'Cadets · Match 1',
+        detail: 'Pool A match 1 changed after it was called here. Check the match, and call it again if it is still waiting.',
+    };
+    it('names the match and what to do, as a warning', () => {
+        expect(queueAlertToastType(alert)).toBe('warning');
+        expect(queueAlertMessage(alert)).toBe(`Not saved: called mark (Cadets · Match 1). ${alert.detail}`);
+        expect(queueAlertMessage({ ...alert, called: false })).toContain('Not saved: undo of a call (Cadets · Match 1). ');
+    });
+    it('never speaks of a result or of entering it again', () => {
+        for (const a of [alert, { ...alert, detail: undefined, where: undefined }]) {
+            expect(queueAlertMessage(a)).not.toMatch(/result|score|re-enter/i);
+        }
+        expect(queueAlertMessage({ ...alert, detail: undefined, where: undefined })).toBe('Not saved: called mark. Check the match.');
+    });
+});

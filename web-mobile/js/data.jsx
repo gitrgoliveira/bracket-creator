@@ -114,7 +114,27 @@ function mergeMatchFields(existing, patch) {
     merged.flagsA = patch.flagsA ?? 0;
     merged.flagsB = patch.flagsB ?? 0;
   }
+  // mp-pk7t: the server leaves `call` out of a match never called to its
+  // shiaijo, so a copy of the match (it names a status) without one clears the
+  // mark, unless that copy is older than the call (laterCall). A patch naming
+  // no status leaves the mark, or sets the one it names (null: none).
+  if (patch.status != null) merged.call = laterCall(patch, existing).call;
+  if (merged.call == null) delete merged.call;
   return merged;
+}
+
+// laterCall: `match`, with the call to court of `other` when that one is the
+// later. A call writes no score version and no result stamp, so two copies of
+// a match that agree on both (and on the status) can still differ by it; then
+// its own stamp (`call.at`, which only grows) says which copy is newer. Copies
+// that differ in either are ordered by those, never by the call. Answers
+// `match` itself when nothing changes.
+function laterCall(match, other) {
+  if (!match || !other || !other.call || match.status !== other.status) return match;
+  if ((Number(match.scoreVersion) || 0) !== (Number(other.scoreVersion) || 0)) return match;
+  if ((Number(match.modifiedAt) || 0) !== (Number(other.modifiedAt) || 0)) return match;
+  const at = Number(match.call && match.call.at) || 0;
+  return (Number(other.call.at) || 0) > at ? { ...match, call: other.call } : match;
 }
 
 // mergeConsoleBoard: a board taken over the held match (mergeMatchPatch).
@@ -643,7 +663,7 @@ export {
   buildPools, poolLetterName, simulatePools, computeStandings, poolWinners,
   buildEmptyCompetition, applyFormat, buildCompetition,
   buildTournament, competitionStatus, SAMPLE_TOURNAMENTS, parseParticipantLines,
-  assignCourt, arraysEqual, mergeMatchPatch, olderByScoreVersion, consoleBoardExpired, heldFromConsole, releaseConsoleBoard,
+  assignCourt, arraysEqual, mergeMatchPatch, olderByScoreVersion, laterCall, consoleBoardExpired, heldFromConsole, releaseConsoleBoard,
   normalizeParticipantName, checkinPid, checkinApiPid,
 };
 

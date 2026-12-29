@@ -35,6 +35,7 @@ const STUBBED_GLOBALS = {
     fetchCompetitionDetails: vi.fn().mockResolvedValue(null),
     sendAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
+    setMatchCalled: vi.fn(),
     updateMatchTime: vi.fn(),
   },
   // The real one, answered by the DialogHost each test mounts.
@@ -64,6 +65,7 @@ beforeEach(() => {
   nextAnnId = 0;
   window.API.sendAnnouncement = vi.fn(async () => sentAnswer(`ann-${++nextAnnId}`));
   window.API.deleteAnnouncement = vi.fn(async () => ({ applied: true, pending: true, key: 'k', settled: Promise.resolve(true) }));
+  window.API.setMatchCalled = vi.fn(async () => ({ applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) }));
   vi.useFakeTimers();
 });
 
@@ -85,9 +87,13 @@ function twoScheduledMatches() {
 
 const HIDDEN = { id: 'c1', name: COMP_NAME, status: 'draw-ready', drawHidden: true };
 
-function renderConsole({ comp = HIDDEN, mode } = {}) {
+function renderConsole(opts) {
   window.tournamentMatches = () => twoScheduledMatches();
-  return render(
+  return render(consoleElement(opts));
+}
+
+function consoleElement({ comp = HIDDEN, mode } = {}) {
+  return (
     <div>
       <AdminShiaijoPage
         tournament={{ name: 'Test Tournament', mode, courts: ['A', 'B'], competitions: [comp] }}
@@ -103,7 +109,7 @@ function renderConsole({ comp = HIDDEN, mode } = {}) {
         onSwitchCourt={vi.fn()}
       />
       <DialogHost />
-    </div>,
+    </div>
   );
 }
 
@@ -127,6 +133,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     expect(within(dialog).getByRole('button', { name: CALL_ANYWAY_LABEL })).toBeTruthy();
     expect(within(dialog).getByText('Cancel')).toBeTruthy();
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
   });
 
   it('Call anyway sends the call', async () => {
@@ -136,7 +143,20 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     await act(async () => {});
     expect(callDialog()).toBeNull();
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
+    expect(window.API.setMatchCalled).toHaveBeenCalledTimes(1);
     expect(window.API.sendAnnouncement.mock.calls[0][0]).toBe('Now calling Tanaka and Yamada to Shiaijo A.');
+  });
+
+  it('a match whose competitors changed while the question was open is called as it is now', async () => {
+    const { rerender } = renderConsole();
+    await askFrom(callButtons()[0]);
+    const [m1, m2] = twoScheduledMatches();
+    window.tournamentMatches = () => [{ ...m1, sideA: { id: 'p9', name: 'Mori' } }, m2];
+    rerender(consoleElement());
+    await pointerTap(within(callDialog()).getByRole('button', { name: CALL_ANYWAY_LABEL }));
+    await act(async () => {});
+    expect(window.API.sendAnnouncement.mock.calls[0][0]).toBe('Now calling Tanaka and Mori to Shiaijo A.');
+    expect(window.API.setMatchCalled.mock.calls[0][4].sideA.id).toBe('p9');
   });
 
   it('Cancel sends nothing', async () => {
@@ -147,6 +167,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     await act(async () => {});
     expect(callDialog()).toBeNull();
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
   });
 
   it('Escape cancels and gives focus back to the Call to court button', async () => {
@@ -159,6 +180,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     expect(callDialog()).toBeNull();
     expect(document.activeElement).toBe(button);
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
   });
 
   it('the bounce of the opening tap does not answer the question', async () => {
@@ -169,6 +191,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     await act(async () => {});
     expect(callDialog(), 'the question stays open').not.toBeNull();
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
   });
 
   it('sits on the dialog layer', async () => {
@@ -182,9 +205,11 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     // The Next card holds m1, so the queue row is m2 (Suzuki v Sato).
     await askFrom(callButtons()[1]);
     expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
     await pointerTap(within(callDialog()).getByRole('button', { name: CALL_ANYWAY_LABEL }));
     await act(async () => {});
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
+    expect(window.API.setMatchCalled).toHaveBeenCalledTimes(1);
     expect(window.API.sendAnnouncement.mock.calls[0][0]).toContain('Suzuki');
   });
 
@@ -198,5 +223,6 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     await act(async () => {});
     expect(callDialog()).toBeNull();
     expect(window.API.sendAnnouncement).toHaveBeenCalledTimes(1);
+    expect(window.API.setMatchCalled).toHaveBeenCalledTimes(1);
   });
 });

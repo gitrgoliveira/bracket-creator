@@ -10,7 +10,7 @@ import { bridge, setSnapshotProvider, setDisplayCourt, getLastBroadcastAt, apply
 import { BRANDING_DEFAULTS } from './branding_theme.jsx';
 import {
   queuedWritesNoun, supersededAlertText, displacedAlertText, courtDisplacedAlertText,
-  tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText,
+  tapNotAppliedAlertText, tapNotAppliedText, courtReplacedAlertText, heldWriteWhatWhere,
 } from './write_result.jsx';
 import { VersionBanner } from './version_banner.jsx';
 import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossingSignsIn, askBeforeCrossing, rememberSoughtPage, takeSoughtPage, loadPage } from './bundle_crossing.jsx';
@@ -532,6 +532,12 @@ export function queueAlertMessage(alert) {
     // tap stands; the sentence names the competitor and what they are now.
     case "checkin_superseded":
       return alert.detail || `${n} check-ins were changed on another desk. Check the list.`;
+    // mp-pk7t: a call to court, or its undo, the match no longer fits (or no
+    // longer exists): the card shows the server's copy. The server's sentence
+    // names the match, but every competition has a "Pool A match 1", so the
+    // alert names the competition's.
+    case "called_refused":
+      return `Not saved: ${heldWriteWhatWhere({ kind: "called", called: alert.called, where: alert.where })}. ${alert.detail || "Check the match."}`;
     case "server_error":
       // The outbox sends each match's writes strictly in order (bc-evts F1), so
       // a write the server keeps refusing holds back THAT match's later changes
@@ -597,8 +603,9 @@ export function queueAlertToastType(alert) {
   if (alert && (alert.kind === "displaced" || alert.kind === "tap_applied" || alert.kind === "court_replaced")) return "info";
   // The change was kept; a carried lineup could not follow it (F5). A
   // check-in another desk changed later stands as that desk left it: the
-  // screen changed under the operator, which they are warned of.
-  if (alert && (alert.kind === "lineup_warning" || alert.kind === "checkin_superseded")) return "warning";
+  // screen changed under the operator, which they are warned of. So does a
+  // match whose call to court was refused.
+  if (alert && (alert.kind === "lineup_warning" || alert.kind === "checkin_superseded" || alert.kind === "called_refused")) return "warning";
   return alert && alert.kind === "sent" ? "success" : "error";
 }
 

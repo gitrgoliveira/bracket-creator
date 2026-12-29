@@ -21,7 +21,7 @@ import {
 } from './tournament_scope.jsx';
 import {
     _publishOwnStatus, _forgetOwnStatusAnswersWhere, _clearOwnStatusAnswers, _revertLocalFields,
-    _CHECKIN_KINDS, _checkInsOf,
+    _CHECKIN_KINDS, _checkInsOf, _calledAnswered,
 } from './api_client_overlays.jsx';
 import { _discardedWhileOut, store, late, _latestDerived, _turnedAwaySeen } from './api_client_store.jsx';
 
@@ -241,6 +241,8 @@ export function _heldWriteItem(key, d) {
             ? { teamId: d.payload.teamId || '', round: d.payload.round } : {}),
         // A check-in names its participants, so the list can name them.
         ...(_CHECKIN_KINDS.has(d.kind) ? { participantIds: [..._checkInsOf(d).keys()] } : {}),
+        // A call to court or its undo: one kind, two names (heldWriteWhat).
+        ...(d.kind === 'called' && d.payload ? { called: d.payload.called === true } : {}),
     };
 }
 
@@ -470,6 +472,7 @@ export function _endDiscardWhileOut(d, res, body) {
     const kept = !!res && ((res.ok && !writeWasRefusedForClock(body || {}))
         || (res.status === 404 && _GONE_IS_DONE_KINDS.has(d.kind)));
     if (!kept) _revertLocalFields(d);
+    else if (res.ok) _calledAnswered(d, body);
     late._rerunFlushSoon();
     return true;
 }

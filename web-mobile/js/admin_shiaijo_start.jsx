@@ -36,7 +36,8 @@ import { firstResultAsks, confirmFirstResult } from './first_result_confirm.jsx'
 import { confirmMatchLabel } from './court_move.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
-import { isTeamMatch, shiaijoMatchNo, TieBreakerReason, MatchSides } from './admin_shiaijo_queue.jsx';
+import { isMatchCalled } from './called_mark.jsx';
+import { isTeamMatch, shiaijoMatchNo, TieBreakerReason, MatchSides, CalledState, CallLabel } from './admin_shiaijo_queue.jsx';
 // A tab that does not run the shiaijo starts, picks and corrects nothing (bc-sseq FR9).
 import { refusedNotHeld } from './admin_shiaijo_control.jsx';
 
@@ -639,27 +640,37 @@ export function useCourtStart({
 // shiaijo (the page asks courtStages, court_queue.jsx, as the public board
 // does), with its Start, Enter lineup, Call to court and Move down.
 // `starting` is the page's startingKey reading this match; `notice` is the
-// card's alert line (startNoticeFor). `fromComp` names the match's
+// card's alert line (startNoticeFor). Whether the match is called is read off
+// the match itself (isMatchCalled), so every device and a reload agree;
+// `announced` says that this console's own announcement for it is still
+// showing, which only words the line under the card. `onUndoCall` is not passed
+// on a view-only console. `fromComp` names the match's
 // competition when it is not the one the console shows: its Start switches
 // the console to that competition first (the page's onStart), and the card
 // says so.
-export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called, calling, onStart, onEnterLineup, onCall, onMoveDown, fromComp = "" }) {
+export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announced, calling, onStart, onEnterLineup, onCall, onUndoCall, onMoveDown, fromComp = "" }) {
+    const called = isMatchCalled(upNext);
     return (
         <div className="shiaijo-upnext" data-testid="shiaijo-next">
             <div className="section-title">Next</div>
-            <div className={`shiaijo-upnext__card ${called ? "is-called" : ""}`}>
+            <div className="shiaijo-upnext__card">
                 <div className="shiaijo-upnext__time">
-                    <PaceTime display={paceDisplayOf(paceLookup, upNext.compId, upNext.id)} fallback={upNext.scheduledAt || "-"} />, {upNext.compName}
-                    {shiaijoMatchNo(upNext)}
-                    {/* DH-only label: a tiebreaker ("-TB-") is also a rep bout
-                        (isSupplementaryBout), but it is NOT a daihyosen, so the "DH"
-                        tag gates on isPoolDaihyosenBout. Routing still uses
-                        isSupplementaryBout (see editorMatch in admin_shiaijo.jsx). */}
-                    {window.isPoolDaihyosenBout && window.isPoolDaihyosenBout(upNext.id) && (
-                        <span className="tag-badge" style={{ marginLeft: 6 }}>
-                            {window.Term ? React.createElement(window.Term, { name: "daihyosen" }, "DH") : "DH"}
-                        </span>
-                    )}
+                    {/* One span: the line is a flex row, which would lay each
+                        piece of loose text out as an item of its own. */}
+                    <span>
+                        <PaceTime display={paceDisplayOf(paceLookup, upNext.compId, upNext.id)} fallback={upNext.scheduledAt || "-"} />, {upNext.compName}
+                        {shiaijoMatchNo(upNext)}
+                        {/* DH-only label: a tiebreaker ("-TB-") is also a rep bout
+                            (isSupplementaryBout), but it is NOT a daihyosen, so the "DH"
+                            tag gates on isPoolDaihyosenBout. Routing still uses
+                            isSupplementaryBout (see editorMatch in admin_shiaijo.jsx). */}
+                        {window.isPoolDaihyosenBout && window.isPoolDaihyosenBout(upNext.id) && (
+                            <span className="tag-badge" style={{ marginLeft: 6 }}>
+                                {window.Term ? React.createElement(window.Term, { name: "daihyosen" }, "DH") : "DH"}
+                            </span>
+                        )}
+                    </span>
+                    <CalledState m={upNext} onUndoCall={onUndoCall} />
                 </div>
                 <MatchSides m={upNext} large />
                 <TieBreakerReason m={upNext} className="shiaijo-upnext__hint" />
@@ -679,8 +690,9 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called
                             Enter lineup
                         </button>
                     )}
-                    {/* Optional: announce the call to spectators/competitors.
-                        Never required: Start match works on its own. */}
+                    {/* Optional: mark the match as called and announce it to
+                        spectators/competitors. Never required: Start match
+                        works on its own. */}
                     {onCall && (
                         <button type="button"
                             className="btn btn--sm"
@@ -689,7 +701,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called
                             title="Announce this match to spectators and competitors"
                         >
                             <Icon name="megaphone" />{" "}
-                            {calling ? "Calling…" : (called ? "Call again" : "Call to court")}
+                            <CallLabel calling={calling} called={called} />
                         </button>
                     )}
                     {onMoveDown && (
@@ -703,9 +715,9 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, called
                     </div>
                 )}
                 <div className="shiaijo-upnext__hint">
-                    {called
-                        ? "Announced to spectators. Start the match when both are at the line."
-                        : "Start when both competitors are at the line. Call to court announces the match to spectators (optional)."}
+                    {called && announced && "Announced to spectators. Start the match when both are at the line."}
+                    {called && !announced && "Start the match when both are at the line. Call again if they have not come."}
+                    {!called && "Start when both competitors are at the line. Call to court announces the match to spectators (optional)."}
                 </div>
             </div>
         </div>

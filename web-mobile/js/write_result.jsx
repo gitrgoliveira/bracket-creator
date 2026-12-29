@@ -642,6 +642,7 @@ export function heldWriteWhat(held) {
         case 'reinstate': return 'reinstatement';
         case 'pool-ranks': return 'pool order (chusen)';
         case 'checkin': case 'checkin-bulk': return 'check-in';
+        case 'called': return held.called === false ? 'undo of a call' : 'called mark';
         case 'announce': return 'court call';
         case 'announce-remove': return 'court call withdrawal';
         case 'announce-clear': return 'clear of court calls';
@@ -653,8 +654,10 @@ export function heldWriteWhat(held) {
 
 // HELD_WRITE_AFTER_DISCARD: what the discard confirm asks the operator to
 // check for a held write that is about no match (bc-obox: the check-in, court
-// call and settings doors); every other kind is checked on its match or lineup.
+// call and settings doors), or about a match's called mark; every other kind is
+// checked on its match or lineup.
 const HELD_WRITE_AFTER_DISCARD = {
+    'called': 'Check afterwards whether the match shows as called, and call it or undo the call again if it is still needed.',
     'checkin': 'Check the competitor at the registration desk afterwards, and tap them again if it is still needed.',
     'checkin-bulk': 'Check the competitors at the registration desk afterwards, and check them in again if it is still needed.',
     'announce': 'Check the viewer screens afterwards, and make the call again if it is still needed.',

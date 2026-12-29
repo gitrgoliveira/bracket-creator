@@ -35,7 +35,7 @@
 // always loaded data.js first). The explicit import makes the
 // dependency a build-graph contract: esbuild will fail loudly rather
 // than fall through to a wrong-shape merge.
-import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion, heldFromConsole, releaseConsoleBoard } from './data.jsx';
+import { mergeMatchPatch as _mergeMatchPatch, olderByScoreVersion, laterCall, heldFromConsole, releaseConsoleBoard } from './data.jsx';
 import { normalizeMatch, buildPlayerMap } from './api_serializers.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
 import { compareCourtQueue, courtQueueEntriesOf, withCourtQueuePositions } from './court_queue.jsx';
@@ -446,7 +446,9 @@ function isOlderRunningCopy(fetched, heldStatus, heldStamp, heldVersion) {
 // reads from use it; a display takes a refetch whole but for the matches that
 // follow its court console's unsent taps (keepConsoleBoards). `held` and
 // `fetched` are the SAME competition (match ids repeat across competitions);
-// no held copy yet means nothing to keep.
+// no held copy yet means nothing to keep. A match taken from the answer keeps
+// the held call to court when that is the later one (laterCall, data.jsx), so
+// a refetch that left before a call cannot take its mark off.
 function keepNewerMatches(held, fetched) {
     if (!held) return fetched;
     const heldById = matchesById(held);
@@ -462,7 +464,7 @@ function keepNewerMatches(held, fetched) {
     // match ids) always replaces too.
     return mapMatches(fetched, (row) => {
         const h = heldById.get(row.id);
-        return h && isOlderRunningCopy(row, h.status, h.modifiedAt, h.scoreVersion) ? h : row;
+        return h && isOlderRunningCopy(row, h.status, h.modifiedAt, h.scoreVersion) ? h : laterCall(row, h);
     });
 }
 
@@ -524,7 +526,7 @@ function createPushLedger() {
             const h = heldById.get(row.id);
             if (!h || !((pushedAt.get(keyOf(compId, row.id)) || 0) > sent)) return row;
             const older = !(Number(row.scoreVersion) > 0) || olderByScoreVersion(row, h) === true;
-            return older ? h : row;
+            return older ? laterCall(h, row) : row;
         });
     };
     return {

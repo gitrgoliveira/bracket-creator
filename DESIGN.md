@@ -272,6 +272,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
 | Running strip chip | `.running-strip__chip` | One chip per running match in the running banner |
 | Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
+| Called mark | `.called-mark` + variants | A match called to its shiaijo and not yet started, on every screen |
 | Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
 | "My Match" hero | `.my-match` | Competition-overview hero card |
@@ -414,6 +415,15 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 
 [styles.css](web-mobile/css/styles.css). The dashed-border action tile at the end of the competition-list grid (Add competition, Import competitions, Backup and restore, Posters, Open another tournament). Use this pattern when adding an action tile inline with a list of cards.
 
+### Called mark: `.called-mark`
+
+The megaphone of **Call to court** and the word **Called**: a match called to its shiaijo that has not started. Draw it with `<CalledMark variant={...}/>` from [called_mark.jsx](web-mobile/js/called_mark.jsx), and ask that module whether to: `isMatchCalled(m)` on the court console, `isCalledInHall(m)` on the hall screens and phones, which leave out a match with a barred competitor.
+
+- **Colour**: `--warn-soft` fill, `--warn` border, `--warn-ink` text (8.75:1). Amber because it is something to do next; never navy, which means running. It does not pulse.
+- **Sizes**: none for the console and the phones (the phone rows shrink it from their own class), `tv` for the TV board, `strip` for that board's Up next strip, `lobby` for the lobby screen.
+- **Placement**: never between the two sides, and never where it makes a row taller. The one exception is the public Schedule row, where it has a line of its own. A called row on the TV board also takes an amber outline (`.tvd-indiv-row--called`), and the watchlist hero an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
+- **On the console**, **Undo call** (`.called-undo`) stands beside it in `.called-state`, away from the Call button.
+
 ### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)
 
 [styles.css](web-mobile/css/styles.css). `.tw-match` is the row of the admin schedule (`admin_schedule_page.jsx`), the public schedule (`viewer_schedule.jsx`) and the home board's slot (`viewer_home.jsx`, with `.court-slot`). Grid: `minmax(65px, 110px) (time and phase) | 1fr (matchup) | auto (court button, admin only)`. `--by-side` drops the third column on the public schedule and puts each side's score in its own cell. The home board's slot (`.court-slot`) has its own two-column grid, `84px | minmax(0, 1fr)`, with no third column, and the public schedule row sets `border: none`, so on that row `--running` and `--highlight` show only the ring. `--running` and `--highlight` draw the **navy `--accent` border with a 2px `--accent-soft` ring** (running state, not red); `--done` sits on the `--surface-2` grey fill instead of fading. `.sched-row` is unused CSS: no screen renders it, so do not build on it.
@@ -424,7 +434,7 @@ A league's awards use a three-column layout with `order:` reordering so 1st sits
 
 ### "My Match" hero: `.my-match`
 
-Player-viewer-only. Solid `--accent` background, `--accent-fg` text.
+Player-viewer-only. Solid `--accent` background, `--accent-fg` text. On a called match the Called mark stands beside the "Your next match" label in `.my-match__head`, outside the label, whose fade would dim it.
 
 ### Registration desk: `.rd-*`
 

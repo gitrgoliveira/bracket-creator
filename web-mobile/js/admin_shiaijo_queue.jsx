@@ -31,6 +31,7 @@ import { winnerSideLR, teamMatchMarks } from './side_marks.jsx';
 // side's name via teamNameMark.
 import { teamNameMark } from './match_scoreboard.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
+import { isMatchCalled, CalledMark } from './called_mark.jsx';
 
 const { useState, useEffect } = React;
 
@@ -216,14 +217,14 @@ function mixesCompetitions(matches) {
     return matches.some((m) => (m.compId || "") !== first);
 }
 
-export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
+export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, onUndoCall, callingKey, startingKey, password }) {
     const renderRow = (m) => (
         <ShiaijoQueueRow
             key={matchKey(m)} m={m}
             notice={noticeFor ? noticeFor(m) : null}
             scheduled={scheduled}
             courts={courts} onMoveCourt={onMoveCourt} onMove={onMove} onEnterLineup={onEnterLineup} onPick={onPick} onCorrect={onCorrect}
-            onCall={onCall} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
+            onCall={onCall} onUndoCall={onUndoCall} callingKey={callingKey} startingKey={startingKey}
             password={password}
         />
     );
@@ -369,7 +370,29 @@ export function TieBreakerReason({ m, className }) {
     );
 }
 
-export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, callingKey, isCalled, startingKey, pending, slotLabel, emptyNames, password, notice }) {
+// CalledState: the Called mark of a match called to this shiaijo, with Undo
+// call beside it, at the right end of the time line of the Next card and of
+// each queue row. Nothing for a match that is not called. `onUndoCall(m, ev)`
+// is not passed on a view-only console, which shows the mark alone.
+export function CalledState({ m, onUndoCall }) {
+    if (!isMatchCalled(m)) return null;
+    return (
+        <span className="called-state">
+            <CalledMark />
+            {onUndoCall && (
+                <button type="button" className="called-undo" onClick={(ev) => { ev.stopPropagation(); onUndoCall(m, ev); }}>Undo call</button>
+            )}
+        </span>
+    );
+}
+
+// CallLabel: the words on a Call button. The stylesheet keeps room for the
+// longest, so the control beside the button never slides under a second tap.
+export function CallLabel({ calling, called }) {
+    return <span className="call-label">{calling ? "Calling…" : (called ? "Call again" : "Call to court")}</span>;
+}
+
+export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, onUndoCall, callingKey, startingKey, pending, slotLabel, emptyNames, password, notice }) {
     const isComplete = m.status === "completed";
     // bc-cse: a scheduled match a competitor is barred from. `pending`
     // placeholder finals are excluded on purpose: their sides are still
@@ -429,6 +452,10 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 <span className="shiaijo-qrow__state">
                     {pending && <span className="shiaijo-qrow__waiting">Waiting</span>}
                 </span>
+                {/* A called match whose competitor is barred since keeps the
+                    mark and Undo call: the bar does not end the call, and the
+                    row offers no Call below. */}
+                <CalledState m={m} onUndoCall={onUndoCall} />
             </div>
             <div className="shiaijo-qrow__match">
                 {/* Side by CELL TINT, not a SHIRO/AKA badge (operator decision
@@ -520,7 +547,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         start. */}
                     {onCall && window.API && typeof window.API.sendAnnouncement === "function" && !barred && (
                         <button type="button" className="btn btn--ghost btn--sm" disabled={callingKey === matchKey(m)} onClick={(ev) => onCall(m, ev)} title="Announce this match to spectators and competitors">
-                            {callingKey === matchKey(m) ? "Calling…" : (isCalled && isCalled(matchKey(m)) ? "Call again" : "Call to court")}
+                            <CallLabel calling={callingKey === matchKey(m)} called={isMatchCalled(m)} />
                         </button>
                     )}
                     {/* Start match is the primary per-row action: pushed to the end (the "go" slot).

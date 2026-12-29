@@ -130,6 +130,25 @@ describe('a console another device runs', () => {
     expect(stored()).toEqual([]);
   });
 
+  it('refuses a call to court and the undo of one: nothing is sent, and the mark is never shown as asked', async () => {
+    const marks = [];
+    const off = API.subscribeLocalMatchPatch((p) => marks.push(p.data.result.call));
+    const waiting = { ...match, status: 'scheduled' };
+    const call = await API.setMatchCalled('c1', 'm1', true, 'pw', waiting);
+    const standing = { on: true, at: 5, court: 'A', sideAId: 'a', sideBId: 'b' };
+    const undo = await API.setMatchCalled('c1', 'm1', false, 'pw', { ...waiting, call: standing });
+    for (const res of [call, undo]) {
+      expect(writeCourtNotHeld(res)).toBe(true);
+      await expect(res.settled).rejects.toMatchObject({ code: 'court_not_held' });
+    }
+    await settle();
+    // Only the mark the match already had is ever said (the door's put-back).
+    expect(marks).toEqual([null, standing]);
+    if (typeof off === 'function') off();
+    expect(stored()).toEqual([]);
+    expect(sent).toEqual([]);
+  });
+
   it('a refused score write or send back is never shown on the displays of this machine', async () => {
     const { bridge } = await import('../court_bridge.jsx');
     const publish = vi.spyOn(bridge, 'publish');

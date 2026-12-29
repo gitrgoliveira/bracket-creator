@@ -21,6 +21,7 @@ const STUBBED_GLOBALS = {
     subscribeToEvents: vi.fn(),
     sendAnnouncement: vi.fn(),
     deleteAnnouncement: vi.fn(),
+    setMatchCalled: vi.fn(),
     updateMatchTime: vi.fn(),
     recordDecision: vi.fn().mockResolvedValue({ applied: true }),
     reinstateCompetitor: vi.fn().mockResolvedValue({}),
@@ -70,6 +71,7 @@ beforeEach(() => {
   window.API.courtMoveQueued = vi.fn((compId, matchId) => queuedMoves.has(`${compId}/${matchId}`));
   window.API.sendAnnouncement = vi.fn(async () => ({ id: `ann-${++nextAnnId}`, message: 'Call sent' }));
   window.API.deleteAnnouncement = vi.fn(async () => {});
+  window.API.setMatchCalled = vi.fn(async () => ({ applied: true, pending: true, key: 'called:k', settled: new Promise(() => {}) }));
   window.API.subscribeToEvents = vi.fn((cb) => {
     sseHandler = cb;
     return () => { sseHandler = null; };

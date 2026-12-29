@@ -203,6 +203,7 @@ const CHECK_MODULES = [
   'calendar_layout.jsx',
   'calendar_move.jsx',
   'calendar_rules.jsx',
+  'called_mark.jsx',
   'competition_put_body.jsx',
   'competition_shape.jsx',
   'competitor_identity.jsx',

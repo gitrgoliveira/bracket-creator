@@ -22,13 +22,14 @@ import { _serverNowMs, _seenOfScore, _stampPayload, _nextRev, _revSession } from
 import { _revKey } from './api_client_queue.jsx';
 import {
     START_BROADCAST_DROPS, _publishMatchPatch, _sideIdFields, _heldFlagCounts, _attachSendBackDisplayPutBack,
-    _emitLocalMatchPatch,
+    _emitLocalMatchPatch, _shownCallBeforeOwn, _showPendingCall,
 } from './api_client_overlays.jsx';
 import { _noteShownMatch, _noteMatchLabel } from './api_client_status.jsx';
 import { _outboxWrite, _lastEntryKey, _daihyosenRequest } from './api_client_enqueue.jsx';
 import { queuedWritesOf } from './api_client_outbox.jsx';
 import { store } from './api_client_store.jsx';
 import { courtControlFor } from './court_control.jsx';
+import { seenSideIds } from './competitor_identity.jsx';
 import { askFirstResult, firstResultAsks, writeRecordsResult } from './first_result_confirm.jsx';
 
 // _stampCourtControl (bc-sseq FR8): the court console's stamp on a score or
@@ -261,6 +262,34 @@ export const matchesApi = {
             const oldMatch = { ...opts.match, court: oldCourt };
             _attachSendBackDisplayPutBack(compID, matchID, oldMatch, answer, court);
         }
+        return answer;
+    },
+    // mp-pk7t: marks the match as called to its shiaijo (`called` true), or
+    // takes the mark back (false): an entry of the match, in its order, so a
+    // call and the start made after it arrive in that order. It says what
+    // `match` shows (its shiaijo and both competitors' ids), and the server
+    // turns it away when the match has changed since. Shown at once, and put
+    // back as the server has it on a refusal, which comes through `settled`
+    // ({applied: false, reason, message, match}, or a rejection) and
+    // `opts.onRefusal`. The announcement is a write of its own.
+    async setMatchCalled(compID, matchID, called, password, match, opts = {}) {
+        _noteShownMatch(compID, match);
+        const call = _shownCallBeforeOwn(compID, matchID, match);
+        // Never stamped at or before the mark or the result it was made
+        // against (bc-hlck): an undo from a tablet whose clock runs behind
+        // would read as older than the call it takes back. This device's own
+        // queued ones are counted by the outbox (_afterOwnStamp).
+        const seen = Math.max(Number(match && match.modifiedAt) || 0, Number(call && call.at) || 0);
+        const { sideAId = '', sideBId = '' } = seenSideIds(match);
+        const payload = _stampPayload(
+            { called: !!called, court: (match && match.court) || '', sideAId, sideBId }, _serverNowMs(), seen,
+        );
+        const answer = _outboxWrite({
+            kind: 'called', compID, matchID, method: 'PUT',
+            url: `/api/competitions/${compID}/matches/${matchID}/called`,
+            payload, password, onRefusal: opts && opts.onRefusal, was: { call },
+        });
+        if (!writeCourtNotHeld(answer)) _showPendingCall(compID, matchID);
         return answer;
     },
     async revertMatchToQueue(compID, matchID, password, opts = {}) {

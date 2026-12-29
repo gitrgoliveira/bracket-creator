@@ -506,6 +506,38 @@ describe('telling the operator what view only means', () => {
     } finally { c.restore(); c.utils.unmount(); }
   });
 
+  // The link is drawn outside the disabled group's reach, so its handler is not
+  // passed at all: the mark is information, the undo is a write.
+  it('a called match shows the Called mark and no Undo call while view only, and Undo call once this tab runs the shiaijo', async () => {
+    const setMatchCalled = window.API.setMatchCalled;
+    window.API.setMatchCalled = vi.fn();
+    window.API.sendAnnouncement.mockClear();
+    reply = (url, init, body) => (body && body.take ? { body: HOLDS } : { body: answer({ holderKey: 'bbbb', device: 'ipad' }) });
+    const called = (id) => courtMatch(id, 'scheduled', { call: { on: true, at: 1, court: 'A', sideAId: `${id}-a`, sideBId: `${id}-b` } });
+    const c = await mountCourt([called('m1'), called('m2')]);
+    await settle(200);
+    try {
+      expect(bar(c).className).toContain('shiaijo-control--view');
+      expect(within(queueScope(c)).getAllByTestId('called-mark')).toHaveLength(2);
+      expect(c.utils.queryByRole('button', { name: 'Undo call' })).toBeNull();
+      // A Call tap that reaches the handler anyway sends neither half.
+      const call = c.utils.getAllByTitle('Announce this match to spectators and competitors')[0];
+      expect(call.matches(':disabled')).toBe(true);
+      await act(async () => { queueScope(c).disabled = false; call.click(); });
+      expect(window.API.setMatchCalled).not.toHaveBeenCalled();
+      expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+      expect(c.showToast).toHaveBeenCalledWith(expect.stringContaining('this device does not run this shiaijo'), 'error');
+
+      await act(async () => { takeButton(c).click(); });
+      await act(async () => { within(c.utils.getByTestId('take-control-ask')).getByRole('button', { name: 'Take control' }).click(); });
+      await settle();
+      expect(c.utils.getAllByRole('button', { name: 'Undo call' })).toHaveLength(2);
+    } finally {
+      if (setMatchCalled) window.API.setMatchCalled = setMatchCalled; else delete window.API.setMatchCalled;
+      c.restore(); c.utils.unmount();
+    }
+  });
+
   it('offline, Take control is greyed out and the bar says it needs the connection', async () => {
     reply = () => ({ body: answer({ holderKey: 'bbbb', device: 'ipad' }) });
     const c = await mount();

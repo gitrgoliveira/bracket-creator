@@ -10,8 +10,10 @@
 // court order, and Next is the court's next match of any competition (FR15).
 //
 // Data comes from window.tournamentMatches(tournament) (already cross-comp and
-// normalized in the admin console) filtered by court. The "Called" state is
-// local-only UI (per the brief; backend persistence is a follow-up).
+// normalized in the admin console) filtered by court. "Called" is kept by the
+// server on the match itself (called_mark.jsx), so a reload and every other
+// device show it; only which announcement this console made is its own memory
+// (admin_shiaijo_calls.jsx).
 
 import { createTimerPool } from './timer_pool.jsx';
 import { Icon } from './icon.jsx';
@@ -157,13 +159,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // first (leaveEditorConfirmed), and Send back to queue says so in its own
     // confirm.
     const editorUnsavedRef = useRef(null);
-    // The newest court call this console made per match, keyed by matchKey, as
-    // { id, msg, endsAt, answered }: the announcement id the device made and
+    // The newest announcement this console made per match (Call to court), keyed
+    // by matchKey, as { id, msg, endsAt, answered, seq }: the announcement id the device made and
     // the text sent, so the call can be withdrawn once its match leaves
     // scheduled (bc-cdbl), and when its time is over (endsAt, in the server's
     // clock frame: made-at plus CALL_MINUTES until the server answers, then the
     // expiry it answered). A reload forgets them; the 5-minute expiry is the
-    // backstop. Declared ahead of the court feed's handler, which withdraws one;
+    // backstop. The Called mark is not here: it is on the match. Declared ahead of the court feed's handler, which withdraws one;
     // the calls hook (useCourtCalls, admin_shiaijo_calls.jsx) keeps it.
     const callIdsRef = useRef(new Map());
     // Bound by the calls hook's layout effect to the render's withdrawCall,
@@ -962,9 +964,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
         markSentBackHere, controlRef,
     });
-    // Call to court and its withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
+    // Call to court, Undo call and the withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
-    const { callingKey, isCalled, callToCourt, withdrawCall } = useCourtCalls({
+    const { callingKey, isAnnounced, callToCourt, undoCall, withdrawCall } = useCourtCalls({
         court, password, showToast, mountedRef, callIdsRef, withdrawCallRef,
         courtComps, courtCompetitions, courtMatchesRaw, tournament, controlRef,
     });
@@ -1394,10 +1396,11 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <ShiaijoUpNextCard
                                     upNext={upNext} paceLookup={paceLookup} notice={upNextNotice}
                                     starting={startingKey === matchKey(upNext)}
-                                    called={isCalled(matchKey(upNext))} calling={callingKey === matchKey(upNext)}
+                                    announced={isAnnounced(matchKey(upNext))} calling={callingKey === matchKey(upNext)}
                                     onStart={(ev) => startSwitching(upNext, ev)}
                                     onEnterLineup={() => openLineup(upNext)}
                                     onCall={window.API && typeof window.API.sendAnnouncement === "function" ? (ev) => callToCourt(upNext, ev) : null}
+                                    onUndoCall={canWrite ? undoCall : null}
                                     onMoveDown={window.API && typeof window.API.updateMatchTime === "function" && queueList.length > 1 && matchKey(queueList[queueList.length - 1]) !== matchKey(upNext) ? () => moveMatch(upNext, "down") : null}
                                     fromComp={upNext.compId !== effectiveCompId ? (upNext.compName || "another competition") : ""}
                                 />
@@ -1413,7 +1416,8 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     courts={courts} onMoveCourt={requestMoveCourt}
                                     onMove={moveMatch} onEnterLineup={openLineup}
                                     onPick={startSwitching} noticeFor={(m) => startNoticeFor(matchKey(m))}
-                                    onCall={callToCourt} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
+                                    onCall={callToCourt} onUndoCall={canWrite ? undoCall : null}
+                                    callingKey={callingKey} startingKey={startingKey}
                                     scheduled={queueList}
                                     password={password}
                                 />

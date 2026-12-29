@@ -126,10 +126,11 @@ describe('a door answers at once and the outbox holds the write', () => {
             await API.recordDaihyosen('c1', 'm7', 'pw', 0),
             await API.removeDaihyosen('c1', 'm8', 'pw', 0),
             await API.removeKachinukiBout('c1', 'm9', 'pw'),
+            await API.setMatchCalled('c1', 'm10', true, 'pw', { id: 'm10', court: 'A' }),
         ];
         for (const a of answers) expect(a.pending).toBe(true);
         const methods = stored().map(([, d]) => d.method).sort();
-        expect(methods).toEqual(['DELETE', 'DELETE', 'POST', 'POST', 'POST', 'POST', 'POST']);
+        expect(methods).toEqual(['DELETE', 'DELETE', 'POST', 'POST', 'POST', 'POST', 'POST', 'PUT']);
     });
 
     it('the check-in, court-call and settings doors are outbox doors too (bc-obox)', async () => {

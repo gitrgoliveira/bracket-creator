@@ -3904,15 +3904,15 @@
 <li>With the <code>mobile-app</code> command, any device that can reach the address may create the tournament, unless the server was started with a locked password.</li>
 </ul>
 <p>Create the tournament yourself before you share the address.</p>
-<p>The main fields come first, and a tournament needs all of them. On this form and on <strong>Edit details</strong>, a red asterisk marks each field you must fill in:</p>
+<p>On this form and on <strong>Edit details</strong>, a red asterisk marks each field you must fill in, and the others can stay blank. The main fields come first, and a tournament needs all of them:</p>
 <ul>
 <li><strong>Tournament name</strong>.</li>
 <li><strong>Start date (Day 1)</strong> and <strong>Duration in days</strong>.</li>
 <li><strong>Number of shiaijo (courts)</strong>, from 1 to 16. Refer to <a href="#assigning-shiai-jo">Assigning shiai-jo</a> for how competitions share them.</li>
-<li><strong>Tournament type</strong>: <strong>Officiated</strong>, which is chosen when the form opens, or <strong>Self-run</strong>. It cannot be changed after the tournament is created. Refer to <a href="../operating-modes/">Operating modes</a>.</li>
+<li><strong>Tournament type</strong>: <strong>Officiated</strong> or <strong>Self-run</strong>. It has no asterisk, because one of the two is always chosen: <strong>Officiated</strong> when the form opens. It cannot be changed after the tournament is created. Refer to <a href="../operating-modes/">Operating modes</a>.</li>
 <li><strong>Admin password</strong>, the last of the main fields. When the server was started with a locked password (<code>--lock-password</code>), type the password it was started with. Refer to <a href="../operating-modes/#security-notes">Operating modes</a>.</li>
 </ul>
-<p>Under the heading <strong>Optional</strong>, four closed sections hold the rest. Open any of them now, or leave them for <strong>Edit details</strong> later:</p>
+<p>Under the heading <strong>Optional</strong>, four closed sections hold the rest. There, an asterisk marks only what adding a sponsor or uploading a logo needs. Leave those fields empty if you are doing neither. Open any section now, or leave them all for <strong>Edit details</strong> later:</p>
 <ul>
 <li><strong>Public information</strong>: the Public URL, venue name, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; <strong>Edit details</strong> and the screens you print from (<strong>Posters</strong>, <strong>Export PDFs</strong> and <strong>Export &amp; print</strong>) do.</li>
 <li><strong>Competitor names visibility</strong>: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose <strong>Self-run</strong>. The choice is the starting choice for every competition you add. Refer to <a href="../hide-competitor-names/">Hide competitor names from the public</a>.</li>
@@ -4051,7 +4051,7 @@
 <p><strong>Branding</strong> and <strong>Sponsors</strong> are the last two sections of the same form, on <strong>Edit details</strong> and on the new tournament form. You can leave both empty, and the default kendo theme then applies. To add a sponsor, fill in its name and logo, the two fields marked with a red asterisk.</p>
 <ul>
 <li><strong>Browser tab / window title</strong>: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".</li>
-<li><strong>Logo</strong>: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick <strong>Show the logo on the lobby display</strong> under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.</li>
+<li><strong>Logo</strong>: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick <strong>Show the logo on the lobby display</strong> under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another. On <strong>Edit details</strong> the file picker has a red asterisk, because <strong>Upload logo</strong> (<strong>Replace logo</strong> once one is there) needs a file. The tournament itself needs no logo.</li>
 <li><strong>Accent colours</strong>: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.</li>
 <li><strong>Sponsors</strong>: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.</li>
 </ul>

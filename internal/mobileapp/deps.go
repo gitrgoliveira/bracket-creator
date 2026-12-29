@@ -463,6 +463,12 @@ type RequeueEngine interface {
 	RevertMatchToQueue(compID, matchID string, opts ...engine.ForceOptions) error
 }
 
+// CourtCallEngine is what the called request asks of the engine: call a match
+// to its shiaijo, or undo the call. *engine.Engine satisfies it.
+type CourtCallEngine interface {
+	SetCourtCall(compID, matchID string, req engine.CourtCallRequest) (*engine.CourtCallResult, error)
+}
+
 // LotsResetEngine is what the lots reset's finished-league warning asks of the
 // engine: a dry run of whether clearing the lots would reopen the league.
 // *engine.Engine satisfies it.

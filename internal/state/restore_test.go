@@ -2142,3 +2142,118 @@ func TestRestore_TournamentRestoreEmptyMergeLeavesNoPrintRecordsFile(t *testing.
 	assert.True(t, os.IsNotExist(err))
 	assertNoStaging(t, dir)
 }
+
+// addCalledComp saves a competition with a called pool match, a called knockout
+// match and a called third-place match.
+func addCalledComp(t *testing.T, s *Store, id, name, prefix string) {
+	t.Helper()
+	addRestoreComp(t, s, id, name, prefix, MatchStatusScheduled, "A")
+	called := calledMatch()
+	require.NoError(t, s.SavePoolMatches(id, []MatchResult{called.pool()}))
+	bronze := called.bracket(BronzeMatchID)
+	require.NoError(t, s.SaveBracket(id, &Bracket{
+		Rounds:          [][]BracketMatch{{called.bracket("m-r1-0")}},
+		ThirdPlaceMatch: &bronze,
+	}))
+}
+
+// storedCalls is the mark on each of a competition's called matches, in the
+// order pool, knockout, third place.
+func storedCalls(t *testing.T, s *Store, id string) []*CourtCall {
+	t.Helper()
+	ms, err := s.LoadPoolMatches(id)
+	require.NoError(t, err)
+	require.Len(t, ms, 1)
+	b, err := s.LoadBracket(id)
+	require.NoError(t, err)
+	require.NotNil(t, b.ThirdPlaceMatch)
+	return []*CourtCall{ms[0].Call, b.Rounds[0][0].Call, b.ThirdPlaceMatch.Call}
+}
+
+// A backup taken while matches were called says nothing about who is called
+// now, so a restore brings back no standing call, whatever it restores.
+func TestRestore_BringsBackNoStandingCall(t *testing.T) {
+	src, _ := newRestoreTestStore(t)
+	restoreTestTournament(t, src, "pw")
+	addCalledComp(t, src, "men", "Men", "M")
+	whole, one := archiveOf(t, src, ScopeTournament, ""), archiveOf(t, src, ScopeCompetition, "men")
+
+	ended := standingCall()
+	ended.On, ended.At = false, courtCallNow
+	allEnded := []*CourtCall{ended, ended, ended}
+	allStanding := []*CourtCall{standingCall(), standingCall(), standingCall()}
+
+	cases := map[string]struct {
+		archive  *backup.Archive
+		decision RestoreDecision
+		restored string
+	}{
+		"whole tournament": {whole, RestoreDecision{Action: RestoreReplace}, "men"},
+		"one competition":  {one, RestoreDecision{Action: RestoreReplace}, "men"},
+		"a copy":           {one, RestoreDecision{Action: RestoreCopy, CopyName: "Men two"}, "men-two"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			s, dir := newRestoreTestStore(t)
+			s.clock = func() time.Time { return time.UnixMilli(courtCallNow) }
+			restoreTestTournament(t, s, "pw")
+			addCalledComp(t, s, "men", "Men", "M")
+
+			_, err := s.Restore(RestoreRequest{Archive: c.archive, Decisions: map[string]RestoreDecision{"men": c.decision}})
+			require.NoError(t, err)
+			assert.Equal(t, allEnded, storedCalls(t, s, c.restored))
+			reopened, err := NewStore(dir)
+			require.NoError(t, err)
+			assert.Equal(t, allEnded, storedCalls(t, reopened, c.restored), "on disk")
+			if c.restored != "men" {
+				assert.Equal(t, allStanding, storedCalls(t, s, "men"), "a copy leaves the original's calls alone")
+			}
+			assertNoStaging(t, dir)
+		})
+	}
+}
+
+// Undo puts the folder back exactly as it was before the restore, the calls
+// that stood then included; the same safety copy restored without Undo is a
+// backup like any other.
+func TestRestore_UndoPutsBackTheCallsThatStood(t *testing.T) {
+	s, dir := newRestoreTestStore(t)
+	s.clock = func() time.Time { return time.UnixMilli(courtCallNow) }
+	addCalledComp(t, s, "men", "Men", "M")
+	a := archiveOf(t, s, ScopeCompetition, "men")
+	before := filesUnder(folderFiles(t, dir), "competitions/men/")
+
+	replace := map[string]RestoreDecision{"men": {Action: RestoreReplace}}
+	var sc safetyCopy
+	_, err := s.Restore(RestoreRequest{Archive: a, Decisions: replace, BeforeSwap: sc.hook(t)})
+	require.NoError(t, err)
+	require.False(t, storedCalls(t, s, "men")[0].On)
+
+	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+	require.NoError(t, err)
+	assert.Equal(t, before, filesUnder(folderFiles(t, dir), "competitions/men/"))
+
+	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Decisions: replace})
+	require.NoError(t, err)
+	for _, call := range storedCalls(t, s, "men") {
+		assert.False(t, call.On)
+	}
+}
+
+// A backup with no standing call is staged byte for byte.
+func TestEndCallsInBackup_LeavesOtherFilesAlone(t *testing.T) {
+	now := time.UnixMilli(courtCallNow)
+	for rel, raw := range map[string]string{
+		"pool-matches.csv": "PoolName,MatchIdx,SideA,SideB,Winner,IpponsA,IpponsB,HansokuA,HansokuB,Decision,Status,Court\nPool A,0,Sato,Mori,,,,0,0,,scheduled,A\n",
+		"bracket.json":     `{"rounds":[[{"id":"m-r1-0","call":{"on":false,"at":1}}]]}`,
+		"config.md":        "not a match file",
+	} {
+		got, err := endCallsInBackup(rel, []byte(raw), now)
+		require.NoError(t, err, rel)
+		assert.Equal(t, raw, string(got), rel)
+	}
+	for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
+		_, err := endCallsInBackup(rel, []byte("{\"broken"), now)
+		assert.Error(t, err, rel)
+	}
+}

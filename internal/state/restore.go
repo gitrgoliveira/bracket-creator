@@ -934,7 +934,9 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 }
 
 // stageRestore writes every file the swap moves in under tokenDir/new/, makes
-// tokenDir/old/, and fsyncs every staged file and folder.
+// tokenDir/old/, and fsyncs every staged file and folder. Every standing call
+// to court is ended on the way in (endCallsInBackup), except by an Undo, which
+// puts the folder back as it was before the restore.
 func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArchiveInfo, w *restoreWork, password string) error {
 	newRoot := filepath.Join(tokenDir, restoreNewDir)
 	dirs := map[string]struct{}{
@@ -963,6 +965,7 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 		paths = append(paths, p)
 	}
 	slices.Sort(paths)
+	now := s.now()
 	for _, t := range w.targets {
 		prefix := "competitions/" + t.srcID + "/"
 		for _, p := range paths {
@@ -971,6 +974,9 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 				continue
 			}
 			data := a.Files[p]
+			unreadable := func(err error) error {
+				return &RestoreError{Code: RestoreCodeFileUnreadable, Path: p, CompetitionIDs: []string{t.srcID}, Err: err}
+			}
 			if t.action == RestoreCopy {
 				var err error
 				switch rel {
@@ -983,7 +989,13 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 				// competition id (MatchHistoryEntry, ScoreLogLine), so a copy
 				// keeps them as they are.
 				if err != nil {
-					return &RestoreError{Code: RestoreCodeFileUnreadable, Path: p, CompetitionIDs: []string{t.srcID}, Err: err}
+					return unreadable(err)
+				}
+			}
+			if !w.plan.Undo {
+				var err error
+				if data, err = endCallsInBackup(rel, data, now); err != nil {
+					return unreadable(err)
 				}
 			}
 			if err := write("competitions/"+t.dstID+"/"+rel, data); err != nil {

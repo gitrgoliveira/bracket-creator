@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"log"
+	"time"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
@@ -43,6 +44,8 @@ func requeuePoolMatch(r *state.MatchResult, stamp int64) {
 	// verdict is stamped (bc-mrgc): the score stays, and so does the
 	// stamp each part of it was last changed at.
 	r.StampGroups(stamp, state.GroupResult)
+	// Called or not: a call made before the send back may still arrive.
+	r.Call = r.Call.Ended(time.UnixMilli(stamp))
 }
 
 // requeueBracketMatch sends a bracket match back to the queue: scheduled, no
@@ -81,6 +84,8 @@ func requeueBracketMatch(m *state.BracketMatch, stamp int64) {
 	// match and that entry never disagree by the sub-millisecond gap a
 	// second serverNowMs() call here would introduce.
 	m.StampGroups(stamp, state.GroupResult)
+	// Called or not, as in requeuePoolMatch.
+	m.Call = m.Call.Ended(time.UnixMilli(stamp))
 }
 
 // CourtMove is how a court move was asked for.
@@ -203,6 +208,10 @@ func (e *Engine) UpdateMatchCourt(compId string, matchId string, newCourt string
 						requeuePoolMatch(r, stamp)
 					}
 					r.Court = newCourt
+					// The call was to the old shiaijo. Ended even on a match not
+					// called, so one still on its way does not mark the match
+					// once it has been moved back.
+					r.Call = r.Call.Ended(time.UnixMilli(stamp))
 					r.ScheduledAt = movedQueueTime(requeued, r.Status, r.ScheduledAt, earliest, latest)
 					return nil
 				}); err != nil {
@@ -237,6 +246,7 @@ func (e *Engine) UpdateMatchCourt(compId string, matchId string, newCourt string
 					requeueBracketMatch(m, stamp)
 				}
 				m.Court = newCourt
+				m.Call = m.Call.Ended(time.UnixMilli(stamp))
 				m.ScheduledAt = movedQueueTime(requeued, m.Status, m.ScheduledAt, earliest, latest)
 			}); err != nil {
 				return matchNotFoundAsNotFound(compId, matchId, err)

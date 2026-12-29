@@ -217,6 +217,42 @@ func TestFingerprintDoors(t *testing.T) {
 		h.real(http.MethodPut, path, body)
 	})
 
+	// A call to court says who is called now, which no backup keeps: the call
+	// and its undo rewrite the match file and leave the fingerprint alone.
+	t.Run("court call", func(t *testing.T) {
+		h.t = t
+		door := func(compID, matchID, court, sideAID, sideBID, file string) {
+			path := "/api/competitions/" + compID + "/matches/" + url.PathEscape(matchID) + "/called"
+			body := map[string]any{"called": true, "court": court, "sideAId": sideAID, "sideBId": sideBID, "modifiedAt": now - 6000}
+			h.noOp(http.MethodPut, path, body, file)
+			h.noOp(http.MethodPut, path, body)
+			body["called"], body["modifiedAt"] = false, now-5500
+			h.noOp(http.MethodPut, path, body, file)
+		}
+		pm, err := pt.Store.LoadPoolMatches(pt.MixedCompID)
+		require.NoError(t, err)
+		called := ""
+		for _, m := range pm {
+			if m.Status == state.MatchStatusScheduled && m.SideAID != pt.IneligiblePlayerID && m.SideBID != pt.IneligiblePlayerID {
+				called = m.ID
+				door(pt.MixedCompID, m.ID, m.Court, m.SideAID, m.SideBID, "pool-matches.csv")
+				break
+			}
+		}
+		require.NotEmpty(t, called, "a scheduled pool match with two eligible sides")
+		b, err := pt.Store.LoadBracket(pt.KnockoutCompID)
+		require.NoError(t, err)
+		called = ""
+		for _, m := range b.Rounds[0] {
+			if m.Status == state.MatchStatusScheduled && m.SideAID != "" && m.SideBID != "" {
+				called = m.ID
+				door(pt.KnockoutCompID, m.ID, m.Court, m.SideAID, m.SideBID, "bracket.json")
+				break
+			}
+		}
+		require.NotEmpty(t, called, "a scheduled first-round knockout match")
+	})
+
 	t.Run("pool decision", func(t *testing.T) {
 		h.t = t
 		pm, err := pt.Store.LoadPoolMatches(pt.MixedCompID)

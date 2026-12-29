@@ -1,0 +1,107 @@
+{
+  "cases": [
+    {
+      "name": "called and still waiting on the same shiaijo with the same two competitors",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p1",
+        "sideBId": "p2",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": true
+    },
+    {
+      "name": "never called",
+      "match": { "status": "scheduled", "court": "A", "sideAId": "p1", "sideBId": "p2" },
+      "called": false
+    },
+    {
+      "name": "the call was undone or has ended",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p1",
+        "sideBId": "p2",
+        "call": { "on": false, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the match has started",
+      "match": {
+        "status": "running",
+        "court": "A",
+        "sideAId": "p1",
+        "sideBId": "p2",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the match has finished",
+      "match": {
+        "status": "completed",
+        "court": "A",
+        "sideAId": "p1",
+        "sideBId": "p2",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the match is on another shiaijo than the one it was called to",
+      "match": {
+        "status": "scheduled",
+        "court": "B",
+        "sideAId": "p1",
+        "sideBId": "p2",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the first competitor is not the one called",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p3",
+        "sideBId": "p2",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the second competitor is not the one called",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p1",
+        "sideBId": "p3",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "the two competitors have changed sides",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p2",
+        "sideBId": "p1",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    },
+    {
+      "name": "a side called for is no longer decided",
+      "match": {
+        "status": "scheduled",
+        "court": "A",
+        "sideAId": "p1",
+        "call": { "on": true, "at": 1000, "court": "A", "sideAId": "p1", "sideBId": "p2" }
+      },
+      "called": false
+    }
+  ]
+}

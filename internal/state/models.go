@@ -2134,6 +2134,12 @@ type MatchResult struct {
 	// without a write id. Derived by engine.ReplayScoring like TurnedAway;
 	// persisted after TurnedAway.
 	ReplacedResult *ReplacedResult `json:"replacedResult,omitempty" yaml:"-"`
+	// Call is the match's call to court (court_call.go, mp-pk7t): who was
+	// called, to which shiaijo and when, or when that call ended. Ask
+	// IsCalled, never Call.On alone. Server-owned: no score body sets it
+	// (ClearDerivedScoreFields), and the savers end it once the match stops
+	// waiting. Persisted after ReplacedResult.
+	Call *CourtCall `json:"call,omitempty" yaml:"-"`
 }
 
 // ReplacedResult is MatchResult.ReplacedResult: the write id of the result
@@ -2500,6 +2506,8 @@ type BracketMatch struct {
 	EventSeqs      map[string]int64  `json:"eventSeqs,omitempty"`
 	TurnedAway     map[string]string `json:"turnedAway,omitempty"`
 	ReplacedResult *ReplacedResult   `json:"replacedResult,omitempty"`
+	// Call mirrors MatchResult.Call (mp-pk7t), persisted in bracket.json.
+	Call *CourtCall `json:"call,omitempty"`
 	// PlaceholderA / PlaceholderB / PlaceholderWinner record what SideA / SideB /
 	// Winner held at DRAW time, before any pool resolved. They are written once,
 	// by engine.buildBracketFromDraw, for a pool-fed (mixed) knockout whose
@@ -2629,7 +2637,8 @@ func (m *MatchResult) ClearRequestFields() {
 	m.CourtStanding = false
 }
 
-// ClearDerivedScoreFields drops what only the score replay derives (bc-evts):
+// ClearDerivedScoreFields drops what only the server writes: the call to court
+// (Call, mp-pk7t), and what the score replay derives (bc-evts):
 // the mark ids, the match's and every bout's, the event-log version and the
 // highest event seq the log holds per device session, the taps it turned
 // away and the result the court's result replaced. The HTTP doors that
@@ -2638,7 +2647,7 @@ func (m *MatchResult) ClearRequestFields() {
 // engine stores them only from the replay's own write.
 func (m *MatchResult) ClearDerivedScoreFields() {
 	m.MarkIDs, m.ScoreVersion, m.EventSeqs, m.TurnedAway = nil, 0, nil, nil
-	m.ReplacedResult = nil
+	m.ReplacedResult, m.Call = nil, nil
 	for i := range m.SubResults {
 		m.SubResults[i].MarkIDs = nil
 	}

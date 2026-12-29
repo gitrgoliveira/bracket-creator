@@ -489,6 +489,7 @@ func takeSeatedBouts(result, stored *state.MatchResult) {
 	result.EventSeqs = stored.EventSeqs
 	result.TurnedAway = stored.TurnedAway
 	result.ReplacedResult = stored.ReplacedResult
+	result.Call = stored.Call.Clone()
 	result.ModifiedAt = stored.ModifiedAt
 	result.GroupStamps = stored.GroupStamps
 }

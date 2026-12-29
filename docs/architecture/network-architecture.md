@@ -148,7 +148,9 @@ flowchart TB
   `draw_visibility_changed`, `swiss_round_generated`, `announcement`, `password_reset`,
   `bracket_quarantined`, `court_control_updated`, `address_checked` and `address_status_updated`,
   plus the resilience control events `resync_required` and `heartbeat`.
-  `draw_visibility_changed` is sent when a draft's draw is published or hidden again.
+  `draw_visibility_changed` is sent when a draft's draw is published or hidden again. A call to
+  court, or its undo, has no event of its own: it is pushed as `match_updated` (refer to
+  [Calls to court](#calls-to-court)).
   Three events are for the organiser, and every other stream is sent them with no data:
 
     - `court_control_updated` is sent when a shiai-jo passes to another tab or tablet or is freed,
@@ -589,6 +591,19 @@ The first recorded result stands. A later finish or decision from a device that 
 One writer has the last word on a match's result: the court console of the tablet that runs the match's shiai-jo. In a self-run tournament no write has the court's standing, so this section does not apply there. Only one console tab runs a shiai-jo at a time, and a console that does not run it queues no new writes except the withdrawal of a court call. The holding console stamps each finish and decision with `courtControl: {tabId, deviceId}`, its tab's id and its tablet's. Both are kept in browser storage, and the tablet id is shared by the tablet's tabs, as the outbox is. The stamp stays with the write while the outbox holds it. The server judges the stamp when the write arrives, never when it was made. The write has the court's standing when, at that moment, its tablet runs the shiai-jo the match is on, from any of its court console tabs. It must also not have been made before that tablet took the shiai-jo from another tablet. So a tablet's results queued offline keep the standing after a take between two of its own tabs, and lose it once another tablet has taken the shiai-jo. A result with the standing replaces a result another device recorded that it never saw, in either arrival order. A replaced result that had already been answered as applied is named on every later copy of the match (`replacedResult`, its write id), so the device that sent it tells its operator once. One that arrives after the court's is answered `heldReason: "court_result"`. Other matches may already be built on the result the court's would replace: a later Swiss round paired, a tie-break or representative match added, or the competition finished. The court's result is then held with `heldReason: "downstream_built_on"` and a sentence that points at Correct. A write from any other screen keeps the rules above.
 
 The same holds for the writes that are not score sheets. A device may have followed an older save with a newer one, and the older one then arrives late (an out-of-order delivery after a reconnect). That older save is kept whole in the history as an "older revision of this board". An engi result is ordered by when it was saved, its flags and the winner they decide kept together. A queued decision or finish may have landed on its first send while its answer was lost. When it is sent again, it is answered as recorded: the same write under the same stamp changes nothing. So it is not asked for a correction reason, and nothing is written to the match. The match's history gains a line saying the write arrived and changed nothing.
+
+### Calls to court
+
+`PUT /api/competitions/{id}/matches/{mid}/called` marks a waiting match as called to its shiai-jo, or takes the mark back. The body is `{called, court, sideAId, sideBId, modifiedAt}`, with `called: false` for an undo. It is organiser only, in a self-run tournament too. The mark is stored with the match, so it is not the announcement banner, which the server holds in memory only (refer to [the data model](data-model.md#the-call-to-court)).
+
+The server orders a call by its stamp and judges it against the match as stored, then answers 200 with the match:
+
+- `applied: true`: recorded, or the same call sent again, which writes and pushes nothing.
+- `superseded`: older than the last call, undo, end of a call or result, or naming another shiai-jo or another competitor.
+- `not_callable`: the match is running or finished, has an undecided side or has a barred competitor. An undo is never refused for this.
+- `clock_skew`: the stamp is too far ahead of the server's clock, as for any other stamped write.
+
+Each refusal carries a `message` for the operator, and none is an error status, because sending the same request again would not help. Only a malformed body or a missing stamp (400) and an unknown competition or match (404) are errors. An applied change is pushed as `match_updated`.
 
 ## 5. Authentication on the network
 

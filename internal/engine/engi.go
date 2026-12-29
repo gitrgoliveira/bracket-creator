@@ -77,6 +77,7 @@ func (e *Engine) recordEngiMatchResult(h state.StoreTx, compID, matchID string, 
 func engiFinishProbe(prior, result *state.MatchResult) state.MatchResult {
 	p := *prior
 	p.SubResults = state.CloneSubResults(prior.SubResults)
+	p.Call = prior.Call.Clone()
 	p.GroupStamps = nil
 	p.Merge = nil
 	applyEngiToMatchResult(&p, result.FlagsA, result.FlagsB, engiWinnerSide(result.FlagsA, result.FlagsB), result.CorrectionReason, result.ResultSource)
@@ -172,6 +173,7 @@ func backfillEngiResult(result, rec *state.MatchResult) {
 	result.WinnerSide = rec.WinnerSide
 	result.WinnerID = rec.WinnerID
 	result.Status = rec.Status
+	result.Call = rec.Call.Clone()
 }
 
 // engiChangedGroups are the groups an engi finish changes: the flags and the
@@ -262,6 +264,7 @@ func (e *Engine) recordEngiMatch(
 		applyEngiToMatchResult(r, flagsA, flagsB, winnerSide, correctionReason, resultSource)
 		stampEngiChanges(r, stamp, groupStamps)
 		cp := *r
+		cp.Call = r.Call.Clone()
 		out = &cp
 		return nil
 	})
@@ -422,6 +425,7 @@ func applyEngiToBracketMatch(bm *state.BracketMatch, flagsA, flagsB int, winnerS
 		ScheduledAt:      bm.ScheduledAt,
 		CorrectionReason: bm.CorrectionReason,
 		ResultSource:     bm.ResultSource,
+		Call:             bm.Call.Clone(),
 	}
 }
 

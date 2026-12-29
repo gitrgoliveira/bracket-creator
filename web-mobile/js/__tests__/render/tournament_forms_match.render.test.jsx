@@ -9,7 +9,7 @@ import React from 'react';
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
-import { marked, required } from '../helpers/required_marks.js';
+import { marked, required, saysOptional } from '../helpers/required_marks.js';
 
 const API = { uploadBrandingLogo: vi.fn(), uploadSponsor: vi.fn(), subscribeToEvents: vi.fn(() => () => {}) };
 let restoreGlobals;
@@ -119,7 +119,7 @@ describe('the two tournament forms read the same', () => {
 
 // The red asterisk (the label's field__label--required) is the one sign of a
 // field that must be filled in, so it has to sit on exactly the inputs that say
-// they are required, and no label says "optional" in words.
+// they are required, and no label, title, hint or placeholder says "optional".
 describe('the required mark', () => {
   const main = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Number of shiaijo (courts)'];
   const sponsor = ['Sponsor name', 'Logo (PNG or JPEG, \u22641 MB)'];
@@ -130,14 +130,14 @@ describe('the required mark', () => {
     // Nothing above the heading Optional can be left blank.
     expect([...container.querySelectorAll('.tform-main input')].filter((el) => !el.required)).toEqual([]);
     expect(required(container)).toEqual(marked(container));
-    expect(readForm(container).filter((label) => /optional/i.test(label))).toEqual([]);
+    expect(saysOptional(container)).toEqual([]);
   });
 
   it('leaves the password unmarked on Edit details, where blank keeps the current one', async () => {
     const { container } = await mountEdit();
     expect(marked(container)).toEqual([...main, ...sponsor]);
     expect(required(container)).toEqual(marked(container));
-    expect(readForm(container).filter((label) => /optional/i.test(label))).toEqual([]);
+    expect(saysOptional(container)).toEqual([]);
   });
 });
 

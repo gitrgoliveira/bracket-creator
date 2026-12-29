@@ -20,9 +20,9 @@ export function required(root) {
   });
 }
 
-// Labels, hints and placeholders that say "optional" in words.
+// Labels, titles, hints and placeholders that say "optional" in words.
 export function saysOptional(root) {
-  const words = [...root.querySelectorAll('label, legend, .field__label, .field__hint, .card__title')].map(text);
+  const words = [...root.querySelectorAll('label, legend, .field__label, .field__hint, .card__title, .tform-section__title')].map(text);
   const placeholders = [...root.querySelectorAll('[placeholder]')].map((el) => el.placeholder);
   return [...words, ...placeholders].filter((s) => /optional/i.test(s));
 }

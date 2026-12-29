@@ -7,6 +7,7 @@ import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { saysOptional } from '../helpers/required_marks.js';
 
 let restoreGlobals;
 let DecisionPrompt;
@@ -56,6 +57,7 @@ describe('DecisionPrompt side picker', () => {
     expect(screen.getByRole('radiogroup', { name: 'Which side withdrew?' }).getAttribute('aria-required')).toBe('true');
     expect([...container.querySelectorAll('.field__label--required')].map((el) => el.textContent)).toEqual(['Which side withdrew?']);
     expect(container.textContent).not.toMatch(/optional/i);
+    expect(saysOptional(container)).toEqual([]); // the placeholder too
   });
 
   it('starts with no side picked, Record off, and a hint', () => {

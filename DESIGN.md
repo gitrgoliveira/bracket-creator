@@ -308,7 +308,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 A field is optional unless its label carries the red asterisk. `.field__label--required` is the one owner of that mark. Mark exactly the fields the form refuses to save blank. Never write "optional" in a label, a placeholder or a hint.
 
-Apply the mark through the helpers in [competition_fields.jsx](web-mobile/js/competition_fields.jsx). `labelClass(required)` gives the label its class. Give the input `required` or `aria-required`. A row of pills or tick boxes in a `role="group"` takes `requiredGroup(true)` instead, because `aria-required` is not allowed on that role. `NumberField` and `PillGroup` set both from their `required` prop.
+A label that is always required takes the class `field__label field__label--required` directly. For a label whose asterisk depends on state, use `labelClass(required)` from [competition_fields.jsx](web-mobile/js/competition_fields.jsx). Give the input `required` or `aria-required`. A row of pills or tick boxes in a `role="group"` takes `requiredGroup(true)` instead, because `aria-required` is not allowed on that role. `NumberField` and `PillGroup` set both from their `required` prop.
 
 ### Tables: `.table`, `.pool__table`
 

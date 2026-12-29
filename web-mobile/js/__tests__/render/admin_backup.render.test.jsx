@@ -44,8 +44,12 @@ afterAll(() => {
 
 // A competition's choices are one group, named by the competition; inside it
 // each label says only what it does ("Replace it"), so the name is said once.
-const choiceIn = (compName, label) =>
-  within(screen.getByRole('group', { name: new RegExp(`^${compName} `) })).getByLabelText(label);
+const choiceIn = (compName, label) => {
+  const name = new RegExp(`^${compName} `);
+  // A choice the organiser must make is a radiogroup; "Don't add it" is a group.
+  const group = screen.queryByRole('radiogroup', { name }) || screen.getByRole('group', { name });
+  return within(group).getByLabelText(label);
+};
 
 const defaultTournament = {
   name: 'Spring Taikai',
@@ -574,7 +578,10 @@ describe('AdminBackupPage render tests', () => {
     expect(screen.getAllByText(/Juniors/).filter((el) => /Choose what to do/.test(el.textContent))).toHaveLength(1);
     expect(screen.queryByText(/Please /)).not.toBeInTheDocument();
     // The competition's name heads its row once; the choices do not repeat it.
-    const group = screen.getByRole('group', { name: /Juniors.*not in the backup archive/ });
+    const group = screen.getByRole('radiogroup', { name: /Juniors.*not in the backup archive/ });
+    // A choice the restore waits for carries the asterisk and says it is required.
+    expect(group).toHaveAttribute('aria-required', 'true');
+    expect(within(group).getByText('This competition is not in the backup archive:')).toHaveClass('field__label--required');
     expect(within(group).getByLabelText('Keep it')).toBeInTheDocument();
     expect(within(group).getByLabelText('Remove it')).toBeInTheDocument();
     expect(within(group).queryByText(/Juniors/)).not.toBeInTheDocument();
@@ -596,6 +603,16 @@ describe('AdminBackupPage render tests', () => {
     });
     const box = await screen.findByRole('textbox', { name: 'Name for the copy of "Open Individual"' });
     expect(box).not.toHaveAttribute('placeholder');
+    // Choosing what to do is required from the start.
+    expect(screen.getByRole('radiogroup', { name: /Open Individual/ })).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByText('This competition already exists:')).toHaveClass('field__label--required');
+    // The name is needed only for a copy, so it is marked once Copy is chosen.
+    const words = screen.getByText('Restore as a copy named:');
+    expect(box).not.toHaveAttribute('aria-required');
+    expect(words).not.toHaveClass('field__label--required');
+    await act(async () => { fireEvent.click(box); });
+    expect(box).toHaveAttribute('aria-required', 'true');
+    expect(words).toHaveClass('field__label--required');
   });
 
   it('b. allowRunning: with running matches in the plan, restore is called with allowRunning true; without, it is not', async () => {
@@ -844,7 +861,7 @@ describe('AdminBackupPage render tests', () => {
     expect(mockApi.planRestore.mock.calls[0][0].undo).not.toBe(true);
 
     // Asked choices render with nothing selected
-    await screen.findByRole('group', { name: /Open Individual/ });
+    await screen.findByRole('radiogroup', { name: /Open Individual/ });
     const radio = choiceIn('Open Individual', 'Replace it');
     expect(radio).toBeInTheDocument();
     expect(radio).not.toBeChecked();
@@ -1380,7 +1397,7 @@ describe('AdminBackupPage render tests', () => {
 
     const note = 'Called \u201cOpen Men\u201d in this tournament now.';
     expect(screen.getByText(note)).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: `Open Individual ${note} This competition already exists:` })).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: `Open Individual ${note} This competition already exists:` })).toBeInTheDocument();
     expect(screen.queryAllByText(/in this tournament now\./)).toHaveLength(1);
   });
 

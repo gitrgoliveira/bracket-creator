@@ -305,8 +305,8 @@ export function BrandingManager({
       )}
       <form onSubmit={handleLogoUpload} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="field">
-          <label className="field__label" htmlFor={LOGO_INPUT_ID}>{hasLogo ? "Replace logo" : "Upload logo"} (PNG or JPEG, ≤1 MB)</label>
-          <input id={LOGO_INPUT_ID} ref={fileRef} type="file" accept="image/png,image/jpeg"
+          <label className="field__label field__label--required" htmlFor={LOGO_INPUT_ID}>{hasLogo ? "Replace logo" : "Upload logo"} (PNG or JPEG, ≤1 MB)</label>
+          <input id={LOGO_INPUT_ID} ref={fileRef} type="file" accept="image/png,image/jpeg" aria-required="true"
             onChange={(e) => setChosenName((e.target.files && e.target.files[0] && e.target.files[0].name) || "")}
             {...inputErrorProps(LOGO_INPUT_ID, null, [LOGO_NOTE_ID, LOGO_HINT_ID])} />
           <div id={LOGO_HINT_ID} className="field__hint">{SQUARE_HINT}</div>

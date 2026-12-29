@@ -55,15 +55,15 @@ What other devices see while no tournament exists:
 
 Create the tournament yourself before you share the address.
 
-The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in:
+On this form and on **Edit details**, a red asterisk marks each field you must fill in, and the others can stay blank. The main fields come first, and a tournament needs all of them:
 
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.
 - **Number of shiaijo (courts)**, from 1 to 16. Refer to [Assigning shiai-jo](#assigning-shiai-jo) for how competitions share them.
-- **Tournament type**: **Officiated**, which is chosen when the form opens, or **Self-run**. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
+- **Tournament type**: **Officiated** or **Self-run**. It has no asterisk, because one of the two is always chosen: **Officiated** when the form opens. It cannot be changed after the tournament is created. Refer to [Operating modes](operating-modes.md).
 - **Admin password**, the last of the main fields. When the server was started with a locked password (`--lock-password`), type the password it was started with. Refer to [Operating modes](operating-modes.md#security-notes).
 
-Under the heading **Optional**, four closed sections hold the rest. Open any of them now, or leave them for **Edit details** later:
+Under the heading **Optional**, four closed sections hold the rest. There, an asterisk marks only what adding a sponsor or uploading a logo needs. Leave those fields empty if you are doing neither. Open any section now, or leave them all for **Edit details** later:
 
 - **Public information**: the Public URL, venue name, venue address and map link, opening and closing times, website link, awards, notes and contacts. The new form does not warn when the Public URL only works on the local network; **Edit details** and the screens you print from (**Posters**, **Export PDFs** and **Export & print**) do.
 - **Competitor names visibility**: what the public pages show for a new competition. It is offered for an officiated tournament only, and the section disappears when you choose **Self-run**. The choice is the starting choice for every competition you add. Refer to [Hide competitor names from the public](hide-competitor-names.md).
@@ -229,7 +229,7 @@ Lowering the number of shiai-jo is refused while an unfinished competition still
 **Branding** and **Sponsors** are the last two sections of the same form, on **Edit details** and on the new tournament form. You can leave both empty, and the default kendo theme then applies. To add a sponsor, fill in its name and logo, the two fields marked with a red asterisk.
 
 - **Browser tab / window title**: the text shown in the browser tab and title bar on all pages. Blank shows "Bracket Creator Mobile".
-- **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another.
+- **Logo**: upload an image file shown on the viewer and the admin screens. It must be a PNG or JPEG of at most 1 MB, and a square image is recommended. Tick **Show the logo on the lobby display** under it to show the logo on the lobby display too. Removing the logo keeps that setting, so the logo returns to the lobby once you upload another. On **Edit details** the file picker has a red asterisk, because **Upload logo** (**Replace logo** once one is there) needs a file. The tournament itself needs no logo.
 - **Accent colours**: set a primary accent colour and, if you want one, a soft background tint. The viewer and display screens adopt them across the whole site. Leave the tint alone and it is derived from the primary. One colour choice then re-tints every surface, including the running-match rings and focus halos.
 - **Sponsors**: up to 6, each with a name, a logo (PNG or JPEG of at most 1 MB, a wide image is best) and an optional link that opens in a new tab. On screen they appear as a small strip on the public viewer page only, and they print along the foot of the QR-code posters. Sponsor images do not appear on the TV lobby boards or scoring displays.
 

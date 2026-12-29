@@ -32,6 +32,7 @@ import { firstResultAsks, confirmFirstResult, firstResultKept } from './first_re
 // bc-evts: the board of a running match (tapBoardOf) is the server's copy with
 // this device's pending taps folded on, by the JS replay port.
 import { applyPending, assignMarks, APPLIED, BOUT_REMOVED, BOUT_REMOVED_MESSAGE } from './score_events.jsx';
+import { useStableId } from './stable_id.jsx';
 import { isOlderRunningCopy } from './patch.jsx';
 // BarredMatchNotice is a separate leaf (imports only ineligible_match.jsx +
 // write_result.jsx): re-exported below, see that file's header for why.
@@ -1150,6 +1151,7 @@ function DecisionPrompt({ kind, sideA, sideB, askReason, onCancel, onSubmit, sub
   // withdrawal or no-show recorded against the wrong side inverts the result,
   // so the operator must pick, and Record stays off until they do.
   const [side, setSide] = useState("");
+  const sideLabelId = useStableId('decision-side');
   const [reason, setReason] = useState("");
   const showReason = askReason;
   // Display rule (locked, glossary.md §Display rule): render the
@@ -1189,8 +1191,8 @@ function DecisionPrompt({ kind, sideA, sideB, askReason, onCancel, onSubmit, sub
     <form className="decision-prompt" onSubmit={submit} style={{ border: "1px solid var(--line)", borderRadius: 6, padding: 12, marginTop: 8, marginBottom: 8, background: "var(--bg-2)" }}>
       <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{title}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12 }}>
-        <div style={{ fontWeight: 600 }}>{isKiken ? "Which side withdrew?" : "Which side did not show up?"}</div>
-        <div className="radio-group">
+        <div id={sideLabelId} className="field__label--required" style={{ fontWeight: 600 }}>{isKiken ? "Which side withdrew?" : "Which side did not show up?"}</div>
+        <div className="radio-group" role="radiogroup" aria-labelledby={sideLabelId} aria-required="true">
           {sideOption("shiro")}
           {sideOption("aka")}
         </div>
@@ -1206,7 +1208,7 @@ function DecisionPrompt({ kind, sideA, sideB, askReason, onCancel, onSubmit, sub
         {showReason && (
           <label style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4 }}>
             <span style={{ fontWeight: 600 }}>
-              Reason (optional, ≤200 chars)
+              Reason (≤200 chars)
             </span>
             <input
               type="text"
@@ -1682,7 +1684,7 @@ function ReasonPrompt({ label = "Reason for change", presets = REASON_PROMPT_NO_
           className="input"
           style={{ flex: "1 1 160px", minWidth: 100 }}
           type="text"
-          placeholder="Optional note…"
+          placeholder="Note…"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           disabled={submitting || readOnly}

@@ -127,7 +127,7 @@ function ResetPasswordForm({ authConfig, onBack, onSuccess, originatorId }) {
         </p>
         <form onSubmit={submit}>
           <div className="field">
-            <label className="field__label" htmlFor="reset-password">New password</label>
+            <label className="field__label field__label--required" htmlFor="reset-password">New password</label>
             <input
               id="reset-password"
               autoFocus
@@ -141,7 +141,7 @@ function ResetPasswordForm({ authConfig, onBack, onSuccess, originatorId }) {
             />
           </div>
           <div className="field">
-            <label className="field__label" htmlFor="reset-password-confirm">Confirm new password</label>
+            <label className="field__label field__label--required" htmlFor="reset-password-confirm">Confirm new password</label>
             <input
               id="reset-password-confirm"
               className="input"

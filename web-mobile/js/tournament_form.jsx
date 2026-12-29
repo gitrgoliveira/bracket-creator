@@ -27,6 +27,7 @@ import {
   TOURNAMENT_START_HINT, TOURNAMENT_DAYS_HINT, shiaijoVenueHint,
 } from './admin_helpers.jsx';
 import { SELF_RUN_NO_CHECK_IN } from './competition_shape.jsx';
+import { labelClass } from './competition_fields.jsx';
 import { PublicNamesFields, publicNamesApplies, HINT_PUBLIC_NAMES_APPLY, WARN_PUBLIC_NAMES_FREE_TEXT } from './public_names_fields.jsx';
 import { Icon } from './icon.jsx';
 import { prefersReducedMotion, FieldError } from './ui.jsx';
@@ -398,7 +399,7 @@ function PasswordField({ form, locked, values, onChange, shared }) {
   const create = form === "create";
   return (
     <div className="field" style={{ marginBottom: 0 }}>
-      <label className={create ? "field__label field__label--required" : "field__label"} htmlFor={props.id}>{create && locked ? "Admin password (from TOURNAMENT_PASSWORD_HASH)" : "Admin password"}</label>
+      <label className={labelClass(create)} htmlFor={props.id}>{create && locked ? "Admin password (from TOURNAMENT_PASSWORD_HASH)" : "Admin password"}</label>
       <input
         {...props}
         className="input"

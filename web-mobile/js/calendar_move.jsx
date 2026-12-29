@@ -10,7 +10,7 @@ import { firstOpen, formatClockHHMM, parseClockTime } from './calendar_rules.jsx
 import { pauseStopsMatches } from './pause_rules.jsx';
 import { settingsPutBody } from './competition_put_body.jsx';
 import { readRetimePreview, RetimeWarning } from './retime_warning.jsx';
-import { PillButton } from './competition_fields.jsx';
+import { PillButton, labelClass, requiredGroup } from './competition_fields.jsx';
 import { useDialogFocus } from './dialog_focus.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
 import { useEscapeToClose } from './ui.jsx';
@@ -399,22 +399,22 @@ export function MoveDialog({ comp, dayOptions, allCourts, password, initial, onS
         {fresh && (
           <div className="cal-move-dialog__fields">
             <div className="field">
-              <label className="field__label" htmlFor="cal-move-day">Day</label>
-              <select id="cal-move-day" className="input" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving}>
+              <label className="field__label field__label--required" htmlFor="cal-move-day">Day</label>
+              <select id="cal-move-day" aria-required="true" className="input" value={date} onChange={(e) => setDate(e.target.value)} disabled={saving}>
                 {dayOptions.map((o) => <option key={o.date} value={o.date}>{o.label}</option>)}
               </select>
             </div>
             <div className="field">
-              <label className="field__label" htmlFor="cal-move-start">Start time</label>
-              <input id="cal-move-start" className="input" type="text" inputMode="numeric" placeholder="09:00"
+              <label className="field__label field__label--required" htmlFor="cal-move-start">Start time</label>
+              <input id="cal-move-start" aria-required="true" className="input" type="text" inputMode="numeric" placeholder="09:00"
                 value={startTime} onChange={(e) => setStartTime(e.target.value.trim())} disabled={saving} />
               {startTime !== '' && parseClockTime(startTime) === null && (
                 <div className="field__hint field__hint--error">Write the start as hours and minutes, like 09:30.</div>
               )}
             </div>
             <div className="field">
-              <span className="field__label">Shiaijo</span>
-              <div className="radio-group" role="group" aria-label="Shiaijo">
+              <span className={labelClass(!drawn)}>Shiaijo</span>
+              <div className="radio-group" role="group" aria-label="Shiaijo" {...requiredGroup(!drawn)}>
                 {allCourts.map((court) => {
                   const on = shownCourts.includes(court);
                   return (

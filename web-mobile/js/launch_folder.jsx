@@ -404,9 +404,9 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             {key === 'other' && (
                 <div className="folder-choice__fields">
                     <div className="field">
-                        <label className="field__label" htmlFor="launch-other-path">Folder path</label>
+                        <label className="field__label field__label--required" htmlFor="launch-other-path">Folder path</label>
                         <div className="path-pick">
-                            <input id="launch-other-path" className="input" value={otherPath}
+                            <input id="launch-other-path" className="input" aria-required="true" value={otherPath}
                                 placeholder="The folder's full path" spellCheck={false} autoComplete="off"
                                 aria-invalid={errorAt('other') ? 'true' : undefined}
                                 aria-describedby={describedBy('launch-other-hint', errorAt('other') && 'launch-other-error')}
@@ -440,8 +440,8 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
             {key === 'new' && (
                 <div className="folder-choice__fields">
                     <div className="field">
-                        <label className="field__label" htmlFor="launch-new-name">Folder name</label>
-                        <input id="launch-new-name" className="input" value={newName} spellCheck={false} autoComplete="off"
+                        <label className="field__label field__label--required" htmlFor="launch-new-name">Folder name</label>
+                        <input id="launch-new-name" className="input" aria-required="true" value={newName} spellCheck={false} autoComplete="off"
                             aria-invalid={errorAt('new') || errorAt('new-name') ? 'true' : undefined}
                             aria-describedby={describedBy(errorAt('new-name') && 'launch-new-name-error', browseAvailable && 'launch-new-where-hint', browsing === 'new' && 'launch-new-browsing-hint', errorAt('new') && 'launch-new-error')}
                             disabled={opening}
@@ -462,8 +462,8 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                             </div>
                         ) : (
                             <div className="folder-where folder-where--typed">
-                                <label className="field__label" htmlFor="launch-new-parent">Made in</label>
-                                <input id="launch-new-parent" className="input" value={newParent} spellCheck={false} autoComplete="off"
+                                <label className="field__label field__label--required" htmlFor="launch-new-parent">Made in</label>
+                                <input id="launch-new-parent" className="input" aria-required="true" value={newParent} spellCheck={false} autoComplete="off"
                                     aria-invalid={errorAt('new') ? 'true' : undefined}
                                     aria-describedby={describedBy('launch-new-parent-hint', errorAt('new') && 'launch-new-error')}
                                     disabled={opening} onChange={(e) => { setNewParent(e.target.value); if (errorAt('new')) setError(null); }} />
@@ -514,8 +514,8 @@ export function LaunchFolderPage({ api = launcherApi, onOpened = goToOrganiserPa
                 )}
                 {showPassword && (
                     <div className="field folder-page__password">
-                        <label className="field__label" htmlFor="launch-password">Admin password of the tournament open now</label>
-                        <input id="launch-password" className="input" type="password" value={password}
+                        <label className="field__label field__label--required" htmlFor="launch-password">Admin password of the tournament open now</label>
+                        <input id="launch-password" className="input" aria-required="true" type="password" value={password}
                             autoComplete="current-password" disabled={opening}
                             aria-invalid={errorAt('password') ? 'true' : undefined}
                             aria-describedby={describedBy(errorAt('password') && 'launch-password-error')}

@@ -235,7 +235,7 @@ function RegistrationForm({ compId, onBack }) {
         )}
         <form onSubmit={submit}>
           <div className="field">
-            <label className="field__label" htmlFor="register-name">{pairForm ? engiNameFieldLabel("pair") : "Full name"} <span style={{ color: "var(--red)" }}>*</span></label>
+            <label className="field__label field__label--required" htmlFor="register-name">{pairForm ? engiNameFieldLabel("pair") : "Full name"}</label>
             <input
               id="register-name"
               autoFocus
@@ -249,7 +249,7 @@ function RegistrationForm({ compId, onBack }) {
             />
           </div>
           <div className="field">
-            <label className="field__label" htmlFor="register-dojo">Dojo <span style={{ color: "var(--red)" }}>*</span></label>
+            <label className="field__label field__label--required" htmlFor="register-dojo">Dojo</label>
             <input
               id="register-dojo"
               className="input"
@@ -273,11 +273,11 @@ function RegistrationForm({ compId, onBack }) {
                 placeholder={pairForm ? "e.g. TANAKA - FUJITA" : "e.g. TANAKA"}
                 disabled={saving}
               />
-              <div className="field__hint">Name as it appears on your zekken (optional).</div>
+              <div className="field__hint">Name as it appears on your zekken.</div>
             </div>
           )}
           <div className="field">
-            <label className="field__label" htmlFor="register-dan-grade">Dan grade (optional)</label>
+            <label className="field__label" htmlFor="register-dan-grade">Dan grade</label>
             <input
               id="register-dan-grade"
               className="input"

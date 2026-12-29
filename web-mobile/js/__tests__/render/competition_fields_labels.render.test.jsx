@@ -35,9 +35,19 @@ describe('the shared competition fields name their controls', () => {
     expect(input.value).toBe('3');
   });
 
-  it('NumberField: an optional field is named by its label and the suffix', () => {
-    render(<NumberField label="Team size" optional value={5} onChange={noop} />);
-    expect(screen.getByLabelText('Team size (optional)').value).toBe('5');
+  it('NumberField: required marks the label and says so on the input, the name unchanged; TextField is unmarked', () => {
+    render(
+      <>
+        <NumberField label="Team size" required value={5} onChange={noop} />
+        <TextField label="Player number prefix" value="K" onChange={noop} />
+      </>
+    );
+    const size = screen.getByLabelText('Team size');
+    expect(size.getAttribute('aria-required')).toBe('true');
+    expect(document.querySelector(`label[for="${size.id}"]`).className).toContain('field__label--required');
+    const prefix = screen.getByLabelText('Player number prefix');
+    expect(prefix.hasAttribute('aria-required')).toBe(false);
+    expect(document.querySelector(`label[for="${prefix.id}"]`).className).toBe('field__label');
   });
 
   it('TextField: the label names the text input', () => {

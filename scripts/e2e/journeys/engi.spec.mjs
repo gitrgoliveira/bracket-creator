@@ -355,8 +355,8 @@ test.describe('engi', () => {
     await test.step('the add form refuses a pair name, then adds one name', async () => {
       await page.goto(`/admin/competition/${id}/participants`);
       await page.getByRole('button', { name: '+ Add participant' }).tap();
-      const name = page.getByLabel(/^Name \*/);
-      const dojo = page.getByLabel(/^Dojo \*/);
+      const name = page.getByLabel('Name', { exact: true });
+      const dojo = page.getByLabel('Dojo', { exact: true });
       const add = page.getByRole('button', { name: 'Add', exact: true });
       await name.fill('Dan Evans - Eri Kato');
       await dojo.fill(ADDED[1]);

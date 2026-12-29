@@ -803,8 +803,8 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                         ) : !c.asked ? (
                           <div className="backup-row__note">{UNASKED_NOTES[c.action]}</div>
                         ) : isMissingFromArchive(c) ? (
-                          <fieldset className="backup-choices" aria-labelledby={labelledBy}>
-                            <legend id={`${nameId}-note`} className="backup-row__note">This competition is not in the backup archive:</legend>
+                          <fieldset className="backup-choices" role="radiogroup" aria-labelledby={labelledBy} aria-required="true">
+                            <legend id={`${nameId}-note`} className="backup-row__note field__label--required">This competition is not in the backup archive:</legend>
                             <label className="backup-choice">
                               <input
                                 type="radio"
@@ -827,8 +827,8 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                             </label>
                           </fieldset>
                         ) : (
-                          <fieldset className="backup-choices" aria-labelledby={labelledBy}>
-                            <legend id={`${nameId}-note`} className="backup-row__note">This competition already exists:</legend>
+                          <fieldset className="backup-choices" role="radiogroup" aria-labelledby={labelledBy} aria-required="true">
+                            <legend id={`${nameId}-note`} className="backup-row__note field__label--required">This competition already exists:</legend>
                             <label className="backup-choice">
                               <input
                                 type="radio"
@@ -848,13 +848,14 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                                   checked={currentDecision.action === "copy"}
                                   onChange={() => handleDecisionChange(c.id, "copy")}
                                 />
-                                Restore as a copy named:
+                                <span className={currentDecision.action === "copy" ? "field__label--required" : undefined}>Restore as a copy named:</span>
                               </span>
                               <input
                                 type="text"
                                 className="input backup-copy-name"
                                 aria-label={`Name for the copy of "${c.name}"`}
                                 data-copy-name-for={c.id}
+                                aria-required={currentDecision.action === "copy" ? "true" : undefined}
                                 aria-invalid={copyTaken ? "true" : undefined}
                                 aria-describedby={copyTaken ? `${nameId}-copy-taken` : undefined}
                                 value={currentDecision.copyName || ""}

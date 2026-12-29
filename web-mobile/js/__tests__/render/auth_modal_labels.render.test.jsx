@@ -54,6 +54,11 @@ describe('the sign-in dialog', () => {
     expect(input.type).toBe('password');
   });
 
+  it('marks the password, which a sign-in refuses blank, as required', () => {
+    expect(document.querySelector('label[for="admin-password"]').className).toContain('field__label--required');
+    expect(screen.getByLabelText('Password').getAttribute('aria-required')).toBe('true');
+  });
+
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used
   // to stay on "Checking…" until the browser gave up on the connection. It
   // now gives up at the longest request deadline and says the link was too

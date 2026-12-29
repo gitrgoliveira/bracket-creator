@@ -132,13 +132,13 @@ describe('AdminParticipants stored-rows notice for an engi competition', () => {
   it('the Edit dialog labels the name field like the Add form: pair format for pairs, Name for solo', async () => {
     const pair = await mountParticipants(makeParticipantsCompetition({ engi: true, engiSolo: false, players: [PAIR_ROW] }));
     fireEvent.click(pair.container.querySelector('button[aria-label="Edit Alice Smith - Bob Jones"]'));
-    expect(document.getElementById('participant-replace-name-label').textContent).toBe('Pair (Name 1 - Name 2) *');
+    expect(document.getElementById('participant-replace-name-label').textContent).toBe('Pair (Name 1 - Name 2)');
     expect(document.querySelector('[aria-labelledby="participant-replace-name-label"]').getAttribute('placeholder')).toBe('Member 1 - Member 2');
     pair.unmount();
 
     const solo = await mountParticipants(makeParticipantsCompetition({ engi: true, engiSolo: true, players: [SOLO_ROW] }));
     fireEvent.click(solo.container.querySelector('button[aria-label="Edit Akira Tanaka"]'));
-    expect(document.getElementById('participant-replace-name-label').textContent).toBe('Name *');
+    expect(document.getElementById('participant-replace-name-label').textContent).toBe('Name');
     expect(document.querySelector('[aria-labelledby="participant-replace-name-label"]').getAttribute('placeholder')).toBe('Replacement name');
   });
 

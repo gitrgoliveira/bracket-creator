@@ -104,13 +104,13 @@ export function PillButton({ active, onClick, disabled, children, className, ...
 // which works on any element. Each pill's aria-pressed reads the SAME `active`
 // predicate as its class, never plain equality, so the team-match-format row's
 // stored "" still announces Regular as pressed.
-export function PillGroup({ label, options, value, isActive, onChange, disabled, hint, describedBy }) {
+export function PillGroup({ label, required, options, value, isActive, onChange, disabled, hint, describedBy }) {
   const active = isActive || ((v) => v === value);
   const labelId = useStableId('pill-group');
   return (
     <div className="field">
-      <label className="field__label" id={labelId}>{label}</label>
-      <div className="radio-group" role="group" aria-labelledby={labelId} aria-describedby={describedBy || undefined}>
+      <label className={labelClass(required)} id={labelId}>{label}</label>
+      <div className="radio-group" role="group" aria-labelledby={labelId} {...requiredGroup(required)} aria-describedby={describedBy || undefined}>
         {options.map((o) => (
           <PillButton
             key={o.value}
@@ -171,7 +171,7 @@ export function EngiShapeField({ engiSolo, onChange, disabled, hintSuffix = "", 
   const errorId = useStableId('engi-shape-error');
   return (
     <>
-      <PillGroup label={LABEL_ENGI_SHAPE} describedBy={error ? errorId : undefined} options={ENGI_SHAPE_OPTIONS} value={engiShapeOf(engiSolo)}
+      <PillGroup label={LABEL_ENGI_SHAPE} required describedBy={error ? errorId : undefined} options={ENGI_SHAPE_OPTIONS} value={engiShapeOf(engiSolo)}
         onChange={(v) => onChange(engiSoloOf(v))} disabled={disabled}
         hint={`${HINT_ENGI_SHAPE}${hintSuffix}`} />
       {error ? <div className="field" id={errorId}><window.FieldError testId="engi-shape-error">{error}</window.FieldError></div> : null}
@@ -207,17 +207,19 @@ export function CheckboxField({ label, checked, onChange, disabled, hint }) {
   );
 }
 
-// FieldLabel: the `<label className="field__label">` both screens render,
-// including the greyed "(optional)" suffix that was two identical inline
-// `<span style={{ fontWeight: 400, color: "var(--ink-3)" }}>` copies -- one
-// per screen, on the same field. `htmlFor` ties it to its control.
-function FieldLabel({ children, optional, htmlFor }) {
-  return (
-    <label className="field__label" htmlFor={htmlFor}>
-      {children}
-      {optional ? <span className="field__label-optional"> (optional)</span> : null}
-    </label>
-  );
+// labelClass: the class of a field's label. A field is optional unless its
+// label carries the red asterisk (field__label--required in styles.css), so no
+// label, placeholder or hint says "optional". Pass `required` for exactly the
+// fields the form refuses to save blank.
+export const labelClass = (required) => (required ? "field__label field__label--required" : "field__label");
+
+// requiredGroup: what a required row of pills says to a screen reader, since
+// aria-required is not allowed on role="group".
+export const requiredGroup = (required) => (required ? { "aria-description": "Required" } : {});
+
+// FieldLabel: the label both screens render. `htmlFor` ties it to its control.
+function FieldLabel({ children, required, htmlFor }) {
+  return <label className={labelClass(required)} htmlFor={htmlFor}>{children}</label>;
 }
 
 // NumberField: label + number input + optional hint and inline error.
@@ -238,13 +240,13 @@ function FieldLabel({ children, optional, htmlFor }) {
 // capped the Swiss-rounds and number-prefix inputs, each with its own inline
 // `style={{ maxWidth: ... }}`.
 export function NumberField({
-  label, optional, value, onChange, min, max, step = "1",
+  label, required, value, onChange, min, max, step = "1",
   disabled, hint, error, width,
 }) {
   const id = useStableId('field');
   return (
     <div className="field">
-      <FieldLabel optional={optional} htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel required={required} htmlFor={id}>{label}</FieldLabel>
       <input
         id={id}
         className="input"
@@ -255,6 +257,7 @@ export function NumberField({
         value={Number.isFinite(value) ? value : ""}
         onChange={(e) => onChange(e.target.value)}
         disabled={!!disabled}
+        aria-required={required ? "true" : undefined}
         style={width ? { maxWidth: width } : undefined}
       />
       {error ? <window.FieldError>{error}</window.FieldError> : null}
@@ -267,12 +270,12 @@ export function NumberField({
 // today (the player-number prefix), and those two were byte-identical apart
 // from their bindings.
 export function TextField({
-  label, optional, value, onChange, placeholder, maxLength, disabled, hint, width,
+  label, value, onChange, placeholder, maxLength, disabled, hint, width,
 }) {
   const id = useStableId('field');
   return (
     <div className="field">
-      <FieldLabel optional={optional} htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <input
         id={id}
         className="input"

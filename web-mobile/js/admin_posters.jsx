@@ -520,7 +520,7 @@ export function AdminPostersPage({ tournament, onSave, onBack, onEditTournament,
               </div>
 
               <div className="field">
-                <label className="field__label" htmlFor={idBase + "-cta"}>Call to action <span className="field__label-optional">(optional)</span></label>
+                <label className="field__label" htmlFor={idBase + "-cta"}>Call to action</label>
                 <input
                   id={idBase + "-cta"}
                   className="input"

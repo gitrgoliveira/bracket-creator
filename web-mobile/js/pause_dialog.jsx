@@ -5,6 +5,7 @@
 
 import { computePauseRowStatus, missingPauseCourts, normalizePause, pauseStopsMatches, samePause } from './pause_rules.jsx';
 import { andList } from './list_phrase.jsx';
+import { requiredGroup } from './competition_fields.jsx';
 import { useDialogFocus } from './dialog_focus.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
 import { useUnsavedInput } from './app_version.jsx';
@@ -152,8 +153,8 @@ export function PauseDialog({ original, draft, error, pauses, dayOptions, courts
               pause still names one it no longer has. */}
           {(courts.length > 1 || gone.length > 0) && (
             <div className="field">
-              <span className="field__label" id="pause-courts-label">Shiaijo</span>
-              <div className="pause-courts" role="group" aria-labelledby="pause-courts-label">
+              <span className="field__label field__label--required" id="pause-courts-label">Shiaijo</span>
+              <div className="pause-courts" role="group" aria-labelledby="pause-courts-label" {...requiredGroup(true)}>
                 <label className="checkbox">
                   <input type="checkbox" checked={allTicked} onChange={tickAll} />
                   All

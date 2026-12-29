@@ -134,10 +134,11 @@ function AnnouncementComposer({ password, showToast }) {
         </div>
       )}
       <div className="field">
-        <label className="field__label" htmlFor={messageId}>Message</label>
+        <label className="field__label field__label--required" htmlFor={messageId}>Message</label>
         <textarea
           id={messageId}
           className="input"
+          aria-required="true"
           style={{ width: "100%", height: 80, boxSizing: "border-box", padding: "8px 12px", resize: "vertical" }}
           maxLength={200}
           placeholder="e.g. Lunch break for 30 minutes, Delay on court B..."

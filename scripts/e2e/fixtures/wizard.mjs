@@ -34,8 +34,8 @@ export const PUBLIC_NAMES = {
 // NumberField or TextField input is named by its label through htmlFor, and a
 // PillGroup's row is a role="group" named by its label (aria-labelledby), each
 // pill a button whose aria-pressed says whether it is chosen. Labels are
-// matched from the start, because an optional field's label carries an
-// "(optional)" suffix and "Format" is also the end of "Team match format".
+// matched from the start, because "Format" is also the end of "Team match
+// format".
 const input = (page, label) => page.getByLabel(new RegExp(`^${escape(label)}`));
 const group = (page, label) => page.getByRole('group', { name: new RegExp(`^${escape(label)}`) });
 const pill = (grp, label) => grp.getByRole('button', { name: label, exact: true });

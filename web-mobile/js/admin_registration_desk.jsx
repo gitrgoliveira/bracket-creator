@@ -571,13 +571,13 @@ function RdWalkUp({ comp, seedName, password, showToast, onAdded, onCheckInRefus
       </div>
       <div className="rd-walkup__grid">
         <label className="field">
-          <span className="field__label">{nameField.label}</span>
-          <input ref={nameRef} className="input" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setNameErr(""); }} placeholder={nameField.placeholder} aria-invalid={nameErr ? "true" : undefined} />
+          <span className="field__label field__label--required">{nameField.label}</span>
+          <input ref={nameRef} className="input" aria-required="true" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setNameErr(""); }} placeholder={nameField.placeholder} aria-invalid={nameErr ? "true" : undefined} />
           {nameErr && <span className="field__error" role="alert">{nameErr}</span>}
         </label>
         <label className="field">
-          <span className="field__label">Dojo</span>
-          <input className="input" maxLength={100} value={dojo} onChange={(e) => setDojo(e.target.value)} placeholder={isTeam ? "Tora Dojo London" : "Gyokusen"} />
+          <span className="field__label field__label--required">Dojo</span>
+          <input className="input" aria-required="true" maxLength={100} value={dojo} onChange={(e) => setDojo(e.target.value)} placeholder={isTeam ? "Tora Dojo London" : "Gyokusen"} />
         </label>
         {!isTeam && comp.withZekkenName && (
           <label className="field">
@@ -587,7 +587,7 @@ function RdWalkUp({ comp, seedName, password, showToast, onAdded, onCheckInRefus
         )}
         {!isTeam && (
           <label className="field">
-            <span className="field__label">Dan grade <span className="field__opt">(optional)</span></span>
+            <span className="field__label">Dan grade</span>
             <input className="input" maxLength={20} value={dan} onChange={(e) => setDan(e.target.value)} placeholder="3 dan" />
           </label>
         )}
@@ -661,13 +661,13 @@ function RdEditModal({ comp, player, password, showToast, onSaved, onClose }) {
       {idLess && <p className="rd-edit__note">{NO_ID_HINT}</p>}
       <div className="rd-walkup__grid">
         <label className="field">
-          <span className="field__label">{nameField.label}</span>
-          <input className="input" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setNameErr(""); }} placeholder={nameField.placeholder} aria-invalid={nameErr ? "true" : undefined} autoFocus />
+          <span className="field__label field__label--required">{nameField.label}</span>
+          <input className="input" aria-required="true" maxLength={100} value={name} onChange={(e) => { setName(e.target.value); setNameErr(""); }} placeholder={nameField.placeholder} aria-invalid={nameErr ? "true" : undefined} autoFocus />
           {nameErr && <span className="field__error" role="alert">{nameErr}</span>}
         </label>
         <label className="field">
-          <span className="field__label">Dojo</span>
-          <input className="input" maxLength={100} value={dojo} onChange={(e) => setDojo(e.target.value)} />
+          <span className="field__label field__label--required">Dojo</span>
+          <input className="input" aria-required="true" maxLength={100} value={dojo} onChange={(e) => setDojo(e.target.value)} />
         </label>
         {!isTeam && comp.withZekkenName && (
           <label className="field">
@@ -677,7 +677,7 @@ function RdEditModal({ comp, player, password, showToast, onSaved, onClose }) {
         )}
         {!isTeam && (
           <label className="field">
-            <span className="field__label">Dan grade <span className="field__opt">(optional)</span></span>
+            <span className="field__label">Dan grade</span>
             <input className="input" maxLength={20} value={dan} onChange={(e) => setDan(e.target.value)} placeholder="3 dan" />
           </label>
         )}

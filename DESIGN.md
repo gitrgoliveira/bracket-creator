@@ -304,7 +304,7 @@ States: `:hover` brightens border to `--ink-4`; `:disabled` drops to 0.6 opacity
 
 ### Form fields
 
-`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor. A disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
+`.field > .field__label + .input + .field__hint`. Inputs share padding (`9px 12px`), radius (`8px`), border (`--line`), focus outline (`3px --accent-soft`). A disabled `.input`, `.textarea`, `.select`, `.field__input`, `.radio-pill` or `.checkbox` takes the muted surface (`--surface-2`), `--ink-3` ink and the not-allowed cursor. A disabled pill that is the active choice keeps its navy fill at 0.6 opacity, as a disabled `.btn` fades, so a locked row still shows what was chosen. A field is optional unless its label carries the red asterisk, `.field__label--required` (the one owner of the mark): mark exactly the fields the form refuses to save blank, give their inputs `required` or `aria-required`, and never write "optional" in a label, a placeholder or a hint. `.lined-textarea` adds a line-number gutter: see the participant paste box in admin.
 
 ### Tables: `.table`, `.pool__table`
 

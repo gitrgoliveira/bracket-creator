@@ -193,7 +193,7 @@ import {
   LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies,
   LABEL_NUMBER_PREFIX, HINT_NUMBER_PREFIX, cutNumberPrefix, LABEL_COURTS,
 } from './competition_shape.jsx';
-import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField } from './competition_fields.jsx';
+import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField, requiredGroup } from './competition_fields.jsx';
 import { DurationInput } from './duration.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { useLatestRef } from './latest_ref.jsx';
@@ -1270,7 +1270,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
               <div className="field__hint">Example: Men&apos;s Individual</div>
             </div>
             <div className="field">
-              <label className="field__label" htmlFor="create-day">Day</label>
+              <label className="field__label field__label--required" htmlFor="create-day">Day</label>
               {/* When the tournament has a start date and durationDays, offer */}
               {/* a select over the derived day list so the competition date */}
               {/* is always within the tournament's range. For a single-day */}
@@ -1283,6 +1283,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
                     <select
                       id="create-day"
                       className="input"
+                      aria-required="true"
                       value={date}
                       onChange={(e) => setDate(e.target.value)}
                     >
@@ -1294,7 +1295,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
                 }
                 // Fallback: tournament has no date yet: free date picker.
                 return (
-                  <input id="create-day" className="input" type="date" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(date)} onChange={(e) => setDate(isoToDmy(e.target.value))} />
+                  <input id="create-day" className="input" type="date" aria-required="true" min={`${MIN_YEAR}-01-01`} max={`${MAX_YEAR}-12-31`} value={dmyToIso(date)} onChange={(e) => setDate(isoToDmy(e.target.value))} />
                 );
               })()}
               <div className="field__hint">For multi-day tournaments, specify which day this competition takes place.</div>
@@ -1317,7 +1318,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
               {/* hold the previous good value and the guard at create() would */}
               {/* let the stale value through. Direct onChange + decideNumericUpdate */}
               {/* keeps parent state synchronous with what the user sees. */}
-              <NumberField label={LABEL_TEAM_SIZE} min={MIN_TEAM_SIZE} max={MAX_TEAM_SIZE}
+              <NumberField label={LABEL_TEAM_SIZE} required min={MIN_TEAM_SIZE} max={MAX_TEAM_SIZE}
                 value={teamSize}
                 onChange={(raw) => setTeamSize(decideNumericUpdate(raw, MIN_TEAM_SIZE).value)}
                 hint={HINT_TEAM_SIZE} />
@@ -1359,9 +1360,9 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
                 {/* owns both thresholds, shared with the Settings screen; the */}
                 {/* submit-time guard at create() rejects NaN/<min before */}
                 {/* passing to buildCompetition. */}
-                <NumberField label={LABEL_POOL_SIZE} min={MIN_POOL_SIZE} value={poolSize}
+                <NumberField label={LABEL_POOL_SIZE} required min={MIN_POOL_SIZE} value={poolSize}
                   onChange={(raw) => setPoolSize(decideNumericUpdate(raw, MIN_POOL_SIZE).value)} />
-                <NumberField label={LABEL_POOL_WINNERS} min={MIN_POOL_WINNERS} value={winners}
+                <NumberField label={LABEL_POOL_WINNERS} required min={MIN_POOL_WINNERS} value={winners}
                   onChange={(raw) => setWinners(decideNumericUpdate(raw, MIN_POOL_WINNERS).value)} />
               </div>
 
@@ -1388,7 +1389,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
               {/* Floor is MIN_SWISS_ROUNDS (competition_shape.jsx), shared
                   with swissSettingsError and with the settings twin, so the
                   input's min and the submit-time message agree. */}
-              <NumberField label={LABEL_SWISS_ROUNDS} min={MIN_SWISS_ROUNDS} value={swissRounds}
+              <NumberField label={LABEL_SWISS_ROUNDS} required min={MIN_SWISS_ROUNDS} value={swissRounds}
                 onChange={(raw) => setSwissRounds(decideNumericUpdate(raw, MIN_SWISS_ROUNDS).value)}
                 hint={HINT_SWISS_ROUNDS} width={120} />
             </>
@@ -1399,13 +1400,14 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
           )}
 
           <div className="field">
-            <label className="field__label" id="create-courts-label">{LABEL_COURTS}</label>
+            <label className="field__label field__label--required" id="create-courts-label">{LABEL_COURTS}</label>
             <div
               ref={courtsGroupRef}
               tabIndex={-1}
               className="radio-group"
               role="group"
               aria-labelledby="create-courts-label"
+              {...requiredGroup(true)}
             >
               {safeCourts.map((cc) => (
                 <PillButton key={cc} active={selectedCourts.includes(cc)} onClick={() => toggleCourt(cc)}>Shiaijo (court) {cc}</PillButton>
@@ -1466,7 +1468,7 @@ function AdminCreateCompetition({ tournament, initial, onCancel, onDashboard, on
             </div>
           )}
 
-          <TextField label={LABEL_NUMBER_PREFIX} optional placeholder="e.g. A" maxLength="3"
+          <TextField label={LABEL_NUMBER_PREFIX} placeholder="e.g. A" maxLength="3"
             value={numberPrefix} onChange={(raw) => { numberPrefixTouchedRef.current = true; setNumberPrefix(cutNumberPrefix(raw)); }}
             hint={HINT_NUMBER_PREFIX} width={80} />
 

@@ -290,7 +290,7 @@ export function PublicNamesFields({ tournament, format, kind, teamSize, value, o
       )}
       {onRevealUntilChange && publicNamesHasLinks(value) && (
         <div className="field">
-          <label className="field__label" htmlFor={untilId}>{LABEL_REVEAL_UNTIL}<span className="field__label-optional"> (optional)</span></label>
+          <label className="field__label" htmlFor={untilId}>{LABEL_REVEAL_UNTIL}</label>
           <div className="public-names__until">
             <input id={untilId} className="input" type="datetime-local" value={revealUntil || ""} onChange={(e) => onRevealUntilChange(e.target.value)} />
             {revealUntil ? <button type="button" className="btn btn--sm" onClick={() => onRevealUntilChange("")}>Clear</button> : null}

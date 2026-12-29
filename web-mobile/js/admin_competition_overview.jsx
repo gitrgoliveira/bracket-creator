@@ -1277,7 +1277,7 @@ function FightingSpiritAwardsEditor({ c, password, showToast }) {
   return (
     <div className="row">
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="card__title"><Icon name="flame" className="icon-lead" />Fighting Spirit Awards <span style={{ fontWeight: 400, fontSize: 12, color: "var(--ink-3)" }}>(optional)</span></div>
+        <div className="card__title"><Icon name="flame" className="icon-lead" />Fighting Spirit Awards</div>
         <div className="card__sub" style={{ marginTop: -4 }}>Record individual honourees independent of the placement podium. Shown to viewers on the Awards tab.</div>
       {conflict && (
         <div className="alert alert--error settings-conflict-alert" role="alert" data-testid="fs-award-conflict-alert">
@@ -1291,31 +1291,37 @@ function FightingSpiritAwardsEditor({ c, password, showToast }) {
         <div style={{ fontSize: 12, color: "var(--ink-3)", fontStyle: "italic" }}>No awards yet.</div>
       )}
       {awards.map((a, idx) => (
-        <div key={a._key} style={{ display: "flex", gap: 6, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <input
-            className="input"
-            placeholder="Title (e.g. Fighting Spirit)"
-            value={a.title || ""}
-            onChange={e => updateField(idx, "title", e.target.value)}
-            style={{ flex: "1 1 140px", minWidth: 100 }}
-            data-testid={`fs-award-title-${idx}`}
-          />
-          <input
-            className="input"
-            placeholder="Recipient name"
-            value={a.recipientName || ""}
-            onChange={e => updateField(idx, "recipientName", e.target.value)}
-            style={{ flex: "2 1 180px", minWidth: 120 }}
-            data-testid={`fs-award-name-${idx}`}
-          />
-          <input
-            className="input"
-            placeholder="Dojo (optional)"
-            value={a.recipientDojo || ""}
-            onChange={e => updateField(idx, "recipientDojo", e.target.value)}
-            style={{ flex: "1 1 120px", minWidth: 90 }}
-            data-testid={`fs-award-dojo-${idx}`}
-          />
+        <div key={a._key} style={{ display: "flex", gap: 6, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <label className="field" style={{ flex: "1 1 140px", minWidth: 100, marginBottom: 0 }}>
+            <span className="field__label field__label--required">Title</span>
+            <input
+              className="input"
+              placeholder="e.g. Fighting Spirit"
+              aria-required="true"
+              value={a.title || ""}
+              onChange={e => updateField(idx, "title", e.target.value)}
+              data-testid={`fs-award-title-${idx}`}
+            />
+          </label>
+          <label className="field" style={{ flex: "2 1 180px", minWidth: 120, marginBottom: 0 }}>
+            <span className="field__label field__label--required">Recipient name</span>
+            <input
+              className="input"
+              aria-required="true"
+              value={a.recipientName || ""}
+              onChange={e => updateField(idx, "recipientName", e.target.value)}
+              data-testid={`fs-award-name-${idx}`}
+            />
+          </label>
+          <label className="field" style={{ flex: "1 1 120px", minWidth: 90, marginBottom: 0 }}>
+            <span className="field__label">Dojo</span>
+            <input
+              className="input"
+              value={a.recipientDojo || ""}
+              onChange={e => updateField(idx, "recipientDojo", e.target.value)}
+              data-testid={`fs-award-dojo-${idx}`}
+            />
+          </label>
           <button type="button"
             className="btn btn--sm btn--ghost"
             onClick={() => removeRow(idx)}

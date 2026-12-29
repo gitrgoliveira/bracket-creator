@@ -2918,12 +2918,13 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
         </div>
         <form onSubmit={submit}>
           <div className="field">
-            <label className="field__label" htmlFor="admin-password">Password</label>
+            <label className="field__label field__label--required" htmlFor="admin-password">Password</label>
             <input
               autoFocus
               className="input"
               type="password"
               id="admin-password"
+              aria-required="true"
               name="password"
               value={pw}
               onChange={(e) => { setPw(e.target.value); setErr(""); }}

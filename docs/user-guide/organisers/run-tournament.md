@@ -55,7 +55,7 @@ What other devices see while no tournament exists:
 
 Create the tournament yourself before you share the address.
 
-The main fields come first, and a tournament needs all of them. On this form and on **Edit details**, a red asterisk marks each field you must fill in:
+The main fields come first, and a tournament needs all of them. On every form in the app, a red asterisk marks each field you must fill in, and the others can stay blank. Here the marked fields are:
 
 - **Tournament name**.
 - **Start date (Day 1)** and **Duration in days**.

@@ -45,7 +45,7 @@ import {
   LABEL_CHECK_IN, HINT_CHECK_IN, tournamentHasCheckIn, checkInApplies,
   LABEL_NUMBER_PREFIX, cutNumberPrefix, numberPrefixHint, LABEL_COURTS,
 } from './competition_shape.jsx';
-import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField } from './competition_fields.jsx';
+import { PillGroup, PillButton, CheckboxField, NumberField, TextField, PoolShapeField, EngiShapeField, labelClass, requiredGroup } from './competition_fields.jsx';
 import { seededRanks, courtsInTournament } from './admin_helpers.jsx';
 import { useUnsavedInput } from './app_version.jsx';
 import { useLatestRef } from './latest_ref.jsx';
@@ -877,6 +877,10 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
   // A saved start time cannot be emptied (the server refuses it as
   // start_time_required); one never saved may stay empty.
   const startTimeErr = startTimeError(c.startTime, local.startTime);
+  // The fields whose red asterisk depends on what is stored: a saved start time
+  // or shiaijo list cannot be emptied, one never saved may stay empty.
+  const startTimeNeeded = startTimeError(c.startTime, "") !== null;
+  const courtsNeeded = savedCourts.length > 0;
   const blockingTeamSizeErr = !!teamSizeErr && (kindChanged || teamSizeChanged);
 
   const isTeam = local.kind === "team" || (Number(local.teamSize) || 0) > 0;
@@ -1087,7 +1091,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           beside an empty cell. Kept identical to admin_setup.jsx so the two
           screens lay the group out the same way, not just order it the same. */}
       <div className="row-3">
-        <div className="field"><label className="field__label" htmlFor="settings-display-name">Display name</label><input id="settings-display-name" className="input" value={local.name} onChange={(e) => update("name", e.target.value)} /></div>
+        <div className="field"><label className="field__label field__label--required" htmlFor="settings-display-name">Display name</label><input id="settings-display-name" aria-required="true" className="input" value={local.name} onChange={(e) => update("name", e.target.value)} /></div>
         <div className="field">
           <label className="field__label" htmlFor="settings-day">Day</label>
           {/* When the tournament has a start date + durationDays, constrain */}
@@ -1136,7 +1140,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           })()}
           <div className="field__hint">Pick the competition day.</div>
         </div>
-        <div className="field"><label className="field__label" htmlFor="settings-start-time">Start time</label><input id="settings-start-time" className="input" type="time" value={local.startTime} onChange={(e) => update("startTime", e.target.value)} aria-invalid={startTimeErr ? "true" : undefined} aria-describedby={startTimeErr ? "settings-start-time-error" : undefined} />{startTimeErr ? <div id="settings-start-time-error"><window.FieldError testId="settings-start-time-error">{startTimeErr}</window.FieldError></div> : null}</div>
+        <div className="field"><label className={labelClass(startTimeNeeded)} htmlFor="settings-start-time">Start time</label><input id="settings-start-time" aria-required={startTimeNeeded ? "true" : undefined} className="input" type="time" value={local.startTime} onChange={(e) => update("startTime", e.target.value)} aria-invalid={startTimeErr ? "true" : undefined} aria-describedby={startTimeErr ? "settings-start-time-error" : undefined} />{startTimeErr ? <div id="settings-start-time-error"><window.FieldError testId="settings-start-time-error">{startTimeErr}</window.FieldError></div> : null}</div>
       </div>
       {/* Roster lock (kindLockReason above), NOT just isDrawReady/isStarted:
           a kind flip invalidates the roster itself, which exists long
@@ -1204,7 +1208,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           {/* back to the last-saved teamSize rather than landing on the */}
           {/* backend as a clobbering 0 or as a silent 5. */}
           {/* Locked from the draw on, started included (bc-rrsh r5). */}
-          <NumberField label={LABEL_TEAM_SIZE} min={MIN_TEAM_SIZE} max={MAX_TEAM_SIZE}
+          <NumberField label={LABEL_TEAM_SIZE} required min={MIN_TEAM_SIZE} max={MAX_TEAM_SIZE}
             value={local.teamSize}
             onChange={(raw) => updateNumber("teamSize", raw, MIN_TEAM_SIZE)}
             disabled={lockedAfterDraw} hint={`${HINT_TEAM_SIZE}${lockedNote}`} error={teamSizeErr} />
@@ -1261,12 +1265,12 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
             {/* Same NaN-as-"" + gated-save pattern as Team size above. */}
             {/* The floor is this form's, not the server's: see MIN_POOL_SIZE */}
             {/* (competition_shape.jsx), shared with the create form. */}
-            <NumberField label={LABEL_POOL_SIZE} min={MIN_POOL_SIZE} value={local.poolSize}
+            <NumberField label={LABEL_POOL_SIZE} required min={MIN_POOL_SIZE} value={local.poolSize}
               onChange={(raw) => updateNumber("poolSize", raw, MIN_POOL_SIZE)}
               disabled={lockedAfterDraw} />
             {/* Once locked, the pair's one "Locked after draw." note sits */}
             {/* under the row (bc-rrsh r7 C2). */}
-            <NumberField label={LABEL_POOL_WINNERS} min={MIN_POOL_WINNERS} value={local.poolWinners}
+            <NumberField label={LABEL_POOL_WINNERS} required min={MIN_POOL_WINNERS} value={local.poolWinners}
               onChange={(raw) => updateNumber("poolWinners", raw, MIN_POOL_WINNERS)}
               disabled={lockedAfterDraw} />
           </div>
@@ -1329,7 +1333,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           {/* Floor is MIN_SWISS_ROUNDS (competition_shape.jsx), the same
               constant swissSettingsError reads, so the input's own min and
               the message that blocks Save cannot state different numbers. */}
-          <NumberField label={LABEL_SWISS_ROUNDS} min={MIN_SWISS_ROUNDS} value={local.swissRounds}
+          <NumberField label={LABEL_SWISS_ROUNDS} required min={MIN_SWISS_ROUNDS} value={local.swissRounds}
             onChange={(raw) => updateNumber("swissRounds", raw, MIN_SWISS_ROUNDS)}
             hint={HINT_SWISS_ROUNDS} error={swissSettingsErr} width={120} />
         </>
@@ -1345,14 +1349,14 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
         </div>
       )}
       <div className="field">
-        <label className="field__label" id="settings-courts-label">{LABEL_COURTS}</label>
+        <label className={labelClass(courtsNeeded)} id="settings-courts-label">{LABEL_COURTS}</label>
         {/* Pills come from courtPillOptions, not from tournament.courts, so
             the rendered selection always equals local.courts: a shiaijo this
             competition still holds after the tournament dropped it gets its
             own flagged pill instead of vanishing from the screen while
             staying on disk. Deselecting it is the fix, so the pill stays
             clickable. */}
-        <div className="radio-group" role="group" aria-labelledby="settings-courts-label">
+        <div className="radio-group" role="group" aria-labelledby="settings-courts-label" {...requiredGroup(courtsNeeded)}>
           {courtOptions.map(({ court: cc, selected, inTournament }) => (
             <PillButton
               key={cc}
@@ -1497,7 +1501,7 @@ function AdminSettings({ c, tournament, onUpdate, onBack, password, showToast, o
           this same append-to-hint pattern, without actually locking the
           input); numberPrefixHint (competition_shape.jsx, PR #416 finding
           13) owns the full gating rule. */}
-      <TextField label={LABEL_NUMBER_PREFIX} optional placeholder="e.g. A" maxLength="3"
+      <TextField label={LABEL_NUMBER_PREFIX} placeholder="e.g. A" maxLength="3"
         value={local.numberPrefix} onChange={(raw) => update("numberPrefix", cutNumberPrefix(raw))}
         hint={numberPrefixHint(local.numberPrefix, c.numberPrefix, local.format, lockedAfterDraw)}
         width={80} />

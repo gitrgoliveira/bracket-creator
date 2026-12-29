@@ -848,13 +848,14 @@ function AdminBackupPage({ tournament, onBack, onLogout, onViewerMode, password,
                                   checked={currentDecision.action === "copy"}
                                   onChange={() => handleDecisionChange(c.id, "copy")}
                                 />
-                                Restore as a copy named:
+                                <span className={currentDecision.action === "copy" ? "field__label--required" : undefined}>Restore as a copy named:</span>
                               </span>
                               <input
                                 type="text"
                                 className="input backup-copy-name"
                                 aria-label={`Name for the copy of "${c.name}"`}
                                 data-copy-name-for={c.id}
+                                aria-required={currentDecision.action === "copy" ? "true" : undefined}
                                 aria-invalid={copyTaken ? "true" : undefined}
                                 aria-describedby={copyTaken ? `${nameId}-copy-taken` : undefined}
                                 value={currentDecision.copyName || ""}

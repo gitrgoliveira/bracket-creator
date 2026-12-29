@@ -596,6 +596,13 @@ describe('AdminBackupPage render tests', () => {
     });
     const box = await screen.findByRole('textbox', { name: 'Name for the copy of "Open Individual"' });
     expect(box).not.toHaveAttribute('placeholder');
+    // The name is needed only for a copy, so it is marked once Copy is chosen.
+    const words = screen.getByText('Restore as a copy named:');
+    expect(box).not.toHaveAttribute('aria-required');
+    expect(words).not.toHaveClass('field__label--required');
+    await act(async () => { fireEvent.click(box); });
+    expect(box).toHaveAttribute('aria-required', 'true');
+    expect(words).toHaveClass('field__label--required');
   });
 
   it('b. allowRunning: with running matches in the plan, restore is called with allowRunning true; without, it is not', async () => {

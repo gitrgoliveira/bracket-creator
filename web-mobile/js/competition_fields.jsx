@@ -270,12 +270,12 @@ export function NumberField({
 // today (the player-number prefix), and those two were byte-identical apart
 // from their bindings.
 export function TextField({
-  label, required, value, onChange, placeholder, maxLength, disabled, hint, width,
+  label, value, onChange, placeholder, maxLength, disabled, hint, width,
 }) {
   const id = useStableId('field');
   return (
     <div className="field">
-      <FieldLabel required={required} htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <input
         id={id}
         className="input"
@@ -284,7 +284,6 @@ export function TextField({
         value={value || ""}
         onChange={(e) => onChange(e.target.value)}
         disabled={!!disabled}
-        aria-required={required ? "true" : undefined}
         style={width ? { maxWidth: width } : undefined}
       />
       {hint ? <div className="field__hint">{hint}</div> : null}

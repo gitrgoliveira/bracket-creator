@@ -35,7 +35,7 @@ describe('the shared competition fields name their controls', () => {
     expect(input.value).toBe('3');
   });
 
-  it('NumberField and TextField: required marks the label and says so on the input, the name unchanged', () => {
+  it('NumberField: required marks the label and says so on the input, the name unchanged; TextField is unmarked', () => {
     render(
       <>
         <NumberField label="Team size" required value={5} onChange={noop} />

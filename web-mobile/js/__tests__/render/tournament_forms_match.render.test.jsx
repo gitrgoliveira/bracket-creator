@@ -9,6 +9,7 @@ import React from 'react';
 import { render, screen, act, fireEvent, cleanup } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { marked, required } from '../helpers/required_marks.js';
 
 const API = { uploadBrandingLogo: vi.fn(), uploadSponsor: vi.fn(), subscribeToEvents: vi.fn(() => () => {}) };
 let restoreGlobals;
@@ -120,10 +121,6 @@ describe('the two tournament forms read the same', () => {
 // field that must be filled in, so it has to sit on exactly the inputs that say
 // they are required, and no label says "optional" in words.
 describe('the required mark', () => {
-  const marked = (container) => [...container.querySelectorAll('.field__label--required')].map((el) => el.textContent);
-  const required = (container) => [...container.querySelectorAll('input')]
-    .filter((el) => el.required || el.getAttribute('aria-required') === 'true')
-    .map((el) => container.querySelector(`label[for="${el.id}"]`).textContent);
   const main = ['Tournament name', 'Start date (Day 1)', 'Duration in days', 'Number of shiaijo (courts)'];
   const sponsor = ['Sponsor name', 'Logo (PNG or JPEG, \u22641 MB)'];
 

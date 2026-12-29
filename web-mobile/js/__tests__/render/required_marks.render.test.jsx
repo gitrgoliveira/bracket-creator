@@ -178,9 +178,7 @@ describe('the calendar dialogs', () => {
         allCourts={['A', 'B']} password="pw" onSave={noop} onClose={noop} />,
     );
     await screen.findByLabelText('Start time');
-    expect(marked(root)).toEqual(labels);
-    expect(root.querySelectorAll('[aria-required="true"], [aria-description="Required"]')).toHaveLength(labels.length);
-    expect(saysOptional(root)).toEqual([]);
+    expectMarks(root, labels);
   });
 });
 

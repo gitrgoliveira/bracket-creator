@@ -1094,9 +1094,9 @@ At the table, note what happens after a match finishes. The court console stays 
 
 ### When a shiai-jo runs ahead or behind
 
-Planned start times stored for matches are never rewritten by the app. A shiai-jo can drift 5 or more minutes ahead of or behind its plan. Public screens, the court console, and TV boards then display a projected start time like "~10:52" instead. Refer to [Projected start times](../spectators/following.md#projected-start-times) for details on where these times appear.
+Planned start times stored for matches are never rewritten by the app. A shiai-jo can drift 5 or more minutes ahead of or behind its plan. Public screens, the court console, and TV boards then display a projected start time like "~10:52". The court console's **Upcoming** rows show it beside the planned time. Refer to [Projected start times](../spectators/following.md#projected-start-times) for details on where these times appear.
 
-On the **Tournament schedule**, the **Court pace** panel tracks today's drift for every shiai-jo across all competitions running on it. It is the same estimate the public screens show. It shows whether each court is "On track" or "N m behind/ahead", along with the first waiting bout's projected start time. The schedule rows and the **Scores** tab keep showing the original planned times so you can edit the schedule accurately. To change the plan itself, use **Auto-schedule competition** or edit individual match times on the schedule.
+On the **Tournament schedule**, the **Court pace** panel tracks today's drift for every shiai-jo across all competitions running on it. It is the same estimate the public screens show. It shows whether each court is "On track" or "N m behind/ahead", along with the first waiting bout's projected start time. When a match is 5 or more minutes off, the schedule rows and the **Scores** tab show both times, such as "13:00 ~13:20". The planned time stays the one you edit. To change the plan itself, use **Auto-schedule competition** or edit individual match times on the schedule.
 
 The projected time has a few practical limits:
 

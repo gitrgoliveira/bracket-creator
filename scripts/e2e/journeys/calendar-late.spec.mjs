@@ -71,6 +71,12 @@ const matchesOf = (key) => COMPS[key].entrants - 1;
 const DRAWN = Object.keys(COMPS).filter((key) => COMPS[key].stage);
 
 const nowHere = () => minutesIn(ZONE);
+// No match is expected to start in the past, so on a shiaijo standing idle the
+// expected finish moves on with the clock: `length` minutes after the finish
+// `done` that left it idle, or after now.
+const idleFinish = (done, length) => after({ from: done.from, to: nowHere() }, length);
+// A RegExp group matching any time in the window.
+const oneOf = (window) => `(${clocks(window).join('|')})`;
 
 // Award Shiro a men and finish the console's running match. Returns when (the
 // clock before and after): the finish lies between.
@@ -198,6 +204,20 @@ test.describe("the organiser's calendar on a late day", () => {
   let seeded; // the minute everything is planned around
   let lunchBand;
   const said = {}; // each competition's expected finish, as the calendar gave it
+  const taps = {}; // when the operators started and finished matches
+  // Where each expected finish may stand, worked out from the taps. One reading
+  // of the calendar will not do: a page that has not yet heard of a start reads
+  // a minute apart from one that has.
+  const finishWindow = {
+    men: () => after(taps.men, 7 * COMPS.men.slot),
+    // Lunch waits for the men's matches and lasts its hour, then the women's seven.
+    women: () => after(finishWindow.men(), PAUSE_MINUTES + 7 * COMPS.women.slot),
+    // Juniors: two matches after the one that ended early, on a shiaijo left idle.
+    juniors: () => idleFinish(taps.juniors, 2 * COMPS.juniors.slot),
+    // The Ceremony's full hour from the finish before it, then six matches.
+    seniors: () => after(taps.ceremony, PAUSE_MINUTES + 6 * COMPS.seniors.slot),
+    veterans: () => after(taps.veterans, 3 * COMPS.veterans.slot),
+  };
 
   test.afterAll(async () => {
     for (const p of [C, H]) if (p) await p.context().close();
@@ -253,34 +273,24 @@ test.describe("the organiser's calendar on a late day", () => {
     lunchBand = partPauseBand(H, `Lunch ${hhmm(seeded + LUNCH.from)} to ${hhmm(seeded + LUNCH.from + PAUSE_MINUTES)}`, LUNCH.courtNames);
     await expect(lunchBand.first()).toBeVisible();
 
-    let ceremonyFrom;
-    let juniors;
-    let men;
-    let veterans;
     await test.step('the operators play: D late into its Ceremony, C ahead, A and B late', async () => {
       await openShiaijo(C, 'D');
       await startNext(C);
-      ceremonyFrom = await finishRunning(C);
+      taps.ceremony = await finishRunning(C);
       await answerPauseQuestion(C, 'End Ceremony on Shiaijo D?', 'Not yet');
       await openShiaijo(C, 'C');
       await startNext(C);
-      juniors = await finishRunning(C);
+      taps.juniors = await finishRunning(C);
       await openShiaijo(C, 'A');
-      men = await startNext(C);
+      taps.men = await startNext(C);
       await openShiaijo(C, 'B');
-      veterans = await startNext(C);
+      taps.veterans = await startNext(C);
     });
 
     await test.step('the calendar, left open, says when each is now expected to finish', async () => {
-      // All seven of the men's matches are still to be played from their start.
-      const menEnd = after(men, 7 * COMPS.men.slot);
-      said.men = await expectFinish(H, 'men', menEnd);
-      // Lunch waits for them and lasts its hour, then the women's seven.
-      said.women = await expectFinish(H, 'women', after(menEnd, PAUSE_MINUTES + 7 * COMPS.women.slot));
-      // Juniors: two matches of 25 minutes after the one that ended early.
-      said.juniors = await expectFinish(H, 'juniors', after(juniors, 2 * COMPS.juniors.slot));
-      // Seniors: the Ceremony's full hour from the finish before it, then six matches.
-      said.seniors = await expectFinish(H, 'seniors', after(ceremonyFrom, PAUSE_MINUTES + 6 * COMPS.seniors.slot));
+      for (const key of ['men', 'women', 'juniors', 'seniors']) {
+        said[key] = await expectFinish(H, key, finishWindow[key]());
+      }
 
       expect(said.juniors, 'Juniors is expected before its plan').toBeLessThan(COMPS.juniors.planned.end);
       for (const key of ['men', 'women', 'seniors']) {
@@ -290,8 +300,7 @@ test.describe("the organiser's calendar on a late day", () => {
       await expect(lateLine(H, 'kyu')).toHaveCount(0);
 
       // Veterans is under 48 px tall and runs late enough that its tail carries the time.
-      const vetEnd = after(veterans, 3 * COMPS.veterans.slot);
-      const vetAccepted = clocks(vetEnd).map((t) => `~${t}`);
+      const vetAccepted = clocks(finishWindow.veterans()).map((t) => `~${t}`);
       const vetBlock = block(body(H), COMPS.veterans.name);
       await expect(vetBlock).toHaveClass(/\bcal-block--short\b/);
       expect((await vetBlock.boundingBox()).height, 'Veterans is under 48 px tall').toBeLessThan(48);
@@ -362,7 +371,7 @@ test.describe("the organiser's calendar on a late day", () => {
         for (const key of DRAWN) {
           // On a phone the shiaijo are on pages; what is not on this one is not looked for.
           if (name === 'phone' && !(await blockOpen(body(page), COMPS[key].name).count())) continue;
-          await expect(blockOpen(body(page), COMPS[key].name)).toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${hhmm(said[key])}\\.`));
+          await expect(blockOpen(body(page), COMPS[key].name)).toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${oneOf(finishWindow[key]())}\\.`));
         }
         await expect(lateKey(page)).toBeVisible();
         await expectFinishAboveKyu(page);
@@ -377,7 +386,7 @@ test.describe("the organiser's calendar on a late day", () => {
   test('a short block shows its expected finish on its one line when its tail is too short', async ({ browser }) => {
     await openShiaijo(C, 'B');
     const done = await finishRunning(C);
-    const accepted = clocks(after(done, 2 * COMPS.veterans.slot)).map((t) => `~${t}`);
+    const left = () => idleFinish(done, 2 * COMPS.veterans.slot); // B stands idle
 
     const vetBlock = block(body(H), COMPS.veterans.name);
     const vetStart = vetBlock.locator('.cal-block__short-start');
@@ -385,7 +394,7 @@ test.describe("the organiser's calendar on a late day", () => {
     let shown;
     await expect(async () => {
       shown = await estimateIn(vetStart);
-      expect(accepted, `Veterans one line shows ${shown || 'nothing'}`).toContain(shown);
+      expect(clocks(left()).map((t) => `~${t}`), `Veterans one line shows ${shown || 'nothing'}`).toContain(shown);
     }).toPass({ timeout: EXPECT_TIMEOUT_MS, intervals: [100, 250, 500] });
     await expect(vetBlock).toHaveClass(/\bcal-block--short\b/);
     const vetTail = await tailOf(H, 'veterans');
@@ -395,7 +404,7 @@ test.describe("the organiser's calendar on a late day", () => {
     await vetBlock.scrollIntoViewIfNeeded();
     expectInside(await vetTime.boundingBox(), await vetBlock.boundingBox(), 'Veterans expected finish on tablet');
     await expect(blockOpen(body(H), COMPS.veterans.name))
-      .toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${shown.slice(1)}\\.`));
+      .toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${oneOf(left())}\\.`));
 
     // A narrow mouse viewport (4 lanes under 120 px wide) drops the start so the finish stays unclipped.
     const NARROW = { ...DESK, viewport: { width: 500, height: 900 } };
@@ -410,7 +419,7 @@ test.describe("the organiser's calendar on a late day", () => {
       await expect(narrowBlock).toHaveClass(/\bcal-block--narrow\b/);
       const narrowStart = narrowBlock.locator('.cal-block__short-start');
       await expect(narrowStart).toBeVisible();
-      expect(await visibleTextOf(narrowStart)).toBe(`· Now ${shown}`);
+      expect(await visibleTextOf(narrowStart)).toMatch(new RegExp(`^· Now ~${oneOf(left())}$`));
       const narrowTime = narrowStart.locator('.pace-projected > [aria-hidden="true"]');
       expectInside(await narrowTime.boundingBox(), await narrowBlock.boundingBox(), 'Veterans expected finish on narrow desktop');
       await shot(narrowPage, 'narrow-short-one-line');
@@ -436,7 +445,7 @@ test.describe("the organiser's calendar on a late day", () => {
     await expectNoTail(H, 'seniors');
     // The Ceremony was D's alone: no other shiaijo moved.
     for (const key of ['men', 'women', 'juniors']) {
-      await expectFinish(H, key, { from: said[key], to: said[key] });
+      await expectFinish(H, key, finishWindow[key]());
     }
     await shotOfPage(H, 'tablet-pause-ended-early');
 

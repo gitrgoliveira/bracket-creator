@@ -251,9 +251,13 @@ import (
 //
 //   - pool-matches.csv / bracket.json matches RUNNING with no startedAt (every
 //     release up to v2.8.0 stored none) take their start from the stamps they
-//     hold, below (upgradeStartedAtLocked). Nothing is guessed: a match with no
-//     stamp at all stays without one, and a finished one too, since the stamp
-//     of its finish says nothing about when it started.
+//     hold, below (upgradeStartedAtLocked): the closest time held, never one
+//     read off the clock. It is later than the real start where the result
+//     stamp moved since (a new kachinuki bout, a reopen) or, with no result
+//     stamp, after any later write; that shiaijo's estimates then read late
+//     until the match ends. A match with no stamp at all stays without a start,
+//     and a finished one too, since the stamp of its finish says nothing about
+//     when it started.
 //
 // EnsureLegacyUpgraded runs BEFORE loadParticipants/LoadPools/LoadPoolMatches/
 // LoadBracket take their read lock, once per competition per process: the conversion

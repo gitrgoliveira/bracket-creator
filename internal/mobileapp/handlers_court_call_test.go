@@ -329,8 +329,7 @@ func TestCourtCall_Refusals(t *testing.T) {
 			name: "no competitor ids",
 			body: func(w *callWorld, court string) map[string]any {
 				b := ccCallBody(true, court, w.tick())
-				delete(b, "sideAId")
-				delete(b, "sideBId")
+				b["sideAId"], b["sideBId"] = "", ""
 				return b
 			},
 			reason: engine.CourtCallSuperseded, contains: "different competitors",
@@ -376,7 +375,7 @@ func TestCourtCall_Refusals(t *testing.T) {
 
 	t.Run("a match whose competitors are not known yet", func(t *testing.T) {
 		w := buildCallWorld(t, state.TournamentModeOfficiated)
-		a := w.put(t, "cc-ko", ccFinal, map[string]any{"called": true, "court": "B", "modifiedAt": w.tick()})
+		a := w.put(t, "cc-ko", ccFinal, map[string]any{"called": true, "court": "B", "sideAId": "", "sideBId": "", "modifiedAt": w.tick()})
 		assert.False(t, a.Applied)
 		assert.Equal(t, engine.CourtCallNotCallable, a.Reason)
 		assert.Contains(t, a.Message, "does not have both competitors yet")
@@ -443,25 +442,32 @@ func TestCourtCall_BadRequestsAndUnknownMatches(t *testing.T) {
 		name, comp, match string
 		body              any
 		want              int
+		contains          string
 	}{
-		{"no body", "cc-pool", ccPoolMatch, nil, http.StatusBadRequest},
-		{"not an object", "cc-pool", ccPoolMatch, "called", http.StatusBadRequest},
-		{"called left out", "cc-pool", ccPoolMatch, with("called", nil), http.StatusBadRequest},
-		{"called as a word", "cc-pool", ccPoolMatch, with("called", "yes"), http.StatusBadRequest},
-		{"no stamp", "cc-pool", ccPoolMatch, with("modifiedAt", nil), http.StatusBadRequest},
-		{"a negative stamp", "cc-pool", ccPoolMatch, with("modifiedAt", -1), http.StatusBadRequest},
-		{"a long shiaijo", "cc-pool", ccPoolMatch, with("court", long), http.StatusBadRequest},
-		{"a long first competitor", "cc-pool", ccPoolMatch, with("sideAId", long), http.StatusBadRequest},
-		{"a long second competitor", "cc-pool", ccPoolMatch, with("sideBId", long), http.StatusBadRequest},
-		{"a long match", "cc-pool", long, with("", nil), http.StatusBadRequest},
-		{"a competition id no competition has", "..bad", ccPoolMatch, with("", nil), http.StatusBadRequest},
-		{"an unknown competition", "nowhere", ccPoolMatch, with("", nil), http.StatusNotFound},
-		{"an unknown match", "cc-pool", "Pool Z-9", with("", nil), http.StatusNotFound},
+		{"no body", "cc-pool", ccPoolMatch, nil, http.StatusBadRequest, ""},
+		{"not an object", "cc-pool", ccPoolMatch, "called", http.StatusBadRequest, ""},
+		{"called left out", "cc-pool", ccPoolMatch, with("called", nil), http.StatusBadRequest, ""},
+		{"called as a word", "cc-pool", ccPoolMatch, with("called", "yes"), http.StatusBadRequest, ""},
+		{"court left out", "cc-pool", ccPoolMatch, with("court", nil), http.StatusBadRequest, "court"},
+		{"sideAId left out", "cc-pool", ccPoolMatch, with("sideAId", nil), http.StatusBadRequest, "sideAId"},
+		{"sideBId left out", "cc-pool", ccPoolMatch, with("sideBId", nil), http.StatusBadRequest, "sideBId"},
+		{"no stamp", "cc-pool", ccPoolMatch, with("modifiedAt", nil), http.StatusBadRequest, ""},
+		{"a negative stamp", "cc-pool", ccPoolMatch, with("modifiedAt", -1), http.StatusBadRequest, ""},
+		{"a long shiaijo", "cc-pool", ccPoolMatch, with("court", long), http.StatusBadRequest, ""},
+		{"a long first competitor", "cc-pool", ccPoolMatch, with("sideAId", long), http.StatusBadRequest, ""},
+		{"a long second competitor", "cc-pool", ccPoolMatch, with("sideBId", long), http.StatusBadRequest, ""},
+		{"a long match", "cc-pool", long, with("", nil), http.StatusBadRequest, ""},
+		{"a competition id no competition has", "..bad", ccPoolMatch, with("", nil), http.StatusBadRequest, ""},
+		{"an unknown competition", "nowhere", ccPoolMatch, with("", nil), http.StatusNotFound, ""},
+		{"an unknown match", "cc-pool", "Pool Z-9", with("", nil), http.StatusNotFound, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rec := w.admin(http.MethodPut, ccPath(tc.comp, tc.match, "called"), tc.body)
 			assert.Equal(t, tc.want, rec.Code, rec.Body.String())
 			assert.Contains(t, rec.Body.String(), `"error"`)
+			if tc.contains != "" {
+				assert.Contains(t, rec.Body.String(), tc.contains)
+			}
 		})
 	}
 	assert.Nil(t, w.stored(t, "cc-pool", ccPoolMatch).Call)

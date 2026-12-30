@@ -446,9 +446,7 @@ function isOlderRunningCopy(fetched, heldStatus, heldStamp, heldVersion) {
 // reads from use it; a display takes a refetch whole but for the matches that
 // follow its court console's unsent taps (keepConsoleBoards). `held` and
 // `fetched` are the SAME competition (match ids repeat across competitions);
-// no held copy yet means nothing to keep. A match taken from the answer keeps
-// the held call to court when that is the later one (laterCall, data.jsx), so
-// a refetch that left before a call cannot take its mark off.
+// no held copy yet means nothing to keep.
 function keepNewerMatches(held, fetched) {
     if (!held) return fetched;
     const heldById = matchesById(held);
@@ -460,14 +458,11 @@ function keepNewerMatches(held, fetched) {
     // own clock, so a newer server stamp can read older than the write before
     // it. Every server-stamped change moves the status, so comparing only
     // running with running never weighs one clock against the other. An
-    // unstamped fetched copy replaces the scoreline, but like any fetched copy
-    // with no later call of its own it still takes the held call (laterCall); a
-    // knockout rebuild therefore carries each old mark over ended. A draw
-    // discarded and drawn again cannot, so a page that missed the discard can
-    // still carry a mark over, until Undo call or a reload.
+    // unstamped fetched copy (a draw discarded and drawn again, reusing the
+    // match ids) always replaces too.
     return mapMatches(fetched, (row) => {
         const h = heldById.get(row.id);
-        return h && isOlderRunningCopy(row, h.status, h.modifiedAt, h.scoreVersion) ? h : laterCall(row, h);
+        return h && isOlderRunningCopy(row, h.status, h.modifiedAt, h.scoreVersion) ? h : row;
     });
 }
 
@@ -507,6 +502,7 @@ function mapMatches(comp, fn) {
 // after that keeps the pushed copy when the fetched copy carries no
 // scoreVersion or a lower one than the held copy's (olderByScoreVersion; a
 // fetched copy at or above it is the server's newer word and replaces it).
+// Either way the later call to court of the two stays (laterCall, data.jsx).
 // Only the server's pushes count: a holder applies its own local patches (an
 // outbox court or time change) and another tab's overlays with applyPatch,
 // never through the ledger. The counts are cleared on resync_required and
@@ -529,7 +525,7 @@ function createPushLedger() {
             const h = heldById.get(row.id);
             if (!h || !((pushedAt.get(keyOf(compId, row.id)) || 0) > sent)) return row;
             const older = !(Number(row.scoreVersion) > 0) || olderByScoreVersion(row, h) === true;
-            return older ? laterCall(h, row) : row;
+            return older ? laterCall(h, row) : laterCall(row, h);
         });
     };
     return {

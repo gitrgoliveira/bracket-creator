@@ -142,14 +142,16 @@ describe('a refetch that left before a call to court', () => {
     const detail = (match) => ({ config: { id: 'c1' }, poolMatches: [match] });
     const callOf = (out) => out.poolMatches[0].call;
 
-    it('cannot take its mark off, and one that left after it brings the later mark', () => {
-        expect(callOf(keepNewerMatches({ poolMatches: [m({ call: mark })] }, { poolMatches: [m()] }))).toBe(mark);
-        const undone = { ...mark, on: false, at: 101 };
-        expect(callOf(keepNewerMatches({ poolMatches: [m({ call: mark })] }, { poolMatches: [m({ call: undone })] }))).toBe(undone);
-        // A copy the server changed since is taken as it is.
-        expect(callOf(keepNewerMatches({ poolMatches: [m({ call: mark })] }, { poolMatches: [m({ modifiedAt: 120 })] }))).toBeUndefined();
-        const fetched = m();
-        expect(keepNewerMatches({ poolMatches: [m()] }, { poolMatches: [fetched] }).poolMatches[0]).toBe(fetched);
+    // A draw discarded and drawn again reuses the match ids, with no stamps and
+    // no mark: a page that missed the discard takes the fetched match as it is.
+    it('a redrawn, never-scored match fetched after the push takes no mark', () => {
+        const redrawn = { id: 'm1', status: 'scheduled' };
+        expect(keepNewerMatches({ poolMatches: [{ ...redrawn, call: mark }] }, { poolMatches: [redrawn] }).poolMatches[0]).toBe(redrawn);
+        const ledger = createPushLedger();
+        const held = ledger.push(detail(redrawn), 'c1', {
+            type: 'match_updated', data: { competitionId: 'c1', result: { ...redrawn, call: mark } },
+        });
+        expect(callOf(ledger.detail()(held, detail(redrawn)))).toBeUndefined();
     });
 
     it('keeps the call pushed while it was out, on a match scored before too', () => {

@@ -18,9 +18,11 @@ type courtCallRequest struct {
 	// body that leaves it out is refused rather than read as an undo.
 	Called *bool `json:"called"`
 	// Court and the side ids are the shiaijo and the two competitors called.
-	Court   string `json:"court"`
-	SideAID string `json:"sideAId"`
-	SideBID string `json:"sideBId"`
+	// Pointers, so a body that leaves one out is refused, while an empty string
+	// stays legal (court "" for a match on no shiaijo).
+	Court   *string `json:"court"`
+	SideAID *string `json:"sideAId"`
+	SideBID *string `json:"sideBId"`
 	// AnnouncementID is the id of the announcement made with a call, a
 	// lowercase UUID v4 minted by the console. Empty on an undo.
 	AnnouncementID string `json:"announcementId"`
@@ -33,16 +35,19 @@ func (r courtCallRequest) Validate() error {
 	if r.Called == nil {
 		return errors.New("called is required: true to call the match, false to undo the call")
 	}
-	if err := validateMaxLen("court", r.Court, MaxLenMatchCourt); err != nil {
+	if r.Court == nil || r.SideAID == nil || r.SideBID == nil {
+		return errors.New("court, sideAId and sideBId are required")
+	}
+	if err := validateMaxLen("court", *r.Court, MaxLenMatchCourt); err != nil {
 		return err
 	}
 	if r.AnnouncementID != "" && !state.IsClientUUID(r.AnnouncementID) {
 		return errors.New("announcementId must be a lowercase UUID v4")
 	}
-	if err := validateMaxLen("sideAId", r.SideAID, MaxLenEntityID); err != nil {
+	if err := validateMaxLen("sideAId", *r.SideAID, MaxLenEntityID); err != nil {
 		return err
 	}
-	return validateMaxLen("sideBId", r.SideBID, MaxLenEntityID)
+	return validateMaxLen("sideBId", *r.SideBID, MaxLenEntityID)
 }
 
 // RegisterCourtCallHandler wires PUT /competitions/:id/matches/:mid/called:
@@ -83,8 +88,8 @@ func RegisterCourtCallHandler(r *gin.RouterGroup, eng CourtCallEngine, store mat
 		}
 
 		res, err := eng.SetCourtCall(id, mid, engine.CourtCallRequest{
-			Called: *req.Called, Court: req.Court,
-			SideAID: req.SideAID, SideBID: req.SideBID, AnnouncementID: req.AnnouncementID, ModifiedAt: at,
+			Called: *req.Called, Court: *req.Court,
+			SideAID: *req.SideAID, SideBID: *req.SideBID, AnnouncementID: req.AnnouncementID, ModifiedAt: at,
 		})
 		if err != nil {
 			respondEngineError(c, err)

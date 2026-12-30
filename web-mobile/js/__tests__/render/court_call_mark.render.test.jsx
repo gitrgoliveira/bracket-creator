@@ -263,9 +263,48 @@ describe.each(PLACES)('%s', (_name, place, match) => {
       await act(async () => { push({ type: 'match_updated', data: { competitionId: 'c1', matchId: match.id, result: { id: match.id, status: m.status, call: m.call } } }); });
       await wait(1000);
     };
-    const undone = { ...match, call: callOf(match, { announcementId: 'ann-other', on: false, at: 2000 }) };
+    const undone = { ...match, call: callOf(match, { on: false, at: 2000 }) };
     await live(undone);
     await live({ ...undone, status: 'running' });
+    expect(window.API.deleteAnnouncement).not.toHaveBeenCalled();
+  });
+
+  it('a waiting match whose call the server ended withdraws its announcement once', async () => {
+    const live = async (m) => {
+      window.API.fetchCourtMatches.mockResolvedValue([{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: others(m) }]);
+      await act(async () => { push({ type: 'match_updated', data: { competitionId: 'c1', matchId: match.id, result: { id: match.id, status: m.status, call: m.call } } }); });
+      await wait(1000);
+    };
+    const { unmount } = await open(others(calledElsewhere(match)));
+    const ended = { ...match, call: callOf(match, { announcementId: 'ann-other', on: false, at: 2000 }) };
+    await live(ended);
+    await live(ended);
+    expect(withdrawn()).toEqual(['ann-other']);
+    unmount();
+
+    window.API.deleteAnnouncement.mockClear();
+    await open();
+    await pointerTap(callButton(place()));
+    const endedOwn = { ...match, call: callOf(match, { announcementId: 'ann-1', on: false, at: Date.now() + 2000 }) };
+    await live(endedOwn);
+    await live(endedOwn);
+    expect(withdrawn()).toEqual(['ann-1']);
+  });
+
+  it('an ended or undone mark without a matching announcement id withdraws nothing', async () => {
+    const live = async (call) => {
+      const m = { ...match, call };
+      window.API.fetchCourtMatches.mockResolvedValue([{ id: 'c1', name: 'Cup', status: 'pools', poolMatches: others(m) }]);
+      await act(async () => { push({ type: 'match_updated', data: { competitionId: 'c1', matchId: match.id, result: { id: match.id, status: 'scheduled', call } } }); });
+      await wait(1000);
+    };
+    const { unmount } = await open(others(calledElsewhere(match)));
+    await live(callOf(match, { announcementId: 'ann-stale', on: false, at: 2000 }));
+    expect(window.API.deleteAnnouncement).not.toHaveBeenCalled();
+    unmount();
+
+    await open(others(calledElsewhere(match)));
+    await live(callOf(match, { on: false, at: 2000 }));
     expect(window.API.deleteAnnouncement).not.toHaveBeenCalled();
   });
 

@@ -316,8 +316,10 @@ export function useCourtCalls({
     // match shows on another court, whatever its status, or once the loaded
     // court feed no longer holds the match (its competition dropped from this
     // court); a key no list holds is left alone until the court feed has loaded.
-    // A waiting match no longer called is forgotten here: after an Undo call
-    // elsewhere, the console that made it took the announcement down.
+    // A waiting match whose call the server ended (a competitor replaced or
+    // swapped) still names its announcement, which comes down too. An undo's
+    // mark names none (the console that undid took it down), and a mark naming
+    // another call leaves this one up; either is only forgotten.
     useEffect(() => {
         for (const m of courtMatchesRaw) {
             const id = isMatchCalled(m) && m.call.announcementId;
@@ -347,7 +349,12 @@ export function useCourtCalls({
                 }
                 continue;
             }
-            if (m && !isMatchCalled(m)) markCallsRef.current.delete(key);
+            if (m && !isMatchCalled(m)) {
+                const ended = m.call && m.call.announcementId;
+                const tracked = [callIdsRef.current.get(key)?.id, markCallsRef.current.get(key)?.id];
+                if (ended && tracked.includes(ended)) withdrawCallRef.current(key);
+                else markCallsRef.current.delete(key);
+            }
         }
     }, [courtMatchesRaw, courtCompetitions, courtComps, court, withdrawCallRef]);
 

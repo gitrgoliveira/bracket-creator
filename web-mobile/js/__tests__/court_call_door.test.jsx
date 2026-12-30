@@ -3,7 +3,7 @@
 // shown at once and taken back as the server has it, told once in a call's
 // words, and never in the way of a Start queued behind it.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { applyPatch, keepNewerMatches } from '../patch.jsx';
+import { applyPatch, createPushLedger } from '../patch.jsx';
 import { START_CHECK_WRITE_KINDS } from '../api_client_requests.jsx';
 import { heldWriteWhat, heldWriteWhatWhere, heldWriteDiscardConfirm, isFinishedResultWrite } from '../write_result.jsx';
 
@@ -364,20 +364,27 @@ describe('a discard', () => {
 
 describe('while the call is out', () => {
     it('a push of the match as it was, or a refetch that left before it, does not take the mark off', async () => {
+        const { _overlayPendingFields } = await import('../api_client_overlays.jsx');
+        const ledger = createPushLedger();
         let answer;
         server(() => null);
         const inner = global.fetch;
         global.fetch = vi.fn((url, init) => { inner(url, init); return new Promise((r) => { answer = r; }); });
         await call();
         const push = { type: 'match_updated', data: { competitionId: 'c1', result: wire({ scheduledAt: '10:30' }) } };
-        page = applyPatch(page, push);
+        page = ledger.push(page, 'c1', push);
         expect(shown()).toMatchObject({ scheduledAt: '10:30', call: { on: true } });
-        page = keepNewerMatches(page, { id: 'c1', poolMatches: [wire()] });
+        // Sent now, before the call is stored: the queued call is laid over it.
+        const keepSentBefore = ledger.competitions();
+        [page] = keepSentBefore([page], [_overlayPendingFields({ id: 'c1', poolMatches: [wire()] })]);
         expect(shown().call.on).toBe(true);
-        answer({ ok: true, status: 200, json: async () => accepts('called', { called: true, modifiedAt: NOW, court: 'A', sideAId: 'p1', sideBId: 'p2' })[1] });
+        const body = { called: true, modifiedAt: NOW, court: 'A', sideAId: 'p1', sideBId: 'p2' };
+        answer({ ok: true, status: 200, json: async () => accepts('called', body)[1] });
         await tick(0);
-        // The refetch sent before the call was stored, answered after it landed.
-        page = keepNewerMatches(page, { id: 'c1', poolMatches: [wire()] });
+        // The same refetch answered after the call landed and was pushed: the
+        // queue holds nothing to lay over it, and the push ledger keeps the mark.
+        page = ledger.push(page, 'c1', { type: 'match_updated', data: { competitionId: 'c1', result: wire({ call: markOf(body) }) } });
+        [page] = keepSentBefore([page], [{ id: 'c1', poolMatches: [wire()] }]);
         expect(shown().call.on).toBe(true);
     });
 

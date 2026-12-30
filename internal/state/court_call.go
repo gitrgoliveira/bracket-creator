@@ -94,8 +94,8 @@ func (b *Bracket) endStaleCalls(now time.Time) {
 
 // CarryEndedCalls gives each match of b the call mark the match with its id
 // holds in old, ended. A knockout rebuild generates a fresh bracket reusing the
-// match ids, and an open page keeps its held call over a copy that has no mark
-// (laterCall in data.jsx).
+// match ids: the ended mark refuses a call made before the rebuild, and an open
+// page takes it over the call it holds (laterCall in data.jsx).
 func (b *Bracket) CarryEndedCalls(old *Bracket, now time.Time) {
 	b.eachMatch(func(m *BracketMatch) {
 		if o := old.MatchByID(m.ID); o != nil && o.Call != nil {

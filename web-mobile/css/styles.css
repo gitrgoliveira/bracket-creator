@@ -209,8 +209,7 @@
   --yellow-100: #fef9c3;
   --amber-300: #fcd34d;
   --amber-400: #fbbf24;
-  --amber-600: #d97706;
-  --amber-700: #b45309;    /* the announcement banner's dark stop; same value as --warn today */
+  --amber-700: #b45309;    /* the announcement banner; same value as --warn today */
   --gold: #d4af37;         /* the awards view's place accents: 1st, 2nd and 3rd */
   --silver: #c0c0c0;
   --bronze: #cd7f32;
@@ -3673,6 +3672,11 @@ button.wl-hero__sides--btn {
   opacity: 0.7;
   font-size: 10px;
 }
+
+/* A projected time is --warn on a light surface, which reads about 2.4:1 on
+   this navy card, so here it takes the card's own text colour. Its ~ still
+   says it is a projection. */
+.my-match .pace-projected { color: inherit; }
 
 /* The opponent card on the competition page's "your next match" block
    (viewer_competition.jsx, a plain <div>). The home watchlist used to mount
@@ -10220,9 +10224,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 
 /* Announcement Banner card - Feature mp-h60 / mp-udb */
 .announcement-banner {
-  /* A designed amber-600 to amber-700 pair, both their own tokens rather than
-     --warn for the dark stop, so the two never drift apart if --warn moves. */
-  background: linear-gradient(135deg, var(--amber-600), var(--amber-700));
+  /* Its own token rather than --warn, so it stays put if --warn moves. White
+     reads 5:1 on it; no lighter amber reaches 4.5:1. */
+  background: var(--amber-700);
   color: var(--accent-fg);
   padding: 10px 16px;
   display: flex;
@@ -10270,7 +10274,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .announcement-banner__badge {
-  background: var(--white-a18);
+  /* A darker fill: a white one lifts the banner too far for the white 11px text. */
+  background: var(--black-a20);
   border: 1px solid var(--white-a25);
   color: var(--accent-fg);
   font-size: 11px;

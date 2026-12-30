@@ -3,8 +3,9 @@
 //
 // The server keeps the call on the match itself (`call`, state.CourtCall), so
 // every console, hall screen and phone can show it. This module owns the two
-// things those screens share: the test for it and the drawing of it. No screen
-// reads `call.on` itself.
+// things those screens share: the test for it and the drawing of its mark. No
+// screen reads `call.on` itself. The TV board's lists box a called match
+// instead of marking it (.tvd-called).
 //
 // A leaf: it imports only other leaves, so any surface can take it.
 
@@ -35,8 +36,7 @@ export function isCalledInHall(m) {
 }
 
 const VARIANT_CLASS = {
-  tv: " called-mark--tv", // the TV board: a row, the top line, after "Next"
-  strip: " called-mark--tv called-mark--strip", // before a pair in the TV board's Up next strip
+  tv: " called-mark--tv", // the TV board's top line, on a team match that fills it
   lobby: " called-mark--lobby", // the lobby screen's small line above the names
 };
 

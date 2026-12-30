@@ -420,8 +420,9 @@ Reuse `.ipt-btn` and the `.sb-side--{shiro,aka}` tints if you add a new score-en
 The megaphone of **Call to court** and the word **Called**: a match called to its shiaijo that has not started. Draw it with `<CalledMark variant={...}/>` from [called_mark.jsx](web-mobile/js/called_mark.jsx), and ask that module whether to: `isMatchCalled(m)` on the court console, `isCalledInHall(m)` on the hall screens and phones, which leave out a match with a barred competitor.
 
 - **Colour**: `--warn-soft` fill, `--warn` border, `--warn-ink` text (8.75:1). Amber because it is something to do next; never navy, which means running. It does not pulse.
-- **Sizes**: none for the console and the phones (the phone rows shrink it from their own class), `tv` for the TV board, `strip` for that board's Up next strip, `lobby` for the lobby screen.
-- **Placement**: never between the two sides, and never where it makes a row taller. The one exception is the public Schedule row, where it has a line of its own. A called row on the TV board also takes an amber outline (`.tvd-indiv-row--called`), and the watchlist hero an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
+- **Sizes**: none for the console and the phones (the phone rows shrink it from their own class), `tv` for the TV board's top line, `lobby` for the lobby screen.
+- **Placement**: never between the two sides, and never where it makes a row taller. The one exception is the public Schedule row, where it has a line of its own. The watchlist hero takes an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
+- **On the TV board's lists** (its rows, the Next line and Up next) there is no mark: a called match is boxed, a `--yellow-100` fill with a `--warn` edge (`.tvd-called`). The mark stays in the top line of a board a team match fills.
 - **On the console**, **Undo call** (`.called-undo`) stands beside it in `.called-state`, away from the Call button.
 
 ### Schedule rows: `.tw-match` (schedule and home board), `.vsched-item` (viewer match list)

@@ -432,6 +432,10 @@ describe('findNextPoolOnCourt', () => {
     expect(res.bouts.map(b => b.id)).toEqual(['Pool B-2', 'Pool B-10']);
     expect(boutNames(res.bouts)[0]).toEqual({ id: 'Pool B-2', shiro: 'EarlyShiro', aka: 'Early' });
   });
+  it('leaves out a bout of the next pool that was moved to another shiaijo', () => {
+    const moved = { poolMatches: comp.poolMatches.map(m => m.id === 'Pool B-1' ? { ...m, court: 'B' } : m) };
+    expect(findNextPoolOnCourt(moved, 'Pool A', 'A').bouts.map(b => b.id)).toEqual(['Pool B-0', 'Pool B-2']);
+  });
   it('ignores pools on other courts', () => {
     const c2 = { poolMatches: [
       { id: 'Pool A-0', court: 'A', sideA: 'X', sideB: 'Y', status: 'running',  scheduledAt: '09:00' },
@@ -760,6 +764,21 @@ describe('TvIndividualBoard', () => {
       const k=kidsOf2(n)||[]; for(const c of [].concat(k)){const r=find(c); if(r) return r;} return null; })(tree);
     expect(rosterDiv).toBeTruthy();
     expect(rosterDiv.props.style.flexWrap).toBe('wrap');
+  });
+
+  it('lists only the next 3 bouts in the "Up next" strip, and counts them all', () => {
+    const bout = (id, at) => ({ id, court: 'B', sideA: `Aka ${id}`, sideB: `Shiro ${id}`, status: 'scheduled', scheduledAt: at });
+    const big = { name: 'Indiv', kind: 'individual', teamSize: 0, format: 'mixed', poolMatches: [
+      { ...bout('Pool A-0', '09:00'), status: 'running' },
+      bout('Pool B-0', '09:10'), bout('Pool B-1', '09:15'), bout('Pool B-2', '09:20'),
+      bout('Pool B-3', '09:25'), bout('Pool B-4', '09:30'),
+    ] };
+    const promoted = { competition: big, match: big.poolMatches[0], isBracket: false };
+    const str = JSON.stringify(TvIndividualBoard({ ...base, promoted }));
+    expect(str.split('"tvd-next-bout"').length - 1).toBe(3);
+    expect(str).toContain('Shiro Pool B-2');
+    expect(str).not.toContain('Shiro Pool B-3');
+    expect(str).toContain('5 bouts');
   });
 
   it('does NOT render the "Up next" pool strip when there is no following pool on this court', () => {

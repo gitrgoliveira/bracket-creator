@@ -71,7 +71,6 @@ describe('CalledMark', () => {
 
   it.each([
     ['tv', 'called-mark called-mark--tv'],
-    ['strip', 'called-mark called-mark--tv called-mark--strip'],
     ['lobby', 'called-mark called-mark--lobby'],
   ])('sizes itself for the %s screen', (variant, className) => {
     expect(CalledMark({ variant }).props.className).toBe(className);
@@ -82,9 +81,16 @@ describe('the styles', () => {
   const css = readStylesheet();
 
   it('has a rule for every class the mark is drawn with', () => {
-    for (const cls of ['.called-mark', '.called-mark--tv', '.called-mark--strip', '.called-mark--lobby']) {
+    for (const cls of ['.called-mark', '.called-mark--tv', '.called-mark--lobby']) {
       expect(cssBlock(css, cls), cls).toBeTruthy();
     }
+  });
+
+  it('gives the TV board\'s box an edge as well as a fill, so it is not colour alone', () => {
+    const box = cssBlock(css, '.tvd-called');
+    expect(box).toMatch(/background:\s*var\(--yellow-100\)/);
+    expect(box).toMatch(/box-shadow:[^;]*var\(--warn\)/);
+    expect(cssBlock(css, '.tvd-called--pair')).toBeTruthy();
   });
 
   it('draws no ring round a called Next card: a ring means the keyboard highlight', () => {

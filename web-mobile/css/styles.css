@@ -10463,11 +10463,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* up-next: tiny muted note in the header (NOT a big badge) */
 .tvd-upnext-note { font: 700 2.2vh/1 var(--font-strong); color: var(--tv-gold-a85); }
 
-/* A called row: an amber outline, with the Called mark on the row's own top
-   edge, clear of both names and of the centre. Neither takes any height, so a
-   full board does not grow when a match is called. */
-.tvd-indiv-row--called { position: relative; box-shadow: inset 0 0 0 0.3vh var(--warn); }
-.tvd-indiv-row--called > .called-mark { position: absolute; top: 0; left: 1.5vw; transform: translateY(-50%); }
+/* A called match in the board's lists (a row, a Next or Up next pair): a yellow
+   box with an amber edge, in place of the word Called (operator ruling). The
+   edge is drawn inside and a pair gives its padding back as margin, so nothing
+   grows or moves when a match is called. */
+.tvd-called { background: var(--yellow-100); box-shadow: inset 0 0 0 0.3vh var(--warn); }
+.tvd-called--pair { border-radius: 0.6vh; padding: 0.5vh 0.8vw; margin: -0.5vh -0.8vw; }
 
 /* ---------- Sponsor strip (mp-c38) ----------
    Viewer home ONLY (the TV/lobby display surfaces intentionally omit
@@ -11244,8 +11245,6 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   line-height: 2.6vh;
 }
 .called-mark--tv svg { width: 2.2vh; height: 2.2vh; }
-/* In the board's Up next strip the mark belongs to the pair after it. */
-.called-mark--strip { margin-right: 0.6vw; vertical-align: 0.2vh; }
 /* The lobby screen: larger than the small line it starts. */
 .called-mark--lobby {
   gap: 0.6vh;

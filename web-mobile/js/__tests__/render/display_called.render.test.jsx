@@ -1,7 +1,8 @@
 // Called on the hall screens (mp-pk7t, spec FR9): the TV board of a shiaijo and
 // the lobby screen mark a match that was called to its shiaijo and has not
-// started. The test for it and its drawing are called_mark.jsx's; these pin
-// WHERE each board puts the mark, and that it is never between the two sides.
+// started. The test for it and the drawing of the mark are called_mark.jsx's;
+// these pin WHERE each board puts it, and that it is never between the two
+// sides. The TV board's lists draw a yellow box (.tvd-called) instead.
 import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
@@ -35,6 +36,7 @@ const tv = (...competitions) => <TvDisplay court="A" tournament={{ name: 'Cup' }
 const lobby = (...competitions) => <LobbyDisplay tournament={{ name: 'Cup', courts: ['A'] }} competitions={competitions} />;
 
 const marks = (root) => [...root.querySelectorAll('[data-testid="called-mark"]')];
+const boxes = (root) => [...root.querySelectorAll('.tvd-called')];
 const rows = (root) => [...root.querySelectorAll('.tvd-indiv-row')];
 const rowOf = (root, name) => rows(root).find((r) => r.textContent.includes(name));
 const cellOf = (root, name) => [...root.querySelectorAll('.lobby-cell')].find((c) => c.textContent.includes(name));
@@ -59,14 +61,13 @@ describe('TV board, individual rows', () => {
     match('Pool A-0', 0, 1, RUNNING), match('Pool A-1', 2, 3, second), match('Pool A-2', 4, 5, third),
   ]));
 
-  it('marks a called row on its own edge, outlined and at full strength', () => {
+  it('boxes a called row, at full strength and with no word', () => {
     const { container } = render(board(CALLED));
     const row = rowOf(container, 'Sato');
-    expect(marks(container)).toHaveLength(1);
-    expect(row.firstElementChild).toBe(marks(container)[0]);
-    expect(marks(container)[0].className).toBe('called-mark called-mark--tv');
-    expect(row.classList.contains('tvd-indiv-row--called')).toBe(true);
+    expect(boxes(container)).toEqual([row]);
+    expect(marks(container)).toEqual([]);
     expect(row.style.opacity).toBe('1');
+    expect(row.style.background).toBe('');
     expectCentresClean(container);
   });
 
@@ -77,26 +78,20 @@ describe('TV board, individual rows', () => {
     expect(row.style.opacity).toBe('0.78');
   });
 
-  it('marks a called match that stands first because nothing is running', () => {
+  it('boxes a called match that stands first because nothing is running', () => {
     const { container } = render(tv(comp([match('Pool A-0', 0, 1, CALLED), match('Pool A-1', 2, 3)])));
     const now = container.querySelector('[data-testid="tvd-indiv-row-now"]');
-    expect(now.contains(marks(container)[0])).toBe(true);
-    expect(marks(container)).toHaveLength(1);
+    expect(boxes(container)).toEqual([now]);
+    // The box stands in place of the current row's tint.
+    expect(now.style.background).toBe('');
   });
 
-  it('leaves room above the first row for its mark, without moving the rows', () => {
-    const { container } = render(board(CALLED));
-    const { paddingTop, marginTop } = container.querySelector('[data-testid="tvd-indiv-group"]').style;
-    expect(parseFloat(paddingTop)).toBeGreaterThan(0);
-    expect(marginTop).toBe(`-${paddingTop}`);
-  });
-
-  it('marks a called knockout match that stands first', () => {
+  it('boxes a called knockout match that stands first', () => {
     const { container } = render(tv(comp([], { bracket: { rounds: [[match('r1-m0', 0, 1, CALLED)]] } })));
-    expect(rowOf(container, 'Aoki').contains(marks(container)[0])).toBe(true);
+    expect(boxes(container)).toEqual([rowOf(container, 'Aoki')]);
   });
 
-  it('shows no mark on a match with a barred competitor', () => {
+  it('draws no box on a match with a barred competitor', () => {
     const { container } = render(board(BARRED));
     expectNothingCalled(container);
     expect(rowOf(container, 'Sato').style.opacity).toBe('0.78');
@@ -112,7 +107,7 @@ describe('TV board, individual rows', () => {
   it('appears when the call arrives and goes when the match starts', () => {
     const { container, rerender } = render(board());
     rerender(board(CALLED));
-    expect(marks(container)).toHaveLength(1);
+    expect(boxes(container)).toHaveLength(1);
     // The page keeps the call until the server's copy arrives without it.
     rerender(tv(comp([
       match('Pool A-0', 0, 1, { status: 'completed' }),
@@ -130,11 +125,10 @@ describe('TV board, the Up next strip', () => {
   ]));
   const bouts = (root) => [...root.querySelectorAll('[data-testid="tvd-next-bout"]')];
 
-  it('puts the mark before the called pair, and on no other', () => {
+  it('boxes the called pair, and no other', () => {
     const { container } = render(board({}, CALLED));
-    expect(marks(container)).toHaveLength(1);
-    expect(bouts(container)[1].firstElementChild).toBe(marks(container)[0]);
-    expect(marks(container)[0].classList.contains('called-mark--strip')).toBe(true);
+    expect(boxes(container)).toEqual([bouts(container)[1]]);
+    expect(marks(container)).toEqual([]);
   });
 
   it('is unchanged with nothing called', () => {
@@ -143,9 +137,16 @@ describe('TV board, the Up next strip', () => {
     expectNothingCalled(container);
   });
 
-  it('shows no mark for a barred pair, which the strip leaves out', () => {
+  it('draws no box for a barred pair, which the strip leaves out', () => {
     const { container } = render(board(BARRED));
     expect(bouts(container)).toHaveLength(1);
+    expectNothingCalled(container);
+  });
+
+  it('leaves a called bout moved to another shiaijo off this board altogether', () => {
+    const { container } = render(board({}, { ...CALLED, court: 'B' }));
+    expect(bouts(container)).toHaveLength(1);
+    expect(container.textContent).not.toContain('Mori');
     expectNothingCalled(container);
   });
 });
@@ -159,12 +160,12 @@ describe('TV board, the Next line', () => {
     ['team', (opts) => tv(teamComp([match('Pool A-0', 0, 1, { ...RUNNING, queuePosition: 1 })]), next(opts))],
   ];
 
-  it.each(boards)('%s board: the mark follows the word Next, outside the pair', (_name, board) => {
+  it.each(boards)('%s board: the pair is boxed, with no word', (_name, board) => {
     const { container } = render(board(CALLED));
-    expect(marks(container)).toHaveLength(1);
-    expect(nextWord(container).nextElementSibling).toBe(marks(container)[0]);
-    expect(marks(container)[0].className).toBe('called-mark called-mark--tv');
-    expect(topLine(container).contains(marks(container)[0])).toBe(false);
+    expect(marks(container)).toEqual([]);
+    expect(boxes(container)).toHaveLength(1);
+    expect(nextWord(container).parentElement.contains(boxes(container)[0])).toBe(true);
+    expect(boxes(container)[0].textContent).toContain('Ueda');
   });
 
   it.each(boards)('%s board: unchanged with nothing called', (_name, board) => {
@@ -173,7 +174,7 @@ describe('TV board, the Next line', () => {
     expectNothingCalled(container);
   });
 
-  it.each(boards)('%s board: no mark for a barred match', (_name, board) => {
+  it.each(boards)('%s board: no box for a barred match', (_name, board) => {
     const { container } = render(board(BARRED));
     expectNothingCalled(container);
   });
@@ -190,8 +191,7 @@ describe('TV board, a team match that fills it', () => {
     const group = topLine(container);
     expect(group.firstElementChild).toBe(marks(container)[0]);
     expect(group.children[1].textContent).toBe('Team Cup · Pool A');
-    expect(container.querySelector('.tvd-indiv-row--called')).toBeNull();
-    expect(container.innerHTML).not.toContain('--warn)');
+    expect(boxes(container)).toEqual([]);
     expectCentresClean(container);
   });
 
@@ -203,14 +203,15 @@ describe('TV board, a team match that fills it', () => {
 
   it('keeps the top line clear when only the Next match is called', () => {
     const { container } = render(board({}, CALLED));
-    expect(marks(container)).toHaveLength(1);
+    expect(marks(container)).toEqual([]);
     expect(topLine(container).textContent).toBe('Team Cup · Pool A');
-    expect(nextWord(container).nextElementSibling).toBe(marks(container)[0]);
+    expect(boxes(container)).toHaveLength(1);
   });
 
-  it('marks both when both are called', () => {
+  it('shows both when both are called: the word on top, the Next pair boxed', () => {
     const { container } = render(board(CALLED, CALLED));
-    expect(marks(container)).toHaveLength(2);
+    expect(marks(container)).toEqual([topLine(container).firstElementChild]);
+    expect(boxes(container)).toHaveLength(1);
   });
 
   it('is unchanged with nothing called', () => {

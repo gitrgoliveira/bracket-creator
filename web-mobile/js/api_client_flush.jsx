@@ -25,7 +25,7 @@ import {
 } from './api_client_requests.jsx';
 import {
      _learnServerClockOffset, _relearnClockThrottled, _serverNowMs, _stampAfterSeen, CLOCK_SKEW_FAIL_REASON,
-     _forgetRev, _afterSettledStamp, _restampFor,
+     _forgetRev, _afterSettledStamp, _noteSettledStamp, _restampFor,
 } from './api_client_clock.jsx';
 import {
     _isAllowedTerminalRequest, _replayBody, _notifyQueueAlert, _settledLeftStored, _persistQueue, _writeQueue,
@@ -845,6 +845,14 @@ const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'ann
 // when the entry was no longer the one queued under its key.
 function _leaveQueue(key, descriptor, outcome) {
     if (!_dequeue(key, descriptor, outcome)) return false;
+    // A write whose body carries no stamp of its own (a send back, a court
+    // move) was stamped by the server as it landed, so no later than now: on
+    // its match, and on a blocker it holds (a requeue-and-reopen). A call
+    // queued behind it is stamped past that (_sendEntry).
+    if (!('error' in outcome) && descriptor.sortStamp && !descriptor.payload?.modifiedAt) {
+        const now = _serverNowMs();
+        for (const base of [_baseOf(key), ...(descriptor.holds || [])]) _noteSettledStamp(base, now);
+    }
     // Stored for the other tabs, before the entry leaves storage.
     _shareAnswer(key, descriptor, outcome);
     _persistQueue();
@@ -919,6 +927,20 @@ async function _sendEntry(key, descriptor, pass) {
         );
         _leaveQueue(key, descriptor, { error: new Error('corrupted queue entry') });
         return 'settled';
+    }
+    // A call or undo queued behind a write the server stamped as it landed
+    // (a send back, a court move) is stamped past it, or the server reads it
+    // as older and refuses it. sortStamp keeps its place in the queue, ahead of
+    // an undo or a start made after it.
+    if (kind === 'called') {
+        const tapped = descriptor.payload.modifiedAt;
+        const stamp = _afterSettledStamp(_baseOf(key), tapped);
+        if (stamp > tapped) {
+            descriptor.sortStamp = descriptor.sortStamp || tapped;
+            descriptor.payload.modifiedAt = stamp;
+            _persistQueue();
+            _showPendingCall(compID, matchID);
+        }
     }
     const req = _buildEntryRequest(descriptor);
     const endOut = _entryGoesOut(descriptor);

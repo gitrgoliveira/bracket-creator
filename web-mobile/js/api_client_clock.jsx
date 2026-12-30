@@ -272,6 +272,13 @@ export function _afterSettledStamp(base, stamp) {
     return s;
 }
 
+// _noteSettledStamp: the server stamped a write of `base` no later than
+// `stamp` (a send back or a court move, stamped as it landed), so a call sent
+// after it is stamped past it (_afterSettledStamp).
+export function _noteSettledStamp(base, stamp) {
+    if (stamp > (_lastSettledStamp.get(base) || 0)) _lastSettledStamp.set(base, stamp);
+}
+
 // The re-stamp arithmetic, factored out so it can be tested without a queue and
 // so the safety rule below has one statement rather than one per branch.
 //

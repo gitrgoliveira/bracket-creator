@@ -839,9 +839,9 @@ export function _newEntryKey(base) {
     return `${base}${QUEUE_ENTRY_SEP}${Date.now().toString(36)}.${_entrySeq.toString(36)}.${_randomId().slice(0, 8)}`;
 }
 
-// _entryStamp: the order an entry replays in: the stamp its payload carries
-// (when the operator made the change, server-relative), or, for a write with
-// none (a lineup), when it was queued.
+// _entryStamp: an entry's stamp: the one its payload carries (when the
+// operator made the change, server-relative), or, for a write with none (a
+// lineup), when it was queued. It is the replay order too (_orderStamp).
 export function _entryStamp(d) {
     const p = d && d.payload;
     const s = Number(p && p.modifiedAt);
@@ -857,10 +857,17 @@ export function _entryStamp(d) {
     return Number(d && d.enqueuedAt) || 0;
 }
 
+// _orderStamp: an entry's place in its base's replay order: its stamp, except
+// that a call whose stamp was raised as it was sent (_sendEntry) keeps the
+// place of the one it was made with, held in sortStamp.
+function _orderStamp(d) {
+    return Number(d && d.sortStamp) || _entryStamp(d);
+}
+
 // _byEntryOrder: the ONE replay order. By stamp, then by when it was queued,
 // then by key, so it is total and the same in every tab.
 export function _byEntryOrder([ka, a], [kb, b]) {
-    return (_entryStamp(a) - _entryStamp(b))
+    return (_orderStamp(a) - _orderStamp(b))
         || ((Number(a && a.enqueuedAt) || 0) - (Number(b && b.enqueuedAt) || 0))
         || (ka < kb ? -1 : ka > kb ? 1 : 0);
 }

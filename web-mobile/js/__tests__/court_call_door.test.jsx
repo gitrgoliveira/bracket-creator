@@ -216,6 +216,62 @@ describe('offline', () => {
         expect(heldWriteWhatWhere(held[0])).toMatch(/^called mark \(.+\)$/);
         expect(heldWriteDiscardConfirm(held[0]).message).toContain('whether the match shows as called');
     });
+
+    it('a call queued behind a send back is stamped past the send back landing time', async () => {
+        showMatch({ status: 'running' });
+        await API.revertMatchToQueue('c1', 'Pool A-0', 'pw', { match: shown() });
+        await call();
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        const sent = server(accepts);
+        await online();
+        expect(sent.map((s) => s.path)).toEqual(['revert-to-queue', 'called']);
+        expect(sent[1].body.modifiedAt).toBeGreaterThan(landedAt);
+        expect(shown().call).toMatchObject({ on: true, at: sent[1].body.modifiedAt });
+        expect(stored()).toEqual([]);
+    });
+
+    it('a call and its undo queued behind a court move are both lifted, strictly increasing, ending not called', async () => {
+        await API.moveMatchCourt('c1', 'Pool A-0', 'B', 'pw', { was: { court: 'A' } });
+        await call();
+        await undo();
+        const marks = [];
+        const stop = mod.subscribeLocalMatchPatch((e) => { if ('call' in e.data.result) marks.push(e.data.result.call && e.data.result.call.on); });
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        const sent = server(accepts);
+        await online();
+        stop();
+        expect(sent.map((s) => s.path)).toEqual(['court', 'called', 'called']);
+        expect(sent.slice(1).map((s) => s.body.called)).toEqual([true, false]);
+        expect(sent[1].body.modifiedAt).toBeGreaterThan(landedAt);
+        expect(sent[2].body.modifiedAt).toBeGreaterThan(sent[1].body.modifiedAt);
+        expect(marks).not.toContain(true);
+        expect(shown().call).toMatchObject({ on: false, at: sent[2].body.modifiedAt });
+        expect(stored()).toEqual([]);
+    });
+
+    it('keeps a retried lifted call ahead of its queued undo', async () => {
+        await API.moveMatchCourt('c1', 'Pool A-0', 'B', 'pw', { was: { court: 'A' } });
+        await call();
+        await undo();
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        let failCall = true;
+        const sent = server((path, body) => (path === 'called' && body.called && failCall ? (failCall = false, [500, {}]) : accepts(path, body)));
+        await online();
+        await tick(1000);
+        expect(sent.map((s) => [s.path, s.body.called])).toEqual([
+            ['court', undefined],
+            ['called', true],
+            ['called', true],
+            ['called', false],
+        ]);
+        expect(sent[2].body.modifiedAt).toBeGreaterThan(landedAt);
+        expect(sent[3].body.modifiedAt).toBeGreaterThan(sent[2].body.modifiedAt);
+        expect(shown().call).toMatchObject({ on: false, at: sent[3].body.modifiedAt });
+        expect(stored()).toEqual([]);
+    });
 });
 
 describe('a refusal', () => {

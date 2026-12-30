@@ -7,6 +7,9 @@
 // expected to be free by then shows it on time. An early shiaijo stays early
 // across a gap, until it stands idle past its next match's plan.
 //
+// A match that starts late counts from when it really began: a running match
+// ends no sooner than its start plus its length.
+//
 // The pause rule (projectCourtPace), for one shiaijo and day. A STOP is a pause
 // that holds the shiaijo and stops its matches (tournamentStops,
 // calendar_rules.jsx). "Before" and "after" a stop go by the plan: a match
@@ -14,8 +17,7 @@
 //   - The matches before a stop are played first, then the stop runs for its
 //     full length, then the rest. It begins at its planned start, or when the
 //     matches and any stop before it are done if that is later (its shift).
-//     Only that shift carries on past it. While a stop is still to come, a
-//     running match ends no sooner than its start plus its length.
+//     Only that shift carries on past it.
 //   - A stop is over once a match after it has begun at or after its start, or
 //     once a match before it has, with the operator's answer that the pause is
 //     over (endedPause). A stop that is over is ignored, and so is every
@@ -344,18 +346,16 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     const lateAt = (planned) => late > 0 ? Math.max(0, late - freeTime(lateFrom, planned)) : late;
 
     // Running bout expected end: its plan + the delay still on it + slot, or its
-    // start + slot for one played out of its place around a stop, whose plan says
-    // nothing. While a stop is still to come, an in-place running match ends no
-    // sooner than its own start + slot so a late start does not sit before now.
-    // With several running bouts, the next match waits for the latest.
+    // start + slot if it began later than that. One played out of its place
+    // around a stop takes its start + slot, its plan saying nothing. With
+    // several running bouts, the next match waits for the latest.
     const expectedEnd = (m) => {
         if (!timed(m)) return null;
         const began = beganAt(m);
         const outOfPlace = (nextStop && m.planned >= nextStop.start)
             || (overStop && (m.planned < overStop.start ? began >= overStop.start : !inTurnAfterStop(m, began)));
         if (outOfPlace) return began + m.slot;
-        const inPlace = m.planned + lateAt(m.planned);
-        return (nextStop ? Math.max(inPlace, began) : inPlace) + m.slot;
+        return Math.max(m.planned + lateAt(m.planned), began) + m.slot;
     };
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);

@@ -1102,7 +1102,7 @@ The projected time has a few practical limits:
 
 - It is an estimate, not a promise.
 - Correcting the shiai-jo's last finished bout re-stamps that bout and can move the estimate.
-- A bout that starts late after the shiai-jo stood idle shows the next bout at the current time (for example ~10:52 at 10:52) until the running bout ends.
+- A bout counts from when it was started in the app. If **Start match** is tapped some minutes after the bout really began, the later times read that much too late until it ends.
 - A bout that cannot be fought because a competitor withdrew keeps its planned time and does not move the estimate for the bouts after it.
 - It takes the time from the tournament server, so it relies only on each device being set to the venue's time zone. The server's own time zone matters too: refer to [Time zone](../install/hosting.md#time-zone).
 

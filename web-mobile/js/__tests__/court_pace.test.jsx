@@ -455,9 +455,28 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
         const day = [runs('11:50', '12:40'), waits('13:00')];
         expect(timesAt('12:41', day)).toEqual({ '13:00': '13:50' });
         expect(timesAt('12:45', day)).toEqual({ '13:00': '13:50' });
-        // With no pause still to come, the same running match keeps plan + delay + slot.
-        expect(timesAt('12:45', [runs('11:50', '12:40'), waits('13:00')], [])).toEqual({ '13:00': '13:00' });
-        expect(timesAt('12:45', [runs('11:50', '12:40'), waits('12:00')], [])).toEqual({ '12:00': '12:45' });
+    });
+});
+
+describe('a match that starts late counts from its real start', () => {
+    // Six matches from 14:00, planned to finish at 15:00; the first ended on
+    // time and the second starts at 14:30 instead of 14:10.
+    const day = [
+        done('14:00', '14:10', { started: '14:00' }),
+        runs('14:10', '14:30'),
+        waits('14:20'), waits('14:30'), waits('14:40'), waits('14:50'),
+    ];
+
+    it('holds the waiting times and the finish while the match runs its length', () => {
+        for (const now of ['14:30', '14:35', '14:40']) {
+            expect(timesAt(now, day, [])).toEqual({ '14:20': '14:40', '14:30': '14:50', '14:40': '15:00', '14:50': '15:10' });
+            expect(paceAt(now, day, []).running.map((r) => r.endMinutes)).toEqual([mins('14:40')]);
+        }
+    });
+
+    it('the same once the day\'s last pause is over', () => {
+        expect(paceAt('14:30', day).stops[0].over).toBe(true);
+        expect(timesAt('14:30', day)).toEqual({ '14:20': '14:40', '14:30': '14:50', '14:40': '15:00', '14:50': '15:10' });
     });
 });
 

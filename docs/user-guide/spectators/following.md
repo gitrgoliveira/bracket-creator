@@ -114,13 +114,13 @@ The estimate refreshes every minute and as results arrive. It takes the time fro
 - It is never earlier than when the running bout is expected to end.
 - It is at least one match slot after the previous waiting bout.
 
-If a bout runs long, the next bout shows the current time (for example ~10:52 at 10:52), moving on minute by minute.
+A bout that starts late counts from when it was started, so the bouts after it move later at once. If a bout runs long, the next bout shows the current time (for example ~10:52 at 10:52), moving on minute by minute.
 
 Keep a few limits in mind:
 
 - It is an estimate, not a promise.
 - Correcting the shiai-jo's last finished bout re-stamps that bout and can move the estimate.
-- A bout that starts late after the shiai-jo stood idle shows the next bout at the current time until the running bout ends.
+- If a bout is started in the app some minutes after it really began, the times after it read that much too late until it ends.
 - A bout that cannot be fought because a competitor withdrew keeps its planned time and does not move the estimate for the bouts after it.
 - It relies on your device being set to the venue's time zone.
 

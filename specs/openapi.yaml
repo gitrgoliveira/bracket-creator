@@ -7657,7 +7657,8 @@ paths:
           description: >
             `{error}` naming the fault: an invalid competition id, a match id
             longer than 128 characters, a body that is not valid JSON for this
-            schema, no `called`, a `court` longer than 32 characters or a side id
+            schema, no `called`, no `court`, `sideAId` or `sideBId` (each may be
+            an empty string), a `court` longer than 32 characters or a side id
             longer than 64, an `announcementId` that is not a lowercase UUID v4,
             or a missing or non-positive `modifiedAt`.
         '401':

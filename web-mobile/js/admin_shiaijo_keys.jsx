@@ -18,6 +18,7 @@
 import { matchKey } from './admin_shiaijo_feed.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
 import { useLatestRef } from './latest_ref.jsx';
+import { letterKeysOn } from './letter_keys.jsx';
 
 const { useState, useEffect, useCallback } = React;
 
@@ -95,7 +96,7 @@ export function useConsoleKeys({ matches, queueShown, canWrite, onCall, onStart 
         const onKeyDown = (ev) => {
             const action = keyAction(ev);
             const s = latest.current;
-            if (!action || !s.queueShown || !s.highlighted) return;
+            if (!action || !letterKeysOn() || !s.queueShown || !s.highlighted) return;
             if (window.isInteractiveTarget(ev.target) || document.querySelector(OPEN_LAYER)) return;
             if (action === "call" || action === "start") {
                 const act = action === "call" ? s.onCall : s.onStart;

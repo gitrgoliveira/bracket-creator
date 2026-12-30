@@ -493,6 +493,8 @@ A call to court marks the match on every screen, and these modules own its rules
 
 The court console's keyboard shortcuts (N, P, C and R) have one owner, `admin_shiaijo_keys.jsx`. It also holds the one test of when the keys stay quiet: the queue is hidden, a field, button or link has the focus, or something is open over the console. A dialog counts as open when it declares `aria-modal`. Any other layer is named in that module's `OPEN_LAYER` selector.
 
+Whether the letter keys are on at all has its own owner, `letter_keys.jsx`: a setting of the device, with the **Keyboard letter shortcuts** box that changes it. The console and the three score editors ask it before they act on a letter.
+
 The operator console is a tablet/desktop surface; the viewer is mobile-first. Refer to
 [Network architecture](network-architecture.md) for the client's **outbox, SSE resume, and
 reconnect resilience**.

@@ -20,6 +20,7 @@ import {
 import { publishHeight } from './published_height.jsx';
 import { Icon } from './icon.jsx';
 import { useLatestRef } from './latest_ref.jsx';
+import { letterKeysOn } from './letter_keys.jsx';
 import { SideLabel } from './side_cell.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
 import { kachinukiBandModel } from './admin_scoring_team_kachinuki.jsx';
@@ -88,7 +89,7 @@ export function useTeamSheetChrome({
       // the individual editor: blocked when any interactive element
       // (input/button/link) has focus so name typing and native button
       // activation still work.
-      if (s.readOnly || !s.kachinukiBoutMode || window.isInteractiveTarget(ev.target)) return;
+      if (s.readOnly || !s.kachinukiBoutMode || !letterKeysOn() || window.isInteractiveTarget(ev.target)) return;
       if (ev.key.length !== 1) return;
       const upper = ev.key.toUpperCase();
       if (getValidPointKeys(s.isNaginataTeam).includes(upper)) {

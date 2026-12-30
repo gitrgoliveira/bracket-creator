@@ -173,6 +173,17 @@ The keys do nothing while:
 
 Holding **C** or **R** down acts once. A view only console has **N** and **P** alone. A touch screen shows no key line and no keys on the buttons, and the frame appears only once you press **N** or **P** on a keyboard.
 
+## Turn the letter keys off
+
+The **Keyboard letter shortcuts** box turns every letter key off. Clear it if you dictate to your computer, or if a brushed key keeps starting or scoring things. You find it in two places:
+
+- under the **Queue** heading on the court console
+- at the bottom of a score editor that takes letters: individual matches, kachinuki bouts and Engi
+
+With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. No match is framed in the queue. **Enter**, **Esc** and the arrow keys still work.
+
+The box stays as you left it on that device until you change it. A letter typed in a text box, such as a team member's name, never acts as a key, whether the box is ticked or not.
+
 ## Enter scores
 
 Open a match from the Upcoming list to start scoring it; the score editor opens inline within the court console. For outcomes that are not decided on points (withdrawals, no-shows, draws, and representative bouts), refer to [Record match decisions](recording-decisions.md).
@@ -190,7 +201,7 @@ On the court console a tie-breaker waits as Next like any other match, with a li
 !!! tip
     In self-run events, competitors or table helpers can record their own scores without the admin password. Refer to the [Competitor self-run guide](../competitors/self-run.md) and [Operating modes and access control](../organisers/operating-modes.md) for how that works.
 
-On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. The court console has four more keys for its queue (refer to [Keys for the court console queue](#keys-for-the-court-console-queue)). On a tablet, use the on-screen buttons.
+On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. The court console has four more keys for its queue (refer to [Keys for the court console queue](#keys-for-the-court-console-queue)). You can [turn the letter keys off](#turn-the-letter-keys-off). On a tablet, use the on-screen buttons.
 
 Every tap on a running match is sent the moment you make it, on an individual match and on every bout of a team match alike. There is no Save step and no delay. Closing the editor, moving to another match or reloading the page keeps what you entered, even straight after a tap. If the connection is down, the app holds each tap on the device and sends it in order when the connection returns (refer to [Score without a connection](#score-without-a-connection)). On a team match, that includes:
 

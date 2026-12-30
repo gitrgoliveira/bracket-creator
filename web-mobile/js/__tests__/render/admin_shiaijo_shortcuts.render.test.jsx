@@ -8,6 +8,7 @@ import { act, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setupShiaijoConsole, probe, mountCourt, courtMatch, courtSide } from '../helpers/shiaijo_console.js';
 import { pointerTap } from '../helpers/tap_events.js';
+import { setLetterKeysOn } from '../../letter_keys.jsx';
 
 setupShiaijoConsole();
 
@@ -41,6 +42,7 @@ afterEach(() => {
   Element.prototype.scrollIntoView = saved.scroll;
   window.matchMedia = saved.matchMedia;
   window.API = saved.api;
+  setLetterKeysOn(true);
 });
 
 const settle = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
@@ -270,8 +272,7 @@ describe('the key line', () => {
     try {
       await act(async () => {});
       expect(keyLine()).toBeNull();
-      const slot = q('.shiaijo-queue__head').nextElementSibling;
-      expect(slot.classList.contains('hint-slot')).toBe(true);
+      const slot = q('.queue-keys .hint-slot');
       const hidden = [...slot.querySelectorAll('.queue-shortcut-hint.holds-space')];
       expect(hidden.map((el) => el.textContent)).toEqual(['NPnext/previous match;Ccall;Rstart', PAUSED]);
       expect(q('.shiaijo__queue').classList.contains('keys-off')).toBe(true);
@@ -295,7 +296,7 @@ describe('the key line', () => {
     await open(waiting());
     await settle(200);
     expect(keyLine().textContent).toBe('NPnext/previous match');
-    expect(keyLine().classList.contains('queue-shortcut-hint--view')).toBe(true);
+    expect(q('.queue-keys').classList.contains('queue-keys--view')).toBe(true);
     expect(framed()).toEqual([nextCard()]);
     expect(q('.btn .keycap')).toBeNull();
     expect(q('[aria-keyshortcuts]')).toBeNull();
@@ -330,6 +331,38 @@ describe('on a touch screen', () => {
     await press('n');
     expect(framed()).toEqual([rowOf('m2')]);
     expect(scrolled.map(([el]) => el)).toEqual([rowOf('m2')]);
+    expect(keyLine()).toBeNull();
+  });
+});
+
+describe('the letter-key switch on the console', () => {
+  const theSwitch = () => within(q('.shiaijo__queue')).getByRole('checkbox', { name: 'Keyboard letter shortcuts' });
+  const flip = async () => { await act(async () => { fireEvent.click(theSwitch()); }); await settle(); };
+
+  it('turned off, no match is marked, no key is drawn or listed and C calls nobody, until it is turned on', async () => {
+    await open(waiting());
+    await flip();
+    expect(theSwitch().checked).toBe(false);
+    expect(framed()).toEqual([]);
+    expect(c.utils.container.querySelectorAll('.btn .keycap')).toHaveLength(0);
+    expect(c.utils.container.querySelector('[aria-keyshortcuts]')).toBeNull();
+    expect(keyLine()).toBeNull();
+    await press('n');
+    await press('c');
+    await press('r');
+    expect(called()).toEqual([]);
+    expect(starts()).toEqual([]);
+
+    await flip();
+    expect(framed()).toEqual([nextCard()]);
+    expect(keysDrawnOn(nextCard())).toEqual([['R', 'R'], ['C', 'C']]);
+    expect(keyLine()).toBeTruthy();
+  });
+
+  it('is on a touch screen too, where no key is drawn or listed', async () => {
+    touchScreen();
+    await open(waiting());
+    expect(theSwitch().checked).toBe(true);
     expect(keyLine()).toBeNull();
   });
 });

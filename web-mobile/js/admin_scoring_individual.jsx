@@ -95,6 +95,7 @@ import { TeamScoreEditorModal } from './admin_scoring_team.jsx';
 import { isKoTieBlocked } from './admin_scoring_team_bouts.jsx';
 import { EngiScoreEditorModal } from './admin_scoring_engi.jsx';
 import { useLatestRef } from './latest_ref.jsx';
+import { letterKeysOn } from './letter_keys.jsx';
 
 // A representative pick the operator made that the server does not hold (yet). An empty
 // pick never counts: the server keeps a stored name over "", so it would read unsaved
@@ -1286,6 +1287,8 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
       // (backend requires a tied scoreline; any score mutation would produce a 400).
       // Enter and arrow keys are handled above/before this guard and are unaffected.
       if (shouldBlockScoringKeys(s)) return;
+      // Every key from here on is a letter, which the device may have switched off.
+      if (!letterKeysOn()) return;
 
       const k = ev.key;
       const upper = k.toUpperCase();

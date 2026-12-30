@@ -42,6 +42,7 @@ import { NumberedName } from './numbered_name.jsx';
 import { SideCell } from './side_cell.jsx';
 import { useArmedConfirm, useOpenedTapGuard } from './tap_guard.jsx';
 import { useLatestRef } from './latest_ref.jsx';
+import { letterKeysOn, useLetterKeys, LetterKeysSwitch } from './letter_keys.jsx';
 import { terminalFailureBanner, notSavedText, notLandedBanner, writeWasRefused, writeRetryable, writePending } from './write_result.jsx';
 
 // The fold options of an engi match's board (applyPending refuses a flag tap
@@ -73,17 +74,22 @@ function PipRow({ count, side }) {
 // editor's ScoringShortcutHint style. aria-hidden (the same actions are
 // reachable via the on-screen counters and Save button). It shares the
 // `.scoring-shortcut-hint` class for its layout, so it hides under a coarse
-// pointer too (bc-kbhn), and lists ←/→ and Esc only where they act.
+// pointer too (bc-kbhn), and lists ←/→ and Esc only where they act. Above it,
+// on any pointer, the letter-key switch wherever A and S could add a flag.
 function EngiShortcutHint({ hasNav = false, canClose = false, readOnly = false }) {
+  const lettersOn = useLetterKeys();
   const kbd = {
     fontFamily: "var(--font-mono)", fontSize: 11, padding: "1px 5px",
     border: "1px solid var(--line)", borderRadius: 4, background: "var(--surface)",
     color: "var(--ink-3)", margin: "0 1px",
   };
   const groups = [];
-  if (!readOnly) {
+  // ⌫ takes back a flag A or S added, so it is listed with them.
+  if (!readOnly && lettersOn) {
     groups.push({ key: "flags", lead: <><kbd style={kbd}>A</kbd><kbd style={kbd}>S</kbd></>, words: "add Aka/Shiro flag" });
     groups.push({ key: "undo", lead: <kbd style={kbd}>⌫</kbd>, words: "undo" });
+  }
+  if (!readOnly) {
     groups.push({ key: "save", lead: <kbd style={kbd}>Enter</kbd>, words: "save" });
   }
   if (hasNav) {
@@ -92,20 +98,24 @@ function EngiShortcutHint({ hasNav = false, canClose = false, readOnly = false }
   if (canClose) {
     groups.push({ key: "close", lead: <kbd style={kbd}>Esc</kbd>, words: "close" });
   }
-  if (groups.length === 0) return null;
   return (
-    <div
-      className="scoring-shortcut-hint"
-      data-testid="engi-shortcut-hint"
-      aria-hidden="true"
-    >
-      {groups.map((g, i) => (
-        <React.Fragment key={g.key}>
-          {g.lead}
-          <span>{i < groups.length - 1 ? `${g.words};` : g.words}</span>
-        </React.Fragment>
-      ))}
-    </div>
+    <>
+      {!readOnly && <LetterKeysSwitch />}
+      {groups.length > 0 && (
+        <div
+          className="scoring-shortcut-hint"
+          data-testid="engi-shortcut-hint"
+          aria-hidden="true"
+        >
+          {groups.map((g, i) => (
+            <React.Fragment key={g.key}>
+              {g.lead}
+              <span>{i < groups.length - 1 ? `${g.words};` : g.words}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -544,8 +554,10 @@ export function EngiScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, o
       }
       switch (ev.key) {
         case "a": case "A":
+          if (!letterKeysOn()) return;
           ev.preventDefault(); s.stepFlags("a", 1); lastSideRef.current = "a"; break;
         case "s": case "S":
+          if (!letterKeysOn()) return;
           ev.preventDefault(); s.stepFlags("b", 1); lastSideRef.current = "s"; break;
         case "Backspace": case "Delete":
           ev.preventDefault();

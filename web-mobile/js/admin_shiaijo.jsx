@@ -66,6 +66,7 @@ import { useCourtStart, ShiaijoUpNextCard } from './admin_shiaijo_start.jsx';
 import { useCourtCalls } from './admin_shiaijo_calls.jsx';
 import { useCourtMoves, ShiaijoConfirms } from './admin_shiaijo_moves.jsx';
 import { useConsoleKeys } from './admin_shiaijo_keys.jsx';
+import { useLetterKeys, LetterKeysSwitch } from './letter_keys.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
 // One tab runs each shiaijo (bc-sseq FR9): the mark under the top bar, Take
 // control, and the check every console handler below makes before it writes.
@@ -159,29 +160,30 @@ function nextElsewhereText(next) {
     return `Next is from ${next.compName || "another competition"}. Start it from the Next card.`;
 }
 
-// QueueKeyLine: the line under the Queue heading that lists the keyboard
+// QueueKeyLine: the line under the letter-key switch that lists the keyboard
 // shortcuts that work now, or says why they are quiet. Pressing a button gives
-// it the focus, which changes the line, and an open layer (dialog, popover,
-// inline question or tooltip) hides both wordings, so both share one place
-// (.hint-slot) and any line not shown keeps its room (.holds-space): nothing
-// moves when the wording changes or hides. Hidden from screen readers, which
-// read the buttons' aria-keyshortcuts.
-function QueueKeyLine({ keysOff, layerOpen, canCall, canStart }) {
+// it the focus, which changes the line; an open layer (dialog, popover, inline
+// question or tooltip) hides both wordings, and so does the switch turned off.
+// Both share one place (.hint-slot) and any line not shown keeps its room
+// (.holds-space): nothing moves when the wording changes or hides. Hidden from
+// screen readers, which read the buttons' aria-keyshortcuts.
+function QueueKeyLine({ lettersOn, keysOff, layerOpen, canCall, canStart }) {
+    const listed = lettersOn && !layerOpen;
     const lines = [
-        { id: "keys", shown: !layerOpen && !keysOff, words: (
+        { id: "keys", shown: listed && !keysOff, words: (
             <>
                 <KeyCap>N</KeyCap><KeyCap>P</KeyCap><span>next/previous match{(canCall || canStart) && ";"}</span>
                 {canCall && <><KeyCap>C</KeyCap><span>call{canStart && ";"}</span></>}
                 {canStart && <><KeyCap>R</KeyCap><span>start</span></>}
             </>
         ) },
-        { id: "off", shown: !layerOpen && keysOff, words: <span>Keys are off while a button or field is selected. Click an empty part of the page to use them.</span> },
+        { id: "off", shown: listed && keysOff, words: <span>Keys are off while a button or field is selected. Click an empty part of the page to use them.</span> },
     ];
     return (
         <div className="hint-slot" aria-hidden="true">
             {lines.map(({ id, shown, words }) => (
                 <div key={id} data-testid={shown ? "queue-shortcut-hint" : undefined}
-                    className={`queue-shortcut-hint${canStart ? "" : " queue-shortcut-hint--view"}${shown ? "" : " holds-space"}`}>{words}</div>
+                    className={`queue-shortcut-hint${shown ? "" : " holds-space"}`}>{words}</div>
             ))}
         </div>
     );
@@ -1155,10 +1157,12 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         onStart: (m, ev) => tapStart(m, ev, { byKey: true, onStarted: () => showCompetitionOf(m) }),
     });
     // A touch screen draws no keys (styles.css) and no key line, and the frame
-    // only once N or P shows that a keyboard is in use.
+    // only once N or P shows that a keyboard is in use. With the letter keys
+    // switched off no match is marked at all.
     const touchScreen = !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    const lettersOn = useLetterKeys();
     const keyMarks = {
-        highlightKey: queueKeys.highlightKey,
+        highlightKey: lettersOn ? queueKeys.highlightKey : null,
         framed: !touchScreen || queueKeys.presses > 0,
         canCall: canWrite && canAnnounce,
         canStart: canWrite,
@@ -1440,8 +1444,11 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <span>Queue</span>
                                 <span className="shiaijo-queue__head-action"><Icon name="chevron-left" size={12} className="icon-lead" />Hide</span>
                             </button>
-                            {queueOpen && !touchScreen && queueKeys.highlightKey && (
-                                <QueueKeyLine keysOff={queueKeys.keysOff} layerOpen={queueKeys.layerOpen} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />
+                            {queueOpen && queueKeys.highlightKey && (
+                                <div className={`queue-keys${canWrite ? "" : " queue-keys--view"}`}>
+                                    <LetterKeysSwitch />
+                                    {!touchScreen && <QueueKeyLine lettersOn={lettersOn} keysOff={queueKeys.keysOff} layerOpen={queueKeys.layerOpen} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />}
+                                </div>
                             )}
                             {alsoWaiting && (
                                 <p className="shiaijo-also" data-testid="shiaijo-also">

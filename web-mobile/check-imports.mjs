@@ -238,6 +238,7 @@ const CHECK_MODULES = [
   'knockout_qualifiers.jsx',
   'landed_taps.jsx',
   'latest_ref.jsx',
+  'letter_keys.jsx',
   'launch_api.jsx',
   'launch_folder.jsx',
   'launch_not_open.jsx',

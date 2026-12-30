@@ -6645,6 +6645,19 @@ tbody .kq-row .kq-name {
   .scoring-shortcut-hint { display: none; }
 }
 
+/* The letter-key switch above each list of the keys (letter_keys.jsx). It stays
+   on a touch screen, where the lists hide. Its own width, so a tap beside it in
+   a stretched footer turns nothing off. */
+.letter-keys-switch {
+  width: fit-content;
+  margin-inline: auto;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+@media (pointer: coarse) {
+  .letter-keys-switch { min-height: 44px; }
+}
+
 /* mp-gmcg layout (critique P2): the nav-variant footer stacks its content
    (contextual hint, inline error, action row, shortcut hint). The base
    row+space-between turned those fragments into side-by-side columns the
@@ -11738,21 +11751,28 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    open, the keys are off: the drawn keys fade but keep their space, so the
    button under the pointer does not shrink. */
 .keys-off .btn .keycap { opacity: 0.4; }
-/* The line under the Queue heading that names the keys, or says they are off.
-   The negative margin takes back part of the queue column's own gap. */
+/* The letter-key switch and the line under the Queue heading that names the
+   keys, or says they are off. The negative margin takes back part of the queue
+   column's own gap. */
+.queue-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 12px 0 -20px;
+}
+/* View only: the notice under it needs the room. */
+.queue-keys--view { margin-bottom: -4px; }
+.queue-keys .letter-keys-switch { margin-inline: 0; }
 .queue-shortcut-hint {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
   position: relative;
-  margin: 12px 0 -20px;
   font-size: 12px;
   line-height: 18px;
   color: var(--ink-3);
 }
-/* View only: the notice under it needs the room. */
-.queue-shortcut-hint--view { margin-bottom: -4px; }
 @media (pointer: coarse) {
   .queue-shortcut-hint, .btn .keycap { display: none; }
 }

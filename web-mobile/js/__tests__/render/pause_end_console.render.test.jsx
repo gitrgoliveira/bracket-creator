@@ -269,7 +269,7 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     window.API.checkStart = vi.fn(() => new Promise((r) => { resolveCheck = r; }));
     window.confirmDialog = vi.fn().mockResolvedValue(false);
     const { showToast } = await mount(
-      [runs('m1', '11:50', '12:35')],
+      [runs('m1', '11:50', '12:35'), waits('m2', '13:20')],
       { extra: [comp('c2', [waits('n1', '13:00'), waits('n2', '13:10')])] },
     );
     const picker = () => document.querySelector('select[aria-label="Select competition to officiate"]');
@@ -280,10 +280,15 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(picker().value).toBe('c2');
     expect(window.API.checkStart).toHaveBeenCalledTimes(1);
 
-    // Second tap on c2's Upcoming match (n2) while checkStart is out is refused.
-    await tap(within(document.querySelector('.shiaijo-qrow')).getByRole('button', { name: 'Start match' }));
-    expect(showToast).toHaveBeenCalledTimes(1);
+    // While checkStart is out, a tap on either Upcoming match is refused:
+    // c2's n2, then c1's m2, which leaves the console on c2.
+    const [n2Start, m2Start] = [...document.querySelectorAll('.shiaijo-qrow')]
+      .map((row) => within(row).getByRole('button', { name: 'Start match' }));
+    await tap(n2Start);
+    await tap(m2Start);
+    expect(showToast).toHaveBeenCalledTimes(2);
     expect(window.API.checkStart).toHaveBeenCalledTimes(1);
+    expect(picker().value).toBe('c2');
 
     await act(async () => { resolveCheck({ ok: true }); });
     await settle();
@@ -291,6 +296,30 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(window.confirmDialog).toHaveBeenCalledTimes(1);
     expect(window.API.revertMatchToQueue).not.toHaveBeenCalled();
     expect(picker().value).toBe('c1');
+  });
+
+  it('a refused Start tap on another competition while a correction is open leaves the competition picker unchanged', async () => {
+    const { onEditScore, showToast } = await mount(
+      [done('m1', '11:50', '12:10', '12:20'), waits('m2', '13:00')],
+      { extra: [comp('c2', [waits('n1', '13:10')])] },
+    );
+    const picker = () => document.querySelector('select[aria-label="Select competition to officiate"]');
+    expect(picker().value).toBe('c1');
+
+    // Open c1's finished match (m1) for correction.
+    await tap(screen.getByRole('button', { name: 'Correct' }));
+    expect(screen.getByTestId('score-editor')).toHaveAttribute('data-match', 'm1');
+    expect(picker().value).toBe('c1');
+
+    // A Start tap on c2's Upcoming match (n1) is refused and keeps the picker on c1.
+    const n1Row = document.querySelector('.shiaijo-qrow');
+    await tap(within(n1Row).getByRole('button', { name: 'Start match' }));
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(within(n1Row).getByRole('alert')).toBeInTheDocument();
+    expect(onEditScore).not.toHaveBeenCalled();
+    expect(window.confirmDialog).not.toHaveBeenCalled();
+    expect(picker().value).toBe('c1');
+    expect(screen.getByTestId('score-editor')).toHaveAttribute('data-match', 'm1');
   });
 
   it('leaving the console hands the whole tournament back to the question', async () => {

@@ -527,6 +527,10 @@ export function useCourtStart({
         }
     };
 
+    // Whether a Start tap would start nothing right now: a correction is open,
+    // or a start or pick is still out (pickMatch refuses or ignores the tap).
+    const startBlocked = () => !!(openCorrection || startingRef.current || pickingRef.current);
+
     // A Start match tap: the bounce of the previous Start tap is ignored
     // (startTapRef, bc-sdtp), anything else goes to pickMatch.
     const tapStart = (m, ev) => {
@@ -712,7 +716,7 @@ export function useCourtStart({
     });
 
     return {
-        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startBlocked, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     };
 }

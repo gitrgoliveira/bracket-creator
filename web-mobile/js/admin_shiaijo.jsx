@@ -987,7 +987,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // called once the court's live bout, the open correction and the selected
     // match are known. It binds latestRef in its own layout effect.
     const {
-        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startBlocked, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     } = useCourtStart({
         court, password, showToast, onEditScore, mountedRef, editorUnsavedRef, leaveEditorConfirmed,
@@ -1132,12 +1132,15 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // A Start on another competition's match (Next or an Upcoming row)
     // switches the console to that competition first (FR15), the switch the
     // competition picker makes by hand, so what the console shows follows the
-    // bout the operator starts. The start itself is the usual tap (tapStart);
-    // a tap refused while a pick is out leaves the accepted pick's origin intact.
+    // bout the operator starts, and onPauseKept can switch back. A tap that
+    // starts nothing (startBlocked) switches nothing. The start itself is the
+    // usual tap (tapStart).
     const startSwitching = (m, ev) => {
-        const switches = !!(m && m.compId && m.compId !== effectiveCompId);
-        if (!pickingRef.current) switchedFromRef.current = switches ? effectiveCompId : null;
-        if (switches) setSelectedCompId(m.compId);
+        if (!startBlocked()) {
+            const switches = !!(m && m.compId && m.compId !== effectiveCompId);
+            switchedFromRef.current = switches ? effectiveCompId : null;
+            if (switches) setSelectedCompId(m.compId);
+        }
         tapStart(m, ev);
     };
 

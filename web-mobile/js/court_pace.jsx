@@ -360,10 +360,11 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);
 
-    // The finish a stop to come is counted from: the last match before it that
-    // the pace reads, or one from after it that began before it, if later.
+    // The finish a stop to come is counted from: the last fought match before
+    // it that the pace reads, or one from after it that began before it, if
+    // later. A slot closed with no bout (noBout) is free time.
     const lastFinishBefore = (stop) => latestOf(
-        lastOf(finishedInTurn.filter((m) => m.planned < stop.start))?.finish,
+        lastOf(finishedInTurn.filter((m) => !m.entry.noBout && m.planned < stop.start))?.finish,
         ...completed
             .filter((m) => m.planned !== null && m.planned >= stop.start && beganAt(m) !== null && beganAt(m) < stop.start)
             .map((m) => m.finish),

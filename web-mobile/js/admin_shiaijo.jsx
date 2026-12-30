@@ -374,6 +374,15 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // the restore and then sat under the NEXT match (UAT, bc-tmfn). Declared
     // above the feed effect that clears it.
     const [startError, setStartError] = useState(null);
+    // The starts this console made, by match key: { at, startedAt, endsPause },
+    // `at` the stamp of the copy it started from, `endsPause` the operator's
+    // answer that the pause is over (startMatch). They are kept past the next
+    // start, unlike startedFrom, so a pause ended here stays over on a tablet
+    // that is offline; a start refused or discarded goes (forgetOwnStart), and
+    // a draw generated or discarded drops that competition's starts (the feed
+    // effect below). Declared above the feed effect that clears it.
+    const [ownStarts, setOwnStarts] = useState({});
+    const forgetOwnStart = (key) => setOwnStarts(({ [key]: _gone, ...rest }) => rest);
     useEffect(() => {
         if (!court || !window.API || typeof window.API.fetchCourtMatches !== "function") return;
         let cancelled = false;
@@ -499,6 +508,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                         const cid = event.data && event.data.competitionId;
                         setStartError((prev) => (prev && (!cid || prev.compId === cid) ? null : prev));
                     }
+                    if (event.type === "draw_generated" || event.type === "draw_discarded") {
+                        // That competition's match ids may name other matches
+                        // now: the starts made here go with the old ones.
+                        const prefix = `${event.data && event.data.competitionId}:`;
+                        setOwnStarts((starts) => Object.fromEntries(
+                            Object.entries(starts).filter(([key]) => !key.startsWith(prefix))));
+                    }
                     if (event.type === "match_updated") {
                         showRunningPush(event);
                         // A push naming another court takes this console's call down.
@@ -572,13 +588,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // match here asks whether to start the competition.
     useEffect(() => { noteFirstResultCompetitions(courtCompetitions, tournament); }, [courtCompetitions, tournament]);
 
-    // The starts this console made, by match key: { at, startedAt, endsPause },
-    // `at` the stamp of the copy it started from, `endsPause` the operator's
-    // answer that the pause is over (startMatch). They are kept past the next
-    // start, unlike startedFrom, so a pause ended here stays over on a tablet
-    // that is offline; a start refused or discarded goes (forgetOwnStart).
-    const [ownStarts, setOwnStarts] = useState({});
-    const forgetOwnStart = (key) => setOwnStarts(({ [key]: _gone, ...rest }) => rest);
     // The console's times, and the question asked before a start ends a pause
     // (pause_end_confirm.jsx), read the court with what was done here and the
     // feed does not show yet (withOwnTimes).
@@ -587,11 +596,10 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         [courtCompetitions, ownStarts, ownMoveOf]
     );
     useEffect(() => { notePauseEndTournament(tournament, timedCompetitions); }, [tournament, timedCompetitions]);
-    // The console held this shiaijo's matches alone: the page shown after it
-    // is asked about the whole tournament again.
-    const tournamentRef = useRef(tournament);
-    useEffect(() => { tournamentRef.current = tournament; }, [tournament]);
-    useEffect(() => () => notePauseEndTournament(tournamentRef.current), []);
+    // The console noted this shiaijo's matches alone, so its note goes with
+    // it: admin.jsx notes the whole tournament for another admin page, and a
+    // public page shown after (a refused sign-in) is never asked.
+    useEffect(() => () => notePauseEndTournament(null), []);
     // The same, noted as the question is about to be asked: a finish made in
     // this tick is in the outbox before the page has rendered it.
     const notePauseEndNow = () => notePauseEndTournament(tournament, withOwnTimes(courtCompetitions, ownStarts, readOwnMove));

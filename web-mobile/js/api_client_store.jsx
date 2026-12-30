@@ -86,6 +86,16 @@ export const _latestDerived = new Map();
 // told as it is noted, and a heartbeat tells what a hidden tab left.
 export const _turnedAwaySeen = new Map();
 
+// Per match (`_revKey`, `${compID}:${matchID}`): the stamp of the match copy
+// this page started it from (api_client_matches.jsx). Between the server's
+// answer to a start and the feed showing the match running, neither the queue
+// nor the feed says it was started; a write made against the same waiting copy
+// is then part of the match, not a new start. It goes when the start does not
+// land, the match goes back to the queue, or its competition's match ids are
+// forgotten (_forgetMatchCopiesOf and _forgetAllMatchCopies in
+// api_client_status.jsx).
+export const _startsMade = new Map();
+
 // bc-sseq FR8: the finished results (isFinishedResultWrite) this device sent
 // that the server applied, by write id, so a copy of the match whose
 // `replacedResult` names one tells its operator, once, that the court's result

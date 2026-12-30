@@ -23,7 +23,7 @@ import {
     _publishOwnStatus, _forgetOwnStatusAnswersWhere, _clearOwnStatusAnswers, _revertLocalFields,
     _CHECKIN_KINDS, _checkInsOf,
 } from './api_client_overlays.jsx';
-import { _discardedWhileOut, store, late, _latestDerived, _turnedAwaySeen } from './api_client_store.jsx';
+import { _discardedWhileOut, store, late, _latestDerived, _turnedAwaySeen, _startsMade } from './api_client_store.jsx';
 
 let _syncStatus = /** @type {SyncStatusValue} */ ('synced');
 const _syncListeners = new Set();
@@ -279,9 +279,10 @@ export function _forgetShownMatches(compID) {
     if (!compID) return;
     const prefix = `${compID}:`;
     for (const k of _shownMatchLabels.keys()) if (k.startsWith(prefix)) _shownMatchLabels.delete(k);
-    // The copies score-events answers handed back for its matches go too
-    // (X4): a match id reused by the new draw must never show the old match's
-    // scoreline on a board, nor have it recorded by a Finish.
+    // The copies score-events answers handed back, turned-away lists and
+    // recorded starts for its matches go too (X4): a match id reused by the
+    // new draw must never show the old match's scoreline on a board, have it
+    // recorded by a Finish, or skip the pause question as already started.
     _forgetMatchCopiesOf(prefix);
     // And the status moves the server answered for them: a re-created match
     // must never show the old one finished, with its winner (F7).
@@ -477,18 +478,21 @@ export function _endDiscardWhileOut(d, res, body) {
 // The removals whose 404 is the outcome they asked for (nothing to take away).
 export const _GONE_IS_DONE_KINDS = new Set(['lineup-remove', 'announce-remove']);
 
-// _forgetMatchCopiesOf: the copies score-events answers handed back, and the
-// turned-away lists seen, for the matches whose key starts with `prefix` (a
-// competition whose draw was generated or discarded, _forgetShownMatches).
+// _forgetMatchCopiesOf: the copies score-events answers handed back, the
+// turned-away lists seen and the starts recorded by this page (_startsMade),
+// for the matches whose key starts with `prefix` (a competition whose draw
+// was generated or discarded, or deleted, _forgetShownMatches).
 export function _forgetMatchCopiesOf(prefix) {
     for (const k of _latestDerived.keys()) if (k.startsWith(prefix)) _latestDerived.delete(k);
     for (const k of _turnedAwaySeen.keys()) if (k.startsWith(prefix)) _turnedAwaySeen.delete(k);
+    for (const k of _startsMade.keys()) if (k.startsWith(prefix)) _startsMade.delete(k);
 }
 
 // _forgetAllMatchCopies: the same for every match (_forgetAllShownMatches).
 export function _forgetAllMatchCopies() {
     _latestDerived.clear();
     _turnedAwaySeen.clear();
+    _startsMade.clear();
 }
 
 // ---------------------------------------------------------------------------

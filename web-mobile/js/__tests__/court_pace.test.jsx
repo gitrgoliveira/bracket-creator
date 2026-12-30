@@ -560,6 +560,21 @@ describe('the pause rule: what ends a pause', () => {
         expect(timesOf(pace)).toEqual([['13:10', '13:20']]);
     });
 
+    it('a fusensho recorded during the pause for a match planned before it, never started, does not move the pause', () => {
+        const pace = paceAt('12:45', [
+            done('11:40', '12:00', { started: '11:50' }),
+            done('11:50', '12:30', { noBout: true }),
+            waits('13:00'),
+        ]);
+        expect(pace.stops[0]).toMatchObject({
+            over: false,
+            expectedStart: mins('12:00'),
+            expectedEnd: mins('13:00'),
+            lastFinish: mins('12:00'),
+        });
+        expect(timesOf(pace)).toEqual([['13:00', '13:00']]);
+    });
+
     it('an answer given before the pause began, or with no start, ends nothing', () => {
         const over = (match) => paceAt('12:45', [match, waits('13:00')]).stops[0].over;
         expect(over(done('11:50', '12:05', { started: '11:55', endedPause: true }))).toBe(false);

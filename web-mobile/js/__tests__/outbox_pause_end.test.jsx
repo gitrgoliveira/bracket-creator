@@ -21,6 +21,7 @@ const at = (hhmm) => new Date(2026, 9, 29, Number(hhmm.slice(0, 2)), Number(hhmm
 
 let API;
 let owner;
+let status;
 let _lsStore;
 let _orig;
 
@@ -28,6 +29,7 @@ async function load() {
     vi.resetModules();
     API = (await import('../api_client.jsx')).API;
     owner = await import('../pause_end_confirm.jsx');
+    status = await import('../api_client_status.jsx');
 }
 
 // Lunch is planned 12:00 to 13:00, and it is 12:40.
@@ -341,5 +343,21 @@ describe('a write of a match this device already started is not a start', () => 
         expect(confirm).toHaveBeenCalledTimes(1);
         await tick();
         warn.mockRestore();
+    });
+
+    it.each([
+        ['forgetting the competition\'s matches', () => status._forgetShownMatches('c1')],
+        ['forgetting every competition\'s matches', () => status._forgetAllShownMatches()],
+    ])('but a start of the same id is asked about again after %s', async (_label, forget) => {
+        noteLeftover();
+        online();
+        await start(LEFT, startPatch(false));
+        await tick();
+        expect(stored()).toEqual([]);
+
+        forget();
+        await start(LEFT);
+        expect(confirm).toHaveBeenCalledTimes(1);
+        await tick();
     });
 });

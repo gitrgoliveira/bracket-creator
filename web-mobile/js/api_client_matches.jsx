@@ -27,7 +27,7 @@ import {
 import { _noteShownMatch, _noteMatchLabel } from './api_client_status.jsx';
 import { _outboxWrite, _lastEntryKey, _daihyosenRequest } from './api_client_enqueue.jsx';
 import { queuedWritesOf } from './api_client_outbox.jsx';
-import { store } from './api_client_store.jsx';
+import { store, _startsMade } from './api_client_store.jsx';
 import { courtControlFor } from './court_control.jsx';
 import { askFirstResult, firstResultAsks, writeRecordsResult } from './first_result_confirm.jsx';
 import { confirmPauseEnd, pauseEndAnswer } from './pause_end_confirm.jsx';
@@ -67,13 +67,6 @@ function _askFirst(compId, matchId, result) {
         confirmDialog: window.confirmDialog, compId, matchId, starts: result.status === 'running' && !result.decision,
     });
 }
-
-// _startsMade: base -> the stamp of the match copy this page started it from.
-// Between the server's answer to a start and the feed showing the match
-// running, neither the queue nor the feed says it was started; a write made
-// against the same waiting copy is then part of the match, not a new start. It
-// goes when the start does not land or the match goes back to the queue.
-const _startsMade = new Map();
 
 function _noteStartMade(base, match, answer) {
     if (!match || match.status !== 'scheduled' || !answer || !answer.settled) return;

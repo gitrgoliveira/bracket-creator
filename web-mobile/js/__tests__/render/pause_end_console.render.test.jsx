@@ -411,15 +411,34 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(picker().value).toBe('c2');
   });
 
-  it('leaving the console hands the whole tournament back to the question', async () => {
-    // The console holds its own shiaijo's competitions alone.
+  it('leaving the console forgets its note instead of noting the tournament', async () => {
+    // The console holds its own shiaijo's competitions alone, and unmounting
+    // clears the note so leaving the admin pages never leaves a tournament
+    // noted; AdminApp notes the whole tournament again for another admin view.
     window.API.fetchCourtMatches = async () => [comp('c1', LUNCH_ON)];
     const { unmount } = await mount(LUNCH_ON, { extra: [comp('c2', [waits('n1', '13:00', { court: 'B' })])] });
     await settle();
+    const onA = () => pauseEndQuestion({ compId: 'c1', matchId: 'm2', label: '' });
     const onB = () => pauseEndQuestion({ compId: 'c2', matchId: 'n1', label: '' });
+    expect(onA()).toMatchObject({ kind: 'ends' });
     expect(onB()).toBeNull();
     await unmount();
-    expect(onB()).toMatchObject({ kind: 'ends' });
+    expect(onA()).toBeNull();
+    expect(onB()).toBeNull();
+  });
+
+  it.each(['draw_generated', 'draw_discarded'])('forgetting a competition on %s drops its own starts so a redrawn match asks again', async (eventType) => {
+    let onEvent;
+    window.API.fetchCourtMatches = vi.fn(async () => null);
+    window.API.subscribeToEvents = vi.fn((cb) => { onEvent = cb; return () => {}; });
+    const { feed } = await mount(LUNCH_ON);
+    await tap(startButtons()[0]);
+    expect(pauseEndQuestion({ compId: 'c1', matchId: 'm3', label: '' })).toBeNull();
+
+    await act(async () => { onEvent({ type: eventType, data: { competitionId: 'c1' } }); });
+    await feed([waits('m2', '13:00'), waits('m3', '13:10')]);
+    expect(pauseEndQuestion({ compId: 'c1', matchId: 'm2', label: '' })).toMatchObject({ kind: 'ends' });
+    expect(pauseEndQuestion({ compId: 'c1', matchId: 'm3', label: '' })).toMatchObject({ kind: 'ends' });
   });
 });
 

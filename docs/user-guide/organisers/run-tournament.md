@@ -314,7 +314,7 @@ The page can only warn you when it can check. If the app cannot read the tournam
 
 ## Announcements
 
-Click **Announce** from the dashboard to broadcast a short message to every viewer. Choose a duration of 5, 10, 15, or 30 minutes; the message clears itself automatically when the time expires. It appears as an overlay on the viewer and display screens. Spectators who allow browser notifications can receive it in the background.
+Click **Announce** from the dashboard to broadcast a short message to every viewer. Choose a duration of 5, 10, 15, or 30 minutes; the message clears itself automatically when the time expires. It appears as an overlay on the public viewer. Display screens, such as a court's TV board or the lobby screen, do not show it. Spectators who allow browser notifications can receive it in the background.
 
 While any competition hides competitor names, the announcement box carries a short warning. What you type is shown to everyone exactly as typed, and the app does not check it for names. The awards note in the tournament details carries the same warning. Refer to [Hide competitor names from the public](hide-competitor-names.md).
 

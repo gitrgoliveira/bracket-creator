@@ -117,7 +117,7 @@ The court operator reads one sentence saying which of these happened, for exampl
 
 **Call to court**, on the **Next** card or on an **Upcoming** row, calls the two competitors. It is optional, and it does not start the match. One tap does two things:
 
-- **It announces the match.** A banner such as "Now calling Aoki and Mori to Shiaijo A." shows on the public viewer and the court displays for five minutes. Spectators who allow browser notifications receive it too. A competition that hides names calls the competitors by number.
+- **It announces the match.** A banner such as "Now calling Aoki and Mori to Shiaijo A." shows on the public viewer for five minutes. Spectators who allow browser notifications receive it too. Display screens, such as the court's TV board and the lobby screen, do not show the banner. A competition that hides names calls the competitors by number.
 - **It marks the match as Called.** The server keeps the mark on the match, so it is still there after a reload, and every court console shows it. It lasts until the match starts, however long that takes.
 
 On the console that made the call, the line under the **Next** card reads "Announced to spectators. Start the match when both are at the line." while the banner's five minutes run. Otherwise it reads "Start the match when both are at the line. Call again if they have not come." The button on a called match reads **Call again**. It sends a new banner, and the match keeps one mark. Calling one match does not undo the call of another.

@@ -12,7 +12,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectCourtPace, paceClockMinutes } from '../court_pace.jsx';
+import { projectCourtPace, paceClockMinutes, stampMinutesOfDay } from '../court_pace.jsx';
 import { compareCourtQueue } from '../court_queue.jsx';
 import { isTeamDefaultWinDecision } from '../team_default_credit.jsx';
 
@@ -78,17 +78,20 @@ function paceOf(entries, now, stops = []) {
 
 // The finished matches of rule 5, as Go's keepPaceFinished picks them: from the
 // last in court order back to the first with a bout, a finish at or after its
-// plan and a slot, and every one that ended a pause. Checked against the shared
-// table below, so the random days use the window's own cut.
+// plan, no start stamp before its plan and a slot, and every one that ended a
+// pause. Checked against the shared table below, so the random days use the
+// window's own cut.
 function keptFinished(entries) {
     const kept = new Set();
     let found = false;
     for (const e of entries.filter(isFinished).toSorted(compareCourtQueue).toReversed()) {
         if (!found || e.endedPause) kept.add(e.matchId);
         const planned = paceClockMinutes(e.scheduledAt);
-        const at = new Date(e.modifiedAt);
-        const finish = at.getHours() * 60 + at.getMinutes() + at.getSeconds() / 60;
-        found = found || (!e.noBout && planned !== null && e.slotMinutes > 0 && e.modifiedAt > 0 && finish >= planned);
+        const finish = stampMinutesOfDay(e.modifiedAt);
+        const started = stampMinutesOfDay(e.startedAt);
+        found = found || (!e.noBout && planned !== null && e.slotMinutes > 0
+            && finish !== null && finish >= planned
+            && (started === null || started >= planned));
     }
     return kept;
 }

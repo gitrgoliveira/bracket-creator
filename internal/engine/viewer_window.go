@@ -42,15 +42,18 @@ import (
 //     estimate reads: how late the court runs, and whether a pause is over
 //     there. The window keeps the court's finished matches from the last in
 //     court order back to and including the first that had a bout, a finish
-//     stamp (ModifiedAt, time of day) at or after its planned start and a
-//     positive slot, and all of them when none does. A kiken, fusenpai or
-//     fusensho of a match that was never started had no bout: it says nothing
-//     about a pause, so the walk goes on past it. A match that ended a pause
-//     (EndedPause) is kept however many finished after it, or the pause would
-//     come back on the home alone. The estimate over the window then equals
-//     the one over the full data (testdata/pace_finished_cases.json, read by
-//     the Go and the JS tests). A finished match kept here is never a stage
-//     and does not count toward rule 3.
+//     stamp (ModifiedAt, time of day) at or after its planned start, no start
+//     stamp (StartedAt, time of day) before its planned start, and a positive
+//     slot, and all of them when none does. A kiken, fusenpai or fusensho of
+//     a match that was never started had no bout: it says nothing about a
+//     pause, so the walk goes on past it. A match started before its planned
+//     start may have begun before a pause its plan comes after, so the walk
+//     goes on past it too. A match that ended a pause (EndedPause) is kept
+//     however many finished after it, or the pause would come back on the home
+//     alone. The estimate over the window then equals the one over the full
+//     data (testdata/pace_finished_cases.json, read by the Go and the JS
+//     tests). A finished match kept here is never a stage and does not count
+//     toward rule 3.
 //
 // The window's DAY: queues are keyed by (Competition.Date, court), and the
 // window reads the earliest date, today or later, that still holds a running
@@ -64,7 +67,7 @@ import (
 // match left waiting on an earlier day in place of today's. A blank or
 // unreadable competition date belongs to no day the window can tell apart, so
 // it is always in the window's day, as the pace projects an undated court-day.
-// Now and the finish stamps are read in now's time zone (the server's,
+// Now and the start and finish stamps are read in now's time zone (the server's,
 // time.Local, as state.RevealExpiry reads it).
 const (
 	// ViewerWindowEdgeMinutes: a waiting match of today planned at most this
@@ -152,6 +155,7 @@ func (w ViewerWindowMatches) keep(compID, matchID string) {
 // windowEntry is one court queue entry with what the pace reads beside it.
 type windowEntry struct {
 	state.CourtQueueEntry
+	startedAt  int64
 	modifiedAt int64
 	slot       int
 	// called: the competition's matches are called to a shiaijo, so its
@@ -262,21 +266,20 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 		for i, e := range own {
 			we := windowEntry{CourtQueueEntry: e, called: called}
 			var decision string
-			var startedAt int64
 			if i < len(c.PoolMatches) {
 				m := &c.PoolMatches[i]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.PoolSlotMinutes
 				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
-				decision, startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
+				decision, we.startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
 			} else {
 				m := bracketMatches[i-len(c.PoolMatches)]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.KnockoutSlotMinutes
 				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
-				decision, startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
+				decision, we.startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
 			}
-			we.noBout = startedAt <= 0 && domain.IsDefaultWinDecisionStr(decision)
+			we.noBout = we.startedAt <= 0 && domain.IsDefaultWinDecisionStr(decision)
 			entries = append(entries, we)
 		}
 	}
@@ -406,16 +409,25 @@ func keepPaceFinished(entries []windowEntry, inDay func(string) bool, loc *time.
 	}
 }
 
+// paceStampMinutes returns the time of day of a millisecond stamp in loc, in
+// minutes (seconds included).
+func paceStampMinutes(ms int64, loc *time.Location) float64 {
+	at := time.UnixMilli(ms).In(loc)
+	return float64(at.Hour()*60+at.Minute()) + float64(at.Second())/60
+}
+
 // paceReadsFinished reports whether the walk back over a court's finished
 // matches may end at e: a match with a bout, a planned start, a positive slot,
-// and a finish stamp whose time of day (seconds included) is at or after the
-// planned start.
+// a finish stamp whose time of day (seconds included) is at or after the
+// planned start, and, when it carries a start stamp, a start stamp at or after
+// the planned start too.
 func paceReadsFinished(e windowEntry, loc *time.Location) bool {
 	planned, ok := state.ParseClockMinutes(e.ScheduledAt)
 	if !ok || e.noBout || e.slot <= 0 || e.modifiedAt <= 0 {
 		return false
 	}
-	at := time.UnixMilli(e.modifiedAt).In(loc)
-	finished := float64(at.Hour()*60+at.Minute()) + float64(at.Second())/60
-	return finished >= float64(planned)
+	if paceStampMinutes(e.modifiedAt, loc) < float64(planned) {
+		return false
+	}
+	return e.startedAt <= 0 || paceStampMinutes(e.startedAt, loc) >= float64(planned)
 }

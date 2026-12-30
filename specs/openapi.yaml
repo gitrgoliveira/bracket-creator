@@ -10711,9 +10711,9 @@ paths:
         bracket match a kept match feeds, with its "Winner of ..." sides; and
         per court the finished matches the estimated start times read: from
         the last in court order back to the last one with a bout that finished
-        at or after its planned start, going on past a kiken, fusenpai or
-        fusensho of a match that was never started, and every match with
-        `endedPause`.
+        at or after its planned start and was not started before it, going on
+        past a kiken, fusenpai or fusensho of a match that was never started,
+        and every match with `endedPause`.
         The window's day is the earliest date, today or later, that still
         holds a running or waiting match. When there is none, it is the latest
         date, today or later, that holds a finished match of a competition

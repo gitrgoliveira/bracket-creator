@@ -1,5 +1,5 @@
 {
-  "about": "The finished matches the viewer window keeps for the home's pace estimate (engine.ViewerWindow rule 5). Each case is one court of one day: the competitions on it, their matches in draw order, the clock, and which finished matches the window keeps. The Go test (viewer_window_test.go) asserts ViewerWindow keeps exactly those finished matches; the JS test (pace_finished_cases.test.jsx) asserts projectCourtPace gives the same drift and projections over the full list as over the list without the finished matches the window leaves out. Times are local to the day below; finishedAt is the finish stamp (modifiedAt) as HH:MM or HH:MM:SS, null for an unstamped match; startedAt is when the match started, left out for one whose result was entered without a start; decision is the wire decision and endedPause the operator's answer that the pause was over, both left out when absent. A kiken, fusenpai or fusensho with no startedAt had no bout, so the window keeps finished matches back past it; a match with endedPause is kept wherever it stands.",
+  "about": "The finished matches the viewer window keeps for the home's pace estimate (engine.ViewerWindow rule 5). Each case is one court of one day: the competitions on it, their matches in draw order, the clock, and which finished matches the window keeps. The Go test (viewer_window_test.go) asserts ViewerWindow keeps exactly those finished matches; the JS test (pace_finished_cases.test.jsx) asserts projectCourtPace gives the same drift and projections over the full list as over the list without the finished matches the window leaves out. Times are local to the day below; finishedAt is the finish stamp (modifiedAt) as HH:MM or HH:MM:SS, null for an unstamped match; startedAt is when the match started, left out for one whose result was entered without a start; decision is the wire decision and endedPause the operator's answer that the pause was over, both left out when absent. A kiken, fusenpai or fusensho with no startedAt had no bout, and a match whose startedAt is before its scheduledAt may have begun before a pause its plan comes after, so the window keeps finished matches back past either; a match with endedPause is kept wherever it stands.",
   "date": "05-12-2026",
   "court": "A",
   "cases": [
@@ -135,6 +135,18 @@
         { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:40", "finishedAt": "12:50", "endedPause": true },
         { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "13:00", "startedAt": "13:01", "finishedAt": "13:12" },
         { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "13:10" }
+      ],
+      "kept": ["f1", "f2"]
+    },
+    {
+      "name": "a match started before its planned start is walked past to an earlier bout",
+      "now": "12:30",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f0", "competitionId": "c1", "status": "completed", "scheduledAt": "11:40", "startedAt": "11:45", "finishedAt": "11:54" },
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:13", "finishedAt": "12:20" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "12:10", "startedAt": "11:55", "finishedAt": "12:12" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "13:00" }
       ],
       "kept": ["f1", "f2"]
     },

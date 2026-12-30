@@ -409,7 +409,7 @@ export function courtPaceEntriesOf(competitions) {
 // with the stops `tournament` puts on it. Entries are projectCourtPace's, each
 // with its date and court. Returns a Map from courtQueueKey(date, court) to
 // that court-day's projectCourtPace answer.
-export function projectCourtDays(entries, { now, today, tournament, slotOf } = {}) {
+function projectCourtDays(entries,{ now, today, tournament, slotOf } = {}) {
     const todayStr = (today || "").trim();
     const groups = new Map();
     for (const e of entries || []) {

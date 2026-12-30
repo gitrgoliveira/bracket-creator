@@ -600,9 +600,10 @@ export function useCourtStart({
             m = fresh;
             return true;
         };
+        // A running bout that cannot be sent back stops the pick here.
+        if (cur && !isSame && typeof window.API?.revertMatchToQueue !== "function") return;
         if (startsPick) {
             if (cur && !isSame) {
-                if (!window.API || typeof window.API.revertMatchToQueue !== "function") return;
                 // bc-stpf: a start the server would refuse leaves the running
                 // bout running, so the check comes before anything is sent back.
                 if (!(await startMayFollowSendBack(m, cur, pick))) return;
@@ -629,7 +630,6 @@ export function useCourtStart({
             // eligibility gate, so a stale cross-match ineligibility can't
             // silently 409 the defer. If the revert fails we surface a toast and
             // must NOT start the pick.
-            if (!window.API || typeof window.API.revertMatchToQueue !== "function") return;
             // bc-evts (the governing rule): the send back is the outbox's and
             // nothing waits for its answer. The pick's start is queued right
             // after it, naming it (`after`), so the outbox sends the start only

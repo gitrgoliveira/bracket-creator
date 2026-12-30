@@ -389,3 +389,68 @@ describe('while the call is out', () => {
         expect(out.bracket.rounds[0][0].call).toBeUndefined();
     });
 });
+
+describe('another tab sends the call', () => {
+    const STARTED = 'Pool A match 1 has already started, so there is no need to call it.';
+    const queueKey = `bc_write_queue_v2:${TOURNAMENT_ID}`;
+    const answerKey = (key) => `bc_entry_answer_v1:${TOURNAMENT_ID}:${key}`;
+    const shareRefusal = (key, enqueuedAt, match = wire({ status: 'running', modifiedAt: NOW + 5, scoreVersion: 1 })) => {
+        const body = refuses('not_callable', STARTED, match)[1];
+        _lsStore[answerKey(key)] = JSON.stringify({
+            at: Date.now(), tab: 'other-tab', enqueuedAt, outcome: { value: body },
+        });
+        return body;
+    };
+
+    it('via storage event: runs onRefusal once with the refusal error, reverts the mark and raises no alert', async () => {
+        const { _onStoredQueueChanged } = await import('../api_client_enqueue.jsx');
+        const alerts = alertsHeard();
+        const heard = [];
+        const res = await call({ onRefusal: (e) => { heard.push(e); return true; } });
+        await tick(0);
+        const [entry] = stored();
+        const oldRaw = _lsStore[queueKey];
+        const body = shareRefusal(res.key, entry.enqueuedAt);
+        _lsStore[queueKey] = '[]';
+
+        _onStoredQueueChanged(oldRaw, '[]');
+        await expect(res.settled).resolves.toEqual(body);
+        expect(heard.map((e) => [e.message, e.reason])).toEqual([[STARTED, 'not_callable']]);
+        expect(shown()).toMatchObject({ status: 'running' });
+        expect(shown().call).toBeUndefined();
+        expect(alerts).toEqual([]);
+    });
+
+    it('via _settleAnsweredElsewhere: runs onRefusal once with the refusal error, reverts the mark and raises no alert', async () => {
+        const { _settleAnsweredElsewhere } = await import('../api_client_queue.jsx');
+        const alerts = alertsHeard();
+        const heard = [];
+        const res = await call({ onRefusal: (e) => { heard.push(e); return true; } });
+        await tick(0);
+        const [entry] = stored();
+        const body = shareRefusal(res.key, entry.enqueuedAt);
+
+        expect(_settleAnsweredElsewhere('c1:Pool A-0')).toBe(true);
+        await expect(res.settled).resolves.toEqual(body);
+        expect(heard.map((e) => [e.message, e.reason])).toEqual([[STARTED, 'not_callable']]);
+        expect(shown()).toMatchObject({ status: 'running' });
+        expect(shown().call).toBeUndefined();
+        expect(alerts).toEqual([]);
+    });
+
+    it('does not run onRefusal for a shared clock_skew answer', async () => {
+        const { _settleAnsweredElsewhere } = await import('../api_client_queue.jsx');
+        const heard = [];
+        const res = await call({ onRefusal: (e) => { heard.push(e); return true; } });
+        await tick(0);
+        const [entry] = stored();
+        _lsStore[answerKey(res.key)] = JSON.stringify({
+            at: Date.now(), tab: 'other-tab', enqueuedAt: entry.enqueuedAt,
+            outcome: { value: { applied: false, reason: 'clock_skew' } },
+        });
+
+        expect(_settleAnsweredElsewhere('c1:Pool A-0')).toBe(true);
+        await tick(0);
+        expect(heard).toEqual([]);
+    });
+});

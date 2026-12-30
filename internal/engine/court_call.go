@@ -175,6 +175,8 @@ func notCallable(comp *state.Competition, bracket *state.Bracket, m *state.Match
 		return fmt.Sprintf("%s has already started, so there is no need to call it.", SentenceCase(label))
 	case m.Status != state.MatchStatusScheduled:
 		return fmt.Sprintf("%s is already finished. Call the next match instead.", SentenceCase(label))
+	case m.Court == "":
+		return fmt.Sprintf("%s is not on a shiaijo yet. Give it a shiaijo first.", SentenceCase(label))
 	case !state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID):
 		return fmt.Sprintf("%s does not have both competitors yet. Call it once the matches before it are finished.", SentenceCase(label))
 	}
@@ -205,4 +207,29 @@ func notCallable(comp *state.Competition, bracket *state.Bracket, m *state.Match
 		return oneBarred(m.SideB, m.SideA, b)
 	}
 	return ""
+}
+
+// syncEndedCall copies the saved call mark onto result when the store's saver
+// ended a standing call on its own copy (savePoolMatchesLocked /
+// saveBracketLocked), so a door's 200 answer carries the exact Call (On: false
+// and saved At) that is stored and pushed.
+func (e *Engine) syncEndedCall(h state.StoreTx, compID, matchID string, inPool bool, result *state.MatchResult) {
+	if result == nil || result.Call == nil || !result.Call.On || result.IsCalled() {
+		return
+	}
+	if inPool {
+		ms, err := h.LoadPoolMatches(compID)
+		if err == nil {
+			if m, ok := findPoolMatch(ms, matchID); ok {
+				result.Call = m.Call.Clone()
+			}
+		}
+		return
+	}
+	b, err := h.LoadBracket(compID)
+	if err == nil && b != nil {
+		if bm := findBracketMatchInBracket(b, matchID); bm != nil {
+			result.Call = bm.Call.Clone()
+		}
+	}
 }

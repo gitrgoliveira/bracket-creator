@@ -382,6 +382,32 @@ func TestCourtCall_Refusals(t *testing.T) {
 		assert.Contains(t, a.Message, "does not have both competitors yet")
 	})
 
+	t.Run("a match with no shiaijo", func(t *testing.T) {
+		onEachCallHome(t, func(t *testing.T, w *callWorld, compID, matchID, _ string) {
+			require.NoError(t, w.store.WithTransaction(compID, func(tx state.StoreTx) error {
+				if compID == "cc-pool" {
+					_, err := tx.UpdatePoolMatchByID(compID, matchID, func(m *state.MatchResult) error {
+						m.Court = ""
+						return nil
+					})
+					return err
+				}
+				_, err := tx.UpdateBracketMatchByID(compID, matchID, func(m *state.BracketMatch) {
+					m.Court = ""
+				})
+				return err
+			}))
+			a := w.put(t, compID, matchID, ccCallBody(true, "", w.tick()))
+			assert.False(t, a.Applied)
+			assert.Equal(t, engine.CourtCallNotCallable, a.Reason)
+			assert.Contains(t, a.Message, "Give it a shiaijo first.")
+			assert.Nil(t, w.stored(t, compID, matchID).Call)
+
+			undo := w.put(t, compID, matchID, ccCallBody(false, "", w.tick()))
+			assert.True(t, undo.Applied, undo.Message)
+		})
+	})
+
 	t.Run("the undo of a barred competitor's call is recorded", func(t *testing.T) {
 		onEachCallHome(t, func(t *testing.T, w *callWorld, compID, matchID, court string) {
 			w.put(t, compID, matchID, ccCallBody(true, court, w.tick()))
@@ -612,10 +638,14 @@ func TestCourtCall_EveryDoorCarriesTheCall(t *testing.T) {
 			score("finish", ccKOMatch, map[string]any{"status": "completed", "winner": ccAlice.Name, "winnerId": ccAlice.ID, "ipponsA": []string{"M"}}),
 		}},
 		{"a decision before the start", "cc-ko", ccKOMatch, "B", []ccDoor{decision("fusenpai")}},
+		{"a pool decision before the start", "cc-pool", ccPoolMatch, "A", []ccDoor{decision("fusenpai")}},
 		{"a move to another shiaijo", "cc-ko", ccKOMatch, "B", []ccDoor{plain("move", http.MethodPut, "court", map[string]any{"court": "G"}, false)}},
 		{"engi", "cc-engi", ccKOMatch, "C", []ccDoor{
 			start(ccKOMatch),
 			score("count", ccKOMatch, map[string]any{"status": "running", "flagsA": 1, "flagsB": 1}),
+			score("finish", ccKOMatch, map[string]any{"status": "completed", "flagsA": 2, "flagsB": 1}),
+		}},
+		{"an engi finish before the start", "cc-engi", ccKOMatch, "C", []ccDoor{
 			score("finish", ccKOMatch, map[string]any{"status": "completed", "flagsA": 2, "flagsB": 1}),
 		}},
 		{"a representative bout", "cc-team", ccKOMatch, "D", []ccDoor{
@@ -644,12 +674,12 @@ func TestCourtCall_EveryDoorCarriesTheCall(t *testing.T) {
 				before := w.pushes(t, tc.comp, tc.match)
 				rec := w.admin(d.method, ccPath(tc.comp, tc.match, d.door), d.body(w))
 				require.Equal(t, http.StatusOK, rec.Code, "%d %s: %s", i, d.name, rec.Body.String())
-				if d.answers {
-					assertAnswerNotCalled(t, d.name, rec.Body.Bytes())
-				}
 				stored := w.stored(t, tc.comp, tc.match)
 				require.NotNil(t, stored.Call, "%d %s keeps the mark's time", i, d.name)
 				assert.False(t, stored.Call.On, "%d %s ends the call", i, d.name)
+				if d.answers {
+					assertAnswerNotCalled(t, d.name, rec.Body.Bytes(), stored.Call)
+				}
 				if d.namesOnly {
 					sent := w.pushes(t, tc.comp, tc.match)
 					require.Greater(t, len(sent), len(before), "%d %s is pushed", i, d.name)
@@ -689,7 +719,7 @@ func TestCourtCall_EveryDoorCarriesTheCall(t *testing.T) {
 			for _, send := range []string{"first", "again"} {
 				rec := w.admin(d.method, ccPath("cc-team", ccKOMatch, "daihyosen"), body)
 				require.Equal(t, http.StatusOK, rec.Code, "%s %s: %s", d.method, send, rec.Body.String())
-				assertAnswerNotCalled(t, d.method+" "+send, rec.Body.Bytes())
+				assertAnswerNotCalled(t, d.method+" "+send, rec.Body.Bytes(), w.stored(t, "cc-team", ccKOMatch).Call)
 			}
 		}
 	})
@@ -702,13 +732,13 @@ func TestCourtCall_EveryDoorCarriesTheCall(t *testing.T) {
 		rec := w.admin(http.MethodPut, ccPath("cc-pool", ccPoolMatch, "score"), early)
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		require.Contains(t, rec.Body.String(), `"applied":false`)
-		assertAnswerNotCalled(t, "a held write", rec.Body.Bytes())
+		assertAnswerNotCalled(t, "a held write", rec.Body.Bytes(), w.stored(t, "cc-pool", ccPoolMatch).Call)
 	})
 }
 
 // assertAnswerNotCalled finds the match in a door's 200, at the top or under
-// match or result, and checks that it carries the mark, which no longer stands.
-func assertAnswerNotCalled(t *testing.T, door string, body []byte) {
+// match or result, and checks that its call mark matches the stored ended call.
+func assertAnswerNotCalled(t *testing.T, door string, body []byte, want *state.CourtCall) {
 	t.Helper()
 	var wrap struct {
 		Match  json.RawMessage `json:"match"`
@@ -724,7 +754,8 @@ func assertAnswerNotCalled(t *testing.T, door string, body []byte) {
 	var m state.MatchResult
 	require.NoError(t, json.Unmarshal(raw, &m), "%s: %s", door, raw)
 	require.NotNil(t, m.Call, "%s answers a match with no call: %s", door, raw)
-	assert.False(t, m.IsCalled(), "%s answers a match that is still called: %s", door, raw)
+	assert.False(t, m.Call.On, "%s answers a call still marked on: %s", door, raw)
+	assert.Equal(t, want, m.Call, "%s answers a different call than stored: %s", door, raw)
 }
 
 // requirePushedAsStored waits for a push newer than before whose match carries

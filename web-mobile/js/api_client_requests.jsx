@@ -750,13 +750,27 @@ export function _doorValue(d, body) {
     }
 }
 
-// The Error a door's `settled` rejects with: the one the direct call threw.
-// A refusal that carries the operator's sentence, as an Error: the server's
-// `reasonHuman`, else its raw reason or code. The score and decision doors'
-// ineligible arms and the start check (API.checkStart) read it alike, so a
-// start the check refuses shows the sentence the start itself would.
+// _reasonHumanError: a refusal that carries the operator's sentence, as an
+// Error: the server's `reasonHuman`, else its raw reason or code. The score
+// and decision doors' ineligible arms and the start check (API.checkStart) read
+// it alike, so a start the check refuses shows the sentence the start itself
+// would.
 export function _reasonHumanError(b, fallback) {
     return new Error(b.reasonHuman || b.reason || b.error || fallback);
+}
+
+// _calledRefusal: the Error a refused call to court, or undo of one, settles
+// with (mp-pk7t): the server's sentence when it sent one. A 404 is a match the
+// draw no longer holds, whose own words name it by its id.
+export function _calledRefusal(d, status, b) {
+    const undo = !(d.payload && d.payload.called);
+    let sentence = b.message;
+    if (!sentence && status === 404) sentence = START_CHECK_NOT_FOUND_MESSAGE;
+    if (!sentence) sentence = undo ? 'Check whether the match still shows as called.' : 'Check the match, and call it again if it is still waiting.';
+    const err = new Error(sentence);
+    const reason = b.reason || b.error;
+    if (reason) err.reason = reason;
+    return err;
 }
 
 // parseSkippedCompetitionsHeader parses the server's X-Skipped-Competitions

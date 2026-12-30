@@ -12,12 +12,10 @@
 // Any court console does so, whichever one called, after a reload too. An
 // announcement that ends or is dismissed never un-calls the match.
 //
-// The page keeps callIdsRef and withdrawCallRef and passes them in, because
-// its court feed handler, set up before this hook is called, reads them when
-// a push names another court: callIdsRef says whether this console holds a
-// call for the match, and withdrawCallRef, bound by this hook's layout effect
-// to the render's withdrawCall, takes it down. The handler runs on an event,
-// after the commit, so the ref is bound by then.
+// The page keeps withdrawCallRef and passes it in, because its court feed
+// handler, set up before this hook is called, calls it when a push names
+// another court. That ref is bound by this hook's layout effect to the
+// render's withdrawCall, and the handler runs on an event after the commit.
 
 import { serverNowMs } from './server_clock.jsx';
 import { acceptTap } from './tap_guard.jsx';
@@ -37,7 +35,7 @@ const { useState, useEffect, useRef } = React;
 export const CALL_MINUTES = 5;
 
 export function useCourtCalls({
-    court, password, showToast, mountedRef, callIdsRef, withdrawCallRef,
+    court, password, showToast, mountedRef, withdrawCallRef,
     courtComps, courtCompetitions, courtMatchesRaw, tournament, controlRef,
 }) {
     // One timer per announced match, for the end of the announcement kept for
@@ -66,6 +64,15 @@ export function useCourtCalls({
     const callSeqRef = useRef(0);
     // The court's matches as last rendered, for a call answered after a question.
     const courtMatchesRef = useRef(courtMatchesRaw);
+    // The newest announcement this console made per match (Call to court), keyed
+    // by matchKey, as { id, msg, endsAt, answered, seq }: the announcement id
+    // the device made and the text sent, so the call can be withdrawn once its
+    // match leaves scheduled (bc-cdbl), and when its time is over (endsAt, in
+    // the server's clock frame: made-at plus CALL_MINUTES until the server
+    // answers, then the expiry it answered). A reload forgets them; the
+    // 5-minute expiry is the backstop. The Called mark is not here: it is on
+    // the match.
+    const callIdsRef = useRef(new Map());
     // The announcement each standing call on this court names, per match key,
     // whichever console made it.
     const markCallsRef = useRef(new Map());
@@ -293,10 +300,11 @@ export function useCourtCalls({
             callsChanged();
             takeDown(entry.id, entry.msg);
         }
-        if (ownOnly) return;
         const mark = markCallsRef.current.get(key);
+        const sameAsOwn = !!(mark && entry && entry.id === mark.id);
+        if (ownOnly && !sameAsOwn) return;
         markCallsRef.current.delete(key);
-        if (mark && !(entry && entry.id === mark.id)) takeDown(mark.id, mark.msg);
+        if (mark && !sameAsOwn) takeDown(mark.id, callMessage(mark.match));
     };
     React.useLayoutEffect(() => {
         withdrawCallRef.current = withdrawCall;
@@ -313,7 +321,7 @@ export function useCourtCalls({
     useEffect(() => {
         for (const m of courtMatchesRaw) {
             const id = isMatchCalled(m) && m.call.announcementId;
-            if (id) markCallsRef.current.set(matchKey(m), { id, msg: callMessage(m), compId: m.compId, matchId: m.id });
+            if (id) markCallsRef.current.set(matchKey(m), { id, match: m, compId: m.compId, matchId: m.id });
         }
         const calls = new Map([...markCallsRef.current, ...callIdsRef.current]);
         if (calls.size === 0) return;
@@ -341,7 +349,7 @@ export function useCourtCalls({
             }
             if (m && !isMatchCalled(m)) markCallsRef.current.delete(key);
         }
-    }, [courtMatchesRaw, courtCompetitions, courtComps, court, callIdsRef, withdrawCallRef]);
+    }, [courtMatchesRaw, courtCompetitions, courtComps, court, withdrawCallRef]);
 
     return { callingKey, isAnnounced, callToCourt, undoCall, withdrawCall };
 }

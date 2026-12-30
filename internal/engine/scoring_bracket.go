@@ -43,6 +43,7 @@ func (e *Engine) recordBracketMatchResultLog(h state.StoreTx, compId string, mat
 		return ierr
 	})
 	if err == nil {
+		e.syncEndedCall(h, compId, matchId, false, result)
 		e.restoreForceReopened(h, compId, reopened)
 		e.recordRepPickClears(h, compId, clears, reopened)
 	}

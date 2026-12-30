@@ -91,14 +91,47 @@ func (b *Bracket) endStaleCalls(now time.Time) {
 	})
 }
 
+// callMarks reads the call mark, standing or ended, of every match in a live
+// pool-matches.csv or bracket.json, by match id. A file that does not parse
+// answers none, so a broken competition can still be restored over.
+func callMarks(name string, raw []byte) map[string]*CourtCall {
+	marks := map[string]*CourtCall{}
+	keep := func(id string, c *CourtCall) {
+		if c != nil {
+			marks[id] = c
+		}
+	}
+	switch name {
+	case "pool-matches.csv":
+		ms, err := parsePoolMatchesBytes(raw)
+		if err != nil {
+			return nil
+		}
+		for i := range ms {
+			keep(ms[i].ID, ms[i].Call)
+		}
+	case "bracket.json":
+		b, err := parseBracketBytes(raw)
+		if err != nil {
+			return nil
+		}
+		b.eachMatch(func(m *BracketMatch) { keep(m.ID, m.Call) })
+	}
+	return marks
+}
+
 // endCallsInBackup returns a backup's file, named inside its competition's
 // folder, with every standing call ended: a backup says nothing about who is
-// called now. A file with no standing call, or that holds no matches, is
-// returned as it is, byte for byte.
-func endCallsInBackup(name string, raw []byte, now time.Time) ([]byte, error) {
+// called now. A match the live folder holds a mark for (live, by match id)
+// takes that mark, ended, which is later than anything an open page holds, so
+// the page drops its mark. A file with nothing to end, or that holds no
+// matches, is returned as it is, byte for byte.
+func endCallsInBackup(name string, raw []byte, live map[string]*CourtCall, now time.Time) ([]byte, error) {
 	ended := false
-	end := func(call **CourtCall) {
-		if *call != nil && (*call).On {
+	end := func(id string, call **CourtCall) {
+		if c := live[id]; c != nil {
+			*call, ended = c.Ended(now), true
+		} else if *call != nil && (*call).On {
 			*call, ended = (*call).Ended(now), true
 		}
 	}
@@ -109,7 +142,7 @@ func endCallsInBackup(name string, raw []byte, now time.Time) ([]byte, error) {
 			return nil, err
 		}
 		for i := range ms {
-			end(&ms[i].Call)
+			end(ms[i].ID, &ms[i].Call)
 		}
 		if ended {
 			return encodePoolMatchesCSV(ms)
@@ -119,7 +152,7 @@ func endCallsInBackup(name string, raw []byte, now time.Time) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		b.eachMatch(func(m *BracketMatch) { end(&m.Call) })
+		b.eachMatch(func(m *BracketMatch) { end(m.ID, &m.Call) })
 		if ended {
 			return json.MarshalIndent(b, "", "  ")
 		}

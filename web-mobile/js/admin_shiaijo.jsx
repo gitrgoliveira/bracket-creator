@@ -159,16 +159,6 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // first (leaveEditorConfirmed), and Send back to queue says so in its own
     // confirm.
     const editorUnsavedRef = useRef(null);
-    // The newest announcement this console made per match (Call to court), keyed
-    // by matchKey, as { id, msg, endsAt, answered, seq }: the announcement id
-    // the device made and the text sent, so the call can be withdrawn once its
-    // match leaves scheduled (bc-cdbl), and when its time is over (endsAt, in
-    // the server's clock frame: made-at plus CALL_MINUTES until the server
-    // answers, then the expiry it answered). A reload forgets them; the
-    // 5-minute expiry is the backstop. The Called mark is not here: it is on
-    // the match. Declared ahead of the court feed's handler, which withdraws
-    // one; the calls hook (useCourtCalls, admin_shiaijo_calls.jsx) keeps it.
-    const callIdsRef = useRef(new Map());
     // Bound by the calls hook's layout effect to the render's withdrawCall,
     // for the court feed's handler below, which is set up before that hook is
     // called and runs on an event, after the commit has bound it.
@@ -503,13 +493,15 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                     }
                     if (event.type === "match_updated") {
                         showRunningPush(event);
-                        // A push naming another court takes this console's call down.
+                        // A push naming another court takes any call for the
+                        // match down, whether this console made it or another
+                        // did.
                         const d = event.data;
                         const { court: pushedCourt, mid } = eventMatchCourt(d);
                         if (pushedCourt !== null && d.competitionId != null && mid != null) {
                             const key = matchKey({ compId: d.competitionId, id: mid });
-                            if (callIdsRef.current.has(key) && pushedCourt !== String(court || "")) {
-                                if (withdrawCallRef.current) withdrawCallRef.current(key);
+                            if (pushedCourt !== String(court || "") && withdrawCallRef.current) {
+                                withdrawCallRef.current(key);
                             }
                         }
                     }
@@ -968,7 +960,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // Call to court, Undo call and the withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
     const { callingKey, isAnnounced, callToCourt, undoCall, withdrawCall } = useCourtCalls({
-        court, password, showToast, mountedRef, callIdsRef, withdrawCallRef,
+        court, password, showToast, mountedRef, withdrawCallRef,
         courtComps, courtCompetitions, courtMatchesRaw, tournament, controlRef,
     });
 

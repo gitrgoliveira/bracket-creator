@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -773,6 +774,11 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 			return w2.plan, &RestoreError{Code: RestoreCodePendingWriteUnsettled, CompetitionIDs: []string{id}, Err: err}
 		}
 	}
+	if !w2.plan.Undo {
+		if err := s.endStagedCallsLocked(tokenDir, w2); err != nil {
+			return w2.plan, err
+		}
+	}
 
 	// A folder with no config.md cannot be copied (the safety copy holds only
 	// competitions), so replacing or removing it would lose it silently.
@@ -934,9 +940,7 @@ func restoreJournalFor(w *restoreWork, live *restoreLiveState, ai *restoreArchiv
 }
 
 // stageRestore writes every file the swap moves in under tokenDir/new/, makes
-// tokenDir/old/, and fsyncs every staged file and folder. Every standing call
-// to court is ended on the way in (endCallsInBackup), except by an Undo, which
-// puts the folder back as it was before the restore.
+// tokenDir/old/, and fsyncs every staged file and folder.
 func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArchiveInfo, w *restoreWork, password string) error {
 	newRoot := filepath.Join(tokenDir, restoreNewDir)
 	dirs := map[string]struct{}{
@@ -965,7 +969,6 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 		paths = append(paths, p)
 	}
 	slices.Sort(paths)
-	now := s.now()
 	for _, t := range w.targets {
 		prefix := "competitions/" + t.srcID + "/"
 		for _, p := range paths {
@@ -989,12 +992,6 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 				// competition id (MatchHistoryEntry, ScoreLogLine), so a copy
 				// keeps them as they are.
 				if err != nil {
-					return unreadable(err)
-				}
-			}
-			if !w.plan.Undo {
-				var err error
-				if data, err = endCallsInBackup(rel, data, now); err != nil {
 					return unreadable(err)
 				}
 			}
@@ -1026,6 +1023,45 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 	for _, d := range all {
 		if err := syncDir(s.root, d); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// endStagedCallsLocked ends the calls to court in the staged competitions
+// (endCallsInBackup). An Undo skips it, putting the folder back as it was. It
+// runs under the restore locks with the pending WALs settled, so the live marks
+// it reads are the ones open pages hold.
+func (s *Store) endStagedCallsLocked(tokenDir string, w *restoreWork) error {
+	now := s.now()
+	for _, t := range w.targets {
+		for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
+			path := filepath.Join(tokenDir, restoreNewDir, "competitions", t.dstID, rel)
+			staged, err := s.readOptional(path)
+			if err != nil {
+				return err
+			}
+			if staged == nil {
+				continue
+			}
+			var live map[string]*CourtCall
+			if t.action == RestoreReplace {
+				raw, err := s.readOptional(s.compPath(t.dstID, rel))
+				if err != nil {
+					return err
+				}
+				live = callMarks(rel, raw)
+			}
+			data, err := endCallsInBackup(rel, staged, live, now)
+			if err != nil {
+				return &RestoreError{Code: RestoreCodeFileUnreadable, Path: "competitions/" + t.srcID + "/" + rel, CompetitionIDs: []string{t.srcID}, Err: err}
+			}
+			if bytes.Equal(data, staged) {
+				continue
+			}
+			if err := s.root.writeSynced(path, data, 0o600); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -183,6 +183,28 @@ func TestSetCourtCall_NotCallable(t *testing.T) {
 		f.id = f.bracket().Rounds[0][0].ID
 		f.refused(f.send(f.request(true, later())), CourtCallNotCallable)
 	})
+	t.Run("no shiaijo", func(t *testing.T) {
+		onEachHome(t, func(t *testing.T, f *callFix) {
+			require.NoError(t, f.store.WithTransaction(f.compID, func(tx state.StoreTx) error {
+				_, err := findMatchHome(tx, f.compID, f.id, func(h matchHome) error {
+					if h.Pool != nil {
+						h.Pool.Court = ""
+					} else {
+						h.Bracket.Court = ""
+					}
+					return h.Save()
+				})
+				return err
+			}))
+			res := f.send(f.request(true, later()))
+			f.refused(res, CourtCallNotCallable)
+			assert.Contains(t, res.Message, "Give it a shiaijo first.")
+			assert.Nil(t, res.Match.Call)
+
+			undo := f.send(f.request(false, later()+1))
+			assert.True(t, undo.Applied, undo.Message)
+		})
+	})
 }
 
 func TestSetCourtCall_ABarredCompetitorIsNotCalledButCanBeUndone(t *testing.T) {
@@ -527,4 +549,46 @@ func TestCourtCall_EveryResultBuiltFromAMatchCarriesACopy(t *testing.T) {
 		assert.Equal(t, call, got, name)
 		assert.NotSame(t, call, got, "%s shares the stored call", name)
 	}
+}
+
+// Ending a call inside the savers must also update the result returned to the
+// caller, so answers match what is stored and pushed (including At).
+func TestCourtCall_WriteResultCarriesEndedCall(t *testing.T) {
+	t.Run("start and finish", func(t *testing.T) {
+		onEachHome(t, func(t *testing.T, f *callFix) {
+			f.call(f.base)
+			r := startWrite()
+			r.ModifiedAt = serverNowMs()
+			require.NoError(t, f.write(f.id, r))
+			stored := f.match()
+			require.NotNil(t, stored.Call)
+			assert.False(t, stored.Call.On)
+			assert.Equal(t, stored.Call, r.Call)
+		})
+	})
+	t.Run("decision", func(t *testing.T) {
+		onEachHome(t, func(t *testing.T, f *callFix) {
+			f.call(f.base)
+			r, _, err := f.eng.RecordDecision(f.compID, f.id, "kiken-voluntary", "shiro", "", nil, serverNowMs())
+			require.NoError(t, err)
+			stored := f.match()
+			require.NotNil(t, stored.Call)
+			assert.False(t, stored.Call.On)
+			assert.Equal(t, stored.Call, r.Call)
+		})
+	})
+	t.Run("engi", func(t *testing.T) {
+		onEachHome(t, func(t *testing.T, f *callFix) {
+			comp := loadComp(t, f.store, f.compID)
+			comp.Engi = true
+			require.NoError(t, f.store.SaveCompetition(comp))
+			f.call(f.base)
+			rec, err := f.eng.recordEngiMatch(f.store, f.compID, f.id, 2, 1, "", "admin", serverNowMs(), nil, false)
+			require.NoError(t, err)
+			stored := f.match()
+			require.NotNil(t, stored.Call)
+			assert.False(t, stored.Call.On)
+			assert.Equal(t, stored.Call, rec.Call)
+		})
+	})
 }

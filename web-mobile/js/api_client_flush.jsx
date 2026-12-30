@@ -20,7 +20,7 @@ import { mintedAddId } from './minted_members.jsx';
 import {
     _refusalText, _refusalError, _reopenRefusal, _downstreamRefusalError, _courtBusyError,
     _leagueFinishedError, _lotsReplacedError, _replayRefusal, _serverKeepsRetrying, _doorValue,
-    _reasonHumanError, _fetchJson, LINEUP_NOT_REMOVED, START_CHECK_NOT_FOUND_MESSAGE,
+    _reasonHumanError, _calledRefusal, _fetchJson, LINEUP_NOT_REMOVED,
     requestHeaders, isOtherTournament, noteOtherTournament, otherTournamentOpen, readAuthConfig,
 } from './api_client_requests.jsx';
 import {
@@ -726,20 +726,6 @@ function _markWaitersHeld() {
         if (!d.held && !_inFlight.has(d) && blockedBases.has(_baseOf(key))) { d.held = true; marked = true; }
     }
     return marked;
-}
-
-// _calledRefusal: the Error a refused call to court, or undo of one, settles
-// with (mp-pk7t): the server's sentence when it sent one. A 404 is a match the
-// draw no longer holds, whose own words name it by its id.
-function _calledRefusal(d, status, b) {
-    const undo = !(d.payload && d.payload.called);
-    let sentence = b.message;
-    if (!sentence && status === 404) sentence = START_CHECK_NOT_FOUND_MESSAGE;
-    if (!sentence) sentence = undo ? 'Check whether the match still shows as called.' : 'Check the match, and call it again if it is still waiting.';
-    const err = new Error(sentence);
-    const reason = b.reason || b.error;
-    if (reason) err.reason = reason;
-    return err;
 }
 
 // _tellCallRefused: a call to court (or its undo) that was refused, said once:

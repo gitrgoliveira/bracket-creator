@@ -92,8 +92,14 @@ beforeEach(() => {
     const door = {
       matchID, called,
       // The server's refusal: its copy goes back first, then the caller is asked.
-      refuse: (message, call = match.call || null) => act(async () => {
-        patchCall(matchID, call);
+      refuse: (message, call = match.call || null, serverFields = null) => act(async () => {
+        if (serverFields) {
+          for (const cb of localListeners) {
+            cb({ type: 'match_updated', local: true, data: { competitionId: 'c1', matchId: matchID, result: { id: matchID, ...serverFields, call } } });
+          }
+        } else {
+          patchCall(matchID, call);
+        }
         door.claimed = opts.onRefusal(Object.assign(new Error(message), { reason: 'superseded' }));
       }),
     };
@@ -311,6 +317,13 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expect(window.API.deleteAnnouncement.mock.calls[0][0]).toBe('ann-1');
     expect(showToast.mock.calls).toEqual([['Match 1 has already started, so there is no need to call it.', 'error']]);
     expect(doors[0].claimed).toBe(true);
+  });
+
+  it('a refused call whose match already started withdraws the announcement once only', async () => {
+    await open();
+    await pointerTap(callButton(place()));
+    await doors[0].refuse('Match 1 has already started, so there is no need to call it.', null, { status: 'running' });
+    expect(withdrawn()).toEqual(['ann-1']);
   });
 });
 

@@ -7583,10 +7583,10 @@ paths:
         in the same millisecond end as undone whichever arrives first. The
         shiaijo (compared ignoring letter case) and both side ids must be the
         match's, or nothing changes (`superseded`). A call (not an undo) of a
-        match that is running or finished, has an undecided side, or has a
-        competitor barred by a withdrawal or no-show recorded on another match
-        changes nothing (`not_callable`). An undo is never refused for the state
-        of the match. The same request sent again (same stamp and same `called`)
+        match that is running or finished, has no shiaijo, has an undecided
+        side, or has a competitor barred by a withdrawal or no-show recorded on
+        another match changes nothing (`not_callable`). An undo is never refused
+        for the state of the match. The same request sent again (same stamp and same `called`)
         is answered `applied: true` and writes and announces nothing.
 
         An applied request that changes something is announced as a

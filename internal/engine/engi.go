@@ -269,6 +269,7 @@ func (e *Engine) recordEngiMatch(
 		return nil
 	})
 	if err == nil {
+		e.syncEndedCall(h, compID, matchID, true, out)
 		if !skipDirectHistory {
 			e.recordDirectHistory(h, compID, matchID, doorEngi, stamp, engiChangedGroups...)
 		}
@@ -339,6 +340,7 @@ func (e *Engine) recordEngiMatch(
 	if updateErr != nil {
 		return nil, updateErr
 	}
+	e.syncEndedCall(h, compID, matchID, false, result)
 	if !skipDirectHistory {
 		e.recordDirectHistory(h, compID, matchID, doorEngi, stamp, engiChangedGroups...)
 	}

@@ -5,7 +5,7 @@
 // Free time in the plan makes up a delay (projectCourtPace): a match planned
 // after an empty gap is late only by what the gap does not cover, so a shiaijo
 // expected to be free by then shows it on time. An early shiaijo stays early
-// across a gap.
+// across a gap, until it stands idle past its next match's plan.
 //
 // The pause rule (projectCourtPace), for one shiaijo and day. A STOP is a pause
 // that holds the shiaijo and stops its matches (tournamentStops,
@@ -13,8 +13,8 @@
 // planned at or after the stop's start comes after it.
 //   - The matches before a stop are played first, then the stop runs for its
 //     full length, then the rest. It begins at its planned start, or when the
-//     matches before it are done if that is later (its shift). Only that shift
-//     carries on past it.
+//     matches and any stop before it are done if that is later (its shift).
+//     Only that shift carries on past it.
 //   - A stop is over once a match after it has begun at or after its start, or
 //     once a match before it has, with the operator's answer that the pause is
 //     over (endedPause). A stop that is over is ignored, and so is every
@@ -304,9 +304,9 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     // D is the larger of those that exist; with none, 0.
     const drift = latestOf(completedDrift, runningDrift, idleDrift) ?? 0;
 
-    // The plan's busy time: every match that is or was played or is still to be.
-    // One closed with no bout takes none, as a barred one does.
-    const busy = [...running, ...completed.filter((m) => !m.entry.noBout), ...waiting]
+    // The plan's busy time: the matches still waiting. A finished one takes no
+    // more of it, and the next match already waits for a running one.
+    const busy = waiting
         .filter(timed)
         .sort((a, b) => a.planned - b.planned);
 
@@ -323,10 +323,12 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     };
 
     // How late (negative: early) the shiaijo runs, and the planned minute that
-    // was measured at. The idle time of D needs no place here: no match starts
-    // before now, and each waits for the one ahead of it.
+    // was measured at. The idle time of D needs no place here (no match starts
+    // before now, and each waits for the one ahead of it), but standing idle
+    // past the next plan ends any head start.
     const measured = lastCompleted || lastRunning;
     let late = completedDrift ?? runningDrift ?? 0;
+    if (idleDrift !== null) late = Math.max(0, late);
     let lateFrom = measured ? measured.planned + measured.slot : 0;
     // How late a match planned at `planned` is by that: free time makes up a
     // delay, and an early shiaijo stays early.
@@ -370,7 +372,7 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
         const lastEnd = running.length > 0
             ? latestOf(prevProjectedEnd, latestRunningEnd, clock)
             : prevProjectedEnd;
-        const shift = Math.max(0, (latestOf(lastEnd, lastFinish) ?? stop.start) - stop.start);
+        const shift = Math.max(0, (latestOf(lastEnd, lastFinish, resumeAt) ?? stop.start) - stop.start);
         late = shift;
         lateFrom = stop.end;
         resumeAt = stop.end + shift;

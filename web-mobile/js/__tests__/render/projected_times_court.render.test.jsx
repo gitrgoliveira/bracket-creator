@@ -162,7 +162,7 @@ function makeLunchScenario() {
 }
 
 describe('Court projected times on court surfaces (bc-pace)', () => {
-  it('Console: the Next card shows "~HH:MM" when behind, plan is not shown beside it, and second competition completed match counts toward drift', async () => {
+  it('Console: the Next card shows "~HH:MM" when behind and the plan is not shown beside it', async () => {
     vi.setSystemTime(new Date(2026, 9, 29, 10, 45, 0));
     const { c1, c2, m1Done, m1Sched, m2Done, m2Sched } = makeScenario({ drift: 15 });
 

@@ -436,9 +436,9 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
         ['the same start at 12:05, no question asked', '12:10',
             [done('11:40', '12:00', { started: '11:50' }), runs('11:50', '12:05'), waits('13:00')], { '13:00': '13:10' }],
         ['the 13:00 match started early at 11:55', '12:00',
-            [done('11:40', '11:52', { started: '11:42' }), runs('13:00', '11:55'), waits('13:10')], { '13:10': '13:15' }],
+            [done('11:40', '11:52', { started: '11:42' }), runs('13:00', '11:55'), waits('13:10')], { '13:10': '13:10' }],
         ['that match done 12:05', '12:07',
-            [done('11:40', '11:52', { started: '11:42' }), done('13:00', '12:05', { started: '11:55' }), waits('13:10')], { '13:10': '13:15' }],
+            [done('11:40', '11:52', { started: '11:42' }), done('13:00', '12:05', { started: '11:55' }), waits('13:10')], { '13:10': '13:10' }],
         ['two left over, one played after the pause, the other not started', '12:52',
             [done('11:30', '12:00', { started: '11:50' }), done('11:40', '12:50', { started: '12:40', endedPause: true }), waits('11:50'), waits('13:00')],
             { '11:50': '12:52', '13:00': '13:02' }],
@@ -458,6 +458,16 @@ describe('the pause rule: what ends a pause', () => {
         expect(pace.stops.map((s) => [s.name, s.over])).toEqual([['Lunch', true], ['Break', false]]);
         // 20 ahead of the plan, and no match comes before the end of the second pause.
         expect(timesOf(pace)).toEqual([['14:55', '14:35'], ['15:30', '15:30']]);
+    });
+
+    it('a second pending stop waits for the first to finish, so no match is projected inside the first', () => {
+        const second = { start: mins('13:05'), end: mins('13:20'), name: 'Break' };
+        const pace = paceAt('12:45', [done('11:50', '12:40', { started: '12:30' }), waits('13:20')], [LUNCH, second]);
+        expect(pace.stops).toMatchObject([
+            { name: 'Lunch', over: false, expectedStart: mins('12:40'), expectedEnd: mins('13:40') },
+            { name: 'Break', over: false, expectedStart: mins('13:40'), expectedEnd: mins('13:55') },
+        ]);
+        expect(timesOf(pace)).toEqual([['13:20', '13:55']]);
     });
 
     it('a match of the second pause also ends the first, whatever is left of the morning', () => {
@@ -566,6 +576,9 @@ describe('free time in the plan makes up a delay', () => {
         ['a slot closed with a fusensho ahead of time is free', '10:20',
             [done('10:00', '10:20', { started: '10:10' }), done('10:10', '09:00', { noBout: true }), waits('10:20')],
             { '10:20': '10:20' }],
+        ['a match already fought ahead of its slot leaves its slot free', '10:20',
+            [done('10:00', '10:20', { started: '10:10' }), done('10:10', '09:50', { started: '09:40' }), waits('10:20')],
+            { '10:20': '10:20' }],
         ['an early shiaijo stays early across a gap', '10:06',
             [done('10:00', '10:05', { started: '10:00' }), waits('11:00')],
             { '11:00': '10:55' }],
@@ -577,6 +590,40 @@ describe('free time in the plan makes up a delay', () => {
         it(name, () => {
             expect(timesAt(now, day, stops)).toEqual(want);
         });
+    });
+
+    it('an early shiaijo that now stands idle past its next plan does not project later matches early', () => {
+        const pace = paceAt('10:15', [
+            done('10:00', '10:02', { started: '10:00' }),
+            waits('10:10'),
+            waits('10:30'),
+            waits('11:00'),
+        ], []);
+        expect(pace.completedDrift).toBe(-8);
+        expect(pace.idleDrift).toBe(5);
+        expect(pace.drift).toBe(5);
+        expect(timesOf(pace)).toEqual([['10:10', '10:15'], ['10:30', '10:30'], ['11:00', '11:00']]);
+    });
+
+    it('completed matches in overlapping slots of two competitions do not count as busy time', () => {
+        const earlier = makeEntry({
+            competitionId: 'c0', competitionStartTime: '08:00', matchId: 'f0',
+            status: 'completed', scheduledAt: '10:00', slotMinutes: 20,
+            startedAt: at('10:00'), modifiedAt: at('10:10'), drawIndex: 0,
+        });
+        const later = makeEntry({
+            competitionId: 'c1', competitionStartTime: '09:00', matchId: 'f1',
+            status: 'completed', scheduledAt: '10:00', slotMinutes: 10,
+            startedAt: at('10:15'), modifiedAt: at('10:25'), drawIndex: 0,
+        });
+        const waiting = makeEntry({
+            competitionId: 'c1', competitionStartTime: '09:00', matchId: 'w1',
+            status: 'scheduled', scheduledAt: '10:25', slotMinutes: 10, drawIndex: 1,
+        });
+        const full = projectCourtPace([earlier, later, waiting], { now: mins('10:25') });
+        const windowed = projectCourtPace([later, waiting], { now: mins('10:25') });
+        expect(timesOf(full)).toEqual([['10:25', '10:25']]);
+        expect(timesOf(windowed)).toEqual(timesOf(full));
     });
 });
 

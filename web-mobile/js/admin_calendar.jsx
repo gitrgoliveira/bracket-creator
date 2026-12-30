@@ -7,7 +7,7 @@ import {
   CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockText, formatDayDate, getNextDayFormatted, isNarrowBlock, pauseLineName,
 } from './calendar_layout.jsx';
 import {
-  BlockPauseStrips, CalendarGrid, CalendarPagingBar, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken, pausesInBlock, useCalendarWidths,
+  BlockName, BlockPauseStrips, CalendarGrid, CalendarPagingBar, ExpectedFinishLine, expectedFinishSpoken, pausesInBlock, useCalendarWidths,
 } from './calendar_grid.jsx';
 import { useExpectedFinishes } from './calendar_pace.jsx';
 import { andList } from './list_phrase.jsx';
@@ -1055,18 +1055,10 @@ export function AdminCalendarPage({
           onKeyDown={(e) => handleBlockKeyDown(e, comp)}
         >
           <div className="cal-block__content">
-            <div className="cal-block__name" title={comp.name}>
+            <BlockName block={block} start={formatClockHHMM(block.startMins)} nameOnly={nameOnly} title={comp.name}>
               {isPlaceholder && <span className="cal-block__chip">?</span>}
               {comp.name}
-              {/* A short block has room for one line: its start goes there, and
-                  its expected finish when no tail under it says that. */}
-              {block.short && (
-                <span className="cal-block__short-start">
-                  {' '}· {formatClockHHMM(block.startMins)}
-                  {block.finish && !block.finishInTail && <>, <ExpectedFinish finish={block.finish} words="now" /></>}
-                </span>
-              )}
-            </div>
+            </BlockName>
 
             {/* A warning comes straight after the name, before the
                 time, so a block too short for every line (a phone's

@@ -8,6 +8,10 @@
 //               by A and B, is planned 5 minutes after its last match; Women's
 //               Individual follows Lunch, and Kyu Grades, which has its
 //               competitors and no draw yet, overlaps its end.
+//   Shiaijo B   Veterans, a 45-minute knockout (under 48 px tall, so one line):
+//               begun late enough for its tail to carry "Now ~HH:MM", then
+//               after its first match finishes shows its expected finish on its
+//               one line (with the start dropped on a narrow mouse view).
 //   Shiaijo C   Juniors, whose first match is over well before its planned end.
 //   Shiaijo D   Seniors around a Ceremony of D's own, already under way when
 //               the match before it ends: late, until the operator starts the
@@ -28,7 +32,7 @@ import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from '../fixtures/competition.mjs';
 import { saveSettings } from '../fixtures/league.mjs';
 import {
-  block, blockOpen, blockTimes, clockY, dayBody, fillPause, intersects, openCalendar, partPauseBand, press, pressInLayer,
+  DOJOS, FIRST_NAMES, after, block, blockOpen, blockTimes, clockY, clocks, dayBody, fillPause, intersects, openCalendar, partPauseBand, press, pressInLayer, storedPlan,
 } from '../fixtures/calendar.mjs';
 import { openShiaijo, startUpNext, upNextCard } from '../fixtures/shiaijo.mjs';
 import { finishMatch, ipponButton, settled } from '../fixtures/scoring.mjs';
@@ -49,15 +53,13 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const PAUSE_MINUTES = 60;
 const COURTS = ['A', 'B', 'C', 'D'];
 
-const FIRST_NAMES = ['Aoi', 'Ben', 'Chie', 'Dan', 'Eri', 'Finn', 'Goro', 'Hana'];
-const DOJOS = ['Gyokusen', 'Thames', 'Musashi', 'Seishinkan', 'Mumeishi', 'Hizen', 'Nordic', 'Berlin'];
-
 // Each competition: its shiaijo, entrants, one match's planned minutes, its
 // planned start in minutes from now, and how far it is taken ('started',
 // 'drawn', or no draw at all). The match duration a competition is given is two
 // thirds of `slot`: the tournament's time multiplier is 1.5.
 const COMPS = {
   men: { name: "Men's Individual", court: 'A', surname: 'Kato', entrants: 8, slot: 10, duration: '6:40', from: -20, stage: 'started' },
+  veterans: { name: 'Veterans', court: 'B', surname: 'Noda', entrants: 4, slot: 15, duration: '10:00', from: -22, stage: 'started' },
   women: { name: "Women's Individual", court: 'A', surname: 'Mori', entrants: 8, slot: 20, duration: '13:20', from: 115, stage: 'drawn' },
   kyu: { name: 'Kyu Grades', court: 'A', surname: 'Sato', entrants: 8, slot: 10, duration: '6:40', from: 235 },
   juniors: { name: 'Juniors', court: 'C', surname: 'Endo', entrants: 4, slot: 25, duration: '16:40', from: -5, stage: 'started' },
@@ -69,25 +71,6 @@ const matchesOf = (key) => COMPS[key].entrants - 1;
 const DRAWN = Object.keys(COMPS).filter((key) => COMPS[key].stage);
 
 const nowHere = () => minutesIn(ZONE);
-// Minutes after something that happened between two readings of the clock.
-const after = ({ from, to }, plus) => ({ from: from + plus, to: to + plus });
-// What a time in that window may read as, rounded to the nearest minute.
-function clocks({ from, to }) {
-  const out = [];
-  for (let m = Math.floor(from); m <= Math.ceil(to); m += 1) out.push(hhmm(m));
-  return out;
-}
-
-// What the server holds of the plan: every match's planned time, by competition
-// and match, and the tournament's pauses.
-const storedPlan = (page) => page.evaluate(async () => {
-  const [comps, tournament] = await Promise.all([window.API.fetchCompetitions(), window.API.fetchTournament()]);
-  const times = {};
-  for (const c of comps) {
-    for (const m of [...(c.poolMatches || []), ...(c.bracket?.rounds || []).flat()]) times[`${c.id} ${m.id}`] = m.scheduledAt;
-  }
-  return { times, pauses: tournament.pauses };
-});
 
 // Award Shiro a men and finish the console's running match. Returns when (the
 // clock before and after): the finish lies between.
@@ -132,13 +115,42 @@ async function expectFinish(page, key, window) {
   return at;
 }
 
-// The tail under a competition's block, as its box and whether something
-// stopped it, or null: it starts at the planned finish, in the block's lane.
+// Visible text of a locator, with screen-reader-only spans removed.
+const visibleTextOf = (loc) => loc.evaluate((el) => {
+  const copy = el.cloneNode(true);
+  copy.querySelectorAll('.sr-only').forEach((s) => s.remove());
+  return copy.textContent.replace(/\s+/g, ' ').trim();
+});
+const expectInside = (inner, outer, what) => {
+  expect(inner, `${what} is measured`).not.toBeNull();
+  expect(inner.width, `${what} has width`).toBeGreaterThan(0);
+  expect(inner.height, `${what} has height`).toBeGreaterThan(0);
+  expect(inner.x, `${what} starts inside`).toBeGreaterThanOrEqual(outer.x - 1);
+  expect(inner.x + inner.width, `${what} ends inside`).toBeLessThanOrEqual(outer.x + outer.width + 1);
+  expect(inner.y, `${what} top is inside`).toBeGreaterThanOrEqual(outer.y - 1);
+  expect(inner.y + inner.height, `${what} bottom is inside`).toBeLessThanOrEqual(outer.y + outer.height + 1);
+};
+
+// The tail under a competition's block, as its box, whether something stopped
+// it, and its time chip (when drawn), or null: it starts at the planned finish,
+// in the block's lane.
 async function tailOf(page, key) {
   const frame = await block(body(page), COMPS[key].name).boundingBox();
   const all = await tails(page).evaluateAll((els) => els.map((el) => {
     const { x, y, width, height } = el.getBoundingClientRect();
-    return { x, y, width, height, cut: el.classList.contains('cal-late-tail--cut') };
+    const chip = el.querySelector('.cal-late-tail__time');
+    let timeText = '';
+    let timeBox = null;
+    let shown = '';
+    if (chip) {
+      const copy = chip.cloneNode(true);
+      copy.querySelectorAll('.sr-only').forEach((s) => s.remove());
+      timeText = copy.textContent.replace(/\s+/g, ' ').trim();
+      shown = chip.querySelector('.pace-projected > [aria-hidden="true"]')?.innerText?.trim() || '';
+      const r = chip.getBoundingClientRect();
+      timeBox = { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+    return { x, y, width, height, cut: el.classList.contains('cal-late-tail--cut'), timeText, shown, timeBox };
   }));
   return all.find((t) => Math.abs(t.y - (frame.y + frame.height)) <= 3 && t.x >= frame.x - 2 && t.x + t.width <= frame.x + frame.width + 2) || null;
 }
@@ -217,9 +229,11 @@ test.describe("the organiser's calendar on a late day", () => {
         comp.planned = { start: seeded + comp.from, end: Number(last.slice(0, 2)) * 60 + Number(last.slice(3)) + comp.slot };
         audit.record({ journey: JOURNEY, step: 'plan', zone: ZONE, seeded: hhmm(seeded), competition: comp.name, times });
       }
-      // Lunch falls after the men's last match and the Ceremony after the
-      // seniors' first, or the finishes worked out below mean something else.
+      // Lunch falls after the men's last match, Veterans is under 48 minutes,
+      // and the Ceremony falls after the seniors' first, or the finishes worked
+      // out below mean something else.
       expect(COMPS.men.planned.end).toBe(seeded + 50);
+      expect(COMPS.veterans.planned.end - COMPS.veterans.planned.start, 'Veterans is under 48 minutes').toBe(45);
       expect(COMPS.seniors.planned.end).toBe(seeded + CEREMONY.from + PAUSE_MINUTES + 6 * COMPS.seniors.slot);
     });
 
@@ -233,7 +247,8 @@ test.describe("the organiser's calendar on a late day", () => {
     let ceremonyFrom;
     let juniors;
     let men;
-    await test.step('the operators play: D late into its Ceremony, C ahead, A late', async () => {
+    let veterans;
+    await test.step('the operators play: D late into its Ceremony, C ahead, A and B late', async () => {
       await openShiaijo(C, 'D');
       await startNext(C);
       ceremonyFrom = await finishRunning(C);
@@ -243,6 +258,8 @@ test.describe("the organiser's calendar on a late day", () => {
       juniors = await finishRunning(C);
       await openShiaijo(C, 'A');
       men = await startNext(C);
+      await openShiaijo(C, 'B');
+      veterans = await startNext(C);
     });
 
     await test.step('the calendar, left open, says when each is now expected to finish', async () => {
@@ -262,12 +279,33 @@ test.describe("the organiser's calendar on a late day", () => {
       }
       // Nothing is drawn of Kyu Grades, so nothing is expected of it yet.
       await expect(lateLine(H, 'kyu')).toHaveCount(0);
+
+      // Veterans is under 48 px tall and runs late enough that its tail carries the time.
+      const vetEnd = after(veterans, 3 * COMPS.veterans.slot);
+      const vetAccepted = clocks(vetEnd).map((t) => `~${t}`);
+      const vetBlock = block(body(H), COMPS.veterans.name);
+      await expect(vetBlock).toHaveClass(/\bcal-block--short\b/);
+      expect((await vetBlock.boundingBox()).height, 'Veterans is under 48 px tall').toBeLessThan(48);
+      let vetTail;
+      await expect(async () => {
+        vetTail = await tailOf(H, 'veterans');
+        expect(vetTail, 'Veterans has a tail').not.toBeNull();
+        expect(vetAccepted, `Veterans tail says ${vetTail.shown || 'nothing'}`).toContain(vetTail.shown);
+      }).toPass({ timeout: EXPECT_TIMEOUT_MS, intervals: [100, 250, 500] });
+      expect(vetTail.timeText).toBe(`Now ${vetTail.shown}`);
+      expectInside(vetTail.timeBox, vetTail, 'the Veterans tail time chip');
+      const vetTimes = await blockTimes(body(H), COMPS.veterans.name);
+      expect([vetTimes.start, vetTimes.end], 'Veterans keeps its planned times').toEqual([COMPS.veterans.planned.start, COMPS.veterans.planned.end]);
+      expect(vetTimes.label).toContain(`Now expected to finish about ${vetTail.shown.slice(1)}.`);
+      said.veterans = Number(vetTail.shown.slice(1, 3)) * 60 + Number(vetTail.shown.slice(4));
+      audit.record({ journey: JOURNEY, step: 'short block tail finish', competition: COMPS.veterans.name, planned: hhmm(COMPS.veterans.planned.end), shown: vetTail.shown, label: vetTimes.label });
     });
 
     await shotOfPage(H, 'tablet');
 
     await test.step('a late one has a tail as far as its shiaijo is free, an early one has none', async () => {
       await expectTailTo(H, 'men', said.men);
+      await expectTailTo(H, 'veterans', said.veterans);
       await expectTailTo(H, 'seniors', said.seniors);
       await expectNoTail(H, 'juniors');
       // Kyu Grades has shiaijo A by the time the women are planned to finish.
@@ -322,6 +360,51 @@ test.describe("the organiser's calendar on a late day", () => {
       } finally {
         await ctx.close();
       }
+    }
+  });
+
+  test('a short block shows its expected finish on its one line when its tail is too short', async ({ browser }) => {
+    await openShiaijo(C, 'B');
+    const done = await finishRunning(C);
+    const accepted = clocks(after(done, 2 * COMPS.veterans.slot)).map((t) => `~${t}`);
+
+    const vetBlock = block(body(H), COMPS.veterans.name);
+    const vetStart = vetBlock.locator('.cal-block__short-start');
+    const vetTime = vetStart.locator('.pace-projected > [aria-hidden="true"]');
+    let shown;
+    await expect(async () => {
+      shown = await estimateIn(vetStart);
+      expect(accepted, `Veterans one line shows ${shown || 'nothing'}`).toContain(shown);
+    }).toPass({ timeout: EXPECT_TIMEOUT_MS, intervals: [100, 250, 500] });
+    await expect(vetBlock).toHaveClass(/\bcal-block--short\b/);
+    const vetTail = await tailOf(H, 'veterans');
+    expect(vetTail?.timeBox ?? null, 'short tail carries no time chip').toBeNull();
+    await expect(vetStart).toBeVisible();
+    expect(await visibleTextOf(vetStart)).toBe(`· ${hhmm(COMPS.veterans.planned.start)}, now ${shown}`);
+    await vetBlock.scrollIntoViewIfNeeded();
+    expectInside(await vetTime.boundingBox(), await vetBlock.boundingBox(), 'Veterans expected finish on tablet');
+    await expect(blockOpen(body(H), COMPS.veterans.name))
+      .toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${shown.slice(1)}\\.`));
+
+    // A narrow mouse viewport (4 lanes under 120 px wide) drops the start so the finish stays unclipped.
+    const NARROW = { ...DESK, viewport: { width: 500, height: 900 } };
+    const ctx = await browser.newContext({ ...NARROW, ...IN_ZONE, baseURL: base });
+    try {
+      const narrowPage = await ctx.newPage();
+      await login(narrowPage);
+      await openCalendar(narrowPage);
+      const narrowBlock = block(body(narrowPage), COMPS.veterans.name);
+      await narrowBlock.scrollIntoViewIfNeeded();
+      await expect(narrowBlock).toHaveClass(/\bcal-block--short\b/);
+      await expect(narrowBlock).toHaveClass(/\bcal-block--narrow\b/);
+      const narrowStart = narrowBlock.locator('.cal-block__short-start');
+      await expect(narrowStart).toBeVisible();
+      expect(await visibleTextOf(narrowStart)).toBe(`· Now ${shown}`);
+      const narrowTime = narrowStart.locator('.pace-projected > [aria-hidden="true"]');
+      expectInside(await narrowTime.boundingBox(), await narrowBlock.boundingBox(), 'Veterans expected finish on narrow desktop');
+      await shot(narrowPage, 'narrow-short-one-line');
+    } finally {
+      await ctx.close();
     }
   });
 

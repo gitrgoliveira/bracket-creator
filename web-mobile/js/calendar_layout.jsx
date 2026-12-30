@@ -40,6 +40,8 @@ export const NARROW_BLOCK_PX = 120;
 const BLOCK_MIN_PX = 22;
 // A tail shorter than this is only a smudge under its block, so it is left out.
 const TAIL_MIN_PX = 2;
+// The 2 px dashed finish edge of a tail (styles.css, .cal-late-tail).
+const TAIL_EDGE_PX = 2;
 // The least tail that holds "Now ~15:40": its 14 px line, 1 px under it and the
 // 2 px dashed edge.
 export const TAIL_TIME_PX = 17;
@@ -489,34 +491,50 @@ function wordRects(el) {
 }
 
 /**
- * Leaves out the name of a pause strip inside a block where the block's own
- * words run, or its Move button sits: the name sits at the strip's right edge,
- * so it is left out only where a word of a line (or the button) is printed
- * under it, across and down. Measured as drawn, since how far a block's text
- * runs down depends on its width.
+ * Keeps each pause strip inside a block clear of the block's own words and its
+ * Move button: hides the strip's name where a word or the button sits under it,
+ * and hides its top or bottom border where that 1 px edge would cross a word or
+ * the button (keeping the strip's grey fill in place by time). Measured as
+ * drawn and reset on every refit, since how far a block's text runs down
+ * depends on its width and hover state.
  */
-export function fitStripNames(root) {
+export function fitPauseStrips(root) {
   if (!root) return;
   const meets = (r, mine) => r.top < mine.bottom && r.bottom > mine.top
     && r.left < mine.right && r.right > mine.left;
-  root.querySelectorAll('.cal-block-pause-strip__name').forEach((nameEl) => {
-    nameEl.style.visibility = '';
-    const block = nameEl.closest('.cal-block');
+  root.querySelectorAll('.cal-block-pause-strip').forEach((strip) => {
+    strip.style.borderTopColor = '';
+    strip.style.borderBottomColor = '';
+    const nameEl = strip.querySelector('.cal-block-pause-strip__name');
+    if (nameEl) nameEl.style.visibility = '';
+    const block = strip.closest('.cal-block');
     const content = block?.querySelector('.cal-block__content');
     if (!content) return;
-    const mine = nameEl.getBoundingClientRect();
     const slot = block.querySelector('.cal-block__move-slot');
-    const under = Array.from(content.children).some((el) => el.offsetHeight > 0
-      && wordRects(el).some((r) => meets(r, mine)))
-      || (slot?.offsetHeight > 0 && meets(slot.getBoundingClientRect(), mine));
-    if (under) nameEl.style.visibility = 'hidden';
+    const obstacles = [
+      ...Array.from(content.children)
+        .filter((el) => el.offsetHeight > 0)
+        .flatMap((el) => wordRects(el)),
+      ...(slot?.offsetHeight > 0 ? [slot.getBoundingClientRect()] : []),
+    ];
+    const hit = (mine) => obstacles.some((r) => meets(r, mine));
+    if (nameEl && hit(nameEl.getBoundingClientRect())) nameEl.style.visibility = 'hidden';
+    const box = strip.getBoundingClientRect();
+    if (box.right > box.left && box.bottom > box.top) {
+      if (hit({ top: box.top, bottom: box.top + 1, left: box.left, right: box.right })) {
+        strip.style.borderTopColor = 'transparent';
+      }
+      if (hit({ top: box.bottom - 1, bottom: box.bottom, left: box.left, right: box.right })) {
+        strip.style.borderBottomColor = 'transparent';
+      }
+    }
   });
 }
 
-/** A block's lines kept to whole lines (fitBlockLines), then the pause names clear of them. */
+/** A block's lines kept to whole lines (fitBlockLines), then pause strips kept clear of them. */
 export function fitBlockText(root) {
   fitBlockLines(root);
-  fitStripNames(root);
+  fitPauseStrips(root);
 }
 
 // The minutes a block's box covers: its own, and for a placeholder its least
@@ -658,21 +676,43 @@ export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, l
   return { lane, from, to, span, lines, height: Math.max(PAUSE_TOUCH_PX, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad) };
 }
 
+// The opaque parts of a tail that cannot cross a pause's name: its finish edge
+// and, when it says the finish, the chip above it. The stripes above those are
+// blended, so the name may stay under them.
+function tailEdgeCovers(tails, scale) {
+  return (tails || []).flatMap((t) => {
+    const px = t.saysFinish ? TAIL_TIME_PX : (!t.cut ? TAIL_EDGE_PX : 0);
+    if (!px) return [];
+    const from = Math.max(t.startMins, scale.minutes(scale.px(t.endMins) - px));
+    return [{ startMins: from, endMins: t.endMins, minCourtIdx: t.minCourtIdx, maxCourtIdx: t.maxCourtIdx }];
+  });
+}
+
 /**
- * Where a pause band's words go once a delay is drawn: pauseLabelFit's answer
- * among the lanes no tail (lateTails) runs through during the pause, its words
- * clear of the tails beside it. They stay where the plan puts them, under the
- * stripes, when a tail runs through every lane or when the clear lanes have no
- * stretch tall enough: the scale gives a pause room from the plan alone
+ * Where a pause band's words go once a delay is drawn: first in a lane no tail
+ * (lateTails) runs through during the pause, clear of tails beside it. When a
+ * tail runs through every lane, or the clear lanes have no stretch tall enough,
+ * the words may stay under blended stripes and move to free band space clear of
+ * any tail's finish edge and time chip when there is room; otherwise they stay
+ * where the plan puts them. The scale gives a pause room from the plan alone
  * (pauseNeeds), since a delay never stretches the hours.
  */
 export function pauseNameFit({ covers, tails, laneCount, start, end, candidates, text, laneWidth, scale }) {
   const lanes = candidateLanes(laneCount, candidates);
   const planned = () => pauseLabelFit(covers, laneCount, start, end, lanes, text, laneWidth);
+  if (!tails || tails.length === 0) return planned();
+  const fits = (fit) => fit.lane !== null && scale.px(fit.to) - scale.px(fit.from) >= fit.height;
   const clear = lanes.filter((lane) => !tails.some((t) => coversPause(t, start, end, [lane])));
-  if (clear.length === 0) return planned();
-  const fit = pauseLabelFit([...covers, ...tails], laneCount, start, end, clear, text, laneWidth);
-  return fit.lane !== null && scale.px(fit.to) - scale.px(fit.from) >= fit.height ? fit : planned();
+  if (clear.length > 0) {
+    const fit = pauseLabelFit([...covers, ...tails], laneCount, start, end, clear, text, laneWidth);
+    if (fits(fit)) return fit;
+  }
+  const edges = tailEdgeCovers(tails, scale);
+  if (edges.length > 0) {
+    const fit = pauseLabelFit([...covers, ...edges], laneCount, start, end, lanes, text, laneWidth);
+    if (fits(fit)) return fit;
+  }
+  return planned();
 }
 
 // A pause on some shiaijo only: the calendar's data names them only then.

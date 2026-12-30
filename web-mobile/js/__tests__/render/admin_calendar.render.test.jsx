@@ -1022,12 +1022,32 @@ describe('AdminCalendarPage render tests', () => {
         const container = await open(calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]));
         expect(seen(tailsOf(container)[0])).toBe('Now ~12:20');
         expect(nameLine()).toBe('Veterans · 11:20');
+        const name = button('Veterans').querySelector('.cal-block__name');
+        expect(name.className).not.toContain('cal-block__name--with-finish');
+        expect(name.querySelector('.cal-block__name-text')).toBeNull();
       });
 
       it('its own line says it when the tail is too short', async () => {
         const container = await open(calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]), '12:00');
         expect(seen(tailsOf(container)[0])).toBe('');
         expect(nameLine()).toBe('Veterans · 11:20, now ~12:10');
+        const name = button('Veterans').querySelector('.cal-block__name');
+        expect(name.className).toContain('cal-block__name--with-finish');
+        expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+      });
+
+      it('drops the start on a narrow short block so the expected finish keeps room, keeping the spoken label', async () => {
+        const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+        await open({ ...calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]), courts }, '12:00');
+        const block = button('Veterans').closest('[data-testid="cal-block"]');
+        expect(block.className).toContain('cal-block--short');
+        expect(block.className).toContain('cal-block--narrow');
+        const name = button('Veterans').querySelector('.cal-block__name');
+        expect(name.className).toContain('cal-block__name--with-finish');
+        expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+        expect(nameLine()).toBe('Veterans · Now ~12:10');
+        expect(button('Veterans').getAttribute('aria-label'))
+          .toBe('Veterans, 11:20 to 12:00. Now expected to finish about 12:10. Running: cannot be moved.');
       });
 
       it('a touch screen\'s name-only block keeps it for the spoken words', () => onTouch(async () => {

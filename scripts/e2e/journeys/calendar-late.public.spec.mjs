@@ -24,7 +24,7 @@ import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, publishDraw, startCompetition } from '../fixtures/competition.mjs';
 import { saveSettings } from '../fixtures/league.mjs';
 import {
-  CALENDAR_VISIBILITY, block, calendarPublishToggle, clockY, fillPause, openCalendar, press, publicBlock, publicRow,
+  CALENDAR_VISIBILITY, DOJOS, FIRST_NAMES, after, block, calendarPublishToggle, clockY, clocks, fillPause, openCalendar, press, publicBlock, publicRow, storedPlan,
 } from '../fixtures/calendar.mjs';
 import { scheduleTab } from '../fixtures/public.mjs';
 import { openShiaijo, startUpNext, upNextCard } from '../fixtures/shiaijo.mjs';
@@ -47,9 +47,6 @@ const COURTS = ['A', 'B', 'C', 'D'];
 // A public page reads the day's results once a minute, at a second of its own.
 const RESULTS_READ_MS = 90_000;
 
-const FIRST_NAMES = ['Aoi', 'Ben', 'Chie', 'Dan', 'Eri', 'Finn', 'Goro', 'Hana'];
-const DOJOS = ['Gyokusen', 'Thames', 'Musashi', 'Seishinkan', 'Mumeishi', 'Hizen', 'Nordic', 'Berlin'];
-
 // Each a knockout of eight, seven matches of 10 minutes (a 6:40 duration, times
 // the tournament's 1.5), planned to start `from` minutes from now.
 const SLOT = 10;
@@ -65,25 +62,6 @@ const LUNCH = { name: 'Lunch', courts: ['A', 'B'], from: 55 };
 const CEREMONY = { name: 'Ceremony', courts: ['D'], from: -6 };
 
 const nowHere = () => minutesIn(ZONE);
-// Minutes after something that happened between two readings of the clock.
-const after = ({ from, to }, plus) => ({ from: from + plus, to: to + plus });
-// What a time in that window may read as, rounded to the nearest minute.
-function clocks({ from, to }) {
-  const out = [];
-  for (let m = Math.floor(from); m <= Math.ceil(to); m += 1) out.push(hhmm(m));
-  return out;
-}
-
-// What the server holds of the plan: every match's planned time, by competition
-// and match, and the tournament's pauses.
-const storedPlan = (page) => page.evaluate(async () => {
-  const [comps, tournament] = await Promise.all([window.API.fetchCompetitions(), window.API.fetchTournament()]);
-  const times = {};
-  for (const c of comps) {
-    for (const m of [...(c.poolMatches || []), ...(c.bracket?.rounds || []).flat()]) times[`${c.id} ${m.id}`] = m.scheduledAt;
-  }
-  return { times, pauses: tournament.pauses };
-});
 
 async function openPublicCalendar(page) {
   await page.goto('/schedule');

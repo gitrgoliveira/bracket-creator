@@ -7,7 +7,7 @@
 
 import { PHONE_MAX_PX, calendarLayout, fitBlockText, formatDayDate, pauseLineName, placementSpan, withContentKeys } from './calendar_layout.jsx';
 import {
-  BlockPauseStrips, CalendarGrid, CalendarPagingBar, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken, pausesInBlock, useCalendarWidths,
+  BlockName, BlockPauseStrips, CalendarGrid, CalendarPagingBar, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken, pausesInBlock, useCalendarWidths,
 } from './calendar_grid.jsx';
 import { useExpectedFinishes } from './calendar_pace.jsx';
 import { formatClockHHMM } from './calendar_rules.jsx';
@@ -222,14 +222,7 @@ function PublicBlock({ block, day, courts, laneWidth, scale }) {
         <BlockPauseStrips pauses={pauses} block={block} courts={courts} laneWidth={laneWidth} scale={scale} />
         <div className="cal-block__open">
           <div className="cal-block__content">
-            <div className="cal-block__name">
-              {comp.name}
-              {block.short && (
-                <span className="cal-block__short-start">
-                  {' '}· {finish && !block.finishInTail ? <>{start}, <ExpectedFinish finish={finish} words="now" /></> : time}
-                </span>
-              )}
-            </div>
+            <BlockName block={block} start={start} times={time}>{comp.name}</BlockName>
             <div className="cal-block__time">{time}</div>
             <ExpectedFinishLine block={block} />
           </div>

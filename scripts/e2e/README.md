@@ -142,7 +142,9 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
     fixtures/calendar.mjs   the competition calendar: Publish calendar and the
                             public calendar's rows and blocks, pauses, the
                             organiser calendar's blocks and clock rows, the
-                            Move dialog and Undo, line boxes and overlaps
+                            Move dialog and Undo, line boxes and overlaps, and
+                            the live-pace journeys' rosters, clock windows and
+                            stored plan reader
     fixtures/organiser.mjs  the Excel downloads (results and blank template,
                             and the Pool Draw sheet's pools), folder import,
                             /reset, logo and sponsor uploads, the Backup and
@@ -389,6 +391,19 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   early, a leftover morning match asked once per
                                   start (pause over, pause comes after, offline),
                                   and the plan unchanged
+      calendar-late               the organiser's calendar on a late day (tablet,
+                                  desktop, phone, narrow desktop), left open:
+                                  expected finishes beside the plan, tails and
+                                  key, an early competition with no tail, an
+                                  overlap warning beside a delay, a pause under
+                                  a tail still opening on a tap, a short block's
+                                  tail time and one-line form (wide and narrow,
+                                  unclipped), and a pause ended early
+      calendar-late.public        a spectator's phone and desktop on a late day
+                                  (public project), left open: expected finishes
+                                  beside the plan, tails and key on desktop,
+                                  hidden draw withheld until published, a pause
+                                  ended early, and the plan unchanged
     output/                 screenshots, audit.json and traces (below);
                             gitignored
 
@@ -410,8 +425,8 @@ Two projects, both Chromium:
   Every journey runs here unless its file is named `*.public.spec.mjs`.
 - `public`: a phone in portrait (390x844), for journeys about a public surface
   alone (`*.public.spec.mjs`): `spectator.public`, `league.public`,
-  `public-names.public`, `self-run-public.public`, `draw-visibility.public` and
-  `public-calendar.public`.
+  `public-names.public`, `self-run-public.public`, `draw-visibility.public`,
+  `public-calendar.public` and `calendar-late.public`.
   Each seeds from a second context opened with `OPERATOR_DEVICE`. Other public
   checks stay on the
   `operator` project, through a second context.

@@ -7,7 +7,7 @@
 // competition is expected to finish is calendar_pace.jsx's.
 
 import {
-  formatDayDate, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
+  formatDayDate, isNarrowBlock, isPartPause, laterBandCovers,pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { PaceTime, formatPaceClock } from './court_pace.jsx';
@@ -124,7 +124,7 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
     const left = run ? Math.max(block.left, run.first * laneWidth) - block.left : 0;
     const right = run ? Math.min(block.left + block.width, (run.last + 1) * laneWidth) - block.left : block.width;
     if (right <= left) return null;
-    // Whether the name meets the block's own lines is measured as drawn (fitStripNames).
+    // Whether the name meets the block's own lines is measured as drawn (fitPauseStrips).
     const labelled = height >= PAUSE_LABEL_MIN_PX && right - left >= PART_LABEL_MIN_PX;
     // A part strip's edges inside the block are drawn; the block's frame draws the others.
     const edges = run
@@ -170,6 +170,30 @@ export function ExpectedFinishLine({ block }) {
   return (
     <div className="cal-block__late">
       <ExpectedFinish finish={block.finish} words={saysFinishShort(block) ? 'Now' : undefined} />
+    </div>
+  );
+}
+
+/**
+ * A block's name line. A short block has only this line, so `times` (its start
+ * unless given) follows the name. With no tail under it to say the expected
+ * finish, that follows the start instead: the name gives way so the finish
+ * stays whole (.cal-block__name--with-finish), and a narrow block drops the
+ * start. A block showing its name only (nameOnly) keeps the whole name.
+ */
+export function BlockName({ block, start, times = start, nameOnly = false, title, children }) {
+  const saysFinish = !!(block.short && !nameOnly && block.finish && !block.finishInTail);
+  return (
+    <div className={`cal-block__name${saysFinish ? ' cal-block__name--with-finish' : ''}`} title={title}>
+      {saysFinish ? <span className="cal-block__name-text">{children}</span> : children}
+      {block.short && (
+        <span className="cal-block__short-start">
+          {' '}· {!saysFinish && times}
+          {saysFinish && (isNarrowBlock(block)
+            ? <ExpectedFinish finish={block.finish} words="Now" />
+            : <>{start}, <ExpectedFinish finish={block.finish} words="now" /></>)}
+        </span>
+      )}
     </div>
   );
 }

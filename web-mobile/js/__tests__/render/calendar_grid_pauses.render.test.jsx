@@ -228,10 +228,15 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
       expect(label.style.marginLeft).toBe(`${layout.laneWidth}px`);
     });
 
-    it('leaves the name where it was when a tail runs through every shiaijo', () => {
+    it('moves the name clear of the finish edge when a tail runs through every shiaijo, and keeps it put under stripes alone', () => {
       const { label } = draw(['A', 'B', 'C', 'D'], late);
       expect(label.style.marginLeft).toBe('0px');
+      expect(label.style.marginTop).toBe('20px');
       expect(label.textContent).toContain('Lunch 12:00 to 13:00');
+      const past = draw(['A', 'B', 'C', 'D'], { men: { planned: 720, expected: 800, late: true } });
+      expect(past.label.style.marginLeft).toBe('0px');
+      expect(past.label.style.marginTop).toBe('');
+      expect(past.label.textContent).toContain('Lunch 12:00 to 13:00');
     });
 
     it('still opens the pause', () => {

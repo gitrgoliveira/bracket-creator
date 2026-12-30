@@ -140,4 +140,13 @@ describe('the styles of a delay', () => {
     expect(css).toMatch(/\.cal-block--short:not\(:hover\):not\(:focus-within\) \.cal-block__late,[^{}]*\{\s*display:\s*none;/);
     expect(css).toMatch(/\.cal-block--name-only \.cal-block__late,[^{}]*\{\s*display:\s*none;/);
   });
+
+  it('keeps a short block\'s one-line expected finish unclipped at rest by shrinking the name', () => {
+    expect(rule('.cal-block--short:not(:hover):not(:focus-within) .cal-block__name--with-finish'))
+      .toMatch(/display:\s*flex;/);
+    expect(rule('.cal-block__name--with-finish .cal-block__name-text'))
+      .toMatch(/min-width:\s*0;[\s\S]*text-overflow:\s*ellipsis;/);
+    expect(rule('.cal-block__name--with-finish .cal-block__short-start'))
+      .toMatch(/flex:\s*none;/);
+  });
 });

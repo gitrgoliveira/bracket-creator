@@ -27,7 +27,7 @@ import { test, expect, serverOptionsFor } from '../fixtures/test.mjs';
 import { journeyShots } from '../fixtures/shots.mjs';
 import { auditLog } from '../fixtures/audit.mjs';
 import { enterTournament, login } from '../fixtures/setup.mjs';
-import { fillPause, openCalendar, partPauseBand, press } from '../fixtures/calendar.mjs';
+import { DOJOS, FIRST_NAMES, fillPause, openCalendar, partPauseBand, press, storedPlan } from '../fixtures/calendar.mjs';
 import { openShiaijo, upNextCard, startUpNext, sides, inlineEditor } from '../fixtures/shiaijo.mjs';
 import { finishMatch, held, ipponButton, notHeld, settled } from '../fixtures/scoring.mjs';
 import { awaitSentBack, recordDecision } from '../fixtures/individual.mjs';
@@ -52,8 +52,6 @@ const TV_VIEWPORT = { viewport: { width: 1280, height: 720 } };
 const COURTS = 6;
 const PAUSE_MINUTES = 60;
 
-const FIRST_NAMES = ['Aoi', 'Ben', 'Chie', 'Dan', 'Eri', 'Finn', 'Goro', 'Hana'];
-const DOJOS = ['Gyokusen', 'Thames', 'Musashi', 'Seishinkan', 'Mumeishi', 'Hizen', 'Nordic', 'Berlin'];
 // `n` entrants who share a surname, one surname per shiaijo, so a name says
 // where its match is.
 const rosterFor = (surname, n) => FIRST_NAMES.slice(0, n).map((name, i) => [`${name} ${surname}`, DOJOS[i]]);
@@ -104,17 +102,6 @@ async function addPause(page, pause) {
 const pauseShown = (page, { name, start, courtNames }) => partPauseBand(
   page, `${name} ${start} to ${hhmm(minutesOf(start) + PAUSE_MINUTES)}`, courtNames,
 ).first();
-
-// What the server holds of the plan: every match's planned time, by competition
-// and match, and the tournament's pauses.
-const storedPlan = (page) => page.evaluate(async () => {
-  const [comps, tournament] = await Promise.all([window.API.fetchCompetitions(), window.API.fetchTournament()]);
-  const times = {};
-  for (const c of comps) {
-    for (const m of [...(c.poolMatches || []), ...(c.bracket?.rounds || []).flat()]) times[`${c.id} ${m.id}`] = m.scheduledAt;
-  }
-  return { times, pauses: tournament.pauses };
-});
 
 // One match as the server holds it, by its competitors' names.
 const storedMatch = (page, compId, pair) => page.evaluate(async ({ compId, pair }) => {

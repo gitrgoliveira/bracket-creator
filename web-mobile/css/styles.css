@@ -13300,6 +13300,25 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: none;
 }
 
+/* A short block saying its expected finish on that one line: the name gives
+   way, so the finish stays whole. Lifted, it is as any short block. */
+.cal-block--short:not(:hover):not(:focus-within) .cal-block__name--with-finish {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+
+.cal-block__name--with-finish .cal-block__name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-block__name--with-finish .cal-block__short-start {
+  flex: none;
+}
+
 /* The part of a block that a later, cascaded block covers on the right
    (--cal-covered, set per block): its text wraps inside the part that stays
    in view, and its Move button sits there too. */

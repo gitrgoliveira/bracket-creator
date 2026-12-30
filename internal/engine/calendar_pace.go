@@ -53,7 +53,7 @@ func CalendarPaceDay(now time.Time) string {
 	return now.Format(viewerWindowDateLayout)
 }
 
-// NewCalendarPace builds today's rows,today being now's date in now's zone and
+// NewCalendarPace builds today's rows, today being now's date in now's zone and
 // never the viewer window's day, which can be a later one. A row is made for
 // every waiting and running match, and for the finished ones the estimate reads
 // (keepPaceFinished), of the competitions dated today whose draw the audience

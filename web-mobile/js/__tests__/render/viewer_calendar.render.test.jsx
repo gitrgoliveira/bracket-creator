@@ -423,10 +423,28 @@ describe('a competition running late or early', () => {
     const tall = await open(short);
     expect(seen(tall.querySelector('.cal-late-tail'))).toBe('Now ~12:20');
     expect(line(tall)).toBe('Veterans · 11:20 to 12:00');
+    expect(tall.querySelector('.cal-block__name').className).not.toContain('cal-block__name--with-finish');
     cleanup();
     const low = await open(short, { clock: '12:00' });
     expect(seen(low.querySelector('.cal-late-tail'))).toBe('');
     expect(line(low)).toBe('Veterans · 11:20, now ~12:10');
+    expect(low.querySelector('.cal-block__name').className).toContain('cal-block__name--with-finish');
+    expect(low.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+  });
+
+  it('truncates the name and drops the start on a narrow short block, keeping the spoken text', async () => {
+    const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+    const short = { ...calendarOf([comp('v', 'Veterans', 1, ['A'], 680, 720)], [row('v', 'A', '11:50', 10)]), courts };
+    const container = await open(short, { clock: '12:00' });
+    const name = container.querySelector('.cal-block__name');
+    expect(name.className).toContain('cal-block__name--with-finish');
+    expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+    expect(seen(name)).toBe('Veterans · Now ~12:10');
+    expect(container.querySelector('[data-testid="cal-block"] > .sr-only').textContent)
+      .toBe('Veterans, Sat 19 Dec, Shiaijo A, 11:20 to 12:00. Now expected to finish about 12:10.');
+    cleanup();
+    const tall = await open(short, { clock: '12:10' });
+    expect(tall.querySelector('.cal-block__name').className).not.toContain('cal-block__name--with-finish');
   });
 
   it('allows for the pauses of the tournament', async () => {

@@ -20,7 +20,7 @@ func loadCalendarPace(store CalendarStore, hides func(*state.Competition) bool, 
 		return nil, err
 	}
 	tournament := loadTournamentForSlots(store)
-	today := now.Format("02-01-2006")
+	today := engine.CalendarPaceDay(now)
 
 	var comps []engine.ViewerWindowCompetition
 	for _, id := range ids {

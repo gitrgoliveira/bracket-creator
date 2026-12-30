@@ -12,7 +12,7 @@ export const matchKey = (m) => `${m.compId}:${m.id}`;
 export const readOwnMove = (m) => (window.API && typeof window.API.ownStatusMove === "function"
     ? window.API.ownStatusMove(m.compId, m.id) : null);
 
-export const readQueuedStart = (m) => (window.API && typeof window.API.queuedStart === "function"
+const readQueuedStart = (m) => (window.API && typeof window.API.queuedStart === "function"
     ? window.API.queuedStart(m.compId, m.id) : null);
 
 // The match id and the court a match event names, read off either the event's

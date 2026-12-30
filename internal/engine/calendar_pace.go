@@ -47,7 +47,13 @@ type CalendarPaceRow struct {
 	Preview bool `json:"preview,omitempty"`
 }
 
-// NewCalendarPace builds today's rows, today being now's date in now's zone and
+// CalendarPaceDay is the day the rows are for: now's date in now's zone, as
+// competitions are dated.
+func CalendarPaceDay(now time.Time) string {
+	return now.Format(viewerWindowDateLayout)
+}
+
+// NewCalendarPace builds today's rows,today being now's date in now's zone and
 // never the viewer window's day, which can be a later one. A row is made for
 // every waiting and running match, and for the finished ones the estimate reads
 // (keepPaceFinished), of the competitions dated today whose draw the audience
@@ -58,7 +64,7 @@ type CalendarPaceRow struct {
 // The matches must already carry the eligibility stamp (IneligibleSides), and a
 // preview bracket must still be there.
 func NewCalendarPace(comps []ViewerWindowCompetition, now time.Time) *CalendarPace {
-	today := now.Format(viewerWindowDateLayout)
+	today := CalendarPaceDay(now)
 	pace := &CalendarPace{Date: today, Rows: []CalendarPaceRow{}}
 
 	var dated []ViewerWindowCompetition

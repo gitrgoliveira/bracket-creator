@@ -269,7 +269,7 @@ func zeroNamedFields(v reflect.Value, names map[string]bool) {
 
 // encodePoolMatchesCSV writes results in pool-matches.csv's format. It is the
 // one writer of it: savePoolMatchesLocked, the fingerprint and a restore's
-// staging (endCallsInBackup) all use it.
+// staging (redateCallsInBackup) all use it.
 func encodePoolMatchesCSV(results []MatchResult) ([]byte, error) {
 	var buf bytes.Buffer
 	writer := csv.NewWriter(&buf)

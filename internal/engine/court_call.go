@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"log"
 	"strings"
 
 	"github.com/gitrgoliveira/bracket-creator/internal/domain"
@@ -219,15 +220,21 @@ func (e *Engine) syncEndedCall(h state.StoreTx, compID, matchID string, inPool b
 	}
 	if inPool {
 		ms, err := h.LoadPoolMatches(compID)
-		if err == nil {
-			if m, ok := findPoolMatch(ms, matchID); ok {
-				result.Call = m.Call.Clone()
-			}
+		if err != nil {
+			log.Printf("engine: match %s/%s: reload pool matches to sync ended call: %v", compID, matchID, err)
+			return
+		}
+		if m, ok := findPoolMatch(ms, matchID); ok {
+			result.Call = m.Call.Clone()
 		}
 		return
 	}
 	b, err := h.LoadBracket(compID)
-	if err == nil && b != nil {
+	if err != nil {
+		log.Printf("engine: match %s/%s: reload bracket to sync ended call: %v", compID, matchID, err)
+		return
+	}
+	if b != nil {
 		if bm := findBracketMatchInBracket(b, matchID); bm != nil {
 			result.Call = bm.Call.Clone()
 		}

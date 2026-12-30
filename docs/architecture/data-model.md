@@ -831,7 +831,7 @@ An ended call is kept with `on` false rather than removed, so a call made before
 arriving after it is recognised and refused. The server ends it at its own time, or one
 millisecond after the stored `at` when a device with a fast clock made the call. A send back,
 a move and a replaced name leave such an ended call even on a match never called, since a call
-may still be on its way.
+may still be on its way. Rebuilding the knockout carries each match's mark over ended.
 
 A call or an undo is ordered by when it was made, and one older than the stored `Call` or than
 the match's result changes nothing. It is not part of the result: it writes no match history,
@@ -845,7 +845,8 @@ migration. A cell that will not parse also reads as not called.
 
 A call is not part of what a backup fingerprint compares, so calling a match makes no new
 scheduled copy. Restoring a backup brings back no standing call: the restore ends each one as
-it writes the files. Undoing a restore puts the earlier folder back exactly as it was.
+it writes the files. Undoing a restore brings back the calls that stood before it, dated anew so
+open pages show them, and ends calls made since.
 
 ## 4. On disk layout
 
@@ -1064,7 +1065,7 @@ The `.restore/` folder under the data root holds temporary staging directories a
 - **Staging (`.restore/<token>/`)**: each restore operation generates a unique random token and stages files under `.restore/<token>/new/`. If a tournament restore is performed, `new/tournament.md` is staged with the preserved or updated admin password. Any files about to be replaced are moved to `.restore/<token>/old/`. All staged files and directories are synced to disk before renaming begins.
 - **Restore journal (`.restore/<token>/journal.json`)**: format version 1. The journal lists every rename step in order. Each step specifies a kind (`out` to move an existing path into `old/`, or `in` to move a staged path from `new/` into the live location) and the relative live path (`competitions/<id>`, `tournament.md`, `qr-address.json`, `branding`, `sponsors`). The journal file is written atomically and its directory is synced to disk before any live path is moved.
 - **Pending number prefixes (`.restore/prefixes-pending.json`)**: a restored competition's number prefix can collide with one already in use by a competition left in place, or by another competition in the same restore. The ID of each such competition is written to `prefixes-pending.json` before the journal is written. Once the store releases its locks, the server (or the `mobile-app restore` command, straight after the swap) reassigns non-colliding prefixes and removes this file.
-- **Standing calls**: a restore ends every standing call to court as it stages the files. An undo of a restore does not. Refer to [The call to court](#the-call-to-court).
+- **Standing calls**: a restore ends every standing call to court as it stages the files. An undo of a restore brings back the calls that stood before it and ends calls made since. Refer to [The call to court](#the-call-to-court).
 - **Pending requeues (`.restore/requeue-pending.json`)**: a restore brings no match back running. The ids of the matches the archive holds as running, keyed by the competition id as restored, are written here before the journal. Once the store releases its locks, the server (or the `mobile-app restore` command) sends each one back to the queue with its score, as the operator's send back does, writing the match's history line, and removes the file.
 - **Crash recovery**: when the store initializes (`Store.init`), it inspects `.restore/`. If a staging directory contains a complete journal, the store rolls forward all steps in order, skips steps already done, syncs the directories, and removes the journal and token folder. A staging folder left without a journal (meaning the process died before the live rename phase) is deleted. If `prefixes-pending.json` or `requeue-pending.json` remains after a crash, the server reassigns the prefixes and requeues the matches at startup.
 

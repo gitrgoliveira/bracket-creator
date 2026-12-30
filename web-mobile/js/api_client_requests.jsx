@@ -18,7 +18,7 @@ import {
 import { requestDeadlineMs, noteRequestAnswered, noteRequestTimedOut } from './request_deadline.jsx';
 // bc-evts S2: the build this page runs against the server's, and the reload rule.
 import { noteServerBuild, reloadForOtherTournament } from './app_version.jsx';
-import { late } from './api_client_store.jsx';
+import { late, provide } from './api_client_store.jsx';
 import { revealKeysHeader } from './reveal_key.jsx';
 // bc-dclk FR15: the tournament this page holds, named on every request.
 import { openTournamentId, isTournamentId, learnTournamentId, tournamentAssumed, keepLastTournament } from './tournament_scope.jsx';
@@ -1086,3 +1086,6 @@ export function makeCheckCode(password, address) {
     return _addressWrite('/api/tournament/check-codes', 'POST', password, { address },
         'No test code was made', NOT_SENT_NO_CONNECTION);
 }
+
+// The calls lower modules make into this one (api_client_store.jsx).
+provide({ _calledRefusal });

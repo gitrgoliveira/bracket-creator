@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"encoding/json"
 	"time"
 )
@@ -91,6 +92,18 @@ func (b *Bracket) endStaleCalls(now time.Time) {
 	})
 }
 
+// CarryEndedCalls gives each match of b the call mark the match with its id
+// holds in old, ended. A knockout rebuild generates a fresh bracket reusing the
+// match ids, and an open page keeps its held call over a copy that has no mark
+// (laterCall in data.jsx).
+func (b *Bracket) CarryEndedCalls(old *Bracket, now time.Time) {
+	b.eachMatch(func(m *BracketMatch) {
+		if o := old.MatchByID(m.ID); o != nil && o.Call != nil {
+			m.Call = o.Call.Ended(now)
+		}
+	})
+}
+
 // callMarks reads the call mark, standing or ended, of every match in a live
 // pool-matches.csv or bracket.json, by match id. A file that does not parse
 // answers none, so a broken competition can still be restored over.
@@ -120,19 +133,26 @@ func callMarks(name string, raw []byte) map[string]*CourtCall {
 	return marks
 }
 
-// endCallsInBackup returns a backup's file, named inside its competition's
-// folder, with every standing call ended: a backup says nothing about who is
-// called now. A match the live folder holds a mark for (live, by match id)
-// takes that mark, ended, which is later than anything an open page holds, so
-// the page drops its mark. A file with nothing to end, or that holds no
-// matches, is returned as it is, byte for byte.
-func endCallsInBackup(name string, raw []byte, live map[string]*CourtCall, now time.Time) ([]byte, error) {
-	ended := false
-	end := func(id string, call **CourtCall) {
-		if c := live[id]; c != nil {
-			*call, ended = c.Ended(now), true
-		} else if *call != nil && (*call).On {
-			*call, ended = (*call).Ended(now), true
+// redateCallsInBackup returns a backup's file, named inside its competition's
+// folder, with its calls to court dated after anything an open page holds. A
+// match the live folder holds a mark for (live, by match id) takes that mark,
+// ended, and every other standing call is ended: a backup says nothing about
+// who is called now. An Undo puts the folder back, so a call standing in its
+// safety copy stays on, dated anew. A file with nothing to change, or that
+// holds no matches, is returned byte for byte.
+func redateCallsInBackup(name string, raw []byte, live map[string]*CourtCall, undo bool, now time.Time) ([]byte, error) {
+	changed := false
+	redate := func(id string, call **CourtCall) {
+		held := live[id]
+		switch {
+		case undo && *call != nil && (*call).On:
+			kept := **call
+			kept.At = cmp.Or(held, *call).Ended(now).At
+			*call, changed = &kept, true
+		case held != nil:
+			*call, changed = held.Ended(now), true
+		case *call != nil && (*call).On:
+			*call, changed = (*call).Ended(now), true
 		}
 	}
 	switch name {
@@ -142,9 +162,9 @@ func endCallsInBackup(name string, raw []byte, live map[string]*CourtCall, now t
 			return nil, err
 		}
 		for i := range ms {
-			end(ms[i].ID, &ms[i].Call)
+			redate(ms[i].ID, &ms[i].Call)
 		}
-		if ended {
+		if changed {
 			return encodePoolMatchesCSV(ms)
 		}
 	case "bracket.json":
@@ -152,8 +172,8 @@ func endCallsInBackup(name string, raw []byte, live map[string]*CourtCall, now t
 		if err != nil {
 			return nil, err
 		}
-		b.eachMatch(func(m *BracketMatch) { end(m.ID, &m.Call) })
-		if ended {
+		b.eachMatch(func(m *BracketMatch) { redate(m.ID, &m.Call) })
+		if changed {
 			return json.MarshalIndent(b, "", "  ")
 		}
 	}

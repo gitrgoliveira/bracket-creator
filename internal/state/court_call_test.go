@@ -335,3 +335,37 @@ func TestCourtCall_ADamagedCellReadsAsNotCalled(t *testing.T) {
 	column.take(&damaged, `{"on":true,"at":"soon"`)
 	assert.Nil(t, damaged.Call)
 }
+
+func TestBracket_CarryEndedCalls(t *testing.T) {
+	now := time.UnixMilli(courtCallNow)
+	fastAt := courtCallNow + 4_000
+	fastStanding := &CourtCall{On: true, At: fastAt, Court: "A", SideAID: "p1", SideBID: "p2"}
+	alreadyEnded := &CourtCall{On: false, At: courtCallMadeAt, Court: "A", SideAID: "p1", SideBID: "p2"}
+	bronzeStanding := standingCall()
+	oldBronze := BracketMatch{ID: BronzeMatchID, Call: bronzeStanding}
+	old := &Bracket{
+		Rounds: [][]BracketMatch{{
+			{ID: "m-r1-0", Call: fastStanding},
+			{ID: "m-r1-1", Call: alreadyEnded},
+			{ID: "m-r1-2"},
+		}},
+		ThirdPlaceMatch: &oldBronze,
+	}
+	newBronze := BracketMatch{ID: BronzeMatchID}
+	rebuilt := &Bracket{
+		Rounds: [][]BracketMatch{{
+			{ID: "m-r1-0"},
+			{ID: "m-r1-1"},
+			{ID: "m-r1-2"},
+		}},
+		ThirdPlaceMatch: &newBronze,
+	}
+
+	rebuilt.CarryEndedCalls(old, now)
+
+	assert.Equal(t, fastStanding.Ended(now), rebuilt.Rounds[0][0].Call)
+	assert.Equal(t, fastAt+1, rebuilt.Rounds[0][0].Call.At)
+	assert.Equal(t, alreadyEnded.Ended(now), rebuilt.Rounds[0][1].Call)
+	assert.Nil(t, rebuilt.Rounds[0][2].Call)
+	assert.Equal(t, bronzeStanding.Ended(now), rebuilt.ThirdPlaceMatch.Call)
+}

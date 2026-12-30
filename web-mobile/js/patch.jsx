@@ -460,8 +460,11 @@ function keepNewerMatches(held, fetched) {
     // own clock, so a newer server stamp can read older than the write before
     // it. Every server-stamped change moves the status, so comparing only
     // running with running never weighs one clock against the other. An
-    // unstamped fetched copy (a draw discarded and drawn again, reusing the
-    // match ids) always replaces too.
+    // unstamped fetched copy replaces the scoreline, but like any fetched copy
+    // with no later call of its own it still takes the held call (laterCall); a
+    // knockout rebuild therefore carries each old mark over ended. A draw
+    // discarded and drawn again cannot, so a page that missed the discard can
+    // still carry a mark over, until Undo call or a reload.
     return mapMatches(fetched, (row) => {
         const h = heldById.get(row.id);
         return h && isOlderRunningCopy(row, h.status, h.modifiedAt, h.scoreVersion) ? h : laterCall(row, h);

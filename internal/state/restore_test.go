@@ -2213,9 +2213,10 @@ func TestRestore_BringsBackNoStandingCall(t *testing.T) {
 	}
 }
 
-// Undo puts the folder back exactly as it was before the restore, the calls
-// that stood then included; the same safety copy restored without Undo is a
-// backup like any other.
+// Undo brings back the standing calls from the safety copy with all their
+// fields intact, dated later than the ended marks the restore wrote so open
+// pages adopt them; the same safety copy restored without Undo is a backup like
+// any other and ends every call.
 func TestRestore_UndoPutsBackTheCallsThatStood(t *testing.T) {
 	s, dir := newRestoreTestStore(t)
 	s.clock = func() time.Time { return time.UnixMilli(courtCallNow) }
@@ -2227,11 +2228,25 @@ func TestRestore_UndoPutsBackTheCallsThatStood(t *testing.T) {
 	var sc safetyCopy
 	_, err := s.Restore(RestoreRequest{Archive: a, Decisions: replace, BeforeSwap: sc.hook(t)})
 	require.NoError(t, err)
+	endedAt := storedCalls(t, s, "men")[0].At
 	require.False(t, storedCalls(t, s, "men")[0].On)
 
 	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
 	require.NoError(t, err)
-	assert.Equal(t, before, filesUnder(folderFiles(t, dir), "competitions/men/"))
+	want := standingCall()
+	want.At = endedAt + 1
+	allWant := []*CourtCall{want, want, want}
+	assert.Equal(t, allWant, storedCalls(t, s, "men"))
+	reopened, err := NewStore(dir)
+	require.NoError(t, err)
+	assert.Equal(t, allWant, storedCalls(t, reopened, "men"), "on disk")
+	// Everything else is back as it was; the match files hold the new times.
+	after := filesUnder(folderFiles(t, dir), "competitions/men/")
+	for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
+		delete(before, rel)
+		delete(after, rel)
+	}
+	assert.Equal(t, before, after)
 
 	_, err = s.Restore(RestoreRequest{Archive: sc.archive, Decisions: replace})
 	require.NoError(t, err)
@@ -2242,8 +2257,9 @@ func TestRestore_UndoPutsBackTheCallsThatStood(t *testing.T) {
 
 // A backup taken before matches were called must still end every call mark the
 // live competition being replaced holds (pool, knockout round and third place),
-// so an open page never keeps showing Called. Copies, new competitions and
-// Undo leave the backup's files byte for byte.
+// so an open page never keeps showing Called. Copies and new competitions leave
+// the backup's files byte for byte. Undo ends live calls made since the
+// restore, and stays byte for byte when neither copy holds a call to change.
 func TestRestore_EndsLiveCallsAbsentFromBackup(t *testing.T) {
 	// Source archive taken BEFORE any call is made.
 	src, _ := newRestoreTestStore(t)
@@ -2338,7 +2354,7 @@ func TestRestore_EndsLiveCallsAbsentFromBackup(t *testing.T) {
 		assert.Equal(t, backupBracket, files["competitions/men/bracket.json"])
 	})
 
-	t.Run("undo does not add ended live calls", func(t *testing.T) {
+	t.Run("undo ends live calls made since the restore", func(t *testing.T) {
 		s, dir := newRestoreTestStore(t)
 		s.clock = func() time.Time { return now }
 		restoreTestTournament(t, s, "pw")
@@ -2358,43 +2374,106 @@ func TestRestore_EndsLiveCallsAbsentFromBackup(t *testing.T) {
 			BeforeSwap: sc.hook(t),
 		})
 		require.NoError(t, err)
-		// Calls land after the first restore; Undo must restore the safety copy as it was.
+		// Calls land after the first restore; Undo must end them so open pages drop them.
 		seedLiveCalls(t, s)
+		_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
+		require.NoError(t, err)
+		assert.Equal(t, wantEnded, storedCalls(t, s, "men"))
+		reopened, err := NewStore(dir)
+		require.NoError(t, err)
+		assert.Equal(t, wantEnded, storedCalls(t, reopened, "men"), "on disk")
+		assertNoStaging(t, dir)
+	})
+
+	t.Run("undo with no standing or live calls stays byte for byte", func(t *testing.T) {
+		s, dir := newRestoreTestStore(t)
+		s.clock = func() time.Time { return now }
+		restoreTestTournament(t, s, "pw")
+		addRestoreComp(t, s, "men", "Men", "M", MatchStatusScheduled, "A")
+		uncalledPool := uncalled.pool()
+		require.NoError(t, s.SavePoolMatches("men", []MatchResult{uncalledPool}))
+		b := uncalled.bracket(BronzeMatchID)
+		require.NoError(t, s.SaveBracket("men", &Bracket{
+			Rounds:          [][]BracketMatch{{uncalled.bracket("m-r1-0")}},
+			ThirdPlaceMatch: &b,
+		}))
+		var sc safetyCopy
+		_, err := s.Restore(RestoreRequest{
+			Archive:    one,
+			Decisions:  map[string]RestoreDecision{"men": {Action: RestoreReplace}},
+			BeforeSwap: sc.hook(t),
+		})
+		require.NoError(t, err)
 		_, err = s.Restore(RestoreRequest{Archive: sc.archive, Undo: true})
 		require.NoError(t, err)
 		files := folderFiles(t, dir)
 		assert.Equal(t, string(sc.archive.Files["competitions/men/pool-matches.csv"]), files["competitions/men/pool-matches.csv"])
 		assert.Equal(t, string(sc.archive.Files["competitions/men/bracket.json"]), files["competitions/men/bracket.json"])
+		assertNoStaging(t, dir)
 	})
 }
 
-// A backup with no standing call (and no matching live call) is staged byte for byte.
-func TestEndCallsInBackup_LeavesOtherFilesAlone(t *testing.T) {
+// A backup or safety copy with nothing to change (and no matching live call) is staged byte for byte.
+func TestRedateCallsInBackup_LeavesOtherFilesAlone(t *testing.T) {
 	now := time.UnixMilli(courtCallNow)
 	unrelatedLive := map[string]*CourtCall{"other-match": standingCall()}
-	for rel, raw := range map[string]string{
-		"pool-matches.csv": "PoolName,MatchIdx,SideA,SideB,Winner,IpponsA,IpponsB,HansokuA,HansokuB,Decision,Status,Court\nPool A,0,Sato,Mori,,,,0,0,,scheduled,A\n",
-		"bracket.json":     `{"rounds":[[{"id":"m-r1-0","call":{"on":false,"at":1}}]]}`,
-		"config.md":        "not a match file",
-	} {
-		got, err := endCallsInBackup(rel, []byte(raw), nil, now)
-		require.NoError(t, err, rel)
-		assert.Equal(t, raw, string(got), rel)
+	for _, undo := range []bool{false, true} {
+		for rel, raw := range map[string]string{
+			"pool-matches.csv": "PoolName,MatchIdx,SideA,SideB,Winner,IpponsA,IpponsB,HansokuA,HansokuB,Decision,Status,Court\nPool A,0,Sato,Mori,,,,0,0,,scheduled,A\n",
+			"bracket.json":     `{"rounds":[[{"id":"m-r1-0","call":{"on":false,"at":1}}]]}`,
+			"config.md":        "not a match file",
+		} {
+			got, err := redateCallsInBackup(rel, []byte(raw), nil, undo, now)
+			require.NoError(t, err, rel)
+			assert.Equal(t, raw, string(got), rel)
 
-		got, err = endCallsInBackup(rel, []byte(raw), unrelatedLive, now)
-		require.NoError(t, err, rel)
-		assert.Equal(t, raw, string(got), rel)
+			got, err = redateCallsInBackup(rel, []byte(raw), unrelatedLive, undo, now)
+			require.NoError(t, err, rel)
+			assert.Equal(t, raw, string(got), rel)
+		}
 	}
-	// A match the live folder holds a mark for takes it, ended.
+	// Plain restore: a match the live folder holds a mark for takes it, ended.
 	live := map[string]*CourtCall{"m-r1-0": standingCall()}
-	got, err := endCallsInBackup("bracket.json", []byte(`{"rounds":[[{"id":"m-r1-0"}]]}`), live, now)
+	got, err := redateCallsInBackup("bracket.json", []byte(`{"rounds":[[{"id":"m-r1-0"}]]}`), live, false, now)
 	require.NoError(t, err)
 	b, err := parseBracketBytes(got)
 	require.NoError(t, err)
 	assert.Equal(t, standingCall().Ended(now), b.Rounds[0][0].Call)
 
+	// Undo with standing call and live ended mark: keeps all fields, dates At past live mark.
+	annID := "01234567-89ab-4cde-8f01-23456789abcd"
+	standingJSON := `{"rounds":[[{"id":"m-r1-0","call":{"on":true,"at":1798500000000,"court":"A","sideAId":"p1","sideBId":"p2","announcementId":"` + annID + `"}}]]}`
+	liveEnded := &CourtCall{On: false, At: courtCallNow, Court: "A", SideAID: "p1", SideBID: "p2"}
+	got, err = redateCallsInBackup("bracket.json", []byte(standingJSON), map[string]*CourtCall{"m-r1-0": liveEnded}, true, now)
+	require.NoError(t, err)
+	b, err = parseBracketBytes(got)
+	require.NoError(t, err)
+	wantUndoWithLive := &CourtCall{
+		On: true, At: liveEnded.Ended(now).At, Court: "A", SideAID: "p1", SideBID: "p2", AnnouncementID: annID,
+	}
+	assert.Equal(t, wantUndoWithLive, b.Rounds[0][0].Call)
+	assert.Greater(t, b.Rounds[0][0].Call.At, liveEnded.At)
+
+	// Undo with standing call and no live mark: keeps all fields, dates At from the mark itself.
+	got, err = redateCallsInBackup("bracket.json", []byte(standingJSON), nil, true, now)
+	require.NoError(t, err)
+	b, err = parseBracketBytes(got)
+	require.NoError(t, err)
+	wantUndoNoLive := &CourtCall{
+		On: true, At: standingCall().Ended(now).At, Court: "A", SideAID: "p1", SideBID: "p2", AnnouncementID: annID,
+	}
+	assert.Equal(t, wantUndoNoLive, b.Rounds[0][0].Call)
+	assert.Greater(t, b.Rounds[0][0].Call.At, courtCallMadeAt)
+
+	// Undo with uncalled match in safety copy and live standing mark: ends the live mark.
+	got, err = redateCallsInBackup("bracket.json", []byte(`{"rounds":[[{"id":"m-r1-0"}]]}`), live, true, now)
+	require.NoError(t, err)
+	b, err = parseBracketBytes(got)
+	require.NoError(t, err)
+	assert.Equal(t, standingCall().Ended(now), b.Rounds[0][0].Call)
+
 	for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
-		_, err := endCallsInBackup(rel, []byte("{\"broken"), nil, now)
+		_, err := redateCallsInBackup(rel, []byte("{\"broken"), nil, false, now)
 		assert.Error(t, err, rel)
 	}
 }

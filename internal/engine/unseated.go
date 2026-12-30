@@ -294,6 +294,7 @@ func (e *Engine) RebuildKnockout(compID string) (*RebuiltKnockout, error) {
 		if e.resolveSlots(rebuilt, resolver) > 0 {
 			rebuilt.Preview = false
 		}
+		rebuilt.CarryEndedCalls(old, time.UnixMilli(serverNowMs()))
 		if err := tx.SaveBracket(compID, rebuilt); err != nil {
 			return err
 		}

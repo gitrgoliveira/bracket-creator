@@ -774,10 +774,8 @@ func (s *Store) restoreSwap(req RestoreRequest) (plan RestorePlan, err error) {
 			return w2.plan, &RestoreError{Code: RestoreCodePendingWriteUnsettled, CompetitionIDs: []string{id}, Err: err}
 		}
 	}
-	if !w2.plan.Undo {
-		if err := s.endStagedCallsLocked(tokenDir, w2); err != nil {
-			return w2.plan, err
-		}
+	if err := s.redateStagedCallsLocked(tokenDir, w2); err != nil {
+		return w2.plan, err
 	}
 
 	// A folder with no config.md cannot be copied (the safety copy holds only
@@ -1028,11 +1026,10 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 	return nil
 }
 
-// endStagedCallsLocked ends the calls to court in the staged competitions
-// (endCallsInBackup). An Undo skips it, putting the folder back as it was. It
-// runs under the restore locks with the pending WALs settled, so the live marks
-// it reads are the ones open pages hold.
-func (s *Store) endStagedCallsLocked(tokenDir string, w *restoreWork) error {
+// redateStagedCallsLocked redates the calls to court in the staged competitions
+// (redateCallsInBackup). It runs under the restore locks with the pending WALs
+// settled, so the live marks it reads are the ones open pages hold.
+func (s *Store) redateStagedCallsLocked(tokenDir string, w *restoreWork) error {
 	now := s.now()
 	for _, t := range w.targets {
 		for _, rel := range []string{"pool-matches.csv", "bracket.json"} {
@@ -1052,7 +1049,7 @@ func (s *Store) endStagedCallsLocked(tokenDir string, w *restoreWork) error {
 				}
 				live = callMarks(rel, raw)
 			}
-			data, err := endCallsInBackup(rel, staged, live, now)
+			data, err := redateCallsInBackup(rel, staged, live, w.plan.Undo, now)
 			if err != nil {
 				return &RestoreError{Code: RestoreCodeFileUnreadable, Path: "competitions/" + t.srcID + "/" + rel, CompetitionIDs: []string{t.srcID}, Err: err}
 			}

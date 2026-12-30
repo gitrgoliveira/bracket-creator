@@ -14,7 +14,6 @@ import { mintedAddId } from './minted_members.jsx';
 import { _randomId } from './api_client_ids.jsx';
 import { _inFlight, _minted, store, _discardedWhileOut, late } from './api_client_store.jsx';
 import { scopeKey, UNKNOWN_TOURNAMENT, tournamentStorage } from './tournament_scope.jsx';
-import { _calledRefusal } from './api_client_requests.jsx';
 
 // ---------------------------------------------------------------------------
 // C2: Monotonic per-match revision counter
@@ -769,7 +768,7 @@ export function _claimSharedAnswer(key, d, answer) {
     const v = answer.value;
     if (answer.error) _claimRefusal(key, answer.error);
     else if (d.kind === 'called' && writeWasSuperseded(v) && !writeWasRefusedForClock(v)) {
-        _claimRefusal(key, _calledRefusal(d, 200, v));
+        _claimRefusal(key, late._calledRefusal(d, 200, v));
     }
 }
 

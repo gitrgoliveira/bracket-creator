@@ -16,6 +16,7 @@ import { confirmDialog, DialogHost } from '../../ui.jsx';
 import { withOwnTimes } from '../../admin_shiaijo_feed.jsx';
 import { courtTabId, TAB_CHECK_MS } from '../../court_control.jsx';
 import { notePauseEndTournament, pauseEndQuestion } from '../../pause_end_confirm.jsx';
+import { resetFirstResultConfirm } from '../../first_result_confirm.jsx';
 
 const TODAY = '29-10-2026';
 const at = (hhmm) => new Date(2026, 9, 29, Number(hhmm.slice(0, 2)), Number(hhmm.slice(3))).getTime();
@@ -67,6 +68,7 @@ afterEach(() => {
   cleanup();
   outbox.clear();
   notePauseEndTournament(null);
+  resetFirstResultConfirm();
   vi.useRealTimers();
   global.fetch = realFetch;
   sessionStorage.clear();
@@ -83,8 +85,8 @@ const runs = (id, scheduledAt, started, over = {}) => waits(id, scheduledAt, {
 const done = (id, scheduledAt, started, finished) => waits(id, scheduledAt, {
   status: 'completed', startedAt: at(started), modifiedAt: at(finished),
 });
-const comp = (id, poolMatches) => ({
-  id, name: `Cup ${id}`, status: 'pools', date: TODAY, startTime: '09:00', slotMinutes: 10, poolMatches,
+const comp = (id, poolMatches, over = {}) => ({
+  id, name: `Cup ${id}`, status: 'pools', date: TODAY, startTime: '09:00', slotMinutes: 10, poolMatches, ...over,
 });
 
 // The console over `poolMatches` (one competition) or a list of competitions.
@@ -124,6 +126,7 @@ async function mount(poolMatches, { extra = [] } = {}) {
 
 const starts = (onEditScore) => onEditScore.mock.calls.filter((c) => c[2].status === 'running').map(([, id, patch]) => [id, patch.endsPause]);
 const startButtons = () => screen.getAllByRole('button', { name: 'Start match' });
+const picker = () => document.querySelector('select[aria-label="Select competition to officiate"]');
 const nextTime = () => document.querySelector('.shiaijo-upnext__time').textContent;
 const asked = () => window.confirmDialog.mock.calls.map(([q]) => q.title);
 const settle = () => act(async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); });
@@ -303,7 +306,6 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
       [done('m1', '11:50', '12:10', '12:20'), waits('m2', '13:00')],
       { extra: [comp('c2', [waits('n1', '13:10')])] },
     );
-    const picker = () => document.querySelector('select[aria-label="Select competition to officiate"]');
     expect(picker().value).toBe('c1');
 
     // Open c1's finished match (m1) for correction.
@@ -320,6 +322,93 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(window.confirmDialog).not.toHaveBeenCalled();
     expect(picker().value).toBe('c1');
     expect(screen.getByTestId('score-editor')).toHaveAttribute('data-match', 'm1');
+  });
+
+  it.each([
+    [
+      'the unsaved-entries question is declined (Keep entries)',
+      {},
+      () => { editor.props.hostUnsavedRef.current = () => true; },
+      () => { expect(window.confirmDialog.mock.calls[0][0].cancelLabel).toBe('Keep entries'); },
+    ],
+    [
+      'the first-result question is declined (Not yet)',
+      { status: 'draw-ready' },
+      () => {},
+      () => { expect(asked()).toEqual(['Start Cup c2?']); },
+    ],
+  ])("another competition's match leaves the console on the one it showed when %s", async (_label, compOver, beforeTap, expectAsk) => {
+    const answer = holdQuestion();
+    const { onEditScore } = await mount(
+      [runs('m1', '11:50', '12:35'), waits('m4', '13:20')],
+      { extra: [comp('c2', [waits('n1', '13:00')], compOver)] },
+    );
+    expect(picker().value).toBe('c1');
+
+    beforeTap();
+    await tap(startButtons()[0]);
+    expect(picker().value).toBe('c2');
+
+    await answer(false);
+    expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+    expectAsk();
+    expect(window.API.checkStart).not.toHaveBeenCalled();
+    expect(window.API.revertMatchToQueue).not.toHaveBeenCalled();
+    expect(onEditScore).not.toHaveBeenCalled();
+    expect(picker().value).toBe('c1');
+    expect(screen.getByTestId('score-editor')).toHaveAttribute('data-match', 'm1');
+  });
+
+  it("a start check the server refuses on another competition's match leaves the console on the one it showed and toasts the refusal", async () => {
+    const refusal = new Error('Shiro n1 is fighting on Shiaijo B.');
+    window.API.checkStart = vi.fn(async () => ({ refused: refusal }));
+    const { onEditScore, showToast } = await mount(
+      [runs('m1', '11:50', '12:35'), waits('m4', '13:20')],
+      { extra: [comp('c2', [waits('n1', '13:00')])] },
+    );
+    expect(picker().value).toBe('c1');
+
+    await tap(startButtons()[0]);
+    expect(window.API.checkStart).toHaveBeenCalledTimes(1);
+    expect(window.confirmDialog).not.toHaveBeenCalled();
+    expect(window.API.revertMatchToQueue).not.toHaveBeenCalled();
+    expect(onEditScore).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledWith(refusal.message, 'error');
+    expect(picker().value).toBe('c1');
+    expect(screen.getByTestId('score-editor')).toHaveAttribute('data-match', 'm1');
+  });
+
+  it("a start the server refuses on another competition's match leaves the console on the one it showed and toasts the refusal", async () => {
+    const refusal = new Error('Shiro n1 is fighting on Shiaijo B.');
+    const { onEditScore, showToast } = await mount(
+      [runs('m1', '11:50', '12:35'), waits('m4', '13:20')],
+      { extra: [comp('c2', [waits('n1', '13:00')])] },
+    );
+    onEditScore.mockRejectedValueOnce(refusal);
+    expect(picker().value).toBe('c1');
+
+    await tap(startButtons()[0]);
+    expect(onEditScore).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith(refusal.message, 'error');
+    expect(picker().value).toBe('c1');
+  });
+
+  // Both judge the tap again once the question is answered; the start that
+  // follows keeps the console on the match's competition.
+  it.each([
+    ['the court changed while the question was open', {}, [done('m1', '11:50', '12:35', '12:40'), waits('m4', '13:20')]],
+    ['the first-result question is agreed', { status: 'draw-ready' }, null],
+  ])("a start on another competition's match leaves the console on that competition when %s", async (_label, compOver, changedFeed) => {
+    const answer = holdQuestion();
+    const c2 = comp('c2', [waits('n1', '13:00')], compOver);
+    const { onEditScore, feed } = await mount([runs('m1', '11:50', '12:35'), waits('m4', '13:20')], { extra: [c2] });
+    await tap(startButtons()[0]);
+    if (changedFeed) await feed(changedFeed);
+    await answer(true);
+    // The first-result question is followed by the pause's.
+    if (!changedFeed) await answer(true);
+    expect(starts(onEditScore)).toEqual([['n1', true]]);
+    expect(picker().value).toBe('c2');
   });
 
   it('leaving the console hands the whole tournament back to the question', async () => {

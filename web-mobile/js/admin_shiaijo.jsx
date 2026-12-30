@@ -975,25 +975,17 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         if (refusedNotHeld(controlRef)) return;
         setLineupKey(matchKey(m));
     };
-    // The competition a Start on another competition's match switched the
-    // console from (startSwitching): a Not yet to the pause question changes
-    // nothing, so it is shown again (onPauseKept).
-    const switchedFromRef = useRef(null);
-    const onPauseKept = () => {
-        if (switchedFromRef.current) setSelectedCompId(switchedFromRef.current);
-        switchedFromRef.current = null;
-    };
     // The start, pick and correct flow (useCourtStart, admin_shiaijo_start.jsx),
     // called once the court's live bout, the open correction and the selected
     // match are known. It binds latestRef in its own layout effect.
     const {
-        pickingRef, refusalNotice, startNoticeFor, startBlocked, startNext, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     } = useCourtStart({
         court, password, showToast, onEditScore, mountedRef, editorUnsavedRef, leaveEditorConfirmed,
         allMatches, courtMatchesRaw, liveHere, liveBout, openCorrection, selectedMatch, isStartedSnapshot,
         startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
-        setOwnStarts, forgetOwnStart, notePauseEndNow, onPauseKept, markSentBackHere, controlRef,
+        setOwnStarts, forgetOwnStart, notePauseEndNow, markSentBackHere, controlRef,
     });
     // Call to court and its withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
@@ -1129,19 +1121,17 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     const upcomingQueueMatches = upNext
         ? queueList.filter((m) => matchKey(m) !== matchKey(upNext))
         : queueList;
-    // A Start on another competition's match (Next or an Upcoming row)
-    // switches the console to that competition first (FR15), the switch the
-    // competition picker makes by hand, so what the console shows follows the
-    // bout the operator starts, and onPauseKept can switch back. A tap that
-    // starts nothing (startBlocked) switches nothing. The start itself is the
-    // usual tap (tapStart).
-    const startSwitching = (m, ev) => {
-        if (!startBlocked()) {
-            const switches = !!(m && m.compId && m.compId !== effectiveCompId);
-            switchedFromRef.current = switches ? effectiveCompId : null;
-            if (switches) setSelectedCompId(m.compId);
+    // A Start on another competition's match (Next or an Upcoming row) switches
+    // the console to that competition first (FR15) so what the console shows
+    // follows the bout. If tapStart starts nothing, it switches back unless the
+    // operator picked another competition meanwhile.
+    const startSwitching = async (m, ev) => {
+        if (!m || !m.compId || m.compId === effectiveCompId) return tapStart(m, ev);
+        const from = effectiveCompId;
+        setSelectedCompId(m.compId);
+        if (!(await tapStart(m, ev)) && mountedRef.current) {
+            setSelectedCompId((now) => (now === m.compId ? from : now));
         }
-        tapStart(m, ev);
     };
 
     // "Which pool is next" for the context panel: the first upcoming pool on

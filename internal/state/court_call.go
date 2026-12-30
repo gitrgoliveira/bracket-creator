@@ -104,32 +104,49 @@ func (b *Bracket) CarryEndedCalls(old *Bracket, now time.Time) {
 	})
 }
 
-// callMarks reads the call mark, standing or ended, of every match in a live
-// pool-matches.csv or bracket.json, by match id. A file that does not parse
-// answers none, so a broken competition can still be restored over.
-func callMarks(name string, raw []byte) map[string]*CourtCall {
-	marks := map[string]*CourtCall{}
-	keep := func(id string, c *CourtCall) {
-		if c != nil {
-			marks[id] = c
-		}
-	}
+// callsIn reads a live or backed-up pool-matches.csv or bracket.json for its
+// calls to court: each walks every match's mark, to change in place, and encode
+// writes the file back. Any other name holds no matches: all three are nil.
+func callsIn(name string, raw []byte) (each func(func(id string, call **CourtCall)), encode func() ([]byte, error), err error) {
 	switch name {
 	case "pool-matches.csv":
 		ms, err := parsePoolMatchesBytes(raw)
 		if err != nil {
-			return nil
+			return nil, nil, err
 		}
-		for i := range ms {
-			keep(ms[i].ID, ms[i].Call)
+		each = func(fn func(string, **CourtCall)) {
+			for i := range ms {
+				fn(ms[i].ID, &ms[i].Call)
+			}
 		}
+		return each, func() ([]byte, error) { return encodePoolMatchesCSV(ms) }, nil
 	case "bracket.json":
 		b, err := parseBracketBytes(raw)
 		if err != nil {
-			return nil
+			return nil, nil, err
 		}
-		b.eachMatch(func(m *BracketMatch) { keep(m.ID, m.Call) })
+		each = func(fn func(string, **CourtCall)) {
+			b.eachMatch(func(m *BracketMatch) { fn(m.ID, &m.Call) })
+		}
+		return each, func() ([]byte, error) { return json.MarshalIndent(b, "", "  ") }, nil
 	}
+	return nil, nil, nil
+}
+
+// callMarks reads the call mark, standing or ended, of every match in a live
+// pool-matches.csv or bracket.json, by match id. A file that does not parse
+// answers none, so a broken competition can still be restored over.
+func callMarks(name string, raw []byte) map[string]*CourtCall {
+	each, _, err := callsIn(name, raw)
+	if err != nil || each == nil {
+		return nil
+	}
+	marks := map[string]*CourtCall{}
+	each(func(id string, call **CourtCall) {
+		if *call != nil {
+			marks[id] = *call
+		}
+	})
 	return marks
 }
 
@@ -155,27 +172,15 @@ func redateCallsInBackup(name string, raw []byte, live map[string]*CourtCall, un
 			*call, changed = (*call).Ended(now), true
 		}
 	}
-	switch name {
-	case "pool-matches.csv":
-		ms, err := parsePoolMatchesBytes(raw)
-		if err != nil {
-			return nil, err
-		}
-		for i := range ms {
-			redate(ms[i].ID, &ms[i].Call)
-		}
-		if changed {
-			return encodePoolMatchesCSV(ms)
-		}
-	case "bracket.json":
-		b, err := parseBracketBytes(raw)
-		if err != nil {
-			return nil, err
-		}
-		b.eachMatch(func(m *BracketMatch) { redate(m.ID, &m.Call) })
-		if changed {
-			return json.MarshalIndent(b, "", "  ")
-		}
+	each, encode, err := callsIn(name, raw)
+	if err != nil {
+		return nil, err
+	}
+	if each != nil {
+		each(redate)
+	}
+	if changed {
+		return encode()
 	}
 	return raw, nil
 }

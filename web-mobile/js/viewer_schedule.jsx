@@ -5,6 +5,7 @@ import { poolLabel, tournamentMatches, compMatches, compareDmy } from './viewer_
 import { matchParticipantIds, matchParticipantNames, useWatchlist, resolveEntryPlayerIds, resolveWatchedPlayers, findPrimaryEntry, buildRoster, buildWatchedSets, matchInvolvesWatchedSet, normalizeEntryKey } from './viewer_watchlist_core.jsx';
 import { withNumber } from './match_scoreboard.jsx';
 import { Icon } from './icon.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 import { SideCell, sidePointsFor } from './side_cell.jsx';
 import { isTeamCompetition } from './competition_shape.jsx';
 import { MatchViewerModal, localQueueLabelCompact, useLiveMatch, matchInList } from './viewer_match.jsx';
@@ -358,6 +359,7 @@ export function TWMatch({ m, highlight, onClick, paceLookup }) {
             {queuePill}
           </div>
         )}
+        {isCalledInHall(m) && <CalledMark />}
       </div>
       <div className="tw-match__players">
         {/* Side by CELL TINT, matching the admin twin in admin_schedule_page.jsx

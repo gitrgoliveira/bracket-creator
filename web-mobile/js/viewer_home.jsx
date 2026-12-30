@@ -14,6 +14,7 @@ import { withNumber } from './match_scoreboard.jsx';
 import { paceDisplayOf, PaceTime, paceClockNow } from './court_pace.jsx';
 import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competitionUnderWay } from './competition_shape.jsx';
 import { Icon } from './icon.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
 import { OfflineBanner } from './offline_banner.jsx';
 
@@ -679,7 +680,9 @@ export function homeBoardCourts(matches, tournamentCourts, courtFilter = "all", 
 // stage word where the schedule prints its queue place. A running match's
 // row carries each side's score in that side's own cell (sidePointsFor); a
 // waiting match has none. The time is the projected one where the pace has
-// drifted (PaceTime), else the planned one.
+// drifted (PaceTime), else the planned one. A match called to its shiaijo
+// reads Called in place of the stage word: its place in the card still says
+// which stage it is.
 //
 // The team signal is the match's competition's, as compMatches stamps it on
 // the match (a representative bout carries none, being an individual bout):
@@ -692,7 +695,7 @@ function BoardSlot({ m, label, labelClass, live = false, showComp, paceLookup, o
       <div className="tw-match__meta">
         <div className={`slot-lbl ${labelClass}`}>
           {live && <span className="dot dot--running" aria-hidden="true" />}
-          {label}
+          {isCalledInHall(m) ? <CalledMark /> : label}
         </div>
         <div className="tw-match__time">
           <PaceTime display={paceDisplayOf(paceLookup, m.compId, m.id)} fallback={m.scheduledAt || "-"} />

@@ -9,6 +9,7 @@ import { matchShowsScore } from './match_shows_score.jsx';
 import { isSupplementaryBout } from './pool_ids.jsx';
 import { useCourtPaceLookup, paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { andList } from './list_phrase.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 
 const { useState, useEffect, useMemo } = React;
 
@@ -40,6 +41,8 @@ const LOBBY_COLORS = {
     // shares the queue background (schedBg); a distinct border is its only cue.
     nextBorder: 'rgba(0,0,0,0.10)',
     schedBg:    'rgba(0,0,0,0.02)',
+    // A called match, in whichever row: amber, never the running match's navy.
+    calledBorder: 'var(--warn)',
 };
 
 // Row descriptor array: drives both the row-label column and the
@@ -194,6 +197,8 @@ function LobbyMatchCell({ slot, rowKind, paceLookup }) {
         // cellBg stays schedBg: the border alone distinguishes NEXT from queue.
         cellBorder = LOBBY_COLORS.nextBorder;
     }
+    const isCalled = isCalledInHall(match);
+    if (isCalled) cellBorder = LOBBY_COLORS.calledBorder;
 
     const phase = phaseLabel(match, isBracket, roundIndex, totalRounds, competition?.format);
     const compId = competition?.id || competition?.config?.id || "";
@@ -201,6 +206,8 @@ function LobbyMatchCell({ slot, rowKind, paceLookup }) {
     const prefix = [competition?.name, phase].filter(Boolean).join(', ');
     const hasTime = Boolean(match.scheduledAt);
     const timeNode = <PaceTime display={paceDisplayOf(paceLookup, compId, matchId)} fallback={match.scheduledAt || ""} />;
+    const metaText = prefix && hasTime ? <>{prefix}, {timeNode}</> : (prefix || (hasTime && timeNode));
+    const metaStyle = { fontSize: '1.2vh', color: LOBBY_COLORS.inkMuted, marginBottom: 4, letterSpacing: '0.02em' };
     // NO middle-mark chip in the meta strip (operator ruling): the
     // IndividualScore row below carries X/(E)/(DH) in its own FIK centre,
     // the mark's ONE home; a second copy in the corner was an error.
@@ -213,15 +220,24 @@ function LobbyMatchCell({ slot, rowKind, paceLookup }) {
                 minHeight: 54,
                 border: `1px solid ${cellBorder}`,
             }}>
-                {(prefix || hasTime) && (
+                {/* A called match always has this line, even with nothing else
+                    to put in it: its mark starts the line, and the text after
+                    it is cut before the mark is (.lobby-meta, styles.css). */}
+                {isCalled && (
+                    <div className="lobby-meta" style={metaStyle}>
+                        <CalledMark variant="lobby" />
+                        {metaText && <span className="lobby-meta__text">{metaText}</span>}
+                    </div>
+                )}
+                {!isCalled && metaText && (
                     // One child, so no flex row: the chip that used to sit
                     // beside this text is gone (see the ruling above) and the
                     // truncation moved onto the element that owns the text.
                     // vh, not a fixed 10px: the names beside it are vh-scaled
                     // (.lobby-cell in styles.css), so a pinned size shrinks
                     // away to nothing beside them on a large venue screen.
-                    <div style={{ fontSize: '1.2vh', color: LOBBY_COLORS.inkMuted, marginBottom: 4, letterSpacing: '0.02em', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {prefix && hasTime ? <>{prefix}, {timeNode}</> : (prefix || timeNode)}
+                    <div style={{ ...metaStyle, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {metaText}
                     </div>
                 )}
                 {/* One matchup = one IndividualScore row (same component the

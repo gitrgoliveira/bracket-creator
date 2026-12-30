@@ -13,6 +13,7 @@ import { resultRecencyDesc } from './result_recency.jsx';
 import { isBarredMatch } from './ineligible_match.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { Icon } from './icon.jsx';
+import { CalledMark, isCalledInHall } from './called_mark.jsx';
 import { andList } from './list_phrase.jsx';
 import { engiShape } from './engi_entry.jsx';
 import { isTeamCompetition, competitionUnderWay } from './competition_shape.jsx';
@@ -629,7 +630,10 @@ export function ViewerOverview({ c, myPlayer, myUpcoming, currentMatch, runningM
       )}
       {myUpcoming && myPlayer ? (
         <div className="my-match">
-          <div className="my-match__lbl">Your next match</div>
+          <div className="my-match__head">
+            <div className="my-match__lbl">Your next match</div>
+            {isCalledInHall(myUpcoming) && <CalledMark />}
+          </div>
           <div className="my-match__name">{myPlayer.name}</div>
           <div className="my-match__round">
             {myUpcoming.phase === "pool" ? poolLabel(myUpcoming) : myUpcoming.round}

@@ -35,6 +35,7 @@ import { useWantFullList } from './viewer_window.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { dojoKey, rosterDojos, sameDojo, preparingDrawsFor } from './viewer_watchlist_core.jsx';
 import { PUBLIC_DRAW_PREPARING } from './draw_visibility.jsx';
+import { isCalledInHall } from './called_mark.jsx';
 
 // The one line the picker and the hero-empty state show while a competition's
 // participants failed to load (rosterAvailable:false on the aggregate, see
@@ -216,13 +217,14 @@ function WatchPicker({ roster, rosterLoaded = true, dojos, watchedPlayerIds, wat
 
 // WatchHeroCard: the rich "next match" hero for the PRIMARY watched entity
 // (mp-xhaa, rebuilt for a phone by bc-wlhc). Top to bottom: a solid navy band
-// while the match runs, an eyebrow naming WHO the card is about, the court as
-// the 34px headline (where to walk), the queue position or time, the round,
-// then one tinted row per competitor with its visible Aka/Shiro word, the
-// number chip, the dojo and a "you" marker on the watched person, all inside
-// the "Match details" button. The subject is whichever side belongs to the
-// primary: for a player primary that's the player; for a dojo primary it's the
-// member currently competing (primaryIds covers all members).
+// while the match runs (amber once it is called to its shiaijo), an eyebrow
+// naming WHO the card is about, the court as the 34px headline (where to
+// walk), the queue position or time, the round, then one tinted row per
+// competitor with its visible Aka/Shiro word, the number chip, the dojo and a
+// "you" marker on the watched person, all inside the "Match details" button.
+// The subject is whichever side belongs to the primary: for a player primary
+// that's the player; for a dojo primary it's the member currently competing
+// (primaryIds covers all members).
 function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceLookup }) {
   // Cross-boundary helpers from viewer.jsx, read at render time (see header).
   const { matchParticipantIds, poolLabel, mymatchQueueLabel, matchScoreStr, TermV } = window;
@@ -247,6 +249,7 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
   const mySide = isOnSideA ? "aka" : "shiro";
   const oppSide = isOnSideA ? "shiro" : "aka";
   const running = nextMatch.status === "running";
+  const called = isCalledInHall(nextMatch);
   const phaseLabel = nextMatch.phase === "pool" ? poolLabel(nextMatch) : (nextMatch.round || "Bracket");
   // FR-025: 1-indexed queue position. Wording mirrors VSchedItem + display.jsx.
   // Null while running, by contract (viewer_match.jsx), which is why the line
@@ -268,9 +271,10 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
   const compId = nextMatch.compId || nextMatch.competitionId || "";
   const matchId = nextMatch.id || nextMatch.matchId || "";
   // The when-line is split in two. The live region announces what changes for
-  // the reader: "Now" as the match starts, and the queue label. The time sits
-  // outside it, because a projected time on a court running behind moves every
-  // minute and the region read the whole line out each time it did.
+  // the reader: the call to court (spoken only, since the band shows it), "Now"
+  // as the match starts, and the queue label. The time sits outside it, because
+  // a projected time on a court running behind moves every minute and the region
+  // read the whole line out each time it did.
   const waiting = !finished && !running;
   const timeNode = waiting ? (
     <PaceTime display={paceDisplayOf(paceLookup, compId, matchId)} fallback={nextMatch.scheduledAt || "Time TBA"} />
@@ -332,7 +336,7 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
   ];
 
   return (
-    <div className={`wl-hero ${running ? "wl-hero--running" : ""}`} data-testid="watch-hero">
+    <div className={`wl-hero ${running ? "wl-hero--running" : called ? "wl-hero--called" : ""}`} data-testid="watch-hero">
       {/* Running is a SOLID NAVY BAND, not a ring. The old signal was a
           0 0 0 4px --accent-soft ring measuring 1.20:1 against its surround
           (WCAG 1.4.11 wants >=3:1 for a state indicator), and the card was
@@ -348,6 +352,10 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
               one fact, one home, and the bigger one wins. */}
           On court now
         </div>
+      ) : called ? (
+        // Amber: something to do next, never the navy of a match on court. It
+        // leaves the court to the letter below, as the navy band does.
+        <div className="wl-hero__called"><Icon name="megaphone" />Called to court</div>
       ) : null}
       <div className="wl-hero__body">
         {/* The eyebrow names WHO the card is about; the line below names WHEN.
@@ -394,7 +402,9 @@ function WatchHeroCard({ nextMatch, primaryIds, entityLabel, onMatchClick, paceL
         <div className="wl-hero__when" data-testid="my-match-queue">
           {timeNode}
           {waiting && queueLabel ? <span aria-hidden="true"> · </span> : null}
-          <span role="status" aria-live="polite" aria-atomic="true">{liveText}</span>
+          <span role="status" aria-live="polite" aria-atomic="true">
+            {called ? <span className="sr-only">Called to court. </span> : null}{liveText}
+          </span>
         </div>
         <div className="wl-hero__round">
           {nextMatch.compName ? `${nextMatch.compName} · ` : ""}{phaseLabel}

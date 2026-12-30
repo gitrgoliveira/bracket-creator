@@ -59,7 +59,7 @@ import {
 import { BASE_LEASE_WAKE_KEY } from './base_sender_lease.jsx';
 import {
     _migratedLegacyLineup, _storedEntryProblem, enqueueRunningWrite, _withoutDownstreamConfirmation,
-    _onStoredQueueChanged,
+    _onStoredQueueChanged, _stampStoredWithdrawal,
 } from './api_client_enqueue.jsx';
 import { _announceKeptMember, _learnDropped } from './api_client_members.jsx';
 import { eventsApi } from './api_client_events.jsx';
@@ -269,6 +269,7 @@ afterLaunchBoot(() => afterTournamentKnown(function _rehydrateQueue() {
                 if (descriptor.payload && descriptor.payload.forceDownstreamReopen) {
                     descriptor.payload = _withoutDownstreamConfirmation(descriptor.payload);
                 }
+                _stampStoredWithdrawal(descriptor);
                 // A match lineup an older build queued under its own base goes
                 // onto its match's (R9); the old key leaves storage below.
                 const moved = _migratedLegacyLineup(key, descriptor);

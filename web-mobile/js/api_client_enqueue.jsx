@@ -233,6 +233,15 @@ export function _migratedLegacyLineup(key, descriptor) {
     return `${_revKey(descriptor.compID, p.matchId)}${QUEUE_ENTRY_SEP}legacy.${id}`;
 }
 
+// _stampStoredWithdrawal: the load-time migration of a court call withdrawal a
+// released build (v2.6.0 to v2.8.1) stored with no `modifiedAt`, which the
+// server now requires: it takes the entry's own stamp, when it was made.
+// Applied wherever a stored entry is taken up.
+export function _stampStoredWithdrawal(d) {
+    if (d.kind !== 'announce-remove' || (d.payload && d.payload.modifiedAt)) return;
+    d.payload = { ...d.payload, modifiedAt: _entryStamp(d) };
+}
+
 // _sameLineup: two lineup entries save the same lineup (a probe names only
 // the team, matchId and round it asks about).
 function _sameLineup(a, b) {
@@ -611,6 +620,7 @@ export function _onStoredQueueChanged(oldRaw, newRaw) {
         if (!held && _wasSettledHere(k, d)) continue;
         if (_storedEntryProblem(d)) continue;
         if (d.payload && d.payload.forceDownstreamReopen) d.payload = _withoutDownstreamConfirmation(d.payload);
+        _stampStoredWithdrawal(d);
         // An older build's match lineup goes onto its match's base (R9).
         const moved = _migratedLegacyLineup(k, d);
         if (moved) {

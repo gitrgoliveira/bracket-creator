@@ -55,10 +55,13 @@ const stored = (key, url, kind, method = 'DELETE', payload = {}) => [key, {
 async function replay(entry) {
     _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([entry]);
     const sent = [];
+    const bodies = {};
     global.fetch = vi.fn((url, opts) => {
         const u = String(url);
         if (u.includes('/api/time')) return Promise.reject(new TypeError('clock'));
-        sent.push(`${(opts && opts.method) || 'GET'} ${u}`);
+        const request = `${(opts && opts.method) || 'GET'} ${u}`;
+        sent.push(request);
+        if (opts && opts.body) bodies[request] = JSON.parse(opts.body);
         return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
     });
     vi.resetModules();
@@ -67,7 +70,7 @@ async function replay(entry) {
     mod.subscribeQueueAlert((a) => alerts.push(a));
     window.dispatchEvent(new Event('online'));
     await tick(5_000);
-    return { sent, alerts };
+    return { sent, bodies, alerts };
 }
 
 describe('the DELETEs the outbox replays', () => {
@@ -144,6 +147,35 @@ describe('the doors outside a competition the outbox replays', () => {
             warned.mockRestore();
         });
     }
+
+    // Released builds (v2.6.0 to v2.8.1) stored a withdrawal with no
+    // modifiedAt, which the server now requires.
+    const releasedWithdrawal = () => {
+        const entry = stored('announce:a1\u001fa', '/api/announcements/a1', 'announce-remove');
+        entry[1].sortStamp = 1234;
+        return entry;
+    };
+
+    it('stamps a withdrawal a released build stored with when it was made', async () => {
+        const { bodies } = await replay(releasedWithdrawal());
+        expect(bodies['DELETE /api/announcements/a1']).toMatchObject({ modifiedAt: 1234 });
+    });
+
+    it('stamps a released build\'s withdrawal taken up from another tab', async () => {
+        const bodies = [];
+        global.fetch = vi.fn((url, opts) => {
+            if (String(url).includes('/api/time')) return Promise.reject(new TypeError('clock'));
+            if (opts && opts.method === 'DELETE') bodies.push(JSON.parse(opts.body));
+            return Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+        });
+        vi.resetModules();
+        mod = await import('../api_client.jsx');
+        const key = `bc_write_queue_v2:${TOURNAMENT_ID}`;
+        _lsStore[key] = JSON.stringify([releasedWithdrawal()]);
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue: null, newValue: _lsStore[key] }));
+        await tick(5_000);
+        expect(bodies).toMatchObject([{ modifiedAt: 1234 }]);
+    });
 
     it('a stored tournament save is sent with no password, whatever storage holds', async () => {
         _lsStore[`bc_write_queue_v2:${TOURNAMENT_ID}`] = JSON.stringify([stored('tournament\u001fa', '/api/tournament', 'tournament', 'PUT', { name: 'T', tournamentVersion: 'v1', password: 'tampered' })]);

@@ -167,7 +167,7 @@ Take a backup of the whole tournament before you upgrade (refer to [Backup and r
 * **Pre-compiled binaries**: download and extract the new release's archive over the old binary.
 * **Go / source builds**: re-run `go install github.com/gitrgoliveira/bracket-creator@latest`, or `git pull` and `make go/build`.
 
-After upgrading, reload every open app tab and device. A page left open on the previous version cannot save check-ins, court calls, tournament settings or fighting-spirit awards. A court call made before the upgrade does not mark its match as **Called**, so call a match that is still waiting again.
+After upgrading, reload every open app tab and device. A page left open on the previous version cannot save check-ins, court calls, tournament settings or fighting-spirit awards. A court call made before the upgrade does not mark its match as **Called**. If the match is still waiting, call it again.
 
 A `tournament.md` with no `id` key gets one when its folder is opened, with nothing else changed. Results a device saved while offline, before it knew the tournament's id, belong to no known tournament. The device lists them among its results not sent yet, marked "Saved before the update", with a button to send them to the tournament that is open and one to discard them. [Open another tournament](../commands/launch.md#the-folder-page) explains how a device otherwise holds its results for their own tournament.
 

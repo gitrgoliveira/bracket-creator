@@ -698,7 +698,7 @@ pages log is reported under its own file when the next file's server starts or
 the worker stops, and an error there fails the run.
 
 The allowlist holds only noise a journey's scenario makes; each entry's
-`reason` in `fixtures/test.mjs` names the journeys and says why. The widest are
+`reason` in `fixtures/test.mjs` says why, and many name the journeys. The widest are
 requests the browser could not send while a journey has the device offline; the
 app's own "Failed to fetch court matches" log from the court console while the
 device is offline; the 409s of a start (a `/score` write whose body carries

@@ -272,7 +272,7 @@ Quick lookup: scan, then `Ctrl+F` the class name to jump to its subsection.
 | Score input | `.sb-match`, `.sb-side`, `.ipt-btn` | Operator ippon entry widget |
 | Running strip chip | `.running-strip__chip` | One chip per running match in the running banner |
 | Tournament-card add | `.tcard--add` | Dashed action tile at the end of the competition list (Add competition, Import, Backup, Posters, Open another tournament) |
-| Called mark | `.called-mark` + variants | A match called to its shiaijo and not yet started, on every screen |
+| Called mark | `.called-mark` + variants | A match called to its shiaijo and not yet started. The TV board's lists box it instead (`.tvd-called`) |
 | Schedule rows | `.tw-match` (admin and public schedule, home board), `.vsched-item` (viewer match list) | Schedule list items |
 | Podium | `.podium-step--{1,2,3}` | Final-standings podium |
 | "My Match" hero | `.my-match` | Competition-overview hero card |

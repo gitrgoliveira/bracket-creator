@@ -140,6 +140,8 @@ A match stops showing as called when:
 - it starts, or a decision such as a fusensho closes it
 - it moves to another shiai-jo
 - one of its competitors changes, for example through a replacement on the **Participants** page or a swap in the draw review
+- it is a knockout match and the organiser [rebuilds the knockout](../organisers/run-tournament.md#when-a-knockout-leaves-people-out), even where the same two competitors meet again
+- the organiser restores a backup (refer to [Backup and restore](../organisers/backup-and-restore.md))
 
 A change to a competitor's name on the **Participants** page ends the call, even to fix a spelling, because the hall heard the old name. A change to the dojo or display name alone keeps it. A new time or a new place in the queue keeps it too. A match you send back to the queue after it started is not called.
 

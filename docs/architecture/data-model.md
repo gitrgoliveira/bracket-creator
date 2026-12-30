@@ -835,9 +835,9 @@ may still be on its way. Rebuilding the knockout carries each match's mark over 
 
 A call or an undo is ordered by when it was made, and one older than the stored `Call` or than
 the match's result changes nothing. It is not part of the result: it writes no match history,
-score event or result stamp, and it never starts a draw-ready competition. The only record of
-who was called is a line in the server's log for each call or undo that was applied. It names
-the match and the shiai-jo, never a competitor.
+score event or result stamp, and it never starts a draw-ready competition. `Call` keeps only
+the latest state. The only history of calls is the server's log: one line for each call or undo
+that was applied, naming the match and the shiai-jo, never a competitor.
 
 In `pool-matches.csv` the value is JSON in the last column, `Call`, and in `bracket.json` it is
 the `call` field. A file without that column or field reads as not called, so it needs no

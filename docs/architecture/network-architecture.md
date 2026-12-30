@@ -597,7 +597,7 @@ The same holds for the writes that are not score sheets. A device may have follo
 
 `PUT /api/competitions/{id}/matches/{mid}/called` marks a waiting match as called to its shiai-jo, or takes the mark back. The body is `{called, court, sideAId, sideBId, modifiedAt}`, with `called: false` for an undo. A call may also send `announcementId`, which names its announcement so that any court console can take it down. The route is organiser only, in a self-run tournament too. The mark is stored with the match, so it is not the announcement banner, which the server holds in memory only (refer to [the data model](data-model.md#the-call-to-court)).
 
-The server orders a call by its stamp and judges it against the match as stored, then answers 200 with the match:
+The server orders a call by its stamp and judges it against the match as stored, then answers 200. Every answer but `clock_skew` carries the match as stored:
 
 - `applied: true`: recorded, or the same call sent again, which writes and pushes nothing.
 - `superseded`: older than the last call, undo, end of a call or result, or naming another shiai-jo or another competitor.

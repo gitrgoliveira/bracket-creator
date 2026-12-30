@@ -55,18 +55,18 @@ const press = (key, more = {}, target = document.body) => fireEvent.keyDown(targ
 describe('the highlight', () => {
   it('starts on the Next match and follows N and P', () => {
     const c = open();
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, presses: 0 });
+    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 0 });
     press('n');
     press('N');
     expect(c.keys().highlightKey).toBe('c1:m3');
     press('p');
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m2', keysOff: false, presses: 3 });
+    expect(c.keys()).toEqual({ highlightKey: 'c1:m2', keysOff: false, layerOpen: false, presses: 3 });
   });
 
   it('counts a press at the end of the list, so the match is still scrolled to', () => {
     const c = open();
     press('p');
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, presses: 1 });
+    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 1 });
   });
 
   it('stays on its match when the queue changes round it', () => {
@@ -95,7 +95,7 @@ describe('the highlight', () => {
   it('is on nothing, and no key acts, when no match can be fought', () => {
     const c = open({ matches: [] });
     ['n', 'p', 'c', 'r'].forEach((key) => expect(press(key), key).toBe(true));
-    expect(c.keys()).toEqual({ highlightKey: null, keysOff: false, presses: 0 });
+    expect(c.keys()).toEqual({ highlightKey: null, keysOff: false, layerOpen: false, presses: 0 });
     expect(c.onCall).not.toHaveBeenCalled();
     expect(c.onStart).not.toHaveBeenCalled();
   });
@@ -229,6 +229,70 @@ describe('keysOff', () => {
     expect(c.keys().keysOff, 'nothing told the console').toBe(true);
     fireEvent.click(c.getByText('Empty part'));
     expect(c.keys().keysOff).toBe(false);
+  });
+});
+
+describe('layerOpen', () => {
+  it('reports a layer opening and closing with no console render and no focus event', async () => {
+    const c = open();
+    expect(c.keys().layerOpen).toBe(false);
+    const prompt = document.createElement('form');
+    prompt.className = 'decision-prompt';
+    document.body.appendChild(prompt);
+    strays.push(prompt);
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(true);
+    prompt.remove();
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(false);
+  });
+
+  it('reports a class or aria-modal change on an existing element', async () => {
+    const c = open();
+    const tip = document.createElement('span');
+    tip.className = 'tw-tooltip';
+    document.body.appendChild(tip);
+    strays.push(tip);
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(false);
+    tip.classList.add('tw-tooltip--open');
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(true);
+    tip.classList.remove('tw-tooltip--open');
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(false);
+    tip.setAttribute('aria-modal', 'true');
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(true);
+    tip.removeAttribute('aria-modal');
+    await act(async () => {});
+    expect(c.keys().layerOpen).toBe(false);
+  });
+
+  it('does not re-render on unrelated DOM mutations and stops observing on unmount', async () => {
+    let renders = 0;
+    function Counted() {
+      renders += 1;
+      useConsoleKeys({ matches: QUEUE, queueShown: true, canWrite: true, onCall: vi.fn(), onStart: vi.fn() });
+      return null;
+    }
+    const view = render(<Counted />);
+    const afterMount = renders;
+    const plain = document.createElement('div');
+    plain.className = 'plain';
+    document.body.appendChild(plain);
+    strays.push(plain);
+    await act(async () => {});
+    expect(renders).toBe(afterMount);
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    view.unmount();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    const prompt = document.createElement('form');
+    prompt.className = 'decision-prompt';
+    document.body.appendChild(prompt);
+    strays.push(prompt);
+    await act(async () => {});
+    expect(renders).toBe(afterMount);
   });
 });
 

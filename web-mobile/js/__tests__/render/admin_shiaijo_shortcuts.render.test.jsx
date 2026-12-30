@@ -262,6 +262,34 @@ describe('the key line', () => {
     expect(keyLine().parentElement.querySelector('.holds-space').textContent).toBe(PAUSED);
   });
 
+  it('hides both wordings, keeps its room and fades the drawn keys while an inline question is open', async () => {
+    await open(waiting());
+    const prompt = document.createElement('form');
+    prompt.className = 'decision-prompt';
+    document.body.appendChild(prompt);
+    try {
+      await act(async () => {});
+      expect(keyLine()).toBeNull();
+      const slot = q('.shiaijo-queue__head').nextElementSibling;
+      expect(slot.classList.contains('hint-slot')).toBe(true);
+      const hidden = [...slot.querySelectorAll('.queue-shortcut-hint.holds-space')];
+      expect(hidden.map((el) => el.textContent)).toEqual(['NPnext/previous match;Ccall;Rstart', PAUSED]);
+      expect(q('.shiaijo__queue').classList.contains('keys-off')).toBe(true);
+      expect(keysDrawnOn(nextCard())).toEqual([['R', 'R'], ['C', 'C']]);
+      // Layer open wins over a focused control.
+      act(() => button(nextCard(), /Call/).focus());
+      expect(keyLine()).toBeNull();
+      expect(q('.shiaijo__queue').classList.contains('keys-off')).toBe(true);
+      act(() => document.activeElement.blur());
+      prompt.remove();
+      await act(async () => {});
+      expect(keyLine().textContent).toBe('NPnext/previous match;Ccall;Rstart');
+      expect(q('.shiaijo__queue').classList.contains('keys-off')).toBe(false);
+    } finally {
+      prompt.remove();
+    }
+  });
+
   it('on a view-only console lists N and P alone, and C and R neither show nor act', async () => {
     control = ELSEWHERE;
     await open(waiting());

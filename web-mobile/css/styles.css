@@ -11734,8 +11734,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   line-height: 14px;
 }
 .btn .keycap { margin: -2px 0 -2px 4px; }
-/* While a button or field has the focus the keys are off: the drawn keys fade
-   but keep their space, so the button under the pointer does not shrink. */
+/* While a button or field has the focus, or a dialog, question or explanation is
+   open, the keys are off: the drawn keys fade but keep their space, so the
+   button under the pointer does not shrink. */
 .keys-off .btn .keycap { opacity: 0.4; }
 /* The line under the Queue heading that names the keys, or says they are off.
    The negative margin takes back part of the queue column's own gap. */

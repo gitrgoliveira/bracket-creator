@@ -160,21 +160,22 @@ function nextElsewhereText(next) {
 }
 
 // QueueKeyLine: the line under the Queue heading that lists the keyboard
-// shortcuts that work now, or says why they are quiet. Pressing a button gives it
-// the focus, which changes the line, so both wordings share one place
-// (.hint-slot) and the one not shown keeps its room (.holds-space): a longer one
-// that wraps would push the button away from under the pointer. Hidden from
-// screen readers, which read the buttons' aria-keyshortcuts.
-function QueueKeyLine({ keysOff, canCall, canStart }) {
+// shortcuts that work now, or says why they are quiet. Pressing a button gives
+// it the focus, which changes the line, and an open layer (dialog, popover,
+// inline question or tooltip) hides both wordings, so both share one place
+// (.hint-slot) and any line not shown keeps its room (.holds-space): nothing
+// moves when the wording changes or hides. Hidden from screen readers, which
+// read the buttons' aria-keyshortcuts.
+function QueueKeyLine({ keysOff, layerOpen, canCall, canStart }) {
     const lines = [
-        { id: "keys", shown: !keysOff, words: (
+        { id: "keys", shown: !layerOpen && !keysOff, words: (
             <>
                 <KeyCap>N</KeyCap><KeyCap>P</KeyCap><span>next/previous match{(canCall || canStart) && ";"}</span>
                 {canCall && <><KeyCap>C</KeyCap><span>call{canStart && ";"}</span></>}
                 {canStart && <><KeyCap>R</KeyCap><span>start</span></>}
             </>
         ) },
-        { id: "off", shown: keysOff, words: <span>Keys are off while a button or field is selected. Click an empty part of the page to use them.</span> },
+        { id: "off", shown: !layerOpen && keysOff, words: <span>Keys are off while a button or field is selected. Click an empty part of the page to use them.</span> },
     ];
     return (
         <div className="hint-slot" aria-hidden="true">
@@ -1422,7 +1423,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <Icon name="chevron-right" size={14} />
                             </button>
                         )}
-                        <div className={`shiaijo__queue${queueKeys.keysOff ? " keys-off" : ""}`} id="shiaijo-queue" ref={queueRef}>
+                        <div className={`shiaijo__queue${queueKeys.keysOff || queueKeys.layerOpen ? " keys-off" : ""}`} id="shiaijo-queue" ref={queueRef}>
                             {/* This header button stays mounted throughout; only hidden
                                 while collapsed (the queue's display: none). Expanding
                                 unmounts the rail button above; the toggleQueue/queueOpen
@@ -1440,7 +1441,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                 <span className="shiaijo-queue__head-action"><Icon name="chevron-left" size={12} className="icon-lead" />Hide</span>
                             </button>
                             {queueOpen && !touchScreen && queueKeys.highlightKey && (
-                                <QueueKeyLine keysOff={queueKeys.keysOff} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />
+                                <QueueKeyLine keysOff={queueKeys.keysOff} layerOpen={queueKeys.layerOpen} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />
                             )}
                             {alsoWaiting && (
                                 <p className="shiaijo-also" data-testid="shiaijo-also">

@@ -72,12 +72,15 @@ export const OPEN_LAYER = '[aria-modal="true"], .court-popover, .decision-prompt
 // Answers:
 //   highlightKey  the highlighted match's key, or null
 //   keysOff       a field, button or link holds the focus, so the keys are quiet
+//   layerOpen     something in OPEN_LAYER is open over the console, so the keys
+//                 are quiet
 //   presses       how many times N or P was pressed: 0 until the keyboard is used
 //                 to move, and a change means scroll the highlight into view
 export function useConsoleKeys({ matches, queueShown, canWrite, onCall, onStart }) {
     const [chosenKey, setChosenKey] = useState(null);
     const [presses, setPresses] = useState(0);
     const [keysOff, setKeysOff] = useState(false);
+    const [layerOpen, setLayerOpen] = useState(false);
     const highlighted = highlightedMatch(matches, chosenKey);
     const highlightKey = highlighted ? matchKey(highlighted) : null;
 
@@ -109,17 +112,26 @@ export function useConsoleKeys({ matches, queueShown, canWrite, onCall, onStart 
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [latest]);
 
-    // Who holds the focus is read again on every focus event, and at two moments
-    // that may bring none: a render, which can remove or disable the control that
-    // held it, and a click on an empty part of the page after such a control went.
-    // Reading the same answer again renders nothing.
-    const readFocus = useCallback(() => setKeysOff(window.isInteractiveTarget(document.activeElement)), []);
-    useEffect(() => { readFocus(); });
+    // Who holds the focus and whether a layer covers the console are read again
+    // on every focus or click event, after each render (which can remove or
+    // disable a focused control), and whenever the page's DOM changes (a child
+    // component's prompt or tooltip opening or closing without re-rendering the
+    // console). Reading the same values again renders nothing.
+    const readQuiet = useCallback(() => {
+        setKeysOff(window.isInteractiveTarget(document.activeElement));
+        setLayerOpen(!!document.querySelector(OPEN_LAYER));
+    }, []);
+    useEffect(() => { readQuiet(); });
     useEffect(() => {
         const events = ["focusin", "focusout", "click"];
-        events.forEach((type) => document.addEventListener(type, readFocus, true));
-        return () => events.forEach((type) => document.removeEventListener(type, readFocus, true));
-    }, [readFocus]);
+        events.forEach((type) => document.addEventListener(type, readQuiet, true));
+        const observer = new MutationObserver(readQuiet);
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "aria-modal"] });
+        return () => {
+            events.forEach((type) => document.removeEventListener(type, readQuiet, true));
+            observer.disconnect();
+        };
+    }, [readQuiet]);
 
-    return { highlightKey, keysOff, presses };
+    return { highlightKey, keysOff, layerOpen, presses };
 }

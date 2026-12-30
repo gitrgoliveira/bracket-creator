@@ -14859,8 +14859,10 @@ components:
           type: string
           format: uuid
           description: >
-            The announcement made with the call, when one was. A console takes
-            it down once the call is undone or the match starts.
+            The announcement made with the call, when one was. A court console
+            that showed the match as called takes it down once the call is
+            undone or ends, for example when the match starts, moves to another
+            shiaijo or leaves the court.
 
     CourtCallAnswer:
       type: object

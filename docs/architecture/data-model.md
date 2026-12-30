@@ -1021,8 +1021,8 @@ whichever reaches the server first:
   `checked_in` and `not_checked_in@<ms>` as no marker, so a check-in sent again that changes
   nothing, or one applied and taken back, leaves the fingerprint where it was.
 
-An announcement, the banner the screens show, is held in memory only and is never written to
-the data folder. The call to court on a match is stored with the match: refer to
+An announcement, the banner the public viewer shows, is held in memory only and is never
+written to the data folder. The call to court on a match is stored with the match: refer to
 [The call to court](#the-call-to-court).
 
 A competitor list must exist before a seed can be set: a seed ranks a participant, so a rank

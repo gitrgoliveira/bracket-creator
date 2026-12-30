@@ -19,6 +19,7 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { TAP_BOUNCE_MS } from '../../tap_guard.jsx';
 import { CALL_MINUTES } from '../../admin_shiaijo_calls.jsx';
+import { _calledRefusal } from '../../api_client_requests.jsx';
 import { pointerTap } from '../helpers/tap_events.js';
 
 const CALL_TITLE = 'Announce this match to spectators and competitors';
@@ -92,7 +93,8 @@ beforeEach(() => {
     const door = {
       matchID, called,
       // The server's refusal: its copy goes back first, then the caller is asked.
-      refuse: (message, call = match.call || null, serverFields = null) => act(async () => {
+      // `storedOnly` is what only the copy the refusal carries says.
+      refuse: (message, call = match.call || null, serverFields = null, storedOnly = null) => act(async () => {
         if (serverFields) {
           for (const cb of localListeners) {
             cb({ type: 'match_updated', local: true, data: { competitionId: 'c1', matchId: matchID, result: { id: matchID, ...serverFields, call } } });
@@ -100,7 +102,11 @@ beforeEach(() => {
         } else {
           patchCall(matchID, call);
         }
-        door.claimed = opts.onRefusal(Object.assign(new Error(message), { reason: 'superseded' }));
+        const stored = {
+          id: matchID, status: 'scheduled', court: match.court, sideA: match.sideA.name, sideB: match.sideB.name,
+          sideAId: match.sideA.id, sideBId: match.sideB.id, ...serverFields, ...storedOnly, call,
+        };
+        door.claimed = opts.onRefusal(_calledRefusal({ payload: { called } }, 200, { reason: 'superseded', message, match: stored }));
       }),
     };
     doors.push(door);
@@ -333,15 +339,25 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expect(doors[0].claimed).toBe(true);
   });
 
-  // Another console called after this one: its mark is already on screen when
-  // this console's call is refused as out of date.
+  // Another console called after this one, in the same words: the server keeps
+  // one banner for both, so withdrawing this console's id would take theirs
+  // down. The refusal is the first this console hears of their call.
   it('a refused call leaves another console\'s call and announcement up', async () => {
     await open();
     await pointerTap(callButton(place()));
     const theirs = callOf(match, { announcementId: 'ann-other', at: Date.now() + 1 });
-    await act(async () => { patchCall(match.id, theirs); });
     await doors[0].refuse('Match 1 changed after it was called here.', theirs);
     expectCalled(place());
+    expect(withdrawn()).toEqual([]);
+  });
+
+  // Their call names a competitor renamed since: different words, so two
+  // banners, and this console's own is the out-of-date one.
+  it('a refused call takes its own announcement down when the other call words it differently', async () => {
+    await open();
+    await pointerTap(callButton(place()));
+    const theirs = callOf(match, { announcementId: 'ann-other', at: Date.now() + 1 });
+    await doors[0].refuse('Match 1 changed after it was called here.', theirs, null, { sideA: 'Kato' });
     expect(withdrawn()).toEqual(['ann-1']);
   });
 

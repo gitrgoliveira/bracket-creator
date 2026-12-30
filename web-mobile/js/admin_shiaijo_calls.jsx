@@ -34,6 +34,16 @@ const { useState, useEffect, useRef } = React;
 // How long a court call shows on the public screens, in minutes.
 export const CALL_MINUTES = 5;
 
+// bannerIsShared: `stored`, the match as the server holds it, is called by
+// another announcement than `id`, with the shiaijo and names `m` was called
+// with. That call's words are then the same, and the server keeps one banner for
+// identical words (AnnouncementStore.Add), so withdrawing `id` would take it
+// down.
+const bannerIsShared = (stored, m, id) => isMatchCalled(stored)
+    && !!stored.call.announcementId && stored.call.announcementId !== id
+    && stored.court === m.court
+    && stored.sideA === m.sideA?.name && stored.sideB === m.sideB?.name;
+
 export function useCourtCalls({
     court, password, showToast, mountedRef, withdrawCallRef,
     courtComps, courtCompetitions, courtMatchesRaw, tournament, controlRef,
@@ -198,10 +208,13 @@ export function useCourtCalls({
         setCallingKey(key);
         // A refused mark takes this console's announcement for the match down
         // too, unless a later call has replaced it since. A call another console
-        // made stays up.
+        // made stays up: where the two share one banner, this console only
+        // forgets its own.
         const markRefused = (err) => {
             const kept = callIdsRef.current.get(key);
-            if (kept && kept.seq <= seq) withdrawCallRef.current(key, { ownOnly: true });
+            if (kept && kept.seq <= seq) {
+                withdrawCallRef.current(key, { ownOnly: true, keepBanner: bannerIsShared(err.match, m, kept.id) });
+            }
             return tellRefused(err, "The match was not marked as called. Check it, and call it again if it is still waiting.");
         };
         // The call already up for this match, if any: { id, msg }. It comes down
@@ -295,16 +308,16 @@ export function useCourtCalls({
     // withdrawCall: take the announcement for the match keyed `key` back down,
     // once that match has left scheduled (bc-cdbl) or its call is undone or
     // refused. That is this console's own, and, unless `ownOnly`, the one the
-    // match's mark names. Fire and forget: the withdrawal is an outbox entry,
-    // never allowed to fail the start, and the 5-minute expiry still clears the
-    // banner.
-    const withdrawCall = (key, { ownOnly = false } = {}) => {
+    // match's mark names. `keepBanner` forgets this console's own without taking
+    // it down. Fire and forget: the withdrawal is an outbox entry, never allowed
+    // to fail the start, and the 5-minute expiry still clears the banner.
+    const withdrawCall = (key, { ownOnly = false, keepBanner = false } = {}) => {
         const entry = callIdsRef.current.get(key);
         if (entry) {
             callIdsRef.current.delete(key);
             clearCallEnd(key);
             callsChanged();
-            takeDown(entry.id, entry.msg);
+            if (!keepBanner) takeDown(entry.id, entry.msg);
         }
         const mark = markCallsRef.current.get(key);
         const sameAsOwn = !!(mark && entry && entry.id === mark.id);

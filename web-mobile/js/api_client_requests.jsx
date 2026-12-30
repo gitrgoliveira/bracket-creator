@@ -760,8 +760,9 @@ export function _reasonHumanError(b, fallback) {
 }
 
 // _calledRefusal: the Error a refused call to court, or undo of one, settles
-// with (mp-pk7t): the server's sentence when it sent one. A 404 is a match the
-// draw no longer holds, whose own words name it by its id.
+// with (mp-pk7t): the server's sentence when it sent one, and the match as it
+// stores it (`match`) when the answer carries one. A 404 is a match the draw no
+// longer holds, whose own words name it by its id.
 export function _calledRefusal(d, status, b) {
     const undo = !(d.payload && d.payload.called);
     let sentence = b.message;
@@ -770,6 +771,7 @@ export function _calledRefusal(d, status, b) {
     const err = new Error(sentence);
     const reason = b.reason || b.error;
     if (reason) err.reason = reason;
+    if (b.match) err.match = b.match;
     return err;
 }
 

@@ -41,8 +41,13 @@ func (r courtCallRequest) Validate() error {
 	if err := validateMaxLen("court", *r.Court, MaxLenMatchCourt); err != nil {
 		return err
 	}
-	if r.AnnouncementID != "" && !state.IsClientUUID(r.AnnouncementID) {
-		return errors.New("announcementId must be a lowercase UUID v4")
+	if r.AnnouncementID != "" {
+		if !*r.Called {
+			return errors.New("announcementId must be empty on an undo")
+		}
+		if !state.IsClientUUID(r.AnnouncementID) {
+			return errors.New("announcementId must be a lowercase UUID v4")
+		}
 	}
 	if err := validateMaxLen("sideAId", *r.SideAID, MaxLenEntityID); err != nil {
 		return err

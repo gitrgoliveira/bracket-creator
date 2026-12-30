@@ -437,6 +437,8 @@ func TestCourtCall_BadRequestsAndUnknownMatches(t *testing.T) {
 		}
 		return b
 	}
+	undoWithAnnouncement := ccCallBody(false, "A", time.Now().UnixMilli())
+	undoWithAnnouncement["announcementId"] = "a1b2c3d4-0000-4000-8000-0000000000e1"
 	long := strings.Repeat("x", 1000)
 	for _, tc := range []struct {
 		name, comp, match string
@@ -451,6 +453,7 @@ func TestCourtCall_BadRequestsAndUnknownMatches(t *testing.T) {
 		{"court left out", "cc-pool", ccPoolMatch, with("court", nil), http.StatusBadRequest, "court"},
 		{"sideAId left out", "cc-pool", ccPoolMatch, with("sideAId", nil), http.StatusBadRequest, "sideAId"},
 		{"sideBId left out", "cc-pool", ccPoolMatch, with("sideBId", nil), http.StatusBadRequest, "sideBId"},
+		{"an undo with an announcementId", "cc-pool", ccPoolMatch, undoWithAnnouncement, http.StatusBadRequest, "announcementId"},
 		{"no stamp", "cc-pool", ccPoolMatch, with("modifiedAt", nil), http.StatusBadRequest, ""},
 		{"a negative stamp", "cc-pool", ccPoolMatch, with("modifiedAt", -1), http.StatusBadRequest, ""},
 		{"a long shiaijo", "cc-pool", ccPoolMatch, with("court", long), http.StatusBadRequest, ""},

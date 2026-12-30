@@ -7,7 +7,7 @@
 // competition is expected to finish is calendar_pace.jsx's.
 
 import {
-  formatDayDate, isNarrowBlock, isPartPause, laterBandCovers,pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
+  formatDayDate, isNarrowBlock, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { PaceTime, formatPaceClock } from './court_pace.jsx';

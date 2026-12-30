@@ -264,6 +264,35 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(shown()).toBe(before);
   });
 
+  it('Not yet still switches back after a refused Start tap while the check is out', async () => {
+    let resolveCheck;
+    window.API.checkStart = vi.fn(() => new Promise((r) => { resolveCheck = r; }));
+    window.confirmDialog = vi.fn().mockResolvedValue(false);
+    const { showToast } = await mount(
+      [runs('m1', '11:50', '12:35')],
+      { extra: [comp('c2', [waits('n1', '13:00'), waits('n2', '13:10')])] },
+    );
+    const picker = () => document.querySelector('select[aria-label="Select competition to officiate"]');
+    expect(picker().value).toBe('c1');
+
+    // First tap on c2's Next match (n1) switches to c2 while checkStart is out.
+    await tap(within(screen.getByTestId('shiaijo-next')).getByRole('button', { name: 'Start match' }));
+    expect(picker().value).toBe('c2');
+    expect(window.API.checkStart).toHaveBeenCalledTimes(1);
+
+    // Second tap on c2's Upcoming match (n2) while checkStart is out is refused.
+    await tap(within(document.querySelector('.shiaijo-qrow')).getByRole('button', { name: 'Start match' }));
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(window.API.checkStart).toHaveBeenCalledTimes(1);
+
+    await act(async () => { resolveCheck({ ok: true }); });
+    await settle();
+
+    expect(window.confirmDialog).toHaveBeenCalledTimes(1);
+    expect(window.API.revertMatchToQueue).not.toHaveBeenCalled();
+    expect(picker().value).toBe('c1');
+  });
+
   it('leaving the console hands the whole tournament back to the question', async () => {
     // The console holds its own shiaijo's competitions alone.
     window.API.fetchCourtMatches = async () => [comp('c1', LUNCH_ON)];

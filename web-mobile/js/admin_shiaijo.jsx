@@ -1132,10 +1132,11 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // A Start on another competition's match (Next or an Upcoming row)
     // switches the console to that competition first (FR15), the switch the
     // competition picker makes by hand, so what the console shows follows the
-    // bout the operator starts. The start itself is the usual tap (tapStart).
+    // bout the operator starts. The start itself is the usual tap (tapStart);
+    // a tap refused while a pick is out leaves the accepted pick's origin intact.
     const startSwitching = (m, ev) => {
         const switches = !!(m && m.compId && m.compId !== effectiveCompId);
-        switchedFromRef.current = switches ? effectiveCompId : null;
+        if (!pickingRef.current) switchedFromRef.current = switches ? effectiveCompId : null;
         if (switches) setSelectedCompId(m.compId);
         tapStart(m, ev);
     };

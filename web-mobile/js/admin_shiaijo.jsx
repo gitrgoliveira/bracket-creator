@@ -578,7 +578,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // start, unlike startedFrom, so a pause ended here stays over on a tablet
     // that is offline; a start refused or discarded goes (forgetOwnStart).
     const [ownStarts, setOwnStarts] = useState({});
-    const forgetOwnStart = (key) => setOwnStarts(({ [key]: gone, ...rest }) => rest);
+    const forgetOwnStart = (key) => setOwnStarts(({ [key]: _gone, ...rest }) => rest);
     // The console's times, and the question asked before a start ends a pause
     // (pause_end_confirm.jsx), read the court with what was done here and the
     // feed does not show yet (withOwnTimes).

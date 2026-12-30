@@ -151,6 +151,30 @@
       "kept": ["f1", "f2"]
     },
     {
+      "name": "a fusensho with no start is walked past, and what is older is left out",
+      "now": "12:35",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "11:40", "startedAt": "11:50", "finishedAt": "12:00" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:10", "finishedAt": "12:20" },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "12:10", "finishedAt": "12:30", "decision": "fusensho" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "13:00" }
+      ],
+      "kept": ["f2", "f3"]
+    },
+    {
+      "name": "the match that ended a pause is kept behind another left over from the morning",
+      "now": "13:05",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "11:20", "startedAt": "11:50", "finishedAt": "12:00" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "11:30", "startedAt": "12:40", "finishedAt": "12:50", "endedPause": true },
+        { "id": "f3", "competitionId": "c1", "status": "completed", "scheduledAt": "11:40", "startedAt": "12:52", "finishedAt": "13:02" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "13:00" }
+      ],
+      "kept": ["f2", "f3"]
+    },
+    {
       "name": "no finished match: nothing is kept",
       "now": "09:05",
       "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],

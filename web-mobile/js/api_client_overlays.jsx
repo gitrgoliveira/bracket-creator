@@ -66,14 +66,17 @@ export function _heldFlagCounts(match) {
 // (staleRunningOverlay). It names the status the bout moves from (`ifStatus`):
 // a send back applies only to a bout the display holds running, and its
 // put-back only to one it holds queued, so a display that has already taken
-// another device's finish of the bout keeps showing it finished. A court-less
-// match publishes nothing, as _broadcastPatch does.
+// another device's finish of the bout keeps showing it finished. The put-back
+// carries startedAt and endedPause when the match holds them, because the
+// "scheduled" patch clears both. A court-less match publishes nothing, as
+// _broadcastPatch does.
 function _publishSendBack(compID, matchID, match, status, court) {
     _publishMatchPatch(compID, match, {
         id: matchID,
         ..._sideIdFields(match),
         ..._heldFlagCounts(match),
         status,
+        ...(status === 'running' && match?.startedAt ? { startedAt: match.startedAt, endedPause: match.endedPause === true } : {}),
         ...(court ? { court } : {}),
     }, status === 'scheduled' ? 'running' : 'scheduled');
 }
@@ -209,6 +212,52 @@ export function _statusEntriesByBase() {
     return byBase;
 }
 
+function _stopsRunning(d) {
+    return !!d && (d.kind === 'revert' || (d.kind === 'court' && !!(d.payload && d.payload.stopsRunning)));
+}
+
+function _queuedStartFrom(entries) {
+    let start = null;
+    for (const [, d] of entries.slice().sort(_byEntryOrder)) {
+        if (_stopsRunning(d)) {
+            start = null;
+        } else if (_scoreSaysRunning(d)) {
+            const endsPause = !!(d.payload && d.payload.endsPause === true);
+            if (!start) start = { startedAt: _entryStamp(d), endsPause };
+            else if (endsPause) start.endsPause = true;
+        }
+    }
+    return start;
+}
+
+let _startsIndex = { gen: -1, byBase: new Map() };
+function _startsByBase() {
+    if (_startsIndex.gen === _queueShapeGen) return _startsIndex.byBase;
+    const grouped = new Map();
+    for (const [k, d] of _writeQueue) {
+        if (!d || d.kind === 'evt' || (!_scoreSaysRunning(d) && !_stopsRunning(d))) continue;
+        const b = _baseOf(k);
+        if (!grouped.has(b)) grouped.set(b, []);
+        grouped.get(b).push([k, d]);
+    }
+    const byBase = new Map();
+    for (const [b, list] of grouped) {
+        const s = _queuedStartFrom(list);
+        if (s) byBase.set(b, s);
+    }
+    _startsIndex = { gen: _queueShapeGen, byBase };
+    return byBase;
+}
+
+// _queuedStart: the start this device's outbox holds for (compID, matchID),
+// { startedAt, endsPause } or null. A running score write after the last queued
+// send back or stopping court move counts; endsPause is true if any of those
+// running writes carries payload.endsPause === true.
+export function _queuedStart(compID, matchID) {
+    const s = _startsByBase().get(_revKey(compID, matchID));
+    return s ? { ...s } : null;
+}
+
 // _noteOwnStatusAnswer: an entry left the queue (`outcome`, as _dequeue has
 // it). A status move the server took is kept as answered; one it refused, or
 // that was discarded or sent by another tab, keeps nothing, and one the server
@@ -252,8 +301,10 @@ export function _noteOwnStatusAnswer(key, d, outcome) {
     });
 }
 
-// _publishOwnStatus: tells the listeners when any match's own status move
-// changed (from _recomputeSyncStatus, which every queue change reaches).
+// _publishOwnStatus: tells the listeners when any match's own status move or
+// queued start changed (from _recomputeSyncStatus, which every queue change
+// reaches). Queued starts omit startedAt from the signature so a coalesced
+// running write of the same match does not notify unless endsPause changed.
 export function _publishOwnStatus() {
     if (_ownStatusListeners.size === 0) return;
     const parts = [];
@@ -261,6 +312,7 @@ export function _publishOwnStatus() {
         for (const [k, d] of list) parts.push(`${k}=${_statusMoveOf(d)}@${_entryStamp(d)}`);
     }
     for (const [base, a] of _ownStatusAnswered) parts.push(`${base}~${a.status}@${a.stamp}`);
+    for (const [base, s] of _startsByBase()) parts.push(`${base}^${s.endsPause ? 1 : 0}`);
     const sig = parts.sort().join('|');
     if (sig === _ownStatusSig) return;
     _ownStatusSig = sig;
@@ -272,8 +324,8 @@ export function _publishOwnStatus() {
 // The answered moves and their listeners are written by the own-status code
 // alone; the shown-match labels, the wipe and the API doors go through these
 // (bc-jsxs).
-// _subscribeOwnStatusMoves: told whenever a status move changes (queued,
-// answered, refused or discarded).
+// _subscribeOwnStatusMoves: told whenever a status move or queued start changes
+// (queued, answered, refused or discarded).
 export function _subscribeOwnStatusMoves(fn) {
     _ownStatusListeners.add(fn);
     return () => _ownStatusListeners.delete(fn);

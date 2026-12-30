@@ -35,6 +35,7 @@ import { PUBLIC_NAMES_APPLY_CONFIRM, confirmPublicNamesApply } from './public_na
 import { useLatestRef } from './latest_ref.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
 import { notePauseEndTournament } from './pause_end_confirm.jsx';
+import { withOwnTimes, readOwnMove } from './admin_shiaijo_feed.jsx';
 import { startAllHiddenDrawsNote, DRAW_PUBLISHED_TOAST, DRAW_UNPUBLISHED_TOAST } from './draw_visibility.jsx';
 // bc-slim FR16, FR17: the tournament stored on the tablet, and the stream's
 // place that a read belongs to.
@@ -263,7 +264,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   // Bumped by the Edit Tournament page's Reload, which remounts it from the
   // current settings after a save was refused as stale (tournament_changed).
   const [settingsReloads, setSettingsReloads] = useState(0);
-  const [adminLoading, setAdminLoading] = useState(false);
+  const [detailSettledId, setDetailSettledId] = useState(null);
   // mp-djc: dashboard "Announce" button opens the broadcast composer
   // in a modal. State lives here (alongside other AdminApp UI state); the
   // modal is rendered only in the dashboard branch below, since that's the
@@ -316,17 +317,23 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   }, [adminCompData]);
   // bc-late: the question before a start ends a pause (pause_end_confirm.jsx)
   // is judged on the whole tournament this page shows, the open competition's
-  // matches read from its detail, as its page draws them. The court console
-  // notes its own court, with what was done there, so nothing is noted over it.
-  // Leaving the admin pages forgets the note: a participant is never asked.
+  // matches read from its detail, as its page draws them, plus this device's
+  // queued starts and finishes (withOwnTimes). The court console notes its own
+  // court, with what was done there, so nothing is noted over it. Leaving the
+  // admin pages forgets the note: a participant is never asked.
   const openDetail = view.kind === "competition" && adminCompData?.config?.id === view.id ? adminCompData : null;
   const consoleShown = view.kind === "shiaijo";
   useEffect(() => {
     if (consoleShown) return;
-    notePauseEndTournament(t, openDetail
+    const comps = openDetail
       ? (tournamentCompetitions || []).map((c) => (c.id === openDetail.config.id
         ? { ...c, poolMatches: openDetail.poolMatches, bracket: openDetail.bracket } : c))
-      : tournamentCompetitions);
+      : tournamentCompetitions;
+    const note = () => notePauseEndTournament(t, withOwnTimes(comps, {}, readOwnMove));
+    note();
+    return window.API && typeof window.API.subscribeOwnStatusMoves === "function"
+      ? window.API.subscribeOwnStatusMoves(note)
+      : undefined;
   }, [t, tournamentCompetitions, openDetail, consoleShown]);
   useEffect(() => () => notePauseEndTournament(null), []);
   // Advance tRef alongside onUpdate so two updates in the same tick (before
@@ -338,7 +345,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   }, []);
   // AdminApp unmounts on logout / viewer-mode switch. Several async
   // handlers below (updateCompetition's fetchCompetitionDetails,
-  // startAllCompetitions) setAdminCompData / setAdminLoading
+  // startAllCompetitions) setAdminCompData / setDetailSettledId
   // / setView post-await. Narrow window but real. Gate via mountedRef.
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
@@ -1042,13 +1049,14 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
   useEffect(() => {
     if (view.kind !== "competition") {
       setAdminCompData(null);
+      setDetailSettledId(null);
       return;
     }
     let cancelled = false;
     // Clear stale data from the previously-viewed competition so the
     // header/modal don't briefly render with another comp's identity.
     setAdminCompData(prev => (prev && prev.config && prev.config.id === view.id) ? prev : null);
-    setAdminLoading(true);
+    setDetailSettledId(null);
     const keep = pushes.detail();
     const compId = view.id;
     // bc-slim FR16: the audience the read is sent as (storeDetailRead).
@@ -1056,11 +1064,11 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     window.API.fetchCompetitionDetails(compId)
       .then(data => {
         if (cancelled) return;
-        if (lateDetailRead(compId, data)) { setAdminLoading(false); return; }
+        if (lateDetailRead(compId, data)) { setDetailSettledId(compId); return; }
         setAdminCompData((prev) => keep(prev, data));
         reportDetailRead(compId, data);
         storeDetailRead(compId, data, audience);
-        setAdminLoading(false);
+        setDetailSettledId(compId);
       })
       .catch(async (err) => {
         if (cancelled) return;
@@ -1077,7 +1085,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
           setAdminCompData((prev) => (prev && prev.config && prev.config.id === compId ? prev : stored.data));
           if (!detailGateRef.current) detailSeedRef.current = { compId, seq: operatorSnapshot.seedFor(stored) };
         }
-        setAdminLoading(false);
+        setDetailSettledId(compId);
       });
     return () => { cancelled = true; };
   }, [view.id, view.kind, pushes, adminCompDataRef]);
@@ -1577,7 +1585,7 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     );
     // Only use adminCompData when it matches the current view; otherwise it's stale.
     const detail = adminCompData && adminCompData.config && adminCompData.config.id === view.id ? adminCompData : null;
-    if (adminLoading && !detail) return (
+    if (detailSettledId !== view.id && !detail) return (
       <div className="page">
         <div className="comp-shell-actions">
           <button type="button" className="btn btn--ghost" onClick={() => setView({ kind: "dashboard" })}>Back to dashboard</button>

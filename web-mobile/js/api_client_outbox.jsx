@@ -22,7 +22,7 @@ import {
 } from './api_client_queue.jsx';
 import { openTournamentId, isTournamentId, scopeKey, UNKNOWN_TOURNAMENT } from './tournament_scope.jsx';
 import {
-    _ownStatusMove, _statusMoveOf, _scoreSaysRunning, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
+    _ownStatusMove, _queuedStart, _statusMoveOf, _scoreSaysRunning, _lastCourtStatusMoveKey, _subscribeOwnStatusMoves, _clearOwnStatusAnswers, _forgetOwnStatusMove,
     _forgetOwnStatusMovesNotIn, subscribeLocalMatchPatch, _pendingMatchFields, _CHECKIN_KINDS,
     subscribeLocalParticipantPatch, _checkInBase, _checkInsOf,
 } from './api_client_overlays.jsx';
@@ -452,10 +452,14 @@ export const outboxApi = {
     // R4: the court moves and time changes this device makes, told in the tick
     // they are made and again when a refusal puts the old value back.
     // The status move this device made to a match that the court console
-    // shows over the server's copy (_ownStatusMove, M4), and a subscription
-    // told whenever one changes (queued, answered, refused or discarded).
+    // shows over the server's copy (_ownStatusMove, M4), the queued start the
+    // outbox holds (_queuedStart), and a subscription told whenever either
+    // changes (queued, answered, refused or discarded).
     ownStatusMove(compID, matchID) {
         return _ownStatusMove(compID, matchID);
+    },
+    queuedStart(compID, matchID) {
+        return _queuedStart(compID, matchID);
     },
     subscribeOwnStatusMoves(fn) {
         return _subscribeOwnStatusMoves(fn);

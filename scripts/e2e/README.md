@@ -382,6 +382,13 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   after a reload only the warning is back. The
                                   journey answers /api/update itself, since a
                                   build without a release version never asks
+      pause-estimate              a late shiaijo and its pause across the court
+                                  console, Tournament schedule, Scores tab,
+                                  public home, lobby screen and scoreboard: a
+                                  pause waiting for late morning matches, ended
+                                  early, a leftover morning match asked once per
+                                  start (pause over, pause comes after, offline),
+                                  and the plan unchanged
     output/                 screenshots, audit.json and traces (below);
                             gitignored
 

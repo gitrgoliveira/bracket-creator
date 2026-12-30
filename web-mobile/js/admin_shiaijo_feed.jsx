@@ -12,6 +12,9 @@ export const matchKey = (m) => `${m.compId}:${m.id}`;
 export const readOwnMove = (m) => (window.API && typeof window.API.ownStatusMove === "function"
     ? window.API.ownStatusMove(m.compId, m.id) : null);
 
+export const readQueuedStart = (m) => (window.API && typeof window.API.queuedStart === "function"
+    ? window.API.queuedStart(m.compId, m.id) : null);
+
 // The match id and the court a match event names, read off either the event's
 // own fields or its `result` row; court is null when it names none.
 export const eventMatchCourt = (d) => {
@@ -317,16 +320,19 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
 }
 
 // asPlayedHere: match `m` as the estimate and the pause question read it, with
-// what this console did to it and the feed does not show yet: its own start
+// what this device did to it and the feed does not show yet: its own start
 // (`own`, { at, startedAt, endsPause }, over the copy stamped `at` it started
-// from), then the status move the outbox holds (`mv`). A finish carries its own
+// from) or else the start its outbox holds (`queued`, { startedAt, endsPause },
+// only over a copy with no start of its own, which a match keeps when it is run
+// again), then the status move the outbox holds (`mv`). A finish carries its own
 // stamp, the time the shiaijo became free, also over a knockout row
 // withOwnBracketAdvances already reads as finished.
-function asPlayedHere(m, own, mv) {
+function asPlayedHere(m, own, queued, mv) {
     let row = m;
-    if (own && own.at === m.modifiedAt && m.status !== "running") {
+    const start = own && own.at === m.modifiedAt ? own : !m.startedAt && queued;
+    if (start && m.status !== "running") {
         row = {
-            ...m, status: m.status === "scheduled" ? "running" : m.status, startedAt: own.startedAt, endedPause: own.endsPause,
+            ...m, status: m.status === "scheduled" ? "running" : m.status, startedAt: start.startedAt, endedPause: start.endsPause,
         };
     }
     if (!mv) return row;
@@ -341,12 +347,13 @@ function asPlayedHere(m, own, mv) {
     return ownStatusMoveHolds(mv, row) ? { ...row, status: "scheduled" } : row;
 }
 
-// withOwnTimes: the competitions the console's times and its pause question are
-// worked out from: `comps` with every match read as asPlayedHere reads it, so a
-// start made here moves the times at once, offline too. `ownStarts` holds this
-// console's starts by match key. Never what the rest of the page reads: a start
-// pin compares the feed's own stamps. Returns `comps` itself when nothing moves.
-export function withOwnTimes(comps, ownStarts, ownMoveOf) {
+// withOwnTimes: the competitions the estimate and the pause question are worked
+// out from: `comps` with every match read as asPlayedHere reads it, so a start
+// made here (in `ownStarts` or queued in the outbox) moves the times at once,
+// offline too. `ownStarts` holds a console's starts by match key. Never what
+// the rest of the page reads: a start pin compares the feed's own stamps.
+// Returns `comps` itself when nothing moves.
+export function withOwnTimes(comps, ownStarts, ownMoveOf, queuedStartOf = readQueuedStart) {
     const mapKept = (list, fn) => {
         const next = (list || []).map(fn);
         return next.some((x, i) => x !== list[i]) ? next : list;
@@ -355,7 +362,7 @@ export function withOwnTimes(comps, ownStarts, ownMoveOf) {
         const read = (m) => {
             if (!m || !m.id) return m;
             const row = { ...m, compId: c.id };
-            return asPlayedHere(m, ownStarts[matchKey(row)], ownMoveOf(row));
+            return asPlayedHere(m, ownStarts[matchKey(row)], queuedStartOf(row), ownMoveOf(row));
         };
         const b = c && c.bracket;
         const poolMatches = mapKept(c && c.poolMatches, read);

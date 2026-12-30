@@ -114,6 +114,13 @@ function mergeMatchFields(existing, patch) {
     merged.flagsA = patch.flagsA ?? 0;
     merged.flagsB = patch.flagsB ?? 0;
   }
+  // A match left scheduled has neither start stamp nor pause answer (engine
+  // startState.after); the server omits both when empty. Partial patches for
+  // other statuses or without a status keep what is held.
+  if (patch.status === "scheduled") {
+    delete merged.startedAt;
+    delete merged.endedPause;
+  }
   return merged;
 }
 

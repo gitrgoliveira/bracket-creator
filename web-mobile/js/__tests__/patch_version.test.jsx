@@ -50,6 +50,25 @@ describe('mergeMatchPatch does not take an older push', () => {
         expect(mergeMatchPatch(existing, { id: 'm1', ipponsA: [] }).ipponsA).toEqual([]);
         expect(mergeMatchPatch(existing, { id: 'm1', status: 'completed', scoreVersion: 4 }).status).toBe('completed');
     });
+    it('a scheduled patch clears startedAt and endedPause; other or status-less patches keep them', () => {
+        const started = run({ startedAt: 5000, endedPause: true });
+        const back = mergeMatchPatch(started, { id: 'm1', status: 'scheduled' });
+        expect(back.status).toBe('scheduled');
+        expect('startedAt' in back).toBe(false);
+        expect('endedPause' in back).toBe(false);
+
+        const keptRunning = mergeMatchPatch(started, { id: 'm1', status: 'running', ipponsA: ['M'] });
+        expect(keptRunning.startedAt).toBe(5000);
+        expect(keptRunning.endedPause).toBe(true);
+
+        const keptDone = mergeMatchPatch(started, { id: 'm1', status: 'completed' });
+        expect(keptDone.startedAt).toBe(5000);
+        expect(keptDone.endedPause).toBe(true);
+
+        const keptPartial = mergeMatchPatch(started, { id: 'm1', court: 'B' });
+        expect(keptPartial.startedAt).toBe(5000);
+        expect(keptPartial.endedPause).toBe(true);
+    });
     it('olderByScoreVersion needs both versions', () => {
         expect(olderByScoreVersion({ scoreVersion: 4 }, { scoreVersion: 5 })).toBe(true);
         expect(olderByScoreVersion({ scoreVersion: 0 }, { scoreVersion: 5 })).toBe(null);

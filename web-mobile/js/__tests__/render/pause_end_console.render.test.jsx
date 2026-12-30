@@ -94,7 +94,7 @@ async function mount(poolMatches, { extra = [] } = {}) {
   const answers = {};
   const onEditScore = vi.fn(async (c, m, patch, _match, opts) => {
     // The host's own steps before the write reaches the outbox.
-    await null;
+    await Promise.resolve();
     const settled = new Promise((resolve) => { answers[`${m}:${patch.status}`] = { resolve, opts }; });
     const move = patch.status === 'completed' ? { status: 'completed', kind: 'score', payload: patch, stamp: Date.now() } : null;
     return outbox.hold(c, m, move, { applied: true, pending: true, key: `${m}-${patch.status}`, settled });
@@ -190,8 +190,8 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     await tap(startButtons()[0]);
     expect(asked()).toEqual(['Is Lunch over on Shiaijo A?']);
     expect(starts(onEditScore)).toEqual([['m2', false]]);
-    // Lunch is still to come, so the first match after it stays behind it.
-    expect(nextTime()).toContain('~13:40');
+    // Lunch is still to come, after m2 finishes (12:40 + 10 = 12:50).
+    expect(nextTime()).toContain('~13:50');
   });
 
   it('a start the server refuses brings the pause back', async () => {
@@ -384,6 +384,21 @@ describe('withOwnTimes, what the times are worked out from (bc-late)', () => {
     const [shown] = withOwnTimes([c], {}, (m) => (m.id === 's1' ? move : null));
     expect(shown.bracket.rounds[0][0]).toMatchObject({ status: 'completed', modifiedAt: at('12:45'), decision: 'kiken-voluntary' });
     expect(shown.bracket.rounds[1]).toBe(c.bracket.rounds[1]);
+  });
+
+  it('reads a queued start when ownStarts has none for this copy, and ignores it when ownStarts matches', () => {
+    const c = bracket();
+    const queued = { startedAt: at('12:42'), endsPause: true };
+    const [fromQueue] = withOwnTimes([c], {}, none, (m) => (m.id === 's1' ? queued : null));
+    expect(fromQueue.bracket.rounds[0][0]).toMatchObject({ status: 'running', startedAt: at('12:42'), endedPause: true });
+
+    const [fromOwn] = withOwnTimes([c], { 'c1:s1': own }, none, (m) => (m.id === 's1' ? queued : null));
+    expect(fromOwn.bracket.rounds[0][0]).toMatchObject({ status: 'running', startedAt: at('12:40'), endedPause: true });
+
+    // A queued send back after nothing started reads scheduled.
+    const back = { status: 'scheduled', kind: 'revert', landed: false, stamp: at('12:43') };
+    const [sentBack] = withOwnTimes([c], {}, (m) => (m.id === 's1' ? back : null), none);
+    expect(sentBack.bracket.rounds[0][0].status).toBe('scheduled');
   });
 });
 

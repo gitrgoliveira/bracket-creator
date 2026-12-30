@@ -517,10 +517,10 @@ test.describe('a morning match left over after 15 empty minutes', () => {
   test('answered that the pause comes after: the whole pause follows that match', async () => {
     test.setTimeout(240_000);
     const { left, after } = await openLeftover('E');
-    await askedThen('E', left, `Start, ${PAUSE} comes after`);
-    // While it runs, with nothing finished before it, the pause is counted from
-    // now, so the time moves on by the minute until that match is done.
-    await shows('the console', () => onNextCard(O), () => estimates(nowHere() - 1, nowHere(), PAUSE_MINUTES));
+    const { from, to } = await askedThen('E', left, `Start, ${PAUSE} comes after`);
+    // While it runs, with nothing finished before it, the pause follows that
+    // match's start plus its length, so it no longer moves on by the minute.
+    await shows('the console', () => onNextCard(O), estimates(from, to, slot + PAUSE_MINUTES));
     await settled(O);
     expect(await storedMatch(O, ids.E, left)).toMatchObject({ status: 'running', endedPause: false });
 

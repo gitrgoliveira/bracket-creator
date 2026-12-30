@@ -434,7 +434,7 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
         ['the same, but the pause comes after it', '12:52',
             [done('11:40', '12:00', { started: '11:50' }), done('11:50', '12:50', { started: '12:40' }), waits('13:00')], { '13:00': '13:50' }],
         ['the same start at 12:05, no question asked', '12:10',
-            [done('11:40', '12:00', { started: '11:50' }), runs('11:50', '12:05'), waits('13:00')], { '13:00': '13:10' }],
+            [done('11:40', '12:00', { started: '11:50' }), runs('11:50', '12:05'), waits('13:00')], { '13:00': '13:15' }],
         ['the 13:00 match started early at 11:55', '12:00',
             [done('11:40', '11:52', { started: '11:42' }), runs('13:00', '11:55'), waits('13:10')], { '13:10': '13:10' }],
         ['that match done 12:05', '12:07',
@@ -447,6 +447,15 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
         it(`${name}, at ${now}`, () => {
             expect(timesAt(now, day)).toEqual(want);
         });
+    });
+
+    it('a late start before a pending pause holds the pause at start + slot instead of creeping with now', () => {
+        const day = [runs('11:50', '12:40'), waits('13:00')];
+        expect(timesAt('12:41', day)).toEqual({ '13:00': '13:50' });
+        expect(timesAt('12:45', day)).toEqual({ '13:00': '13:50' });
+        // With no pause still to come, the same running match keeps plan + delay + slot.
+        expect(timesAt('12:45', [runs('11:50', '12:40'), waits('13:00')], [])).toEqual({ '13:00': '13:00' });
+        expect(timesAt('12:45', [runs('11:50', '12:40'), waits('12:00')], [])).toEqual({ '12:00': '12:45' });
     });
 });
 

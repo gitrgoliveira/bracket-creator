@@ -241,8 +241,12 @@ describe('the Tournament schedule', () => {
     const button = row.querySelector('button.tw-match__time');
     expect(button.textContent).toBe('13:00');
     fireEvent.click(button);
-    expect(row.querySelector('input[type="time"]').value).toBe('13:00');
+    const input = row.querySelector('input[type="time"]');
+    expect(input.value).toBe('13:00');
+    expect(document.activeElement).toBe(input);
     expect(estimateIn(row)).toBeNull();
+    fireEvent.blur(input);
+    expect(row.querySelector('input[type="time"]')).toBeNull();
   });
 
   it("a time typed and not yet sent survives the minute's refresh", async () => {

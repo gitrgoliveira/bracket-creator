@@ -19,7 +19,7 @@ import { NumberedName } from './numbered_name.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
 import { useCourtPaceLookup, paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
 
-const { useState, useMemo } = React;
+const { useState, useMemo, useLayoutEffect, useRef } = React;
 
 const AdminTopbar = window.AdminTopbar;
 const Breadcrumbs = window.Breadcrumbs;
@@ -31,6 +31,10 @@ const hasBothSides = window.hasBothSides;
 export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, onTimeChange }) => {
   const [editingTime, setEditingTime] = useState(false);
   const [timeVal, setTimeVal] = useState(m.scheduledAt || "");
+  const timeFormRef = useRef(null);
+  useLayoutEffect(() => {
+    if (editingTime) timeFormRef.current?.querySelector("input")?.focus();
+  }, [editingTime]);
   // bc-pnum: sameCompetitor, never a bare `winner.id === side.id` (see
   // bracket.jsx's MatchCard for why the naked equality lights both sides
   // once both are id-less).
@@ -66,9 +70,8 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
     >
       <div className="tw-match__meta">
         {editingTime ? (
-          <form onSubmit={submitTime} style={{ display: "flex", gap: 2 }}>
+          <form ref={timeFormRef} onSubmit={submitTime} style={{ display: "flex", gap: 2 }}>
             <window.StableInput
-              autoFocus
               type="time"
               value={timeVal}
               onChange={val => setTimeVal(val)}

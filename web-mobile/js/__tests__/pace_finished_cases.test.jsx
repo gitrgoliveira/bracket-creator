@@ -108,36 +108,6 @@ function pausesAround(tc) {
     return all;
 }
 
-// Two cases in the table's shape where the window leaves a finished match out
-// and what it keeps matters only around a pause. Go's own copies of them are in
-// viewer_window_test.go.
-const pauseCases = [
-    {
-        name: 'a fusensho with no start is walked past, and what is older is left out',
-        now: '12:35',
-        competitions: [{ id: 'c1', startTime: '09:00', slotMinutes: 10 }],
-        matches: [
-            { id: 'f1', competitionId: 'c1', status: 'completed', scheduledAt: '11:40', startedAt: '11:50', finishedAt: '12:00' },
-            { id: 'f2', competitionId: 'c1', status: 'completed', scheduledAt: '11:50', startedAt: '12:10', finishedAt: '12:20' },
-            { id: 'f3', competitionId: 'c1', status: 'completed', scheduledAt: '12:10', finishedAt: '12:30', decision: 'fusensho' },
-            { id: 'w1', competitionId: 'c1', status: 'scheduled', scheduledAt: '13:00' },
-        ],
-        kept: ['f2', 'f3'],
-    },
-    {
-        name: 'the match that ended a pause is kept behind another left over from the morning',
-        now: '13:05',
-        competitions: [{ id: 'c1', startTime: '09:00', slotMinutes: 10 }],
-        matches: [
-            { id: 'f1', competitionId: 'c1', status: 'completed', scheduledAt: '11:20', startedAt: '11:50', finishedAt: '12:00' },
-            { id: 'f2', competitionId: 'c1', status: 'completed', scheduledAt: '11:30', startedAt: '12:40', finishedAt: '12:50', endedPause: true },
-            { id: 'f3', competitionId: 'c1', status: 'completed', scheduledAt: '11:40', startedAt: '12:52', finishedAt: '13:02' },
-            { id: 'w1', competitionId: 'c1', status: 'scheduled', scheduledAt: '13:00' },
-        ],
-        kept: ['f2', 'f3'],
-    },
-];
-
 // changesPace: whether the pace over the window without `e` differs from the
 // full one, with no pause or with one of `pauses`.
 function changesPace(e, { full, windowed, now, pauses }) {
@@ -150,7 +120,7 @@ describe('the window keeps the finished matches the pace reads (shared pace_fini
         expect(table.cases.length).toBeGreaterThan(0);
     });
 
-    [...table.cases, ...pauseCases].forEach((tc) => {
+    table.cases.forEach((tc) => {
         it(tc.name, () => {
             const full = entriesOf(tc);
             const now = paceClockMinutes(tc.now);
@@ -178,7 +148,8 @@ describe('the window keeps the finished matches the pace reads (shared pace_fini
     });
 
     it('a match kept for the pause it ended matters behind a later finish', () => {
-        const tc = pauseCases[1];
+        const tc = table.cases.find((c) => c.name === 'the match that ended a pause is kept behind another left over from the morning');
+        expect(tc).toBeDefined();
         const full = entriesOf(tc);
         const windowed = full.filter((e) => !isFinished(e) || tc.kept.includes(e.matchId));
         const ended = full.find((e) => e.endedPause);

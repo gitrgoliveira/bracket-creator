@@ -14,7 +14,8 @@
 //   - The matches before a stop are played first, then the stop runs for its
 //     full length, then the rest. It begins at its planned start, or when the
 //     matches and any stop before it are done if that is later (its shift).
-//     Only that shift carries on past it.
+//     Only that shift carries on past it. While a stop is still to come, a
+//     running match ends no sooner than its start plus its length.
 //   - A stop is over once a match after it has begun at or after its start, or
 //     once a match before it has, with the operator's answer that the pause is
 //     over (endedPause). A stop that is over is ignored, and so is every
@@ -336,13 +337,18 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
 
     // Running bout expected end: its plan + the delay still on it + slot, or its
     // start + slot for one played out of its place around a stop, whose plan says
-    // nothing. With several running bouts, the next match waits for the latest.
+    // nothing. While a stop is still to come, an in-place running match ends no
+    // sooner than its own start + slot so a late start does not sit before now.
+    // With several running bouts, the next match waits for the latest.
     const expectedEnd = (m) => {
         if (!timed(m)) return null;
         const began = beganAt(m);
         const outOfPlace = (nextStop && m.planned >= nextStop.start)
             || (overStop && (m.planned < overStop.start ? began >= overStop.start : !inTurnAfterStop(m, began)));
-        return (outOfPlace ? began : m.planned + lateAt(m.planned)) + m.slot;
+        const start = outOfPlace
+            ? began
+            : (nextStop ? Math.max(m.planned + lateAt(m.planned), began) : m.planned + lateAt(m.planned));
+        return start + m.slot;
     };
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);

@@ -14,9 +14,11 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } 
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { installIndividualEditor, resetOutbox, bout, marks, letterBtn, akaSide, API } from '../helpers/individual_editor.js';
 import { teamBout, kachinukiBout, ipponBtn, marks as boutMarks, byTestId } from '../helpers/team_editor.js';
-import { attemptScoreWrite } from '../../write_result.jsx';
+import { attemptScoreWrite, wasToasted } from '../../write_result.jsx';
 import { noteFirstResultCompetitions, resetFirstResultConfirm } from '../../first_result_confirm.jsx';
 import { notePauseEndTournament, pauseEndQuestion } from '../../pause_end_confirm.jsx';
+import { START_KEPT_FOR_PAUSE } from '../../start_match.jsx';
+import { matchesApi } from '../../api_client_matches.jsx';
 
 const TODAY = '29-10-2026';
 const at = (hhmm) => new Date(2026, 9, 29, Number(hhmm.slice(0, 2)), Number(hhmm.slice(3))).getTime();
@@ -26,11 +28,12 @@ let AdminApp;
 let restoreEditor;
 let restoreAdmin;
 const ConsoleStub = vi.fn(() => null);
+const scorePage = { props: null };
 beforeAll(async () => {
   ({ ScoreEditorModal, restore: restoreEditor } = await installIndividualEditor());
   // Read by admin.jsx as it loads.
   restoreAdmin = installWindowStubs({
-    AdminScoreEditorPage: () => null,
+    AdminScoreEditorPage: (props) => { scorePage.props = props; return null; },
     AdminCompetition: () => null,
     AdminShiaijoPage: (props) => ConsoleStub(props),
   });
@@ -48,6 +51,7 @@ beforeEach(() => {
   API.fetchCompetitions = vi.fn().mockResolvedValue([]);
   API.fetchCompetitionDetails = vi.fn().mockResolvedValue(null);
   ConsoleStub.mockImplementation(() => null);
+  scorePage.props = null;
 });
 afterEach(() => {
   cleanup();
@@ -251,11 +255,11 @@ describe('what is not a start is not asked about (bc-late)', () => {
 
 describe('AdminApp notes what the question is judged on (bc-late)', () => {
   const LUNCH_ON = [done('m0', '11:50', '12:10', '12:20'), waits('m2', '13:00')];
-  const app = (view, competitions = [competition(LUNCH_ON)]) => (
+  const app = (view, competitions = [competition(LUNCH_ON)], showToast = vi.fn()) => (
     <AdminApp
       tournament={tournament(competitions)}
       onUpdate={vi.fn()} onLogout={vi.fn()} onViewerMode={vi.fn()} onPasswordChange={vi.fn()}
-      tweaks={{}} password="pw" view={view} setView={vi.fn()} showToast={vi.fn()} authConfig={{}}
+      tweaks={{}} password="pw" view={view} setView={vi.fn()} showToast={showToast} authConfig={{}}
     />
   );
   const show = async (ui, r) => {
@@ -310,5 +314,56 @@ describe('AdminApp notes what the question is judged on (bc-late)', () => {
     expect(question()).toBe('End Lunch on Shiaijo A?');
     await act(async () => { r.unmount(); });
     expect(question()).toBeUndefined();
+  });
+
+  it('a start answered Not yet through editMatchScore toasts a plain note and sends nothing', async () => {
+    const origRecord = API.recordScore;
+    const origFetch = global.fetch;
+    const fetchSpy = vi.fn();
+    API.recordScore = matchesApi.recordScore;
+    global.fetch = fetchSpy;
+    window.confirmDialog = vi.fn().mockResolvedValue(false);
+    const showToast = vi.fn();
+    try {
+      await show(app({ kind: 'scoreEditor' }, [competition(LUNCH_ON)], showToast));
+      let caught;
+      await act(async () => {
+        try {
+          await scorePage.props.onEditScore('c1', 'm2', { status: 'running' }, waits('m2', '13:00'));
+        } catch (e) { caught = e; }
+      });
+      expect(asked()).toEqual(['End Lunch on Shiaijo A?']);
+      expect(showToast.mock.calls).toEqual([[START_KEPT_FOR_PAUSE]]);
+      expect(caught?.pauseEndCancelled).toBe(true);
+      expect(wasToasted(caught)).toBe(true);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      API.recordScore = origRecord;
+      global.fetch = origFetch;
+    }
+  });
+
+  it('an offline start queued with the pause ended lets the next start ask nothing', async () => {
+    const origQueuedStart = API.queuedStart;
+    const origSub = API.subscribeOwnStatusMoves;
+    const listeners = new Set();
+    let queued = null;
+    API.queuedStart = vi.fn((compId, matchId) => (compId === 'c1' && matchId === 'm1' ? queued : null));
+    API.subscribeOwnStatusMoves = vi.fn((fn) => { listeners.add(fn); return () => listeners.delete(fn); });
+    try {
+      const r = await show(app({ kind: 'scoreEditor' }, [competition([done('m0', '11:40', '11:50', '12:00'), waits('m1', '11:50'), waits('m2', '13:00')])]));
+      expect(question()).toBe('End Lunch on Shiaijo A?');
+      expect(listeners.size).toBe(1);
+
+      queued = { startedAt: at('12:35'), endsPause: true };
+      await act(async () => { for (const fn of listeners) fn(); });
+      expect(question()).toBeUndefined();
+
+      await act(async () => { r.unmount(); });
+      expect(listeners.size).toBe(0);
+    } finally {
+      API.queuedStart = origQueuedStart;
+      API.subscribeOwnStatusMoves = origSub;
+    }
   });
 });

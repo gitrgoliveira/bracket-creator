@@ -975,11 +975,10 @@ function makeSubmitDecision({
         return;
       }
       // The operator kept back the first result of a drawn competition
-      // (attemptScoreWrite asked, first_result_confirm.jsx), or a start that
-      // would end a pause (pause_end_confirm.jsx): nothing was sent, and the
-      // form stays open so the decision can be recorded once the competition
-      // is to start.
-      if (e && (e.firstResultCancelled || e.pauseEndCancelled)) {
+      // (attemptScoreWrite asked, first_result_confirm.jsx): nothing was sent,
+      // and the form stays open so the decision can be recorded once the
+      // competition is to start.
+      if (e && e.firstResultCancelled) {
         if (mountedRef.current) setDecisionErr(e.message);
         return;
       }

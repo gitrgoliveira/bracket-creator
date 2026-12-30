@@ -2769,3 +2769,56 @@ describe('bc-offl: a held result that lands is announced as sent', () => {
         expect(alerts[0].count).toBe(1);
     });
 });
+
+describe('API.queuedStart and subscribeOwnStatusMoves (bc-late)', () => {
+    const match = (over = {}) => ({
+        id: 'm1', compId: 'c1', court: 'A', status: 'scheduled', modifiedAt: 0,
+        sideA: { id: 'a1', name: 'Aka' }, sideB: { id: 'b1', name: 'Shiro' }, ...over,
+    });
+
+    it('reads a queued running write as started, preserves endsPause across writes, and clears on send back or stopping court move', async () => {
+        global.fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+        const calls = [];
+        const unsub = API.subscribeOwnStatusMoves(() => calls.push(API.queuedStart('c1', 'm1')));
+        try {
+            expect(API.queuedStart('c1', 'm1')).toBeNull();
+
+            // Editor's own start (not startOnly) appears and notifies once.
+            await API.recordScore('c1', 'm1', { status: 'running', ipponsA: ['M'] }, 'pw', match());
+            const first = API.queuedStart('c1', 'm1');
+            expect(first).toEqual({ startedAt: expect.any(Number), endsPause: false });
+            expect(first.startedAt).toBeGreaterThan(0);
+            expect(calls).toHaveLength(1);
+
+            // A second running write of the same match does not notify again.
+            await API.recordScore('c1', 'm1', { status: 'running', ipponsA: ['M', 'K'] }, 'pw', match());
+            expect(API.queuedStart('c1', 'm1')).toEqual({ startedAt: expect.any(Number), endsPause: false });
+            expect(calls).toHaveLength(1);
+
+            // Flipping endsPause notifies and stays true on later running writes.
+            await API.recordScore('c1', 'm1', { status: 'running', endsPause: true }, 'pw', match());
+            expect(API.queuedStart('c1', 'm1').endsPause).toBe(true);
+            expect(calls).toHaveLength(2);
+            await API.recordScore('c1', 'm1', { status: 'running', ipponsA: ['M', 'K'] }, 'pw', match());
+            expect(API.queuedStart('c1', 'm1').endsPause).toBe(true);
+            expect(calls).toHaveLength(2);
+
+            // Send back clears the queued start and notifies.
+            API.revertMatchToQueue('c1', 'm1', 'pw', { seen: 1, match: match({ status: 'running' }) });
+            expect(API.queuedStart('c1', 'm1')).toBeNull();
+            expect(calls).toHaveLength(3);
+
+            // A startOnly write after send back reads as started again.
+            await API.recordScore('c1', 'm1', { status: 'running', startOnly: true }, 'pw', match());
+            expect(API.queuedStart('c1', 'm1')).toEqual({ startedAt: expect.any(Number), endsPause: false });
+            expect(calls).toHaveLength(4);
+
+            // A court move that stops the running match clears it too.
+            API.moveMatchCourt('c1', 'm1', 'B', 'pw', { stopsRunning: true, match: match({ status: 'running' }), was: { court: 'A' } });
+            expect(API.queuedStart('c1', 'm1')).toBeNull();
+            expect(calls).toHaveLength(5);
+        } finally {
+            unsub();
+        }
+    });
+});

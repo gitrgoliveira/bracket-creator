@@ -413,10 +413,16 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
  * give way from the last one up, then the name down to one line. Only where it
  * does not fit under that one line is it left out. A block that shows its name only (too
  * short for a touch screen's Move button) keeps the whole name lines that fit,
- * one at least. Their aria-label still says it all.
+ * one at least. Their aria-label still says it all. A later block drawn over
+ * the foot (--cal-covered-foot, cascadeBlocks' coveredFoot) takes that room
+ * from the lines as the block's own foot does.
  */
 export function fitBlockLines(root) {
   if (!root) return;
+  const footRoom = (style) => Math.max(
+    parseFloat(style.paddingBottom) || 0,
+    parseFloat(style.getPropertyValue('--cal-covered-foot')) || 0,
+  );
   root.querySelectorAll('.cal-block:not(.cal-block--short) .cal-block__open, .cal-block--name-only .cal-block__open').forEach((open) => {
     const content = open.querySelector('.cal-block__content');
     if (!content) return;
@@ -425,7 +431,7 @@ export function fitBlockLines(root) {
       lines.forEach((el) => { el.style.display = 'none'; });
       if (!name || open.clientHeight === 0) return;
       const pad = getComputedStyle(open);
-      const avail = open.clientHeight - (parseFloat(pad.paddingTop) || 0) - (parseFloat(pad.paddingBottom) || 0);
+      const avail = open.clientHeight - (parseFloat(pad.paddingTop) || 0) - footRoom(pad);
       const lineH = parseFloat(getComputedStyle(name).lineHeight) || 15;
       name.style.webkitLineClamp = String(Math.max(1, Math.floor(avail / lineH)));
       return;
@@ -438,7 +444,7 @@ export function fitBlockLines(root) {
       el.style.overflow = '';
     });
     if (open.clientHeight === 0) return;
-    const avail = open.clientHeight - (parseFloat(getComputedStyle(open).paddingBottom) || 0);
+    const avail = open.clientHeight - footRoom(getComputedStyle(open));
     const foot = (el) => el.offsetTop + el.offsetHeight;
     const lateAt = lines.findIndex((el) => el.classList?.contains('cal-block__late'));
     const others = lines.filter((_, i) => i !== lateAt);
@@ -895,10 +901,12 @@ export function cascadeBlocks(blocks, laneWidth) {
     // second; a quarter of the block always stays.
     const maxInset = Math.min(Math.floor(b.width / 2) + Math.max(0, depth - 1) * step, Math.floor((b.width * 3) / 4));
     const inset = Math.min(Math.max(depth * step, minLeft - b.left), maxInset);
-    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredRight: 0 });
+    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredRight: 0, coveredFoot: 0 });
   }
   // The part of each block a later one covers on the right: its text and its
-  // Move button keep to the part that stays in view.
+  // Move button keep to the part that stays in view. coveredFoot is how far up
+  // from its foot a later one is drawn over that text: its lines stop above it
+  // (fitBlockLines).
   for (let i = 0; i < placed.length; i++) {
     const b = placed[i];
     for (let j = i + 1; j < placed.length; j++) {
@@ -908,6 +916,13 @@ export function cascadeBlocks(blocks, laneWidth) {
       if (p.left + p.width >= b.left + b.width) b.coveredRight = Math.max(b.coveredRight, covered);
     }
     b.coveredRight = Math.min(b.coveredRight, b.width - Math.floor(b.width / 2));
+    // No line of a block runs further across than the expected finish's.
+    const textRight = b.left + Math.min(b.width - b.coveredRight, FINISH_LINE_WIDTH_PX);
+    for (const p of placed.slice(i + 1)) {
+      if (p.day === b.day && p.left < textRight && p.left + p.width > b.left) {
+        b.coveredFoot = Math.max(b.coveredFoot, b.top + b.height - p.top);
+      }
+    }
   }
   return placed;
 }
@@ -921,7 +936,7 @@ export const isNarrowBlock = (block) => block.width - (block.coveredRight || 0) 
  * block with no height for the second line, which holds the time.
  */
 export const saysFinishShort = (block) => isNarrowBlock(block)
-  || (block.height < FINISH_WRAPPED_PX && block.width - (block.coveredRight || 0) < FINISH_LINE_WIDTH_PX);
+  || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && block.width - (block.coveredRight || 0) < FINISH_LINE_WIDTH_PX);
 
 /**
  * The tails of the competitions now expected to finish late (block.finish): on

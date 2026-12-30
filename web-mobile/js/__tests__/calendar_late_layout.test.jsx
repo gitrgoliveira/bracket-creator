@@ -193,6 +193,8 @@ describe('the words of the expected finish', () => {
     expect(saysFinishShort({ width: 150, height: 60 })).toBe(true);
     expect(saysFinishShort({ width: 150, height: 61 })).toBe(false);
     expect(saysFinishShort({ width: 230, height: 50 })).toBe(false);
+    // The height a later block drawn over its foot leaves it is what counts.
+    expect(saysFinishShort({ width: 150, height: 200, coveredFoot: 140 })).toBe(true);
   });
 });
 
@@ -202,7 +204,7 @@ describe('fitBlockLines with an expected finish', () => {
   });
   const LATE = 'cal-block__late';
   // Name, overlap warning on three lines, time, expected finish, status: as the organiser's block draws them.
-  const fit = (clientHeight, { nameHeight = 15, warn = true, padBottom = 6 } = {}) => {
+  const fit = (clientHeight, { nameHeight = 15, warn = true, padBottom = 6, coveredFoot = 0 } = {}) => {
     let at = 6;
     const put = (height, className, margin = 2) => {
       const el = line(at + margin, height, className);
@@ -215,7 +217,7 @@ describe('fitBlockLines with an expected finish', () => {
     const open = { clientHeight, querySelector: () => ({ children: Object.values(lines) }) };
     const saved = globalThis.getComputedStyle;
     globalThis.getComputedStyle = (el) => {
-      if (el === open) return { paddingBottom: `${padBottom}px` };
+      if (el === open) return { paddingBottom: `${padBottom}px`, getPropertyValue: () => `${coveredFoot}px` };
       return { lineHeight: el === lines.name ? '15px' : '14px' };
     };
     try {
@@ -235,6 +237,11 @@ describe('fitBlockLines with an expected finish', () => {
     expect(fit(102)).toEqual({ name: 'whole', warn: 'whole', time: 0, late: 'whole', status: 0 });
     expect(fit(86)).toEqual({ name: 'whole', warn: '2', time: 0, late: 'whole', status: 0 });
     expect(fit(58)).toEqual({ name: 'whole', warn: 0, time: 0, late: 'whole', status: 0 });
+  });
+
+  it('keeps the expected finish above a later block drawn over the foot', () => {
+    // As a block 58 px tall: the 98 px under it are hidden.
+    expect(fit(150, { coveredFoot: 98 })).toEqual({ name: 'whole', warn: 0, time: 0, late: 'whole', status: 0 });
   });
 
   it('cuts the name down to one line for it, and no further', () => {

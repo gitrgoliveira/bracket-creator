@@ -631,6 +631,19 @@ describe('admin_calendar pure layout helper', () => {
       const blocks = layout([comp('w', 'Wide', ['A', 'B'], 600, 700), comp('s', 'Later on B', ['B'], 630, 700)]);
       expect(blocks[1].left).toBe(200 + CASCADE_PX);
       expect(blocks[0].coveredRight).toBe(400 - (200 + CASCADE_PX));
+      // The words keep to its left, so they keep their height.
+      expect(blocks[0].coveredFoot).toBe(0);
+    });
+
+    it('records how far up a later block is drawn over the earlier one\'s words', () => {
+      const [first, second] = layout([comp('a', 'First', ['A'], 600, 740), comp('b', 'Later', ['A'], 720, 800)]);
+      expect([first.coveredFoot, second.coveredFoot]).toEqual([20 * PX_PER_MINUTE, 0]);
+      // One that takes the right half from the start leaves the words their height,
+      const beside = layout([comp('a', 'First', ['A'], 600, 700), comp('b', 'Beside', ['A'], 630, 700)]);
+      expect(beside[0].coveredFoot).toBe(0);
+      // as does one further across than any line runs.
+      const far = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 700), comp('s', 'Later on C', ['C'], 630, 700)]);
+      expect(far[0].coveredFoot).toBe(0);
     });
 
     it('steps a third clash further in, and keeps at least half the width', () => {
@@ -680,6 +693,7 @@ describe('admin_calendar pure layout helper', () => {
       const rule = css.match(/\.cal-block:hover,\s*\.cal-block:focus-within\s*\{([^}]*)\}/g) || [];
       const body = rule.join('\n');
       expect(body).toMatch(/--cal-covered:\s*0px\s*!important/);
+      expect(body).toMatch(/--cal-covered-foot:\s*0px\s*!important/);
             // The short block still lifts.
       expect(body).toMatch(/min-height:\s*52px/);
     });
@@ -826,7 +840,7 @@ describe('admin_calendar pure layout helper', () => {
       const open = { clientHeight: 80, querySelector: () => content };
       const root = { querySelectorAll: () => [open] };
       const saved = globalThis.getComputedStyle;
-      globalThis.getComputedStyle = (el) => (el === open ? { paddingBottom: '6px' } : { lineHeight: '14px' });
+      globalThis.getComputedStyle = (el) => (el === open ? { paddingBottom: '6px', getPropertyValue: () => '' } : { lineHeight: '14px' });
       try {
         fitBlockLines(root);
       } finally {
@@ -845,7 +859,7 @@ describe('admin_calendar pure layout helper', () => {
       const frame = { classList: { contains: (c) => c === 'cal-block--name-only' } };
       const open = { clientHeight: 34, querySelector: () => content, closest: () => frame };
       const saved = globalThis.getComputedStyle;
-      globalThis.getComputedStyle = (el) => (el === open ? { paddingTop: '2px', paddingBottom: '2px' } : { lineHeight: '15px' });
+      globalThis.getComputedStyle = (el) => (el === open ? { paddingTop: '2px', paddingBottom: '2px', getPropertyValue: () => '' } : { lineHeight: '15px', getPropertyValue: () => '' });
       try {
         fitBlockLines({ querySelectorAll: () => [open] });
         expect(name.style.webkitLineClamp).toBe('2');

@@ -13329,10 +13329,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* A block raised by hover or focus is drawn over the one that covers it, so
-   it takes its full width back: its lines and its Move button. */
+   it takes its full width back, its lines and its Move button, and its lines
+   may run to its foot. */
 .cal-block:hover,
 .cal-block:focus-within {
   --cal-covered: 0px !important;
+  --cal-covered-foot: 0px !important;
 }
 
 /* With a mouse the Move button shows only on a raised block: the lines beside

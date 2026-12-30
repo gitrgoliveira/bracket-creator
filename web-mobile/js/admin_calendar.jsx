@@ -1035,6 +1035,7 @@ export function AdminCalendarPage({
           top: `${block.top}px`,
           height: `${block.height}px`,
           '--cal-covered': `${covered}px`,
+          '--cal-covered-foot': `${block.coveredFoot}px`,
         }}
         onPointerDown={(e) => handleBlockPointerDown(e, comp, block)}
         // Raised, a block's lines take its full width and keep

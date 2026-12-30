@@ -215,6 +215,7 @@ function PublicBlock({ block, day, courts, laneWidth, scale }) {
         top: `${block.top}px`,
         height: `${block.height}px`,
         '--cal-covered': `${block.coveredRight}px`,
+        '--cal-covered-foot': `${block.coveredFoot}px`,
       }}
     >
       <span className="sr-only">{label}</span>

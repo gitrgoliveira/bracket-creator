@@ -168,6 +168,15 @@ async function expectTailTo(page, key, finish) {
 }
 const expectNoTail = (page, key) => expect.poll(() => tailOf(page, key), `${COMPS[key].name} has no tail`).toBeNull();
 
+// Kyu Grades is drawn over the foot of Women's Individual: the women's expected
+// finish stays above it.
+async function expectFinishAboveKyu(page) {
+  const late = await lateLine(page, 'women').boundingBox();
+  const over = await block(body(page), COMPS.kyu.name).boundingBox();
+  expect(late, "the women's expected finish is shown").not.toBeNull();
+  expect(late.y + late.height, "the women's expected finish is clear of the block over it").toBeLessThanOrEqual(over.y + 1);
+}
+
 let shot;
 test.beforeAll(() => {
   shot = journeyShots(JOURNEY);
@@ -318,6 +327,7 @@ test.describe("the organiser's calendar on a late day", () => {
       await expect(warning('women')).toBeVisible();
       await expect(warning('kyu')).toBeVisible();
       expect(intersects(await warning('women').boundingBox(), await lateLine(H, 'women').boundingBox()), 'the two lines share room').toBe(false);
+      await expectFinishAboveKyu(H);
     });
     expect(await storedPlan(C), 'nothing the organiser planned has moved').toEqual(plan);
   });
@@ -355,6 +365,7 @@ test.describe("the organiser's calendar on a late day", () => {
           await expect(blockOpen(body(page), COMPS[key].name)).toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${hhmm(said[key])}\\.`));
         }
         await expect(lateKey(page)).toBeVisible();
+        await expectFinishAboveKyu(page);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the page scrolls sideways').toBe(true);
         await shotOfPage(page, name);
       } finally {

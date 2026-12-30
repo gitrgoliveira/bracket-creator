@@ -65,6 +65,7 @@ describe('TV board, individual rows', () => {
     const { container } = render(board(CALLED));
     const row = rowOf(container, 'Sato');
     expect(boxes(container)).toEqual([row]);
+    expect(row.classList.contains('tvd-called--pair')).toBe(false);
     expect(marks(container)).toEqual([]);
     expect(row.style.opacity).toBe('1');
     expect(row.style.background).toBe('');
@@ -127,7 +128,9 @@ describe('TV board, the Up next strip', () => {
 
   it('boxes the called pair, and no other', () => {
     const { container } = render(board({}, CALLED));
-    expect(boxes(container)).toEqual([bouts(container)[1]]);
+    const calledBout = bouts(container)[1];
+    expect(boxes(container)).toEqual([calledBout]);
+    expect(calledBout.classList.contains('tvd-called--pair')).toBe(true);
     expect(marks(container)).toEqual([]);
   });
 
@@ -149,6 +152,20 @@ describe('TV board, the Up next strip', () => {
     expect(container.textContent).not.toContain('Mori');
     expectNothingCalled(container);
   });
+
+  it('does not list or box a called bout that sits 4th or later in the next pool', () => {
+    const { container } = render(tv(comp([
+      match('Pool A-0', 0, 1, { ...RUNNING, queuePosition: 1 }),
+      match('Pool B-0', 2, 3, { queuePosition: 2 }),
+      match('Pool B-1', 4, 5, { queuePosition: 3 }),
+      match('Pool B-2', 2, 4, { queuePosition: 4 }),
+      match('Pool B-3', 6, 7, { queuePosition: 5, ...CALLED }),
+    ])));
+    expect(bouts(container)).toHaveLength(3);
+    expect(container.textContent).not.toContain('Ueda');
+    expect(boxes(container)).toEqual([]);
+    expectNothingCalled(container);
+  });
 });
 
 describe('TV board, the Next line', () => {
@@ -164,6 +181,7 @@ describe('TV board, the Next line', () => {
     const { container } = render(board(CALLED));
     expect(marks(container)).toEqual([]);
     expect(boxes(container)).toHaveLength(1);
+    expect(boxes(container)[0].classList.contains('tvd-called--pair')).toBe(true);
     expect(nextWord(container).parentElement.contains(boxes(container)[0])).toBe(true);
     expect(boxes(container)[0].textContent).toContain('Ueda');
   });

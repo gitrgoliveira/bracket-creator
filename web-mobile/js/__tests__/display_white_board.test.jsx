@@ -508,6 +508,26 @@ describe('findNextPoolOnCourt', () => {
     ] };
     expect(findNextPoolOnCourt(c, 'Pool A', 'A')).toBeNull();
   });
+  it('skips a pool whose playable bouts moved elsewhere and only a barred bout remains on this shiaijo', () => {
+    // Pool B's playable bout moved to court B, leaving only a barred bout on
+    // court A. A pool with no playable bout here is not a candidate: return
+    // null when no other pool follows, or the next pool that has one.
+    const onlyBarred = { poolMatches: [
+      { id: 'Pool A-0', court: 'A', sideA: 'X', sideB: 'Y', status: 'running',   scheduledAt: '09:00' },
+      { id: 'Pool B-0', court: 'A', sideA: 'P', sideB: 'Q', status: 'scheduled', scheduledAt: '09:15',
+        ineligibleSides: { b: 'kiken-voluntary' } },
+      { id: 'Pool B-1', court: 'B', sideA: 'P', sideB: 'R', status: 'scheduled', scheduledAt: '09:20' },
+    ] };
+    expect(findNextPoolOnCourt(onlyBarred, 'Pool A', 'A')).toBeNull();
+
+    const withPoolC = { poolMatches: [
+      ...onlyBarred.poolMatches,
+      { id: 'Pool C-0', court: 'A', sideA: 'M', sideB: 'N', status: 'scheduled', scheduledAt: '09:30' },
+    ] };
+    const res = findNextPoolOnCourt(withPoolC, 'Pool A', 'A');
+    expect(res.name).toBe('Pool C');
+    expect(res.bouts.map(b => b.id)).toEqual(['Pool C-0']);
+  });
 });
 
 describe('TvIndividualBoard', () => {

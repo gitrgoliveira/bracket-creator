@@ -93,6 +93,17 @@ describe('the styles', () => {
     expect(cssBlock(css, '.tvd-called--pair')).toBeTruthy();
   });
 
+  it('keeps wrapped called pairs in the Up next strip clear of each other vertically', () => {
+    // Two boxes on adjacent lines each reach their margin into the strip's
+    // 0.6vh row gap (display_scoreboard.jsx).
+    const pair = cssBlock(css, '.tvd-called--pair');
+    const padY = Number(pair.match(/padding:\s*([\d.]+)vh/)?.[1]);
+    const outdentY = Number(pair.match(/margin:\s*-([\d.]+)vh/)?.[1]);
+    expect(padY).toBeGreaterThan(0);
+    expect(outdentY).toBe(padY);
+    expect(outdentY * 2).toBeLessThanOrEqual(0.6);
+  });
+
   it('draws no ring round a called Next card: a ring means the keyboard highlight', () => {
     expect(css).not.toMatch(/\.shiaijo-upnext__card\.is-called/);
   });

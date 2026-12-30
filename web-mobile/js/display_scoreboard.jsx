@@ -378,14 +378,17 @@ function gatherIndividualGroup(promoted, court) {
 //
 // The pool with the lowest queue position (then earliest scheduledAt, then
 // pool name) plays next: matching findUpcomingOnCourt. Bouts = that pool's
-// matches on this court only: one moved to another shiaijo leaves this board
-// (operator ruling). For team competitions, sides carry team names so the
+// playable matches on this court only: one moved to another shiaijo leaves this
+// board (operator ruling). For team competitions, sides carry team names so the
 // pairs surface team names.
 function findNextPoolOnCourt(competition, currentPoolName, court) {
     if (!competition || !competition.poolMatches) return null;
-    const onCourt = competition.poolMatches.filter(m => (m.court || "") === court);
+    // Playable matches on this court: a barred bout (ineligible_match.jsx)
+    // cannot be fought as scheduled, so it neither makes a pool a candidate
+    // nor enters the strip (same picker rule as findUpcomingOnCourt).
+    const onCourt = competition.poolMatches.filter(m => (m.court || "") === court && !isBarredMatch(m));
     // Candidate pools routed to this court (excluding the current one), tracked
-    // by their FIRST match's (queuePosition, scheduledAt). Mirror
+    // by their FIRST playable match's (queuePosition, scheduledAt). Mirror
     // findUpcomingOnCourt's ordering: queuePosition first, scheduledAt as a
     // tiebreaker: so the UP NEXT pool matches the actual queue even in untimed
     // schedules. The (qp, ts) pair is taken from the SAME match (lexicographic
@@ -427,10 +430,6 @@ function findNextPoolOnCourt(competition, currentPoolName, court) {
     const zekken = !!competition.withZekkenName;
     const bouts = onCourt
         .filter(m => poolNameOf(m.id) === nextName)
-        // A barred bout (ineligible_match.jsx) cannot be fought as scheduled,
-        // so it is not a real "up next" bout for this strip: same picker rule
-        // as findUpcomingOnCourt.
-        .filter(m => !isBarredMatch(m))
         .sort(compareByRunOrder)
         .map(m => ({
             id: m.id,

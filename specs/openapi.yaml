@@ -10266,6 +10266,10 @@ paths:
         waits for pauses on its own shiaijo and for feeder matches, and it is
         timed from the competition's start without reading the other
         competitions' floors.
+
+        `pace` holds a row for each of today's matches, hidden draws included,
+        for working out when a competition is now expected to finish. A
+        competition whose matches cannot be read has no rows.
       security:
         - TournamentPassword: []
       responses:
@@ -10423,11 +10427,16 @@ paths:
         reaches the answer, but its times can show that the draw is made: they
         can change then, and each shiaijo can get its own finish.
 
+        `pace` holds a row for each of today's matches, for working out when a
+        competition is now expected to finish. A row names no competitor and no
+        match. A competition whose draw is hidden has no rows, also while the
+        calendar is published, and neither has one whose matches cannot be read.
+
         Every caller reads the same answer, the organiser included.
 
-        `available` is false, with every list empty, when the tournament has no
-        days, or when the calendar is not published and no competition may be
-        shown.
+        `available` is false, with every list empty and no `pace`, when the
+        tournament has no days, or when the calendar is not published and no
+        competition may be shown.
       parameters:
         - $ref: '#/components/parameters/OptionalTournamentPassword'
         - $ref: '#/components/parameters/RevealKey'
@@ -15535,6 +15544,79 @@ components:
           items:
             type: string
           description: Ids of competitions whose settings could not be read, so they are not on the calendar.
+        pace:
+          $ref: '#/components/schemas/CalendarPace'
+
+    CalendarPace:
+      type: object
+      description: >
+        Today's matches, as the estimate of when each competition will finish
+        reads them. Worked out when asked for; nothing is stored.
+      required: [date, rows]
+      properties:
+        date:
+          type: string
+          description: The server's today, DD-MM-YYYY. On any other day the rows are out of date.
+        rows:
+          type: array
+          description: >
+            One row for each waiting and running match of the competitions dated
+            today, and for the finished matches the estimate needs, not for all
+            of them. A match with no shiaijo has no row. Empty when there are
+            none.
+          items:
+            $ref: '#/components/schemas/CalendarPaceRow'
+
+    CalendarPaceRow:
+      type: object
+      description: >
+        One match. It holds no name, no match id and no side, and does not say
+        which decision ended the match.
+      required: [competitionId, competitionStartTime, drawIndex, court, scheduledAt, status, slotMinutes]
+      properties:
+        competitionId: { type: string }
+        competitionStartTime:
+          type: string
+          description: The competition's start time, 'HH:MM'. Empty when it has none.
+        drawIndex:
+          type: integer
+          description: The match's place in its competition's draw, from 0.
+        court: { type: string }
+        scheduledAt:
+          type: string
+          description: The planned time, 'HH:MM'. Empty when it has none.
+        status:
+          type: string
+          enum: [scheduled, running, completed]
+        slotMinutes:
+          type: integer
+          description: The minutes the plan gives the match.
+        barred:
+          type: boolean
+          description: >
+            True for a waiting match that cannot be played because a side has
+            withdrawn or is barred. Omitted otherwise.
+        modifiedAt:
+          type: integer
+          format: int64
+          description: When a finished match finished (server-relative unix ms). Omitted when not known.
+        startedAt:
+          type: integer
+          format: int64
+          description: When the match started (server-relative unix ms). Omitted when it was not started.
+        endedPause:
+          type: boolean
+          description: >
+            True when the operator started the match with the answer that the
+            pause on its shiaijo was over. Omitted otherwise.
+        noBout:
+          type: boolean
+          description: >
+            True for a match that was never started and was decided by a kiken,
+            fusenpai or fusensho, so it took no time. Omitted otherwise.
+        preview:
+          type: boolean
+          description: True for a knockout match still waiting for its pools. Omitted otherwise.
 
     PublicCalendar:
       type: object
@@ -15542,7 +15624,9 @@ components:
       properties:
         available:
           type: boolean
-          description: False when there is no calendar to show; every list is then empty.
+          description: False when there is no calendar to show; every list is then empty and `pace` is absent.
+        pace:
+          $ref: '#/components/schemas/CalendarPace'
         days:
           type: array
           items:

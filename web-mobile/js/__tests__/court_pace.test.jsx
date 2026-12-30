@@ -7,6 +7,8 @@ import {
     paceClockNow,
     courtPaceEntriesOf,
     courtPaceLookup,
+    offPlan,
+    projectCourtDays,
     stopAfterIsOver,
 } from '../court_pace.jsx';
 import { courtQueueKey } from '../court_queue.jsx';
@@ -840,5 +842,32 @@ describe('courtPaceLookup with the pauses of a tournament', () => {
             expect(lookup.byMatch.get(paceKey('c1', 'A2')).projectedMinutes).toBe(mins('13:00'));
             expect(lookup.paceByCourtDay.get(courtQueueKey(today, 'A')).stops).toEqual([]);
         }
+    });
+});
+
+describe('projectCourtDays over plain entries (the calendars\' rows)', () => {
+    const today = '29-10-2026';
+    const tournament = { date: today, durationDays: 1, courts: ['A', 'B'], pauses: [{ name: 'Lunch', start: '12:00', length: '1h', day: 0, courts: ['A'] }] };
+    // No match id and no match, as the calendars' rows are.
+    const plain = (court, scheduledAt, drawIndex, more = {}) => ({
+        competitionId: 'c1', competitionStartTime: '09:00', date: today, court, scheduledAt, drawIndex, status: 'scheduled', slotMinutes: 10, ...more,
+    });
+
+    it('projects each shiaijo of the day apart, with its own stops, and no other day', () => {
+        const late = { status: 'completed', startedAt: at('12:10'), modifiedAt: at('12:20') };
+        const paces = projectCourtDays([
+            plain('A', '11:50', 0, late), plain('A', '13:00', 1), plain('B', '11:50', 2, late), plain('B', '13:00', 3),
+            plain('', '13:00', 4), plain('A', '13:00', 5, { date: '30-10-2026' }),
+        ], { now: mins('12:30'), today, tournament });
+        expect([...paces.keys()]).toEqual([courtQueueKey(today, 'A'), courtQueueKey(today, 'B')]);
+        expect(timesOf(paces.get(courtQueueKey(today, 'A')))).toEqual([['13:00', '13:20']]);
+        expect(timesOf(paces.get(courtQueueKey(today, 'B')))).toEqual([['13:00', '13:00']]);
+    });
+});
+
+describe('offPlan', () => {
+    it('is 5 minutes or more either way, on whole minutes', () => {
+        expect([594, 595, 595.4, 595.5, 600, 604.4, 604.5, 605].map((m) => offPlan(600, m)))
+            .toEqual([true, true, true, false, false, false, true, true]);
     });
 });

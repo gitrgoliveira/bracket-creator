@@ -511,24 +511,29 @@ func stampViewerEligibility(store *state.Store, compID string, poolMatches []sta
 
 	// bc-cse: stamp ineligibleSides BEFORE the queue-position derivation
 	// that payload runs, which reads the stamp back to skip a barred scheduled match.
-	// Gated on anyMatchToAnnotate so a competition with nothing
-	// this annotation could ever act on never pays for the
-	// LoadCompetitorStatus read.
-	if anyMatchToAnnotate(poolMatches, bracket) {
-		statuses, stErr := store.LoadCompetitorStatus(compID)
-		if stErr != nil {
-			log.Printf("mobileapp: viewer payload %s: load competitor status: %v", compID, stErr)
-		} else {
-			annotateEligibility(poolMatches, bracket, statuses)
-		}
-	}
+	stampEligibility(store, compID, poolMatches, bracket)
 	return bracket
 }
 
+// stampEligibility stamps annotateEligibility's annotations on a competition's
+// loaded matches, reading its competitor statuses only when a match could take
+// one. Statuses that cannot be read are logged and stamp nothing.
+func stampEligibility(store matchPushStore, compID string, poolMatches []state.MatchResult, bracket *state.Bracket) {
+	if !anyMatchToAnnotate(poolMatches, bracket) {
+		return
+	}
+	statuses, err := store.LoadCompetitorStatus(compID)
+	if err != nil {
+		log.Printf("mobileapp: %s: load competitor status: %v", compID, err)
+		return
+	}
+	annotateEligibility(poolMatches, bracket, statuses)
+}
+
 // loadTournamentForSlots reads the tournament for the slot minutes a viewer
-// payload carries; an unreadable one is logged and read as nil, which
-// engine.SlotMinutes tolerates, so the payload never fails for it.
-func loadTournamentForSlots(store *state.Store) *state.Tournament {
+// payload or the calendars' pace carries; an unreadable one is logged and read
+// as nil, which engine.SlotMinutes tolerates, so neither fails for it.
+func loadTournamentForSlots(store TournamentLoader) *state.Tournament {
 	tournament, err := store.LoadTournament()
 	if err != nil {
 		log.Printf("mobileapp: viewer payload: load tournament: %v", err)
@@ -1094,10 +1099,11 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 
 	// The public calendar (bc-pcal). Every audience reads the same answer, the
 	// organiser included: it is what spectators see, and it names no
-	// competitor. The key carries the head seq beside the config write token,
-	// so a request made after the calendar is published or hidden, or a pause
-	// is moved (tournament.md, which the token does not count), never joins a
-	// build begun before it.
+	// competitor. It carries today's rows for the expected finishes too, no
+	// hidden draw among them. The key carries the head seq beside the config
+	// write token, so a request made after the calendar is published or hidden,
+	// or a pause is moved (tournament.md, which the token does not count), never
+	// joins a build begun before it.
 	r.GET("/calendar", func(c *gin.Context) {
 		if _, ok := names.judge(c); !ok {
 			return
@@ -1107,6 +1113,11 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			cal, err := eng.PublicCalendar(names.hidesDrawFromPublic)
 			if err != nil {
 				return nil, err
+			}
+			if cal.Available {
+				if cal.Pace, err = loadCalendarPace(store, names.hidesDrawFromPublic, viewerWindowNow()); err != nil {
+					return nil, err
+				}
 			}
 			return json.Marshal(cal)
 		})
@@ -1323,14 +1334,7 @@ func registerViewerHandlers(r *gin.RouterGroup, store *state.Store, eng *engine.
 			// bc-cse: same gate and ordering as loadViewerCompetition's
 			// own ineligibleSides stamp (this endpoint's sibling aggregate);
 			// see anyMatchToAnnotate for why the read is gated.
-			if anyMatchToAnnotate(poolMatches, bracket) {
-				statuses, stErr := store.LoadCompetitorStatus(id)
-				if stErr != nil {
-					log.Printf("mobileapp: viewer payload %s: load competitor status: %v", id, stErr)
-				} else {
-					annotateEligibility(poolMatches, bracket, statuses)
-				}
-			}
+			stampEligibility(store, id, poolMatches, bracket)
 
 			// Court-wide queuePosition across every competition on that court on the same day.
 			// A preview bracket's placeholder bouts take no queue place, as in

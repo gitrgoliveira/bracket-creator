@@ -4,7 +4,8 @@
 // every check-in fires participants_updated; two open calendar pages at a desk doing
 // 20 check-ins a minute ask for up to 40 calendars a minute after the page 1 s
 // debounce, which is about 40 x 25 ms = 1 s of CPU per minute (under 2 percent of
-// one core), so it is small and needs no cache.
+// one core), so it is small and needs no cache. Today's rows (loadCalendarPace) add
+// about 3 ms for 30 competitions of 128 matches each, all today (2026-12-30).
 
 package mobileapp
 
@@ -54,6 +55,12 @@ type calendarPreviewResponse struct {
 func RegisterCalendarHandlers(r gin.IRoutes, store CalendarStore, eng CalendarPlanner) {
 	r.GET("/schedule/calendar", func(c *gin.Context) {
 		res, err := eng.TournamentCalendar()
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to build the calendar"})
+			return
+		}
+		// The organiser sees every draw, a hidden one included.
+		res.Pace, err = loadCalendarPace(store, func(*state.Competition) bool { return false }, viewerWindowNow())
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to build the calendar"})
 			return

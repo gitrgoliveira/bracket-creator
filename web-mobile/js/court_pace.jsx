@@ -1,6 +1,6 @@
 // The ONE owner of the court pace projection (decision D4).
 // Pure functions, plus the one hook a screen reads them through
-// (useCourtPaceLookup); no imports from admin_* modules.
+// (useCourtPaceLookup) and its clock (usePaceClock); no imports from admin_* modules.
 //
 // Free time in the plan makes up a delay (projectCourtPace): a match planned
 // after an empty gap is late only by what the gap does not cover, so a shiaijo
@@ -72,6 +72,12 @@ export function stampMinutesOfDay(ms) {
     return d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 }
 
+// offPlan: whether a projected time is far enough from the planned one to be
+// shown, both in minutes of day and judged on the whole minutes a reader sees.
+export function offPlan(plannedMinutes, projectedMinutes) {
+    return Math.abs(Math.round(projectedMinutes) - plannedMinutes) >= PACE_SHOW_THRESHOLD_MINUTES;
+}
+
 // paceDisplay: formats display text, ariaLabel and projected flag.
 // When projected start differs from plan by 5 minutes or more, projected time is shown alone as "~HH:MM".
 export function paceDisplay(scheduledAt, projectedMinutes) {
@@ -83,8 +89,7 @@ export function paceDisplay(scheduledAt, projectedMinutes) {
     if (planned === null) {
         return { text: textDefault, ariaLabel: textDefault, projected: false };
     }
-    const rounded = Math.round(projectedMinutes);
-    if (Math.abs(rounded - planned) >= PACE_SHOW_THRESHOLD_MINUTES) {
+    if (offPlan(planned, projectedMinutes)) {
         const timeStr = formatPaceClock(projectedMinutes);
         return {
             text: `~${timeStr}`,
@@ -139,18 +144,21 @@ export function PlanAndEstimate({ display, children }) {
     return <>{children}{display?.projected && <> <PaceTime display={display} /></>}</>;
 }
 
-// useCourtPaceLookup: courtPaceLookup over `competitions` and the pauses of
-// `tournament`, read again on the pace tick so a projection moves on with the
-// clock between pushes.
-export function useCourtPaceLookup(competitions, tournament) {
-    // The tick only renders again: the clock is read on every render, and the
-    // lookup is worked out again when its minute or day moves on.
+// usePaceClock: paceClockNow, read on every render and again on the pace tick,
+// so what a screen works out from it moves on with the clock between pushes.
+export function usePaceClock() {
     const [, setTick] = React.useState(0);
     React.useEffect(() => {
         const id = setInterval(() => setTick((t) => t + 1), PACE_TICK_MS);
         return () => clearInterval(id);
     }, []);
-    const { now, today } = paceClockNow();
+    return paceClockNow();
+}
+
+// useCourtPaceLookup: courtPaceLookup over `competitions` and the pauses of
+// `tournament`, worked out again when the pace clock's minute or day moves on.
+export function useCourtPaceLookup(competitions, tournament) {
+    const { now, today } = usePaceClock();
     return React.useMemo(
         () => courtPaceLookup(competitions, { now, today, tournament }),
         [competitions, tournament, now, today]
@@ -452,8 +460,9 @@ export function courtPaceEntriesOf(competitions) {
 // undated (another day's schedule is not today's pace: it keeps the plan), each
 // with the stops `tournament` puts on it. Entries are projectCourtPace's, each
 // with its date and court. Returns a Map from courtQueueKey(date, court) to
-// that court-day's projectCourtPace answer.
-function projectCourtDays(entries,{ now, today, tournament, slotOf } = {}) {
+// that court-day's projectCourtPace answer. The match screens ask it through
+// courtPaceLookup and the calendars through expectedFinishes (calendar_pace.jsx).
+export function projectCourtDays(entries, { now, today, tournament, slotOf } = {}) {
     const todayStr = (today || "").trim();
     const groups = new Map();
     for (const e of entries || []) {

@@ -202,6 +202,7 @@ const CHECK_MODULES = [
   'calendar_grid.jsx',
   'calendar_layout.jsx',
   'calendar_move.jsx',
+  'calendar_pace.jsx',
   'calendar_rules.jsx',
   'competition_put_body.jsx',
   'competition_shape.jsx',

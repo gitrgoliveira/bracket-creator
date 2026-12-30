@@ -124,6 +124,9 @@ type TournamentCalendarResult struct {
 	// CalendarPublished is state.Tournament.CalendarPublished, for the page's
 	// Publish calendar button.
 	CalendarPublished bool `json:"calendarPublished"`
+	// Pace is today's matches for the expected finishes (NewCalendarPace), set
+	// by the caller that loads them.
+	Pace *CalendarPace `json:"pace,omitempty"`
 }
 
 // pastMidnight reports whether endMins is after midnight (greater than 24*60).

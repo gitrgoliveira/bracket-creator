@@ -14,6 +14,9 @@ type PublicCalendarResult struct {
 	Days         []PublicCalendarDay         `json:"days"`
 	Courts       []string                    `json:"courts"`
 	Competitions []PublicCalendarCompetition `json:"competitions"`
+	// Pace is today's matches for the expected finishes (NewCalendarPace),
+	// hidden draws left out, set by the caller that loads them.
+	Pace *CalendarPace `json:"pace,omitempty"`
 }
 
 // PublicCalendarDay is a tournament day and the pauses on it.

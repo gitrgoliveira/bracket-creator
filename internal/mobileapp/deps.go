@@ -81,10 +81,15 @@ type CalendarPlanner interface {
 }
 
 // CalendarStore is the consumer-boundary view of state.Store used by the
-// tournament schedule calendar handlers. *state.Store satisfies this interface.
+// tournament schedule calendar handlers and by loadCalendarPace, which reads
+// today's matches for both calendars. *state.Store satisfies this interface.
 type CalendarStore interface {
 	LoadTournament() (*state.Tournament, error)
+	ListCompetitions() ([]string, error)
 	LoadCompetition(id string) (*state.Competition, error)
+	LoadPoolMatches(id string) ([]state.MatchResult, error)
+	LoadBracket(id string) (*state.Bracket, error)
+	LoadCompetitorStatus(compID string) (map[string]domain.CompetitorStatus, error)
 }
 
 // CompetitionStore is the consumer-boundary view of state.Store used by

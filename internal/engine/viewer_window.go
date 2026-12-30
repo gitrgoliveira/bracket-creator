@@ -173,6 +173,9 @@ type windowEntry struct {
 	// endedPause: the match was started with the answer that the pause was over
 	// (EndedPause).
 	endedPause bool
+	// preview: a knockout match of a bracket still waiting for its pools
+	// (Bracket.Preview), which the match screens do not hold.
+	preview bool
 }
 
 // ViewerWindow returns the matches the window keeps at now (rules above).
@@ -276,6 +279,7 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 				decision, we.startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
 			} else {
 				m := bracketMatches[i-len(c.PoolMatches)]
+				we.preview = c.Bracket.Preview
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.KnockoutSlotMinutes
 				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)

@@ -34,8 +34,8 @@ type CalendarPaceRow struct {
 	// Barred: a waiting match that cannot be played, so it takes no time.
 	Barred      bool `json:"barred,omitempty"`
 	SlotMinutes int  `json:"slotMinutes"`
-	// ModifiedAt is a finished match's finish stamp and StartedAt when the match
-	// began, both in milliseconds.
+	// ModifiedAt is the match's last-write stamp (for a finished match, when it
+	// finished) and StartedAt is when the match began, both in milliseconds.
 	ModifiedAt int64 `json:"modifiedAt,omitempty"`
 	StartedAt  int64 `json:"startedAt,omitempty"`
 	// EndedPause: the match was started with the answer that the pause was over.

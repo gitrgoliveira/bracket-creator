@@ -15599,7 +15599,9 @@ components:
         modifiedAt:
           type: integer
           format: int64
-          description: When a finished match finished (server-relative unix ms). Omitted when not known.
+          description: >
+            The match's last-write stamp (server-relative unix ms), which for a
+            finished match is when it finished. Omitted when not known.
         startedAt:
           type: integer
           format: int64

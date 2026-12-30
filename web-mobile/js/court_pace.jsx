@@ -208,8 +208,9 @@ export function stopAfterIsOver(stops, plannedMinutes) {
 // projectCourtPace: projects waiting match starts for ONE court-day.
 // entries: every match of the court-day (any status), in the court_queue entry
 //   shape, or any plain object with the fields read here: status, scheduledAt,
-//   barred, the queue order's keys (compareCourtQueue), modifiedAt (the finish
-//   stamp) and startedAt (both ms), endedPause and noBout (see the header).
+//   barred, the queue order's keys (compareCourtQueue), modifiedAt (the last
+//   write; a finished match's finish) and startedAt (both ms), endedPause and
+//   noBout (see the header).
 // now: current minutes of day.
 // slotOf: returns slot in minutes for an entry (defaults to reading entry.slotMinutes).
 // stops: the court-day's stops as { start, end, name }, in order (tournamentStops).

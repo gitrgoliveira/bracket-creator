@@ -10,6 +10,7 @@ import React from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp } from '../helpers/mount_app.js';
+import { OPEN_LAYER } from '../../admin_shiaijo_keys.jsx';
 
 
 // The public home reads the live window (fetchViewerWindow), not the whole
@@ -57,6 +58,14 @@ describe('the sign-in dialog', () => {
   it('marks the password, which a sign-in refuses blank, as required', () => {
     expect(document.querySelector('label[for="admin-password"]').className).toContain('field__label--required');
     expect(screen.getByLabelText('Password').getAttribute('aria-required')).toBe('true');
+  });
+
+  // The reauth dialog opens over the court console, whose keys stay live
+  // behind anything OPEN_LAYER does not match.
+  it('counts as a layer over the court console, so its keys are off', () => {
+    const dialog = screen.getByRole('dialog', { name: 'Admin sign in' });
+    expect(dialog.matches(OPEN_LAYER)).toBe(true);
+    expect(dialog.contains(screen.getByLabelText('Password'))).toBe(true);
   });
 
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used

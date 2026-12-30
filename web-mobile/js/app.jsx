@@ -2915,9 +2915,9 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     // below the mp-udb announcement overlay at 900); without this the sign-in
     // dialog could be obscured by chrome or by announcement cards.
     <div className="modal-backdrop" ref={openedRef} onClick={onClose} onClickCapture={onClickCapture} style={{ zIndex: 1000 }}>
-      <div className="modal auth" onClick={(e) => e.stopPropagation()}>
+      <div className="modal auth" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={(e) => e.stopPropagation()}>
         <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="auth__logo" decoding="async" />
-        <div className="auth__title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
+        <div className="auth__title" id="auth-title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
         <div className="auth__sub">
           {reauth
             ? "Results saved on this device have not reached the server because the admin password changed. Enter the current password to save them."

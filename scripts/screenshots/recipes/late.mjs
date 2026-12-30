@@ -16,7 +16,7 @@
 import { start } from '../lib/server.mjs';
 import { client } from '../lib/api.mjs';
 import { VIEWER_SOURCES } from '../lib/scope.mjs';
-import { CONTEXT_DEFAULTS, courtConsoleRuns, settle, withAdminPage } from '../lib/ui.mjs';
+import { courtConsoleRuns, settle, withAdminPage } from '../lib/ui.mjs';
 import { INLINE_EDITOR, TAP_DWELL_MS, finishBtn, scoreWriteAnswered, tapIppon } from '../lib/editor.mjs';
 import { hhmm, middayZone, minutesIn } from './midday.mjs';
 
@@ -70,26 +70,18 @@ const LEFTOVER = {
 const LEFTOVER_LUNCH_FROM = -20;
 
 // Start a server of this group's own around midday, seed it, and return the
-// fixture its recipes and teardown read. `now` is the plan's own "now", in
-// minutes of the day: the nearest five minutes, so the planned times read as an
-// organiser's do. Until the teardown, every page the harness opens is in that
-// zone too: the runner reads CONTEXT_DEFAULTS for each capture's context, as
-// withAdminPage does for a seed's, and runs one group at a time.
+// fixture its recipes and teardown read, the server's zone among it for the
+// pages (lib/ui.mjs). `now` is the plan's own "now", in minutes of the day: the
+// nearest five minutes, so the planned times read as an organiser's do.
 async function aroundMidday(seed) {
-  const zone = middayZone();
-  const usual = CONTEXT_DEFAULTS.timezoneId;
-  const server = await start('mobile', { env: { TZ: zone } });
-  const stop = async () => {
-    CONTEXT_DEFAULTS.timezoneId = usual;
-    await server.stop();
-  };
-  CONTEXT_DEFAULTS.timezoneId = zone;
+  const timezoneId = middayZone();
+  const server = await start('mobile', { env: { TZ: timezoneId } });
+  const stop = () => server.stop();
   try {
-    const now = Math.round(minutesIn(zone) / 5) * 5;
-    const date = new Intl.DateTimeFormat('en-GB', { timeZone: zone }).format(new Date()).replaceAll('/', '-');
-    const fixture = { base: server.base, now, stop };
-    await seed({ api: client(server.base), base: server.base, now, date });
-    return fixture;
+    const now = Math.round(minutesIn(timezoneId) / 5) * 5;
+    const date = new Intl.DateTimeFormat('en-GB', { timeZone: timezoneId }).format(new Date()).replaceAll('/', '-');
+    await seed({ api: client(server.base), base: server.base, now, date, timezoneId });
+    return { base: server.base, now, timezoneId, stop };
   } catch (err) {
     // The runner calls teardown only for a seed that returned.
     await stop();
@@ -134,7 +126,7 @@ async function finishRunning(page) {
   await landed;
 }
 
-const seedLateDay = (browser) => async ({ api, base, now, date }) => {
+const seedLateDay = (browser) => async ({ api, base, now, date, timezoneId }) => {
   await api.tournament({ ...TOURNAMENT, date, pauses: lunchAt(now + LUNCH_FROM) });
   for (const comp of COMPS) {
     await drawn(api, comp, { now, date });
@@ -150,7 +142,7 @@ const seedLateDay = (browser) => async ({ api, base, now, date }) => {
     await openConsole(page, base, 'A');
     await startNext(page);
     await finishRunning(page);
-  });
+  }, { timezoneId });
 };
 
 async function seedLeftoverMatch({ api, now, date }) {

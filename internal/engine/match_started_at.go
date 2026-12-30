@@ -7,6 +7,9 @@ import "github.com/gitrgoliveira/bracket-creator/internal/state"
 // (startStateOf, bracketStartStateOf) and settles the match with it afterwards
 // (settle, settleBracket), so StartedAt and EndedPause follow the status by
 // one rule (after) in both match stores, whatever the write's payload said.
+// A bye is the exception: the draw (bracket.go, swiss.go), the resolver of pool
+// places (knockout.go) and winner propagation (scoring_bracket.go) mark it
+// completed directly, since nobody starts a bye and it has no start to keep.
 type startState struct {
 	status     state.MatchStatus
 	startedAt  int64

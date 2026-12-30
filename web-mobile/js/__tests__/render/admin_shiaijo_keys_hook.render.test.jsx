@@ -55,18 +55,18 @@ const press = (key, more = {}, target = document.body) => fireEvent.keyDown(targ
 describe('the highlight', () => {
   it('starts on the Next match and follows N and P', () => {
     const c = open();
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 0 });
+    expect(c.keys()).toMatchObject({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 0 });
     press('n');
     press('N');
     expect(c.keys().highlightKey).toBe('c1:m3');
     press('p');
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m2', keysOff: false, layerOpen: false, presses: 3 });
+    expect(c.keys()).toMatchObject({ highlightKey: 'c1:m2', keysOff: false, layerOpen: false, presses: 3 });
   });
 
   it('counts a press at the end of the list, so the match is still scrolled to', () => {
     const c = open();
     press('p');
-    expect(c.keys()).toEqual({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 1 });
+    expect(c.keys()).toMatchObject({ highlightKey: 'c1:m1', keysOff: false, layerOpen: false, presses: 1 });
   });
 
   it('stays on its match when the queue changes round it', () => {
@@ -95,7 +95,7 @@ describe('the highlight', () => {
   it('is on nothing, and no key acts, when no match can be fought', () => {
     const c = open({ matches: [] });
     ['n', 'p', 'c', 'r'].forEach((key) => expect(press(key), key).toBe(true));
-    expect(c.keys()).toEqual({ highlightKey: null, keysOff: false, layerOpen: false, presses: 0 });
+    expect(c.keys()).toMatchObject({ highlightKey: null, keysOff: false, layerOpen: false, presses: 0 });
     expect(c.onCall).not.toHaveBeenCalled();
     expect(c.onStart).not.toHaveBeenCalled();
   });

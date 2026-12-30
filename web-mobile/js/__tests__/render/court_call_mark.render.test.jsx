@@ -20,7 +20,7 @@ import { installWindowStubs } from '../helpers/stub_globals.js';
 import { TAP_BOUNCE_MS } from '../../tap_guard.jsx';
 import { CALL_MINUTES } from '../../admin_shiaijo_calls.jsx';
 import { _calledRefusal } from '../../api_client_requests.jsx';
-import { pointerTap } from '../helpers/tap_events.js';
+import { pointerTap, keyboardClick } from '../helpers/tap_events.js';
 
 const CALL_TITLE = 'Announce this match to spectators and competitors';
 const ANNOUNCED = 'Announced to spectators. Start the match when both are at the line.';
@@ -314,6 +314,20 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expect(window.API.deleteAnnouncement).not.toHaveBeenCalled();
   });
 
+  // Undo call removes itself, so a keyboard press must not leave the focus on
+  // the page body; a tap must leave it there, or the console's keys go off.
+  it('Undo call pressed from the keyboard moves the focus to Call to court, a tap leaves it', async () => {
+    await open(others(called(match)));
+    await pointerTap(undoButton(place()));
+    expect(document.activeElement).toBe(document.body);
+    await wait(TAP_BOUNCE_MS);
+    await pointerTap(callButton(place()));
+    await wait(TAP_BOUNCE_MS);
+    await keyboardClick(undoButton(place()));
+    expectNotCalled(place());
+    expect(document.activeElement).toBe(callButton(place()));
+  });
+
   it('the bounce of Undo call neither undoes twice nor calls the match again', async () => {
     await open(others(called(match)));
     const link = undoButton(place());
@@ -450,6 +464,23 @@ describe('a called match one competitor of which is barred since', () => {
     await pointerTap(undoButton(upcoming()));
     expect(doors.map((d) => [d.matchID, d.called])).toEqual([['m2', false]]);
     expect(mark(upcoming())).toBeNull();
+  });
+
+  it('a keyboard Undo call still undoes where there is no Call button to take the focus', async () => {
+    await open([NEXT, called(LATER, { ineligibleSides: { a: 'kiken-voluntary' } })]);
+    await keyboardClick(undoButton(upcoming()));
+    expect(doors.map((d) => [d.matchID, d.called])).toEqual([['m2', false]]);
+    expect(mark(upcoming())).toBeNull();
+  });
+});
+
+describe('the sentence under the Next card', () => {
+  it('has the two lines of room, called or not', async () => {
+    await open();
+    const sentence = () => nextCard().querySelector('.shiaijo-upnext__hint--state');
+    expect(sentence().textContent).toContain('Start when both competitors');
+    await pointerTap(callButton(nextCard()));
+    expect(sentence().textContent).toContain('Announced to spectators');
   });
 });
 

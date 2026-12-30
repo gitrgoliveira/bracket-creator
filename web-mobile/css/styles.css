@@ -10492,7 +10492,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    edge is drawn inside and a pair gives its padding back as margin, so nothing
    grows or moves when a match is called. */
 .tvd-called { background: var(--yellow-100); box-shadow: inset 0 0 0 0.3vh var(--warn); }
-.tvd-called--pair { border-radius: 0.6vh; padding: 0.3vh 0.8vw; margin: -0.3vh -0.8vw; }
+.tvd-called--pair { border-radius: 0.6vh; padding: 0.7vh 0.8vw; margin: -0.7vh -0.8vw; }
 
 /* ---------- Sponsor strip (mp-c38) ----------
    Viewer home ONLY (the TV/lobby display surfaces intentionally omit
@@ -11580,6 +11580,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .shiaijo-upnext__actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .shiaijo-upnext__actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 .shiaijo-upnext__hint { font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+/* The sentence under the Next card's buttons keeps two lines, so a call or its
+   undo, which changes the sentence, does not move the queue below. */
+.shiaijo-upnext__hint--state { min-height: 2.8em; }
 /* Next is another competition's match: its Start switches the console first. */
 .shiaijo-upnext__hint--other { color: var(--ink-1); font-weight: 600; margin-bottom: 2px; }
 .shiaijo-qrow__reason { font-size: 12px; color: var(--ink-2); line-height: 1.4; margin-top: 8px; }
@@ -11727,7 +11730,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .is-key-target::before {
   content: "";
   position: absolute;
-  inset: 0 -7px;
+  inset: 0 -10px;
   border: 2px solid var(--accent);
   border-radius: 8px;
   pointer-events: none;

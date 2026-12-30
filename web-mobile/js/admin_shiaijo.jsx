@@ -56,7 +56,7 @@ import {
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
 import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
-import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo, queueAsDrawn, KeyCap } from './admin_shiaijo_queue.jsx';
+import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo, queueAsDrawn, highlightSentence, KeyCap } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
 // hooks the page calls on every render, in that order, so functions flow one
@@ -1450,6 +1450,12 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     {!touchScreen && <QueueKeyLine lettersOn={lettersOn} keysOff={queueKeys.keysOff} layerOpen={queueKeys.layerOpen} canCall={keyMarks.canCall} canStart={keyMarks.canStart} />}
                                 </div>
                             )}
+                            {/* Always in the page, so a screen reader hears
+                                what N and P put in it: the match C and R act
+                                on. */}
+                            <div className="sr-only" aria-live="polite" data-testid="queue-highlight-said">
+                                {queueKeys.presses > 0 && keyMarks.highlightKey ? highlightSentence(queueKeys.highlighted) : ""}
+                            </div>
                             {alsoWaiting && (
                                 <p className="shiaijo-also" data-testid="shiaijo-also">
                                     <span className="shiaijo-also__lead">Also waiting here:</span> {alsoWaiting}

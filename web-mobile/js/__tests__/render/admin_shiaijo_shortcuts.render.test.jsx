@@ -97,6 +97,22 @@ describe('the highlight', () => {
     expect(scrolled[0][1]).toEqual({ block: 'nearest' });
   });
 
+  it('tells a screen reader which match N and P moved it to, and marks that match current', async () => {
+    await open(waiting());
+    const said = () => c.utils.getByTestId('queue-highlight-said');
+    const current = () => [...c.utils.container.querySelectorAll('[aria-current="true"]')];
+    // There before the first press, so the change is heard.
+    expect(said().getAttribute('aria-live')).toBe('polite');
+    expect(said().textContent).toBe('');
+    expect(current()).toEqual([nextCard()]);
+    await press('n');
+    expect(said().textContent).toMatch(/^Highlighted: .*Shiro m2, Aka /);
+    expect(current()).toEqual([rowOf('m2')]);
+    await press('p');
+    expect(said().textContent).toMatch(/^Highlighted: .*Shiro m1, Aka /);
+    expect(current()).toEqual([nextCard()]);
+  });
+
   // One competition: Upcoming is drawn by pool, whatever order the queue is in.
   it('goes down the rows in the order they are drawn', async () => {
     const pool = (id, poolName) => courtMatch(id, 'scheduled', { poolName });

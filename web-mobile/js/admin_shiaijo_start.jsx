@@ -681,7 +681,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
     return (
         <div className="shiaijo-upnext" data-testid="shiaijo-next">
             <div className="section-title">Next</div>
-            <div className={`shiaijo-upnext__card${keyMarks.framed ? " is-key-target" : ""}`}>
+            <div className={`shiaijo-upnext__card${keyMarks.framed ? " is-key-target" : ""}`} aria-current={keyMarks.framed ? "true" : undefined}>
                 <div className="shiaijo-upnext__time">
                     {/* One span: the line is a flex row, which would lay each
                         piece of loose text out as an item of its own. */}
@@ -745,7 +745,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
                         From {fromComp}. Start match switches this console to that competition first.
                     </div>
                 )}
-                <div className="shiaijo-upnext__hint">
+                <div className="shiaijo-upnext__hint shiaijo-upnext__hint--state">
                     {called && announced && "Announced to spectators. Start the match when both are at the line."}
                     {called && !announced && "Start the match when both are at the line. Call again if they have not come."}
                     {!called && "Start when both competitors are at the line. Call to court announces the match to spectators (optional)."}

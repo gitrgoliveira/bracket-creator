@@ -71,8 +71,9 @@ export const OPEN_LAYER = '[aria-modal="true"], .court-popover, .decision-prompt
 //   onCall, onStart  (m, ev), the functions the match's own buttons call. The key
 //               event goes with the match, because the tap guard reads it.
 // Answers:
-//   highlightKey  the highlighted match's key, or null
-//   keysOff       a field, button or link holds the focus, so the keys are quiet
+//   highlighted   the highlighted match, or null
+//   highlightKey  its key, or null
+//   keysOff      a field, button or link holds the focus, so the keys are quiet
 //   layerOpen     something in OPEN_LAYER is open over the console, so the keys
 //                 are quiet
 //   presses       how many times N or P was pressed: 0 until the keyboard is used
@@ -134,5 +135,5 @@ export function useConsoleKeys({ matches, queueShown, canWrite, onCall, onStart 
         };
     }, [readQuiet]);
 
-    return { highlightKey, keysOff, layerOpen, presses };
+    return { highlighted, highlightKey, keysOff, layerOpen, presses };
 }

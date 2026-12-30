@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isMatchCalled, isCalledInHall, CalledMark } from '../called_mark.jsx';
-import { readStylesheet, cssBlock } from './helpers/source.js';
+import { readStylesheet, readSource, cssBlock } from './helpers/source.js';
 
 // The table the Go rule (CourtCall.stands, internal/state/court_call.go) is
 // pinned by too.
@@ -93,15 +93,17 @@ describe('the styles', () => {
     expect(cssBlock(css, '.tvd-called--pair')).toBeTruthy();
   });
 
-  it('keeps wrapped called pairs in the Up next strip clear of each other vertically', () => {
-    // Two boxes on adjacent lines each reach their margin into the strip's
-    // 0.6vh row gap (display_scoreboard.jsx).
+  it('gives a called pair room inside its edge, clear of the pair on the next line', () => {
+    const edge = Number(cssBlock(css, '.tvd-called').match(/inset 0 0 0 ([\d.]+)vh/)?.[1]);
     const pair = cssBlock(css, '.tvd-called--pair');
     const padY = Number(pair.match(/padding:\s*([\d.]+)vh/)?.[1]);
     const outdentY = Number(pair.match(/margin:\s*-([\d.]+)vh/)?.[1]);
-    expect(padY).toBeGreaterThan(0);
+    expect(padY).toBeGreaterThanOrEqual(edge * 2);
     expect(outdentY).toBe(padY);
-    expect(outdentY * 2).toBeLessThanOrEqual(0.6);
+    // Two boxes on adjacent lines each reach their margin into the Up next
+    // strip's row gap.
+    const rowGap = Number(readSource('display_scoreboard.jsx').match(/gap: "([\d.]+)vh 3vw"/)?.[1]);
+    expect(outdentY * 2).toBeLessThanOrEqual(rowGap);
   });
 
   it('draws no ring round a called Next card: a ring means the keyboard highlight', () => {
@@ -112,6 +114,17 @@ describe('the styles', () => {
     const rule = cssBlock(css, '.is-key-target');
     expect(rule).toMatch(/scroll-margin-top:[^;]*--topbar-stack-h[^;]*--court-control-h/);
     expect(rule).toMatch(/scroll-margin-bottom:/);
+  });
+
+  it('stands the highlight\'s frame off the text, inside the queue column\'s padding', () => {
+    const side = Number(cssBlock(css, '.is-key-target::before').match(/inset:\s*0 -([\d.]+)px/)?.[1]);
+    const room = Number(cssBlock(css, '.shiaijo__queue').match(/padding:\s*0 ([\d.]+)px/)?.[1]);
+    expect(side).toBeGreaterThanOrEqual(10);
+    expect(side).toBeLessThanOrEqual(room);
+  });
+
+  it('keeps two lines for the sentence under the Next card', () => {
+    expect(cssBlock(css, '.shiaijo-upnext__hint--state')).toMatch(/min-height:\s*2\.8em/);
   });
 
   it('keeps the mark on "Your next match" out of the dimmed label', () => {

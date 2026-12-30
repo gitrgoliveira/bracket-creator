@@ -242,6 +242,13 @@ export function keyMarksOf(keys, m) {
     return { framed: on && keys.framed, call: on && keys.canCall, start: on && keys.canStart };
 }
 
+// highlightSentence: the highlighted match in words, said to a screen reader
+// when N or P moves the highlight. Shiro first, as on the card and the rows.
+export function highlightSentence(m) {
+    const time = m.scheduledAt ? `${m.scheduledAt}, ` : "";
+    return `Highlighted: ${time}Shiro ${m.sideB?.name}, Aka ${m.sideA?.name}`;
+}
+
 // KeyCap: a key drawn on the button it presses. Hidden from screen readers,
 // which read the button's aria-keyshortcuts instead.
 export function KeyCap({ children }) {
@@ -407,11 +414,23 @@ export function TieBreakerReason({ m, className }) {
 // is not passed on a view-only console, which shows the mark alone.
 export function CalledState({ m, onUndoCall }) {
     if (!isMatchCalled(m)) return null;
+    const undo = (ev) => {
+        ev.stopPropagation();
+        // Undo call removes its own button. Pressed from the keyboard (detail
+        // 0), the focus goes to the same match's Call button, where there is
+        // one, not to the page body. A mouse or a finger leaves the focus
+        // alone, so the console's keys stay on.
+        if (ev.detail === 0) {
+            ev.currentTarget.closest(".shiaijo-upnext__card, .shiaijo-qrow")
+                ?.querySelector(".call-label")?.closest("button").focus();
+        }
+        onUndoCall(m, ev);
+    };
     return (
         <span className="called-state">
             <CalledMark />
             {onUndoCall && (
-                <button type="button" className="called-undo" onClick={(ev) => { ev.stopPropagation(); onUndoCall(m, ev); }}>Undo call</button>
+                <button type="button" className="called-undo" onClick={undo}>Undo call</button>
             )}
         </span>
     );
@@ -461,7 +480,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
         (onEnterLineup && team) || onPick || onMove
     );
     return (
-        <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}${keyMarks.framed ? " is-key-target" : ""}`}>
+        <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}${keyMarks.framed ? " is-key-target" : ""}`} aria-current={keyMarks.framed ? "true" : undefined}>
             <div className="shiaijo-qrow__top">
                 <span className="shiaijo-qrow__time">
                     {m.scheduledAt || "-"}, {m.compName}

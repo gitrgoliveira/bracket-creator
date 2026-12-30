@@ -615,7 +615,9 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
                     {/* Row 2: its first bouts, each an unbreakable Shiro vs Aka
                         pair, wrapping as a group. Same left-dark / right-red
                         reading as the rows above. */}
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: "0.6vh 3vw" }}>
+                    {/* The row gap clears the yellow boxes of two called
+                        pairs on wrapped lines (.tvd-called--pair). */}
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "1.6vh 3vw" }}>
                         {nextPool.bouts.slice(0, TV_UP_NEXT_MAX).map((b) => (
                             <NextPair
                                 key={b.id}

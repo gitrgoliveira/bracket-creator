@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act, cleanup } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { AdminCalendarPage, drawnForPauseForm } from '../../admin_calendar.jsx';
@@ -892,6 +892,168 @@ describe('AdminCalendarPage render tests', () => {
     });
   });
 
+  // What a competition is now expected to finish at (bc-late). The rule is
+  // calendar_pace.jsx's and what the grid draws of it calendar_late.render.test.jsx's.
+  describe('a competition running late or early', () => {
+    const DAY = '16-05-2026';
+    const at = (clock) => new Date(2026, 4, 16, ...clock.split(':').map(Number));
+    const mins = (clock) => { const [h, m] = clock.split(':').map(Number); return h * 60 + m; };
+    const comp = (id, name, court, start, end, more = {}) => ({
+      id, name, status: 'pools',
+      placement: { placed: true, day: 1, courts: [court], lengthSource: 'draw', windows: { [court]: { start: mins(start), end: mins(end) } } },
+      ...more,
+    });
+    const finished = (competitionId, court, scheduledAt, slotMinutes, startedAt, modifiedAt) => ({
+      ...waiting(competitionId, court, scheduledAt, slotMinutes, 0), status: 'completed', startedAt: at(startedAt).getTime(), modifiedAt: at(modifiedAt).getTime(),
+    });
+    const waiting = (competitionId, court, scheduledAt, slotMinutes, drawIndex = 1) => ({
+      competitionId, competitionStartTime: scheduledAt, drawIndex, court, scheduledAt, status: 'scheduled', slotMinutes,
+    });
+    const calendarOf = (competitions, rows, date = DAY) => ({
+      days: [{ day: 1, date: DAY, breaks: [] }], courts: ['A', 'B'], competitions, pace: { date, rows },
+    });
+    // Planned 09:30 to 12:00, its last match still waiting at 12:10: expected at 12:20.
+    const MEN = comp('men', 'Men', 'A', '09:30', '12:00');
+    const LATE = calendarOf([MEN], [waiting('men', 'A', '11:50', 10)]);
+    const T = { ...TOURNAMENT, date: DAY, durationDays: 1 };
+
+    const page = (onOpenCompetition) => <AdminCalendarPage tournament={T} password="pass" onBack={() => {}} onOpenCompetition={onOpenCompetition} />;
+    const open = async (calendar, clock = '12:10') => {
+      vi.useFakeTimers({ toFake: ['Date'], now: at(clock) });
+      window.API.fetchCalendar.mockResolvedValue(calendar);
+      const { container } = render(page());
+      await screen.findByText('Sat 16 May');
+      return container;
+    };
+    const seen = (el) => {
+      if (!el) return null;
+      const copy = el.cloneNode(true);
+      copy.querySelectorAll('.sr-only').forEach((s) => s.remove());
+      return copy.textContent;
+    };
+    const button = (name) => screen.getByRole('button', { name: new RegExp(`^${name}, `) });
+    const lineOf = (name) => seen(button(name).querySelector('.cal-block__late'));
+    const tailsOf = (container) => container.querySelectorAll('.cal-late-tail');
+    const onTouch = async (run) => {
+      const savedMatchMedia = window.matchMedia;
+      window.matchMedia = (q) => ({ matches: q === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} });
+      try { await run(); } finally { window.matchMedia = savedMatchMedia; }
+    };
+
+    it('says it under the planned time of a late one, with its tail and the key, and leaves the block where it was', async () => {
+      const container = await open(LATE);
+      expect(lineOf('Men')).toBe('Now expected to finish ~12:20');
+      const time = button('Men').querySelector('.cal-block__time');
+      expect(time.textContent).toBe('09:30 to 12:00');
+      expect(time.nextElementSibling.className).toBe('cal-block__late');
+      expect(tailsOf(container)).toHaveLength(1);
+      expect(tailsOf(container)[0].style.height).toBe('20px');
+      expect(container.querySelector('.cal-late-key')).toHaveTextContent('Expected to finish late');
+      const block = button('Men').closest('[data-testid="cal-block"]');
+      expect(block.style.height).toBe('150px');
+      expect(block.className).not.toContain('cal-block--warn');
+    });
+
+    it('speaks it straight after the planned times, before the other lines', async () => {
+      await open(LATE);
+      expect(button('Men').getAttribute('aria-label'))
+        .toBe('Men, 09:30 to 12:00. Now expected to finish about 12:20. Running: cannot be moved.');
+    });
+
+    it('says it of an early one with the same words, and no tail or key', async () => {
+      // The match before its last, planned 11:40 to 11:50, was done at 11:41.
+      const container = await open(calendarOf([MEN], [
+        finished('men', 'A', '11:40', 10, '11:31', '11:41'), waiting('men', 'A', '11:50', 10),
+      ]), '11:41');
+      expect(lineOf('Men')).toBe('Now expected to finish ~11:51');
+      expect(tailsOf(container)).toHaveLength(0);
+      expect(container.querySelector('.cal-late-key')).toBeNull();
+    });
+
+    it('says it of a drawn one not started that a late one pushes back', async () => {
+      const women = comp('women', 'Women', 'A', '12:00', '13:00', { status: 'draw-ready' });
+      await open(calendarOf([MEN, women], [
+        waiting('men', 'A', '11:50', 10), waiting('women', 'A', '12:00', 30, 0), waiting('women', 'A', '12:30', 30),
+      ]));
+      expect(lineOf('Women')).toBe('Now expected to finish ~13:20');
+      expect(button('Women').getAttribute('aria-label')).toBe('Women, 12:00 to 13:00. Now expected to finish about 13:20.');
+    });
+
+    it('shows nothing when it is under 5 minutes off', async () => {
+      const container = await open(LATE, '11:54');
+      expect(button('Men').getAttribute('aria-label')).toBe('Men, 09:30 to 12:00. Running: cannot be moved.');
+      expect(container.querySelector('.cal-block__late, .cal-late-tail, .cal-late-key')).toBeNull();
+    });
+
+    it('shows nothing when the rows are of another day', async () => {
+      const container = await open({ ...LATE, pace: { ...LATE.pace, date: '15-05-2026' } });
+      expect(container.querySelector('.cal-block__late, .cal-late-tail, .cal-late-key')).toBeNull();
+    });
+
+    it('moves on with the clock, without a new read', async () => {
+      vi.useFakeTimers({ now: at('12:10') });
+      window.API.fetchCalendar.mockResolvedValue(LATE);
+      render(page());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(lineOf('Men')).toBe('Now expected to finish ~12:20');
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60 * 1000); });
+      expect(lineOf('Men')).toBe('Now expected to finish ~12:30');
+      expect(window.API.fetchCalendar).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the calendar again when a competitor is barred or let back in', async () => {
+      vi.useFakeTimers({ now: at('12:10') });
+      window.API.fetchCalendar.mockResolvedValueOnce(LATE)
+        .mockResolvedValue(calendarOf([MEN], [{ ...waiting('men', 'A', '11:50', 10), barred: true }]));
+      render(page());
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(lineOf('Men')).toBe('Now expected to finish ~12:20');
+      act(() => { sseHandler({ type: 'competitor_status_updated' }); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+      expect(window.API.fetchCalendar).toHaveBeenCalledTimes(2);
+      expect(lineOf('Men')).toBeNull();
+    });
+
+    describe('in a block with room for one line', () => {
+      const SHORT = comp('vets', 'Veterans', 'A', '11:20', '12:00');
+      const nameLine = () => seen(button('Veterans').querySelector('.cal-block__name'));
+
+      it('the tail under it says it when it is tall enough', async () => {
+        const container = await open(calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]));
+        expect(seen(tailsOf(container)[0])).toBe('Now ~12:20');
+        expect(nameLine()).toBe('Veterans · 11:20');
+      });
+
+      it('its own line says it when the tail is too short', async () => {
+        const container = await open(calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]), '12:00');
+        expect(seen(tailsOf(container)[0])).toBe('');
+        expect(nameLine()).toBe('Veterans · 11:20, now ~12:10');
+      });
+
+      it('a touch screen\'s name-only block keeps it for the spoken words', () => onTouch(async () => {
+        const drawn = { ...SHORT, status: 'draw-ready' };
+        await open(calendarOf([drawn], [waiting('vets', 'A', '11:50', 10)]), '12:00');
+        expect(button('Veterans').closest('[data-testid="cal-block"]').className).toContain('cal-block--name-only');
+        expect(button('Veterans').getAttribute('aria-label')).toBe('Veterans, 11:20 to 12:00. Now expected to finish about 12:10.');
+      }));
+    });
+
+    it('a touch tablet\'s narrow block too short for Move has its tail say it, where a mouse\'s has a line for it', async () => {
+      const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'];
+      const hour = comp('jun', 'Juniors', 'A', '11:00', '12:00', { status: 'draw-ready' });
+      const calendar = { ...calendarOf([hour], [waiting('jun', 'A', '11:50', 10)]), courts };
+      const byMouse = await open(calendar);
+      expect(lineOf('Juniors')).toBe('Now ~12:20');
+      expect(seen(tailsOf(byMouse)[0])).toBe('');
+      cleanup();
+      await onTouch(async () => {
+        const container = await open(calendar);
+        expect(button('Juniors').closest('[data-testid="cal-block"]').className).toContain('cal-block--name-only');
+        expect(seen(tailsOf(container)[0])).toBe('Now ~12:20');
+      });
+    });
+  });
+
   it('calls onOpenCompetition on click under MOUSE_SLOP_PX and on Enter key', async () => {
     const onOpenCompetition = vi.fn();
     window.API.fetchCalendar.mockResolvedValue({
@@ -1082,6 +1244,29 @@ describe('AdminCalendarPage render tests', () => {
       expect(screen.queryByTestId('cal-stored-line')).toBeNull();
       expect(screen.getByRole('button', { name: 'Move Open Individual, read again' })).toBeInTheDocument();
       expect(snapshot.showsStoredCopy()).toBe(false);
+    });
+
+    it('expects no finish of it, though its matches of today were running late', async () => {
+      const day = '16-05-2026';
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 4, 16, 10, 10) });
+      const late = {
+        ...STORED,
+        competitions: [{ ...STORED.competitions[0], status: 'pools' }],
+        pace: { date: day, rows: [{ competitionId: 'c1', competitionStartTime: '09:00', drawIndex: 0, court: 'A', scheduledAt: '09:50', status: 'scheduled', slotMinutes: 10 }] },
+      };
+      await snapshot.keepCalendar(late, { audience: audience() });
+      window.API.fetchCalendar = vi.fn().mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue(late);
+      const { container } = render(<AdminCalendarPage tournament={{ ...TOURNAMENT, date: day }} password="pass" onBack={() => {}} />);
+
+      const block = () => screen.getByRole('button', { name: /^Open Individual, / });
+      await screen.findByTestId('cal-stored-line');
+      expect(block().getAttribute('aria-label')).not.toContain('Now expected');
+      expect(container.querySelector('.cal-block__late, .cal-late-tail, .cal-late-key')).toBeNull();
+
+      // The server's answer with the same matches does.
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(screen.queryByTestId('cal-stored-line')).toBeNull());
+      expect(block().getAttribute('aria-label')).toContain('Now expected to finish about 10:20.');
     });
 
     it('reads the calendar again when the connection comes back', async () => {

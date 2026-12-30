@@ -4,9 +4,12 @@
 
 import { formatClockHHMM } from './calendar_rules.jsx';
 import {
-  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockText, formatDayDate, getNextDayFormatted, pauseLineName,
+  CLOCK_COL_PX, PHONE_MAX_PX, calendarLayout, coveredPauses, fitBlockText, formatDayDate, getNextDayFormatted, isNarrowBlock, pauseLineName,
 } from './calendar_layout.jsx';
-import { BlockPauseStrips, CalendarGrid, CalendarPagingBar, pausesInBlock, useCalendarWidths } from './calendar_grid.jsx';
+import {
+  BlockPauseStrips, CalendarGrid, CalendarPagingBar, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken, pausesInBlock, useCalendarWidths,
+} from './calendar_grid.jsx';
+import { useExpectedFinishes } from './calendar_pace.jsx';
 import { andList } from './list_phrase.jsx';
 import { UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
 import {
@@ -27,16 +30,14 @@ const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = R
 
 export const MOUSE_SLOP_PX = 6;
 export const TOUCH_SLOP_PX = 10;
-// Under this much visible width a touch tablet's 44 px Move button and a
-// readable name do not fit side by side, so Move goes on a row of its own
-// under the name. (A touch phone shows no Move button at all.)
-export const NARROW_BLOCK_PX = 120;
 // A touch screen's Move row: the 44 px button and the 2 px under it. Beside
 // the name (a wide block) Move needs that much height; under it (a narrow
 // block) it needs the name's row as well: 6 px padding, one 15 px name line
 // (12 px at 1.25) and the block's 1 px border.
 export const MOVE_ROW_PX = 46;
 export const NAME_ROW_PX = 22;
+// The line of an expected finish: 11 px at 1.3 and its 2 px margin.
+export const FINISH_ROW_PX = 17;
 
 /**
  * Does a touch tablet's Move button fit in a block this tall? No block is made
@@ -45,6 +46,28 @@ export const NAME_ROW_PX = 22;
  */
 export function touchMoveFits(height, narrow) {
   return height >= (narrow ? NAME_ROW_PX + MOVE_ROW_PX : MOVE_ROW_PX);
+}
+
+/**
+ * Does a block show its name only? On a touch phone, which has no Move button,
+ * a short one does; on a touch tablet, one that can be moved and is too short
+ * for its Move button. movable, coarse and phone say whether the competition can
+ * be moved, the pointer is a finger and the phone layout is shown.
+ */
+export function showsNameOnly(block, { movable, coarse, phone }) {
+  if (coarse && phone) return block.short;
+  return movable && coarse && !touchMoveFits(block.height, isNarrowBlock(block));
+}
+
+/**
+ * Has a block a line for its expected finish (calendarLayout's finishLineFits)?
+ * Not a short one, nor one that shows its name only, nor a narrow one on a touch
+ * tablet where the name and Move's own row take all of its height.
+ */
+export function finishLineFits(block, { movable, coarse, phone }) {
+  if (block.short || showsNameOnly(block, { movable, coarse, phone })) return false;
+  const moveRow = movable && coarse && !phone && isNarrowBlock(block);
+  return !moveRow || block.height >= NAME_ROW_PX + FINISH_ROW_PX + MOVE_ROW_PX;
 }
 export const REFRESH_DEBOUNCE_MS = 1000;
 
@@ -74,6 +97,9 @@ const CALENDAR_SSE_EVENTS = new Set([
   'competition_started',
   'competition_completed',
   'participants_updated',
+  // A competitor barred or let back in changes which matches are still fought,
+  // and so when their competition is expected to finish.
+  'competitor_status_updated',
   'resync_required',
 ]);
 
@@ -373,6 +399,12 @@ export function AdminCalendarPage({
 
   const shown = useMemo(() => withPendingMove(calendar, pendingMove), [calendar, pendingMove]);
 
+  // A calendar shown from the tablet's copy is looked at only: a move needs
+  // the server to place it.
+  const canMove = useCallback((comp) => storedAt === null && isMovable(comp), [storedAt]);
+
+  const finishes = useExpectedFinishes(calendar, tournament, { saved: storedAt !== null });
+
   const layout = useMemo(() => {
     return calendarLayout({
       calendar: shown,
@@ -380,8 +412,17 @@ export function AdminCalendarPage({
       frameWidth,
       page: activePage,
       phone: isPhoneScreen,
+      finishes,
+      finishLineFits: (block) => finishLineFits(block, { movable: canMove(block.comp), coarse: isCoarse, phone: isPhoneScreen }),
     });
-  }, [shown, containerWidth, frameWidth, activePage, isPhoneScreen]);
+  }, [shown, containerWidth, frameWidth, activePage, isPhoneScreen, finishes, canMove, isCoarse]);
+  // The dragged competition's tail would stay behind at the place it leaves. The
+  // rest of the layout stands still, so nothing moves under the drag.
+  const draggedId = drag?.comp.id;
+  const gridLayout = useMemo(
+    () => (draggedId ? { ...layout, tails: layout.tails.filter((t) => t.block.comp.id !== draggedId) } : layout),
+    [layout, draggedId],
+  );
   // The pauses competitions hide on every day they fall on, the days off
   // screen included: a line above the calendar opens them.
   const hiddenPauses = useMemo(
@@ -428,10 +469,6 @@ export function AdminCalendarPage({
       onOpenCompetition?.(compId, 'overview');
     }
   };
-
-  // A calendar shown from the tablet's copy is looked at only: a move needs
-  // the server to place it.
-  const canMove = (comp) => storedAt === null && isMovable(comp);
 
   const handleBlockKeyDown = (e, comp) => {
     if (e.target !== e.currentTarget) return;
@@ -924,18 +961,18 @@ export function AdminCalendarPage({
     // screen's Move button side by side: Move takes a row
     // of its own at the foot.
     const covered = block.coveredRight || 0;
-    const narrow = block.width - covered < NARROW_BLOCK_PX;
-    if (narrow) blockClass += ' cal-block--narrow';
+    if (isNarrowBlock(block)) blockClass += ' cal-block--narrow';
     // A touch phone shows no Move button: a tap opens the
     // block, press and hold drags it (or, let go in place,
     // opens the Move dialog), and the M key moves it. A
     // touch tablet's block too short for Move shows its name
     // only, as a phone's short block does.
     const phoneTouch = isCoarse && layout.isPhone;
-    const moveShown = canMove(comp) && !phoneTouch && (!isCoarse || touchMoveFits(block.height, narrow));
+    const nameOnly = showsNameOnly(block, { movable: canMove(comp), coarse: isCoarse, phone: layout.isPhone });
+    const moveShown = canMove(comp) && !phoneTouch && !nameOnly;
     const extras = renderBlockExtras?.(comp);
     if (moveShown) blockClass += ' cal-block--movable';
-    else if (phoneTouch ? block.short : canMove(comp)) blockClass += ' cal-block--name-only';
+    else if (nameOnly) blockClass += ' cal-block--name-only';
     if (block.hasOverlap || block.pastMidnight) {
       blockClass += ' cal-block--warn';
     }
@@ -981,7 +1018,8 @@ export function AdminCalendarPage({
       .filter(Boolean)
       .map((l) => (/[.]$/.test(l) ? ` ${l}` : ` ${l}.`))
       .join('');
-    const ariaLabel = `${comp.name}, ${timeSpan || placeholderLine || 'length unknown'}.${spokenLines}${pauseSummary}`;
+    const finishSpoken = block.finish ? ` ${expectedFinishSpoken(block.finish)}` : '';
+    const ariaLabel = `${comp.name}, ${timeSpan || placeholderLine || 'length unknown'}.${finishSpoken}${spokenLines}${pauseSummary}`;
 
     // The block is a frame: the part that opens the
     // competition and its Move button sit side by side in
@@ -1020,9 +1058,13 @@ export function AdminCalendarPage({
             <div className="cal-block__name" title={comp.name}>
               {isPlaceholder && <span className="cal-block__chip">?</span>}
               {comp.name}
-              {/* A short block has room for one line: its start goes there. */}
+              {/* A short block has room for one line: its start goes there, and
+                  its expected finish when no tail under it says that. */}
               {block.short && (
-                <span className="cal-block__short-start"> · {formatClockHHMM(block.startMins)}</span>
+                <span className="cal-block__short-start">
+                  {' '}· {formatClockHHMM(block.startMins)}
+                  {block.finish && !block.finishInTail && <>, <ExpectedFinish finish={block.finish} words="now" /></>}
+                </span>
               )}
             </div>
 
@@ -1037,6 +1079,7 @@ export function AdminCalendarPage({
             ) : (
               <div className="cal-block__time">{timeSpan}</div>
             )}
+            <ExpectedFinishLine block={block} />
             {rangeLine && <div className="cal-block__meta">{rangeLine}</div>}
             {expectedLine && <div className="cal-block__meta">{expectedLine}</div>}
             {statusLine && <div className="cal-block__meta">{statusLine}</div>}
@@ -1216,7 +1259,7 @@ export function AdminCalendarPage({
 
         <CalendarGrid
           courts={calendar.courts || []}
-          layout={layout}
+          layout={gridLayout}
           dayBody={(day) => ({
             className: canEdit ? 'cal-day-body--add' : '',
             onPointerDown: handleDayPointerDown,

@@ -131,6 +131,10 @@ test('Publish calendar gives spectators the plan of the day, and Unpublish takes
       await expect(grid).toContainText(/Grading 15:00 to 16:00.*matches go on/);
       await expect(grid.getByRole('button')).toHaveCount(0);
       await expect(desk.locator('.pubcal-list')).toHaveCount(0);
+      // Nothing here is drawn, or today: no expected finish on either page
+      // (calendar-late.public.spec.mjs).
+      await expect(desk.locator('.cal-block__late, .cal-late-tail, .cal-late-key')).toHaveCount(0);
+      await expect(page.locator('.pubcal-row__late')).toHaveCount(0);
       await shot(desk, 'desk-calendar', { fullPage: true });
     });
 

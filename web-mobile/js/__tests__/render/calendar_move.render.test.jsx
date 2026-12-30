@@ -411,6 +411,43 @@ describe('moving a competition on the calendar', () => {
       expect(screen.queryByTestId('cal-move-dialog')).toBeNull();
     });
 
+    it('leaves out the tail of a late competition while it is dragged, and only that one', async () => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 14, 10, 10) });
+      try {
+        // Both are planned to 10:00 and expected at 10:20.
+        const waiting = (competitionId, court) => ({
+          competitionId, competitionStartTime: '09:00', drawIndex: 0, court, scheduledAt: '09:50', status: 'scheduled', slotMinutes: 10,
+        });
+        const onB = { ...placed('c3', 'Beside', 'pools') };
+        onB.placement = { ...onB.placement, courts: ['B'], windows: { B: { start: 540, end: 600 } } };
+        window.API.fetchCalendar.mockResolvedValue({
+          ...CALENDAR,
+          competitions: [placed('c2', 'Drawn', 'draw-ready'), onB],
+          pace: { date: '14-03-2026', rows: [waiting('c2', 'A'), waiting('c3', 'B')] },
+        });
+        const { container } = render(<AdminCalendarPage tournament={{ name: 'T', date: '14-03-2026', courts: ['A', 'B'] }} password="pw" onBack={() => {}} />);
+        const block = await screen.findByRole('button', { name: /^Drawn, / });
+        const tails = () => [...container.querySelectorAll('.cal-late-tail')].map((t) => t.style.left);
+        const both = tails();
+        expect(both).toHaveLength(2);
+        expect(both).toContain('0px'); // Drawn's, on Shiaijo A
+        const foot = container.querySelector('[data-cal-day="1"]').style.height;
+
+        fireEvent.pointerDown(block, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 105, clientY: 225 });
+        expect(tails()).toEqual(both);
+        fireEvent.pointerMove(window, { pointerId: 1, pointerType: 'mouse', clientX: 105, clientY: 325 });
+        expect(container.querySelector('.cal-block--dragging')).toHaveTextContent('Drawn');
+        expect(tails()).toEqual(both.filter((left) => left !== '0px'));
+        // Nothing else moves under the drag.
+        expect(container.querySelector('[data-cal-day="1"]').style.height).toBe(foot);
+
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(tails()).toEqual(both);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('drops an undrawn competition across lanes on the same day and names the shiaijo in the toast', async () => {
       window.API.fetchCompetitions.mockResolvedValue([
         { ...CONFIG, id: 'c1', name: 'Open', status: 'setup', configVersion: 'v1', courts: ['A'] },

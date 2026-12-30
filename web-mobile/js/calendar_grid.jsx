@@ -1,13 +1,16 @@
 // calendar_grid.jsx: the calendar's grid, drawn the same for the organiser
 // (admin_calendar.jsx) and the public (viewer_calendar.jsx): the clock column,
-// the day and shiaijo headers, the lane lines, the pauses and the page buttons.
+// the day and shiaijo headers, the lane lines, the pauses, what a delay adds
+// (the tails, their key, the words of an expected finish) and the page buttons.
 // Each page draws its own blocks, and only the organiser's passes the handlers
-// that change anything. What sits where is calendar_layout.jsx's.
+// that change anything. What sits where is calendar_layout.jsx's, and when a
+// competition is expected to finish is calendar_pace.jsx's.
 
 import {
-  formatDayDate, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLabelFit, pauseLaneRuns, pauseLineName, pauseStart, runLanes, withContentKeys,
+  formatDayDate, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
+import { PaceTime, formatPaceClock } from './court_pace.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
 
@@ -143,6 +146,50 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
   });
 }
 
+// An expected finish (calendar_pace.jsx, expectedFinishes) as PaceTime takes it.
+function finishDisplay({ expected }) {
+  const clock = formatPaceClock(expected);
+  return { text: `~${clock}`, ariaLabel: `about ${clock}`, projected: true };
+}
+
+/**
+ * "Now expected to finish ~12:20": the same words early or late, and the time
+ * drawn as every other estimate. `words` replaces the ones before the time
+ * where there is less room for them ("Now", or "now" after a comma).
+ */
+export function ExpectedFinish({ finish, words = 'Now expected to finish' }) {
+  return <>{words} <PaceTime display={finishDisplay(finish)} /></>;
+}
+
+/** An expected finish as a screen reader says it with a block's planned times. */
+export const expectedFinishSpoken = (finish) => `Now expected to finish ${finishDisplay(finish).ariaLabel}.`;
+
+/** The line of a block (a layout's placed one) that says its expected finish, or nothing when it has none. */
+export function ExpectedFinishLine({ block }) {
+  if (!block.finish) return null;
+  return (
+    <div className="cal-block__late">
+      <ExpectedFinish finish={block.finish} words={saysFinishShort(block) ? 'Now' : undefined} />
+    </div>
+  );
+}
+
+// A competition's tail (lateTails), hidden from a screen reader: the block's own
+// text says when it is expected to finish.
+function LateTail({ tail }) {
+  return (
+    <div
+      className={`cal-late-tail${tail.cut ? ' cal-late-tail--cut' : ''}`}
+      aria-hidden="true"
+      style={{ left: `${tail.left}px`, width: `${tail.width}px`, top: `${tail.top}px`, height: `${tail.height}px` }}
+    >
+      {tail.saysFinish && (
+        <span className="cal-late-tail__time"><ExpectedFinish finish={tail.block.finish} words="Now" /></span>
+      )}
+    </div>
+  );
+}
+
 /**
  * The grid of the days on the page shown. readOnly is the public calendar's:
  * each day is a heading, the clock and the shiaijo letters are left out of what
@@ -152,6 +199,8 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
  *   onPause(pause)        makes each pause a button
  *   renderUnder(day)      drawn under a day's blocks
  *   renderBlock(block, day)
+ * The layout's tails are drawn over the pauses and under the blocks, and take
+ * no clicks; a day that has one says in its header what they are.
  */
 export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPause, renderUnder, renderBlock }) {
   const { hourRange, laneWidth, dayGridWidth, scale } = layout;
@@ -182,6 +231,7 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
       <div className="cal-days-container">
         {layout.paging.visibleDays.map(day => {
           const dayBlocks = layout.placedBlocks.filter(b => b.day === day.day);
+          const dayTails = layout.tails.filter(t => t.day === day.day);
           const { className: bodyClass = '', ...bodyProps } = dayBody ? dayBody(day) : {};
 
           return (
@@ -197,6 +247,12 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                 </DayTitle>
                 {dayBlocks.length === 0 && (
                   <div className="cal-day-header__empty">No competitions</div>
+                )}
+                {dayTails.length > 0 && (
+                  <div className="cal-late-key" aria-hidden="true">
+                    <span className="cal-late-key__swatch" />
+                    Expected to finish late
+                  </div>
                 )}
               </div>
 
@@ -242,8 +298,11 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                   return runs.map((run) => {
                     // A band names itself in the lane with the longest free
                     // stretch during the pause, and the scale made that
-                    // stretch tall enough for its words to show whole.
-                    const fit = pauseLabelFit(covers, courts.length, bStart, bEnd, runLanes(run), text, laneWidth);
+                    // stretch tall enough for its words to show whole. A
+                    // tail in that lane moves the name to one without.
+                    const fit = pauseNameFit({
+                      covers, tails: dayTails, laneCount: courts.length, start: bStart, end: bEnd, candidates: runLanes(run), text, laneWidth, scale,
+                    });
                     const labelLane = fit.lane;
                     const partial = labelLane !== null && (fit.from > bStart || fit.to < bEnd);
                     const runNames = part ? `, Shiaijo ${andList(courts.slice(run.first, run.last + 1))}` : '';
@@ -292,6 +351,9 @@ export function CalendarGrid({ courts, layout, readOnly = false, dayBody, onPaus
                 })}
 
                 {renderUnder && renderUnder(day)}
+
+                {/* Outside the blocks' layer, so their stripes blend with a pause under them. */}
+                {dayTails.map(tail => <LateTail key={`${tail.block.comp.id}@${tail.minCourtIdx}`} tail={tail} />)}
 
                 {/* Placed competition blocks */}
                 <div className="cal-blocks-layer">

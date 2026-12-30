@@ -4,7 +4,8 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
   MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason, unusedPauseText, coveredPauseText,
-  pauseChangeLabel, unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+  pauseChangeLabel, unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX, FINISH_ROW_PX,
+  showsNameOnly, finishLineFits,
 } from '../admin_calendar.jsx';
 import {
   MIN_LANE_PX,
@@ -724,6 +725,33 @@ describe('admin_calendar pure layout helper', () => {
       expect(coarse).toMatch(/\.cal-block--name-only:hover,\s*\.cal-block--name-only:focus-within\s*\{\s*min-height:\s*22px;/);
       // The same least height a tapped block has at rest, so it does not shrink under the finger.
       expect(css).toMatch(/\n\.cal-block \{[^}]*min-height:\s*22px;/);
+    });
+  });
+
+  describe('showsNameOnly and finishLineFits', () => {
+    const block = (height, width = 265) => ({ height, width, coveredRight: 0, short: height < 48 });
+    const tablet = { movable: true, coarse: true, phone: false };
+    it('shows only the name where a touch tablet has no room for Move, and on a touch phone\'s short block', () => {
+      expect(showsNameOnly(block(45), tablet)).toBe(true);
+      expect(showsNameOnly(block(46), tablet)).toBe(false);
+      expect(showsNameOnly(block(67, 110), tablet)).toBe(true);
+      expect(showsNameOnly(block(68, 110), tablet)).toBe(false);
+      expect(showsNameOnly({ ...block(60), coveredRight: 150 }, tablet)).toBe(true);
+      expect(showsNameOnly(block(40), { ...tablet, movable: false })).toBe(false);
+      expect(showsNameOnly(block(40), { ...tablet, coarse: false })).toBe(false);
+      expect(showsNameOnly(block(47, 76), { movable: false, coarse: true, phone: true })).toBe(true);
+      expect(showsNameOnly(block(60, 76), { movable: true, coarse: true, phone: true })).toBe(false);
+    });
+    it('gives the expected finish a line unless the block is short, name-only or all name and Move row', () => {
+      expect(finishLineFits(block(47), { ...tablet, coarse: false })).toBe(false);
+      expect(finishLineFits(block(48), { ...tablet, coarse: false })).toBe(true);
+      expect(finishLineFits(block(67, 110), tablet)).toBe(false);
+      const least = NAME_ROW_PX + FINISH_ROW_PX + MOVE_ROW_PX;
+      expect(finishLineFits(block(least - 1, 110), tablet)).toBe(false);
+      expect(finishLineFits(block(least, 110), tablet)).toBe(true);
+      // With no Move button there is no row to keep clear of.
+      expect(finishLineFits(block(68, 110), { ...tablet, movable: false })).toBe(true);
+      expect(finishLineFits(block(68, 76), { ...tablet, phone: true })).toBe(true);
     });
   });
 

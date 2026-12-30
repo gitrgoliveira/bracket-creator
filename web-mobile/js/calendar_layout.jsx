@@ -32,6 +32,22 @@ export const NEAR_START_PX = 60;
 // One minute of the day is one pixel of the grid, except where a pause's words
 // need more room (timeScale).
 export const PX_PER_MINUTE = 1;
+// Under this much width in view a block has little room for words: its expected
+// finish is said in two ("Now ~11:45"), and a touch tablet's 44 px Move button
+// does not fit beside a readable name, so it goes on a row of its own under it.
+export const NARROW_BLOCK_PX = 120;
+// The least height any block is drawn at (styles.css, .cal-block).
+const BLOCK_MIN_PX = 22;
+// A tail shorter than this is only a smudge under its block, so it is left out.
+const TAIL_MIN_PX = 2;
+// The least tail that holds "Now ~15:40": its 14 px line, 1 px under it and the
+// 2 px dashed edge.
+export const TAIL_TIME_PX = 17;
+// "Now expected to finish ~12:20" on one line needs a block this wide, a touch
+// tablet's Move button beside it included; on two lines under a one-line name
+// it needs one this tall.
+const FINISH_LINE_WIDTH_PX = 230;
+const FINISH_WRAPPED_PX = 61;
 
 /**
  * Where each minute of a day sits down the grid, from the top of its first
@@ -103,11 +119,14 @@ export function formatOverlapDuration(durationMins) {
   return `${durationMins} min`;
 }
 
+const NO_FINISHES = new Map();
+
 /**
  * Computes whole-hour range: DAY_START_HOUR to DAY_END_HOUR, widened to the
- * earliest block start less 1 h and the latest end plus 1 h.
+ * earliest block start less 1 h and the latest end plus 1 h. finishes
+ * (calendar_pace.jsx, expectedFinishes) widen it as a planned end does.
  */
-export function computeHourRange(calendar) {
+export function computeHourRange(calendar, finishes = NO_FINISHES) {
   let earliestStart = null;
   let latestEnd = null;
 
@@ -124,6 +143,8 @@ export function computeHourRange(calendar) {
         if (latestEnd === null || e > latestEnd) latestEnd = e;
       }
     }
+    const expected = finishes.get(c.id)?.expected;
+    if (expected > latestEnd) latestEnd = expected;
   }
 
   const days = calendar?.days || [];
@@ -385,7 +406,10 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
  * minutes (22 px at least), so its text can run past its foot; the line the foot would cut is
  * clamped to the lines that fit and the lines after it are left out. The
  * name always stays, and a short block is left alone (it shows one line at
- * rest and lifts on hover or focus). A block that shows its name only (too
+ * rest and lifts on hover or focus). The expected finish (.cal-block__late) is
+ * kept whole wherever it stands: its room is set aside first, the other lines
+ * give way from the last one up, then the name down to one line. Only where it
+ * does not fit under that one line is it left out. A block that shows its name only (too
  * short for a touch screen's Move button) keeps the whole name lines that fit,
  * one at least. Their aria-label still says it all.
  */
@@ -413,14 +437,34 @@ export function fitBlockLines(root) {
     });
     if (open.clientHeight === 0) return;
     const avail = open.clientHeight - (parseFloat(getComputedStyle(open).paddingBottom) || 0);
+    const foot = (el) => el.offsetTop + el.offsetHeight;
+    const lateAt = lines.findIndex((el) => el.classList?.contains('cal-block__late'));
+    const others = lines.filter((_, i) => i !== lateAt);
+    let aside = 0;
+    if (lateAt !== -1) {
+      const late = lines[lateAt];
+      const lateHeight = foot(late) - foot(lateAt === 0 ? name : lines[lateAt - 1]);
+      if (foot(name) + lateHeight <= avail) {
+        aside = lateHeight;
+      } else {
+        const nameLines = Math.floor((avail - lateHeight - name.offsetTop) / (parseFloat(getComputedStyle(name).lineHeight) || 15));
+        if (nameLines >= 1) {
+          // Less than a line is left over, so no other line has room.
+          name.style.webkitLineClamp = String(nameLines);
+          others.forEach((el) => { el.style.display = 'none'; });
+          return;
+        }
+        late.style.display = 'none';
+      }
+    }
     let cut = false;
-    lines.forEach((el) => {
+    others.forEach((el, i) => {
       if (cut) { el.style.display = 'none'; return; }
-      const bottom = el.offsetTop + el.offsetHeight;
-      if (bottom <= avail) return;
+      const room = avail - (lateAt !== -1 && i < lateAt ? aside : 0);
+      if (foot(el) <= room) return;
       cut = true;
       const lineH = parseFloat(getComputedStyle(el).lineHeight) || 14;
-      const fit = Math.floor((avail - el.offsetTop) / lineH);
+      const fit = Math.floor((room - el.offsetTop) / lineH);
       if (fit < 1) { el.style.display = 'none'; return; }
       el.style.display = '-webkit-box';
       el.style.webkitLineClamp = String(fit);
@@ -612,6 +656,23 @@ export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, l
   const lines = pauseWrapLines(text, room);
   const pad = lines > 1 ? 2 * PAUSE_WRAP_PAD_PX : 0;
   return { lane, from, to, span, lines, height: Math.max(PAUSE_TOUCH_PX, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad) };
+}
+
+/**
+ * Where a pause band's words go once a delay is drawn: pauseLabelFit's answer
+ * among the lanes no tail (lateTails) runs through during the pause, its words
+ * clear of the tails beside it. They stay where the plan puts them, under the
+ * stripes, when a tail runs through every lane or when the clear lanes have no
+ * stretch tall enough: the scale gives a pause room from the plan alone
+ * (pauseNeeds), since a delay never stretches the hours.
+ */
+export function pauseNameFit({ covers, tails, laneCount, start, end, candidates, text, laneWidth, scale }) {
+  const lanes = candidateLanes(laneCount, candidates);
+  const planned = () => pauseLabelFit(covers, laneCount, start, end, lanes, text, laneWidth);
+  const clear = lanes.filter((lane) => !tails.some((t) => coversPause(t, start, end, [lane])));
+  if (clear.length === 0) return planned();
+  const fit = pauseLabelFit([...covers, ...tails], laneCount, start, end, clear, text, laneWidth);
+  return fit.lane !== null && scale.px(fit.to) - scale.px(fit.from) >= fit.height ? fit : planned();
 }
 
 // A pause on some shiaijo only: the calendar's data names them only then.
@@ -811,13 +872,87 @@ export function cascadeBlocks(blocks, laneWidth) {
   return placed;
 }
 
+/** Whether a block has too little width in view for a full line of words (NARROW_BLOCK_PX). */
+export const isNarrowBlock = (block) => block.width - (block.coveredRight || 0) < NARROW_BLOCK_PX;
+
+/**
+ * Whether a block says its expected finish as "Now ~11:45" rather than "Now
+ * expected to finish ~11:45": it is narrow, or the full words would wrap in a
+ * block with no height for the second line, which holds the time.
+ */
+export const saysFinishShort = (block) => isNarrowBlock(block)
+  || (block.height < FINISH_WRAPPED_PX && block.width - (block.coveredRight || 0) < FINISH_LINE_WIDTH_PX);
+
+/**
+ * The tails of the competitions now expected to finish late (block.finish): on
+ * each shiaijo a competition holds, from its planned finish down to the expected
+ * one. A tail stops where the next competition on that shiaijo starts, or at the
+ * grid's foot, and `cut` says so: its end is then not the expected finish.
+ * Neighbouring shiaijo that stop at the same time share one tail.
+ *
+ * Each is { block, day, minCourtIdx, maxCourtIdx, startMins, endMins, left,
+ * width, top, height, cut }: its lanes and minutes are named as a block's are,
+ * so it counts among a pause's covers (pauseNameFit). blocks are the placed
+ * blocks in the order they are drawn, and nothing here changes them.
+ */
+export function lateTails({ blocks, courts, laneWidth, endHour, scale }) {
+  return blocks.flatMap((block, at) => {
+    if (!block.finish?.late) return [];
+    const { expected } = block.finish;
+    const planned = block.effectiveEnd;
+    const goal = Math.min(expected, endHour * 60);
+    // A block that ends before this one hides none of the tail. Of two that end
+    // together, the one drawn on top keeps it.
+    const [, blockEnd] = blockMinutes(block);
+    const next = blocks.filter((o, i) => {
+      const [, end] = blockMinutes(o);
+      return i !== at && o.day === block.day && (end > blockEnd || (end === blockEnd && i > at));
+    });
+    const held = block.comp.placement.courts || [];
+    const runs = [];
+    courts.forEach((court, lane) => {
+      if (!held.includes(court)) return;
+      const stop = Math.min(goal, ...next
+        .filter((o) => o.minCourtIdx <= lane && lane <= o.maxCourtIdx).map((o) => o.startMins));
+      const open = runs[runs.length - 1];
+      if (open && open.last === lane - 1 && open.stop === stop) open.last = lane;
+      else runs.push({ first: lane, last: lane, stop });
+    });
+    const top = Math.max(scale.px(planned), block.top + BLOCK_MIN_PX);
+    return runs
+      .map(({ first, last, stop }) => ({
+        block,
+        day: block.day,
+        minCourtIdx: first,
+        maxCourtIdx: last,
+        startMins: planned,
+        endMins: stop,
+        left: first * laneWidth,
+        width: (last - first + 1) * laneWidth,
+        top,
+        height: scale.px(stop) - top,
+        cut: stop < expected,
+      }))
+      .filter((t) => t.height >= TAIL_MIN_PX);
+  });
+}
+
 /**
  * Pure layout helper for the tournament calendar. width is the page's width,
  * which decides the phone layout; frameWidth, when known, is the inside of the
  * grid's frame, which the lanes share (the page's padding and the frame's
  * border are not theirs, or lanes that fit would still scroll sideways).
+ *
+ * finishes (calendar_pace.jsx, expectedFinishes) adds what a delay draws and
+ * moves nothing that is planned: the hours grow to hold an expected finish, a
+ * block carries its own as `finish`, and `tails` are lateTails'. A block with no
+ * line for its finish (finishLineFits; a short one, unless the page says more)
+ * has it said once in the first of its tails tall enough: that tail has
+ * `saysFinish` and the block `finishInTail`.
  */
-export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, phone = false }) {
+export function calendarLayout({
+  calendar, width = 1024, frameWidth, page = 0, phone = false, finishes = NO_FINISHES, finishLineFits = (block) => !block.short,
+}) {
   const courts = calendar?.courts || [];
   const days = calendar?.days || [];
   const shiaijoCount = courts.length;
@@ -840,7 +975,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     ? (shiaijoCount * PHONE_LANE_PX > gridWidth)
     : (dayGridWidth > gridWidth / daysShown);
 
-  const hourRange = computeHourRange(calendar);
+  const hourRange = computeHourRange(calendar, finishes);
   const paging = computePaging({ days, daysShown, page });
   const offScreenOverlaps = detectOffScreenOverlaps({ calendar, currentPageDays: paging.visibleDays });
 
@@ -857,7 +992,14 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
   const scale = timeScale(hourRange.startHour * 60, pauseNeeds({
     days: paging.visibleDays, blocks: computeBlocksLayout(blockArgs), courts, laneWidth,
   }));
-  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale });
+  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale })
+    .map((b) => (finishes.has(b.comp.id) ? { ...b, finish: finishes.get(b.comp.id) } : b));
+  const tails = lateTails({ blocks: placedBlocks, courts, laneWidth, endHour: hourRange.endHour, scale });
+  for (const tail of tails) {
+    if (tail.height < TAIL_TIME_PX || tail.block.finishInTail || finishLineFits(tail.block)) continue;
+    tail.saysFinish = true;
+    tail.block.finishInTail = true;
+  }
 
   return {
     isPhone,
@@ -870,6 +1012,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     paging,
     offScreenOverlaps,
     placedBlocks,
+    tails,
   };
 }
 

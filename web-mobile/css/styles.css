@@ -13001,6 +13001,24 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-2);
 }
 
+/* Says what the stripes are, under the day's date, where it moves nothing on
+   the grid when a competition starts to run late. */
+.cal-late-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cal-late-key__swatch {
+  flex: none;
+  width: 20px;
+  height: 12px;
+}
+
 .cal-lanes-header {
   display: flex;
   height: var(--cal-lanes-header-h);
@@ -13135,6 +13153,42 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   border-right-style: dashed;
 }
 
+/* From a competition's planned finish down to the expected one, over the pauses
+   and under every block. It takes no clicks: a pause or an empty time under it
+   still opens. Grey, since an amber fill means an overlap in the plan. */
+.cal-late-tail,
+.cal-late-key__swatch {
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-top: none;
+  border-bottom: 2px dashed var(--warn);
+  background-image: repeating-linear-gradient(-45deg, transparent 0 5px, var(--line-strong) 5px 6.5px);
+  /* A pause's name under the stripes keeps its full ink. */
+  mix-blend-mode: multiply;
+}
+.cal-late-tail {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+/* Cut short by the next competition or the grid's foot: no finish line, since
+   this is not where the finish is. */
+.cal-late-tail--cut {
+  border-bottom: none;
+}
+/* A block with no line for its expected finish says it here. */
+.cal-late-tail__time {
+  position: absolute;
+  left: 4px;
+  bottom: 1px;
+  padding: 0 4px;
+  background: var(--surface);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
 .cal-blocks-layer {
   position: absolute;
   top: 0;
@@ -13238,6 +13292,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__time,
+.cal-block--short:not(:hover):not(:focus-within) .cal-block__late,
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__meta,
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__warn-line,
 .cal-block--short:hover .cal-block__short-start,
@@ -13319,6 +13374,14 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    less room. A short block shows it only lifted, in one line. */
 .cal-block:not(.cal-block--short) .cal-block__time {
   white-space: normal;
+}
+
+/* When a competition is now expected to finish, under its planned time. */
+.cal-block__late {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  margin-top: 2px;
 }
 
 .cal-block__meta {
@@ -13426,6 +13489,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
     padding: 2px 5px;
   }
   .cal-block--name-only .cal-block__time,
+  .cal-block--name-only .cal-block__late,
   .cal-block--name-only .cal-block__meta,
   .cal-block--name-only .cal-block__warn-line,
   .cal-block--name-only .cal-block__short-start {
@@ -13499,6 +13563,10 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   margin-top: 2px;
   font-size: 13px;
   color: var(--ink-3);
+}
+/* When it is now expected to finish, on a line of its own under the plan. */
+.pubcal-row__late {
+  color: var(--ink-2);
 }
 
 /* Move button: shown on hover or focus with a mouse, always under a touch screen. */

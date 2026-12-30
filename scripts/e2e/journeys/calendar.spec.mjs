@@ -171,6 +171,8 @@ test.describe('calendar', () => {
     const { ctx, page } = await calendarOn(browser, baseURL, DESK);
     try {
       const before = await blockTimes(dayBody(page, 1), MOVED);
+      // Nothing here is drawn, or today: no expected finish (calendar-late.spec.mjs).
+      await expect(page.locator('.cal-block__late, .cal-late-tail, .cal-late-key')).toHaveCount(0);
       await shot(page, 'desk-before-move');
 
       await moveBlock(page, MOVED, { dayText: 'Day 2', start: '15:00' });

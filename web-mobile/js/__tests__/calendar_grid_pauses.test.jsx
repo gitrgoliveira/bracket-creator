@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { laterBandCovers, pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNeeds, pauseWrapLines, timeScale } from '../calendar_layout.jsx';
+import { laterBandCovers, pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNameFit, pauseNeeds, pauseWrapLines, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -142,6 +142,37 @@ describe('pauseLabelFit', () => {
   it('considers every lane when candidates is omitted', () => {
     expect(pauseLabelFit([], 4, 900, 960, undefined, text, 400))
       .toMatchObject({ lane: 0, from: 900, to: 960, span: 4 });
+  });
+});
+
+describe('pauseNameFit', () => {
+  const text = 'Lunch 12:00 to 13:00';
+  const tail = (first, last, startMins = 720, endMins = 740) => ({ startMins, endMins, minCourtIdx: first, maxCourtIdx: last });
+  const fitOf = ({ covers = [], tails = [], start = 720, end = 780, candidates, laneWidth = 265 }) => pauseNameFit({
+    covers, tails, laneCount: 4, start, end, candidates, text, laneWidth, scale: timeScale(420),
+  });
+  it('is pauseLabelFit\'s answer with no tail during the pause', () => {
+    const planned = pauseLabelFit([], 4, 720, 780, undefined, text, 265);
+    expect(fitOf({})).toEqual(planned);
+    // One that stops as the pause starts is not in it.
+    expect(fitOf({ tails: [tail(0, 3, 700, 720)] })).toEqual(planned);
+  });
+  it('moves the name to a shiaijo no tail runs through', () => {
+    expect(fitOf({ tails: [tail(0, 1)] })).toMatchObject({ lane: 2, from: 720, to: 780, span: 2 });
+    expect(fitOf({ tails: [tail(0, 1)], candidates: [1, 2] })).toMatchObject({ lane: 2, span: 1 });
+  });
+  it('keeps its words clear of a tail on the shiaijo beside it', () => {
+    expect(fitOf({ tails: [tail(1, 1)] })).toMatchObject({ lane: 0, span: 1 });
+  });
+  it('leaves the name where the plan puts it when a tail runs through every shiaijo', () => {
+    expect(fitOf({ tails: [tail(0, 3)] })).toMatchObject({ lane: 0, from: 720, to: 780, span: 4 });
+  });
+  it('leaves it there too when the clear shiaijo are covered, or too short for its words', () => {
+    const block = (endMins) => ({ startMins: 600, endMins, minCourtIdx: 1, maxCourtIdx: 3 });
+    expect(fitOf({ covers: [block(900)], tails: [tail(0, 0)] })).toMatchObject({ lane: 0 });
+    // 15 minutes are free there: a stretch the scale gave no room, since the plan put the name elsewhere.
+    expect(fitOf({ covers: [block(765)], tails: [tail(0, 0)] })).toMatchObject({ lane: 0 });
+    expect(fitOf({ covers: [block(750)], tails: [tail(0, 0)] })).toMatchObject({ lane: 1, from: 750, to: 780 });
   });
 });
 

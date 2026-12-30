@@ -329,7 +329,7 @@ An announcement, a court call, a dismissal (the × beside an active announcement
 - It may be over by the time it arrives. The page that made it, if still open, then says "That announcement did not go out: its N minutes ran out before it reached the server." It says "court call" for a court call, whose time is always 5 minutes. You can send it again.
 - A held call counts its time from the moment it was made.
 - One with a little time left when it arrives shows for at least a minute so players can read it.
-- A call you withdrew while it was still held is never shown.
+- A call you undo while it is still held never shows its banner. Screens may still mark the match as called for a moment when the connection returns.
 - Calling the same match twice while offline still shows one banner.
 
 ## Registration desk

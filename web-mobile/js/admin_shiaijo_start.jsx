@@ -37,7 +37,7 @@ import { confirmMatchLabel } from './court_move.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
 import { isMatchCalled } from './called_mark.jsx';
-import { isTeamMatch, shiaijoMatchNo, TieBreakerReason, MatchSides, CalledState, CallLabel } from './admin_shiaijo_queue.jsx';
+import { isTeamMatch, shiaijoMatchNo, TieBreakerReason, MatchSides, CalledState, CallLabel, KeyCap, keyMarksOf } from './admin_shiaijo_queue.jsx';
 // A tab that does not run the shiaijo starts, picks and corrects nothing (bc-sseq FR9).
 import { refusedNotHeld } from './admin_shiaijo_control.jsx';
 
@@ -88,8 +88,11 @@ export function useCourtStart({
     // answer in time, offline, or writes of its competition not sent yet):
     // send the running bout back and start the pick, or keep it running. It is
     // local and never waits on the network, so the court keeps working without
-    // the server. Shape: {curLabel, pickLabel}; the answer goes to the promise
-    // askStartWithoutCheck handed out (startAskResolveRef).
+    // the server. A start made with the R key asks it whenever a bout is
+    // running (operator decision 2026-12-29: "Ask first"); once the server has
+    // allowed the start, the words leave out the check. Shape: {curLabel, pickLabel, unchecked};
+    // the answer goes to the promise askSendBackAndStart handed out
+    // (startAskResolveRef).
     const [pendingStartAsk, setPendingStartAsk] = useState(null);
     const startAskResolveRef = useRef(null);
     // Memoised on mountedRef and controlRef, the values from outside that it
@@ -102,9 +105,9 @@ export function useCourtStart({
         // shiaijo is kept running: nothing is sent back or started.
         if (resolve) resolve(sendBack && !refusedNotHeld(controlRef));
     }, [mountedRef, controlRef]);
-    const askStartWithoutCheck = (cur, m) => new Promise((resolve) => {
+    const askSendBackAndStart = (cur, m, { unchecked }) => new Promise((resolve) => {
         startAskResolveRef.current = resolve;
-        setPendingStartAsk({ curLabel: confirmMatchLabel(cur), pickLabel: confirmMatchLabel(m) });
+        setPendingStartAsk({ curLabel: confirmMatchLabel(cur), pickLabel: confirmMatchLabel(m), unchecked });
     });
     // A console that goes away with the question open answers it "keep it
     // running": nothing is sent, and the pick's finally runs.
@@ -407,9 +410,23 @@ export function useCourtStart({
     //     competition (bc-drev D4 b, first_result_confirm.jsx), BEFORE the
     //     defer, so a Not yet sends nothing back and starts nothing. So does
     //     the first knockout match while the knockout leaves pool winners out.
-    const pickMatch = async (m, asked = false) => {
-        if (!m || m.status === "completed") return;
+    //   • A pick made with the R key (`byKey`) asks before it sends a running
+    //     bout back (startMayFollowSendBack), and only ever starts a waiting
+    //     match: one that started or finished elsewhere while a question was
+    //     open is left as it is, and said.
+    // `opts` is { asked, byKey, onStarted }, handed on whole each time the pick
+    // is judged again: `asked` says the unsaved entries' question was answered,
+    // and `onStarted` runs once the start has gone out, never for a pick that
+    // was refused or answered no (the page switches competition there, so a
+    // question answered no changes nothing).
+    const pickMatch = async (m, opts = {}) => {
+        const { asked = false, byKey = false } = opts;
+        if (!m || (m.status === "completed" && !byKey)) return;
         if (refusedNotHeld(controlRef)) return;
+        if (byKey && (m.status !== "scheduled" || isStartedSnapshot(m))) {
+            if (showToast) showToast("That bout has already started or finished, so nothing was started.", "error");
+            return;
+        }
         if (openCorrection) {
             refuseTap(m, "correcting");
             return;
@@ -431,7 +448,7 @@ export function useCourtStart({
             if (!go || !mountedRef.current) return;
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
-            if (fresh) await latest.pickMatch(fresh, asked);
+            if (fresh) await latest.pickMatch(fresh, opts);
             else if (showToast) showToast("That bout is no longer on this court, so nothing was started.", "error");
             return;
         }
@@ -445,7 +462,7 @@ export function useCourtStart({
             if (!(await leaveEditorConfirmed())) return;
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
-            if (fresh) await latest.pickMatch(fresh, true);
+            if (fresh) await latest.pickMatch(fresh, { ...opts, asked: true });
             else if (showToast) showToast("That bout is no longer on this court, so nothing was started or changed.", "error");
             return;
         }
@@ -459,7 +476,7 @@ export function useCourtStart({
             syncStartingKey();
         }
         try {
-            await deferAndStart(m, pick);
+            await deferAndStart(m, pick, opts);
         } finally {
             if (pick && pickingRef.current === pick) pickingRef.current = null;
             syncStartingKey();
@@ -467,10 +484,12 @@ export function useCourtStart({
     };
 
     // A Start match tap: the bounce of the previous Start tap is ignored
-    // (startTapRef, bc-sdtp), anything else goes to pickMatch.
-    const tapStart = (m, ev) => {
+    // (startTapRef, bc-sdtp), anything else goes to pickMatch. The R key comes
+    // the same way with its key event (never a bounce) and { byKey: true,
+    // onStarted } (see pickMatch).
+    const tapStart = (m, ev, opts) => {
         if (!acceptTap(startTapRef, ev)) return;
-        pickMatch(m);
+        pickMatch(m, opts);
     };
 
     // bc-stpf (operator ruling 2026-10-12, option A): before a pick sends the
@@ -486,13 +505,18 @@ export function useCourtStart({
     // bar, API.startCheckUntrusted), the operator is asked
     // (Q1, 2026-10-27: the court must keep working without the server).
     // Console stubs without the check keep today's path.
-    const startMayFollowSendBack = async (m, cur, pick) => {
+    //
+    // With the R key (`byKey`) an accepted check asks too. It is asked after
+    // the check, so the operator sees either the refusal or one question,
+    // never both.
+    const startMayFollowSendBack = async (m, cur, pick, byKey) => {
         const api = window.API;
-        if (typeof api.checkStart !== "function") return true;
+        const mayStart = () => (byKey ? askSendBackAndStart(cur, m, { unchecked: false }) : true);
+        if (typeof api.checkStart !== "function") return mayStart();
         const untrusted = typeof api.startCheckUntrusted === "function" && api.startCheckUntrusted(m.compId);
         const answer = untrusted ? { unknown: true } : await api.checkStart(m.compId, m.id, court, password);
         if (!mountedRef.current) return false;
-        if (answer && answer.ok) return true;
+        if (answer && answer.ok) return mayStart();
         if (answer && answer.refused) {
             const msg = startFailureMessage(answer.refused);
             if (pick) pick.refused = true;
@@ -500,11 +524,11 @@ export function useCourtStart({
             if (showToast) showToast(msg, "error");
             return false;
         }
-        return askStartWithoutCheck(cur, m);
+        return askSendBackAndStart(cur, m, { unchecked: true });
     };
     // The defer of the running bout and the start of the picked one, after
-    // pickMatch's guards and its pickingRef entry (see pickMatch).
-    const deferAndStart = async (m, pick) => {
+    // pickMatch's guards and its pickingRef entry (see pickMatch, `opts` too).
+    const deferAndStart = async (m, pick, opts) => {
         // The bout sent back is the court's live bout as this console knows
         // it, its own start the feed does not show yet included (liveHere,
         // bc-sssf).
@@ -528,10 +552,10 @@ export function useCourtStart({
             // bc-stpf: a start the server would refuse leaves the running bout
             // running, so the check comes before anything is sent back.
             if (startsPick) {
-                if (!(await startMayFollowSendBack(m, cur, pick))) return;
+                if (!(await startMayFollowSendBack(m, cur, pick, opts.byKey))) return;
                 if (!mountedRef.current) return;
                 // The check can wait on the operator for as long as they take
-                // to answer (askStartWithoutCheck), and the court may move
+                // to answer (askSendBackAndStart), and the court may move
                 // meanwhile (another device finishes the running bout, or
                 // starts another): the bout sent back and the match started
                 // are the court's as it is now, by the latest render, never
@@ -543,7 +567,8 @@ export function useCourtStart({
                 if (!fresh || fresh.status !== "scheduled" || !freshCur || matchKey(freshCur) !== matchKey(cur)) {
                     if (pick && pickingRef.current === pick) pickingRef.current = null;
                     syncStartingKey();
-                    if (fresh) await latest.pickMatch(fresh, true);
+                    if (fresh) await latest.pickMatch(fresh, { ...opts, asked: true });
+                    else if (showToast) showToast("That bout is no longer on this court, so nothing was started.", "error");
                     return;
                 }
                 cur = freshCur;
@@ -580,6 +605,7 @@ export function useCourtStart({
             const ok = await startMatch(m, { pick, after });
             // A start refused before this line (pick.refused) left nothing to pin.
             if (!ok || !mountedRef.current || (pick && pick.refused)) return;
+            if (opts.onStarted) opts.onStarted();
         }
         setPickedKey(matchKey(m));
     };
@@ -647,13 +673,15 @@ export function useCourtStart({
 // on a view-only console. `fromComp` names the match's
 // competition when it is not the one the console shows: its Start switches
 // the console to that competition first (the page's onStart), and the card
-// says so.
-export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announced, calling, onStart, onEnterLineup, onCall, onUndoCall, onMoveDown, fromComp = "" }) {
+// says so. `keys` is the page's keyboard highlight (keyMarksOf), which starts on
+// this card.
+export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announced, calling, onStart, onEnterLineup, onCall, onUndoCall, onMoveDown, fromComp = "", keys }) {
     const called = isMatchCalled(upNext);
+    const keyMarks = keyMarksOf(keys, upNext);
     return (
         <div className="shiaijo-upnext" data-testid="shiaijo-next">
             <div className="section-title">Next</div>
-            <div className="shiaijo-upnext__card">
+            <div className={`shiaijo-upnext__card${keyMarks.framed ? " is-key-target" : ""}`}>
                 <div className="shiaijo-upnext__time">
                     {/* One span: the line is a flex row, which would lay each
                         piece of loose text out as an item of its own. */}
@@ -681,8 +709,9 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
                         and a running bout is sent back to the queue first,
                         keeping its score (bc-sbq). With neither, it simply
                         starts this one. */}
-                    <button type="button" className="btn btn--primary" disabled={starting} onClick={onStart}>
+                    <button type="button" className="btn btn--primary" disabled={starting} onClick={onStart} aria-keyshortcuts={keyMarks.start ? "R" : undefined}>
                         {starting ? "Starting…" : "Start match"}
+                        {keyMarks.start && <KeyCap>R</KeyCap>}
                     </button>
                     {isTeamMatch(upNext) && (
                         <button type="button" className="btn btn--sm" onClick={onEnterLineup}
@@ -699,9 +728,11 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
                             disabled={calling}
                             onClick={onCall}
                             title="Announce this match to spectators and competitors"
+                            aria-keyshortcuts={keyMarks.call ? "C" : undefined}
                         >
                             <Icon name="megaphone" />{" "}
                             <CallLabel calling={calling} called={called} />
+                            {keyMarks.call && <KeyCap>C</KeyCap>}
                         </button>
                     )}
                     {onMoveDown && (

@@ -165,6 +165,7 @@ const CHECK_MODULES = [
   'admin_shiaijo_control.jsx',
   'admin_shiaijo_context.jsx',
   'admin_shiaijo_feed.jsx',
+  'admin_shiaijo_keys.jsx',
   'admin_shiaijo_moves.jsx',
   'admin_shiaijo_queue.jsx',
   'admin_shiaijo_start.jsx',

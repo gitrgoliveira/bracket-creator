@@ -510,7 +510,7 @@ describe('AdminShiaijoPage render-smoke', () => {
       let utils;
       await act(async () => { utils = renderPage(makeMinimalTournament()); });
       const opener = utils.getByRole('button', { name: /^send back to queue$/i });
-      opener.focus();
+      act(() => opener.focus());
       await act(async () => { opener.click(); });
       await settle();
       const dialog = utils.getByRole('dialog', { name: /send back to queue\?/i });
@@ -537,7 +537,7 @@ describe('AdminShiaijoPage render-smoke', () => {
       const c = await mountCourt([courtMatch('m1', 'running'), courtMatch('m2', 'scheduled'), courtMatch('m3', 'scheduled')]);
       try {
         const opener = c.utils.getAllByTestId('move-to-B')[0];
-        opener.focus();
+        act(() => opener.focus());
         await act(async () => { opener.click(); });
         await settle();
         const dialog = c.utils.getByRole('dialog', { name: /move to shiaijo b\?/i });

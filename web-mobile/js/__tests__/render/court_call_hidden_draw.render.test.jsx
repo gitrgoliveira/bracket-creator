@@ -173,7 +173,7 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
   it('Escape cancels and gives focus back to the Call to court button', async () => {
     renderConsole();
     const button = callButtons()[0];
-    button.focus();
+    act(() => button.focus());
     await askFrom(button);
     expect(callDialog().contains(document.activeElement), 'focus goes into the question').toBe(true);
     await act(async () => { fireEvent.keyDown(document.activeElement, { key: 'Escape' }); });

@@ -183,8 +183,14 @@ export function useCourtCalls({
             });
             // The shiaijo may have been taken while the question was open.
             if (!ok || !mountedRef.current || refusedNotHeld(controlRef)) return;
-            // So may the match have changed: call it as the court holds it now.
-            m = courtMatchesRef.current.find((x) => matchKey(x) === key) || m;
+            // So may the match have changed: refuse if it is no longer waiting
+            // on this shiaijo, otherwise call it as the court holds it now.
+            const fresh = courtMatchesRef.current.find((x) => matchKey(x) === key);
+            if (!fresh || fresh.status !== "scheduled" || (fresh.court || "") !== (court || "")) {
+                if (showToast) showToast(`Not called: that match is no longer waiting on Shiaijo ${court}.`, "error");
+                return;
+            }
+            m = fresh;
         }
         const who = calledSides(m);
         const msg = callMessage(m);

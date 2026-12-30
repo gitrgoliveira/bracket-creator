@@ -92,7 +92,7 @@ function renderConsole(opts) {
   return render(consoleElement(opts));
 }
 
-function consoleElement({ comp = HIDDEN, mode } = {}) {
+function consoleElement({ comp = HIDDEN, mode, showToast = vi.fn() } = {}) {
   return (
     <div>
       <AdminShiaijoPage
@@ -104,7 +104,7 @@ function consoleElement({ comp = HIDDEN, mode } = {}) {
         onLogout={vi.fn()}
         onViewerMode={vi.fn()}
         password=""
-        showToast={vi.fn()}
+        showToast={showToast}
         tweaks={{}}
         onSwitchCourt={vi.fn()}
       />
@@ -157,6 +157,25 @@ describe('Call to court on a hidden draft (bc-drpb)', () => {
     await act(async () => {});
     expect(window.API.sendAnnouncement.mock.calls[0][0]).toBe('Now calling Tanaka and Mori to Shiaijo A.');
     expect(window.API.setMatchCalled.mock.calls[0][4].sideA.id).toBe('p9');
+  });
+
+  it.each([
+    ['started', ([m1, m2]) => [{ ...m1, status: 'running' }, m2]],
+    ['moved to another court', ([m1, m2]) => [{ ...m1, court: 'B' }, m2]],
+    ['left the list', ([, m2]) => [m2]],
+  ])('a match that %s while the question was open is not called', async (_label, nextMatches) => {
+    const showToast = vi.fn();
+    const { rerender } = renderConsole({ showToast });
+    await askFrom(callButtons()[0]);
+    window.tournamentMatches = () => nextMatches(twoScheduledMatches());
+    rerender(consoleElement({ showToast }));
+    await pointerTap(within(callDialog()).getByRole('button', { name: CALL_ANYWAY_LABEL }));
+    await act(async () => {});
+    expect(callDialog()).toBeNull();
+    expect(window.API.sendAnnouncement).not.toHaveBeenCalled();
+    expect(window.API.setMatchCalled).not.toHaveBeenCalled();
+    expect(showToast).toHaveBeenCalledTimes(1);
+    expect(showToast).toHaveBeenCalledWith('Not called: that match is no longer waiting on Shiaijo A.', 'error');
   });
 
   it('Cancel sends nothing', async () => {

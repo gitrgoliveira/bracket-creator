@@ -21,9 +21,10 @@ type announcementRequest struct {
 	ModifiedAt      int64  `json:"modifiedAt"`
 }
 
-// announcementClearRequest is a clear as the device made it: everything made
-// at or before modifiedAt is taken down.
-type announcementClearRequest struct {
+// announcementTakeDownRequest is a withdrawal or a clear as the device made
+// it: modifiedAt is when. A clear takes down everything made at or before it,
+// and a withdrawal never takes down a call made after it.
+type announcementTakeDownRequest struct {
 	ModifiedAt int64 `json:"modifiedAt"`
 }
 
@@ -93,10 +94,18 @@ func RegisterAnnouncementHandlers(r *gin.RouterGroup, store *state.Store, hub *H
 	})
 
 	// DELETE /api/announcements/:id, dismiss a single announcement; 200 with
-	// the list left showing, 404 when it is already gone. The id is the key: a
-	// body (the outbox's modifiedAt and tags) is not read.
+	// the list left showing, 404 when there is nothing to take down.
 	r.DELETE("/announcements/:id", func(c *gin.Context) {
-		found, list := store.AnnouncementStore().Remove(c.Param("id"))
+		var req announcementTakeDownRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
+			return
+		}
+		madeAt, ok := announcementMadeAt(c, req.ModifiedAt)
+		if !ok {
+			return
+		}
+		found, list := store.AnnouncementStore().Remove(c.Param("id"), madeAt)
 		if !found {
 			c.JSON(http.StatusNotFound, gin.H{"error": "Announcement not found"})
 			return
@@ -108,7 +117,7 @@ func RegisterAnnouncementHandlers(r *gin.RouterGroup, store *state.Store, hub *H
 	// DELETE /api/announcements, clear every call made at or before modifiedAt;
 	// 200 with the list left showing.
 	r.DELETE("/announcements", func(c *gin.Context) {
-		var req announcementClearRequest
+		var req announcementTakeDownRequest
 		if err := c.ShouldBindJSON(&req); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
 			return

@@ -332,6 +332,19 @@ describe('court calls (A1)', () => {
         await expect(res.settled).resolves.toEqual({ id: res.id });
         expect(sent).toHaveLength(2);
     });
+
+    // Held offline, a withdrawal must not take down a call made after it: the
+    // server orders it by when it was made, not by when it arrived.
+    it('a withdrawal is stamped when it is made, and sent again when refused for clock_skew', async () => {
+        const before = Date.now();
+        let n = 0;
+        const sent = server(() => (++n === 1 ? [200, { applied: false, reason: 'clock_skew' }] : [200, []]));
+        const gone = await API.deleteAnnouncement('3f2b8c1e-5d4a-4e6b-9a7c-1b2d3e4f5a6b', 'pw');
+        await tick(0);
+        await expect(gone.settled).resolves.toBe(true);
+        expect(sent.map((r) => r.method)).toEqual(['DELETE', 'DELETE']);
+        expect(sent[0].body.modifiedAt).toBeGreaterThanOrEqual(before);
+    });
 });
 
 describe('the tournament settings (G4b)', () => {

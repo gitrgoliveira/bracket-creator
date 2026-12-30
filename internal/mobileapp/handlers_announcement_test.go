@@ -164,7 +164,7 @@ func TestAnnouncementHandlers(t *testing.T) {
 
 	// 13. DELETE /api/announcements/:id, dismiss first
 	w = httptest.NewRecorder()
-	req, _ = http.NewRequest("DELETE", "/api/announcements/"+first.ID, nil)
+	req, _ = http.NewRequest("DELETE", "/api/announcements/"+first.ID, takeDownBody())
 	req.Header.Set("X-Tournament-Password", "secret-password")
 	router.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -178,7 +178,7 @@ func TestAnnouncementHandlers(t *testing.T) {
 
 	// 14. DELETE /api/announcements/:id, not found
 	w = httptest.NewRecorder()
-	req, _ = http.NewRequest("DELETE", "/api/announcements/doesnotexist", nil)
+	req, _ = http.NewRequest("DELETE", "/api/announcements/doesnotexist", takeDownBody())
 	req.Header.Set("X-Tournament-Password", "secret-password")
 	router.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusNotFound, w.Code)
@@ -188,7 +188,7 @@ func TestAnnouncementHandlers(t *testing.T) {
 	// stamps callStamp bumped ahead of it.
 	time.Sleep(10 * time.Millisecond)
 	w = httptest.NewRecorder()
-	req, _ = http.NewRequest("DELETE", "/api/announcements", clearBody())
+	req, _ = http.NewRequest("DELETE", "/api/announcements", takeDownBody())
 	req.Header.Set("X-Tournament-Password", "secret-password")
 	router.ServeHTTP(w, req)
 	assert.Equal(t, http.StatusOK, w.Code)
@@ -287,7 +287,7 @@ func TestAnnouncementHandlers_DeleteThroughAReplacedID(t *testing.T) {
 	del := func(id string) *httptest.ResponseRecorder {
 		t.Helper()
 		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("DELETE", "/api/announcements/"+id, nil)
+		req, _ := http.NewRequest("DELETE", "/api/announcements/"+id, takeDownBody())
 		req.Header.Set("X-Tournament-Password", "secret-password")
 		router.ServeHTTP(w, req)
 		return w
@@ -352,9 +352,9 @@ func newCall(msg string, minutes int) announcementRequest {
 	return announcementRequest{ID: helper.NewUUID4(), Message: msg, DurationMinutes: minutes, ModifiedAt: callStamp()}
 }
 
-// clearBody is a clear made now.
-func clearBody() *bytes.Reader {
-	body, _ := json.Marshal(announcementClearRequest{ModifiedAt: callStamp()})
+// takeDownBody is a withdrawal or a clear made now.
+func takeDownBody() *bytes.Reader {
+	body, _ := json.Marshal(announcementTakeDownRequest{ModifiedAt: callStamp()})
 	return bytes.NewReader(body)
 }
 
@@ -441,7 +441,35 @@ func TestAnnouncementHandlers_CallNeedsItsIDAndMadeAt(t *testing.T) {
 		assert.Equalf(t, http.StatusBadRequest, w.Code, "%s: %s", name, w.Body.String())
 	}
 	assert.Equal(t, http.StatusBadRequest, rig.do("DELETE", "/api/announcements", nil).Code, "a clear needs its made-at")
-	assert.Equal(t, http.StatusBadRequest, rig.do("DELETE", "/api/announcements", announcementClearRequest{}).Code, "a clear needs its made-at")
+	assert.Equal(t, http.StatusBadRequest, rig.do("DELETE", "/api/announcements", announcementTakeDownRequest{}).Code, "a clear needs its made-at")
+	assert.Equal(t, http.StatusBadRequest, rig.do("DELETE", "/api/announcements/"+helper.NewUUID4(), nil).Code, "a withdrawal needs its made-at")
+	assert.Equal(t, http.StatusBadRequest, rig.do("DELETE", "/api/announcements/"+helper.NewUUID4(), announcementTakeDownRequest{}).Code, "a withdrawal needs its made-at")
+	assert.Empty(t, rig.list())
+}
+
+// TestAnnouncementHandlers_AnEarlierWithdrawalLeavesALaterCall: an Undo held
+// offline arrives after another console made the identical call, which its id
+// is now an alias of. The later call stays up; a withdrawal made since takes it
+// down.
+func TestAnnouncementHandlers_AnEarlierWithdrawalLeavesALaterCall(t *testing.T) {
+	rig := newAnnouncementRig(t)
+	const msg = "Now calling Yamada and Tanaka to Shiaijo A."
+	first := newCall(msg, 5)
+	rig.post(first)
+	withdrawn := callStamp()
+	second := newCall(msg, 5)
+	rig.post(second)
+	// The server never keeps a stamp ahead of its own clock.
+	time.Sleep(5 * time.Millisecond)
+
+	held := rig.do("DELETE", "/api/announcements/"+first.ID, announcementTakeDownRequest{ModifiedAt: withdrawn})
+	assert.Equal(t, http.StatusNotFound, held.Code)
+	list := rig.list()
+	require.Len(t, list, 1)
+	assert.Equal(t, second.ID, list[0].ID)
+
+	since := rig.do("DELETE", "/api/announcements/"+first.ID, announcementTakeDownRequest{ModifiedAt: callStamp()})
+	assert.Equal(t, http.StatusOK, since.Code)
 	assert.Empty(t, rig.list())
 }
 
@@ -457,9 +485,13 @@ func TestAnnouncementHandlers_ClockAheadIsTheSkewAnswer(t *testing.T) {
 	assert.Equal(t, "clock_skew", out["reason"])
 	assert.Empty(t, rig.list())
 
-	ahead := rig.do("DELETE", "/api/announcements", announcementClearRequest{ModifiedAt: time.Now().Add(time.Minute).UnixMilli()})
+	ahead := rig.do("DELETE", "/api/announcements", announcementTakeDownRequest{ModifiedAt: time.Now().Add(time.Minute).UnixMilli()})
 	assert.Equal(t, http.StatusOK, ahead.Code)
 	assert.Contains(t, ahead.Body.String(), "clock_skew")
+
+	withdrawal := rig.do("DELETE", "/api/announcements/"+call.ID, announcementTakeDownRequest{ModifiedAt: time.Now().Add(time.Minute).UnixMilli()})
+	assert.Equal(t, http.StatusOK, withdrawal.Code)
+	assert.Contains(t, withdrawal.Body.String(), "clock_skew")
 }
 
 // TestAnnouncementHandlers_ResendIsRecordedSilently: the outbox sending a call
@@ -525,7 +557,7 @@ func TestAnnouncementHandlers_WithdrawnCallStaysDown(t *testing.T) {
 	assert.Equal(t, true, out["recorded"])
 	noBroadcast(t, ch, "a late copy of a withdrawn call must not be broadcast")
 	assert.Empty(t, rig.list())
-	assert.Equal(t, http.StatusNotFound, rig.do("DELETE", "/api/announcements/"+call.ID, nil).Code, "withdrawing it again finds nothing")
+	assert.Equal(t, http.StatusNotFound, rig.do("DELETE", "/api/announcements/"+call.ID, announcementTakeDownRequest{ModifiedAt: callStamp()}).Code, "withdrawing it again finds nothing")
 }
 
 // TestAnnouncementHandlers_ClearKeepsItsFloor: a clear takes down what was
@@ -538,7 +570,7 @@ func TestAnnouncementHandlers_ClearKeepsItsFloor(t *testing.T) {
 	after := newCall("Made after the clear", 5)
 
 	rig.post(after)
-	assert.Equal(t, http.StatusOK, rig.do("DELETE", "/api/announcements", announcementClearRequest{ModifiedAt: clearAt}).Code)
+	assert.Equal(t, http.StatusOK, rig.do("DELETE", "/api/announcements", announcementTakeDownRequest{ModifiedAt: clearAt}).Code)
 	list := rig.list()
 	require.Len(t, list, 1, "a call made after the clear stays")
 	assert.Equal(t, after.ID, list[0].ID)

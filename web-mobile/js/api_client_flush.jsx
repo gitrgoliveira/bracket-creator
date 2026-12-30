@@ -837,7 +837,7 @@ function _answersMatchWrite(d) {
 // The doors that record no result and whose body carries its stamp
 // (`modifiedAt`), which the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
 // wrote nothing, and the entry is re-stamped and sent again (_resendForClock).
-const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear', 'called']);
+const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-remove', 'announce-clear', 'called']);
 // The kinds the server stamps on the match as they land, so a call stamped
 // earlier reads as older: send back, court move, reopen and requeue-and-reopen.
 const _STAMPED_ON_LANDING_KINDS = new Set(['revert', 'court', 'reopen', 'requeue']);

@@ -133,7 +133,7 @@ func TestAnnouncementStoreRemove(t *testing.T) {
 	a1, _ := add(store, clk, "msg1", 30*time.Minute)
 	_, _ = add(store, clk, "msg2", 30*time.Minute)
 
-	removed, list := store.Remove(a1.ID)
+	removed, list := store.Remove(a1.ID, clk.now())
 	if !removed {
 		t.Error("expected Remove to return true for existing ID")
 	}
@@ -145,7 +145,7 @@ func TestAnnouncementStoreRemove(t *testing.T) {
 		t.Errorf("expected msg2 to remain, got %q", list[0].Message)
 	}
 
-	notFound, _ := store.Remove("nonexistent")
+	notFound, _ := store.Remove("nonexistent", clk.now())
 	if notFound {
 		t.Error("expected Remove to return false for missing ID")
 	}
@@ -161,7 +161,7 @@ func TestAnnouncementStoreRemovePrunesExpired(t *testing.T) {
 	clk.advance(AnnouncementMinShow)
 
 	// Remove the long-lived item; snapshot must not include the expired one.
-	found, list := store.Remove(a2.ID)
+	found, list := store.Remove(a2.ID, clk.now())
 	if !found {
 		t.Fatal("expected Remove to find a2")
 	}
@@ -343,7 +343,7 @@ func TestAnnouncementStore_RemoveThroughAReplacedID(t *testing.T) {
 		t.Fatal("the replacement must carry a new ID")
 	}
 
-	found, list := store.Remove(a1.ID)
+	found, list := store.Remove(a1.ID, clk.now())
 	if !found {
 		t.Fatal("expected Remove through the replaced ID to find the announcement that replaced it")
 	}
@@ -355,6 +355,29 @@ func TestAnnouncementStore_RemoveThroughAReplacedID(t *testing.T) {
 	}
 }
 
+// TestAnnouncementStore_AnEarlierWithdrawalLeavesTheReplacingCall: a
+// withdrawal made before the call that replaced the id (an Undo held offline)
+// leaves that call showing; one made since takes it down.
+func TestAnnouncementStore_AnEarlierWithdrawalLeavesTheReplacingCall(t *testing.T) {
+	store, clk := newClockedStore()
+	a1, _ := add(store, clk, "x", 5*time.Minute)
+	withdrawn := clk.now()
+	clk.advance(time.Millisecond)
+	a2, _ := add(store, clk, "x", 5*time.Minute)
+
+	found, list := store.Remove(a1.ID, withdrawn)
+	if found {
+		t.Error("a1 was replaced by a call made after the withdrawal: nothing to take down")
+	}
+	if len(list) != 1 || list[0].ID != a2.ID {
+		t.Fatalf("expected a2 to stay up, got %v", list)
+	}
+
+	if found, list := store.Remove(a1.ID, clk.now()); !found || len(list) != 0 {
+		t.Errorf("a withdrawal made since takes a2 down, got found=%v list=%v", found, list)
+	}
+}
+
 // TestAnnouncementStore_RemoveThroughAReplacedIDLeavesOthers: the withdrawal
 // takes down only the announcement that replaced the id, never a different one.
 func TestAnnouncementStore_RemoveThroughAReplacedIDLeavesOthers(t *testing.T) {
@@ -363,14 +386,14 @@ func TestAnnouncementStore_RemoveThroughAReplacedIDLeavesOthers(t *testing.T) {
 	y, _ := add(store, clk, "y", 5*time.Minute)
 	a3, _ := add(store, clk, "x", 5*time.Minute)
 
-	found, list := store.Remove(a1.ID)
+	found, list := store.Remove(a1.ID, clk.now())
 	if !found {
 		t.Fatal("expected Remove through the replaced ID to find a3")
 	}
 	if len(list) != 1 || list[0].ID != y.ID {
 		t.Fatalf("expected only the unrelated announcement to remain, got %v", list)
 	}
-	if found, _ := store.Remove(a3.ID); found {
+	if found, _ := store.Remove(a3.ID, clk.now()); found {
 		t.Error("a3 was withdrawn through a1, so removing it again must not be found")
 	}
 }
@@ -402,7 +425,7 @@ func TestAnnouncementStore_ReplacementChainResolvesToTheLatest(t *testing.T) {
 				t.Fatalf("expected both aliases to point at a3 (%s), got %q and %q", a3.ID, hop1, hop2)
 			}
 
-			found, after := store.Remove([]string{a1.ID, a2.ID}[tc.idx])
+			found, after := store.Remove([]string{a1.ID, a2.ID}[tc.idx], clk.now())
 			if !found {
 				t.Fatal("expected the older ID to withdraw the latest announcement")
 			}
@@ -424,10 +447,10 @@ func TestAnnouncementStore_AliasGoesWithItsTarget(t *testing.T) {
 		store, clk := newClockedStore()
 		a1, _ := add(store, clk, "x", 5*time.Minute)
 		a2, _ := add(store, clk, "x", 5*time.Minute)
-		if found, _ := store.Remove(a2.ID); !found {
+		if found, _ := store.Remove(a2.ID, clk.now()); !found {
 			t.Fatal("expected a2 to be found")
 		}
-		if found, _ := store.Remove(a1.ID); found {
+		if found, _ := store.Remove(a1.ID, clk.now()); found {
 			t.Error("a1 resolved to a2, which is gone: it must not be found")
 		}
 		if n := aliasCount(store); n != 0 {
@@ -446,7 +469,7 @@ func TestAnnouncementStore_AliasGoesWithItsTarget(t *testing.T) {
 		if n := aliasCount(store); n != 0 {
 			t.Errorf("expected the alias to go with the expired target, got %d", n)
 		}
-		if found, _ := store.Remove(a1.ID); found {
+		if found, _ := store.Remove(a1.ID, clk.now()); found {
 			t.Error("a1 resolved to an expired announcement: it must not be found")
 		}
 	})
@@ -456,7 +479,7 @@ func TestAnnouncementStore_AliasGoesWithItsTarget(t *testing.T) {
 		a1, _ := add(store, clk, "x", 5*time.Minute)
 		_, _ = add(store, clk, "x", 5*time.Minute)
 		clk.advance(6 * time.Minute)
-		if found, list := store.Remove(a1.ID); found || len(list) != 0 {
+		if found, list := store.Remove(a1.ID, clk.now()); found || len(list) != 0 {
 			t.Errorf("expected not found and an empty list, got %v %v", found, list)
 		}
 		if n := aliasCount(store); n != 0 {
@@ -472,7 +495,7 @@ func TestAnnouncementStore_AliasGoesWithItsTarget(t *testing.T) {
 		if n := aliasCount(store); n != 0 {
 			t.Errorf("expected Clear to drop the alias, got %d", n)
 		}
-		if found, _ := store.Remove(a1.ID); found {
+		if found, _ := store.Remove(a1.ID, clk.now()); found {
 			t.Error("a1 must not be found after Clear")
 		}
 	})
@@ -502,7 +525,7 @@ func TestAnnouncementStore_AliasGoesWithAnEvictedTarget(t *testing.T) {
 	if n := aliasCount(store); n != 0 {
 		t.Errorf("expected the alias to go with the evicted target, got %d", n)
 	}
-	if found, _ := store.Remove(a1.ID); found {
+	if found, _ := store.Remove(a1.ID, clk.now()); found {
 		t.Error("a1 resolved to the evicted a2: it must not be found")
 	}
 	// A late copy of the evicted call does not bring it back.
@@ -578,7 +601,7 @@ func TestAnnouncementStore_OlderIdenticalArrivingLateBecomesAnAlias(t *testing.T
 		t.Fatalf("expected the newer call to stand untouched, got %v", list)
 	}
 
-	if found, after := store.Remove(olderID); !found || len(after) != 0 {
+	if found, after := store.Remove(olderID, clk.now()); !found || len(after) != 0 {
 		t.Errorf("expected the older id to take the call down, got %v %v", found, after)
 	}
 }
@@ -632,7 +655,7 @@ func TestAnnouncementStore_WithdrawnCallIsRemembered(t *testing.T) {
 	if _, outcome, _ := store.Add(id, "Call A", madeAt, 5*time.Minute); outcome != AnnounceAdded {
 		t.Fatalf("expected added, got %d", outcome)
 	}
-	if found, _ := store.Remove(id); !found {
+	if found, _ := store.Remove(id, clk.now()); !found {
 		t.Fatal("expected the withdrawal to find the call")
 	}
 	clk.advance(time.Minute)
@@ -640,7 +663,7 @@ func TestAnnouncementStore_WithdrawnCallIsRemembered(t *testing.T) {
 	if _, outcome, list := store.Add(id, "Call A", madeAt, 5*time.Minute); outcome != AnnounceRecorded || len(list) != 0 {
 		t.Fatalf("a late copy of a withdrawn call must be recorded and show nothing, got %d %v", outcome, list)
 	}
-	if found, _ := store.Remove(id); found {
+	if found, _ := store.Remove(id, clk.now()); found {
 		t.Error("a second withdrawal of the same call finds nothing")
 	}
 
@@ -661,7 +684,7 @@ func TestAnnouncementStore_WithdrawnAliasIsRemembered(t *testing.T) {
 	store, clk := newClockedStore()
 	a1, _ := add(store, clk, "x", 30*time.Minute)
 	a2, _ := add(store, clk, "x", 5*time.Minute)
-	if found, _ := store.Remove(a2.ID); !found {
+	if found, _ := store.Remove(a2.ID, clk.now()); !found {
 		t.Fatal("expected a2 to be found")
 	}
 	if _, outcome, list := store.Add(a1.ID, "x", a1.SentAt, 30*time.Minute); outcome != AnnounceRecorded || len(list) != 0 {
@@ -797,7 +820,7 @@ func TestAnnouncementStore_KeepsMadeAtOrder(t *testing.T) {
 func TestAnnouncementStore_AWithdrawalBeforeTheSendKeepsTheCallDown(t *testing.T) {
 	store, clk := newClockedStore()
 	id := newParticipantID()
-	if found, _ := store.Remove(id); found {
+	if found, _ := store.Remove(id, clk.now()); found {
 		t.Fatal("a call the server has not seen cannot be found")
 	}
 	_, outcome, list := store.Add(id, "Now calling A and B to Shiaijo A.", clk.now(), 5*time.Minute)
@@ -817,8 +840,8 @@ func TestAnnouncementStore_AWithdrawalBeforeTheSendKeepsTheCallDown(t *testing.T
 // TestAnnouncementStore_AWithdrawalOfNoClientIdIsNotRemembered: only an id a
 // device could have minted is kept, so a stray DELETE grows nothing.
 func TestAnnouncementStore_AWithdrawalOfNoClientIdIsNotRemembered(t *testing.T) {
-	store, _ := newClockedStore()
-	store.Remove("nonexistent")
+	store, clk := newClockedStore()
+	store.Remove("nonexistent", clk.now())
 	if len(store.spent) != 0 {
 		t.Errorf("expected nothing remembered, got %v", store.spent)
 	}

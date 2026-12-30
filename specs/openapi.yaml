@@ -2918,7 +2918,8 @@ paths:
         and made after it replaces it (new id, its own time) rather than adding a
         second entry.
         The replaced id stays valid for `DELETE /api/announcements/{id}` while the
-        announcement that replaced it is active: it takes that announcement down.
+        announcement that replaced it is active: it takes that announcement down,
+        unless that announcement was made after the withdrawal.
 
         The sending device makes the call's `id` and stamps when it was made
         (`modifiedAt`), so a call sent again, or sent late from the outbox after
@@ -3032,17 +3033,24 @@ paths:
       description: |
         Takes one announcement down and pushes the remaining list to viewers
         over SSE. An id that an identical announcement replaced stays valid
-        while the replacing announcement is active, and takes that one down.
+        while the replacing announcement is active, and takes that one down,
+        unless the replacing announcement was made after the withdrawal's
+        `modifiedAt`: a withdrawal held offline never takes down a later call.
         The withdrawn call and its aliases are remembered until the time they
         would have expired, so a late copy of the send does not bring the call
         back while the server keeps running (a restart forgets withdrawn ids
-        along with the calls). The id is the key: a body (the outbox sends
-        `writeId`, `session` and `basis`) is not read. A 404 means the call is
-        already gone, which a caller withdrawing it treats as done. An id that
-        is a lowercase UUID v4 the server has not seen is answered 404 too, and
-        is remembered for 30 minutes: a send of that call still on its way, from
-        another tab of the device that had it out, is then answered as recorded
-        and never shown.
+        along with the calls). A 404 means there is nothing left to take down,
+        which a caller withdrawing it treats as done. An id that is a lowercase
+        UUID v4 the server has not seen is answered 404 too, and is remembered
+        for 30 minutes: a send of that call still on its way, from another tab
+        of the device that had it out, is then answered as recorded and never
+        shown.
+
+        The body is `{modifiedAt}` (unix milliseconds), required: without it the
+        request is 400. A stamp more than a few seconds ahead of the server clock
+        is answered 200 `RefusedWrite` with `reason` `clock_skew`, and nothing is
+        withdrawn. The outbox adds `writeId`, `session` and `basis`; they are
+        ignored.
       security:
         - TournamentPassword: []
       parameters:
@@ -3051,15 +3059,38 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modifiedAt]
+              properties:
+                modifiedAt:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                  description: When the withdrawal was made, in unix milliseconds.
       responses:
         '200':
-          description: Announcement withdrawn; returns the announcements left showing.
+          description: >
+            Announcement withdrawn; returns the announcements left showing, or
+            `RefusedWrite` with `reason` `clock_skew`.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Announcement'
+                oneOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/Announcement'
+                  - $ref: '#/components/schemas/RefusedWrite'
+        '400':
+          description: Missing or invalid `modifiedAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: Missing or invalid X-Tournament-Password.
           content:
@@ -3068,8 +3099,9 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: >
-            The call is already gone or was never seen; a caller withdrawing
-            it treats this as done.
+            The call is already gone, was never seen, or was replaced by a call
+            made after the withdrawal; a caller withdrawing it treats this as
+            done.
           content:
             application/json:
               schema:

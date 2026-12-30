@@ -44,9 +44,12 @@ const cellOf = (root, name) => [...root.querySelectorAll('.lobby-cell')].find((c
 const topLine = (root) => root.querySelector('[data-testid="display-link-dot"]').parentElement;
 const nextWord = (root) => [...root.querySelectorAll('span')].find((s) => s.textContent === 'Next');
 
+// A team board holds the mark's room without showing it (.holds-space).
 function expectNothingCalled(root) {
   expect(marks(root)).toEqual([]);
-  expect(root.innerHTML).not.toMatch(/called|lobby-meta|--warn/);
+  const shown = root.cloneNode(true);
+  shown.querySelectorAll('.called-mark.holds-space').forEach((el) => el.remove());
+  expect(shown.innerHTML).not.toMatch(/called|lobby-meta|--warn/);
 }
 
 // The mark never sits in the shared centre cell, on any board.
@@ -213,16 +216,17 @@ describe('TV board, a team match that fills it', () => {
     expectCentresClean(container);
   });
 
-  it('drops the mark once the match runs', () => {
+  it('drops the mark and its room once the match runs', () => {
     const { container, rerender } = render(board(CALLED));
     rerender(board({ ...CALLED, ...RUNNING }));
     expectNothingCalled(container);
+    expect(topLine(container).children).toHaveLength(2);
   });
 
-  it('keeps the top line clear when only the Next match is called', () => {
+  it('shows no mark in the top line when only the Next match is called', () => {
     const { container } = render(board({}, CALLED));
     expect(marks(container)).toEqual([]);
-    expect(topLine(container).textContent).toBe('Team Cup · Pool A');
+    expect(topLine(container).firstElementChild.classList.contains('holds-space')).toBe(true);
     expect(boxes(container)).toHaveLength(1);
   });
 
@@ -232,10 +236,15 @@ describe('TV board, a team match that fills it', () => {
     expect(boxes(container)).toHaveLength(1);
   });
 
-  it('is unchanged with nothing called', () => {
-    const { container } = render(board({}));
+  // A long competition name must not wrap only when the call arrives.
+  it("holds the mark's room with nothing called, so a call moves nothing", () => {
+    const { container, rerender } = render(board({}));
     expectNothingCalled(container);
-    expect(topLine(container).children).toHaveLength(2);
+    const room = () => topLine(container).firstElementChild;
+    expect(room().className).toBe('called-mark called-mark--tv holds-space');
+    rerender(board(CALLED));
+    expect(room().className).toBe('called-mark called-mark--tv');
+    expect(topLine(container).children).toHaveLength(3);
   });
 
   it('does the same for a called representative bout of a pool', () => {

@@ -186,8 +186,10 @@ function TvWhiteBoard({ tournament, court, linkState = 'connected', promoted, is
                 <div style={{ display: "flex", gap: "1.5vw", alignItems: "center", fontSize: "2.2vh", color: "var(--ink-3)" }}>
                     {/* Called (mp-pk7t) is about the match that fills this board, so
                         it stands here and never by the names; a called match in
-                        the Next line below is boxed instead. */}
-                    {isCalledInHall(promoted.match) && <CalledMark variant="tv" />}
+                        the Next line below is boxed instead. Until the match
+                        starts the line keeps the mark's room, so a call never
+                        wraps a long competition name and moves the board. */}
+                    {promoted.match?.status === "scheduled" && <CalledMark variant="tv" held={!isCalledInHall(promoted.match)} />}
                     <span>{headerSubtitle}</span>
                     {/* mp-9ukk Phase 2: 3-state dot. Hidden when connected;
                         amber when operator-broadcast is fresh; red when stale.

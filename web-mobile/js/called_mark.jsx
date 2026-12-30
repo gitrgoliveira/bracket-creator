@@ -45,10 +45,12 @@ const VARIANT_CLASS = {
 // sits between the two sides. The word is its accessible name (the icon is
 // hidden from screen readers). With no variant it is the console's and the
 // phones' size; the phone rows that need it smaller size it from their own
-// class (styles.css).
-export function CalledMark({ variant }) {
+// class (styles.css). `held` keeps the mark's room without showing it
+// (.holds-space), on a line a call must not move; only a shown mark carries the
+// test id.
+export function CalledMark({ variant, held = false }) {
   return (
-    <span className={`called-mark${VARIANT_CLASS[variant] || ""}`} data-testid="called-mark">
+    <span className={`called-mark${VARIANT_CLASS[variant] || ""}${held ? " holds-space" : ""}`} data-testid={held ? undefined : "called-mark"}>
       <Icon name="megaphone" />Called
     </span>
   );

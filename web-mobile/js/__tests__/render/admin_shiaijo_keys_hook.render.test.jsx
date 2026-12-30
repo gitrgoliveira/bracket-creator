@@ -270,20 +270,20 @@ describe('layerOpen', () => {
   });
 
   it('does not re-render on unrelated DOM mutations and stops observing on unmount', async () => {
-    let renders = 0;
+    const rendered = vi.fn();
     function Counted() {
-      renders += 1;
+      rendered();
       useConsoleKeys({ matches: QUEUE, queueShown: true, canWrite: true, onCall: vi.fn(), onStart: vi.fn() });
       return null;
     }
     const view = render(<Counted />);
-    const afterMount = renders;
+    const afterMount = rendered.mock.calls.length;
     const plain = document.createElement('div');
     plain.className = 'plain';
     document.body.appendChild(plain);
     strays.push(plain);
     await act(async () => {});
-    expect(renders).toBe(afterMount);
+    expect(rendered).toHaveBeenCalledTimes(afterMount);
     const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
     view.unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
@@ -292,7 +292,7 @@ describe('layerOpen', () => {
     document.body.appendChild(prompt);
     strays.push(prompt);
     await act(async () => {});
-    expect(renders).toBe(afterMount);
+    expect(rendered).toHaveBeenCalledTimes(afterMount);
   });
 });
 

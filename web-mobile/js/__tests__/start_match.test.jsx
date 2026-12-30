@@ -11,6 +11,7 @@ import {
     classifyStartOutcome, startFailureMessage, createStartGuard, startPatch, startRefusalStands,
     START_CLOCK_SKEW_MESSAGE, START_FAILED_MESSAGE, START_SUPERSEDED_MESSAGE,
 } from '../start_match.jsx';
+import { toBackendMatchResult } from '../api_serializers.jsx';
 
 describe('classifyStartOutcome', () => {
     it('a clock_skew refusal is a start that did not happen, in the console\'s own words', () => {
@@ -146,6 +147,18 @@ describe('startPatch', () => {
 
     it('hands out a fresh object each call', () => {
         expect(startPatch()).not.toBe(startPatch());
+    });
+
+    it('carries the answer about a pause, yes or no, only when one was given', () => {
+        expect(startPatch(true).endsPause).toBe(true);
+        expect(startPatch(false).endsPause).toBe(false);
+        expect('endsPause' in startPatch()).toBe(false);
+    });
+
+    it('sends a yes and never a no', () => {
+        expect(toBackendMatchResult(startPatch(true), {}).endsPause).toBe(true);
+        expect('endsPause' in toBackendMatchResult(startPatch(false), {})).toBe(false);
+        expect('endsPause' in toBackendMatchResult(startPatch(), {})).toBe(false);
     });
 });
 

@@ -121,12 +121,12 @@ export function suggestRebalances(perCourtStats, perMatchMinutes) {
 
 // CourtPacePanel: admin-only collapsible card showing per-court pace status
 // and a rebalancing suggestion. Court drift and the next bout's projected start
-// come from court_pace.jsx's courtPaceLookup over `competitions`, the same
-// lookup the public screens read: today's court-day only, each bout with its
-// competition's pool or knockout slot, so the organiser and a spectator read
-// the same projection. A competition that carries no slot falls back to
-// safeMatchDuration (the page's "Time per match").
-export function CourtPacePanel({ byCourt, safeMatchDuration, competitions }) {
+// come from court_pace.jsx's courtPaceLookup over `competitions` and the pauses
+// of `tournament`, the same lookup the public screens read: today's court-day
+// only, each bout with its competition's pool or knockout slot, so the
+// organiser and a spectator read the same projection. A competition that
+// carries no slot falls back to safeMatchDuration (the page's "Time per match").
+export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tournament }) {
   const [open, setOpen] = useState(false);
   // setTick forces a re-render every 60 s so computeCourtPaceStats and court pace
   // re-read the current wall-clock time.
@@ -156,7 +156,7 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions }) {
 
   const suggestion = suggestRebalances(populatedStats, safeMatchDuration);
 
-  const pace = courtPaceLookup(competitions, { ...clock, fallbackSlot: safeMatchDuration });
+  const pace = courtPaceLookup(competitions, { ...clock, tournament, fallbackSlot: safeMatchDuration });
   // A court's pace today: its court-day for today, else its undated one (a
   // competition with no date set).
   const courtDayKey = (court) => [courtQueueKey(clock.today, court), courtQueueKey("", court)]

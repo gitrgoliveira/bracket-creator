@@ -172,6 +172,7 @@ func backfillEngiResult(result, rec *state.MatchResult) {
 	result.WinnerSide = rec.WinnerSide
 	result.WinnerID = rec.WinnerID
 	result.Status = rec.Status
+	result.StartedAt, result.EndedPause = rec.StartedAt, rec.EndedPause
 }
 
 // engiChangedGroups are the groups an engi finish changes: the flags and the
@@ -259,8 +260,10 @@ func (e *Engine) recordEngiMatch(
 	// Try the pool stage first.
 	var out *state.MatchResult
 	err := e.withPoolMatch(h, compID, matchID, func(r *state.MatchResult) error {
+		was := startStateOf(r)
 		applyEngiToMatchResult(r, flagsA, flagsB, winnerSide, correctionReason, resultSource)
 		stampEngiChanges(r, stamp, groupStamps)
+		was.settle(r, false)
 		cp := *r
 		out = &cp
 		return nil
@@ -390,6 +393,7 @@ func applyEngiToMatchResult(r *state.MatchResult, flagsA, flagsB int, winnerSide
 // through the rest of the bracket even though the sides themselves are
 // correctly identified.
 func applyEngiToBracketMatch(bm *state.BracketMatch, flagsA, flagsB int, winnerSide, correctionReason, resultSource string) *state.MatchResult {
+	was := bracketStartStateOf(bm)
 	if winnerSide == "A" {
 		bm.Winner = bm.SideA
 		bm.WinnerID = bm.SideAID
@@ -400,6 +404,7 @@ func applyEngiToBracketMatch(bm *state.BracketMatch, flagsA, flagsB int, winnerS
 	bm.FlagsA = flagsA
 	bm.FlagsB = flagsB
 	bm.Status = state.MatchStatusCompleted
+	was.settleBracket(bm, false)
 	if correctionReason != "" {
 		bm.CorrectionReason = correctionReason
 	}
@@ -422,6 +427,8 @@ func applyEngiToBracketMatch(bm *state.BracketMatch, flagsA, flagsB int, winnerS
 		ScheduledAt:      bm.ScheduledAt,
 		CorrectionReason: bm.CorrectionReason,
 		ResultSource:     bm.ResultSource,
+		StartedAt:        bm.StartedAt,
+		EndedPause:       bm.EndedPause,
 	}
 }
 

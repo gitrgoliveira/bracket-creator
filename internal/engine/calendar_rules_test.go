@@ -16,6 +16,7 @@ type calendarRuleCasesFile struct {
 	About         string                  `json:"about"`
 	DayBreaks     []dayBreaksTestCase     `json:"dayBreaks"`
 	ShiaijoPauses []shiaijoPausesTestCase `json:"shiaijoPauses"`
+	CourtStops    []courtStopsTestCase    `json:"courtStops"`
 	PastMidnight  []pastMidnightTestCase  `json:"pastMidnight"`
 	Overlaps      []overlapsTestCase      `json:"overlaps"`
 }
@@ -50,6 +51,22 @@ type shiaijoPausesTestCase struct {
 		At       string   `json:"at"`
 		Expected string   `json:"expected"`
 	} `json:"firstOpen"`
+}
+
+// courtStopsTestCase is one tournament and, for each shiaijo asked about, when
+// it stands still on the day dated Date: pauses that overlap or touch are one
+// stop. The names are the browser's alone (tournamentStops).
+type courtStopsTestCase struct {
+	Name       string           `json:"name"`
+	Tournament state.Tournament `json:"tournament"`
+	Date       string           `json:"date"`
+	Stops      []struct {
+		Court    string `json:"court"`
+		Expected []struct {
+			Start string `json:"start"`
+			End   string `json:"end"`
+		} `json:"expected"`
+	} `json:"stops"`
 }
 
 type pastMidnightTestCase struct {
@@ -127,6 +144,36 @@ func TestCalendarRules_ShiaijoPauses(t *testing.T) {
 			for _, fo := range tc.FirstOpen {
 				assert.Equal(t, fo.Expected, clock.firstOpen(fo.Courts, parseClockHHMM(fo.At)).Format(scheduleClockLayout),
 					"firstOpen %v at %s", fo.Courts, fo.At)
+			}
+		})
+	}
+}
+
+// The stops the browser's tournamentStops lists, against the day's clock: a
+// time inside a stop moves to its end, and every other minute of the day, the
+// one before a stop included, stays where it is.
+func TestCalendarRules_CourtStops(t *testing.T) {
+	cf := loadCalendarRuleCases(t)
+	require.NotEmpty(t, cf.CourtStops)
+	for _, tc := range cf.CourtStops {
+		t.Run(tc.Name, func(t *testing.T) {
+			clock := newDayClock(&state.Competition{Date: tc.Date, StartTime: "09:00"}, &tc.Tournament)
+			midnight := parseClockHHMM("00:00")
+			require.NotEmpty(t, tc.Stops)
+			for _, row := range tc.Stops {
+				for at := 0; at < 24*60; at++ {
+					clockAt := state.FormatClockHHMM(at)
+					want := clockAt
+					for _, stop := range row.Expected {
+						// "HH:MM" compares as text, "24:30" included.
+						if stop.Start <= clockAt && clockAt < stop.End {
+							want = stop.End
+						}
+					}
+					open := clock.skip(row.Court, midnight.Add(time.Duration(at)*time.Minute))
+					got := state.FormatClockHHMM(int(open.Sub(midnight).Minutes()))
+					require.Equal(t, want, got, "shiaijo %s at %s", row.Court, clockAt)
+				}
 			}
 		})
 	}

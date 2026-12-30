@@ -13,16 +13,16 @@
 // (it would run the outbox twice).
 
 import { toBackendMatchResult } from './api_serializers.jsx';
-import { isOffline, writeCourtNotHeld } from './write_result.jsx';
+import { isOffline, writeCourtNotHeld, writeWasSuperseded } from './write_result.jsx';
 import {
     fetchWithTimeout, reopenBody, START_CHECK_TIMEOUT_MS, _serverKeepsRetrying, START_CHECK_NOT_FOUND_MESSAGE,
     START_CHECK_WRITE_KINDS, _reasonHumanError, _fetchJson, requestHeaders,
 } from './api_client_requests.jsx';
 import { _serverNowMs, _seenOfScore, _stampPayload, _nextRev, _revSession } from './api_client_clock.jsx';
-import { _revKey } from './api_client_queue.jsx';
+import { _revKey, _entriesFor } from './api_client_queue.jsx';
 import {
     START_BROADCAST_DROPS, _publishMatchPatch, _sideIdFields, _heldFlagCounts, _attachSendBackDisplayPutBack,
-    _emitLocalMatchPatch,
+    _emitLocalMatchPatch, _statusMoveOf, _scoreSaysRunning,
 } from './api_client_overlays.jsx';
 import { _noteShownMatch, _noteMatchLabel } from './api_client_status.jsx';
 import { _outboxWrite, _lastEntryKey, _daihyosenRequest } from './api_client_enqueue.jsx';
@@ -30,6 +30,9 @@ import { queuedWritesOf } from './api_client_outbox.jsx';
 import { store } from './api_client_store.jsx';
 import { courtControlFor } from './court_control.jsx';
 import { askFirstResult, firstResultAsks, writeRecordsResult } from './first_result_confirm.jsx';
+import { confirmPauseEnd, pauseEndAnswer } from './pause_end_confirm.jsx';
+import { START_KEPT_FOR_PAUSE } from './start_match.jsx';
+import { scoreRowMatchName } from './pool_ids.jsx';
 
 // _stampCourtControl (bc-sseq FR8): the court console's stamp on a score or
 // decision write, `{tabId, deviceId}` from courtControlFor (court_control.jsx),
@@ -65,6 +68,64 @@ function _askFirst(compId, matchId, result) {
     });
 }
 
+// _startsMade: base -> the stamp of the match copy this page started it from.
+// Between the server's answer to a start and the feed showing the match
+// running, neither the queue nor the feed says it was started; a write made
+// against the same waiting copy is then part of the match, not a new start. It
+// goes when the start does not land or the match goes back to the queue.
+const _startsMade = new Map();
+
+function _noteStartMade(base, match, answer) {
+    if (!match || match.status !== 'scheduled' || !answer || !answer.settled) return;
+    _startsMade.set(base, match.modifiedAt || 0);
+    const forget = () => { _startsMade.delete(base); };
+    answer.settled.then((body) => {
+        if (writeWasSuperseded(body) || (body && body.discarded && !body.sentByAnotherTab)) forget();
+    }, forget);
+}
+
+// _alreadyStarted: whether this device already made the match's start, so a
+// running write (a Record bout, the team sheet's row write) is not one. The
+// queued entries say it first, in their order, since a start sent back to the
+// queue has to be made, and asked about, again.
+function _alreadyStarted(base, match) {
+    if (match && match.status === 'running') return true;
+    let moved = null;
+    for (const [, d] of _entriesFor(base)) {
+        if (d.kind === 'court' && d.payload && d.payload.stopsRunning) moved = 'scheduled';
+        else if (_scoreSaysRunning(d)) moved = 'running';
+        else moved = _statusMoveOf(d) || moved;
+    }
+    if (moved) return moved !== 'scheduled';
+    return !!match && _startsMade.get(base) === (match.modifiedAt || 0);
+}
+
+// _askPauseEnd: the last door of the question asked before a start ends a pause
+// (pause_end_confirm.jsx), after the first-result questions. A start that
+// already carries an answer (`endsPause`, true or false) is not asked about
+// again. The answer is put on `result` itself, so a caller that sends the same
+// patch again ("Start anyway", attemptScoreWrite) sends the answer with it.
+// Not yet throws START_KEPT_FOR_PAUSE, marked pauseEndCancelled. Null when
+// nothing is asked, so the write goes out in the same tick.
+function _askPauseEnd(compId, matchId, result, match) {
+    if (!result || result.status !== 'running' || result.decision || result.endsPause !== undefined) return null;
+    if (_alreadyStarted(_revKey(compId, matchId), match)) return null;
+    const start = { compId, matchId, label: match ? scoreRowMatchName(match) : '' };
+    const { question, endsPause } = pauseEndAnswer(start);
+    if (!question) {
+        if (endsPause) result.endsPause = true;
+        return null;
+    }
+    return confirmPauseEnd({ confirmDialog: window.confirmDialog, ...start }).then((answer) => {
+        if (!answer.start) {
+            const kept = new Error(START_KEPT_FOR_PAUSE);
+            kept.pauseEndCancelled = true;
+            throw kept;
+        }
+        result.endsPause = answer.endsPause;
+    });
+}
+
 export const matchesApi = {
     /**
      * Record a match score or status change.
@@ -73,6 +134,10 @@ export const matchesApi = {
      * an organiser's confirmed start on a busy shiaijo; sent on the payload,
      * kept through the outbox, merged into a write that takes a queued one's
      * place, never broadcast to a display.
+     *
+     * `endsPause` (startPatch) is the operator's answer that a pause is over:
+     * a yes is sent, kept and merged as `forceCourt` is. A start without one is
+     * asked here (_askPauseEnd), which may set it on `result`.
      *
      * @param {string} compID
      * @param {string} matchID
@@ -84,6 +149,8 @@ export const matchesApi = {
     async recordScore(compID, matchID, result, password, match, opts = {}) {
         const asked = _askFirst(compID, matchID, result);
         if (asked) await asked;
+        const pauseAsked = _askPauseEnd(compID, matchID, result, match);
+        if (pauseAsked) await pauseAsked;
         _noteShownMatch(compID, match);
         const payload = toBackendMatchResult(result, match || result);
         if (result && result.forceCourt) {
@@ -138,13 +205,13 @@ export const matchesApi = {
         // states the flag counts the match it starts already holds: the
         // display reads a result naming a status that omits a count as 0
         // (mergeMatchPatch), which turned a kept 2-1 into 0-0. `startOnly` and
-        // `forceCourt` (and `confirmFinished`, and the court console's
+        // `forceCourt` (and `endsPause`, `confirmFinished`, and the court console's
         // `courtControl`, bc-sseq FR8) are request-only and stay off the display's copy.
         const _broadcastPatch = (fields) => {
             const {
                 rev: _r, revSession: _rs, changed: _ch,
                 writeId: _w, basis: _b, session: _s, forceDownstreamReopen: _f,
-                startOnly, forceCourt: _fc, confirmFinished: _cf, confirmLots: _cl, courtControl: _cc, ...rest
+                startOnly, forceCourt: _fc, endsPause: _ep, confirmFinished: _cf, confirmLots: _cl, courtControl: _cc, ...rest
             } = fields || {};
             if (startOnly) {
                 for (const k of START_BROADCAST_DROPS) delete rest[k];
@@ -188,7 +255,10 @@ export const matchesApi = {
         });
         // A write the court console's gate refused (court_control.jsx) was
         // never queued, so no display is shown it (bc-sseq FR9).
-        if (!writeCourtNotHeld(answer)) _broadcastPatch(payload);
+        if (!writeCourtNotHeld(answer)) {
+            _broadcastPatch(payload);
+            if (isRunning) _noteStartMade(_revKey(compID, matchID), match, answer);
+        }
         return answer;
     },
     // T093–T095: kiken / fusenpai / fusensho / daihyosen: server auto-fills
@@ -255,6 +325,7 @@ export const matchesApi = {
             payload, password, onRefusal: opts && opts.onRefusal, was: opts && opts.was,
         });
         if (writeCourtNotHeld(answer)) return answer;
+        if (payload.stopsRunning) _startsMade.delete(_revKey(compID, matchID));
         _emitLocalMatchPatch(compID, matchID, { court });
         if (opts && opts.stopsRunning && opts.match) {
             const oldCourt = (opts.was && opts.was.court) || opts.match.court || '';
@@ -275,6 +346,7 @@ export const matchesApi = {
         // and flag counts), lets a display on this machine show the send back
         // at once, and the bout running again when it does not land.
         const match = opts && opts.match;
+        if (!writeCourtNotHeld(answer)) _startsMade.delete(_revKey(compID, matchID));
         if (match && !writeCourtNotHeld(answer)) {
             _attachSendBackDisplayPutBack(compID, matchID, match, answer);
         }

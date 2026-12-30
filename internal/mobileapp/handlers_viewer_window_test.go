@@ -215,6 +215,83 @@ func TestViewerWindow_CutsMatchesAndRosterAndCounts(t *testing.T) {
 	}
 }
 
+// The window carries what the home's estimate walks through and the board does
+// not list: a knockout match still waiting for its sides ahead of one it does
+// list, and the finished matches that say whether a pause is over, with the
+// start and the answer they were given.
+func TestViewerWindow_CarriesWhatTheEstimateWalksThrough(t *testing.T) {
+	fixWindowClock(t)
+	r, store, _, _, _ := setupTestRouter(t)
+	require.NoError(t, store.SaveTournament(&state.Tournament{Name: "T", Password: "p", Date: vwtToday}))
+
+	finished := func(id, at, finishedAt string) state.MatchResult {
+		m := vwtPoolMatch(id, 1, 2, state.MatchStatusCompleted, at)
+		m.ModifiedAt = vwtStamp(t, finishedAt)
+		return m
+	}
+	ended := finished("Pool A-1", "08:40", "09:10")
+	ended.StartedAt, ended.EndedPause = vwtStamp(t, "09:00"), true
+	fusensho := finished("Pool A-4", "09:10", "09:25")
+	fusensho.Decision, fusensho.Winner, fusensho.WinnerID = "fusensho", fusensho.SideA, fusensho.SideAID
+	// Shiaijo B's three next places are taken, so the first round of the
+	// knockout is not in the window and brings in no next round.
+	onB := func(id, at string) state.MatchResult {
+		m := vwtPoolMatch(id, 3, 4, state.MatchStatusScheduled, at)
+		m.Court = "B"
+		return m
+	}
+	vwtPoolComp(t, store, "pools", []state.MatchResult{
+		finished("Pool A-0", "08:30", "08:39"),
+		ended,
+		finished("Pool A-2", "08:50", "09:18"),
+		finished("Pool A-3", "09:00", "09:24"),
+		fusensho,
+		vwtPoolMatch("Pool A-5", 3, 4, state.MatchStatusScheduled, "11:30"),
+		onB("Pool A-6", "14:00"), onB("Pool A-7", "14:10"), onB("Pool A-8", "14:20"),
+	})
+
+	require.NoError(t, store.SaveCompetition(&state.Competition{
+		ID: "ko", Name: "Knockout", Kind: "individual", Format: state.CompFormatKnockout,
+		Status: state.CompStatusKnockout, StartTime: "09:00", Date: vwtToday, Courts: []string{"A", "B"},
+	}))
+	require.NoError(t, store.SaveParticipants("ko", []domain.Player{
+		{ID: vwtID(1), Name: "Player 1", Dojo: "Dojo 1"}, {ID: vwtID(2), Name: "Player 2", Dojo: "Dojo 2"},
+		{ID: vwtID(3), Name: "Player 3", Dojo: "Dojo 3"}, {ID: vwtID(4), Name: "Player 4", Dojo: "Dojo 4"},
+	}))
+	first := func(id string, a, b int, at string) state.BracketMatch {
+		return state.BracketMatch{
+			ID: id, Court: "B", Status: state.MatchStatusScheduled, ScheduledAt: at,
+			SideA: "Player " + strconv.Itoa(a), SideAID: vwtID(a), SideB: "Player " + strconv.Itoa(b), SideBID: vwtID(b),
+		}
+	}
+	require.NoError(t, store.SaveBracket("ko", &state.Bracket{Rounds: [][]state.BracketMatch{
+		{first("m-r1-0", 1, 2, "15:00"), first("m-r1-1", 3, 4, "15:10")},
+		{{
+			ID: "m-r2-0", Court: "A", Status: state.MatchStatusScheduled, ScheduledAt: "11:00",
+			SideA: "Winner of r1-m1", SideB: "Winner of r1-m2",
+		}},
+	}}))
+
+	items := windowItems(t, r)
+	pools := items["pools"]
+	assert.Equal(t, []string{"Pool A-1", "Pool A-3", "Pool A-4", "Pool A-5", "Pool A-6", "Pool A-7", "Pool A-8"}, matchIDs(pools.PoolMatches),
+		"the last bout, the fusensho after it and the match that ended the pause")
+	for _, m := range pools.PoolMatches {
+		if m.ID == ended.ID {
+			assert.Equal(t, ended.StartedAt, m.StartedAt)
+			assert.True(t, m.EndedPause)
+		}
+	}
+
+	ko := items["ko"]
+	require.NotNil(t, ko.Bracket)
+	require.Len(t, ko.Bracket.Rounds, 2)
+	assert.Empty(t, ko.Bracket.Rounds[0])
+	require.Len(t, ko.Bracket.Rounds[1], 1, "it waits on Shiaijo A ahead of the pool match the board lists")
+	assert.Equal(t, "m-r2-0", ko.Bracket.Rounds[1][0].ID)
+	assert.Equal(t, viewerWindowCounts{Total: 2}, *ko.MatchCounts, "a match with a side to come is not counted")
+}
+
 // The answer is judged and stamped as the list is: no-store, the event seq
 // the build began at, and 401 for a password sent but wrong.
 func TestViewerWindow_NamesTheEventSeqAndIsNeverCached(t *testing.T) {

@@ -476,6 +476,7 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
             chimeMuted={chimeMuted}
             onBellToggle={handleBellToggle}
             onFirstAdd={chimeMuted ? handleBellToggle : undefined}
+            paceLookup={paceLookup}
           />
 
           {board.shown && <HomeBoard courts={board.courts} courtFilter={courtFilter} paceLookup={paceLookup} onOpen={openMatch} />}

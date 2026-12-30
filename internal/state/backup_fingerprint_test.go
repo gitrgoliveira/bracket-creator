@@ -93,6 +93,7 @@ func TestFingerprint_StampFieldsZeroed(t *testing.T) {
 			Winner: "Sato Ken", WinnerID: "pa", IpponsA: ippons, IpponsB: []string{},
 			Status: MatchStatusCompleted, Court: "A",
 			ModifiedAt: stamp, GroupStamps: map[string]int64{"points": stamp, "result": stamp}, ScoreVersion: version,
+			StartedAt: stamp,
 		}}
 	}
 	savePool := func(results []MatchResult) func(t *testing.T, s *Store) []byte {
@@ -107,6 +108,7 @@ func TestFingerprint_StampFieldsZeroed(t *testing.T) {
 			ID: "m-r1-0", SideA: "Sato Ken", SideB: "Ito Haru", SideAID: "pa", SideBID: "pb",
 			Winner: winner, Status: MatchStatusCompleted, Court: "A",
 			ModifiedAt: stamp, GroupStamps: map[string]int64{"result": stamp}, ScoreVersion: version,
+			StartedAt: stamp,
 		}}}}
 	}
 	saveBracket := func(b *Bracket) func(t *testing.T, s *Store) []byte {

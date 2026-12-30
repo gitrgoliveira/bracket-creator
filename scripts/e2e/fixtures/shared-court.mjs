@@ -15,7 +15,7 @@ import { createCompetition } from './wizard.mjs';
 import { generateDraw, pasteRoster, startCompetition } from './competition.mjs';
 import { correctCompleted } from './individual.mjs';
 import { EXPECT_TIMEOUT_MS, OPERATOR_DEVICE, PUBLIC_DEVICE } from './devices.mjs';
-import { rendered } from './pace.mjs';
+import { rendered, settled } from './pace.mjs';
 import { ensureCoarse } from './pointer.mjs';
 import { INLINE_EDITOR } from './scoring.mjs';
 import { UP_NEXT, WAITING_ROWS, inlineEditor, sides, waitingRows } from './shiaijo.mjs';
@@ -25,15 +25,16 @@ import * as T from './team.mjs';
 // `page` fixture does for the test's own page) or a spectator phone, on this
 // file's server. Each is a separate browser context, so two of them are two
 // devices: separate storage, separate event streams. The caller closes
-// `page.context()`.
-export async function operatorDevice(browser, base) {
-  const ctx = await browser.newContext({ ...OPERATOR_DEVICE, baseURL: base });
+// `page.context()`. `options` are context options of the caller's own, such as
+// the timezoneId of a journey that runs in another time zone.
+export async function operatorDevice(browser, base, options = {}) {
+  const ctx = await browser.newContext({ ...OPERATOR_DEVICE, ...options, baseURL: base });
   const page = await ctx.newPage();
   await ensureCoarse(page);
   return page;
 }
-export async function publicDevice(browser, base) {
-  const ctx = await browser.newContext({ ...PUBLIC_DEVICE, baseURL: base });
+export async function publicDevice(browser, base, options = {}) {
+  const ctx = await browser.newContext({ ...PUBLIC_DEVICE, ...options, baseURL: base });
   return ctx.newPage();
 }
 
@@ -97,9 +98,18 @@ export async function seedCompetitions(page, specs) {
   return { ids, defaults };
 }
 
-// Every row of a competition's Scores tab as the operator reads it: time,
-// match label, court, both names and the button it offers. The pairings and
-// courts the draw produced come from here.
+// The estimate a match shows inside `loc`, as a person sees it ("~13:20"), or
+// '' when it shows its planned time alone. Every screen draws it alike
+// (PaceTime, court_pace.jsx).
+export async function estimateIn(loc) {
+  const shown = await loc.locator('.pace-projected > [aria-hidden="true"]').allInnerTexts();
+  return (shown[0] || '').trim();
+}
+
+// Every row of a competition's Scores tab as the operator reads it: the planned
+// time, the estimate beside it ('' when none), match label, court, both names
+// and the button it offers. The pairings and courts the draw produced come from
+// here.
 export async function readScoresTab(page, id) {
   await page.goto(`/admin/competition/${encodeURIComponent(id)}/scores`);
   return readScoresRows(page);
@@ -118,6 +128,7 @@ export async function readScoresRows(page) {
     const btn = [...r.querySelectorAll('button')].map((b) => b.textContent.trim()).find((t) => t === 'Score' || t === 'Correct') || '';
     return {
       time: txt('.score-edit-row__time'),
+      estimate: txt('.score-edit-row__times .pace-projected > [aria-hidden="true"]'),
       label: txt('.score-edit-row__matchno'),
       court: txt('.score-edit-row__court'),
       shiro: names[0] || '',
@@ -171,7 +182,9 @@ export const nextFromText = (page) => lineText(nextFromLine(page));
 // Everything the console says about what this court is doing, in one record
 // for an audit row: the competition shown and the picker's choices, Next (with
 // its From line), the queue, the live bout in the editor, the "Also waiting
-// here" line, the "Another bout is running" alert and the done state.
+// here" line, the "Another bout is running" alert and the done state. A queue
+// row's `head` is its line without the estimate, which moves with the clock;
+// `estimate` is that estimate ('' when none).
 export async function courtState(page) {
   return page.evaluate(({ UP_NEXT, WAITING_ROWS, INLINE_EDITOR }) => {
     const text = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : null);
@@ -179,7 +192,14 @@ export async function courtState(page) {
     const picker = document.querySelector('select[aria-label="Select competition to officiate"]');
     const card = document.querySelector(UP_NEXT);
     const ed = document.querySelector(INLINE_EDITOR);
-    const rows = (sel) => [...document.querySelectorAll(sel)].map((r) => ({ head: text(r.querySelector('.shiaijo-qrow__time')), names: names(r) }));
+    const rowHead = (r) => {
+      const line = r.querySelector('.shiaijo-qrow__time')?.cloneNode(true);
+      line?.querySelectorAll('.pace-projected').forEach((e) => e.remove());
+      return line ? text(line).replace(' ,', ',') : null;
+    };
+    const rows = (sel) => [...document.querySelectorAll(sel)].map((r) => ({
+      head: rowHead(r), estimate: text(r.querySelector('.shiaijo-qrow__time .pace-projected > [aria-hidden="true"]')) || '', names: names(r),
+    }));
     const alsoRunning = document.querySelector('.shiaijo-also-running');
     const empty = document.querySelector('.shiaijo__main > .empty:not(.shiaijo__placeholder)');
     return {
@@ -241,6 +261,28 @@ export async function startWaitingOf(page, comp) {
 // competition is live there: individual.mjs correctCompleted, reading the live
 // bout with liveBout, since the default reader sees the individual board only.
 export const correctAcross = (page, pair) => correctCompleted(page, pair, { readLive: liveBout });
+
+// The question a start asks before it ends a pause on its shiaijo
+// (pause_end_confirm.jsx), by its title ("End Lunch on Shiaijo A?", "Is Lunch
+// over on Shiaijo A?"). Waits for it and returns its message and its buttons'
+// labels, leaving it open for the caller to answer.
+export async function pauseQuestion(page, title) {
+  const dialog = page.getByRole('dialog', { name: title, exact: true });
+  await expect(dialog).toBeVisible();
+  return {
+    message: (await dialog.locator('.dialog-msg').innerText()).trim(),
+    buttons: (await dialog.locator('.modal__foot button').allInnerTexts()).map((t) => t.trim()),
+  };
+}
+
+// Answer that question with the button labelled `label`, once the bounce
+// window of its opening has passed (fixtures/pace.mjs).
+export async function answerPauseQuestion(page, title, label) {
+  const dialog = page.getByRole('dialog', { name: title, exact: true });
+  await settled(dialog);
+  await dialog.getByRole('button', { name: label, exact: true }).tap();
+  await expect(dialog).toHaveCount(0);
+}
 
 // A waiting row of the queue (Upcoming, not the Next card) naming both
 // competitors of a pairing.

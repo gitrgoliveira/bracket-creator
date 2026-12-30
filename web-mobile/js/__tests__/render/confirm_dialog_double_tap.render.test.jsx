@@ -14,7 +14,7 @@
 import React from 'react';
 import { render, act, cleanup, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { DialogHost, confirmDialog, Modal } from '../../ui.jsx';
+import { DialogHost, confirmDialog, dialogIsOpen, Modal } from '../../ui.jsx';
 import { TAP_BOUNCE_MS } from '../../tap_guard.jsx';
 import { pointerTap, keyboardClick } from '../helpers/tap_events.js';
 
@@ -22,11 +22,11 @@ import { pointerTap, keyboardClick } from '../helpers/tap_events.js';
 // next test's dialog, and must not write into that test's result.
 let outcome;
 
-function Harness({ sink }) {
+function Harness({ sink, ask }) {
   return (
     <div>
       <button type="button" data-testid="trigger" onClick={() => {
-        confirmDialog({ title: 'Add Alice?', message: 'Sure?', confirmLabel: 'Go' })
+        confirmDialog({ title: 'Add Alice?', message: 'Sure?', confirmLabel: 'Go', ...ask })
           .then((r) => { sink.value = r; });
       }}>Add</button>
       <DialogHost />
@@ -93,6 +93,61 @@ describe('a confirm opened by a tap', () => {
     await wait(30);
     await keyboardClick(screen.getByText('Go'));
     expect(outcome.value).toBe(true);
+  });
+});
+
+// bc-late: a caller can name a third choice, which answers "third". Every other
+// caller still gets true or false (the tests above) and no third button.
+describe('a confirm with a third choice', () => {
+  const three = { thirdLabel: 'Go later' };
+  const labels = (container) => [...container.querySelectorAll('.modal__foot button')].map((b) => b.textContent);
+
+  it('stands between the cancel and the confirm, and only when it is named', async () => {
+    const { container } = render(<Harness sink={outcome} ask={three} />);
+    await pointerTap(screen.getByTestId('trigger'));
+    expect(labels(container)).toEqual(['Cancel', 'Go later', 'Go']);
+    cleanup();
+    const plain = render(<Harness sink={outcome} />);
+    await pointerTap(screen.getByTestId('trigger'));
+    expect(labels(plain.container)).toEqual(['Cancel', 'Go']);
+  });
+
+  it('answers "third" on a deliberate tap, never on the bounce of the tap that opened it', async () => {
+    const { container } = render(<Harness sink={outcome} ask={three} />);
+    await pointerTap(screen.getByTestId('trigger'));
+    await wait(30);
+    await pointerTap(screen.getByText('Go later'));
+    expect(outcome.value).toBe('unresolved');
+    await wait(TAP_BOUNCE_MS + 50);
+    await pointerTap(screen.getByText('Go later'));
+    expect(outcome.value).toBe('third');
+    expect(backdrop(container)).toBeNull();
+  });
+
+  it('still answers true on confirm and false on cancel', async () => {
+    for (const [label, answer] of [['Go', true], ['Cancel', false]]) {
+      outcome = { value: 'unresolved' };
+      render(<Harness sink={outcome} ask={three} />);
+      await pointerTap(screen.getByTestId('trigger'));
+      await wait(TAP_BOUNCE_MS + 50);
+      await pointerTap(screen.getByText(label));
+      expect(outcome.value).toBe(answer);
+      cleanup();
+    }
+  });
+});
+
+describe('dialogIsOpen', () => {
+  it('is true from the request until the answer', async () => {
+    render(<Harness sink={outcome} />);
+    // Answer whatever an earlier test left open.
+    if (dialogIsOpen()) await keyboardClick(screen.getByText('Cancel'));
+    expect(dialogIsOpen()).toBe(false);
+    await pointerTap(screen.getByTestId('trigger'));
+    expect(dialogIsOpen()).toBe(true);
+    await wait(TAP_BOUNCE_MS + 50);
+    await pointerTap(screen.getByText('Cancel'));
+    expect(dialogIsOpen()).toBe(false);
   });
 });
 

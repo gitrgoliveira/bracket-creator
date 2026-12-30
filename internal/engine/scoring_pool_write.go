@@ -39,12 +39,14 @@ import (
 // and not "stale" (superseded), but "this winner doesn't correspond to
 // either competitor in this match" -- and the caller maps it to 400, not 409.
 func applyPoolWrite(stored, result *state.MatchResult, policy matchWritePolicy, comp *state.Competition) (mismatch, superseded, inherited bool, err error) {
-	return applyPoolWriteLog(stored, result, policy, comp, nil)
+	return applyPoolWriteLog(stored, result, policy, comp, nil, false)
 }
 
 // applyPoolWriteLog is applyPoolWrite with the match's score event log, which
-// a scoring snapshot is replayed onto (mergeByReplay).
-func applyPoolWriteLog(stored, result *state.MatchResult, policy matchWritePolicy, comp *state.Competition, lines []state.ScoreLogLine) (mismatch, superseded, inherited bool, err error) {
+// a scoring snapshot is replayed onto (mergeByReplay), and the operator's
+// answer that the pause is over (ForceOptions.EndsPause), kept when the write
+// starts the match.
+func applyPoolWriteLog(stored, result *state.MatchResult, policy matchWritePolicy, comp *state.Competition, lines []state.ScoreLogLine, endsPause bool) (mismatch, superseded, inherited bool, err error) {
 	// reconcileSides BACKFILLS omitted sides as a side effect and only reports
 	// the mismatch, so it must run under both policies; hoisted out of the
 	// condition below because folding it into a short-circuit would let a later
@@ -127,11 +129,18 @@ func applyPoolWriteLog(stored, result *state.MatchResult, policy matchWritePolic
 	}
 	prior := derivedScoreOf(stored.IpponsA, stored.IpponsB, stored.MarkIDs, stored.SubResults, stored.ScoreVersion, stored.EventSeqs)
 	priorTurnedAway, priorReplaced := stored.TurnedAway, stored.ReplacedResult
+	was := startStateOf(stored)
 	*stored = *result
 	// The write's own merge inputs and report stay on the incoming result for
 	// the caller; the stored copy must not carry them to a later writer.
 	stored.ClearRequestFields()
 	stored.GroupStamps = state.CloneGroupStamps(result.GroupStamps)
+	// When the match started follows the status, never the payload. A restore
+	// replays the snapshot's, which the overwrite above has already put back.
+	if policy != matchWriteRestore {
+		was.settle(stored, endsPause)
+		result.StartedAt, result.EndedPause = stored.StartedAt, stored.EndedPause
+	}
 	// The mark ids and the event-log version are the replay's alone
 	// (bc-evts): only its derived write (DoorEvent) sets them, and its
 	// version only grows. Any other write is built by a client (or from

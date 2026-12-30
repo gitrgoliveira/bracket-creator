@@ -1377,8 +1377,8 @@ function App({ launchConfig = null } = {}) {
   // refetch that keeps shared-court pace drift current runs on the same period
   // from the SSE effect below, through its gates and jitter. Built from
   // homeTournament so a watched match outside the home's slim window still
-  // gets its projected time in MatchViewerModal.
-  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null);
+  // gets its projected time in MatchViewerModal. Its pauses move the times too.
+  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null, homeTournament);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
 
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.

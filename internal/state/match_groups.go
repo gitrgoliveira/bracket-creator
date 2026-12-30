@@ -13,9 +13,10 @@
 // Everything else asks these, never a hand-copied field list.
 //
 // NOT groups, on purpose: the sides and their ids, court, schedule, round,
-// ReopenPending, IsOverridden and the bracket structure. Each has its own
-// writer (the draw, scheduling, the reopen, the handler's re-stamp), and none
-// is something a score write changes.
+// ReopenPending, IsOverridden, StartedAt, EndedPause and the bracket
+// structure. Each has its own writer (the draw, scheduling, the reopen, the
+// handler's re-stamp, engine/match_started_at.go), and none is something a score write
+// changes.
 package state
 
 import (
@@ -596,6 +597,18 @@ func groupStampOf(stamps map[string]int64, modifiedAt int64, group string) int64
 	// them with the bout row they sit on: until they are stamped themselves,
 	// that is their date.
 	return stamps[BoutGroup(DaihyosenSubPosition)]
+}
+
+// StoredStartStamp is the stamp of the write that put a match on the court, as
+// the match's own stamps tell it: the result group's (a start names that group
+// alone), else the match's, else 0. It never reads the clock, so the load-time
+// upgrade gives the same answer however often it runs; engine.startStampOf adds
+// the clock for a write that is happening now.
+func StoredStartStamp(groupStamps map[string]int64, modifiedAt int64) int64 {
+	if s := groupStamps[GroupResult]; s > 0 {
+		return s
+	}
+	return max(modifiedAt, 0)
 }
 
 // GroupStamp is the stored stamp of group on m (see groupStampOf).

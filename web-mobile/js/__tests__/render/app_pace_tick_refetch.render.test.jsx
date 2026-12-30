@@ -2,7 +2,7 @@ import React from 'react';
 import { act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { mountApp, settle, propsProbe } from '../helpers/mount_app.js';
-import { PACE_TICK_MS } from '../../court_pace.jsx';
+import { PACE_TICK_MS, paceDisplayOf } from '../../court_pace.jsx';
 import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 
 // On a competition page the pace tick refetches the tournament every
@@ -12,6 +12,7 @@ import { HELD_PUSH_WAIT_MS } from '../../refetch_gate.jsx';
 // same moment. The delay starts at HELD_PUSH_WAIT_MS (the list gate's window,
 // createRefetchGate, refetch_gate.jsx), so even a zero draw lands after it.
 
+const sse = { emit: null };
 const page = propsProbe(() => <div data-testid="viewer-competition" />);
 
 const STUBBED_GLOBALS = {
@@ -25,7 +26,7 @@ const STUBBED_GLOBALS = {
       config: { id, name: 'Open', kind: 'individual', format: 'league', status: 'pools', courts: ['A'], date: '2026-11-01' },
       pools: [], poolMatches: [], standings: {}, bracket: null,
     })),
-    subscribeToEvents: vi.fn(() => () => {}),
+    subscribeToEvents: vi.fn((onEvent) => { sse.emit = onEvent; return () => {}; }),
     reconnectEvents: vi.fn(),
     resumeAfterAuth: vi.fn(),
   },
@@ -69,6 +70,49 @@ afterAll(() => {
   if (unmount) unmount();
   intervalSpy.mockRestore();
   clearSpy.mockRestore();
+});
+
+describe('the estimates the app hands its public pages', () => {
+  it("count the tournament's pauses, and a changed pause moves them without a reload", async () => {
+    const day = '29-10-2026';
+    const at = (h, m) => new Date(2026, 9, 29, h, m, 0).getTime();
+    // A clock that reads 12:30 on that day and keeps moving.
+    const shift = at(12, 30) - Date.now();
+    const realNow = Date.now;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + shift);
+    const tournament = (length) => ({
+      name: 'T', date: day, durationDays: 1, courts: ['A'],
+      pauses: [{ name: 'Lunch', start: '12:00', length, day: 0 }],
+    });
+    const tournaments = window.API.fetchTournament.getMockImplementation();
+    const competitions = window.API.fetchCompetitions.getMockImplementation();
+    window.API.fetchCompetitions.mockImplementation(async () => [{
+      id: 'c1', name: 'Open', date: day, slotMinutes: 10, bracket: null,
+      poolMatches: [
+        // Finished 20 minutes late, so Lunch is expected from 12:20 for its full length.
+        { id: 'm1', court: 'A', status: 'completed', scheduledAt: '11:50', startedAt: at(12, 10), modifiedAt: at(12, 20) },
+        { id: 'm2', court: 'A', status: 'scheduled', scheduledAt: '13:00' },
+      ],
+    }]);
+    const saved = async (length) => {
+      window.API.fetchTournament.mockImplementation(async () => tournament(length));
+      await act(async () => { sse.emit({ type: 'tournament_updated', data: null }); });
+      await gateWait();
+      await settle();
+      return paceDisplayOf(page.props.paceLookup, 'c1', 'm2')?.text;
+    };
+    // The lowest draw of the gate's delay, so each push is read within gateWait.
+    const draw = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try {
+      expect(await saved('1h30m')).toBe('~13:50');
+      expect(await saved('2h')).toBe('~14:20');
+    } finally {
+      draw.mockRestore();
+      clock.mockRestore();
+      window.API.fetchTournament.mockImplementation(tournaments);
+      window.API.fetchCompetitions.mockImplementation(competitions);
+    }
+  });
 });
 
 describe('the pace tick refetch', () => {

@@ -51,11 +51,17 @@ import { GROUP_RESULT } from './match_groups.jsx';
 // group alone (match_groups.jsx): the server keeps every other group of the
 // match as stored, the score a send-back kept included.
 //
+// endsPause (bc-late): the operator's answer to the question asked before a start
+// ends a pause (pause_end_confirm.jsx), true or false. Either one says the
+// question was dealt with, so API.recordScore does not ask it again; only a yes
+// goes on the wire. Left out when the caller did not ask, and recordScore asks.
+//
 // The court console and the Scores tab both import it from here; it is not
 // published on `window`.
-export function startPatch() {
+export function startPatch(endsPause) {
     return {
         startOnly: true,
+        ...(typeof endsPause === 'boolean' ? { endsPause } : {}),
         changed: [GROUP_RESULT],
         status: "running", winner: null, ipponsA: [], ipponsB: [], hansokuA: 0, hansokuB: 0,
         score: { type: "ippon", winnerPts: 0, loserPts: 0, ippons: [], fouls: { a: 0, b: 0 }, live: true, corrected: false },
@@ -84,6 +90,11 @@ export const START_CLOCK_SKEW_MESSAGE = "Could not start: " + CLOCK_SKEW_REASON_
 // newer change." A superseded start with NO held group is not this sentence at
 // all: see classifyStartOutcome.
 export const START_SUPERSEDED_MESSAGE = notSavedText({ lead: 'Not started', reason: SUPERSEDED_REASON, advice: SUPERSEDED_ADVICE });
+
+// The sentence for a start the operator kept back when asked about a pause
+// (pause_end_confirm.jsx, Not yet). True of both questions: the pause may go on,
+// or its answer may still be open.
+export const START_KEPT_FOR_PAUSE = "Not started yet. Nothing was changed.";
 
 // The sentence for a thrown start that carries none of its own.
 export const START_FAILED_MESSAGE = "Could not start the match: check eligibility and try again.";

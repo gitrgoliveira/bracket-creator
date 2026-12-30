@@ -261,6 +261,8 @@ function formatLabelShort(format) {
 //
 // Contract preserved from the natives they replace:
 //   confirmDialog  → resolves true on confirm, false on cancel/Escape/backdrop.
+//                    A caller that names a third choice (thirdLabel) can also
+//                    get "third"; every other caller only true or false.
 //   promptDialog   → resolves the typed string on OK, or null on cancel/Escape/
 //                    backdrop (an empty submit resolves null, matching the old
 //                    `pw ? pw: null` callers).
@@ -285,6 +287,13 @@ function _setDialogReq(req) {
   _dialogListeners.forEach((fn) => fn(_dialogReq));
 }
 
+// dialogIsOpen: whether a confirm or prompt is open. The app holds one at a
+// time, and a second one would cancel the first unseen, so what acts by itself
+// asks this before it opens one.
+function dialogIsOpen() {
+  return _dialogReq !== null;
+}
+
 function confirmDialog(opts = {}) {
   const o = typeof opts === "string" ? { message: opts } : (opts || {});
   return new Promise((resolve) => {
@@ -293,6 +302,7 @@ function confirmDialog(opts = {}) {
       title: o.title || "Please confirm",
       message: o.message || "",
       confirmLabel: o.confirmLabel || "Confirm",
+      thirdLabel: o.thirdLabel || "",
       cancelLabel: o.cancelLabel || "Cancel",
       danger: !!o.danger,
       // The safe answer is the default: the cancel button is the filled one and
@@ -438,6 +448,8 @@ function DialogHost() {
     close(req.kind === "confirm" ? true : (value || null));
   };
 
+  const onThird = () => close("third");
+
   // Escape-to-cancel is handled ON the dialog container (not via the global
   // useEscapeToClose window listener). The dialog frequently opens on top of a
   // surface that ALSO has a window-level Escape handler (e.g. the scoring
@@ -481,6 +493,7 @@ function DialogHost() {
         </div>
         <div className="modal__foot">
           <button type="button" className={`btn ${req.cancelIsDefault ? "btn--primary" : "btn--ghost"}`} data-default={req.cancelIsDefault || undefined} disabled={busy} onClick={onCancel}>{req.cancelLabel}</button>
+          {req.thirdLabel && <button type="button" className="btn" onClick={onThird}>{req.thirdLabel}</button>}
           <button type="button" className={`btn ${req.danger ? "btn--danger" : req.cancelIsDefault ? "" : "btn--primary"}`} disabled={busy} onClick={onConfirm}>{busy && <span className="spinner" />}{req.confirmLabel}</button>
         </div>
       </div>
@@ -754,7 +767,7 @@ function prefersReducedMotion() {
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export { prefersReducedMotion, FieldError, StatusBadge, formatDate, Toast, StableInput, pluralize, useEscapeToClose, useClickOutside, isTextEntry, isInteractiveTarget, formatAdminHeaderSub, formatViewerHeaderMeta, confirmDialog, promptDialog, DialogHost, Icon, LoadingSpinner, EmptyState, ShiaijoCountNotes, Modal, ShareLinkBody, CopyLinkButton };
+export { prefersReducedMotion, FieldError, StatusBadge, formatDate, Toast, StableInput, pluralize, useEscapeToClose, useClickOutside, isTextEntry, isInteractiveTarget, formatAdminHeaderSub, formatViewerHeaderMeta, confirmDialog, dialogIsOpen, promptDialog, DialogHost, Icon, LoadingSpinner, EmptyState, ShiaijoCountNotes, Modal, ShareLinkBody, CopyLinkButton };
 
 // copyToClipboard: the clipboard half of ShareLinkModal above, the one sheet
 // that copies anything. It lived in admin_shell.jsx until the watchlist

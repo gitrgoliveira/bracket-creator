@@ -100,6 +100,10 @@ func bracketMatchAsResult(bm *state.BracketMatch) *state.MatchResult {
 		// The result the court's result replaced (bc-sseq FR8), the replay's
 		// like the turned-away taps.
 		ReplacedResult: bm.ReplacedResult.Clone(),
+		// When the match started and the answer kept beside it, so a rollback
+		// puts back the start the rejected write took away or gave.
+		StartedAt:  bm.StartedAt,
+		EndedPause: bm.EndedPause,
 	}
 }
 

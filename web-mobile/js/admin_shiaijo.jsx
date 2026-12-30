@@ -43,7 +43,7 @@ import {
 // one component that renders the note plus that action across every surface.
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
-import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
+import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, withOwnTimes, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
@@ -54,6 +54,7 @@ import { useCourtStart, ShiaijoUpNextCard } from './admin_shiaijo_start.jsx';
 import { useCourtCalls } from './admin_shiaijo_calls.jsx';
 import { useCourtMoves, ShiaijoConfirms } from './admin_shiaijo_moves.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
+import { notePauseEndTournament } from './pause_end_confirm.jsx';
 // One tab runs each shiaijo (bc-sseq FR9): the mark under the top bar, Take
 // control, and the check every console handler below makes before it writes.
 import { useShiaijoControl, ShiaijoControlBar, ShiaijoViewOnlyReason, courtControlIdle, refusedNotHeld } from './admin_shiaijo_control.jsx';
@@ -571,7 +572,31 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // match here asks whether to start the competition.
     useEffect(() => { noteFirstResultCompetitions(courtCompetitions, tournament); }, [courtCompetitions, tournament]);
 
-    const paceLookup = useCourtPaceLookup(courtCompetitions);
+    // The starts this console made, by match key: { at, startedAt, endsPause },
+    // `at` the stamp of the copy it started from, `endsPause` the operator's
+    // answer that the pause is over (startMatch). They are kept past the next
+    // start, unlike startedFrom, so a pause ended here stays over on a tablet
+    // that is offline; a start refused or discarded goes (forgetOwnStart).
+    const [ownStarts, setOwnStarts] = useState({});
+    const forgetOwnStart = (key) => setOwnStarts(({ [key]: gone, ...rest }) => rest);
+    // The console's times, and the question asked before a start ends a pause
+    // (pause_end_confirm.jsx), read the court with what was done here and the
+    // feed does not show yet (withOwnTimes).
+    const timedCompetitions = useMemo(
+        () => withOwnTimes(courtCompetitions, ownStarts, ownMoveOf),
+        [courtCompetitions, ownStarts, ownMoveOf]
+    );
+    useEffect(() => { notePauseEndTournament(tournament, timedCompetitions); }, [tournament, timedCompetitions]);
+    // The console held this shiaijo's matches alone: the page shown after it
+    // is asked about the whole tournament again.
+    const tournamentRef = useRef(tournament);
+    useEffect(() => { tournamentRef.current = tournament; }, [tournament]);
+    useEffect(() => () => notePauseEndTournament(tournamentRef.current), []);
+    // The same, noted as the question is about to be asked: a finish made in
+    // this tick is in the outbox before the page has rendered it.
+    const notePauseEndNow = () => notePauseEndTournament(tournament, withOwnTimes(courtCompetitions, ownStarts, readOwnMove));
+
+    const paceLookup = useCourtPaceLookup(timedCompetitions, tournament);
 
     // The key of the start in flight (a pick still deferring the running bout
     // included), for the rendering only (Starting…): the start hook's guards
@@ -950,17 +975,25 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
         if (refusedNotHeld(controlRef)) return;
         setLineupKey(matchKey(m));
     };
+    // The competition a Start on another competition's match switched the
+    // console from (startSwitching): a Not yet to the pause question changes
+    // nothing, so it is shown again (onPauseKept).
+    const switchedFromRef = useRef(null);
+    const onPauseKept = () => {
+        if (switchedFromRef.current) setSelectedCompId(switchedFromRef.current);
+        switchedFromRef.current = null;
+    };
     // The start, pick and correct flow (useCourtStart, admin_shiaijo_start.jsx),
     // called once the court's live bout, the open correction and the selected
     // match are known. It binds latestRef in its own layout effect.
     const {
-        pickingRef, refusalNotice, startNoticeFor, startMatch, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     } = useCourtStart({
         court, password, showToast, onEditScore, mountedRef, editorUnsavedRef, leaveEditorConfirmed,
         allMatches, courtMatchesRaw, liveHere, liveBout, openCorrection, selectedMatch, isStartedSnapshot,
         startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
-        markSentBackHere, controlRef,
+        setOwnStarts, forgetOwnStart, notePauseEndNow, onPauseKept, markSentBackHere, controlRef,
     });
     // Call to court and its withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
@@ -1101,7 +1134,9 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // competition picker makes by hand, so what the console shows follows the
     // bout the operator starts. The start itself is the usual tap (tapStart).
     const startSwitching = (m, ev) => {
-        if (m && m.compId && m.compId !== effectiveCompId) setSelectedCompId(m.compId);
+        const switches = !!(m && m.compId && m.compId !== effectiveCompId);
+        switchedFromRef.current = switches ? effectiveCompId : null;
+        if (switches) setSelectedCompId(m.compId);
         tapStart(m, ev);
     };
 
@@ -1414,7 +1449,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     onMove={moveMatch} onEnterLineup={openLineup}
                                     onPick={startSwitching} noticeFor={(m) => startNoticeFor(matchKey(m))}
                                     onCall={callToCourt} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
-                                    scheduled={queueList}
+                                    scheduled={queueList} paceLookup={paceLookup}
                                     password={password}
                                 />
                             )}
@@ -1629,7 +1664,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                             if (next) {
                                                 // Queued after the finish (X1): the server never
                                                 // sees this start while the finish is still out.
-                                                await startMatch(next, { after: writeQueueKey(res) });
+                                                await startNext(next, writeQueueKey(res));
                                             }
                                         } catch (_e) { /* keep panel */ }
                                         // The finish write's answer, as the editor needs it (a partial
@@ -1663,7 +1698,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         const next = nextToStartAfter(selectedMatch, sideBarredByDecision(result, selectedMatch));
                                         if (next) {
                                             // Queued after the decision (X1).
-                                            await startMatch(next, { after: writeQueueKey(result) });
+                                            await startNext(next, writeQueueKey(result));
                                         }
                                     }}
                                     password={password}

@@ -3090,8 +3090,17 @@ a:hover {
   padding: 14px 22px;
   border-top: 1px solid var(--line);
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* A dialog's words can hold a name the organiser typed (a pause, a competition),
+   so one long word breaks instead of running past the dialog on a phone. */
+.modal__title,
+.modal__foot .btn,
+.dialog-msg {
+  overflow-wrap: anywhere;
 }
 
 .modal__close {
@@ -6321,6 +6330,14 @@ tbody .kq-row .kq-name {
   font-weight: 600;
 }
 
+/* The planned time and the estimate beside it: the estimate wraps under the plan
+   in the 56px column, and stands beside it on a phone's full-width row. */
+.score-edit-row__times {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+
 /* The knockout match number, under the time. Same mono face as the time so the
    two read as one identifying block, but lighter: the number identifies the
    match, it does not compete with the competitors' names. */
@@ -8467,6 +8484,14 @@ svg.icon-lead {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--warn);
+}
+
+/* Beside a planned time set in the mono face, the estimate takes its face and
+   size, so the two read as one pair. */
+.tw-match__meta > .pace-projected,
+.score-edit-row__times > .pace-projected {
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .field__select {
@@ -11526,6 +11551,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-size: 12px;
 }
 .shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* With the estimate beside the plan the line is too long for the narrow queue
+   column: it wraps rather than losing the match number to the "...". */
+.shiaijo-qrow__time:has(> .pace-projected) { white-space: normal; overflow-wrap: anywhere; }
 .shiaijo-qrow__state { font-family: var(--font-mono); font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 /* Matchup: two equal name columns flanking the centre "vs", names hug centre. */
 .shiaijo-qrow__match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }

@@ -256,6 +256,233 @@
       ]
     }
   ],
+  "courtStops": [
+    {
+      "name": "a pause for every shiaijo stops each of them",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]},
+        {"court": "B", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]}
+      ]
+    },
+    {
+      "name": "a pause for one shiaijo stops only that one",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h", "courts": ["B"]}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": []},
+        {"court": "B", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]}
+      ]
+    },
+    {
+      "name": "a pause matches go on through is no stop",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Photos", "start": "12:00", "length": "30m", "matchesGoOn": true}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": []}
+      ]
+    },
+    {
+      "name": "a pause of another day is no stop",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h", "day": 1},
+          {"name": "Grading", "start": "15:00", "length": "30m", "day": 2}
+        ]
+      },
+      "date": "02-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Grading", "start": "15:00", "end": "15:30"}]}
+      ]
+    },
+    {
+      "name": "a date that is not one of the days keeps only the every-day pauses",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"},
+          {"name": "Grading", "start": "15:00", "length": "30m", "day": 1}
+        ]
+      },
+      "date": "05-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]}
+      ]
+    },
+    {
+      "name": "a start that cannot be read is no stop",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "noon", "length": "1h"},
+          {"name": "Break", "start": "", "length": "30m"},
+          {"name": "Grading", "start": " 15:00", "length": "30m"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": []}
+      ]
+    },
+    {
+      "name": "a pause with no length is no stop",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": ""},
+          {"name": "Break", "start": "15:00", "length": "0m"},
+          {"name": "Grading", "start": "16:00", "length": "soon"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": []}
+      ]
+    },
+    {
+      "name": "two pauses apart are two stops, by start",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Grading", "start": "15:00", "length": "30m"},
+          {"name": "Lunch", "start": "12:00", "length": "1h"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}, {"name": "Grading", "start": "15:00", "end": "15:30"}]}
+      ]
+    },
+    {
+      "name": "overlapping pauses are one stop, named after the last to end",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Closing ceremony", "start": "12:30", "length": "1h", "courts": ["B"]},
+          {"name": "Lunch", "start": "12:00", "length": "1h"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]},
+        {"court": "B", "expected": [{"name": "Closing ceremony", "start": "12:00", "end": "13:30"}]}
+      ]
+    },
+    {
+      "name": "a pause inside a longer one leaves the longer one its name",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "2h"},
+          {"name": "Photos", "start": "12:30", "length": "30m"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "14:00"}]}
+      ]
+    },
+    {
+      "name": "touching pauses are one stop",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"},
+          {"name": "Demonstration", "start": "13:00", "length": "30m"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Demonstration", "start": "12:00", "end": "13:30"}]}
+      ]
+    },
+    {
+      "name": "a stop one minute after another is a stop of its own",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"},
+          {"name": "Demonstration", "start": "13:01", "length": "29m"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}, {"name": "Demonstration", "start": "13:01", "end": "13:30"}]}
+      ]
+    },
+    {
+      "name": "a pause only for a shiaijo the tournament no longer has stops none",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h", "courts": ["E"]}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": []},
+        {"court": "E", "expected": []}
+      ]
+    },
+    {
+      "name": "a tournament with no date is Day 1",
+      "tournament": {
+        "date": "", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"},
+          {"name": "Grading", "start": "15:00", "length": "30m", "day": 1},
+          {"name": "Photos", "start": "16:00", "length": "30m", "day": 2}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}, {"name": "Grading", "start": "15:00", "end": "15:30"}]}
+      ]
+    },
+    {
+      "name": "a tournament with no list of shiaijo stops for a pause for every one",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 1,
+        "pauses": [
+          {"name": "Lunch", "start": "12:00", "length": "1h"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Lunch", "start": "12:00", "end": "13:00"}]}
+      ]
+    },
+    {
+      "name": "a pause that runs past midnight keeps its length",
+      "tournament": {
+        "date": "01-07-2026", "durationDays": 2, "courts": ["A", "B"],
+        "pauses": [
+          {"name": "Closing ceremony", "start": "23:30", "length": "1h"}
+        ]
+      },
+      "date": "01-07-2026",
+      "stops": [
+        {"court": "A", "expected": [{"name": "Closing ceremony", "start": "23:30", "end": "24:30"}]}
+      ]
+    }
+  ],
   "pastMidnight": [
     {
       "name": "1439 false",

@@ -316,6 +316,58 @@ export function withOwnBracketAdvances(comps, ownMoveOf) {
     return changed ? out : comps;
 }
 
+// asPlayedHere: match `m` as the estimate and the pause question read it, with
+// what this console did to it and the feed does not show yet: its own start
+// (`own`, { at, startedAt, endsPause }, over the copy stamped `at` it started
+// from), then the status move the outbox holds (`mv`). A finish carries its own
+// stamp, the time the shiaijo became free, also over a knockout row
+// withOwnBracketAdvances already reads as finished.
+function asPlayedHere(m, own, mv) {
+    let row = m;
+    if (own && own.at === m.modifiedAt && m.status !== "running") {
+        row = {
+            ...m, status: m.status === "scheduled" ? "running" : m.status, startedAt: own.startedAt, endedPause: own.endsPause,
+        };
+    }
+    if (!mv) return row;
+    if (mv.status === "completed") {
+        const shown = row.status === "completed" ? !ownStatusMoveEnded(mv, row) : ownStatusMoveHolds(mv, row);
+        if (!shown) return row;
+        const { decision } = mv.kind === "decision" ? mv.payload || {} : {};
+        return {
+            ...row, status: "completed", modifiedAt: Math.max(mv.stamp || 0, row.modifiedAt || 0), ...(decision ? { decision } : {}),
+        };
+    }
+    return ownStatusMoveHolds(mv, row) ? { ...row, status: "scheduled" } : row;
+}
+
+// withOwnTimes: the competitions the console's times and its pause question are
+// worked out from: `comps` with every match read as asPlayedHere reads it, so a
+// start made here moves the times at once, offline too. `ownStarts` holds this
+// console's starts by match key. Never what the rest of the page reads: a start
+// pin compares the feed's own stamps. Returns `comps` itself when nothing moves.
+export function withOwnTimes(comps, ownStarts, ownMoveOf) {
+    const mapKept = (list, fn) => {
+        const next = (list || []).map(fn);
+        return next.some((x, i) => x !== list[i]) ? next : list;
+    };
+    return mapKept(comps, (c) => {
+        const read = (m) => {
+            if (!m || !m.id) return m;
+            const row = { ...m, compId: c.id };
+            return asPlayedHere(m, ownStarts[matchKey(row)], ownMoveOf(row));
+        };
+        const b = c && c.bracket;
+        const poolMatches = mapKept(c && c.poolMatches, read);
+        const rounds = mapKept(b && b.rounds, (round) => mapKept(round, read));
+        const third = b && b.thirdPlaceMatch ? read(b.thirdPlaceMatch) : null;
+        const bracket = b && (rounds !== b.rounds || (third && third !== b.thirdPlaceMatch))
+            ? { ...b, rounds, ...(third ? { thirdPlaceMatch: third } : {}) }
+            : b;
+        return poolMatches === (c && c.poolMatches) && bracket === b ? c : { ...c, poolMatches, bracket };
+    });
+}
+
 // applyBronzeLoserLocal places the LOSER of a completed semifinal into the
 // client-side thirdPlaceMatch, mirroring the Go engine's bronze-seeding rule
 // (naginata only). Only acts when the scored match is in the SEMIFINAL round

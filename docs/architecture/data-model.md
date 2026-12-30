@@ -537,6 +537,8 @@ classDiagram
         +map EventSeqs
         +map TurnedAway
         +ReplacedResult ReplacedResult
+        +int64 StartedAt
+        +bool EndedPause
     }
 
     class CompetitorSide {
@@ -640,6 +642,8 @@ classDiagram
         +map EventSeqs
         +map TurnedAway
         +ReplacedResult ReplacedResult
+        +int64 StartedAt
+        +bool EndedPause
     }
 
     class SubMatchResult
@@ -669,12 +673,32 @@ These fields need explaining:
   running the match's shiai-jo displaced without having seen it. It holds that result's write
   id and stamp, and no name, so the device that recorded it recognises its own write on the
   next copy of the match it receives and tells its operator once.
+* `StartedAt` is when the match started, in milliseconds: the time of the write that put it on
+  the court. The time kept for the result cannot say it, since a finish, the next kachinuki bout
+  and a reopen all move that one.
+* `EndedPause` is true when the operator, as they started the match, answered that the pause on
+  the shiai-jo was over. It is true or absent.
 * `Recorded` is set on a kachinuki bout when the operator closes it with Record bout.
 
 `MarkIDs`, `ScoreVersion`, `EventSeqs`, `TurnedAway` and `ReplacedResult` are derived by
 replaying the match's score event log, and are stored beside the match so that a reader need
 not replay it. A score write's body can set none of them: the server drops them as it reads
-the body.
+the body. It drops `StartedAt` and `EndedPause` too.
+
+**The start follows the match's status.** One rule settles `StartedAt` and `EndedPause`
+whenever a write changes a status, in both files:
+
+| What the write does | What the match keeps |
+|---|---|
+| Leaves it waiting: a send back, a confirmed move of a running match to another court, a reopen that puts it back in the queue | Neither |
+| Starts it | The write's time, and the operator's answer when they gave one |
+| Runs a finished match again whose result was entered without a start | The write's time, and no answer |
+| Enters a result straight on a waiting match | Neither |
+| Anything else: a finish, a withdrawal, a correction, a reopen of a started match, the next kachinuki bout, a representative bout, a move of a finished match | Both, as they were |
+
+The answer arrives on the score write as `endsPause`, which belongs to that request and is never
+stored under that name. On any write that does not start the match the server drops it. In
+self-run it also drops it from a participant without the password.
 
 **`CompetitorSide` is a value object that the storage flattens.** The name is this page's
 own, chosen for clarity: no such type exists in the code, and nor does `Outcome`, which
@@ -1497,7 +1521,8 @@ truth, and an unrecognized line is never skipped or guessed at.
 The merge needs the time of each stored change to compare against, so it only works where
 those times are saved. They are saved for every match, in both files. The results file holds
 `GroupStamps` at column index 29, followed by `MarkIDs` at index 30, `ScoreVersion` at index 31,
-`EventSeqs` at index 32, `TurnedAway` at index 33 and `ReplacedResult` at index 34. The
+`EventSeqs` at index 32, `TurnedAway` at index 33 and `ReplacedResult` at index 34. `StartedAt`
+at index 35 and `EndedPause` at index 36 close the row; the merge does not read them. The
 bracket file holds them too. Saving
 them in both is what makes the rule the same wherever a match happens to be
 in the competition. A match saved before the per group times existed has only
@@ -1670,6 +1695,10 @@ Appending columns and leaving some fields unwritten are the two consequences tha
   at index 32, `TurnedAway` at index 33 and `ReplacedResult` at index 34 default to empty, 0,
   empty, empty and empty. A file written before `ReplacedResult` existed reads it empty, which
   is what it was, so it needs no migration.
+* `StartedAt` at index 35 and `EndedPause` at index 36 default to empty. A file written before
+  `StartedAt` existed is upgraded on first load, and so is `bracket.json`. A match that is running
+  takes the time kept for its result, or the match's own time when it has none. A running match
+  with no time at all stays empty, and so does a finished one, so a second load changes nothing.
 * Some fields are useful only in flight and are not written at all. Transient client revision
   markers used to discard out of order writes within a single session are one example. Others
   are a write's own id, what its writer had in view, the groups it names and the endpoint it

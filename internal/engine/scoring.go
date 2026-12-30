@@ -368,6 +368,12 @@ type ForceOptions struct {
 	// judges its own gates before the write and carries it here only so a
 	// forced score write says so beside StartOnly.
 	ForceCourt bool
+	// EndsPause is the operator's answer, on the write that starts a match,
+	// that the pause on its shiaijo is over. Kept as the match's EndedPause
+	// when the write takes the match from waiting to running, and dropped on
+	// any other write (startState.after). Request-only, like ForceCourt; an
+	// anonymous self-run caller's is stripped with it.
+	EndsPause bool
 	// NoReplayHistory leaves out the history line an exact resend of a
 	// recorded finish would otherwise add (answerExactScoreReplay). The score
 	// handler sets it for an anonymous self-run participant, whose resend
@@ -449,14 +455,15 @@ func firstForceOptions(opts []ForceOptions) ForceOptions {
 // match).
 // force (bc-kcdg) reaches ONLY the bracket branch's downstream-knockout-
 // correction guard; the pool branch has no equivalent concept and ignores it.
+// The Log variants take it on ForceOptions, with EndsPause, which both read.
 func (e *Engine) writeToPoolOrBracket(h state.StoreTx, compId, matchId string, result *state.MatchResult, policy matchWritePolicy, force bool, comp *state.Competition) (mismatch bool, reopened []ReopenedMatch, inherited bool, err error) {
-	return e.writeToPoolOrBracketLog(h, compId, matchId, result, policy, force, comp, e.snapshotScoreLog(h, compId, matchId, result, policy))
+	return e.writeToPoolOrBracketLog(h, compId, matchId, result, policy, ForceOptions{Force: force}, comp, e.snapshotScoreLog(h, compId, matchId, result, policy))
 }
 
 // writeToPoolOrBracketLog is writeToPoolOrBracket with the match's score log
 // already read (snapshotScoreLog), for a caller that needed it before the
 // write (the /score path's shapeScoreWrite): one read per write.
-func (e *Engine) writeToPoolOrBracketLog(h state.StoreTx, compId, matchId string, result *state.MatchResult, policy matchWritePolicy, force bool, comp *state.Competition, lines []state.ScoreLogLine) (mismatch bool, reopened []ReopenedMatch, inherited bool, err error) {
+func (e *Engine) writeToPoolOrBracketLog(h state.StoreTx, compId, matchId string, result *state.MatchResult, policy matchWritePolicy, fo ForceOptions, comp *state.Competition, lines []state.ScoreLogLine) (mismatch bool, reopened []ReopenedMatch, inherited bool, err error) {
 	// The merge needs the competition to judge the write (engi, team,
 	// kachinuki), so a
 	// forward write whose caller did not load it loads it here.
@@ -470,7 +477,7 @@ func (e *Engine) writeToPoolOrBracketLog(h state.StoreTx, compId, matchId string
 		// The POOL branch of the path POST /score and the bulk-score endpoint
 		// actually take — the site the hand-copied merge once missed.
 		var werr error
-		mismatch, superseded, inherited, werr = applyPoolWriteLog(r, result, policy, comp, lines)
+		mismatch, superseded, inherited, werr = applyPoolWriteLog(r, result, policy, comp, lines, fo.EndsPause)
 		if werr != nil {
 			// A genuine validation failure (e.g. backfillMatchIdentity's
 			// winnerId-names-neither-side check): propagate it AS the error,
@@ -507,7 +514,7 @@ func (e *Engine) writeToPoolOrBracketLog(h state.StoreTx, compId, matchId string
 		return false, nil, false, perr
 	}
 	// The SAME policy the pool branch would have used.
-	reopened, inherited, err = e.recordBracketMatchResultLog(h, compId, matchId, result, policy, force, comp, lines)
+	reopened, inherited, err = e.recordBracketMatchResultLog(h, compId, matchId, result, policy, fo, comp, lines)
 	return false, reopened, inherited, err
 }
 

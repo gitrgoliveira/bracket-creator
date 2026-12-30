@@ -33,6 +33,9 @@ import { startPatch, classifyStartOutcome, startFailureMessage, startRefusalStan
 import { scoreRowMatchName } from './pool_ids.jsx';
 import { holdsUnsaved } from './unsaved_entries.jsx';
 import { firstResultAsks, confirmFirstResult } from './first_result_confirm.jsx';
+import { pauseEndAnswer, confirmPauseEnd } from './pause_end_confirm.jsx';
+import { dialogIsOpen } from './ui.jsx';
+import { serverNowMs } from './server_clock.jsx';
 import { confirmMatchLabel } from './court_move.jsx';
 import { paceDisplayOf, PaceTime } from './court_pace.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
@@ -46,7 +49,7 @@ export function useCourtStart({
     court, password, showToast, onEditScore, mountedRef, editorUnsavedRef, leaveEditorConfirmed,
     allMatches, courtMatchesRaw, liveHere, liveBout, openCorrection, selectedMatch, isStartedSnapshot,
     startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
-    markSentBackHere, controlRef,
+    setOwnStarts, forgetOwnStart, notePauseEndNow, onPauseKept, markSentBackHere, controlRef,
 }) {
     // The latest render's pick and correct and the court's matches, for a tap
     // judged again once the operator has answered the unsaved-entries
@@ -259,7 +262,7 @@ export function useCourtStart({
         const latest = latestRef.current;
         return api.lastCourtStatusMoveKey((latest && latest.courtMatchesRaw) || courtMatchesRaw, court) || '';
     };
-    const startMatch = async (m, { pick = null, after = null } = {}) => {
+    const startMatch = async (m, { pick = null, after = null, endsPause } = {}) => {
         // The automatic start after a finish or decision follows a write this
         // tab may no longer make: quiet, since that write's refusal is shown.
         if (refusedNotHeld(controlRef, { quiet: true })) return false;
@@ -282,6 +285,8 @@ export function useCourtStart({
             if (!mountedRef.current) return;
             setStartedFrom((s) => (s && s.key === key ? null : s));
             setPickedKey((k) => (k === key ? null : k));
+            // The match never began, so a pause its start ended is back.
+            forgetOwnStart(key);
         };
         const refusedLater = (msg) => {
             unpin();
@@ -318,7 +323,8 @@ export function useCourtStart({
             // finish was refused court_busy, and that finish then lost its
             // match's later writes with it.
             const follows = after || courtFollows();
-            const res = await onEditScore(m.compId, m.id, follows ? { ...startPatch(), after: follows } : startPatch(), m, { onRefusal });
+            const patch = { ...startPatch(endsPause), ...(follows ? { after: follows } : {}) };
+            const res = await onEditScore(m.compId, m.id, patch, m, { onRefusal });
             // A clock_skew answer, or a superseded one that held the result
             // group, means the server stored NOTHING of the start and, unlike a
             // queued start, nothing will land later, so returning true here would
@@ -357,6 +363,10 @@ export function useCourtStart({
             // already shows it; a pick pins itself (deferAndStart).
             if (!refused && mountedRef.current && (pick || writePending(res))) {
                 setStartedFrom({ key, at: m.modifiedAt });
+                // The answer is read off the patch: a start that named none is
+                // asked by its last door (API.recordScore), which puts it there.
+                const own = { at: m.modifiedAt, startedAt: serverNowMs(), endsPause: patch.endsPause === true };
+                setOwnStarts((starts) => ({ ...starts, [key]: own }));
                 if (!pick) setPickedKey(key);
             }
             if (writePending(res)) {
@@ -384,6 +394,56 @@ export function useCourtStart({
         }
     };
 
+    // pauseEndOf: the question asked before the start of `m` ends a pause here
+    // (bc-late, pause_end_confirm.jsx, which owns when and the words). Answers
+    // { question, endsPause } as the owner does, with nothing awaited, so a
+    // start that asks nothing goes in the same tick; `ask()` then opens the
+    // question and answers true or false, or null for Not yet.
+    const pauseEndOf = (m) => {
+        latestRef.current.notePauseEndNow();
+        const start = { compId: m.compId, matchId: m.id, label: scoreRowMatchName(m) };
+        return {
+            ...pauseEndAnswer(start),
+            ask: async () => {
+                const answer = await confirmPauseEnd({ confirmDialog: window.confirmDialog, ...start });
+                return answer.start ? answer.endsPause : null;
+            },
+        };
+    };
+
+    // startNext: the match the console starts by itself, after a finish or a
+    // decision (`after`, its queue key), which is recorded whatever comes of
+    // this. A start that ends a pause asks first; Not yet starts nothing. The
+    // app holds one dialog at a time, and a second one answers the first with a
+    // no nobody gave, so with one already open nothing starts by itself and
+    // the match waits on the Next card.
+    const startNext = async (m, after) => {
+        if (refusedNotHeld(controlRef, { quiet: true })) return;
+        // A start already out refuses this one (startMatch), so nothing is asked.
+        if (startingRef.current || pickingRef.current) { await startMatch(m, { after }); return; }
+        if (firstResultAsks(m.compId, m.id)) {
+            // That question comes first and the write asks it, then the pause's.
+            if (dialogIsOpen()) return;
+            latestRef.current.notePauseEndNow();
+            await startMatch(m, { after });
+            return;
+        }
+        const pause = pauseEndOf(m);
+        if (!pause.question) { await startMatch(m, { after, endsPause: pause.endsPause }); return; }
+        if (dialogIsOpen()) return;
+        const endsPause = await pause.ask();
+        if (endsPause === null || !mountedRef.current) return;
+        // The question waited on the operator, so the start is judged on the
+        // court as it is now.
+        const latest = latestRef.current;
+        const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
+        if (!fresh || fresh.status !== "scheduled" || latest.liveHere) {
+            if (showToast) showToast("The shiaijo changed while you answered, so nothing was started.", "error");
+            return;
+        }
+        await latest.startMatch(fresh, { after, endsPause });
+    };
+
     // pickMatch: run an upcoming match out of order. Rules:
     //   • Completed matches are never picked here — correcting them is a
     //     separate deliberate action (see correctMatch), so this returns early.
@@ -406,7 +466,9 @@ export function useCourtStart({
     //     competition (bc-drev D4 b, first_result_confirm.jsx), BEFORE the
     //     defer, so a Not yet sends nothing back and starts nothing. So does
     //     the first knockout match while the knockout leaves pool winners out.
-    const pickMatch = async (m, asked = false) => {
+    //   • A start that ends a pause asks last (deferAndStart). `endsPause` is
+    //     the answer already given, for a pick judged again after it.
+    const pickMatch = async (m, asked = false, endsPause) => {
         if (!m || m.status === "completed") return;
         if (refusedNotHeld(controlRef)) return;
         if (openCorrection) {
@@ -430,7 +492,7 @@ export function useCourtStart({
             if (!go || !mountedRef.current) return;
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
-            if (fresh) await latest.pickMatch(fresh, asked);
+            if (fresh) await latest.pickMatch(fresh, asked, endsPause);
             else if (showToast) showToast("That bout is no longer on this court, so nothing was started.", "error");
             return;
         }
@@ -444,7 +506,7 @@ export function useCourtStart({
             if (!(await leaveEditorConfirmed())) return;
             const latest = latestRef.current;
             const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
-            if (fresh) await latest.pickMatch(fresh, true);
+            if (fresh) await latest.pickMatch(fresh, true, endsPause);
             else if (showToast) showToast("That bout is no longer on this court, so nothing was started or changed.", "error");
             return;
         }
@@ -458,7 +520,7 @@ export function useCourtStart({
             syncStartingKey();
         }
         try {
-            await deferAndStart(m, pick);
+            await deferAndStart(m, pick, endsPause);
         } finally {
             if (pick && pickingRef.current === pick) pickingRef.current = null;
             syncStartingKey();
@@ -503,7 +565,7 @@ export function useCourtStart({
     };
     // The defer of the running bout and the start of the picked one, after
     // pickMatch's guards and its pickingRef entry (see pickMatch).
-    const deferAndStart = async (m, pick) => {
+    const deferAndStart = async (m, pick, endsPause) => {
         // The bout sent back is the court's live bout as this console knows
         // it, its own start the feed does not show yet included (liveHere,
         // bc-sssf).
@@ -515,6 +577,50 @@ export function useCourtStart({
         const startsPick = m.status === "scheduled" && !isStartedSnapshot(m);
         // The queue key of the send back the start must follow, if any.
         let after = null;
+        // A question below can wait on the operator for as long as they take
+        // to answer (askStartWithoutCheck, the pause's), and the court may move
+        // meanwhile (another device finishes the running bout, or starts
+        // another): the bout sent back and the match started are the court's
+        // as it is now, by the latest render, never this tap's copies, as
+        // pickMatch does after its own question. True when they still stand; a
+        // court that changed is judged again from the top, with the answer
+        // already given.
+        const courtStands = async () => {
+            const latest = latestRef.current;
+            const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
+            const freshCur = latest.liveHere;
+            const curKey = cur ? matchKey(cur) : null;
+            if (!fresh || fresh.status !== "scheduled" || (freshCur ? matchKey(freshCur) : null) !== curKey) {
+                if (pick && pickingRef.current === pick) pickingRef.current = null;
+                syncStartingKey();
+                if (fresh) await latest.pickMatch(fresh, true, endsPause);
+                return false;
+            }
+            cur = freshCur;
+            m = fresh;
+            return true;
+        };
+        if (startsPick) {
+            if (cur && !isSame) {
+                if (!window.API || typeof window.API.revertMatchToQueue !== "function") return;
+                // bc-stpf: a start the server would refuse leaves the running
+                // bout running, so the check comes before anything is sent back.
+                if (!(await startMayFollowSendBack(m, cur, pick))) return;
+                if (!mountedRef.current || !(await courtStands())) return;
+            }
+            // Last, so a start the check refuses is not asked about, and before
+            // the send back, so Not yet leaves the running bout running.
+            if (endsPause === undefined) {
+                const pause = pauseEndOf(m);
+                endsPause = pause.endsPause;
+                if (pause.question) {
+                    endsPause = await pause.ask();
+                    if (!mountedRef.current) return;
+                    if (endsPause === null) { latestRef.current.onPauseKept(); return; }
+                    if (refusedNotHeld(controlRef) || !(await courtStands())) return;
+                }
+            }
+        }
         if (cur && !isSame) {
             // Send the current bout back to the queue, otherwise the pick below
             // would leave the court with two running bouts. Route through the
@@ -524,31 +630,6 @@ export function useCourtStart({
             // silently 409 the defer. If the revert fails we surface a toast and
             // must NOT start the pick.
             if (!window.API || typeof window.API.revertMatchToQueue !== "function") return;
-            // bc-stpf: a start the server would refuse leaves the running bout
-            // running, so the check comes before anything is sent back.
-            if (startsPick) {
-                if (!(await startMayFollowSendBack(m, cur, pick))) return;
-                if (!mountedRef.current) return;
-                // The check can wait on the operator for as long as they take
-                // to answer (askStartWithoutCheck), and the court may move
-                // meanwhile (another device finishes the running bout, or
-                // starts another): the bout sent back and the match started
-                // are the court's as it is now, by the latest render, never
-                // this tap's copies, as pickMatch does after its own question.
-                // A court that changed is judged again from the top.
-                const latest = latestRef.current;
-                const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
-                const freshCur = latest.liveHere;
-                if (!fresh || fresh.status !== "scheduled" || !freshCur || matchKey(freshCur) !== matchKey(cur)) {
-                    if (pick && pickingRef.current === pick) pickingRef.current = null;
-                    syncStartingKey();
-                    if (fresh) await latest.pickMatch(fresh, true);
-                    return;
-                }
-                cur = freshCur;
-                m = fresh;
-            }
-            if (!mountedRef.current) return;
             // bc-evts (the governing rule): the send back is the outbox's and
             // nothing waits for its answer. The pick's start is queued right
             // after it, naming it (`after`), so the outbox sends the start only
@@ -576,7 +657,7 @@ export function useCourtStart({
         if (startsPick) {
             // A start that went out pins the panel and its started snapshot
             // itself (startMatch, bc-strt).
-            const ok = await startMatch(m, { pick, after });
+            const ok = await startMatch(m, { pick, after, endsPause });
             // A start refused before this line (pick.refused) left nothing to pin.
             if (!ok || !mountedRef.current || (pick && pick.refused)) return;
         }
@@ -626,10 +707,12 @@ export function useCourtStart({
     // End the correction of the match keyed `key` only if it is still the one
     // open: a write's answer may arrive after another correction was opened.
     const endCorrectionOf = (key) => { setCorrectingKey((k) => (k === key ? null : k)); };
-    React.useLayoutEffect(() => { latestRef.current = { pickMatch, correctMatch, allMatches, liveHere, courtMatchesRaw }; });
+    React.useLayoutEffect(() => {
+        latestRef.current = { pickMatch, correctMatch, startMatch, allMatches, liveHere, courtMatchesRaw, notePauseEndNow, onPauseKept };
+    });
 
     return {
-        pickingRef, refusalNotice, startNoticeFor, startMatch, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     };
 }

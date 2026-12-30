@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 )
 
@@ -26,20 +27,30 @@ import (
 //     A-1st" match, and one of a competition in setup or draw-ready in an
 //     officiated tournament, are skipped); an untimed match counts here in
 //     its queue place. With the running match this is the court's Now, Next,
-//     Get ready and Go to court.
+//     Get ready and Go to court. The timed matches it steps over because the
+//     board cannot list them are kept too when a match it keeps comes after
+//     them: the home's pace estimate (projectCourtPace, court_pace.jsx) walks
+//     the court's waiting matches in queue order, each starting no sooner than
+//     the one before it ends. The home lists none of them (viewer_home.jsx),
+//     and they do not count toward the three. A barred or an untimed match
+//     takes no time in that walk, so it is not kept for it.
 //  4. The next-round bracket match a match kept by 1 to 3 feeds (the match
 //     whose Feeders name it, with its "Winner of ..." sides), and the bronze
-//     when a kept match feeds the final; nothing further down the tree.
+//     when a kept match feeds the final; nothing further down the tree, and
+//     nothing for a match rule 3 only stepped over.
 //  5. Per court of the window's day, the finished matches the home's pace
-//     estimate reads (projectCourtPace, court_pace.jsx): it reads only the
-//     last finished match in court order whose finish stamp (ModifiedAt, time
-//     of day) is at or after its planned start and whose slot is positive. So
-//     the window keeps the court's finished matches from the last in court
-//     order back to and including the first that passes that test, and all of
-//     them when none does; the estimate over the window then equals the one
-//     over the full data (testdata/pace_finished_cases.json, read by the Go
-//     and the JS tests). A finished match kept here is never a stage and does
-//     not count toward rule 3.
+//     estimate reads: how late the court runs, and whether a pause is over
+//     there. The window keeps the court's finished matches from the last in
+//     court order back to and including the first that had a bout, a finish
+//     stamp (ModifiedAt, time of day) at or after its planned start and a
+//     positive slot, and all of them when none does. A kiken, fusenpai or
+//     fusensho of a match that was never started had no bout: it says nothing
+//     about a pause, so the walk goes on past it. A match that ended a pause
+//     (EndedPause) is kept however many finished after it, or the pause would
+//     come back on the home alone. The estimate over the window then equals
+//     the one over the full data (testdata/pace_finished_cases.json, read by
+//     the Go and the JS tests). A finished match kept here is never a stage
+//     and does not count toward rule 3.
 //
 // The window's DAY: queues are keyed by (Competition.Date, court), and the
 // window reads the earliest date, today or later, that still holds a running
@@ -150,6 +161,12 @@ type windowEntry struct {
 	// its competition's matches are called and both its sides are known.
 	// Rule 3 counts only these, so the three it keeps are three the board shows.
 	listable bool
+	// noBout: the result is a kiken, fusenpai or fusensho recorded on a match
+	// that was never started.
+	noBout bool
+	// endedPause: the match was started with the answer that the pause was over
+	// (EndedPause).
+	endedPause bool
 }
 
 // ViewerWindow returns the matches the window keeps at now (rules above).
@@ -187,32 +204,49 @@ func ViewerWindow(comps []ViewerWindowCompetition, now time.Time) ViewerWindowMa
 		}
 	}
 
+	// The matches rule 3 steps over, kept only after rule 4 has run: they feed
+	// nothing into the window.
+	var steppedOver []windowEntry
 	for key, queue := range state.CourtQueues(queueEntries) {
 		if !inDay(key.Date) || strings.TrimSpace(key.Court) == "" {
 			continue
 		}
 		waiting := 0
+		// Stepped over since the last match kept; they matter only once another
+		// is kept after them.
+		var pending []windowEntry
 		for _, idx := range queue {
 			e := entries[idx]
-			if e.Status != state.MatchStatusScheduled || e.Barred || !e.listable {
+			if e.Status != state.MatchStatusScheduled || e.Barred {
 				continue
 			}
-			if waiting == ViewerWindowWaitingPerCourt {
-				break
+			if !e.listable {
+				if _, timed := state.ParseClockMinutes(e.ScheduledAt); timed {
+					pending = append(pending, e)
+				}
+				continue
 			}
 			waiting++
 			kept.keep(e.CompetitionID, e.MatchID)
+			steppedOver = append(steppedOver, pending...)
+			pending = nil
+			if waiting == ViewerWindowWaitingPerCourt {
+				break
+			}
 		}
 	}
 
 	keepFedMatches(comps, kept)
+	for _, e := range steppedOver {
+		kept.keep(e.CompetitionID, e.MatchID)
+	}
 	keepPaceFinished(entries, inDay, now.Location(), kept)
 	return kept
 }
 
 // viewerWindowEntries lays out every visible competition's matches as court
 // queue entries (state.CourtQueueEntriesOf: pool matches, then the bracket in
-// draw order), each with its finish stamp and slot.
+// draw order), each with what the pace reads of its result and its slot.
 func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 	var entries []windowEntry
 	for _, c := range comps {
@@ -227,17 +261,22 @@ func viewerWindowEntries(comps []ViewerWindowCompetition) []windowEntry {
 		called := c.matchesCalled()
 		for i, e := range own {
 			we := windowEntry{CourtQueueEntry: e, called: called}
+			var decision string
+			var startedAt int64
 			if i < len(c.PoolMatches) {
 				m := &c.PoolMatches[i]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.PoolSlotMinutes
 				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
+				decision, startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
 			} else {
 				m := bracketMatches[i-len(c.PoolMatches)]
 				we.modifiedAt = m.ModifiedAt
 				we.slot = c.KnockoutSlotMinutes
 				we.listable = called && state.BothSidesResolved(m.SideA, m.SideAID, m.SideB, m.SideBID)
+				decision, startedAt, we.endedPause = m.Decision, m.StartedAt, m.EndedPause
 			}
+			we.noBout = startedAt <= 0 && domain.IsDefaultWinDecisionStr(decision)
 			entries = append(entries, we)
 		}
 	}
@@ -356,22 +395,24 @@ func keepPaceFinished(entries []windowEntry, inDay func(string) bool, loc *time.
 		sort.SliceStable(group, func(i, j int) bool {
 			return state.CourtOrderLess(entries[group[i]].CourtQueueEntry, entries[group[j]].CourtQueueEntry)
 		})
+		found := false
 		for k := len(group) - 1; k >= 0; k-- {
 			e := entries[group[k]]
-			kept.keep(e.CompetitionID, e.MatchID)
-			if paceReadsFinished(e, loc) {
-				break
+			if !found || e.endedPause {
+				kept.keep(e.CompetitionID, e.MatchID)
 			}
+			found = found || paceReadsFinished(e, loc)
 		}
 	}
 }
 
-// paceReadsFinished is projectCourtPace's test for a finished match it may
-// read: a planned start, a positive slot, and a finish stamp whose time of
-// day (seconds included) is at or after the planned start.
+// paceReadsFinished reports whether the walk back over a court's finished
+// matches may end at e: a match with a bout, a planned start, a positive slot,
+// and a finish stamp whose time of day (seconds included) is at or after the
+// planned start.
 func paceReadsFinished(e windowEntry, loc *time.Location) bool {
 	planned, ok := state.ParseClockMinutes(e.ScheduledAt)
-	if !ok || e.slot <= 0 || e.modifiedAt <= 0 {
+	if !ok || e.noBout || e.slot <= 0 || e.modifiedAt <= 0 {
 		return false
 	}
 	at := time.UnixMilli(e.modifiedAt).In(loc)

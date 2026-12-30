@@ -22,6 +22,7 @@ import {
   finishButtonLabel,
   armedFinishLabel,
   confirmFirstResultFor,
+  pauseEndFor,
 } from './admin_scoring_shared.jsx';
 import { firstResultAsks } from './first_result_confirm.jsx';
 // bc-cse: a SCHEDULED match a competitor is barred from must never offer a
@@ -250,7 +251,11 @@ export function TeamSheetDock({
               // board as it was (Start still offered, the match scheduled)
               // and nothing is begun. Only when it asks is anything awaited.
               if (firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
-              const startPatch = buildPatch("running");
+              // bc-late: then whether it ends a pause, in the same way.
+              let pause = pauseEndFor(m);
+              if (pause.ask) pause = await pause.ask();
+              if (!pause.start) return;
+              const startPatch = buildPatch("running", { endsPause: pause.endsPause });
               // bc-strt: the owner shows the start at once, with the bouts
               // it carries (a pre-match draft rides on it), until the feed
               // holds it, and reads its answer as it comes.
@@ -315,6 +320,16 @@ export function TeamSheetDock({
               // begins nothing and leaves Start and Record bout offered.
               // A running encounter's competition has started already.
               if (m.status === "scheduled" && firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
+              // bc-late: then whether that start ends a pause, in the same way.
+              // The answer rides on a start only: a bout recorded on a running
+              // encounter names none.
+              let startAnswer = {};
+              if (m.status === "scheduled") {
+                let pause = pauseEndFor(m);
+                if (pause.ask) pause = await pause.ask();
+                if (!pause.start) return;
+                startAnswer = { endsPause: pause.endsPause };
+              }
               // Under a roster warning (team-members.yaml or lineups.yaml
               // unread) nobody is seated, and a bout that names no fighter
               // (neither a name nor a member id) is saved but the server cannot
@@ -326,7 +341,7 @@ export function TeamSheetDock({
               if (kachinukiRosterShown?.warning && !curFighters.aName && !curFighters.bName && !curFighters.aMemberId && !curFighters.bMemberId) {
                 pushToast(RECORD_BOUT_NO_FIGHTER_NOTICE, "warning", { id: `kachinuki-record-no-fighter:${m.compId}:${m.id}` });
               }
-              const recordPatch = buildPatch("running", { kachinukiBoutFinal: true });
+              const recordPatch = buildPatch("running", { kachinukiBoutFinal: true, ...startAnswer });
               // On a QUEUED encounter this running write is also the
               // match's start (bc-evts stage 6): an own Start like the
               // Start button's, with the bouts it carries, so the move to

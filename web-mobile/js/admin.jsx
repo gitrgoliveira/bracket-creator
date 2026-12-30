@@ -34,6 +34,7 @@ import { onDocumentSettled } from './document_versions.jsx';
 import { PUBLIC_NAMES_APPLY_CONFIRM, confirmPublicNamesApply } from './public_names_fields.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
+import { notePauseEndTournament } from './pause_end_confirm.jsx';
 import { startAllHiddenDrawsNote, DRAW_PUBLISHED_TOAST, DRAW_UNPUBLISHED_TOAST } from './draw_visibility.jsx';
 // bc-slim FR16, FR17: the tournament stored on the tablet, and the stream's
 // place that a read belongs to.
@@ -313,6 +314,21 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
     if (!cfg || !cfg.id) return;
     noteFirstResultCompetitions([{ ...cfg, poolMatches: adminCompData.poolMatches, bracket: adminCompData.bracket }], tRef.current);
   }, [adminCompData]);
+  // bc-late: the question before a start ends a pause (pause_end_confirm.jsx)
+  // is judged on the whole tournament this page shows, the open competition's
+  // matches read from its detail, as its page draws them. The court console
+  // notes its own court, with what was done there, so nothing is noted over it.
+  // Leaving the admin pages forgets the note: a participant is never asked.
+  const openDetail = view.kind === "competition" && adminCompData?.config?.id === view.id ? adminCompData : null;
+  const consoleShown = view.kind === "shiaijo";
+  useEffect(() => {
+    if (consoleShown) return;
+    notePauseEndTournament(t, openDetail
+      ? (tournamentCompetitions || []).map((c) => (c.id === openDetail.config.id
+        ? { ...c, poolMatches: openDetail.poolMatches, bracket: openDetail.bracket } : c))
+      : tournamentCompetitions);
+  }, [t, tournamentCompetitions, openDetail, consoleShown]);
+  useEffect(() => () => notePauseEndTournament(null), []);
   // Advance tRef alongside onUpdate so two updates in the same tick (before
   // the post-render effect runs) both stand instead of the second spreading a
   // stale tRef.current.
@@ -669,9 +685,10 @@ function AdminApp({ tournament, onUpdate, onLogout, onViewerMode, onPasswordChan
       }
       // bc-drev D4 b: the operator answered Not yet to "Start <competition>?",
       // or Don't start to the question about pool winners the knockout leaves
-      // out (first_result_confirm.jsx). Nothing was sent; it is their choice, not
-      // a failure, so the toast is not an error.
-      if (e.firstResultCancelled) {
+      // out (first_result_confirm.jsx), or Not yet to the one about a pause
+      // (pause_end_confirm.jsx). Nothing was sent; it is their choice, not a
+      // failure, so the toast is not an error.
+      if (e.firstResultCancelled || e.pauseEndCancelled) {
         showToast(e.message);
         throw markToasted(e);
       }

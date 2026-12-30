@@ -249,6 +249,12 @@ import (
 //     name, so it is caught by that same guard rather than needing one of
 //     its own.
 //
+//   - pool-matches.csv / bracket.json matches RUNNING with no startedAt (every
+//     release up to v2.8.0 stored none) take their start from the stamps they
+//     hold, below (upgradeStartedAtLocked). Nothing is guessed: a match with no
+//     stamp at all stays without one, and a finished one too, since the stamp
+//     of its finish says nothing about when it started.
+//
 // EnsureLegacyUpgraded runs BEFORE loadParticipants/LoadPools/LoadPoolMatches/
 // LoadBracket take their read lock, once per competition per process: the conversion
 // needs the per-comp WRITE lock, and writing from under the reader's RLock
@@ -427,6 +433,9 @@ func (s *Store) EnsureLegacyUpgraded(compID string) {
 	}
 	if err := s.upgradeKachinukiEncounterEnchoLocked(compID, roster); err != nil {
 		log.Printf("state: legacy kachinuki-encounter-encho upgrade for %s: %v", compID, err)
+	}
+	if err := s.upgradeStartedAtLocked(compID); err != nil {
+		log.Printf("state: legacy match-start upgrade for %s: %v", compID, err)
 	}
 	s.legacyUpgraded.Store(compID, struct{}{})
 }
@@ -1733,6 +1742,79 @@ func (s *Store) clearKachinukiEncounterEnchoInBracketLocked(compID string, comp 
 	}
 	if bracket.ThirdPlaceMatch != nil && comp.ClearKachinukiEncounterEncho(bracket.ThirdPlaceMatch.ID, &bracket.ThirdPlaceMatch.Encho) {
 		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	return s.saveBracketLocked(compID, bracket, s.directWrite)
+}
+
+// upgradeStartedAtLocked gives every match a file from before StartedAt left
+// running the time it started, read off its own stamps (StoredStartStamp). It
+// needs no marker: a match it has given a start is skipped on the next load,
+// and one with no stamp at all is left as it is, so a second load writes
+// nothing. A waiting match has no start, and a finished one is judged by its
+// finish. The two stores are upgraded apart, so one that cannot be read does
+// not keep the other from its start. Caller holds the per-comp lock
+// (EnsureLegacyUpgraded).
+func (s *Store) upgradeStartedAtLocked(compID string) error {
+	return errors.Join(s.startRunningPoolMatchesLocked(compID), s.startRunningBracketMatchesLocked(compID))
+}
+
+// storedStartOf is the start a stored match is missing: its stamps' for one
+// that is running without a start, else 0.
+func storedStartOf(status MatchStatus, startedAt int64, groupStamps map[string]int64, modifiedAt int64) int64 {
+	if status != MatchStatusRunning || startedAt > 0 {
+		return 0
+	}
+	return StoredStartStamp(groupStamps, modifiedAt)
+}
+
+// startRunningPoolMatchesLocked is upgradeStartedAtLocked's pool-matches.csv
+// half. Caller holds the per-comp lock.
+func (s *Store) startRunningPoolMatchesLocked(compID string) error {
+	parsed, err := s.parsePoolMatchesFile(s.compPath(compID, "pool-matches.csv"))
+	if err != nil {
+		return fmt.Errorf("read pool matches: %w", err)
+	}
+	matches, _ := parsed.([]MatchResult)
+	changed := false
+	for i := range matches {
+		m := &matches[i]
+		if at := storedStartOf(m.Status, m.StartedAt, m.GroupStamps, m.ModifiedAt); at > 0 {
+			m.StartedAt, changed = at, true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.savePoolMatchesLocked(compID, matches, s.directWrite)
+}
+
+// startRunningBracketMatchesLocked is upgradeStartedAtLocked's bracket.json
+// half (rounds and bronze). Caller holds the per-comp lock.
+func (s *Store) startRunningBracketMatchesLocked(compID string) error {
+	parsed, err := s.parseBracketFile(s.compPath(compID, "bracket.json"))
+	if err != nil {
+		return fmt.Errorf("read bracket: %w", err)
+	}
+	bracket, _ := parsed.(*Bracket)
+	if bracket == nil {
+		return nil
+	}
+	changed := false
+	start := func(m *BracketMatch) {
+		if at := storedStartOf(m.Status, m.StartedAt, m.GroupStamps, m.ModifiedAt); at > 0 {
+			m.StartedAt, changed = at, true
+		}
+	}
+	for i := range bracket.Rounds {
+		for j := range bracket.Rounds[i] {
+			start(&bracket.Rounds[i][j])
+		}
+	}
+	if bracket.ThirdPlaceMatch != nil {
+		start(bracket.ThirdPlaceMatch)
 	}
 	if !changed {
 		return nil

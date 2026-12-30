@@ -258,4 +258,27 @@ describe('Projected times on standalone lobby display (route /display?court=all)
     const projAfter = container.querySelector('.pace-projected');
     expect(projAfter).not.toBeNull();
   });
+
+  // Shiaijo A at 12:30: the last morning match finished 20 minutes late, at
+  // 12:20, so Lunch is expected from 12:20 for its full length. With no pause
+  // the 13:00 match would show ~13:20.
+  it('counts the pause, and a changed pause moves the times without a reload', () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 12, 30, 0));
+    const waiting = { ...makeComp2().poolMatches[0], scheduledAt: '13:00' };
+    const c1 = makeComp1();
+    c1.poolMatches = [{ ...c1.poolMatches[0], scheduledAt: '11:50', startedAt: localStamp(12, 10), modifiedAt: localStamp(12, 20) }];
+    const c2 = { ...makeComp2(), poolMatches: [waiting, { ...waiting, id: 'm3', scheduledAt: '13:10' }] };
+    const lobby = (length) => (
+      <DisplayRoute
+        tournament={{ name: 'Tournament', date: '29-10-2026', durationDays: 1, courts: ['A'], pauses: [{ name: 'Lunch', start: '12:00', length, day: 0 }] }}
+        competitions={[c1, c2]}
+      />
+    );
+    const { container, rerender } = render(lobby('1h30m'));
+    const shown = () => [...container.querySelectorAll('.lobby-cell .pace-projected [aria-hidden="true"]')].map((el) => el.textContent);
+    expect(shown()).toEqual(['~13:50', '~14:00']);
+
+    rerender(lobby('2h'));
+    expect(shown()).toEqual(['~14:20', '~14:30']);
+  });
 });

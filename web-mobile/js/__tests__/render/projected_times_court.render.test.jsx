@@ -120,8 +120,7 @@ function makeScenario({ drift = 15 } = {}) {
   return { c1, c2, m1Done, m1Sched, m2Done, m2Sched };
 }
 
-function renderConsole(tournament, court = 'A') {
-  return render(
+const consolePage = (tournament, court = 'A') => (
     <AdminShiaijoPage
       tournament={tournament}
       court={court}
@@ -135,7 +134,30 @@ function renderConsole(tournament, court = 'A') {
       tweaks={{}}
       onSwitchCourt={vi.fn()}
     />
-  );
+);
+const renderConsole = (tournament, court) => render(consolePage(tournament, court));
+
+// Shiaijo A at 12:30: its last morning match finished 20 minutes late, at 12:20,
+// and two matches of another competition wait for the end of Lunch. Lunch is
+// expected from 12:20 for its full length, 1h30 unless said. With no pause the
+// 13:00 match would show ~13:20.
+function makeLunchScenario() {
+  const comp = (id, name, poolMatches) => ({
+    id, name, date: '29-10-2026', startTime: '09:00', slotMinutes: 10, status: 'running', format: 'pools', poolMatches,
+  });
+  const waiting = (id, scheduledAt, n) => ({
+    id, court: 'A', status: 'scheduled', scheduledAt,
+    sideA: { id: `p${n}`, name: `Aka ${id}` }, sideB: { id: `p${n + 1}`, name: `Shiro ${id}` },
+  });
+  const c1 = comp('c1', 'Morning Cup', [{
+    ...waiting('m1', '11:50', 1), status: 'completed', startedAt: localStamp(12, 10), modifiedAt: localStamp(12, 20),
+  }]);
+  const c2 = comp('c2', 'Afternoon Cup', [waiting('m2', '13:00', 3), waiting('m3', '13:10', 5)]);
+  const withLunch = (length = '1h30m', over = {}) => ({
+    name: 'Tournament', date: '29-10-2026', durationDays: 1, courts: ['A', 'B'], competitions: [c1, c2],
+    pauses: [{ name: 'Lunch', start: '12:00', length, day: 0, ...over }],
+  });
+  return { c1, c2, withLunch };
 }
 
 describe('Court projected times on court surfaces (bc-pace)', () => {
@@ -268,5 +290,40 @@ describe('Court projected times on court surfaces (bc-pace)', () => {
     );
 
     expect(onTimeContainer.querySelector('[data-testid="tvd-next-time"]')).toBeNull();
+  });
+
+  it('Console: the Next card counts the pause, and a changed pause moves it without a reload', async () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 12, 30, 0));
+    const { c1, c2, withLunch } = makeLunchScenario();
+    window.API.fetchCourtMatches = vi.fn().mockResolvedValue([c1, c2]);
+    window.tournamentMatches = () => [c1, c2].flatMap((c) => c.poolMatches.map((m) => ({ ...m, compId: c.id, compName: c.name })));
+
+    let utils;
+    await act(async () => { utils = renderConsole(withLunch()); });
+    const reads = window.API.fetchCourtMatches.mock.calls.length;
+    const nextTime = () => utils.container.querySelector('.shiaijo-upnext__card .shiaijo-upnext__time .pace-projected [aria-hidden="true"]')?.textContent;
+    expect(nextTime()).toBe('~13:50');
+
+    await act(async () => { utils.rerender(consolePage(withLunch('2h'))); });
+    expect(nextTime()).toBe('~14:20');
+
+    // A pause that holds only Shiaijo B is none of this shiaijo's.
+    await act(async () => { utils.rerender(consolePage(withLunch('2h', { courts: ['B'] }))); });
+    expect(nextTime()).toBe('~13:20');
+    expect(window.API.fetchCourtMatches.mock.calls.length, 'the court feed was not read again').toBe(reads);
+  });
+
+  it('TV board: the NEXT line counts the pause, and a changed pause moves it without a reload', () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 12, 30, 0));
+    const { c1, c2, withLunch } = makeLunchScenario();
+    const board = (tournament) => <TvDisplay court="A" tournament={tournament} competitions={[c1, c2]} />;
+
+    const { container, rerender } = render(board(withLunch()));
+    // m2 is on the board, so the NEXT line is m3, one match after ~13:50.
+    const nextTime = () => container.querySelector('[data-testid="tvd-next-time"] [aria-hidden="true"]')?.textContent;
+    expect(nextTime()).toBe('~14:00');
+
+    rerender(board(withLunch('2h')));
+    expect(nextTime()).toBe('~14:30');
   });
 });

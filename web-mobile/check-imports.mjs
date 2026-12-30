@@ -253,6 +253,7 @@ const CHECK_MODULES = [
   'own_status.jsx',
   'patch.jsx',
   'pause_dialog.jsx',
+  'pause_end_confirm.jsx',
   'pause_rules.jsx',
   'pool_ids.jsx',
   'poster_layout.jsx',
@@ -289,6 +290,7 @@ const CHECK_MODULES = [
   'told_taps.jsx',
   // bc-tfrm: the new tournament form, and the sections it shares with Edit details.
   'tournament_create.jsx',
+  'tournament_days.jsx',
   'tournament_form.jsx',
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',

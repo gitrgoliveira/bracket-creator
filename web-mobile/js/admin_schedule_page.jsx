@@ -17,6 +17,7 @@ import { sameCompetitor } from './competitor_identity.jsx';
 import { SideCell } from './side_cell.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
+import { useCourtPaceLookup, paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
 
 const { useState, useMemo } = React;
 
@@ -25,7 +26,9 @@ const Breadcrumbs = window.Breadcrumbs;
 const CourtPicker = window.CourtPicker;
 const hasBothSides = window.hasBothSides;
 
-export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeChange }) => {
+// `pace` is the match's projected time (paceDisplayOf), shown after the planned
+// one. It stays outside the time's button, which is named by the plan and opens it.
+export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, onTimeChange }) => {
   const [editingTime, setEditingTime] = useState(false);
   const [timeVal, setTimeVal] = useState(m.scheduledAt || "");
   // bc-pnum: sameCompetitor, never a bare `winner.id === side.id` (see
@@ -76,14 +79,16 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeCh
             />
           </form>
         ) : (
-          <button type="button"
-            className="tw-match__time tw-match__time--editable"
-            onClick={(e) => { e.stopPropagation(); if (onTimeChange) { setTimeVal(m.scheduledAt || ""); timeSentRef.current = false; setEditingTime(true); } }}
-            title="Click to set time"
-          >
-            {m.scheduledAt || <span style={{ color: "var(--ink-4)", fontWeight: 400 }}>-</span>}
-            {onTimeChange && <span style={{ color: "var(--ink-4)", marginLeft: 2 }}><Icon name="pen" size={9} /></span>}
-          </button>
+          <PlanAndEstimate display={pace}>
+            <button type="button"
+              className="tw-match__time tw-match__time--editable"
+              onClick={(e) => { e.stopPropagation(); if (onTimeChange) { setTimeVal(m.scheduledAt || ""); timeSentRef.current = false; setEditingTime(true); } }}
+              title="Click to set time"
+            >
+              {m.scheduledAt || <span style={{ color: "var(--ink-4)", fontWeight: 400 }}>-</span>}
+              {onTimeChange && <span style={{ color: "var(--ink-4)", marginLeft: 2 }}><Icon name="pen" size={9} /></span>}
+            </button>
+          </PlanAndEstimate>
         )}
         <div className="tw-match__phase">
           {m.phase === "pool" ? window.poolLabel(m) : m.round}
@@ -245,6 +250,11 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
     }
   });
 
+  // Every row's projected time, over the whole tournament: a filter narrows the
+  // rows, never what holds a shiaijo up.
+  const paceLookup = useCourtPaceLookup(tournament.competitions, tournament);
+  const paceOf = (m) => paceDisplayOf(paceLookup, m.compId, m.id);
+
   const matchHasFilter = (m) => window.matchHighlightedBy(m, picked, dojoText);
   const hasAnyFilter = picked.length > 0 || dojoText || compFilter !== "all";
 
@@ -370,7 +380,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
           </div>
         </div>
 
-        <CourtPacePanel byCourt={paceByCourt} safeMatchDuration={safeMatchMinutes} competitions={tournament.competitions} />
+        <CourtPacePanel byCourt={paceByCourt} safeMatchDuration={safeMatchMinutes} competitions={tournament.competitions} tournament={tournament} />
 
         <div className="tw-sched">
           <div className="tw-sched__filters" data-testid="admin-schedule-court-filter">
@@ -444,6 +454,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
                         m={m}
                         highlight={matchHasFilter(m)}
                         courts={courts}
+                        pace={paceOf(m)}
                         onMove={(toCourt) => onMoveCourt(m.compId, m.id, toCourt, { shown: m })}
                         onTimeChange={(newTime) => saveMatchTime(m, newTime)}
                       />
@@ -467,6 +478,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
                       m={m}
                       highlight={matchHasFilter(m)}
                       courts={courts}
+                      pace={paceOf(m)}
                       onMove={(toCourt) => onMoveCourt(m.compId, m.id, toCourt, { shown: m })}
                       onTimeChange={(newTime) => saveMatchTime(m, newTime)}
                     />

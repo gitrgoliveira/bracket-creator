@@ -303,6 +303,12 @@ type scoreRequestBody struct {
 	// sides gate still runs. Request-only, like StartOnly, and dropped for
 	// an anonymous self-run caller (enforceSelfRunPolicy).
 	ForceCourt bool `json:"forceCourt"`
+	// EndsPause is the operator's yes, as they start this match, that the
+	// pause on its shiaijo is over. Kept as the match's endedPause when the
+	// write starts it and dropped on any other write; a start without it is
+	// never refused. Request-only, like ForceCourt, and dropped for an
+	// anonymous self-run caller too.
+	EndsPause bool `json:"endsPause"`
 	// ConfirmFinished is the organiser's "Change it anyway": a correction of
 	// a finished league's result lands (refuseFinishedLeagueCorrection, 409
 	// league_finished without it). Request-only, like ForceCourt. A participant
@@ -470,7 +476,8 @@ func registerScoreHandler(r *gin.RouterGroup, eng ScoringEngine, store Competiti
 		}
 		req.Changed = body.Changed
 		req.WriteDoor = engine.DoorScore
-		// Mark ids and the event-log version are the replay's, never a body's.
+		// Mark ids and the event-log version are the replay's, never a body's,
+		// and when the match started is the engine's.
 		(*state.MatchResult)(&req).ClearDerivedScoreFields()
 		if err := body.validateTag(); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -551,7 +558,7 @@ func registerScoreHandler(r *gin.RouterGroup, eng ScoringEngine, store Competiti
 
 		// mp-ba3: self-run decision allowlist + result provenance. Runs
 		// after Validate() so the request is structurally valid.
-		resultSource, ok := enforceSelfRunPolicy(c, tl, verifier, &req, &body.ForceCourt, &body.courtWrite)
+		resultSource, ok := enforceSelfRunPolicy(c, tl, verifier, &req, &body.ForceCourt, &body.EndsPause, &body.courtWrite)
 		if !ok {
 			return
 		}
@@ -804,6 +811,7 @@ func registerScoreHandler(r *gin.RouterGroup, eng ScoringEngine, store Competiti
 					Reopened:    &reopenedDownstream,
 					StartOnly:   body.StartOnly,
 					ForceCourt:  body.ForceCourt,
+					EndsPause:   body.EndsPause,
 					// A participant's exact resend of a finish changes nothing,
 					// so it leaves no history line to loop.
 					NoReplayHistory: selfReported,

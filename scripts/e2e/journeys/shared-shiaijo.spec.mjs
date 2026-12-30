@@ -164,11 +164,11 @@ function paceModule() {
 // out in `page` by the app's own rule (paceModule), in the server's clock frame
 // as the page learns it (GET /api/time, half the round trip added, as
 // api_client_clock.jsx does), over the competitions as the server holds them
-// (fetchCompetitions, the viewer's input to courtPaceLookup) and the page's
-// clock (paceClockNow). Each waiting match gets its display at this minute and
-// the next, since a screen loaded after this read computes its own at one of
-// the two (its pace tick is 60 s). `match` is the one with competition
-// `compId` planned at `planned`.
+// (fetchCompetitions, the viewer's input to courtPaceLookup), the tournament
+// with its pauses (fetchTournament) and the page's clock (paceClockNow). Each
+// waiting match gets its display at this minute and the next, since a screen
+// loaded after this read computes its own at one of the two (its pace tick is
+// 60 s). `match` is the one with competition `compId` planned at `planned`.
 async function paceExpected(page, { court, compId, planned }) {
   await expect.poll(() => page.evaluate(() => typeof window.API?.fetchCompetitions === 'function')).toBe(true);
   return page.evaluate(async ({ court, compId, planned, code }) => {
@@ -179,11 +179,11 @@ async function paceExpected(page, { court, compId, planned }) {
     const time = await (await fetch('/api/time')).json();
     const t1 = Date.now();
     pace.setServerClockOffsetMs((time.nowMs + Math.round((t1 - t0) / 2)) - t1);
-    const comps = await window.API.fetchCompetitions();
+    const [comps, tournament] = await Promise.all([window.API.fetchCompetitions(), window.API.fetchTournament()]);
     const clock = pace.paceClockNow();
     const waiting = pace.courtPaceEntriesOf(comps)
       .filter((e) => (e.court || '').trim() === court && e.status === 'scheduled');
-    const at = [clock.now, clock.now + 1].map((now) => pace.courtPaceLookup(comps, { ...clock, now }));
+    const at = [clock.now, clock.now + 1].map((now) => pace.courtPaceLookup(comps, { ...clock, now, tournament }));
     const displays = (e) => at.map((l) => l.byMatch.get(pace.paceKey(e.competitionId, e.matchId))?.display || null);
     const one = waiting.find((e) => e.competitionId === compId && e.scheduledAt === planned);
     const drift = at.map((l) => [...l.driftByCourtDay].find(([k]) => k.endsWith(`\u0000${court}`))?.[1] ?? null);
@@ -968,7 +968,8 @@ test.describe('shared-shiaijo', () => {
   // so the court is well behind its plan), its next match, ST's second
   // semi-final, shows the projected time ALONE, as "~HH:MM" (spoken "about
   // HH:MM", the plan not beside it), on the court console's Next card and the
-  // public schedule row, while the Scores tab still shows the plan. What it must
+  // public schedule row, while the Scores tab still shows the plan, with the
+  // estimate beside it ("HH:MM ~HH:MM", an operators' list). What it must
   // show is computed from the court's state at the time, by the app's own rule
   // (paceExpected, court_pace.jsx), before each screen is loaded: the "~" time
   // at that minute or the next, or the plan when that is under 5 minutes off it
@@ -982,8 +983,6 @@ test.describe('shared-shiaijo', () => {
   test('bc-pace: court A\'s next match shows a time projected from the court\'s pace, the plan unchanged', async () => {
     const planned = (draw.st.find((m) => same(pairOf(m), bouts.sf2)) || {}).time;
     expect(clock(planned), `${ST}'s second semi-final has a planned time (${planned})`).toBe(true);
-    const stored = ((await readScoresTab(H, ids.ST)).find((m) => same(pairOf(m), bouts.sf2)) || {}).time;
-    expect(stored, 'the Scores tab still shows the plan').toBe(planned);
     // The court's pace for the semi-final, read in `page` before the screen is
     // loaded, and what the screen may then show: "~HH:MM" when projected,
     // otherwise the plan.
@@ -992,6 +991,13 @@ test.describe('shared-shiaijo', () => {
       expect(exp.match, `the court pace holds ${ST}'s second semi-final (planned ${planned}) among A's waiting matches`).not.toBeNull();
       return { ...exp, accepted: [...new Set(exp.match.displays.map((d) => (d?.projected ? d.text : planned)))] };
     };
+    const atScores = await expectSf(H);
+    await readScoresTab(H, ids.ST);
+    const onScores = async () => (await readScoresRows(H)).find((m) => same(pairOf(m), bouts.sf2)) || {};
+    const besidePlan = atScores.accepted.map((t) => (t === planned ? '' : t));
+    await expect.poll(async () => besidePlan.includes((await onScores()).estimate), { message: `the Scores tab shows ${besidePlan.map((t) => t || 'no estimate').join(' or ')} beside the plan` }).toBe(true);
+    const stored = (await onScores()).time;
+    expect(stored, 'the Scores tab still shows the plan').toBe(planned);
     // A PaceTime span (court_pace.jsx): "~HH:MM" shown, "about HH:MM" spoken; the
     // plan alone when the pace is not 5 minutes off it. Returns what is shown.
     const showsPace = async (where, label, exp) => {

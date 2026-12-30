@@ -4,13 +4,14 @@
 // ready and Go to court from the court-wide order (courtStages), a barred match
 // skipped. The board reads the window (windowCompetitions); its slot times are
 // the projected ones the pace lookup gives over the window, which carries the
-// finished match the estimate reads. The competition card counts from the
+// finished match the estimate reads and the "Winner of ..." matches it walks
+// through, none of which the board lists. The competition card counts from the
 // window's matchCounts, with no "now" badge.
 import React from 'react';
 import { render, cleanup, act, fireEvent, within, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
-import { courtPaceLookup } from '../../court_pace.jsx';
+import { courtPaceLookup, paceKey } from '../../court_pace.jsx';
 
 const STUBBED_GLOBALS = {
   hasBothSides: (m) => !!(m && m.sideA && m.sideA.name && m.sideB && m.sideB.name),
@@ -272,6 +273,77 @@ describe('the public home board (P3.4)', () => {
     expect(next.querySelector('.tw-match__time').textContent).not.toContain('09:30');
     // The finished match is the estimate's, never a stage.
     expect(document.body.textContent).not.toContain('Yamada');
+  });
+
+  describe('a knockout match still waiting for its sides, which the window carries for the estimate', () => {
+    const stubbed = STUBBED_GLOBALS.hasBothSides;
+    // The page's own rule for "both sides known", which a "Winner of ..." and a
+    // "Pool A-1st" side do not pass; the stub above lets any name through.
+    beforeAll(async () => {
+      window.hasBothSides = (await import('../../admin_helpers.jsx')).hasBothSides;
+    });
+    afterAll(() => { window.hasBothSides = stubbed; });
+
+    const at = (h, m) => new Date(2026, 9, 29, h, m, 0).getTime();
+    // Shiaijo A runs 20 minutes late. Its next matches in court order are the
+    // semifinal at 11:00, still "Winner of ...", then two of Men at 11:05 and 11:20.
+    const menOnA = {
+      id: 'ci', name: 'Men', date: '29-10-2026', startTime: '09:00', slotMinutes: 10, kind: 'individual',
+      courts: ['A'], status: 'pools', players: [], matchCounts: { done: 1, total: 3 },
+      poolMatches: [
+        pool('Pool A-0', { court: 'A', status: 'completed', scheduledAt: '09:30', modifiedAt: at(10, 0), sideA: p('p1', 'Yamada'), sideB: p('p2', 'Tanaka') }),
+        pool('Pool A-1', { court: 'A', status: 'scheduled', scheduledAt: '11:05', queuePosition: 2, sideA: p('p3', 'Sato'), sideB: p('p4', 'Suzuki') }),
+        pool('Pool A-2', { court: 'A', status: 'scheduled', scheduledAt: '11:20', queuePosition: 3, sideA: p('p5', 'Kato'), sideB: p('p6', 'Abe') }),
+      ],
+    };
+    const semi = (fields) => pool('m-r2-0', {
+      status: 'scheduled', court: 'A', scheduledAt: '11:00', queuePosition: 1,
+      sideA: p('', 'Winner of r1-m1'), sideB: p('k3', 'Mori'), ...fields,
+    });
+    const knockout = (rounds) => ({
+      id: 'ko', name: 'Women', date: '29-10-2026', startTime: '09:00', slotMinutes: 10, knockoutSlotMinutes: 10,
+      kind: 'individual', format: 'knockout', courts: ['A', 'B'], status: 'knockout', players: [],
+      matchCounts: { done: 0, total: 1 }, poolMatches: [], bracket: { rounds },
+    });
+    const quarter = pool('m-r1-0', {
+      status: 'running', court: 'B', scheduledAt: '10:00', sideA: p('k1', 'Ito'), sideB: p('k2', 'Ono'),
+    });
+    const homeAt10 = (competitions) => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(at(10, 0)));
+      const lookup = courtPaceLookup(competitions, { now: 10 * 60, today: '29-10-2026' });
+      home(competitions, { paceLookup: lookup });
+      return lookup;
+    };
+    const timeOf = (row) => row.querySelector('.pace-projected [aria-hidden="true"]').textContent;
+
+    it('is listed nowhere, and the match after it starts once it is done', () => {
+      homeAt10([menOnA, knockout([[quarter], [semi()], []])]);
+      const a = card('A');
+      expect(slotLabels(a)).toEqual(['Next', 'Get ready']);
+      expect(slotRow(a, 'Next').textContent).toContain('Sato');
+      expect(document.body.textContent).not.toContain('Winner of');
+      expect(document.body.textContent).not.toContain('Mori');
+      // 11:05 is 20 late, and the semifinal holds the shiaijo from ~11:20 to ~11:30.
+      expect(timeOf(slotRow(a, 'Next'))).toBe('~11:30');
+      expect(timeOf(slotRow(a, 'Get ready'))).toBe('~11:40');
+    });
+
+    it('a "Pool A-1st" side is listed nowhere either', () => {
+      homeAt10([menOnA, knockout([[], [semi({ sideA: p('', 'Pool A-1st') })], []])]);
+      expect(slotRow(card('A'), 'Next').textContent).toContain('Sato');
+      expect(document.body.textContent).not.toContain('Pool A-1st');
+    });
+
+    it('the round after a running match has an estimate the home never shows', () => {
+      // The semifinal its winner goes to is alone on Shiaijo C, 30 minutes overdue.
+      const lookup = homeAt10([knockout([[quarter], [semi({ court: 'C', scheduledAt: '09:30' })], []])]);
+      expect(lookup.byMatch.get(paceKey('ko', 'm-r2-0')).display.text).toBe('~10:00');
+      expect(slotLabels(nowSection())).toEqual(['Shiaijo B']);
+      expect(screen.queryByTestId('home-court-C')).toBeNull();
+      expect(document.body.textContent).not.toContain('Winner of');
+      expect(document.querySelector('.pace-projected')).toBeNull();
+    });
   });
 });
 

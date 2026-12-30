@@ -9,6 +9,8 @@ import {
   overlaps,
   skipBreaks,
   firstOpen,
+  courtStops,
+  tournamentStops,
 } from '../calendar_rules.jsx';
 import { pauseCourts, pauseStopsMatches, blockMinutes } from '../pause_rules.jsx';
 import { snapStart } from '../calendar_move.jsx';
@@ -90,6 +92,56 @@ describe('pauses per shiaijo (shared calendar_rule_cases.json)', () => {
     expect(firstOpen(725, windows, [])).toBe(725);
     expect(firstOpen(605, windows, undefined)).toBe(630);
     expect(firstOpen(725, undefined, ['A'])).toBe(725);
+  });
+});
+
+describe('tournamentStops (shared calendar_rule_cases.json)', () => {
+  expect(cases.courtStops.length).toBeGreaterThan(0);
+  const clock = (stop) => ({ name: stop.name, start: formatClockHHMM(stop.start), end: formatClockHHMM(stop.end) });
+  cases.courtStops.forEach((tc) => {
+    it(tc.name, () => {
+      tc.stops.forEach((row) => {
+        expect(tournamentStops(tc.tournament, tc.date, row.court).map(clock), `shiaijo ${row.court}`).toEqual(row.expected);
+      });
+    });
+  });
+
+  it('a tournament not loaded, or with no pauses, has no stops', () => {
+    expect(tournamentStops(null, '01-07-2026', 'A')).toEqual([]);
+    expect(tournamentStops({ date: '01-07-2026', durationDays: 1, courts: ['A'] }, '01-07-2026', 'A')).toEqual([]);
+  });
+
+  it('a pause with no name gives a stop with no name', () => {
+    const tournament = { courts: ['A'], pauses: [{ start: '12:00', length: '1h', day: 0 }] };
+    expect(tournamentStops(tournament, '', 'A')).toEqual([{ start: 720, end: 780, name: '' }]);
+  });
+});
+
+describe('courtStops', () => {
+  it('merges only the windows that hold the shiaijo', () => {
+    const windows = [
+      { start: 750, end: 810, name: 'Late lunch', courts: ['B'] },
+      { start: 720, end: 780, name: 'Lunch' },
+    ];
+    expect(courtStops(windows, 'A')).toEqual([{ start: 720, end: 780, name: 'Lunch' }]);
+    expect(courtStops(windows, 'B')).toEqual([{ start: 720, end: 810, name: 'Late lunch' }]);
+  });
+
+  it('leaves the windows it was given unchanged', () => {
+    const windows = [{ start: 750, end: 810, name: 'B' }, { start: 720, end: 780, name: 'A' }];
+    const before = JSON.parse(JSON.stringify(windows));
+    courtStops(windows, 'A');
+    expect(windows).toEqual(before);
+  });
+
+  it('of two that end together, keeps the name of the one that began first', () => {
+    const windows = [{ start: 750, end: 780, name: 'Photos' }, { start: 720, end: 780, name: 'Lunch' }];
+    expect(courtStops(windows, 'A')).toEqual([{ start: 720, end: 780, name: 'Lunch' }]);
+  });
+
+  it('no windows are no stops', () => {
+    expect(courtStops([], 'A')).toEqual([]);
+    expect(courtStops(undefined, 'A')).toEqual([]);
   });
 });
 

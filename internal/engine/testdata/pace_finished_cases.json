@@ -1,5 +1,5 @@
 {
-  "about": "The finished matches the viewer window keeps for the home's pace estimate (engine.ViewerWindow rule 5). Each case is one court of one day: the competitions on it, their matches in draw order, the clock, and which finished matches the window keeps. The Go test (viewer_window_test.go) asserts ViewerWindow keeps exactly those finished matches; the JS test (pace_finished_cases.test.jsx) asserts projectCourtPace gives the same drift and projections over the full list as over the list without the finished matches the window leaves out. Times are local to the day below; finishedAt is the finish stamp (modifiedAt) as HH:MM or HH:MM:SS, null for an unstamped match.",
+  "about": "The finished matches the viewer window keeps for the home's pace estimate (engine.ViewerWindow rule 5). Each case is one court of one day: the competitions on it, their matches in draw order, the clock, and which finished matches the window keeps. The Go test (viewer_window_test.go) asserts ViewerWindow keeps exactly those finished matches; the JS test (pace_finished_cases.test.jsx) asserts projectCourtPace gives the same drift and projections over the full list as over the list without the finished matches the window leaves out. Times are local to the day below; finishedAt is the finish stamp (modifiedAt) as HH:MM or HH:MM:SS, null for an unstamped match; startedAt is when the match started, left out for one whose result was entered without a start; decision is the wire decision and endedPause the operator's answer that the pause was over, both left out when absent. A kiken, fusenpai or fusensho with no startedAt had no bout, so the window keeps finished matches back past it; a match with endedPause is kept wherever it stands.",
   "date": "05-12-2026",
   "court": "A",
   "cases": [
@@ -104,6 +104,39 @@
         { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:30" }
       ],
       "kept": ["f2", "f3"]
+    },
+    {
+      "name": "a fusensho with no start is walked past to the last bout",
+      "now": "09:25",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "startedAt": "09:01", "finishedAt": "09:14" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "finishedAt": "09:15", "decision": "fusensho" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:20" }
+      ],
+      "kept": ["f1", "f2"]
+    },
+    {
+      "name": "a kiken after the match started is a bout: only it is kept",
+      "now": "09:25",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "09:00", "startedAt": "09:01", "finishedAt": "09:12" },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "09:10", "startedAt": "09:13", "finishedAt": "09:18", "decision": "kiken-voluntary" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "09:20" }
+      ],
+      "kept": ["f2"]
+    },
+    {
+      "name": "a match that ended a pause is kept behind the last finish",
+      "now": "13:15",
+      "competitions": [{ "id": "c1", "startTime": "09:00", "slotMinutes": 10 }],
+      "matches": [
+        { "id": "f1", "competitionId": "c1", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:40", "finishedAt": "12:50", "endedPause": true },
+        { "id": "f2", "competitionId": "c1", "status": "completed", "scheduledAt": "13:00", "startedAt": "13:01", "finishedAt": "13:12" },
+        { "id": "w1", "competitionId": "c1", "status": "scheduled", "scheduledAt": "13:10" }
+      ],
+      "kept": ["f1", "f2"]
     },
     {
       "name": "no finished match: nothing is kept",

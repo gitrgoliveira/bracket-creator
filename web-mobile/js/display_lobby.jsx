@@ -262,7 +262,7 @@ function LobbyDisplay({ tournament, competitions, connected = true }) {
     // cycleKey increments on every page flip so the CSS animation on the
     // progress bar restarts from zero each time.
     const [cycleKey, setCycleKey] = useState(0);
-    const pace = useCourtPaceLookup(competitions);
+    const pace = useCourtPaceLookup(competitions, tournament);
 
     // T065 auto-cycle. Only arm the timer when there is more than one
     // page. Reset to page 0 if the court count drops below the

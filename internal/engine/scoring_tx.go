@@ -365,7 +365,7 @@ func (e *Engine) recordMatchResultWithIneligibilityTx(tx state.StoreTx, compID, 
 		return nil, err
 	}
 
-	sideMismatch, reopened, inheritedRuling, err := e.writeToPoolOrBracketLog(tx, compID, matchID, result, matchWriteForward, fo.Force, comp, lines)
+	sideMismatch, reopened, inheritedRuling, err := e.writeToPoolOrBracketLog(tx, compID, matchID, result, matchWriteForward, fo, comp, lines)
 	if errors.Is(err, ErrMatchSuperseded) {
 		// Every change this write makes is outranked by a newer stored one:
 		// nothing of it lands on the match, and all of it is kept in the

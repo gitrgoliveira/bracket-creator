@@ -478,7 +478,7 @@ func lockedCacheFiles() []lockedCacheFile {
 				ID: "Pool A-1", SideA: "Kyoto", SideB: "Osaka", Status: MatchStatusCompleted,
 				SubResults: []SubMatchResult{}, Encho: &EnchoMetadata{},
 				GroupStamps: map[string]int64{}, EventSeqs: map[string]int64{}, TurnedAway: map[string]string{},
-				FlagsA: -1, ModifiedAt: -5, ScoreVersion: -2, ReplacedResult: &ReplacedResult{},
+				FlagsA: -1, ModifiedAt: -5, ScoreVersion: -2, StartedAt: -3, ReplacedResult: &ReplacedResult{},
 			},
 			{ID: "Pool A-2", SideA: "Nara", SideB: "Kobe", SubResultsRaw: `[{"position":`, SubResultsUnreadable: true},
 		}))
@@ -513,6 +513,8 @@ func lockedCacheFiles() []lockedCacheFile {
 					ModifiedAt:     9,
 					TurnedAway:     map[string]string{"dev.1": "beforeBaseline"},
 					ReplacedResult: &ReplacedResult{WriteID: "w-1", Stamp: 8},
+					StartedAt:      4,
+					EndedPause:     true,
 				}},
 				{{ID: "R2-1", Feeders: []string{"R1-1", "R1-2"}, PlaceholderA: "Winner of R1-1"}},
 			},

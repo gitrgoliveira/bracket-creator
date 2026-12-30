@@ -23,6 +23,7 @@ import { isBarredMatch } from './ineligible_match.jsx';
 // matters for this file's own render suite.
 import { BarredMatchNotice } from './barred_match_notice.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
+import { useCourtPaceLookup, paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
 
 const { useState, useMemo, useEffect, useRef } = React;
 
@@ -127,6 +128,9 @@ export function AdminScoreEditor({ t, c, onEditScore, onMoveCourt, restrictToCom
     () => (tournament.competitions || []).flatMap((cc) => window.compMatches(cc)).filter(hasBothSides),
     [tournament]
   );
+  // Every row's projected time, over the whole tournament: on a competition's
+  // own Scores tab the others on the same shiaijo still count.
+  const paceLookup = useCourtPaceLookup(tournament.competitions, tournament);
   // Resolved against allMatches, NOT the filtered list: a match that completes
   // while the operator has the "Scheduled" filter on drops out of `filtered`,
   // and closing their editor underneath them because of a list filter would be
@@ -238,7 +242,11 @@ export function AdminScoreEditor({ t, c, onEditScore, onMoveCourt, restrictToCom
           return (
             <div key={`${m.compId}:${m.id}`} className={`score-edit-row ${m.status === "running" ? "score-edit-row--running is-running" : ""} ${m.status === "completed" ? "score-edit-row--complete" : ""}`}>
               <div>
-                <div className="score-edit-row__time">{m.scheduledAt || "-"}</div>
+                <div className="score-edit-row__times">
+                  <PlanAndEstimate display={paceDisplayOf(paceLookup, m.compId, m.id)}>
+                    <div className="score-edit-row__time">{m.scheduledAt || "-"}</div>
+                  </PlanAndEstimate>
+                </div>
                 {matchNo && <div className="score-edit-row__matchno">{matchNo}</div>}
                 <div style={{ fontSize: 10, color: "var(--ink-3)", marginTop: 2 }}>{m.compName}</div>
               </div>

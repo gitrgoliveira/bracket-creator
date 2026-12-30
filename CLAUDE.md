@@ -157,9 +157,9 @@ The detailed rulings for each area live in `.claude/rules/`, one file per area, 
 |---|---|
 | How a draw places, seeds or numbers competitors; pool bout ids; the draw review (dojo separation, swaps, suggestions) | `.claude/rules/draw-and-seeding.md` |
 | How a result is recorded, validated or shown (decisions, the middle mark, hantei, side colours, operator labels) | `.claude/rules/match-results-and-marks.md` |
-| Any match write, its answer, the offline queue, a score editor's save path | `.claude/rules/match-writes.md` |
+| Any match write, its answer, the offline queue, a score editor's save path; the Called mark (its one test and drawing, `called_mark.jsx`, and its outbox kind) | `.claude/rules/match-writes.md` |
 | Team scoring, team members, lineups, kachinuki | `.claude/rules/teams-and-lineups.md` |
-| Withdrawals, bars, reinstatement, starting a match, send back to queue | `.claude/rules/eligibility-and-queue.md` |
+| Withdrawals, bars, reinstatement, starting a match, send back to queue; the court console's keyboard keys (`admin_shiaijo_keys.jsx`: a new layer over the console must be known to its `OPEN_LAYER`) | `.claude/rules/eligibility-and-queue.md` |
 | `internal/state` (transactions, caches, directories, startup checks) | `.claude/rules/store.md` |
 | Any workbook output (layout, owners, sheets, examples) | `.claude/rules/workbook.md` |
 | Which package something belongs in or may import, the write path from a tap to the store, the front end's structure | `docs/architecture/software-architecture.md` (sections 3, 5 and 7) |

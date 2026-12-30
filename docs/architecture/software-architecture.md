@@ -368,6 +368,7 @@ that lacks them. So a write goes once, and a closed tab hands its writes over. T
 - reinstatement of a competitor and a pool rank order;
 - check-ins, single and bulk;
 - court calls announced, withdrawn or cleared;
+- the **Called** mark on a match, set or undone, sent in that match's order;
 - tournament settings and fighting-spirit awards.
 
 Other setup edits (the password, competition settings, the roster, the draw) are direct calls.
@@ -483,6 +484,14 @@ event sequence (`checkSeqGap`) and triggers a resync. The modules around the out
 - `draft_taps.jsx` (used by the score editors): turns a draft held in an editor into the taps that would have made it, when another device starts the match.
 - `queued_writes_wait.jsx` (used by the draw and move screens): waits for a competition's queued writes of a kind (check-ins before a draw, a time change before a move) before going on.
 - `landed_taps.jsx`, `told_taps.jsx` and `minted_members.jsx` (used by the outbox modules): what the device knows of its own taps that landed, and of the taps it already told the operator were not applied. They also hold the team member ids it made. `base_sender_lease.jsx` (used by the flush) keeps one tab of the device sending each match's writes at a time, so two open tabs send a write once.
+
+A call to court marks the match on every screen, and these modules own its rules in the browser:
+
+- `called_mark.jsx`: the one test of whether a match reads as called, and the one drawing of the **Called** mark. The court console, the display surfaces and the public pages all ask it. The public screens leave the mark off a match with a barred competitor. The TV board's lists put a yellow box round a called match instead.
+- `api_client_matches.jsx` (`API.setMatchCalled`): the one write of the mark, and of its undo. It is an outbox entry of the match, so a call and a later Start arrive in that order. The mark shows at once. If the server refuses it, the screen goes back to the server's copy. The operator is told why, as a refused call and not as an unsaved result.
+- `admin_shiaijo_calls.jsx`: **Call to court**, **Undo call**, and the withdrawal of the announcement that the mark names.
+
+The court console's keyboard shortcuts (N, P, C and R) have one owner, `admin_shiaijo_keys.jsx`. It also holds the one test of when the keys stay quiet: the queue is hidden, a field, button or link has the focus, or something is open over the console. A dialog counts as open when it declares `aria-modal`. Any other layer is named in that module's `OPEN_LAYER` selector.
 
 The operator console is a tablet/desktop surface; the viewer is mobile-first. Refer to
 [Network architecture](network-architecture.md) for the client's **outbox, SSE resume, and

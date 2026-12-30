@@ -89,7 +89,10 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                             run the caller's own check at each width) and a
                             control's line count (labelLines)
     fixtures/shiaijo.mjs    /admin/shiaijo/:court (queue, inline editor, which
-                            match an editor holds)
+                            match an editor holds; the Called mark, the call
+                            buttons and what a call sends, callRequests; the
+                            highlight and the hint line of the keyboard
+                            shortcuts, and the question R asks)
     fixtures/court-control.mjs  the court console's control bar (state, text,
                             Take control) and releaseCourtControl /
                             releaseOnClose. A closing tab gives its shiaijo
@@ -372,8 +375,29 @@ browser, `--debug` opens the inspector, and a failing test leaves a trace
                                   self-run tournament showing every name
       two-tabs                    two tabs of one browser share one outbox and
                                   only the tab holding the lease sends: a
-                                  court call is one POST and its withdrawal
-                                  one DELETE
+                                  court call is one announce POST and one
+                                  called PUT; both tabs show the mark, and the
+                                  start clears it. Each tab may withdraw the
+                                  announcement, since any open console does
+      called-match                a match called to court, on every screen: two
+                                  tablets, the TV boards (a pool, and a team
+                                  match that fills one), the lobby, and a
+                                  phone's home and Schedule pages. A double tap
+                                  calls once; the call outlives a reload and a
+                                  server restart; another console undoes it; a
+                                  call made offline; a start, and Finish + Start
+                                  Next offline, end it. The file's server keeps
+                                  its data in a folder the spec makes, so the
+                                  spec can stop it and start the same program
+                                  on the same port over the same folder
+      console-shortcuts           the court console's N, P, C and R on a desktop
+                                  context (a mouse and keys, not the project's
+                                  iPad): the highlight walks the queue, C calls
+                                  once, R starts, and asks first when a match
+                                  runs; the score never changes. Quiet while a
+                                  button is selected, a question is open or a
+                                  reason is typed, and C and R do nothing on a
+                                  tablet that only watches
       update-notice               the organiser's notice of a newer release, and
                                   the warning that the running one was withdrawn,
                                   on the tablet and on a phone: found by role and
@@ -673,24 +697,28 @@ beforeAll hook or the previous test's open pages)". What an `afterAll` hook's
 pages log is reported under its own file when the next file's server starts or
 the worker stops, and an error there fails the run.
 
-The allowlist holds only noise a journey's scenario makes, in four entries:
-requests the browser could not send while a journey has the device offline;
-the app's own "Failed to fetch court matches" log from the court console
-while the device is offline; the 409s of a start (a `/score` write whose
-body carries `status: "running"`) or a reopen the app sends through the
-server's gate and shows refused (the court busy, a competitor fighting
-elsewhere or barred by a withdrawal, or the knockout match it feeds being
-fought). Any other write refused that way is an error. The fourth is the 409
-refusing an organiser's participant edit to the same name and dojo as another
-competitor (organiser-roster journey); the same name in another dojo is
-accepted. A browser "Failed to load resource" line is paired with the `/api`
-answer it is about one to one, in arrival order per URL. Only when the page was
-closed while the 409's body was being read is the refusal code unreadable, and
-the entry then stands on the answer's status, URL and request alone; the
-`CONSOLE` line and a `console-allowed-unread` annotation say "allowed: page
-closed before the refusal's code could be read". A body that is missing for any
-other reason (the read timed out, or failed on a page still open, as a reload
-does) is not allowed: the test fails.
+The allowlist holds only noise a journey's scenario makes; each entry's
+`reason` in `fixtures/test.mjs` names the journeys and says why. The widest are
+requests the browser could not send while a journey has the device offline; the
+app's own "Failed to fetch court matches" log from the court console while the
+device is offline; the 409s of a start (a `/score` write whose body carries
+`status: "running"`) or a reopen the app sends through the server's gate and
+shows refused (the court busy, a competitor fighting elsewhere or barred by a
+withdrawal, or the knockout match it feeds being fought). Any other write
+refused that way is an error. Another is the 409 refusing an organiser's
+participant edit to the same name and dojo as another competitor
+(organiser-roster journey); the same name in another dojo is accepted. Another
+is the 404 of a court call's withdrawal that finds the announcement already
+gone, since every console that showed the call withdraws it (called-match,
+two-tabs); the app reads it as done. A browser "Failed to load resource" line is
+paired with the `/api` answer it is about one to one, in arrival order per URL.
+Only when the page was closed while the refusal's body was being read is the
+refusal code unreadable, and the entry
+then stands on the answer's status, URL and request alone; the `CONSOLE` line
+and a `console-allowed-unread` annotation say "allowed: page closed before the
+refusal's code could be read". A body that is missing for any other reason (the
+read timed out, or failed on a page still open, as a reload does) is not
+allowed: the test fails.
 Each entry matches as narrowly as it can (the message, the URL, the refusal
 code, offline only) and says why in one line. An error that looks like the
 app's own fault does not go on it: the test stays red until a person decides.

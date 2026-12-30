@@ -194,6 +194,8 @@ If your rules require a full team or set conditions on which positions may be le
 
 Lineups appear on the viewer, the court display, and the streaming overlay, so competitors and spectators can follow the order in real time.
 
+**Call to court** works for a team match as it does for an individual one. When a called team match fills the court display before it starts, **Called** stands in the top line, beside the competition name. Refer to [Call a match to the shiai-jo](../court-operators/scoring-a-match.md#call-a-match-to-the-shiai-jo).
+
 ## How a team encounter is decided
 
 This is how a **regular** team encounter, where every position plays its opposite number, is decided. Kachinuki encounters are decided bout by bout instead. Refer to [Kachinuki (winner stays on)](#kachinuki-winner-stays-on).

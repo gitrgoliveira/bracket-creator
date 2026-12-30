@@ -108,6 +108,7 @@ When you restore a backup:
     - **Codes on screen**: A whole-tournament restore also drops every phone-test code still on screen. A phone that scans a code shown before the restore opens the page but the badge does not change to Tested, so make a new code.
     - **Test again before printing**: After a whole-tournament restore, the badge reads **Not tested on this network** again and the moved-network banner can come back, so test the address again before you print.
 - **Announcements are not restored**: Announcements live only in temporary server memory and expire on their own. They are never saved in backup files.
+- **Calls to court are not restored**: After a restore, no match shows as **Called**, even one that was called when the backup was made. Call it again if it is still waiting. **Undo this restore** brings back the calls that stood before the restore, and ends the calls made since.
 - **Offline court devices**: Let every court device sync before you restore. If a court table device recorded scores while offline and reconnects after a restore:
     - If the device's recorded change is newer than the restored match record, the server applies the change. An older change is kept in the match's history instead.
     - If the restored record already has that match marked as finished, the late change is preserved in the match's audit history instead of altering the result.

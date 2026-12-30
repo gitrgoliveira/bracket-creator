@@ -19,7 +19,7 @@ import { createTournament, login, signOut } from '../fixtures/setup.mjs';
 import { createCompetition } from '../fixtures/wizard.mjs';
 import { generateDraw, pasteRoster, requestDiscardDraw, startCompetition } from '../fixtures/competition.mjs';
 import {
-  editorIdentity, inlineEditor, lastCompleted, openShiaijo, sides, startUpNext, upNextCard,
+  callButton, calledMark, callRequests, editorIdentity, inlineEditor, lastCompleted, openShiaijo, sides, startUpNext, upNextCard,
 } from '../fixtures/shiaijo.mjs';
 import {
   EDITOR, INLINE_EDITOR, armFinish, awardIppon, filledSlots, finishMatch, ipponButton, nextMatchWrite, settled, unsentCount, writeLanded,
@@ -90,10 +90,16 @@ test.describe('smoke', () => {
     await test.step('open shiaijo A on a coarse pointer', async () => {
       await openShiaijo(page, 'A');
       expect(await isCoarse(page)).toBe(true);
-      const call = upNextCard(page).getByRole('button', { name: /Call to court|Call again|Calling…/ });
+      const call = callButton(upNextCard(page));
+      const sent = callRequests(page.context());
       const tapped = await doubleTap(call);
       const labelAfter = (await call.innerText()).trim();
-      record({ variant: 'V2 doubleTap', action: 'Call to court', ...tapped, labelAfter });
+      await settled(page);
+      // A call is two requests, the announcement and the mark; called-match
+      // judges that a double tap sends each of them once.
+      record({ variant: 'V2 doubleTap', action: 'Call to court', ...tapped, labelAfter,
+        announced: sent.announced.length, marked: sent.marked.length, unmarked: sent.unmarked.length,
+        calledShown: await calledMark(upNextCard(page)).count() > 0 });
       await shot(page, 'shiaijo-A');
     });
 

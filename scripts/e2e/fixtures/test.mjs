@@ -111,6 +111,14 @@ const CONSOLE_ALLOWLIST = [
     url: OPERATOR_BUNDLE,
     whileOffline: true,
   },
+  {
+    reason: 'Every court console that showed a match as called withdraws its announcement once the match starts, and Undo call after a server restart withdraws one the server has forgotten (called-match, two-tabs): the one that finds it gone is answered 404, which the app reads as withdrawn (deleteAnnouncement in api_client_tournament.jsx).',
+    text: /^Failed to load resource: the server responded with a status of 404 \(Not Found\)$/,
+    url: /\/api\/announcements\/[0-9a-f-]{36}$/,
+    code: /^Announcement not found$/,
+    codeUnreadable: true,
+    request: (r) => !!r && r.method === 'DELETE',
+  },
   // The self-run public journey (self-run-public.public.spec.mjs) makes these
   // refusals on purpose. A refused tap is a 200 per event and logs nothing.
   {

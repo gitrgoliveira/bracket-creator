@@ -61,6 +61,13 @@ A pause can be for some shiai-jo only, for example when lunch is taken one group
 
 The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read. If the Calendar tab cannot load at all, it says "Calendar not loaded" and loads again by itself once the connection is back.
 
+On the day, the calendar also says when a competition is now expected to finish, if that is 5 minutes or more off its plan. It reads, for example, *Now expected to finish ~13:50*. On a computer, a competition expected to finish late also has a striped tail down to that time. The planned start and finish stay as they are. An open page can be about a minute behind the latest result.
+
+<figure class="bc-fig" markdown="span">
+  ![The Calendar tab on a phone on a late day: Men's Individual and Women's Individual each read Now expected to finish with a later time, the other competitions show their planned times only, and Lunch sits between them.](../../screenshots/public-calendar-late-phone.png){ .bc-phone }
+  <figcaption>A late day on a phone: the expected finish under the planned one.</figcaption>
+</figure>
+
 A competition appears on the calendar once its draw is published or it starts. In a self-run tournament, it appears once its draw is made. The organiser can also publish the whole plan earlier, before any draw. You can then see a competition on the calendar while its matches are not listed yet. Its times are then an estimate, and they can change as people register. On the timetable, a dashed edge marks an estimate. The list on a phone does not mark one. A competition with no estimate yet says its finish time is not known yet.
 
 ### Next up on each shiai-jo
@@ -95,6 +102,13 @@ The app works out the drift for each shiai-jo across every competition sharing i
 - If neither applies, there is no drift.
 
 Free time in the plan makes up a delay. A bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by its planned time.
+
+Pauses such as lunch count too:
+
+- A pause is always expected to last its full length. If a shiai-jo is late when the pause comes, the pause starts later, and the bouts after it move with it.
+- A plan that runs into a pause moves the bouts after it in the same way, even when nobody is late.
+- The time of a pause is not a delay. A bout planned after a pause is not expected before the pause ends.
+- The shiai-jo's operator can start a bout during a pause. That can end the pause early there, and the bouts after it show earlier times. Other shiai-jo keep their pause.
 
 You see the projected time wherever upcoming bouts appear:
 

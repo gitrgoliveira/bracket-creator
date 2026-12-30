@@ -94,6 +94,8 @@ The app works out the drift for each shiai-jo across every competition sharing i
 - When no bout is running, from how long the first waiting bout is already past its planned start.
 - If neither applies, there is no drift.
 
+Free time in the plan makes up a delay. A bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by its planned time.
+
 You see the projected time wherever upcoming bouts appear:
 
 - The home page's **Next**, **Get ready** and **Go to court** cards.

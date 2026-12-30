@@ -65,12 +65,12 @@ describe('the viewer payload carries the slot minutes through to courtPaceLookup
     const kiken = { status: 'completed', scheduledAt: '13:00', modifiedAt: stamp(12, 45), decision: 'kiken-injury', decisionBy: 'aka' };
     expect(await shownAfter({ ...kiken, startedAt: stamp(12, 40) }, { ...kiken, startedAt: stamp(12, 40) })).toEqual(['~12:52', '~12:52']);
     // With no start there was no bout, and lunch goes on.
-    expect(await shownAfter(kiken, kiken)).toEqual(['~13:30', '~13:30']);
+    expect(await shownAfter(kiken, kiken)).toEqual(['~13:20', '~13:20']);
   });
 
   it('keeps endedPause, so the answer given with a morning match ends lunch', async () => {
     const leftover = { status: 'completed', scheduledAt: '11:55', startedAt: stamp(12, 40), modifiedAt: stamp(12, 50) };
     expect(await shownAfter({ ...leftover, endedPause: true }, { ...leftover, endedPause: true })).toEqual(['13:10', '13:10']);
-    expect(await shownAfter(leftover, leftover)).toEqual(['~14:00', '~14:00']);
+    expect(await shownAfter(leftover, leftover)).toEqual(['~13:50', '~13:50']);
   });
 });

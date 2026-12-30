@@ -246,12 +246,12 @@ describe('the public home board (P3.4)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 9, 29, 9, 30, 0));
     // The window keeps the court's last finished match the estimate reads: it
-    // finished 20 minutes late, so the waiting match projects to ~09:50.
+    // finished 10 minutes early, so the waiting match projects to ~09:30.
     const morning = {
       id: 'c1', name: 'Morning Cup', date: '29-10-2026', startTime: '09:00', slotMinutes: 10,
       courts: ['A'], status: 'pools', players: [], matchCounts: { done: 1, total: 2 },
       poolMatches: [pool('m1', {
-        court: 'A', status: 'completed', scheduledAt: '09:00', modifiedAt: new Date(2026, 9, 29, 9, 30, 0).getTime(),
+        court: 'A', status: 'completed', scheduledAt: '09:20', modifiedAt: new Date(2026, 9, 29, 9, 20, 0).getTime(),
         sideA: p('p1', 'Yamada'), sideB: p('p2', 'Tanaka'), winner: p('p2', 'Tanaka'), ipponsB: ['M'],
       })],
     };
@@ -259,7 +259,7 @@ describe('the public home board (P3.4)', () => {
       id: 'c2', name: 'Afternoon Cup', date: '29-10-2026', startTime: '09:30', slotMinutes: 10,
       courts: ['A'], status: 'pools', players: [], matchCounts: { done: 0, total: 1 },
       poolMatches: [pool('m2', {
-        court: 'A', status: 'scheduled', scheduledAt: '09:30', queuePosition: 1,
+        court: 'A', status: 'scheduled', scheduledAt: '09:40', queuePosition: 1,
         sideA: p('p3', 'Sato'), sideB: p('p4', 'Suzuki'),
       })],
     };
@@ -269,8 +269,8 @@ describe('the public home board (P3.4)', () => {
     const next = slotRow(card('A'), 'Next');
     const projected = next.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(next.querySelector('.tw-match__time').textContent).not.toContain('09:30');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:30');
+    expect(next.querySelector('.tw-match__time').textContent).not.toContain('09:40');
     // The finished match is the estimate's, never a stage.
     expect(document.body.textContent).not.toContain('Yamada');
   });
@@ -285,15 +285,15 @@ describe('the public home board (P3.4)', () => {
     afterAll(() => { window.hasBothSides = stubbed; });
 
     const at = (h, m) => new Date(2026, 9, 29, h, m, 0).getTime();
-    // Shiaijo A runs 20 minutes late. Its next matches in court order are the
-    // semifinal at 11:00, still "Winner of ...", then two of Men at 11:05 and 11:20.
+    // Shiaijo A's next matches in court order are the semifinal at 11:00, still
+    // "Winner of ...", then two of Men at 11:05 and 11:15.
     const menOnA = {
       id: 'ci', name: 'Men', date: '29-10-2026', startTime: '09:00', slotMinutes: 10, kind: 'individual',
       courts: ['A'], status: 'pools', players: [], matchCounts: { done: 1, total: 3 },
       poolMatches: [
         pool('Pool A-0', { court: 'A', status: 'completed', scheduledAt: '09:30', modifiedAt: at(10, 0), sideA: p('p1', 'Yamada'), sideB: p('p2', 'Tanaka') }),
         pool('Pool A-1', { court: 'A', status: 'scheduled', scheduledAt: '11:05', queuePosition: 2, sideA: p('p3', 'Sato'), sideB: p('p4', 'Suzuki') }),
-        pool('Pool A-2', { court: 'A', status: 'scheduled', scheduledAt: '11:20', queuePosition: 3, sideA: p('p5', 'Kato'), sideB: p('p6', 'Abe') }),
+        pool('Pool A-2', { court: 'A', status: 'scheduled', scheduledAt: '11:15', queuePosition: 3, sideA: p('p5', 'Kato'), sideB: p('p6', 'Abe') }),
       ],
     };
     const semi = (fields) => pool('m-r2-0', {
@@ -324,9 +324,9 @@ describe('the public home board (P3.4)', () => {
       expect(slotRow(a, 'Next').textContent).toContain('Sato');
       expect(document.body.textContent).not.toContain('Winner of');
       expect(document.body.textContent).not.toContain('Mori');
-      // 11:05 is 20 late, and the semifinal holds the shiaijo from ~11:20 to ~11:30.
-      expect(timeOf(slotRow(a, 'Next'))).toBe('~11:30');
-      expect(timeOf(slotRow(a, 'Get ready'))).toBe('~11:40');
+      // The semifinal holds the shiaijo from 11:00 to 11:10.
+      expect(timeOf(slotRow(a, 'Next'))).toBe('~11:10');
+      expect(timeOf(slotRow(a, 'Get ready'))).toBe('~11:20');
     });
 
     it('a "Pool A-1st" side is listed nowhere either', () => {

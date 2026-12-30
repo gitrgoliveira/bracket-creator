@@ -31,7 +31,7 @@ const byCourt = {
 };
 
 function openPanel(props) {
-  const view = render(<CourtPacePanel byCourt={byCourt} safeMatchDuration={3} {...props} />);
+  const view = render(<CourtPacePanel byCourt={byCourt} safeMatchDuration={12} {...props} />);
   fireEvent.click(view.getByText('Court pace'));
   return view;
 }
@@ -44,13 +44,14 @@ describe('CourtPacePanel slots', () => {
 
   it('falls back to the page time per match for a competition with no slot', () => {
     const view = openPanel({ competitions: [{ id: 'c1', poolMatches }] });
-    expect(view.container.textContent).toContain('17m behind');
+    // 09:00 + 12 minutes runs past the 09:10 bout: the finish at 09:20 is 8 past it.
+    expect(view.container.textContent).toContain('8m behind');
   });
 
   it('a knockout bout is projected with the knockout slot, as the public screens do', () => {
     const view = openPanel({
       competitions: [{
-        id: 'c1', slotMinutes: 4, knockoutSlotMinutes: 10, poolMatches: [],
+        id: 'c1', slotMinutes: 12, knockoutSlotMinutes: 10, poolMatches: [],
         bracket: { rounds: [[poolMatches[0], { ...poolMatches[1], id: 'k2' }]] },
       }],
     });

@@ -2,13 +2,19 @@
 // Pure functions, plus the one hook a screen reads them through
 // (useCourtPaceLookup); no imports from admin_* modules.
 //
+// Free time in the plan makes up a delay (projectCourtPace): a match planned
+// after an empty gap is late only by what the gap does not cover, so a shiaijo
+// expected to be free by then shows it on time. An early shiaijo stays early
+// across a gap.
+//
 // The pause rule (projectCourtPace), for one shiaijo and day. A STOP is a pause
 // that holds the shiaijo and stops its matches (tournamentStops,
 // calendar_rules.jsx). "Before" and "after" a stop go by the plan: a match
 // planned at or after the stop's start comes after it.
 //   - The matches before a stop are played first, then the stop runs for its
 //     full length, then the rest. It begins at its planned start, or when the
-//     matches before it are done if that is later (its shift).
+//     matches before it are done if that is later (its shift). Only that shift
+//     carries on past it.
 //   - A stop is over once a match after it has begun at or after its start, or
 //     once a match before it has, with the operator's answer that the pause is
 //     over (endedPause). A stop that is over is ignored, and so is every
@@ -199,8 +205,9 @@ export function stopAfterIsOver(stops, plannedMinutes) {
 // slotOf: returns slot in minutes for an entry (defaults to reading entry.slotMinutes).
 // stops: the court-day's stops as { start, end, name }, in order (tournamentStops).
 // Returns:
-//   drift, the minutes the court runs late (negative: early), with the
-//     completedDrift and idleDrift it comes from;
+//   drift, the minutes the court runs late (negative: early) before any free
+//     time in the plan makes them up, with the completedDrift and idleDrift it
+//     comes from;
 //   projections, one { entry, plannedMinutes, projectedMinutes } per waiting match;
 //   running, one { entry, endMinutes } per running match: when it is expected
 //     to end, never before now, null without a plan or a slot;
@@ -297,15 +304,43 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     // D is the larger of those that exist; with none, 0.
     const drift = latestOf(completedDrift, runningDrift, idleDrift) ?? 0;
 
-    // Running bout expected end: scheduledAt + slot + D, or its start + slot
-    // for one played out of its place around a stop, whose plan says nothing.
-    // With several running bouts, the next match waits for the latest.
+    // The plan's busy time: every match that is or was played or is still to be.
+    // One closed with no bout takes none, as a barred one does.
+    const busy = [...running, ...completed.filter((m) => !m.entry.noBout), ...waiting]
+        .filter(timed)
+        .sort((a, b) => a.planned - b.planned);
+
+    // The free minutes the plan leaves from `from` to `until`, minutes of the day.
+    const freeTime = (from, until) => {
+        let busyTo = from;
+        let free = 0;
+        for (const m of busy) {
+            if (m.planned >= until) break;
+            free += Math.max(0, m.planned - busyTo);
+            busyTo = Math.max(busyTo, m.planned + m.slot);
+        }
+        return free + Math.max(0, until - busyTo);
+    };
+
+    // How late (negative: early) the shiaijo runs, and the planned minute that
+    // was measured at. The idle time of D needs no place here: no match starts
+    // before now, and each waits for the one ahead of it.
+    const measured = lastCompleted || lastRunning;
+    let late = completedDrift ?? runningDrift ?? 0;
+    let lateFrom = measured ? measured.planned + measured.slot : 0;
+    // How late a match planned at `planned` is by that: free time makes up a
+    // delay, and an early shiaijo stays early.
+    const lateAt = (planned) => late > 0 ? Math.max(0, late - freeTime(lateFrom, planned)) : late;
+
+    // Running bout expected end: its plan + the delay still on it + slot, or its
+    // start + slot for one played out of its place around a stop, whose plan says
+    // nothing. With several running bouts, the next match waits for the latest.
     const expectedEnd = (m) => {
         if (!timed(m)) return null;
         const began = beganAt(m);
         const outOfPlace = (nextStop && m.planned >= nextStop.start)
             || (overStop && (m.planned < overStop.start ? began >= overStop.start : !inTurnAfterStop(m, began)));
-        return (outOfPlace ? began : m.planned + drift) + m.slot;
+        return (outOfPlace ? began : m.planned + lateAt(m.planned)) + m.slot;
     };
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);
@@ -319,13 +354,13 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
             .map((m) => m.finish),
     );
 
-    // Projected start of each waiting match = scheduledAt + D, clamped:
+    // Projected start of each waiting match = scheduledAt + the delay still on
+    // it, clamped:
     // never before now;
     // never before a running bout's expected end;
     // never before the previous waiting match's projected start plus ONE slot (the previous match's own slot);
     // and, after a stop to come, never before its expected end, and as late as the stop is.
     let prevProjectedEnd = null;
-    let carried = drift;
     let resumeAt = null;
     const projections = [];
     const expectedStops = [];
@@ -336,7 +371,8 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
             ? latestOf(prevProjectedEnd, latestRunningEnd, clock)
             : prevProjectedEnd;
         const shift = Math.max(0, (latestOf(lastEnd, lastFinish) ?? stop.start) - stop.start);
-        carried = Math.max(0, carried, shift);
+        late = shift;
+        lateFrom = stop.end;
         resumeAt = stop.end + shift;
         expectedStops.push({ ...stop, over: false, expectedStart: stop.start + shift, expectedEnd: resumeAt, lastFinish });
     };
@@ -351,7 +387,7 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
             passStop(pending[expectedStops.length]);
         }
 
-        const projected = latestOf(m.planned + carried, resumeAt, clock, latestRunningEnd, prevProjectedEnd);
+        const projected = latestOf(m.planned + lateAt(m.planned), resumeAt, clock, latestRunningEnd, prevProjectedEnd);
         projections.push({ entry: m.entry, plannedMinutes: m.planned, projectedMinutes: projected });
         prevProjectedEnd = projected + m.slot;
     }

@@ -426,7 +426,7 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
         ['morning done 11:58, the 13:00 match 12:02 to 12:06', '12:08',
             [done('11:50', '11:58', { started: '11:48' }), done('13:00', '12:06', { started: '12:02' }), waits('13:10')], { '13:10': '12:08' }],
         ['a fusensho recorded at 12:40 for the 13:00 match, never started', '12:45',
-            [morningDone, done('13:00', '12:40', { noBout: true }), waits('13:10')], { '13:10': '13:30' }],
+            [morningDone, done('13:00', '12:40', { noBout: true }), waits('13:10')], { '13:10': '13:20' }],
         ['a leftover morning match started at 12:40, the pause is over', '12:45',
             [done('11:40', '12:00', { started: '11:50' }), runs('11:50', '12:40', { endedPause: true }), waits('13:00')], { '13:00': '13:00' }],
         ['that match done 12:50', '12:52',
@@ -516,7 +516,8 @@ describe('the pause rule: what ends a pause', () => {
     it('a fusensho recorded after its plan, never started, neither ends the pause nor moves it', () => {
         const pace = paceAt('13:10', [morningDone, done('13:00', '13:05', { noBout: true }), waits('13:10')]);
         expect(pace.stops[0]).toMatchObject({ over: false, expectedStart: mins('12:20'), expectedEnd: mins('13:20') });
-        expect(timesOf(pace)).toEqual([['13:10', '13:30']]);
+        // The 13:00 slot is free, so the delay does not reach past the pause's end.
+        expect(timesOf(pace)).toEqual([['13:10', '13:20']]);
     });
 
     it('an answer given before the pause began, or with no start, ends nothing', () => {
@@ -534,13 +535,48 @@ describe('the pause rule: what ends a pause', () => {
 
     it('a barred match takes no part around a pause', () => {
         const day = [morningDone, waits('11:55', { barred: true }), waits('13:00', { barred: true }), waits('13:10')];
-        expect(timesAt('12:45', day)).toEqual({ '13:10': '13:30' });
+        expect(timesAt('12:45', day)).toEqual({ '13:10': '13:20' });
     });
 
     it('a running match with no planned time ends no pause, which is expected once it is done', () => {
         const pace = paceAt('12:45', [morningDone, runs('', '12:40'), waits('13:00')]);
         expect(pace.stops[0]).toMatchObject({ over: false, expectedStart: mins('12:45') });
         expect(timesOf(pace)).toEqual([['13:00', '13:45']]);
+    });
+});
+
+describe('free time in the plan makes up a delay', () => {
+    // [case, now, day, the time every waiting match shows]
+    const table = [
+        ['the morning ran late and was done before lunch', '11:55',
+            [done('11:20', '11:50', { started: '11:40' }), waits('13:00'), waits('13:10')],
+            { '13:00': '13:00', '13:10': '13:10' }, [LUNCH]],
+        ['an empty gap with no pause, after the matches that are still late', '10:35',
+            [done('10:00', '10:35', { started: '10:20' }), waits('10:10'), waits('10:20'), waits('11:00')],
+            { '10:10': '10:35', '10:20': '10:45', '11:00': '11:00' }],
+        ['a gap shorter than the delay makes up its own length', '10:35',
+            [done('10:00', '10:35', { started: '10:20' }), waits('10:30'), waits('10:40')],
+            { '10:30': '10:35', '10:40': '10:45' }],
+        ['a match running on time after a gap', '11:05',
+            [done('10:00', '10:35', { started: '10:20' }), runs('11:00', '11:00'), waits('11:10')],
+            { '11:10': '11:10' }],
+        ['an overdue shiaijo catches up over a gap', '10:25',
+            [waits('10:00'), waits('10:10'), waits('11:00')],
+            { '10:00': '10:25', '10:10': '10:35', '11:00': '11:00' }],
+        ['a slot closed with a fusensho ahead of time is free', '10:20',
+            [done('10:00', '10:20', { started: '10:10' }), done('10:10', '09:00', { noBout: true }), waits('10:20')],
+            { '10:20': '10:20' }],
+        ['an early shiaijo stays early across a gap', '10:06',
+            [done('10:00', '10:05', { started: '10:00' }), waits('11:00')],
+            { '11:00': '10:55' }],
+        ['after a pause still to come only its own delay goes on, up to the next gap', '12:25',
+            [done('11:50', '12:20', { started: '12:10' }), waits('13:00'), waits('14:00')],
+            { '13:00': '13:20', '14:00': '14:00' }, [LUNCH]],
+    ];
+    table.forEach(([name, now, day, want, stops = []]) => {
+        it(name, () => {
+            expect(timesAt(now, day, stops)).toEqual(want);
+        });
     });
 });
 
@@ -671,14 +707,15 @@ describe('courtPaceLookup with the pauses of a tournament', () => {
     it('moves the matches after the pause, and a changed pause moves them again', () => {
         expect(shown(lookupAt('12:30', comp()), 'A2')).toBe('~13:20');
         const shorter = { ...tournament, pauses: [{ ...tournament.pauses[0], length: '30m' }] };
-        expect(shown(lookupAt('12:30', comp(), shorter), 'A2')).toBe('~13:20');
+        // Over at 12:50, so the 13:00 match is on time.
+        expect(shown(lookupAt('12:30', comp(), shorter), 'A2')).toBe('13:00');
         const longer = { ...tournament, pauses: [{ ...tournament.pauses[0], length: '1h30m' }] };
         expect(shown(lookupAt('12:30', comp(), longer), 'A2')).toBe('~13:50');
     });
 
     it('only the pauses that stop this shiaijo today count', () => {
         const paused = (over) => lookupAt('12:30', comp(), { ...tournament, durationDays: 2, pauses: [{ ...tournament.pauses[0], length: '2h', ...over }] });
-        const [with2h, without] = ['~14:20', '~13:20'];
+        const [with2h, without] = ['~14:20', '13:00'];
         expect(shown(paused({}), 'A2')).toBe(with2h);
         expect(shown(paused({ day: 1 }), 'A2')).toBe(with2h);
         expect(shown(paused({ day: 2 }), 'A2')).toBe(without);
@@ -699,15 +736,15 @@ describe('courtPaceLookup with the pauses of a tournament', () => {
     it('a kiken after a start keeps the pause over; a fusensho with no start does not end it', () => {
         const closed = (over) => shown(lookupAt('12:47', comp({ A2: { status: 'completed', modifiedAt: at('12:45'), ...over } })), 'A3');
         expect(closed({ decision: 'kiken-injury', startedAt: at('12:40') })).toBe('~12:47');
-        expect(closed({ decision: 'fusensho' })).toBe('~13:30');
+        expect(closed({ decision: 'fusensho' })).toBe('~13:20');
         expect(closed({})).toBe('~12:47');
     });
 
     it('the match that ended the pause, moved to another shiaijo once finished, takes the end of the pause with it', () => {
         const finished = { status: 'completed', startedAt: at('12:40'), modifiedAt: at('12:50') };
         const moved = lookupAt('12:52', comp({ A2: { ...finished, court: 'B' } }));
-        expect(shown(moved, 'A3')).toBe('~13:30');
-        expect(shown(moved, 'B3')).not.toBe('~13:30');
+        expect(shown(moved, 'A3')).toBe('~13:20');
+        expect(shown(moved, 'B3')).not.toBe('~13:20');
         // Until the next afternoon match starts here.
         const restarted = lookupAt('12:56', comp({ A2: { ...finished, court: 'B' }, A3: { status: 'running', startedAt: at('12:55') } }));
         expect(restarted.paceByCourtDay.get(courtQueueKey(today, 'A')).stops[0].over).toBe(true);
@@ -738,12 +775,13 @@ describe('courtPaceLookup with the pauses of a tournament', () => {
         expect(lookupAt('12:30', last).driftByCourtDay.get(key)).toBe(20);
     });
 
-    it('an undated competition is on the first day, and with no pauses nothing changes', () => {
+    it('an undated competition is on the first day, and with no pauses there is no stop', () => {
         const undated = { ...comp(), date: '' };
         expect(shown(lookupAt('12:30', undated), 'A2')).toBe('~13:20');
         for (const t of [undefined, null, {}, { ...tournament, pauses: [] }]) {
             const lookup = courtPaceLookup([comp()], { ...day, now: mins('12:30'), tournament: t });
-            expect(lookup.byMatch.get(paceKey('c1', 'A2')).projectedMinutes).toBe(mins('13:20'));
+            // The empty time before 13:00 makes up the morning's delay.
+            expect(lookup.byMatch.get(paceKey('c1', 'A2')).projectedMinutes).toBe(mins('13:00'));
             expect(lookup.paceByCourtDay.get(courtQueueKey(today, 'A')).stops).toEqual([]);
         }
     });

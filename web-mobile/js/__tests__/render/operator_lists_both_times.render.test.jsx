@@ -56,10 +56,19 @@ const match = (id, scheduledAt, over = {}) => ({
 const comp = (id, name, poolMatches, over = {}) => ({
   id, name, date: DAY, startTime: '09:00', slotMinutes: 10, status: 'running', format: 'pools', poolMatches, ...over,
 });
-// The Morning Cup's last match on Shiaijo A, planned 11:50 to 12:00, finished at `finish`.
+// The Morning Cup's last match on Shiaijo A, planned 11:50 to 12:00, finished at
+// `finish`: the empty time after it makes up a delay, a pause in it or not.
 const morning = (finish = at(12, 20)) => comp('c1', 'Morning Cup', [
   match('m1', '11:50', { status: 'completed', startedAt: at(12, 0).getTime(), modifiedAt: finish.getTime() }),
 ]);
+// The match planned right before the afternoon, 12:50 to 13:00, finished `late`
+// minutes after that, which is now: the afternoon runs that late.
+const justBefore = (late = 20) => {
+  vi.setSystemTime(at(13, late));
+  return comp('c1', 'Morning Cup', [
+    match('m1', '12:50', { status: 'completed', startedAt: at(12, 55).getTime(), modifiedAt: at(13, late).getTime() }),
+  ]);
+};
 const afternoon = (...matches) => comp('c2', 'Afternoon Cup', matches);
 const LUNCH = [{ name: 'Lunch', start: '12:00', length: '1h30m', day: 0 }];
 const tournamentOf = (competitions, over = {}) => ({
@@ -113,9 +122,14 @@ const spoken = (el) => {
 
 describe.each(Object.keys(LISTS))('both times on %s', (list) => {
   it('shows the plan, then the estimate, when the shiaijo runs late', async () => {
-    const c = await show(list, tournamentOf([morning(), afternoon(match('m2', '13:00'), match('m3', '13:10'))]));
+    const c = await show(list, tournamentOf([justBefore(), afternoon(match('m2', '13:00'), match('m3', '13:10'))]));
     expect(times(c, list, 'm3')).toEqual(['13:10', '~13:30']);
     expect(spoken(rowOf(c, list, 'm3'))).toMatch(/13:10 ?about 13:30/);
+  });
+
+  it('shows the plan alone once empty time has made the delay up', async () => {
+    const c = await show(list, tournamentOf([morning(), afternoon(match('m2', '13:00'), match('m3', '13:10'))]));
+    expect(times(c, list, 'm3')).toEqual(['13:10', null]);
   });
 
   it('counts a pause', async () => {
@@ -124,12 +138,12 @@ describe.each(Object.keys(LISTS))('both times on %s', (list) => {
   });
 
   it.each([[4, null], [5, '~13:15']])('%i minutes late: the estimate is %s', async (late, estimate) => {
-    const c = await show(list, tournamentOf([morning(at(12, late)), afternoon(match('m2', '13:00'), match('m3', '13:10'))]));
+    const c = await show(list, tournamentOf([justBefore(late), afternoon(match('m2', '13:00'), match('m3', '13:10'))]));
     expect(times(c, list, 'm3')).toEqual(['13:10', estimate]);
   });
 
   it('keeps the plan alone for a barred match and one with no time', async () => {
-    const c = await show(list, tournamentOf([morning(), afternoon(
+    const c = await show(list, tournamentOf([justBefore(), afternoon(
       match('m2', '13:00'),
       match('m3', '13:10', { ineligibleSides: { a: 'kiken-voluntary' } }),
       match('m4', ''),
@@ -173,11 +187,12 @@ describe('the court console', () => {
   });
 
   it('a finished row shows the plan alone', async () => {
+    vi.setSystemTime(at(13, 20));
     const c = await show(CONSOLE, tournamentOf([afternoon(
-      match('m1', '11:50', { status: 'completed', modifiedAt: at(12, 20).getTime() }), match('m2', '13:00'), match('m3', '13:10'),
+      match('m1', '12:50', { status: 'completed', modifiedAt: at(13, 20).getTime() }), match('m2', '13:00'), match('m3', '13:10'),
     )]));
     const completed = c.querySelector('.shiaijo-completed .shiaijo-qrow');
-    expect(completed.querySelector('.shiaijo-qrow__time').textContent).toContain('11:50, Afternoon Cup');
+    expect(completed.querySelector('.shiaijo-qrow__time').textContent).toContain('12:50, Afternoon Cup');
     expect(estimateIn(completed)).toBeNull();
     expect(times(c, CONSOLE, 'm3')).toEqual(['13:10', '~13:30']);
   });
@@ -186,7 +201,7 @@ describe('the court console', () => {
 describe('the Scores tab', () => {
   it("counts another competition's delay on a competition's own tab, whatever the filter", async () => {
     let view;
-    const t = tournamentOf([morning(), afternoon(match('m2', '13:00'), match('m3', '13:10'))]);
+    const t = tournamentOf([justBefore(), afternoon(match('m2', '13:00'), match('m3', '13:10'))]);
     await act(async () => { view = render(<AdminScoreEditor {...nothing} t={t} restrictToCompId="c2" />); });
     expect(view.container.querySelectorAll('.score-edit-row')).toHaveLength(2);
     expect(times(view.container, SCORES, 'm2')).toEqual(['13:00', '~13:20']);
@@ -196,11 +211,12 @@ describe('the Scores tab', () => {
   });
 
   it('keeps the rows in the order of the plan', async () => {
-    const c = await show(SCORES, tournamentOf([morning(), afternoon(
+    const c = await show(SCORES, tournamentOf([justBefore(), afternoon(
       match('m2', '13:00'), match('b1', '13:05', { court: 'B' }), match('m3', '13:10'),
     )]));
     const rows = [...c.querySelectorAll('.score-edit-row')].map((r) => [LISTS[SCORES].plan(r), estimateIn(r)]);
-    expect(rows).toEqual([['13:00', '~13:20'], ['13:05', null], ['13:10', '~13:30'], ['11:50', null]]);
+    // Shiaijo B's 13:05 bout is overdue by now, 13:20.
+    expect(rows).toEqual([['13:00', '~13:20'], ['13:05', '~13:20'], ['13:10', '~13:30'], ['12:50', null]]);
   });
 });
 

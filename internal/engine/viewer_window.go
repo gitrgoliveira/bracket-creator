@@ -31,9 +31,11 @@ import (
 //     board cannot list them are kept too when a match it keeps comes after
 //     them: the home's pace estimate (projectCourtPace, court_pace.jsx) walks
 //     the court's waiting matches in queue order, each starting no sooner than
-//     the one before it ends. The home lists none of them (viewer_home.jsx),
-//     and they do not count toward the three. A barred or an untimed match
-//     takes no time in that walk, so it is not kept for it.
+//     the one before it ends, and lets the free time the plan leaves between
+//     them make up a delay, so a stepped-over match left out would read as free
+//     time. The home lists none of them (viewer_home.jsx), and they do not
+//     count toward the three. A barred or an untimed match takes no time in
+//     that walk, so it is not kept for it.
 //  4. The next-round bracket match a match kept by 1 to 3 feeds (the match
 //     whose Feeders name it, with its "Winner of ..." sides), and the bronze
 //     when a kept match feeds the final; nothing further down the tree, and

@@ -212,6 +212,7 @@ describe('the home shows the time the full data gives, on random days with a pau
                 competitionId: 'c1', competitionStartTime: '09:00', matchId: `m${i}`, drawIndex: i,
                 scheduledAt: clock(plan), slotMinutes, status: 'scheduled', barred: false, listable: rnd() > 0.15,
             };
+            if (i > finished) e.barred = rnd() < 0.05;
             if (i < finished || (i === finished && live)) {
                 t = Math.max(t, plan - upTo(40));
                 const leftover = plan < pause.start && t >= pause.start;
@@ -236,14 +237,14 @@ describe('the home shows the time the full data gives, on random days with a pau
     }
 
     // Rule 3: the first three waiting matches the board can list, with the ones
-    // stepped over on the way.
+    // stepped over on the way; a barred one is left out.
     function windowOf(entries) {
         const finished = keptFinished(entries);
-        const waiting = entries.filter((e) => e.status === 'scheduled');
+        const waiting = entries.filter((e) => e.status === 'scheduled' && !e.barred);
         const third = waiting.filter((e) => e.listable)[2];
         const last = third ? third.drawIndex : Infinity;
         return entries.filter((e) => e.status === 'running' || finished.has(e.matchId)
-            || (e.status === 'scheduled' && e.drawIndex <= last));
+            || (e.status === 'scheduled' && !e.barred && e.drawIndex <= last));
     }
 
     it('for every match it can list', () => {

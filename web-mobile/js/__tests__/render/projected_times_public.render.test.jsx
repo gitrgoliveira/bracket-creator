@@ -68,6 +68,14 @@ const makeComp1 = (finishMinutesLate = 20) => {
         sideB: { id: 'p2', name: 'Tanaka', dojo: 'Osaka' },
         modifiedAt: finishMs,
       },
+      {
+        id: 'm1-running',
+        court: 'A',
+        status: 'running',
+        scheduledAt: '09:10',
+        sideA: { id: 'p7', name: 'Ito', dojo: 'Kobe' },
+        sideB: { id: 'p8', name: 'Nakamura', dojo: 'Sendai' },
+      },
     ],
   };
 };
@@ -100,7 +108,7 @@ const makeTournament = (c1, c2) => ({
 });
 
 describe('Projected times on public surfaces (bc-pace)', () => {
-  it('case a: ViewerSchedule on shared court shows projected time ~09:50 instead of planned 09:30', () => {
+  it('case a: ViewerSchedule on shared court shows projected time ~09:40 instead of planned 09:30', () => {
     const c1 = makeComp1(20);
     const c2 = makeComp2();
     const tournament = makeTournament(c1, c2);
@@ -110,8 +118,8 @@ describe('Projected times on public surfaces (bc-pace)', () => {
 
     const projected = document.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:40');
 
     // The waiting match's plan text 09:30 must not be shown.
     const timeContainers = [...document.querySelectorAll('.tw-match__time')];
@@ -145,8 +153,8 @@ describe('Projected times on public surfaces (bc-pace)', () => {
 
     const projected = document.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:40');
   });
 
 
@@ -183,18 +191,19 @@ describe('Projected times on public surfaces (bc-pace)', () => {
     const c2 = makeComp2();
     // The window's item shape: the matches cut to the window, the counts beside them.
     const tournament = makeTournament(
-      { ...c1, players: [], matchCounts: { done: 1, total: 1 } },
+      { ...c1, players: [], matchCounts: { done: 1, total: 2 } },
       { ...c2, players: [], matchCounts: { done: 0, total: 1 }, poolMatches: [{ ...c2.poolMatches[0], queuePosition: 1 }] },
     );
     const lookup = courtPaceLookup(tournament.competitions, { now: 9 * 60 + 30, today: '29-10-2026' });
 
     render(<ViewerHome tournament={tournament} windowCompetitions={tournament.competitions} onSelectCompetition={vi.fn()} paceLookup={lookup} />);
 
-    const next = document.querySelector('[data-testid="home-court-A"] .court-slot');
+    const next = [...document.querySelectorAll('[data-testid="home-court-A"] .court-slot')]
+      .find((el) => el.textContent.includes('Sato'));
     expect(next).toBeTruthy();
     const projected = next.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
   });
 
   it('case w: a followed match on the Home page shows the same estimate as the board, around a pause that changes', async () => {

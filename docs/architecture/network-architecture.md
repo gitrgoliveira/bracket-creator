@@ -600,7 +600,7 @@ The server orders a call by its stamp and judges it against the match as stored,
 
 - `applied: true`: recorded, or the same call sent again, which writes and pushes nothing.
 - `superseded`: older than the last call, undo, end of a call or result, or naming another shiai-jo or another competitor.
-- `not_callable`: the match is running or finished, has an undecided side or has a barred competitor. An undo is never refused for this.
+- `not_callable`: the match is running or finished, has no shiai-jo, has an undecided side or has a barred competitor. An undo is never refused for this.
 - `clock_skew`: the stamp is too far ahead of the server's clock, as for any other stamped write.
 
 Each refusal carries a `message` for the operator, and none is an error status, because sending the same request again would not help. Only a malformed body or a missing stamp (400) and an unknown competition or match (404) are errors. An applied change is pushed as `match_updated`.

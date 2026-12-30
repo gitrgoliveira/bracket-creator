@@ -272,6 +272,55 @@ describe('offline', () => {
         expect(shown().call).toMatchObject({ on: false, at: sent[3].body.modifiedAt });
         expect(stored()).toEqual([]);
     });
+
+    it('a call queued behind a time change keeps the stamp of its tap', async () => {
+        await API.updateMatchTime('c1', 'Pool A-0', '10:30', 'pw');
+        await call();
+        const tappedAt = stored()[1].payload.modifiedAt;
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        const sent = server(accepts);
+        await online();
+        expect(sent.map((s) => s.path)).toEqual(['time', 'called']);
+        expect(sent[1].body.modifiedAt).toBe(tappedAt);
+        expect(sent[1].body.modifiedAt).toBeLessThan(landedAt);
+        expect(shown().call).toMatchObject({ on: true, at: tappedAt });
+        expect(stored()).toEqual([]);
+    });
+
+    it('a score write queued behind a send back and refused for clock skew is re-stamped before the landing time', async () => {
+        showMatch({ status: 'running' });
+        await API.revertMatchToQueue('c1', 'Pool A-0', 'pw', { match: shown() });
+        const res = await start();
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        let skewOnce = true;
+        const sent = server((path, body) => (
+            path === 'score' && skewOnce
+                ? (skewOnce = false, [200, { applied: false, reason: 'clock_skew' }])
+                : accepts(path, body)
+        ), { clock: landedAt });
+        await online();
+        await expect(res.settled).resolves.toMatchObject({ applied: true });
+        expect(sent.map((s) => s.path)).toEqual(['revert-to-queue', 'score', 'score']);
+        expect(sent[2].body.modifiedAt).toBeLessThan(landedAt);
+        expect(sent[2].body.modifiedAt).toBe(NOW + 1);
+        expect(stored()).toEqual([]);
+    });
+
+    it('a call queued behind a reopen is stamped past the reopen landing time', async () => {
+        showMatch({ status: 'completed' });
+        await API.reopenMatch('c1', 'Pool A-0', 'pw');
+        await call();
+        const landedAt = NOW + 10_000;
+        vi.setSystemTime(landedAt);
+        const sent = server(accepts);
+        await online();
+        expect(sent.map((s) => s.path)).toEqual(['reopen', 'called']);
+        expect(sent[1].body.modifiedAt).toBeGreaterThan(landedAt);
+        expect(shown().call).toMatchObject({ on: true, at: sent[1].body.modifiedAt });
+        expect(stored()).toEqual([]);
+    });
 });
 
 describe('a refusal', () => {

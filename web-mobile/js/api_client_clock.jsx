@@ -272,11 +272,24 @@ export function _afterSettledStamp(base, stamp) {
     return s;
 }
 
-// _noteSettledStamp: the server stamped a write of `base` no later than
-// `stamp` (a send back or a court move, stamped as it landed), so a call sent
-// after it is stamped past it (_afterSettledStamp).
-export function _noteSettledStamp(base, stamp) {
-    if (stamp > (_lastSettledStamp.get(base) || 0)) _lastSettledStamp.set(base, stamp);
+// Per match: a time by which the server had stamped a write of it as it
+// landed. Read by a call or undo only, never by a clock-skew re-stamp.
+const _lastLandedStamp = new Map();
+
+// _noteLandedStamp: the server stamped a write of `base` as it landed, no
+// later than `stamp`.
+export function _noteLandedStamp(base, stamp) {
+    if (stamp > (_lastLandedStamp.get(base) || 0)) _lastLandedStamp.set(base, stamp);
+}
+
+// _afterLandedStamp: a call or undo's stamp, past the landing time noted for
+// its match. Clamped to _serverNowMs(), so a time noted before the clock was
+// read again cannot hold the call in the server's future.
+export function _afterLandedStamp(base, stamp) {
+    const landed = _lastLandedStamp.get(base) || 0;
+    if (!landed) return stamp;
+    const floor = Math.min(landed, _serverNowMs());
+    return stamp > floor ? stamp : floor + 1;
 }
 
 // The re-stamp arithmetic, factored out so it can be tested without a queue and

@@ -14882,8 +14882,8 @@ components:
             `superseded`: the request was made for the match as it no longer is
             (older than its last call, undo, end of a call or result, or naming
             another shiaijo or another competitor). `not_callable`: the match
-            is running or finished, has an undecided side or a barred
-            competitor.
+            is running or finished, has no shiaijo, has an undecided side or a
+            barred competitor.
         message:
           type: string
           description: A whole sentence for the operator, saying what happened and what to do.

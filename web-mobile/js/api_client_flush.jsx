@@ -25,7 +25,7 @@ import {
 } from './api_client_requests.jsx';
 import {
      _learnServerClockOffset, _relearnClockThrottled, _serverNowMs, _stampAfterSeen, CLOCK_SKEW_FAIL_REASON,
-     _forgetRev, _afterSettledStamp, _noteSettledStamp, _restampFor,
+     _forgetRev, _afterSettledStamp, _noteLandedStamp, _afterLandedStamp, _restampFor,
 } from './api_client_clock.jsx';
 import {
     _isAllowedTerminalRequest, _replayBody, _notifyQueueAlert, _settledLeftStored, _persistQueue, _writeQueue,
@@ -838,6 +838,9 @@ function _answersMatchWrite(d) {
 // (`modifiedAt`), which the server judges for clock skew: a 200 {applied:false, reason:"clock_skew"}
 // wrote nothing, and the entry is re-stamped and sent again (_resendForClock).
 const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'announce-clear', 'called']);
+// The kinds the server stamps on the match as they land, so a call stamped
+// earlier reads as older: send back, court move, reopen and requeue-and-reopen.
+const _STAMPED_ON_LANDING_KINDS = new Set(['revert', 'court', 'reopen', 'requeue']);
 // _leaveQueue: the entry out of the queue AND out of storage at once, not at
 // the end of the pass: a page that goes away while a later entry is still out
 // (a reload, the tab closed) would leave this one stored, and the next load
@@ -845,13 +848,12 @@ const _STAMPED_DOOR_KINDS = new Set(['checkin', 'checkin-bulk', 'announce', 'ann
 // when the entry was no longer the one queued under its key.
 function _leaveQueue(key, descriptor, outcome) {
     if (!_dequeue(key, descriptor, outcome)) return false;
-    // A write whose body carries no stamp of its own (a send back, a court
-    // move) was stamped by the server as it landed, so no later than now: on
-    // its match, and on a blocker it holds (a requeue-and-reopen). A call
-    // queued behind it is stamped past that (_sendEntry).
-    if (!('error' in outcome) && descriptor.sortStamp && !descriptor.payload?.modifiedAt) {
+    // A write the server stamped as it landed (send back, court move, reopen
+    // or requeue-and-reopen, plus its held blocker) was dated no later than
+    // now: only a call or undo queued behind it reads this floor (_sendEntry).
+    if (!('error' in outcome) && _STAMPED_ON_LANDING_KINDS.has(descriptor.kind)) {
         const now = _serverNowMs();
-        for (const base of [_baseOf(key), ...(descriptor.holds || [])]) _noteSettledStamp(base, now);
+        for (const base of [_baseOf(key), ...(descriptor.holds || [])]) _noteLandedStamp(base, now);
     }
     // Stored for the other tabs, before the entry leaves storage.
     _shareAnswer(key, descriptor, outcome);
@@ -929,12 +931,14 @@ async function _sendEntry(key, descriptor, pass) {
         return 'settled';
     }
     // A call or undo queued behind a write the server stamped as it landed
-    // (a send back, a court move) is stamped past it, or the server reads it
-    // as older and refuses it. sortStamp keeps its place in the queue, ahead of
-    // an undo or a start made after it.
+    // (send back, court move, reopen or requeue) is stamped past both the
+    // settled and landed floors, or the server reads it as older and refuses
+    // it. sortStamp keeps its place in the queue, ahead of an undo or a start
+    // made after it.
     if (kind === 'called') {
+        const base = _baseOf(key);
         const tapped = descriptor.payload.modifiedAt;
-        const stamp = _afterSettledStamp(_baseOf(key), tapped);
+        const stamp = _afterSettledStamp(base, _afterLandedStamp(base, tapped));
         if (stamp > tapped) {
             descriptor.sortStamp = descriptor.sortStamp || tapped;
             descriptor.payload.modifiedAt = stamp;

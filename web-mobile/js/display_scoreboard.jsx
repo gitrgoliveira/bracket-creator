@@ -440,12 +440,13 @@ function findNextPoolOnCourt(competition, currentPoolName, court) {
     return { name: nextName, bouts };
 }
 
-// At variant=tv each row is roughly 6vh tall and the body has ~80vh of room,
-// so ~10 rows fit comfortably. When the gathered group exceeds this, we take a
-// WINDOW anchored on the current match (see windowAroundCurrent) rather than a
-// fixed tail: the pool-phase sort is completed → current → scheduled, so a
-// blind tail slice could drop the running row when there are many upcoming
-// matches. The visible rows are distributed space-evenly to fill the panel.
+// The most rows the board lists: ten still fit at full-screen size beside the
+// Up next strip, their spare room given up (.tvd-indiv-row). When the gathered
+// group exceeds this, we take a WINDOW anchored on the current match (see
+// windowAroundCurrent) rather than a fixed tail: the pool-phase sort is
+// completed → current → scheduled, so a blind tail slice could drop the running
+// row when there are many upcoming matches. The visible rows are distributed
+// space-evenly to fill the panel.
 const TV_INDIV_MAX_VISIBLE = 10;
 // The Up next strip lists only the next pool's first bouts (operator ruling).
 const TV_UP_NEXT_MAX = 3;
@@ -506,13 +507,14 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
         : null;
     // Text scale adapts to how much vertical room each row gets: fewer rows →
     // bigger glyphs (~7 rows ≈ 1×, a 4-match pool ≈ 1.5×); a packed group
-    // shrinks to a 0.85 floor. Capped at 1.5 on every board (operator ruling
+    // shrinks to a 0.8 floor, small enough that ten rows fit. Capped at 1.5 on
+    // every board (operator ruling
     // 2026-09-14, bc-dnst: at the old 2.4 / 2.0 caps a 3-bout pool rendered
     // 7vh names that read as too large and truncated to "M. SAN…"); the rows
     // are still distributed down the panel, they just no longer inflate to
     // fill it.
     const maxScale = 1.5;
-    const rowScale = Math.min(maxScale, Math.max(0.85, 7 / Math.max(1, rows.length)));
+    const rowScale = Math.min(maxScale, Math.max(0.8, 7 / Math.max(1, rows.length)));
     return (
         <div className="tvd tvd--white" data-testid="tv-display-root" style={{
             position: "fixed", inset: 0, background: "var(--surface)", color: "var(--tv-ink)",
@@ -576,7 +578,7 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
                 only by a quiet bg tint (no spine, no transform, no pulse).
                 A called row is the yellow box (.tvd-called) instead, even
                 when it is also the current one. */}
-            <div data-testid="tvd-indiv-group" data-dropped={dropped} style={{ "--msb-scale": rowScale, flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: "1vh", overflow: "hidden" }}>
+            <div data-testid="tvd-indiv-group" data-dropped={dropped} style={{ "--msb-scale": rowScale, flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-evenly", gap: "0.3vh", overflow: "hidden" }}>
                 {rows.map(m => {
                     const isNow = m.id === promoted.match.id || m.status === "running";
                     const isDone = !isNow && m.status === "completed";
@@ -585,7 +587,7 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
                         <div key={m.id} data-testid={isNow ? "tvd-indiv-row-now" : "tvd-indiv-row"}
                             className={"tvd-indiv-row" + (isNow ? " tvd-indiv-row--now" : "") + (isDone ? " tvd-indiv-row--done" : "") + (isCalled ? " tvd-called" : "")}
                             style={{
-                                padding: "1.2vh 1.5vw", borderRadius: "0.6vw",
+                                borderRadius: "0.6vw",
                                 background: isCalled ? undefined : isNow ? "var(--accent-soft)" : isDone ? "var(--gray-50)" : "transparent",
                                 opacity: isNow || isCalled ? 1 : isDone ? 0.88 : 0.78,
                             }}>

@@ -4,6 +4,7 @@ import { phaseLabel } from '../display_helpers.jsx';
 import { NumberedName } from '../numbered_name.jsx';
 import { TeamScoreboard, IndividualScore } from '../match_scoreboard.jsx';
 import { findInTree as findVnode, hasClass, collectText } from './helpers/vdom.js';
+import { readStylesheet, cssBlock } from './helpers/source.js';
 
 // mp-13y: white TvDisplay board. The board is TV CHROME (court header, team-name
 // row, NEXT, sponsor) that delegates the scoreboard body to the SHARED
@@ -688,8 +689,19 @@ describe('TvIndividualBoard', () => {
     ] };
     const promotedMany = { competition: many, match: many.poolMatches[many.poolMatches.length - 1], isBracket: false };
     const strMany = JSON.stringify(TvIndividualBoard({ ...base, promoted: promotedMany }));
-    // 10 rows → scale = clamp(0.85, 7/10, 2.4) = 0.85
-    expect(strMany).toContain('"--msb-scale":0.85');
+    // 10 rows → scale = clamp(0.8, 7/10, 1.5) = 0.8
+    expect(strMany).toContain('"--msb-scale":0.8');
+  });
+
+  // Ten rows and the Up next strip are taller than the board at their natural
+  // height, and a row below the edge can hide a called or running match. No
+  // layout runs here, so this pins the rules that let a row give up its room.
+  it('lets a row of a full board give up its spare room, so every row stays on screen', () => {
+    const css = readStylesheet();
+    const row = cssBlock(css, '.tvd-indiv-row');
+    expect(row).toMatch(/flex:\s*0 1 calc\(/);
+    expect(row).toMatch(/flex-direction:\s*column/);
+    expect(cssBlock(css, '.tvd-indiv-row .msb-row')).toMatch(/padding-block:\s*0/);
   });
 
   it('caps a LEAGUE board at 6 visible rows (windowed around the current match)', () => {

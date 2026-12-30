@@ -10463,6 +10463,17 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* up-next: tiny muted note in the header (NOT a big badge) */
 .tvd-upnext-note { font: 700 2.2vh/1 var(--font-strong); color: var(--tv-gold-a85); }
 
+/* A row of the TV individual board: the score row with room round it. That
+   room is the first thing to go when the rows do not fit, so every row of a
+   full board stays on screen: one below the edge can hide a called or running
+   match. The padding that stays keeps the called box's edge off the slots. */
+.tvd-indiv-row {
+  flex: 0 1 calc(2.4vh + 8vh * var(--msb-scale, 1));
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 0.3vh 1.5vw;
+}
+.tvd-indiv-row .msb-row { padding-block: 0; }
+
 /* A called match in the board's lists (a row, a Next or Up next pair): a yellow
    box with an amber edge, in place of the word Called (operator ruling). The
    edge is drawn inside and a pair gives its padding back as margin, so nothing

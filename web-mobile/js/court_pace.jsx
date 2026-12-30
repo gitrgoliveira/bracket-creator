@@ -305,9 +305,8 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     let idleDrift = null;
     if (running.length === 0 && clock !== null) {
         const first = waiting.find((m) => m.planned !== null && (!overStop || m.planned >= overStop.start));
-        if (first && clock > skipBreaks(first.planned, pending)) {
-            idleDrift = clock - skipBreaks(first.planned, pending);
-        }
+        const from = first ? skipBreaks(first.planned, pending) : null;
+        if (from !== null && clock > from) idleDrift = clock - from;
     }
 
     // D is the larger of those that exist; with none, 0.
@@ -353,10 +352,9 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
         const began = beganAt(m);
         const outOfPlace = (nextStop && m.planned >= nextStop.start)
             || (overStop && (m.planned < overStop.start ? began >= overStop.start : !inTurnAfterStop(m, began)));
-        const start = outOfPlace
-            ? began
-            : (nextStop ? Math.max(m.planned + lateAt(m.planned), began) : m.planned + lateAt(m.planned));
-        return start + m.slot;
+        if (outOfPlace) return began + m.slot;
+        const inPlace = m.planned + lateAt(m.planned);
+        return (nextStop ? Math.max(inPlace, began) : inPlace) + m.slot;
     };
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);

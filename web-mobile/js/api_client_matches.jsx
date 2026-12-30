@@ -22,7 +22,7 @@ import { _serverNowMs, _seenOfScore, _stampPayload, _nextRev, _revSession } from
 import { _revKey, _entriesFor } from './api_client_queue.jsx';
 import {
     START_BROADCAST_DROPS, _publishMatchPatch, _sideIdFields, _heldFlagCounts, _attachSendBackDisplayPutBack,
-    _emitLocalMatchPatch, _statusMoveOf, _scoreSaysRunning,
+    _emitLocalMatchPatch, _statusMoveOf, _scoreSaysRunning, _stopsRunning,
 } from './api_client_overlays.jsx';
 import { _noteShownMatch, _noteMatchLabel } from './api_client_status.jsx';
 import { _outboxWrite, _lastEntryKey, _daihyosenRequest } from './api_client_enqueue.jsx';
@@ -92,7 +92,7 @@ function _alreadyStarted(base, match) {
     if (match && match.status === 'running') return true;
     let moved = null;
     for (const [, d] of _entriesFor(base)) {
-        if (d.kind === 'court' && d.payload && d.payload.stopsRunning) moved = 'scheduled';
+        if (_stopsRunning(d)) moved = 'scheduled';
         else if (_scoreSaysRunning(d)) moved = 'running';
         else moved = _statusMoveOf(d) || moved;
     }

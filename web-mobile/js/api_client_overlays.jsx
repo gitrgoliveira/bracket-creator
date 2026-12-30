@@ -212,7 +212,7 @@ export function _statusEntriesByBase() {
     return byBase;
 }
 
-function _stopsRunning(d) {
+export function _stopsRunning(d) {
     return !!d && (d.kind === 'revert' || (d.kind === 'court' && !!(d.payload && d.payload.stopsRunning)));
 }
 

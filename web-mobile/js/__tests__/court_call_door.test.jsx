@@ -323,6 +323,53 @@ describe('offline', () => {
     });
 });
 
+describe('beside a chain of the court\'s waiting results', () => {
+    // The first match's point and finish, then the next match's start behind
+    // it, with or without a call of that next match in between.
+    async function replay(withCall) {
+        const cc = await import('../court_control.jsx');
+        const holds = { court: 'A', holderKey: 'aaaa', device: 'ipad', youHold: true, youWereDisplaced: false, sameDevice: true, since: 1, lastActiveAt: 2 };
+        const waiting = { ...shown(), id: 'Pool A-1' };
+        const answers = (path, body) => {
+            if (path === 'control') return [200, holds];
+            if (path === 'write-sequence') {
+                return [200, { answers: body.parts.map((p) => ({ status: 200, body: p.door === 'events'
+                    ? { outcomes: p.body.events.map((e) => ({ id: e.id, outcome: 'applied' })) } : { applied: true } })) }];
+            }
+            return accepts(path, body);
+        };
+        server(answers);
+        const unmount = cc.mountCourtControl('A', () => 'pw');
+        try {
+            await tick(0);
+            global.fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+            API.recordTap('c1', 'Pool A-0', { kind: 'ippon.add', pos: 0, side: 'a', letter: 'M' }, 'pw', { ...shown(), status: 'running' });
+            const finish = await API.recordScore('c1', 'Pool A-0', { status: 'completed', ipponsA: ['M'], ipponsB: [], winner: 'a' }, 'pw', { ...shown(), status: 'running' });
+            if (withCall) await API.setMatchCalled('c1', 'Pool A-1', true, 'pw', waiting);
+            await API.recordScore('c1', 'Pool A-1', { ...START, after: finish.key }, 'pw', waiting);
+            await tick(0);
+            const sent = server(answers);
+            await online();
+            await tick(1000);
+            expect(stored()).toEqual([]);
+            return sent.filter((s) => s.path !== 'control')
+                .map((s) => (s.path === 'write-sequence' ? s.body.parts.map((p) => `${p.door} ${p.matchId}`) : s.path));
+        } finally {
+            unmount();
+        }
+    }
+
+    it('a call ends the chain and goes alone, ahead of the start made after it', async () => {
+        expect(await replay(false)).toEqual([['events Pool A-0', 'score Pool A-0', 'score Pool A-1']]);
+        showMatch();
+        const withCall = await replay(true);
+        // The call belongs to another match, so it may go beside the chain.
+        expect(withCall).toContainEqual(['events Pool A-0', 'score Pool A-0']);
+        expect(withCall.filter((s) => typeof s === 'string')).toEqual(['called', 'score']);
+        expect(withCall).toHaveLength(3);
+    });
+});
+
 describe('a refusal', () => {
     const CHANGED = 'Pool A match 1 changed after it was called here. Check the match, and call it again if it is still waiting.';
 

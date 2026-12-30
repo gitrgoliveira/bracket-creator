@@ -975,9 +975,6 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 				continue
 			}
 			data := a.Files[p]
-			unreadable := func(err error) error {
-				return &RestoreError{Code: RestoreCodeFileUnreadable, Path: p, CompetitionIDs: []string{t.srcID}, Err: err}
-			}
 			if t.action == RestoreCopy {
 				var err error
 				switch rel {
@@ -990,7 +987,7 @@ func (s *Store) stageRestore(tokenDir string, a *backup.Archive, ai *restoreArch
 				// competition id (MatchHistoryEntry, ScoreLogLine), so a copy
 				// keeps them as they are.
 				if err != nil {
-					return unreadable(err)
+					return &RestoreError{Code: RestoreCodeFileUnreadable, Path: p, CompetitionIDs: []string{t.srcID}, Err: err}
 				}
 			}
 			if err := write("competitions/"+t.dstID+"/"+rel, data); err != nil {

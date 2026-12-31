@@ -214,6 +214,7 @@ function PublicBlock({ block, day, courts, laneWidth, scale }) {
         width: `${block.width}px`,
         top: `${block.top}px`,
         height: `${block.height}px`,
+        '--cal-covered-left': `${block.coveredLeft}px`,
         '--cal-covered': `${block.coveredRight}px`,
         '--cal-covered-foot': `${block.coveredFoot}px`,
       }}

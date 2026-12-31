@@ -173,6 +173,19 @@ describe('where a block with one line says its expected finish', () => {
     expect(layout.tails.map((t) => [t.height, !!t.saysFinish])).toEqual([[10, false], [30, true], [25, false]]);
   });
 
+  it('is its tail when a later block leaves its own line no room and no part of it clear', () => {
+    // Lanes of a phone's 76 px: nowhere beside the later block is wide enough.
+    const layout = layoutOf(
+      [comp('men', ['A', 'B'], 570, 720), comp('kata', ['A'], 590, 650)],
+      { men: finish(720, 750) },
+      { phone: true, width: 320, frameWidth: 320 },
+    );
+    const men = layout.placedBlocks[0];
+    expect([men.coveredLeft, men.height - men.coveredFoot]).toEqual([0, 20]);
+    expect(layout.tails.map((t) => !!t.saysFinish)).toEqual([true]);
+    expect(men.finishInTail).toBe(true);
+  });
+
   it('is never the tail of a block with a line for it, unless the page says it has none', () => {
     const says = (opts) => layoutOf([comp('men', ['A'], 570, 635)], { men: finish(635, 660) }, opts).tails.map((t) => !!t.saysFinish);
     expect(says()).toEqual([false]);

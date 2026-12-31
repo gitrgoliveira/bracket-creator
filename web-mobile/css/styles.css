@@ -13319,12 +13319,14 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   flex: none;
 }
 
-/* The part of a block that a later, cascaded block covers on the right
-   (--cal-covered, set per block): its text wraps inside the part that stays
-   in view, and its Move button sits there too. */
+/* The parts of a block's width that later, cascaded blocks cover
+   (--cal-covered-left and --cal-covered on the right, set per block): its text
+   wraps inside the part that stays in view, and its Move button sits there
+   too. */
 .cal-block__content {
   position: relative;
   z-index: 1;
+  margin-left: var(--cal-covered-left, 0px);
   margin-right: var(--cal-covered, 0px);
 }
 
@@ -13333,6 +13335,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    may run to its foot. */
 .cal-block:hover,
 .cal-block:focus-within {
+  --cal-covered-left: 0px !important;
   --cal-covered: 0px !important;
   --cal-covered-foot: 0px !important;
 }

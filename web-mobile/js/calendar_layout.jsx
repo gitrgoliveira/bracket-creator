@@ -50,6 +50,10 @@ export const TAIL_TIME_PX = 17;
 // it needs one this tall.
 const FINISH_LINE_WIDTH_PX = 230;
 const FINISH_WRAPPED_PX = 61;
+// The least height from a block's top that holds its name and its expected
+// finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 16 px
+// with its margin and the block's border.
+const NAME_AND_FINISH_PX = 40;
 
 /**
  * Where each minute of a day sits down the grid, from the top of its first
@@ -867,6 +871,24 @@ export function coveredPauses(calendar, hourRange) {
 }
 
 /**
+ * The part of a block's width, from `from` to `to`, that no block in `covering`
+ * is drawn over: the first a full line of words fits in, else the widest.
+ */
+function clearPart(block, covering) {
+  const right = block.left + block.width;
+  const room = (part) => Math.min(part.to - part.from, FINISH_LINE_WIDTH_PX);
+  let best = { from: block.left, to: block.left };
+  let from = block.left;
+  // The block's right side ends the last part, as a covering block would.
+  for (const c of [...covering].sort((a, b) => a.left - b.left).concat({ left: right, width: 0 })) {
+    const part = { from, to: c.left };
+    if (room(part) > room(best)) best = part;
+    from = Math.max(from, c.left + c.width);
+  }
+  return best;
+}
+
+/**
  * Cascades blocks that overlap on a lane, as the approved calendar draws a
  * clash: the later block sits over the earlier one, inset from the left, so
  * the earlier one's name and time stay readable beside it. Blocks come back in
@@ -901,25 +923,35 @@ export function cascadeBlocks(blocks, laneWidth) {
     // second; a quarter of the block always stays.
     const maxInset = Math.min(Math.floor(b.width / 2) + Math.max(0, depth - 1) * step, Math.floor((b.width * 3) / 4));
     const inset = Math.min(Math.max(depth * step, minLeft - b.left), maxInset);
-    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredRight: 0, coveredFoot: 0 });
+    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredLeft: 0, coveredRight: 0, coveredFoot: 0 });
   }
-  // The part of each block a later one covers on the right: its text and its
-  // Move button keep to the part that stays in view. coveredFoot is how far up
-  // from its foot a later one is drawn over that text: its lines stop above it
-  // (fitBlockLines).
+  // A block's text and its Move button keep to the part of its width that later
+  // ones leave in view: coveredLeft and coveredRight are left out on its sides.
+  // coveredFoot is how far up from its foot a later one is drawn over that text
+  // all the same: its lines stop above it (fitBlockLines).
   for (let i = 0; i < placed.length; i++) {
     const b = placed[i];
-    for (let j = i + 1; j < placed.length; j++) {
-      const p = placed[j];
+    const right = b.left + b.width;
+    const later = placed.slice(i + 1);
+    for (const p of later) {
       if (!clashes(b, p) || p.left <= b.left) continue;
-      const covered = Math.max(0, Math.min(b.left + b.width, p.left + p.width) - p.left);
-      if (p.left + p.width >= b.left + b.width) b.coveredRight = Math.max(b.coveredRight, covered);
+      const covered = Math.max(0, Math.min(right, p.left + p.width) - p.left);
+      if (p.left + p.width >= right) b.coveredRight = Math.max(b.coveredRight, covered);
     }
     b.coveredRight = Math.min(b.coveredRight, b.width - Math.floor(b.width / 2));
+    // One drawn over the top of the block leaves its lines no room above it, so
+    // they go beside it, where a part wide enough for them stays clear.
+    const high = later.filter((p) => clashes(b, p) && p.top - b.top < TWO_LINES_PX);
+    const clear = high.length ? clearPart(b, high) : null;
+    if (clear && clear.to - clear.from >= NARROW_BLOCK_PX) {
+      b.coveredLeft = clear.from - b.left;
+      b.coveredRight = right - clear.to;
+    }
     // No line of a block runs further across than the expected finish's.
-    const textRight = b.left + Math.min(b.width - b.coveredRight, FINISH_LINE_WIDTH_PX);
-    for (const p of placed.slice(i + 1)) {
-      if (p.day === b.day && p.left < textRight && p.left + p.width > b.left) {
+    const textLeft = b.left + b.coveredLeft;
+    const textRight = textLeft + Math.min(wordsWidth(b), FINISH_LINE_WIDTH_PX);
+    for (const p of later) {
+      if (p.day === b.day && p.left < textRight && p.left + p.width > textLeft) {
         b.coveredFoot = Math.max(b.coveredFoot, b.top + b.height - p.top);
       }
     }
@@ -927,8 +959,11 @@ export function cascadeBlocks(blocks, laneWidth) {
   return placed;
 }
 
+// The width of a block its text has, between what later blocks cover.
+const wordsWidth = (block) => block.width - (block.coveredLeft || 0) - (block.coveredRight || 0);
+
 /** Whether a block has too little width in view for a full line of words (NARROW_BLOCK_PX). */
-export const isNarrowBlock = (block) => block.width - (block.coveredRight || 0) < NARROW_BLOCK_PX;
+export const isNarrowBlock = (block) => wordsWidth(block) < NARROW_BLOCK_PX;
 
 /**
  * Whether a block says its expected finish as "Now ~11:45" rather than "Now
@@ -936,7 +971,7 @@ export const isNarrowBlock = (block) => block.width - (block.coveredRight || 0) 
  * block with no height for the second line, which holds the time.
  */
 export const saysFinishShort = (block) => isNarrowBlock(block)
-  || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && block.width - (block.coveredRight || 0) < FINISH_LINE_WIDTH_PX);
+  || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && wordsWidth(block) < FINISH_LINE_WIDTH_PX);
 
 /**
  * The tails of the competitions now expected to finish late (block.finish): on
@@ -1001,9 +1036,10 @@ export function lateTails({ blocks, courts, laneWidth, endHour, scale }) {
  * finishes (calendar_pace.jsx, expectedFinishes) adds what a delay draws and
  * moves nothing that is planned: the hours grow to hold an expected finish, a
  * block carries its own as `finish`, and `tails` are lateTails'. A block with no
- * line for its finish (finishLineFits; a short one, unless the page says more)
- * has it said once in the first of its tails tall enough: that tail has
- * `saysFinish` and the block `finishInTail`.
+ * line for its finish (finishLineFits; a short one, unless the page says more),
+ * or with a later block drawn too high over it for that line, has it said once
+ * in the first of its tails tall enough: that tail has `saysFinish` and the
+ * block `finishInTail`.
  */
 export function calendarLayout({
   calendar, width = 1024, frameWidth, page = 0, phone = false, finishes = NO_FINISHES, finishLineFits = (block) => !block.short,
@@ -1051,9 +1087,11 @@ export function calendarLayout({
     .map((b) => (finishes.has(b.comp.id) ? { ...b, finish: finishes.get(b.comp.id) } : b));
   const tails = lateTails({ blocks: placedBlocks, courts, laneWidth, endHour: hourRange.endHour, scale });
   for (const tail of tails) {
-    if (tail.height < TAIL_TIME_PX || tail.block.finishInTail || finishLineFits(tail.block)) continue;
+    const { block } = tail;
+    if (tail.height < TAIL_TIME_PX || block.finishInTail) continue;
+    if (block.height - block.coveredFoot >= NAME_AND_FINISH_PX && finishLineFits(block)) continue;
     tail.saysFinish = true;
-    tail.block.finishInTail = true;
+    block.finishInTail = true;
   }
 
   return {

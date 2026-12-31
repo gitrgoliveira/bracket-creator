@@ -646,6 +646,22 @@ describe('admin_calendar pure layout helper', () => {
       expect(far[0].coveredFoot).toBe(0);
     });
 
+    it('moves a wide block\'s words beside a later block drawn over its top', () => {
+      const words = (b) => [b.coveredLeft, b.coveredRight, b.coveredFoot];
+      // On its first shiaijo: too little room left of it, so right of it.
+      const [first] = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 750), comp('s', 'Later on A', ['A'], 620, 700)]);
+      expect(words(first)).toEqual([200, 0, 0]);
+      // Further across, a full line still fits left of it, where the words were.
+      const [middle] = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 750), comp('s', 'Later on B', ['B'], 620, 700)]);
+      expect(words(middle)).toEqual([0, 600 - 300, 0]);
+      // Over two of them, the words move past both.
+      const [both] = layout([
+        comp('w', 'Wide', ['A', 'B', 'C'], 600, 750),
+        comp('a', 'Later on A', ['A'], 620, 700), comp('b', 'Later on B', ['B'], 630, 700),
+      ]);
+      expect(words(both)).toEqual([400, 0, 0]);
+    });
+
     it('steps a third clash further in, and keeps at least half the width', () => {
       const blocks = layout([comp('1', 'One', ['A'], 600, 900), comp('2', 'Two', ['A'], 670, 900), comp('3', 'Three', ['A'], 740, 900)]);
       expect(blocks.map((b) => b.left)).toEqual([0, CASCADE_PX, 2 * CASCADE_PX]);
@@ -693,6 +709,7 @@ describe('admin_calendar pure layout helper', () => {
       const rule = css.match(/\.cal-block:hover,\s*\.cal-block:focus-within\s*\{([^}]*)\}/g) || [];
       const body = rule.join('\n');
       expect(body).toMatch(/--cal-covered:\s*0px\s*!important/);
+      expect(body).toMatch(/--cal-covered-left:\s*0px\s*!important/);
       expect(body).toMatch(/--cal-covered-foot:\s*0px\s*!important/);
             // The short block still lifts.
       expect(body).toMatch(/min-height:\s*52px/);

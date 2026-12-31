@@ -1034,6 +1034,7 @@ export function AdminCalendarPage({
           width: `${block.width}px`,
           top: `${block.top}px`,
           height: `${block.height}px`,
+          '--cal-covered-left': `${block.coveredLeft}px`,
           '--cal-covered': `${covered}px`,
           '--cal-covered-foot': `${block.coveredFoot}px`,
         }}

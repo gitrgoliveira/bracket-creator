@@ -48,6 +48,14 @@ describe('CourtPacePanel slots', () => {
     expect(view.container.textContent).toContain('8m behind');
   });
 
+  it('says On track in the green that reads on the pale card', () => {
+    const view = openPanel({ competitions: [{ id: 'c1', slotMinutes: 10, poolMatches: [
+      { ...poolMatches[0], modifiedAt: new Date(2026, 9, 29, 9, 8, 0).getTime() },
+      { ...poolMatches[1], scheduledAt: '09:15' },
+    ] }] });
+    expect(view.getByText('On track').style.color).toBe('var(--ok-strong)');
+  });
+
   it('a knockout bout is projected with the knockout slot, as the public screens do', () => {
     const view = openPanel({
       competitions: [{

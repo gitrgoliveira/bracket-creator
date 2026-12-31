@@ -30,6 +30,11 @@ describe('the schedule row time box', () => {
     return { ...r, box: r.container.querySelector('input[type="time"]') };
   }
 
+  it('names the time box by its match, Shiro first', () => {
+    const { box } = open(vi.fn());
+    expect(box.getAttribute('aria-label')).toBe('Planned time, Bob vs Alice');
+  });
+
   it('saves a time typed and left at once', () => {
     const onTimeChange = vi.fn();
     const { box } = open(onTimeChange);

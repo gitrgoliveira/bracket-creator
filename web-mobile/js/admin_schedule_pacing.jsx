@@ -164,7 +164,7 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tourn
 
   const badgeStyle = (drift) => {
     const abs = Math.abs(drift);
-    if (abs < 5) return { color: "var(--ok)", fontWeight: 600 };
+    if (abs < 5) return { color: "var(--ok-strong)", fontWeight: 600 };
     if (abs <= 20) return { color: "var(--warn)", fontWeight: 600 };
     return { color: "var(--danger)", fontWeight: 700 };
   };

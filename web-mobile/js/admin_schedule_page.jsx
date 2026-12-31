@@ -18,6 +18,7 @@ import { SideCell } from './side_cell.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
 import { useCourtPaceLookup, paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
+import { scoreRowMatchName } from './pool_ids.jsx';
 
 const { useState, useMemo, useLayoutEffect, useRef } = React;
 
@@ -77,6 +78,7 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
               onChange={val => setTimeVal(val)}
               onBlur={submitTime}
               className="input"
+              aria-label={`Planned time, ${scoreRowMatchName(m)}`}
               style={{ width: 80, padding: "2px 4px", fontSize: 12, height: 26 }}
               onClick={e => e.stopPropagation()}
             />

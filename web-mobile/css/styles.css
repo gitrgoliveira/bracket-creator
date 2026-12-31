@@ -2217,7 +2217,7 @@ a:hover {
 }
 
 .bc-match-num {
-  color: var(--ink-4);
+  color: var(--ink-3);
   margin-right: 2px;
 }
 
@@ -7967,6 +7967,19 @@ tbody .kq-row .kq-name {
   text-decoration: underline;
 }
 
+/* The schedule row's time, its shiaijo picker and the picker's choices: a
+   small target moves a match to the wrong shiaijo. */
+@media (pointer: coarse) {
+  .tw-match__time--editable {
+    min-height: 44px;
+  }
+  .tw-match__court-btn,
+  .court-popover button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 
 /* Team header color label */
 .team-header__color {
@@ -13436,6 +13449,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   line-height: 1.3;
   color: var(--ink-2);
   margin-top: 2px;
+}
+
+/* A block's expected time can sit on a pause strip's grey, where --warn is
+   under 4.5:1. */
+.cal-block .pace-projected {
+  color: var(--warn-ink);
 }
 
 .cal-block__meta {

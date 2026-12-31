@@ -279,12 +279,12 @@ test.describe('moved-match', () => {
     row({ step: '6 finish elsewhere', action: 'court B plays the other semi-final', variant: 'correct path', pair: sf2 });
 
     // The final finishes on the head table too.
-    await expect.poll(async () => {
-      await H.goto(`/admin/competition/${ids.TEAMS}/scores`);
-      return H.locator('.score-edit-row').filter({ has: H.getByRole('button', { name: /^Score$/ }) }).count();
-    }, { timeout: 20_000 }).toBeGreaterThan(0);
-    await H.locator('.score-edit-row').filter({ has: H.getByRole('button', { name: /^Score$/ }) }).first()
-      .getByRole('button', { name: /^Score$/ }).tap();
+    // The page opens once and its row is waited for: a count straight after
+    // goto reads the page before it has drawn any row.
+    await H.goto(`/admin/competition/${ids.TEAMS}/scores`);
+    const scoreFinal = H.locator('.score-edit-row').getByRole('button', { name: /^Score$/ }).first();
+    await expect(scoreFinal).toBeVisible({ timeout: 20_000 });
+    await scoreFinal.tap();
     await expect(hed).toBeVisible();
     const startFinal = hed.getByRole('button', { name: 'Start match' });
     if (await startFinal.isVisible().catch(() => false)) {

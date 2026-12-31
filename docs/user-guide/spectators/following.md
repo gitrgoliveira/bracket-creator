@@ -98,8 +98,9 @@ The projected time is the app's estimate of when the bout will really start. It 
 The app works out the drift for each shiai-jo across every competition sharing it:
 
 - From the last finished bout on that shiai-jo, comparing when it finished with when it was planned to end.
+- From a running bout that was started late, counting its full length from when it was started.
 - When no bout is running, from how long the first waiting bout is already past its planned start.
-- If neither applies, there is no drift.
+- If none of these applies, there is no drift.
 
 Free time in the plan makes up a delay. A bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by its planned time.
 

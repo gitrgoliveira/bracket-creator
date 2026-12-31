@@ -179,9 +179,11 @@ The same question comes up whether you tap **Start match** on the console or in 
 
 The console also asks before it starts the next match by itself, after **Finish + Start Next** or after a kiken, fusenpai or fusensho. The result is already saved by then, so **Not yet** only leaves the next match waiting. If another question is open at that moment, nothing starts by itself, and the match waits on the **Next** card.
 
-You are not asked when you enter a result for a match you never started, or when you reopen a finished one. With no connection the question works as usual, and your answer is sent with the start.
+You are not asked when you enter a result for a match you never started, or when you reopen a finished one. If the match you never started was planned after the pause, its result can end the pause on your shiai-jo. A kiken, fusenpai or fusensho does not.
 
-If you answered wrongly, tap [**Send back to queue**](#send-a-match-back-to-the-queue) on the match. The answer is dropped with the start, and starting the match again asks again.
+With no connection the question works as usual, and your answer is sent with the start.
+
+If you answered wrongly, tap [**Send back to queue**](#send-a-match-back-to-the-queue) on the match while it is still running. The answer is dropped with the start, and starting the match again asks again. Once the match has finished, it keeps the answer, also after a correction.
 
 ### Match history
 
@@ -304,7 +306,15 @@ You cannot start a match that has no confirmed competitors. The Later heading le
 
 ## Projected start times
 
-When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The **Upcoming** rows, the **Scores** tab and page, and the rows of the organiser's **Tournament schedule** show both times, such as "10:40 ~10:52". The first is the plan, the time you edit. The app estimates this from how far the shiai-jo has drifted from its plan, measuring every competition on the court. It compares when the last finished bout on that shiai-jo ended against its planned finish. A running bout that was started late delays the bouts after it too. When no bout is running, the app uses how long the first waiting bout has been overdue instead. When none of these applies, or the difference is under 5 minutes, the planned time shows as usual. Free time in the plan makes up a delay: a bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by then. The app never changes the planned times by itself.
+When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The **Upcoming** rows, the **Scores** tab and page, and the rows of the organiser's **Tournament schedule** show both times, such as "10:40 ~10:52". The first is the plan, the time you edit.
+
+The app estimates the projected time from how far the shiai-jo has drifted from its plan, measuring every competition on the court:
+
+- It compares when the last finished bout on that shiai-jo ended against its planned finish.
+- A running bout that was started late delays the bouts after it too.
+- When no bout is running, it uses how long the first waiting bout has been overdue.
+
+When none of these applies, or the difference is under 5 minutes, the planned time shows as usual. Free time in the plan makes up a delay: a bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by then. A delay never changes the planned times.
 
 A pause is always expected to last its full length. If your shiai-jo is late when lunch comes, lunch is expected to start later, and the matches after it move with it. A plan that runs into a pause does the same, even when nobody is late. If that happens, tell the organiser, who can start the pause later or plan the last match before it earlier. To end a pause early, refer to [Starting a match during a pause](#starting-a-match-during-a-pause).
 

@@ -10267,9 +10267,11 @@ paths:
         timed from the competition's start without reading the other
         competitions' floors.
 
-        `pace` holds a row for each of today's matches, hidden draws included,
-        for working out when a competition is now expected to finish. A
-        competition whose matches cannot be read has no rows.
+        `pace` holds a row, hidden draws included, for each of today's waiting
+        and running matches that are on a shiaijo, and for the finished ones the
+        estimate needs. The rows are for working out when a competition is now
+        expected to finish. A competition whose matches cannot be read has no
+        rows.
       security:
         - TournamentPassword: []
       responses:
@@ -10427,10 +10429,12 @@ paths:
         reaches the answer, but its times can show that the draw is made: they
         can change then, and each shiaijo can get its own finish.
 
-        `pace` holds a row for each of today's matches, for working out when a
-        competition is now expected to finish. A row names no competitor and no
-        match. A competition whose draw is hidden has no rows, also while the
-        calendar is published, and neither has one whose matches cannot be read.
+        `pace` holds a row for each of today's waiting and running matches that
+        are on a shiaijo, and for the finished ones the estimate needs, for
+        working out when a competition is now expected to finish. A row names no
+        competitor and no match. A competition whose draw is hidden has no rows,
+        also while the calendar is published, and neither has one whose matches
+        cannot be read.
 
         Every caller reads the same answer, the organiser included.
 

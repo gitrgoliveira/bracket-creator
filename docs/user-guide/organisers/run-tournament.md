@@ -1011,7 +1011,7 @@ On the day, the calendar also says when a drawn competition is now expected to f
 
 A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. A competition expected to finish early has the line but no tail. The planned times do not change.
 
-The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. So does the calendar this tablet saved. A Swiss competition is judged on the rounds drawn so far.
+The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
 
 ![The competition calendar with Men's Individual on shiai-jo A reading Now expected to finish ~13:50, a striped tail from its planned end into the Lunch band, and Women's Individual after Lunch reading ~16:00. The two competitions on shiai-jo B show their planned times only.](../../screenshots/mobile-calendar-late.png)
 

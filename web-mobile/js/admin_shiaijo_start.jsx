@@ -20,6 +20,7 @@ import { Icon } from './icon.jsx';
 import {
     startWhileCorrectingMessage, startWhileStartingMessage, startWasBlockedByStartMessage,
     correctWhileRunningMessage, wasToasted, writePending, writeQueueKey,
+    writeCourtNotHeld, courtNotHeldError,
 } from './write_result.jsx';
 // What a Start came back with (a clock_skew refusal, a thrown 409) is
 // start_match.jsx's to classify, shared with the Scores tab's own automatic
@@ -325,6 +326,12 @@ export function useCourtStart({
             const follows = after || courtFollows();
             const patch = { ...startPatch(endsPause), ...(follows ? { after: follows } : {}) };
             const res = await onEditScore(m.compId, m.id, patch, m, { onRefusal });
+            // Control was lost while a question the write asks was open, so
+            // the start was never queued. Said here: nothing else says it.
+            if (writeCourtNotHeld(res)) {
+                if (showToast) showToast(courtNotHeldError().message, "error");
+                return false;
+            }
             // A clock_skew answer, or a superseded one that held the result
             // group, means the server stored NOTHING of the start and, unlike a
             // queued start, nothing will land later, so returning true here would
@@ -434,7 +441,8 @@ export function useCourtStart({
         const endsPause = await pause.ask();
         if (endsPause === null || !mountedRef.current) return;
         // The question waited on the operator, so the start is judged on the
-        // court as it is now.
+        // court as it is now. They have just tapped, so a lost control is said.
+        if (refusedNotHeld(controlRef)) return;
         const latest = latestRef.current;
         const fresh = latest.allMatches.find((x) => matchKey(x) === matchKey(m));
         if (!fresh || fresh.status !== "scheduled" || latest.liveHere) {

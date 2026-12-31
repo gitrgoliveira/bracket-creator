@@ -14,7 +14,8 @@ import { keyboardClick } from '../helpers/tap_events.js';
 import { tournamentMatches } from '../../viewer_utils.jsx';
 import { confirmDialog, DialogHost } from '../../ui.jsx';
 import { withOwnTimes } from '../../admin_shiaijo_feed.jsx';
-import { courtTabId, TAB_CHECK_MS } from '../../court_control.jsx';
+import { courtTabId, COURT_HEARTBEAT_MS, TAB_CHECK_MS } from '../../court_control.jsx';
+import { courtNotHeldAnswer, courtNotHeldError } from '../../write_result.jsx';
 import { notePauseEndTournament, pauseEndQuestion } from '../../pause_end_confirm.jsx';
 import { resetFirstResultConfirm } from '../../first_result_confirm.jsx';
 
@@ -518,6 +519,16 @@ describe('the match the console starts by itself asks too (bc-late)', () => {
   });
 });
 
+it('a start the outbox refuses at its door says so, and the pause stays', async () => {
+  const { onEditScore, showToast } = await mount(LUNCH_ON);
+  // Control was lost while a question the write itself asks was open.
+  onEditScore.mockImplementationOnce(async () => courtNotHeldAnswer());
+  await tap(startButtons()[0]);
+  expect(showToast).toHaveBeenCalledWith(courtNotHeldError().message, 'error');
+  expect(screen.queryByTestId('score-editor')).toBeNull();
+  expect(nextTime()).toContain('~13:20');
+});
+
 describe('withOwnTimes, what the times are worked out from (bc-late)', () => {
   const none = () => null;
   const bracket = () => ({
@@ -570,11 +581,28 @@ describe('withOwnTimes, what the times are worked out from (bc-late)', () => {
 
 // Last: the page keeps the answer about who runs the shiaijo.
 describe('a console that does not run the shiaijo (bc-late)', () => {
-  it('a console that only watches asks nothing', async () => {
+  // Another device runs shiaijo A, as the next claim answers.
+  const takenElsewhere = () => {
     global.fetch = vi.fn(async () => ({
       ok: true, status: 200,
       json: async () => ({ court: 'A', holderKey: 'bbbb', device: 'ipad', youHold: false, lastActiveAt: at('12:39') }),
     }));
+  };
+
+  it('control lost while the automatic start asks: a yes starts nothing, and says why', async () => {
+    const answer = holdQuestion();
+    const { onEditScore, showToast } = await mount(LUNCH_WAITS);
+    await finishAndNext();
+    takenElsewhere();
+    await act(async () => { await vi.advanceTimersByTimeAsync(COURT_HEARTBEAT_MS); });
+    expect(screen.getByTestId('court-control')).toHaveAttribute('data-state', 'other');
+    await answer(true);
+    expect(starts(onEditScore)).toEqual([]);
+    expect(showToast).toHaveBeenCalledWith(courtNotHeldError().message, 'error');
+  });
+
+  it('a console that only watches asks nothing', async () => {
+    takenElsewhere();
     const { onEditScore } = await mount(LUNCH_WAITS);
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     expect(screen.getByTestId('court-control')).toHaveAttribute('data-state', 'other');

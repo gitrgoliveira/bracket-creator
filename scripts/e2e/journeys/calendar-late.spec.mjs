@@ -406,7 +406,8 @@ test.describe("the organiser's calendar on a late day", () => {
     await expect(blockOpen(body(H), COMPS.veterans.name))
       .toHaveAttribute('aria-label', new RegExp(`Now expected to finish about ${oneOf(left())}\\.`));
 
-    // A narrow mouse viewport (4 lanes under 120 px wide) drops the start so the finish stays unclipped.
+    // A narrow mouse viewport (4 lanes under 120 px wide) says the time alone, so the name stays readable
+    // beside a finish that is not clipped.
     const NARROW = { ...DESK, viewport: { width: 500, height: 900 } };
     const ctx = await browser.newContext({ ...NARROW, ...IN_ZONE, baseURL: base });
     try {
@@ -419,7 +420,9 @@ test.describe("the organiser's calendar on a late day", () => {
       await expect(narrowBlock).toHaveClass(/\bcal-block--narrow\b/);
       const narrowStart = narrowBlock.locator('.cal-block__short-start');
       await expect(narrowStart).toBeVisible();
-      expect(await visibleTextOf(narrowStart)).toMatch(new RegExp(`^· Now ~${oneOf(left())}$`));
+      expect(await visibleTextOf(narrowStart)).toMatch(new RegExp(`^· ~${oneOf(left())}$`));
+      const narrowName = await narrowBlock.locator('.cal-block__name-text').boundingBox();
+      expect(narrowName.width, 'the name keeps room for a few letters').toBeGreaterThanOrEqual(40);
       const narrowTime = narrowStart.locator('.pace-projected > [aria-hidden="true"]');
       expectInside(await narrowTime.boundingBox(), await narrowBlock.boundingBox(), 'Veterans expected finish on narrow desktop');
       await shot(narrowPage, 'narrow-short-one-line');

@@ -945,7 +945,7 @@ Repair its `config.md` file, then restart the server, and the conversion runs ag
 
 #### A pause on the day
 
-On the day, a shiai-jo can reach a pause early or late. The [expected times](#when-a-shiai-jo-runs-ahead-or-behind) follow these rules for every pause that stops matches:
+On the day, a shiai-jo can reach a pause early or late. The [projected start times](#when-a-shiai-jo-runs-ahead-or-behind) follow these rules for every pause that stops matches:
 
 - **A pause is always expected to last its full length.** The matches planned before it on a shiai-jo are played first, then the whole pause, then the rest. If the morning matches are expected to end 20 minutes after lunch is due to start, lunch is expected 20 minutes late. So are the matches after it, until free time in the plan makes up the delay. A morning that ends in time leaves the afternoon on time.
 - **A plan that runs into a pause moves the times after it, even when nobody is late.** A match that starts just before a pause keeps its full length. If the last match before lunch is planned to end 20 minutes into it, the matches after lunch are expected 20 minutes late in the same way. To avoid that, plan that last match earlier, or start the pause later and shorten it by the same amount.
@@ -1009,7 +1009,7 @@ When two competitions on the same shiai-jo overlap, both are marked. An overlap 
 
 On the day, the calendar also says when a drawn competition is now expected to finish, if that is 5 minutes or more off its plan. Its block reads, for example, *Now expected to finish ~13:50*. Where a block is short of room, it says *Now ~13:50*, or only *~13:50* after a narrow one-line block's name.
 
-A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there without the dashed line, and there is none when it starts straight after. The time in words is always the expected finish. A competition expected to finish early has the words but no tail. The planned times do not change.
+A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there, without the dashed line. If it starts straight after the planned finish, there is no tail. The time in words is always the expected finish. A competition expected to finish early has the words but no tail. The planned times do not change.
 
 The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
 

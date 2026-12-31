@@ -14113,9 +14113,10 @@ components:
             write that put it on the court. A finish, a correction, the next
             kachinuki bout, a reopen of a started match and a court move of a
             finished one keep it; a match left waiting has none. Absent on a
-            finished match whose result was entered without being started, and
-            on a running one from an old file that held no stamp. Settled by
-            the server; a value a write carries is ignored.
+            finished match whose result was entered without being started, on
+            one finished before this field was stored, and on a running one
+            from an old file that held no stamp. Settled by the server; a value
+            a write carries is ignored.
         endedPause:
           type: boolean
           readOnly: true
@@ -15609,7 +15610,9 @@ components:
         startedAt:
           type: integer
           format: int64
-          description: When the match started (server-relative unix ms). Omitted when it was not started.
+          description: >
+            When the match started (server-relative unix ms). Omitted when none
+            is stored (see MatchResult.startedAt).
         endedPause:
           type: boolean
           description: >

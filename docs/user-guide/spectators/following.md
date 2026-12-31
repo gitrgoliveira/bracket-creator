@@ -123,11 +123,12 @@ You see the projected time wherever upcoming bouts appear:
 
 Every public screen shows the same time for a bout.
 
-The estimate refreshes every minute and as results arrive. It takes the time from the tournament server, not from your device's clock, and shows it in your device's time zone. A projected start keeps to three limits:
+The estimate refreshes every minute and as results arrive. It takes the time from the tournament server, not from your device's clock, and shows it in your device's time zone. A projected start keeps to these limits:
 
 - It is never earlier than now.
 - It is never earlier than when the running bout is expected to end.
 - It is at least one match slot after the previous waiting bout.
+- For a bout planned after a pause, it is never earlier than the expected end of that pause.
 
 A bout that starts late counts from when it was started, so the bouts after it move later at once. If a bout runs long, the next bout shows the current time (for example ~10:52 at 10:52), moving on minute by minute.
 

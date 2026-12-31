@@ -424,12 +424,9 @@ Two projects, both Chromium:
   emulation and the test carries a `coarse-pointer` annotation saying so.
   Every journey runs here unless its file is named `*.public.spec.mjs`.
 - `public`: a phone in portrait (390x844), for journeys about a public surface
-  alone (`*.public.spec.mjs`): `spectator.public`, `league.public`,
-  `public-names.public`, `self-run-public.public`, `draw-visibility.public`,
-  `public-calendar.public` and `calendar-late.public`.
-  Each seeds from a second context opened with `OPERATOR_DEVICE`. Other public
-  checks stay on the
-  `operator` project, through a second context.
+  alone (`*.public.spec.mjs`). Each seeds from a second context opened with
+  `OPERATOR_DEVICE`. Other public checks stay on the `operator` project, through
+  a second context.
 
 240 s is the default test timeout; some journeys raise it for a long test with
 `test.setTimeout`. `expect` waits 15 s (`EXPECT_TIMEOUT_MS` in

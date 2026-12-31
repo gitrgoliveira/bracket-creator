@@ -7,8 +7,8 @@
 // expected to be free by then shows it on time. An early shiaijo stays early
 // across a gap, until it stands idle past its next match's plan.
 //
-// A match that starts late counts from when it really began: a running match
-// ends no sooner than its start plus its length.
+// A running match counts from when it really began, whatever its plan says: it
+// is expected to end its own length after its start.
 //
 // The pause rule (projectCourtPace), for one shiaijo and day. A STOP is a pause
 // that holds the shiaijo and stops its matches (tournamentStops,
@@ -345,18 +345,13 @@ export function projectCourtPace(entries, { now, slotOf, stops = [] } = {}) {
     // delay, and an early shiaijo stays early.
     const lateAt = (planned) => late > 0 ? Math.max(0, late - freeTime(lateFrom, planned)) : late;
 
-    // Running bout expected end: its plan + the delay still on it + slot, or its
-    // start + slot if it began later than that. One played out of its place
-    // around a stop takes its start + slot, its plan saying nothing. With
-    // several running bouts, the next match waits for the latest.
-    const expectedEnd = (m) => {
-        if (!timed(m)) return null;
-        const began = beganAt(m);
-        const outOfPlace = (nextStop && m.planned >= nextStop.start)
-            || (overStop && (m.planned < overStop.start ? began >= overStop.start : !inTurnAfterStop(m, began)));
-        if (outOfPlace) return began + m.slot;
-        return Math.max(m.planned + lateAt(m.planned), began) + m.slot;
-    };
+    // Running bout expected end: its start + slot, whether it began late, early
+    // or out of its turn. With no start on record (an old file) it is its plan +
+    // the delay still on it + slot. With several running bouts, the next match
+    // waits for the latest.
+    const expectedEnd = (m) => timed(m)
+        ? (m.startedAt ?? m.planned + Math.max(0, lateAt(m.planned))) + m.slot
+        : null;
     const runningEnds = running.map(expectedEnd);
     const latestRunningEnd = latestOf(...runningEnds);
 

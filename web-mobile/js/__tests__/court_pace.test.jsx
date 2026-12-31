@@ -458,7 +458,7 @@ describe('the pause rule: the approved table (lunch 12:00 to 13:00)', () => {
     });
 });
 
-describe('a match that starts late counts from its real start', () => {
+describe('a running match counts from its real start', () => {
     // Six matches from 14:00, planned to finish at 15:00; the first ended on
     // time and the second starts at 14:30 instead of 14:10.
     const day = [
@@ -477,6 +477,16 @@ describe('a match that starts late counts from its real start', () => {
     it('the same once the day\'s last pause is over', () => {
         expect(paceAt('14:30', day).stops[0].over).toBe(true);
         expect(timesAt('14:30', day)).toEqual({ '14:20': '14:40', '14:30': '14:50', '14:40': '15:00', '14:50': '15:10' });
+    });
+
+    it('a later match picked ahead of the waiting ones ends its length after its start, not after its plan', () => {
+        const picked = [
+            done('10:00', '10:10', { started: '10:00' }),
+            waits('10:10'), waits('10:20'), waits('10:30'),
+            runs('10:40', '10:12'),
+        ];
+        expect(paceAt('10:13', picked, []).running.map((r) => r.endMinutes)).toEqual([mins('10:22')]);
+        expect(timesAt('10:13', picked, [])).toEqual({ '10:10': '10:22', '10:20': '10:32', '10:30': '10:42' });
     });
 });
 

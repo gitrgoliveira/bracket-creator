@@ -316,7 +316,7 @@ The app estimates the projected time from how far the shiai-jo has drifted from 
 
 When none of these applies, or the difference is under 5 minutes, the planned time shows as usual. Free time in the plan makes up a delay: a bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by then. A delay never changes the planned times.
 
-A pause is always expected to last its full length. If your shiai-jo is late when lunch comes, lunch is expected to start later, and the matches after it move with it. A plan that runs into a pause does the same, even when nobody is late. If that happens, tell the organiser, who can start the pause later or plan the last match before it earlier. To end a pause early, refer to [Starting a match during a pause](#starting-a-match-during-a-pause).
+A pause is always expected to last its full length. If your shiai-jo is late when lunch comes, lunch is expected to start later, and the matches after it move with it. A plan that runs into a pause does the same, even when nobody is late. If that happens, tell the organiser, who can plan the last match before the pause earlier, or start the pause later and shorten it by the same amount. To end a pause early, refer to [Starting a match during a pause](#starting-a-match-during-a-pause).
 
 The projected time is an estimate. Correcting the last finished bout re-stamps that bout and can move the estimate. Correct a result whenever it is wrong all the same. A bout counts from when you tap **Start match**, so tap it as the bout begins. A late tap makes the later times read that much too late until the bout finishes.
 

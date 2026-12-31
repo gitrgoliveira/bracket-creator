@@ -80,6 +80,13 @@ export function offPlan(plannedMinutes, projectedMinutes) {
     return Math.abs(Math.round(projectedMinutes) - plannedMinutes) >= PACE_SHOW_THRESHOLD_MINUTES;
 }
 
+// estimateDisplay: how every projected time is drawn and said, "~HH:MM" and
+// "about HH:MM", for minutes of day.
+export function estimateDisplay(minutes) {
+    const clock = formatPaceClock(minutes);
+    return { text: `~${clock}`, ariaLabel: `about ${clock}`, projected: true };
+}
+
 // paceDisplay: formats display text, ariaLabel and projected flag.
 // When projected start differs from plan by 5 minutes or more, projected time is shown alone as "~HH:MM".
 export function paceDisplay(scheduledAt, projectedMinutes) {
@@ -91,14 +98,7 @@ export function paceDisplay(scheduledAt, projectedMinutes) {
     if (planned === null) {
         return { text: textDefault, ariaLabel: textDefault, projected: false };
     }
-    if (offPlan(planned, projectedMinutes)) {
-        const timeStr = formatPaceClock(projectedMinutes);
-        return {
-            text: `~${timeStr}`,
-            ariaLabel: `about ${timeStr}`,
-            projected: true,
-        };
-    }
+    if (offPlan(planned, projectedMinutes)) return estimateDisplay(projectedMinutes);
     return { text: textDefault, ariaLabel: textDefault, projected: false };
 }
 

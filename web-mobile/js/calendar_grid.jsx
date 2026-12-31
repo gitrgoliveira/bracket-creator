@@ -10,7 +10,7 @@ import {
   formatDayDate, isNarrowBlock, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
-import { PaceTime, formatPaceClock } from './court_pace.jsx';
+import { PaceTime, estimateDisplay } from './court_pace.jsx';
 import { Icon } from './icon.jsx';
 import { andList } from './list_phrase.jsx';
 
@@ -146,23 +146,17 @@ export function BlockPauseStrips({ pauses, block, courts, laneWidth, scale }) {
   });
 }
 
-// An expected finish (calendar_pace.jsx, expectedFinishes) as PaceTime takes it.
-function finishDisplay({ expected }) {
-  const clock = formatPaceClock(expected);
-  return { text: `~${clock}`, ariaLabel: `about ${clock}`, projected: true };
-}
-
 /**
  * "Now expected to finish ~12:20": the same words early or late, and the time
  * drawn as every other estimate. `words` replaces the ones before the time
  * where there is less room for them ("Now", or "now" after a comma).
  */
 export function ExpectedFinish({ finish, words = 'Now expected to finish' }) {
-  return <>{words} <PaceTime display={finishDisplay(finish)} /></>;
+  return <>{words} <PaceTime display={estimateDisplay(finish.expected)} /></>;
 }
 
 /** An expected finish as a screen reader says it with a block's planned times. */
-export const expectedFinishSpoken = (finish) => `Now expected to finish ${finishDisplay(finish).ariaLabel}.`;
+export const expectedFinishSpoken = (finish) => `Now expected to finish ${estimateDisplay(finish.expected).ariaLabel}.`;
 
 /** The line of a block (a layout's placed one) that says its expected finish, or nothing when it has none. */
 export function ExpectedFinishLine({ block }) {

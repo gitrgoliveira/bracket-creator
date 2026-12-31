@@ -7,7 +7,7 @@
 // competition is expected to finish is calendar_pace.jsx's.
 
 import {
-  formatDayDate, isNarrowBlock, isPartPause, laterBandCovers, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
+  formatDayDate, isPartPause, laterBandCovers, oneLineFinish, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { PaceTime, estimateDisplay } from './court_pace.jsx';
@@ -168,12 +168,21 @@ export function ExpectedFinishLine({ block }) {
   );
 }
 
+/** The expected finish on a short block's name line, in the form its width has room for. */
+function NameLineFinish({ block, start }) {
+  const { finish } = block;
+  const form = oneLineFinish(block);
+  if (form === 'time') return <PaceTime display={estimateDisplay(finish.expected)} />;
+  if (form === 'now') return <ExpectedFinish finish={finish} words="Now" />;
+  return <>{start}, <ExpectedFinish finish={finish} words="now" /></>;
+}
+
 /**
  * A block's name line. A short block has only this line, so `times` (its start
  * unless given) follows the name. With no tail under it to say the expected
- * finish, that follows the start instead: the name gives way so the finish
- * stays whole (.cal-block__name--with-finish), and a narrow block drops the
- * start. A block showing its name only (nameOnly) keeps the whole name.
+ * finish, that follows the name instead: the name gives way so the finish stays
+ * whole (.cal-block__name--with-finish), and a narrower block says less about it
+ * (oneLineFinish). A block showing its name only (nameOnly) keeps the whole name.
  */
 export function BlockName({ block, start, times = start, nameOnly = false, title, children }) {
   const saysFinish = !!(block.short && !nameOnly && block.finish && !block.finishInTail);
@@ -182,10 +191,7 @@ export function BlockName({ block, start, times = start, nameOnly = false, title
       {saysFinish ? <span className="cal-block__name-text">{children}</span> : children}
       {block.short && (
         <span className="cal-block__short-start">
-          {' '}· {!saysFinish && times}
-          {saysFinish && (isNarrowBlock(block)
-            ? <ExpectedFinish finish={block.finish} words="Now" />
-            : <>{start}, <ExpectedFinish finish={block.finish} words="now" /></>)}
+          {' '}· {saysFinish ? <NameLineFinish block={block} start={start} /> : times}
         </span>
       )}
     </div>

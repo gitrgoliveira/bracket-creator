@@ -3053,13 +3053,19 @@ a:hover {
   gap: 8px;
 }
 
+/* Never taller than the screen less the backdrop's padding: the body shrinks
+   and scrolls, and on a screen too short even for that the whole card does. */
 .modal {
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border-radius: var(--r-lg);
   width: 100%;
   max-width: 460px;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  overflow: hidden auto;
 }
 
 .modal--lg {
@@ -3082,6 +3088,7 @@ a:hover {
 
 .modal__body {
   padding: 22px;
+  min-height: 4rem;
   max-height: 70vh;
   overflow-y: auto;
 }
@@ -5949,6 +5956,7 @@ tbody .kq-row .kq-name {
 }
 
 .tw-court__list {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6065,9 +6073,26 @@ tbody .kq-row .kq-name {
   text-overflow: ellipsis;
 }
 
+/* The admin schedule row's third column: its score over the shiaijo picker. */
 .tw-match__actions {
   display: flex;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 4px;
+}
+
+/* A narrow shiaijo column leaves the names no room beside the time and that
+   column, so the column goes on a line of its own under them. */
+@container (max-width: 359px) {
+  .tw-match:has(> .tw-match__actions) {
+    grid-template-columns: minmax(65px, 110px) minmax(0, 1fr);
+  }
+  .tw-match__actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+  }
 }
 
 .tw-match__court-btn {
@@ -13170,6 +13195,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   position: absolute;
   z-index: 1;
   pointer-events: none;
+}
+/* A focused pause rises over the blocks: the tails rise with it, or its fill
+   would hide the expected finish one holds. */
+.cal-day-body:has(> .cal-pause-band--edit:focus-visible) > .cal-late-tail {
+  z-index: 3;
 }
 /* Cut short by the next competition or the grid's foot: no finish line, since
    this is not where the finish is. */

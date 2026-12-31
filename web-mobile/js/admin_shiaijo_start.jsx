@@ -196,10 +196,23 @@ export function useCourtStart({
 
     // The one place the Starting… state follows the refs: the start in flight,
     // else the pick still deferring the running bout (so a start settling inside
-    // a pick does not blank the button the pick is still holding).
+    // a pick does not blank the button the pick is still holding), unless that
+    // pick is waiting on a question (askForPick).
     const syncStartingKey = () => {
-        const s = startingRef.current || pickingRef.current;
+        const s = startingRef.current || (pickingRef.current?.asking ? null : pickingRef.current);
         if (mountedRef.current) setStartingKey(s ? s.key : null);
+    };
+    // A question the pick waits on. Nothing has started, so no button reads
+    // "Starting…" behind it, while a second Start is still refused as in flight.
+    const askForPick = async (pick, ask) => {
+        pick.asking = true;
+        syncStartingKey();
+        try {
+            return await ask();
+        } finally {
+            pick.asking = false;
+            syncStartingKey();
+        }
     };
     // A refusal for a start that was still out ("starting") is derived while that
     // start is out: "X is still being started". When it has landed (or failed),
@@ -528,11 +541,21 @@ export function useCourtStart({
     };
 
     // A Start match tap: the bounce of the previous Start tap is ignored
-    // (startTapRef, bc-sdtp), anything else goes to pickMatch and returns its
-    // promise.
-    const tapStart = (m, ev) => {
+    // (startTapRef, bc-sdtp), anything else goes to pickMatch and resolves to
+    // what it answers. One that starts nothing gives the focus back to its
+    // button: disabled while the start was checked, it may have lost it.
+    const tapStart = async (m, ev) => {
         if (!acceptTap(startTapRef, ev)) return;
-        return pickMatch(m);
+        const focused = ev && ev.currentTarget === document.activeElement ? ev.currentTarget : null;
+        const started = await pickMatch(m);
+        // After the render that enables the button again, and only over a focus
+        // nothing else has taken.
+        if (!started && focused) {
+            setTimeout(() => {
+                if (focused.isConnected && document.activeElement === document.body) focused.focus({ preventScroll: true });
+            }, 0);
+        }
+        return started;
     };
 
     // bc-stpf (operator ruling 2026-10-12, option A): before a pick sends the
@@ -562,7 +585,7 @@ export function useCourtStart({
             if (showToast) showToast(msg, "error");
             return false;
         }
-        return askStartWithoutCheck(cur, m);
+        return askForPick(pick, () => askStartWithoutCheck(cur, m));
     };
     // The defer of the running bout and the start of the picked one, after
     // pickMatch's guards and its pickingRef entry (see pickMatch). Resolves to
@@ -619,7 +642,7 @@ export function useCourtStart({
             if (endsPause === undefined) {
                 const pause = pauseEndOf(m);
                 if (pause.ask) {
-                    const answer = await pause.ask();
+                    const answer = await askForPick(pick, pause.ask);
                     if (!mountedRef.current || !answer.start) return;
                     endsPause = answer.endsPause;
                     if (refusedNotHeld(controlRef)) return;

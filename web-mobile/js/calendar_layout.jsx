@@ -54,6 +54,11 @@ const FINISH_WRAPPED_PX = 61;
 // finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 16 px
 // with its margin and the block's border.
 const NAME_AND_FINISH_PX = 40;
+// A short block's one line (oneLineFinish) keeps 48 px for its name, beside the
+// block's 15 px of border and padding and 6 px of gaps. At 12 px
+// "· 12:20, now ~12:55" is 107 px wide and "· Now ~12:55" 72 px.
+const ONE_LINE_START_PX = 176;
+const ONE_LINE_NOW_PX = 141;
 
 /**
  * Where each minute of a day sits down the grid, from the top of its first
@@ -972,6 +977,18 @@ export const isNarrowBlock = (block) => wordsWidth(block) < NARROW_BLOCK_PX;
  */
 export const saysFinishShort = (block) => isNarrowBlock(block)
   || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && wordsWidth(block) < FINISH_LINE_WIDTH_PX);
+
+/**
+ * How a short block's one line says its expected finish after the name: 'start'
+ * ("12:20, now ~12:55"), 'now' ("Now ~12:55") or 'time' ("~12:55"). The name
+ * gives way to it, but not below a few letters, so the line says less as the
+ * words in view get narrower.
+ */
+export const oneLineFinish = (block) => {
+  const width = wordsWidth(block);
+  if (width >= ONE_LINE_START_PX) return 'start';
+  return width >= ONE_LINE_NOW_PX ? 'now' : 'time';
+};
 
 /**
  * The tails of the competitions now expected to finish late (block.finish): on

@@ -8,6 +8,7 @@ import { render, act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { StableInput } from '../../ui.jsx';
+import { readStylesheet, cssBlock } from '../helpers/source.js';
 
 const none = () => null;
 const withComp = (c) => (c.poolMatches || []).map((m) => ({ ...m, compId: c.id, compName: c.name }));
@@ -222,6 +223,16 @@ describe('the Scores tab', () => {
 
 describe('the Tournament schedule', () => {
   const t = () => tournamentOf([morning(), afternoon(match('m2', '13:00'), match('m3', '13:10'))], { pauses: LUNCH });
+
+  // Beside the time and the shiaijo picker a narrow column leaves the names two
+  // letters, so there the picker goes under them.
+  it('puts a row’s shiaijo picker on its own line in a narrow column', async () => {
+    const c = await show(SCHEDULE, t());
+    expect(rowOf(c, SCHEDULE, 'm2').querySelector(':scope > .tw-match__actions')).toBeTruthy();
+    const css = readStylesheet();
+    expect(cssBlock(css, '.tw-court__list')).toMatch(/container-type:\s*inline-size;/);
+    expect(css).toMatch(/@container \(max-width: 359px\) \{[^@]*\.tw-match__actions \{\s*grid-column:\s*1 \/ -1;/);
+  });
 
   it('shows the estimate the Court pace panel shows', async () => {
     const c = await show(SCHEDULE, t());

@@ -1036,7 +1036,7 @@ describe('AdminCalendarPage render tests', () => {
         expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
       });
 
-      it('drops the start on a narrow short block so the expected finish keeps room, keeping the spoken label', async () => {
+      it('says only the expected time on a narrow short block so the name keeps room, keeping the spoken label', async () => {
         const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
         await open({ ...calendarOf([SHORT], [waiting('vets', 'A', '11:50', 10)]), courts }, '12:00');
         const block = button('Veterans').closest('[data-testid="cal-block"]');
@@ -1045,7 +1045,7 @@ describe('AdminCalendarPage render tests', () => {
         const name = button('Veterans').querySelector('.cal-block__name');
         expect(name.className).toContain('cal-block__name--with-finish');
         expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
-        expect(nameLine()).toBe('Veterans · Now ~12:10');
+        expect(nameLine()).toBe('Veterans · ~12:10');
         expect(button('Veterans').getAttribute('aria-label'))
           .toBe('Veterans, 11:20 to 12:00. Now expected to finish about 12:10. Running: cannot be moved.');
       });

@@ -246,6 +246,21 @@ describe('the Next card and the Upcoming rows ask before a start ends a pause (b
     expect(onEditScore).not.toHaveBeenCalled();
   });
 
+  it('behind the question no button reads Starting, and Not yet gives Start match the focus back', async () => {
+    const answer = holdQuestion();
+    await mount(LUNCH_WAITS);
+    const button = startButtons()[0];
+    button.focus();
+    await tap(button);
+    expect(button).toBeEnabled();
+    expect(button).toHaveTextContent('Start match');
+    // A browser drops the focus of a button disabled while the start was checked.
+    button.blur();
+    await answer(false);
+    await act(async () => { vi.advanceTimersByTime(1); });
+    expect(document.activeElement).toBe(button);
+  });
+
   it('a court that changed while the question was open is judged again, and not asked twice', async () => {
     const answer = holdQuestion();
     const { onEditScore, feed } = await mount(LUNCH_WAITS);

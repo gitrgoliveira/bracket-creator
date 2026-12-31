@@ -132,7 +132,7 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
           Gated on the VALUE, not just the status: matchScoreStr is "" for a
           just-started match, and an empty div would still draw this column's
           4px gap. */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+      <div className="tw-match__actions">
         {scoreStr && (
           <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre-line", textAlign: "center", lineHeight: 1.3 }}>{scoreStr}</div>
         )}

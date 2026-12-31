@@ -9,7 +9,7 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { render } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { CalendarGrid, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken } from '../../calendar_grid.jsx';
+import { BlockName, CalendarGrid, ExpectedFinish, ExpectedFinishLine, expectedFinishSpoken } from '../../calendar_grid.jsx';
 import { calendarLayout } from '../../calendar_layout.jsx';
 
 const COURTS = ['A', 'B', 'C', 'D'];
@@ -117,6 +117,23 @@ describe('the words of the expected finish', () => {
   });
 });
 
+describe('a short block\'s name line', () => {
+  const line = (width) => {
+    const block = { short: true, width, height: 30, finish: finish(740, 775) };
+    const { container } = render(<BlockName block={block} start="12:20">Veterans</BlockName>);
+    const copy = container.querySelector('.cal-block__short-start').cloneNode(true);
+    copy.querySelectorAll('.sr-only').forEach((s) => s.remove());
+    return copy.textContent.trim();
+  };
+
+  // The name is not squeezed to a letter: the line says less as the block narrows.
+  it('says less about the expected finish as the name\'s room shrinks', () => {
+    expect(line(200)).toBe('· 12:20, now ~12:55');
+    expect(line(160)).toBe('· Now ~12:55');
+    expect(line(114)).toBe('· ~12:55');
+  });
+});
+
 describe('the styles of a delay', () => {
   const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
   const rule = (selector) => {
@@ -139,6 +156,12 @@ describe('the styles of a delay', () => {
   it('leave the finish line out of a block at rest with one line, and of one with its name only', () => {
     expect(css).toMatch(/\.cal-block--short:not\(:hover\):not\(:focus-within\) \.cal-block__late,[^{}]*\{\s*display:\s*none;/);
     expect(css).toMatch(/\.cal-block--name-only \.cal-block__late,[^{}]*\{\s*display:\s*none;/);
+  });
+
+  it('keep the tails over a focused pause, which rises over the blocks', () => {
+    expect(rule('.cal-day-body:has(> .cal-pause-band--edit:focus-visible) > .cal-late-tail'))
+      .toMatch(/z-index:\s*3;/);
+    expect(rule('.cal-pause-band--edit:focus-visible')).toMatch(/z-index:\s*3;/);
   });
 
   it('keeps a short block\'s one-line expected finish unclipped at rest by shrinking the name', () => {

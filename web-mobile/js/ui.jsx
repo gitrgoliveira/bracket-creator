@@ -419,6 +419,8 @@ function DialogHost() {
   };
 
   if (!req) return null;
+  // What the question changes is in its message, so the dialog is described by it.
+  const msgId = req.message ? `dialog-msg-${req._id}` : undefined;
   // req is guaranteed truthy past the guard, so no need to handle the null case.
   const cancelResult = req.kind === "confirm" ? false : null;
   // A judgement still out (a password being checked) is not cancelled: closing
@@ -465,13 +467,13 @@ function DialogHost() {
     // The confirm or prompt always stacks above whatever opened it (see
     // .modal-backdrop--dialog in styles.css).
     <div className="modal-backdrop modal-backdrop--dialog" onClick={onCancel} onClickCapture={onClickCapture}>
-      <div key={req._id} className="modal" ref={dialogRefCb} tabIndex={-1} role="dialog" aria-modal="true" aria-label={req.title} onKeyDown={onDialogKeyDown} onClick={(e) => e.stopPropagation()}>
+      <div key={req._id} className="modal" ref={dialogRefCb} tabIndex={-1} role="dialog" aria-modal="true" aria-label={req.title} aria-describedby={msgId} onKeyDown={onDialogKeyDown} onClick={(e) => e.stopPropagation()}>
         <div className="modal__head">
           <div className="modal__title">{req.title}</div>
           <button type="button" className="modal__close" onClick={onCancel} aria-label="Cancel">&times;</button>
         </div>
         <div className="modal__body">
-          {req.message && <p className="dialog-msg">{req.message}</p>}
+          {req.message && <p id={msgId} className="dialog-msg">{req.message}</p>}
           {req.kind === "prompt" && (
             <input
               ref={inputRef}

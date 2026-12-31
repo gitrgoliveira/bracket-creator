@@ -11431,10 +11431,10 @@ components:
         rather than bypassing and any of them can produce either condition.
         Outside the match writes, PUT and DELETE /participants/{pid}/checkin,
         POST /participants/checkin-bulk, POST /api/tournament/announce,
-        DELETE /api/announcements and PUT .../matches/{mid}/called can produce
-        `clock_skew`. A superseded check-in is answered as `CheckInNotApplied`,
-        or in the bulk result's `superseded` list; a superseded call to court as
-        `CourtCallAnswer`.
+        DELETE /api/announcements, DELETE /api/announcements/{id} and
+        PUT .../matches/{mid}/called can produce `clock_skew`. A superseded
+        check-in is answered as `CheckInNotApplied`, or in the bulk result's
+        `superseded` list; a superseded call to court as `CourtCallAnswer`.
         The remaining match-write endpoint, /quick-score, builds its result
         server-side without a client stamp; the server stamps it with its own
         time, never older than the stored result, so it always applies; it

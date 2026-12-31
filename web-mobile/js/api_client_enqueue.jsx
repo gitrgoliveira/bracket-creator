@@ -234,7 +234,7 @@ export function _migratedLegacyLineup(key, descriptor) {
 }
 
 // _stampStoredWithdrawal: the load-time migration of a court call withdrawal a
-// released build (v2.6.0 to v2.8.1) stored with no `modifiedAt`, which the
+// released build (v2.4.0 to v2.8.1) stored with no `modifiedAt`, which the
 // server now requires: it takes the entry's own stamp, when it was made.
 // Applied wherever a stored entry is taken up.
 export function _stampStoredWithdrawal(d) {

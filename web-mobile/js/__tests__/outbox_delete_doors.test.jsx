@@ -148,7 +148,7 @@ describe('the doors outside a competition the outbox replays', () => {
         });
     }
 
-    // Released builds (v2.6.0 to v2.8.1) stored a withdrawal with no
+    // Released builds (v2.4.0 to v2.8.1) stored a withdrawal with no
     // modifiedAt, which the server now requires.
     const releasedWithdrawal = () => {
         const entry = stored('announce:a1\u001fa', '/api/announcements/a1', 'announce-remove');

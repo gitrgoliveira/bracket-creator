@@ -164,10 +164,10 @@ The app expects each [pause](../organisers/run-tournament.md#pauses), such as lu
 
 | You start | The app asks | Buttons |
 | --- | --- | --- |
-| A match planned after the pause, while the pause is expected to last 5 minutes or more | "End Lunch on Shiaijo B?" | **Not yet**, **End Lunch and start** |
+| A match planned after the pause, during the pause, while it is expected to last at least 5 more minutes | "End Lunch on Shiaijo B?" | **Not yet**, **End Lunch and start** |
 | A match planned before the pause, after your shiai-jo has stood empty for 15 minutes or more of it | "Is Lunch over on Shiaijo A?" | **Not yet**, **Start, Lunch comes after**, **Lunch is over, start** |
 
-Any other match starts without a question.
+Any other match starts without this question.
 
 ![The court console asking "Is Lunch over on Shiaijo A?" before starting a match planned before Lunch, with the buttons Not yet, Start, Lunch comes after, and Lunch is over, start.](../../screenshots/end-pause-question.png)
 

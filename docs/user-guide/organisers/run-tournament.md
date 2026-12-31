@@ -991,7 +991,7 @@ A kachinuki team competition shows the range it could end in. The past-midnight 
 
 ### Competition calendar
 
-Open **Competition calendar** from the dashboard to see every competition on its day and shiai-jo, from its start time to its expected finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.
+Open **Competition calendar** from the dashboard to see every competition on its day and shiai-jo, from its start time to its planned finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.
 
 Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the **Open the calendar** button is on the dashboard of a new tournament.
 
@@ -1009,7 +1009,7 @@ When two competitions on the same shiai-jo overlap, both are marked. An overlap 
 
 On the day, the calendar also says when a drawn competition is now expected to finish, if that is 5 minutes or more off its plan. Its block reads, for example, *Now expected to finish ~13:50*. Where a block is short of room, it says *Now ~13:50*, or only *~13:50* after a narrow one-line block's name.
 
-A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. A competition expected to finish early has the line but no tail. The planned times do not change.
+A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there without the dashed line, and there is none when it starts straight after. The time in words is always the expected finish. A competition expected to finish early has the line but no tail. The planned times do not change.
 
 The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
 
@@ -1060,7 +1060,7 @@ Drag a competition's block to another day, start time or shiai-jo. An outline on
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.
 - A phone shows no Move buttons: tap a block to open its competition.
 
-Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. Where a pause needs room for its words, that time is drawn taller across the whole day. The clock, lines, blocks and drag snapping follow, so a short pause can look taller than a longer match. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
+Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. Where a pause needs room for its words, that time is drawn taller across the whole day. The clock, lines, blocks and drag snapping follow, so a short pause can look taller than a longer match. A short block shows only its name and start. On the day, its [expected finish](#competition-calendar) can follow the start or replace it. On a touch screen a short block may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
 
 Pause times are drawn as bands across each day, over the columns of the shiai-jo the pause holds. A pause for shiai-jo that are not neighbours, such as A and C, is drawn as one band for each run of neighbours, and a click on any of them opens that pause. A click on an empty time beside a band, on a shiai-jo with no pause, offers to add a competition or a pause there, not the pause. A competition's block shows a pause only where the pause holds one of that competition's shiai-jo. A pause that the matches go on through is drawn lighter and marked *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 

@@ -61,7 +61,7 @@ A pause can be for some shiai-jo only, for example when lunch is taken one group
 
 The calendar follows the organiser's plan by itself, so you do not need to reload the page. If your connection drops, it keeps showing the last plan it read. If the Calendar tab cannot load at all, it says "Calendar not loaded" and loads again by itself once the connection is back.
 
-On the day, the calendar also says when a competition is now expected to finish, if that is 5 minutes or more off its plan. It reads, for example, *Now expected to finish ~13:50*. On a computer, a competition expected to finish late also has a striped tail down to that time. The planned start and finish stay as they are. An open page can be about a minute behind the latest result.
+On the day, the calendar also says when a competition is now expected to finish, if that is 5 minutes or more off its plan. It reads, for example, *Now expected to finish ~13:50*. On a computer, a competition expected to finish late also has a striped tail down to that time. The tail stops short, or is not there, when another competition starts on that shiai-jo first. The planned start and finish stay as they are. An open page can be about a minute behind the latest result.
 
 <figure class="bc-fig" markdown="span">
   ![The Calendar tab on a phone on a late day: Men's Individual and Women's Individual each read Now expected to finish with a later time, the other competitions show their planned times only, and Lunch sits between them.](../../screenshots/public-calendar-late-phone.png){ .bc-phone }

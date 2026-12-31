@@ -26,6 +26,7 @@
 
 import { PACE_SHOW_THRESHOLD_MINUTES, courtPaceLookup, formatPaceClock, paceClockNow, stopAfterIsOver } from './court_pace.jsx';
 import { overlaps, tournamentStops } from './calendar_rules.jsx';
+import { scoreRowMatchName } from './pool_ids.jsx';
 
 // How long a shiaijo has stood empty, within the pause, before the start of a
 // match planned before it asks whether the pause is over.
@@ -137,4 +138,18 @@ export async function confirmPauseEnd({ confirmDialog, ...match }) {
         // Kept back, like a Not yet.
     }
     return { start: answer === true || answer === 'third', endsPause: answer === true && endsPause };
+}
+
+// pauseEndFor: what starting `match`, a waiting match, asks about a pause,
+// named as the operator's rows name it. An editor asks it last, after the
+// first-result question, and BEFORE it shows its own start, so a Not yet leaves
+// the sheet as it was. Answers { start, endsPause } at once when nothing is
+// asked, so that start still goes out in the same tick, else { ask }, whose
+// promise answers the same. The start's patch carries `endsPause`, a yes or a
+// no: that is what keeps API.recordScore, and a Start anyway, from asking again.
+export function pauseEndFor(match) {
+    const start = { compId: match.compId, matchId: match.id, label: scoreRowMatchName(match) };
+    const { question, endsPause } = pauseEndAnswer(start);
+    if (!question) return { start: true, endsPause };
+    return { ask: () => confirmPauseEnd({ confirmDialog: window.confirmDialog, ...start }) };
 }

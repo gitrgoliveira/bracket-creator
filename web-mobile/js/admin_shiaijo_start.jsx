@@ -34,7 +34,7 @@ import { startPatch, classifyStartOutcome, startFailureMessage, startRefusalStan
 import { scoreRowMatchName } from './pool_ids.jsx';
 import { holdsUnsaved } from './unsaved_entries.jsx';
 import { firstResultAsks, confirmFirstResult } from './first_result_confirm.jsx';
-import { pauseEndAnswer, confirmPauseEnd } from './pause_end_confirm.jsx';
+import { pauseEndFor } from './pause_end_confirm.jsx';
 import { dialogIsOpen } from './ui.jsx';
 import { serverNowMs } from './server_clock.jsx';
 import { confirmMatchLabel } from './court_move.jsx';
@@ -401,21 +401,11 @@ export function useCourtStart({
         }
     };
 
-    // pauseEndOf: the question asked before the start of `m` ends a pause here
-    // (bc-late, pause_end_confirm.jsx, which owns when and the words). Answers
-    // { question, endsPause } as the owner does, with nothing awaited, so a
-    // start that asks nothing goes in the same tick; `ask()` then opens the
-    // question and answers true or false, or null for Not yet.
+    // pauseEndOf: the editors' pauseEndFor, asked of the court as this device
+    // holds it now.
     const pauseEndOf = (m) => {
         latestRef.current.notePauseEndNow();
-        const start = { compId: m.compId, matchId: m.id, label: scoreRowMatchName(m) };
-        return {
-            ...pauseEndAnswer(start),
-            ask: async () => {
-                const answer = await confirmPauseEnd({ confirmDialog: window.confirmDialog, ...start });
-                return answer.start ? answer.endsPause : null;
-            },
-        };
+        return pauseEndFor(m);
     };
 
     // startNext: the match the console starts by itself, after a finish or a
@@ -436,10 +426,10 @@ export function useCourtStart({
             return;
         }
         const pause = pauseEndOf(m);
-        if (!pause.question) { await startMatch(m, { after, endsPause: pause.endsPause }); return; }
+        if (!pause.ask) { await startMatch(m, { after, endsPause: pause.endsPause }); return; }
         if (dialogIsOpen()) return;
-        const endsPause = await pause.ask();
-        if (endsPause === null || !mountedRef.current) return;
+        const { start, endsPause } = await pause.ask();
+        if (!start || !mountedRef.current) return;
         // The question waited on the operator, so the start is judged on the
         // court as it is now. They have just tapped, so a lost control is said.
         if (refusedNotHeld(controlRef)) return;
@@ -628,12 +618,14 @@ export function useCourtStart({
             // the send back, so Not yet leaves the running bout running.
             if (endsPause === undefined) {
                 const pause = pauseEndOf(m);
-                endsPause = pause.endsPause;
-                if (pause.question) {
-                    endsPause = await pause.ask();
-                    if (!mountedRef.current || endsPause === null) return;
+                if (pause.ask) {
+                    const answer = await pause.ask();
+                    if (!mountedRef.current || !answer.start) return;
+                    endsPause = answer.endsPause;
                     if (refusedNotHeld(controlRef)) return;
                     if (!(await courtStands())) return rejudged;
+                } else {
+                    endsPause = pause.endsPause;
                 }
             }
         }

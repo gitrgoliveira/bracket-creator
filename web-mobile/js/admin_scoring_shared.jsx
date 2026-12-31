@@ -29,7 +29,7 @@ import { struckIppons, realIppons } from './result_slot.jsx';
 import { acceptTap, useArmedConfirm } from './tap_guard.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { firstResultAsks, confirmFirstResult, firstResultKept } from './first_result_confirm.jsx';
-import { pauseEndAnswer, confirmPauseEnd } from './pause_end_confirm.jsx';
+import { pauseEndFor } from './pause_end_confirm.jsx';
 // bc-evts: the board of a running match (tapBoardOf) is the server's copy with
 // this device's pending taps folded on, by the JS replay port.
 import { applyPending, assignMarks, APPLIED, BOUT_REMOVED, BOUT_REMOVED_MESSAGE } from './score_events.jsx';
@@ -799,21 +799,6 @@ function confirmFirstResultFor(match, starts = false) {
   return confirmFirstResult({
     confirmDialog: window.confirmDialog, compId: match.compId, matchId: match.id, label: scoreRowMatchName(match), starts,
   });
-}
-
-// pauseEndFor: what starting `match`, a waiting match, asks about a pause
-// (pause_end_confirm.jsx, which owns when and the words), named as the
-// operator's rows name it. An editor asks it last, after the first-result
-// question, and BEFORE it shows its own start, so a Not yet leaves the sheet as
-// it was. Answers { start, endsPause } at once when nothing is asked, so that
-// start still goes out in the same tick, else { ask }, whose promise answers
-// the same. The start's patch carries `endsPause`, a yes or a no: that is what
-// keeps API.recordScore, and a Start anyway, from asking again.
-function pauseEndFor(match) {
-  const start = { compId: match.compId, matchId: match.id, label: scoreRowMatchName(match) };
-  const { question, endsPause } = pauseEndAnswer(start);
-  if (!question) return { start: true, endsPause };
-  return { ask: () => confirmPauseEnd({ confirmDialog: window.confirmDialog, ...start }) };
 }
 
 // makeSubmitDecision builds the kiken/fusenpai decision submit handler shared by

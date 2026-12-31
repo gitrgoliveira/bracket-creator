@@ -6,6 +6,9 @@
 // place of the home page, whose button is the Admin control (the harness of
 // auth_modal_opened_tap.render.test.jsx). A keyboard-style click (detail 0)
 // opens it, which the opened-tap guard never swallows.
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { act, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
@@ -57,6 +60,13 @@ describe('the sign-in dialog', () => {
   it('marks the password, which a sign-in refuses blank, as required', () => {
     expect(document.querySelector('label[for="admin-password"]').className).toContain('field__label--required');
     expect(screen.getByLabelText('Password').getAttribute('aria-required')).toBe('true');
+  });
+
+  // jsdom has no layout, so the rule itself is read: a fixed 380px ran off a
+  // phone's screen.
+  it('is never wider than the screen it opens on', () => {
+    const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'css', 'styles.css'), 'utf8');
+    expect(css).toMatch(/\n\.auth \{\s*width:\s*min\(380px, 100%\);/);
   });
 
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used

@@ -158,6 +158,11 @@ describe('the styles of a delay', () => {
     expect(css).toMatch(/\.cal-block--name-only \.cal-block__late,[^{}]*\{\s*display:\s*none;/);
   });
 
+  it('give the expected finish one ink, inside a block and under it', () => {
+    expect(rule('.cal-block .pace-projected,\n.cal-late-tail__time .pace-projected'))
+      .toMatch(/color:\s*var\(--warn-ink\);/);
+  });
+
   it('keep the tails over a focused pause, which rises over the blocks', () => {
     expect(rule('.cal-day-body:has(> .cal-pause-band--edit:focus-visible) > .cal-late-tail'))
       .toMatch(/z-index:\s*3;/);

@@ -3132,8 +3132,13 @@ a:hover {
 
 /* ---------- Auth modal ---------- */
 .auth {
-  width: 380px;
+  width: min(380px, 100%);
   padding: 32px;
+}
+@media (max-width: 480px) {
+  .auth {
+    padding: 24px 20px;
+  }
 }
 
 .auth__logo {
@@ -13452,8 +13457,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 /* A block's expected time can sit on a pause strip's grey, where --warn is
-   under 4.5:1. */
-.cal-block .pace-projected {
+   under 4.5:1. The label under a block says the same time in the same ink. */
+.cal-block .pace-projected,
+.cal-late-tail__time .pace-projected {
   color: var(--warn-ink);
 }
 

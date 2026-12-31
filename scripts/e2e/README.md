@@ -698,22 +698,27 @@ pages log is reported under its own file when the next file's server starts or
 the worker stops, and an error there fails the run.
 
 The allowlist holds only noise a journey's scenario makes; each entry's
-`reason` in `fixtures/test.mjs` says why, and many name the journeys. The widest are
-requests the browser could not send while a journey has the device offline; the
-app's own "Failed to fetch court matches" log from the court console while the
-device is offline; the 409s of a start (a `/score` write whose body carries
-`status: "running"`) or a reopen the app sends through the server's gate and
-shows refused (the court busy, a competitor fighting elsewhere or barred by a
-withdrawal, or the knockout match it feeds being fought). Any other write
-refused that way is an error. Another is the 409 refusing an organiser's
-participant edit to the same name and dojo as another competitor
-(organiser-roster journey); the same name in another dojo is accepted. Another
-is the 404 of a court call's withdrawal that finds the announcement already
-gone, since every console that showed the call withdraws it (called-match,
-two-tabs); the app reads it as done. A browser "Failed to load resource" line is
-paired with the `/api` answer it is about one to one, in arrival order per URL.
-Only when the page was closed while the refusal's body was being read is the
-refusal code unreadable, and the entry
+`reason` in `fixtures/test.mjs` says why, and many name the journeys. The widest
+are:
+
+- requests the browser could not send while a journey has the device offline;
+- the app's own "Failed to fetch court matches" log from the court console while
+  the device is offline;
+- the 409s of a start (a `/score` write whose body carries `status: "running"`)
+  or a reopen the app sends through the server's gate and shows refused (the
+  court busy, a competitor fighting elsewhere or barred by a withdrawal, or the
+  knockout match it feeds being fought). Any other write refused that way is an
+  error;
+- the 409 refusing an organiser's participant edit to the same name and dojo as
+  another competitor (organiser-roster journey). The same name in another dojo
+  is accepted;
+- the 404 of a court call's withdrawal that finds the announcement already gone,
+  since every console that showed the call withdraws it (called-match,
+  two-tabs). The app reads it as done.
+
+A browser "Failed to load resource" line is paired with the `/api` answer it is
+about one to one, in arrival order per URL. Only when the page was closed while
+the refusal's body was being read is the refusal code unreadable, and the entry
 then stands on the answer's status, URL and request alone; the `CONSOLE` line
 and a `console-allowed-unread` annotation say "allowed: page closed before the
 refusal's code could be read". A body that is missing for any other reason (the

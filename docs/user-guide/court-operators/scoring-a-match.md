@@ -141,7 +141,7 @@ A match stops showing as called when:
 - it moves to another shiai-jo
 - one of its competitors changes, for example through a replacement on the **Participants** page or a swap in the draw review
 - it is a knockout match and the organiser [rebuilds the knockout](../organisers/run-tournament.md#when-a-knockout-leaves-people-out), even where the same two competitors meet again
-- the organiser restores a backup (refer to [Backup and restore](../organisers/backup-and-restore.md))
+- the organiser restores a backup that brings back its competition (refer to [Backup and restore](../organisers/backup-and-restore.md))
 
 A change to a competitor's name on the **Participants** page ends the call, even to fix a spelling, because the hall heard the old name. A change to the dojo or display name alone keeps it. A new time or a new place in the queue keeps it too. A match you send back to the queue after it started is not called.
 
@@ -180,7 +180,7 @@ The **Keyboard letter shortcuts** box turns every letter key off. Clear it if yo
 - under the **Queue** heading on the court console
 - at the bottom of a score editor that takes letters: individual matches, kachinuki bouts and Engi
 
-With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. No match is framed in the queue. **Enter**, **Esc** and the arrow keys still work.
+With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. The queue then shows no frame around a match. **Enter**, **Esc** and the arrow keys still work.
 
 The box stays as you left it on that device until you change it. A letter typed in a text box, such as a team member's name, never acts as a key, whether the box is ticked or not.
 

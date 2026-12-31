@@ -54,7 +54,7 @@ When the court calls the competitors of a waiting match, the match reads **Calle
 - **Lobby screen**: a called match on screen reads **Called**.
 - **Court scoreboard**: a called match in its lists has a yellow box around it. A team match that fills the board has **Called** in the top line.
 
-The court also announces the call in a banner that lasts five minutes. The mark stays after the banner has gone. It goes when the match starts, moves to another shiai-jo or changes competitors, or when the court undoes the call. It also goes when the organiser rebuilds the knockout or restores a backup. A match with a competitor who has withdrawn is not shown as called.
+The court also announces the call in a banner that lasts five minutes. The mark stays after the banner has gone. It goes when the match starts, moves to another shiai-jo or changes competitors, or when the court undoes the call. It also goes when the organiser rebuilds the knockout, or restores a backup that brings back the competition. A match with a competitor who has withdrawn is not shown as called.
 
 ### The Schedule page
 

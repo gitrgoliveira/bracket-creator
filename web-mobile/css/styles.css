@@ -5961,7 +5961,6 @@ tbody .kq-row .kq-name {
 }
 
 .tw-court__list {
-  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6078,26 +6077,35 @@ tbody .kq-row .kq-name {
   text-overflow: ellipsis;
 }
 
-/* The admin schedule row's third column: its score over the shiaijo picker. */
-.tw-match__actions {
+/* The admin schedule's row: time, names, then its score over the shiaijo picker.
+   A narrow shiaijo column leaves the names no room beside those two, so that
+   third column wraps to a line of its own, where it has room for both side by
+   side. Wrapped by flex, not by a container query: a size container around the
+   row traps the picker's choices inside its shiaijo card in older browsers. */
+.tw-match:has(> .tw-match__actions) {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
+  flex-wrap: wrap;
 }
 
-/* A narrow shiaijo column leaves the names no room beside the time and that
-   column, so the column goes on a line of its own under them. */
-@container (max-width: 359px) {
-  .tw-match:has(> .tw-match__actions) {
-    grid-template-columns: minmax(65px, 110px) minmax(0, 1fr);
-  }
-  .tw-match__actions {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-  }
+.tw-match:has(> .tw-match__actions) > .tw-match__meta {
+  flex: 0 0 110px;
+}
+
+/* Takes all the room left over, down to 110px before the third column wraps. */
+.tw-match:has(> .tw-match__actions) > .tw-match__players {
+  flex: 999 1 110px;
+}
+
+/* As narrow as its widest child beside the names, so the score sits over the
+   picker; grown to the whole line once wrapped, so they sit side by side. */
+.tw-match__actions {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 auto;
+  width: min-content;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
 }
 
 .tw-match__court-btn {

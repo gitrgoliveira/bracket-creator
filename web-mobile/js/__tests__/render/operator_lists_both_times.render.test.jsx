@@ -225,13 +225,17 @@ describe('the Tournament schedule', () => {
   const t = () => tournamentOf([morning(), afternoon(match('m2', '13:00'), match('m3', '13:10'))], { pauses: LUNCH });
 
   // Beside the time and the shiaijo picker a narrow column leaves the names two
-  // letters, so there the picker goes under them.
+  // letters, so there the picker goes under them. It wraps by flex: a size
+  // container above the picker traps its choices in the card in older browsers.
   it('puts a row’s shiaijo picker on its own line in a narrow column', async () => {
     const c = await show(SCHEDULE, t());
     expect(rowOf(c, SCHEDULE, 'm2').querySelector(':scope > .tw-match__actions')).toBeTruthy();
     const css = readStylesheet();
-    expect(cssBlock(css, '.tw-court__list')).toMatch(/container-type:\s*inline-size;/);
-    expect(css).toMatch(/@container \(max-width: 359px\) \{[^@]*\.tw-match__actions \{\s*grid-column:\s*1 \/ -1;/);
+    expect(cssBlock(css, '.tw-match:has(> .tw-match__actions)')).toMatch(/flex-wrap:\s*wrap;/);
+    expect(cssBlock(css, '.tw-match__actions')).toMatch(/width:\s*min-content;/);
+    for (const ancestor of ['.tw-board', '.tw-court', '.tw-court__list', '.tw-match', '.tw-match:has(> .tw-match__actions)']) {
+      expect(cssBlock(css, ancestor) || '', ancestor).not.toMatch(/container|contain:/);
+    }
   });
 
   it('shows the estimate the Court pace panel shows', async () => {

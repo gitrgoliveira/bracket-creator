@@ -136,7 +136,7 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
           4px gap. */}
       <div className="tw-match__actions">
         {scoreStr && (
-          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre-line", textAlign: "center", lineHeight: 1.3 }}>{scoreStr}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre", textAlign: "center", lineHeight: 1.3 }}>{scoreStr}</div>
         )}
         {/* No centre "●" dot: a running match is signalled by the row's
             .tw-match--running highlight (accent border + ring). The labelled

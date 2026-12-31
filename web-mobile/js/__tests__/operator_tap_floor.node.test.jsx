@@ -86,10 +86,12 @@ describe('operator tap floors (bc-tp44)', () => {
   it('floors the Tournament schedule row\'s time, shiaijo picker and its choices', () => {
     for (const selector of ['.tw-match__time--editable', '.tw-match__court-btn', '.court-popover button']) {
       expect(coarseRule(selector), `coarse rule ${selector}`).toMatch(/min-height: 44px/);
-    }
-    for (const selector of ['.tw-match__court-btn', '.court-popover button']) {
       expect(coarseRule(selector), `coarse rule ${selector}`).toMatch(/min-width: 44px/);
     }
+  });
+
+  it('sizes the touch shiaijo picker by its choices, not by its button', () => {
+    expect(coarseRule('.court-popover')).toMatch(/width: max-content;\s*max-width: 204px/);
   });
 
   it('floors the collapse caret button on both axes without widening the gutter', () => {

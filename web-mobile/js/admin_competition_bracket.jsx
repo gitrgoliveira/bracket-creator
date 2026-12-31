@@ -144,6 +144,7 @@ const RunningMatchPanel = React.memo(({ match, compId, courts, matchNum, onMoveC
               onChange={(cc) => onMoveCourt(compId, match.id, cc, { shown: match, hostUnsavedRef })}
               btnClassName="running-panel__court-btn"
               label="Shiaijo "
+              align="right"
             />
           </div>
         ) : null}

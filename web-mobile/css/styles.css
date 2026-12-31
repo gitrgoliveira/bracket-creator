@@ -7980,16 +7980,20 @@ tbody .kq-row .kq-name {
   text-decoration: underline;
 }
 
-/* The schedule row's time, its shiaijo picker and the picker's choices: a
-   small target moves a match to the wrong shiaijo. */
+/* The schedule row's time and shiaijo picker, and the choices of every shiaijo
+   picker: a small target moves a match to the wrong shiaijo. */
 @media (pointer: coarse) {
-  .tw-match__time--editable {
-    min-height: 44px;
-  }
+  .tw-match__time--editable,
   .tw-match__court-btn,
   .court-popover button {
     min-width: 44px;
     min-height: 44px;
+  }
+  /* Four choices to a row: left to shrink to its button's width, the picker
+     stacks them one per row, taller than the screen with many shiaijo. */
+  .court-popover {
+    width: max-content;
+    max-width: 204px;
   }
 }
 

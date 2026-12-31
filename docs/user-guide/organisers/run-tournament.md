@@ -1009,7 +1009,7 @@ When two competitions on the same shiai-jo overlap, both are marked. An overlap 
 
 On the day, the calendar also says when a drawn competition is now expected to finish, if that is 5 minutes or more off its plan. Its block reads, for example, *Now expected to finish ~13:50*. Where a block is short of room, it says *Now ~13:50*, or only *~13:50* after a narrow one-line block's name.
 
-A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there without the dashed line, and there is none when it starts straight after. The time in words is always the expected finish. A competition expected to finish early has the line but no tail. The planned times do not change.
+A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there without the dashed line, and there is none when it starts straight after. The time in words is always the expected finish. A competition expected to finish early has the words but no tail. The planned times do not change.
 
 The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
 

@@ -2867,10 +2867,10 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
   const [slow, setSlow] = useState(false);
   window.useEscapeToClose(onClose);
   // AuthModal can be dismissed by backdrop click / Escape during the
-  // in-flight fetch (the input/submit are disabled while checking but
-  // the dismissal paths aren't). Without this guard the post-await
-  // setErr / setChecking would fire on a torn-down modal. Same shape
-  // as the admin-side mountedRef pattern.
+  // in-flight fetch (the input is read-only and the button disabled while
+  // checking, but the dismissal paths stay open). Without this guard the
+  // post-await setErr / setChecking would fire on a torn-down modal. Same
+  // shape as the admin-side mountedRef pattern.
   const mountedRef = useRef(true);
   useEffect(() => () => { mountedRef.current = false; }, []);
   // bc-cfbd: the bounce of the tap that opened the modal must not reach its

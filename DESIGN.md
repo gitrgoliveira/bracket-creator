@@ -421,7 +421,7 @@ The megaphone of **Call to court** and the word **Called**: a match called to it
 
 - **Colour**: `--warn-soft` fill, `--warn` border, `--warn-ink` text (8.75:1). Amber because it is something to do next; never navy, which means running. It does not pulse.
 - **Sizes**: none for the console and the phones (the phone rows shrink it from their own class), `tv` for the TV board's top line, `lobby` for the lobby screen.
-- **Placement**: never between the two sides, and never where it makes a row taller. The one exception is the public Schedule row, where it has a line of its own. The watchlist hero takes an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
+- **Placement**: never between the two sides, and never where it makes a row taller, with two exceptions. The public Schedule row gives it a line of its own. On the court console, a queue row or Next card whose top line does not fit beside the held room (below) wraps onto a second line, blank until the call. That row is taller before the call too, so calling still moves nothing. The watchlist hero takes an amber band, "Called to court" (`.wl-hero__called`), where a match on court has the navy one.
 - **On the TV board's lists** (its rows, the Next line and Up next) there is no mark: a called match is boxed, a `--yellow-100` fill with a `--warn` edge (`.tvd-called`). The mark stays in the top line of a board a team match fills.
 - **On the console**, **Undo call** (`.called-undo`) stands beside it in `.called-state`, away from the Call button. Where a match can be called, both hold their room before the call (`.holds-space`), so calling moves no button.
 

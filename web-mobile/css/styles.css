@@ -227,7 +227,6 @@
   --aka-tint-border: #f5d6d6;
   --aka-muted: #ad4e58;    /* a queued bout's Aka name: 4.8:1 on the card, lighter than --red */
   --red-tint: #f2e2e4;     /* the dropped-connection banner */
-  --red-600: #dc2626;
   --red-600-a03: rgba(220, 38, 38, 0.03);
   --red-600-a06: rgba(220, 38, 38, 0.06);
   --red-600-a08: rgba(220, 38, 38, 0.08);
@@ -264,7 +263,6 @@
   --white-a28: rgba(255, 255, 255, 0.28);
   --white-a30: rgba(255, 255, 255, 0.3);
   --white-a40: rgba(255, 255, 255, 0.4);
-  --white-a50: rgba(255, 255, 255, 0.5);
   --white-a75: rgba(255, 255, 255, 0.75);
   --white-a78: rgba(255, 255, 255, 0.78);
   --white-a80: rgba(255, 255, 255, 0.8);

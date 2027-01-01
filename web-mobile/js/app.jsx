@@ -17,6 +17,7 @@ import { modeCrossesBundle, handCredentialAcross, takeCrossingCredential, crossi
 import { PublicHeldWrites, heldElsewhereKeptText } from './held_writes_panel.jsx';
 import { tapWords } from './match_history_view.jsx';
 import { useOpenedTapGuard } from './tap_guard.jsx';
+import { useDialogFocus } from './dialog_focus.jsx';
 import { tournamentShowsEveryName } from './competition_shape.jsx';
 import { pushToast } from './toast_queue.jsx';
 import { queueMoveCourts, sharesCourtDay, sharesDay } from './court_queue.jsx';
@@ -2875,10 +2876,19 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
   // bc-cfbd: the bounce of the tap that opened the modal must not reach its
   // backdrop or its buttons.
   const { openedRef, onClickCapture } = useOpenedTapGuard();
+  // Focus goes into the dialog, stays in it and goes back to the control that
+  // opened it; the password box is the one marked autofocus.
+  const boxRef = useRef(null);
+  useDialogFocus(boxRef);
+  const inputRef = useRef(null);
 
   const submit = async (e) => {
     e.preventDefault();
     if (pw === "") { setErr("Enter a password."); return; }
+    // The check disables the button, which would drop its focus to the page
+    // behind: the password box takes it, and stays focusable (read-only, not
+    // disabled) for the same reason.
+    inputRef.current.focus({ preventScroll: true });
     setChecking(true);
     setSlow(false);
     setErr("");
@@ -2915,7 +2925,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     // below the mp-udb announcement overlay at 900); without this the sign-in
     // dialog could be obscured by chrome or by announcement cards.
     <div className="modal-backdrop" ref={openedRef} onClick={onClose} onClickCapture={onClickCapture} style={{ zIndex: 1000 }}>
-      <div className="modal auth" role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={(e) => e.stopPropagation()}>
+      <div className="modal auth" ref={boxRef} role="dialog" aria-modal="true" aria-labelledby="auth-title" onClick={(e) => e.stopPropagation()}>
         <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="auth__logo" decoding="async" />
         <div className="auth__title" id="auth-title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
         <div className="auth__sub">
@@ -2928,6 +2938,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
             <label className="field__label field__label--required" htmlFor="admin-password">Password</label>
             <input
               autoFocus
+              ref={inputRef}
               className="input"
               type="password"
               id="admin-password"
@@ -2936,7 +2947,8 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
               value={pw}
               onChange={(e) => { setPw(e.target.value); setErr(""); }}
               placeholder="••••••••"
-              disabled={checking}
+              readOnly={checking}
+              aria-disabled={checking}
             />
             {err && <div className="auth__error">{err}</div>}
             {checking && slow && <div className="auth__sub" role="status">{SIGN_IN_SLOW_MESSAGE}</div>}

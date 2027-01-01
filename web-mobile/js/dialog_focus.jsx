@@ -1,10 +1,11 @@
 // dialog_focus.jsx: the ONE owner of focus going into a layer that opens over the
 // page and back to the control that opened it (WCAG 2.4.3, the ARIA dialog pattern).
 // The shared Modal (ui.jsx), the court console's confirms, the at-court lineup
-// panel and the calendar's move dialog take it from here, and focusPageAnchor is the
-// one rule for where focus goes when the control that held it leaves the page; DialogHost (ui.jsx),
-// which also locks the page's scroll, keeps its own move in and back but asks
-// keepTabInside, the one rule for Tab inside a layer.
+// panel, the calendar's move dialog and the sign-in dialog take it from here, and
+// focusPageAnchor is the one rule for where focus goes when the control that held
+// it leaves the page; DialogHost (ui.jsx), which also locks the page's scroll,
+// keeps its own move in and back but asks keepTabInside, the one rule for Tab
+// inside a layer.
 //
 // A leaf with no imports: every consumer ES-imports it directly, and there is no
 // window mirror (the tap_guard.jsx pattern). The hook reads the React global at CALL

@@ -1333,6 +1333,7 @@ a:hover {
    aria-disabled .btn uses, with --ink-3 ink. Without it a locked field looked
    exactly like an editable one and a tap did nothing. */
 .input:disabled,
+.input[aria-disabled="true"],
 .textarea:disabled,
 .select:disabled,
 .field__input:disabled {

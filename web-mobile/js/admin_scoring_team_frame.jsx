@@ -130,7 +130,7 @@ export function TeamSheetHead({ canClose, encounterEnchoCount, handleDismiss, he
   return (
         <div className="editor-modal__head">
           <div style={{ flex: 1 }}>
-            <div className="editor-modal__title" style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div className="editor-modal__title">
               <span><TermAS name="shiaijo">Shiaijo</TermAS> {m.court} · {m.scheduledAt || "Now"}</span>
               {headChip}
             </div>

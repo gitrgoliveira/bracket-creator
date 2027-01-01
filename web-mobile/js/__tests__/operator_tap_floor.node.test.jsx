@@ -89,6 +89,17 @@ describe('operator tap floors (bc-tp44)', () => {
     expect(coarse).toMatch(/min-width: var\(--tap-floor\)/);
     expect(coarse).toMatch(/margin: -10px -5px/);
   });
+
+  // Both are about 36px wide without a width floor, and the Next card's arrow
+  // sits right beside Call to court.
+  it('floors the court console\'s court picker and Next card arrow on both axes', () => {
+    for (const selector of ['.score-edit-row__court--btn', '.shiaijo-upnext__move']) {
+      const coarse = coarseRule(selector);
+      expect(coarse, `coarse ${selector} rule`).not.toBeNull();
+      expect(coarse).toMatch(/min-width: 44px/);
+      expect(coarse).toMatch(/min-height: 44px/);
+    }
+  });
 });
 
 // A name box whose lineup is unread, or whose save is out, is disabled: it must

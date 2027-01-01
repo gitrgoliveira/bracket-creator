@@ -442,8 +442,8 @@ function findNextPoolOnCourt(competition, currentPoolName, court) {
     return { name: nextName, bouts };
 }
 
-// The most rows the board lists: ten still fit at full-screen size beside the
-// Up next strip, their spare room given up (.tvd-indiv-row). When the gathered
+// The most rows the board lists: ten still fit beside the Up next strip, their
+// spare room given up (.tvd-indiv-row) and their text shrunk. When the gathered
 // group exceeds this, we take a WINDOW anchored on the current match (see
 // windowAroundCurrent) rather than a fixed tail: the pool-phase sort is
 // completed → current → scheduled, so a blind tail slice could drop the running
@@ -509,14 +509,16 @@ function TvIndividualBoard({ tournament, court, linkState = 'connected', promote
         : null;
     // Text scale adapts to how much vertical room each row gets: fewer rows →
     // bigger glyphs (~7 rows ≈ 1×, a 4-match pool ≈ 1.5×); a packed group
-    // shrinks to a 0.8 floor, small enough that ten rows fit. Capped at 1.5 on
+    // shrinks to a 0.8 floor, or to 0.7 beside the Up next strip, which can
+    // wrap to three lines and would cut the last of ten rows. Capped at 1.5 on
     // every board (operator ruling
     // 2026-09-14, bc-dnst: at the old 2.4 / 2.0 caps a 3-bout pool rendered
     // 7vh names that read as too large and truncated to "M. SAN…"); the rows
     // are still distributed down the panel, they just no longer inflate to
     // fill it.
     const maxScale = 1.5;
-    const rowScale = Math.min(maxScale, Math.max(0.8, 7 / Math.max(1, rows.length)));
+    const minScale = nextPool ? 0.7 : 0.8;
+    const rowScale = Math.min(maxScale, Math.max(minScale, 7 / Math.max(1, rows.length)));
     return (
         <div className="tvd tvd--white" data-testid="tv-display-root" style={{
             position: "fixed", inset: 0, background: "var(--surface)", color: "var(--tv-ink)",

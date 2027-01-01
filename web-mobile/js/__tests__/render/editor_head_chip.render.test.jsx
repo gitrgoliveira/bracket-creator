@@ -2,6 +2,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { describe, it, expect, beforeAll, afterAll, vi as viMock } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { cssBlock, readStylesheet } from '../helpers/source.js';
 
 // The court console marks the match it officiates "Now" in the editor's own
 // title row: the host hands the editor a `headChip` and each of the three
@@ -66,6 +67,13 @@ describe('the editor shows the host\'s head chip in its title row', () => {
       <ScoreEditorModal match={match} variant="inline" canClose={false} headChip={chip} onClose={viMock.fn()} onSubmit={viMock.fn()} password="" />
     );
     expect(titleOf(container).querySelector('[data-testid="head-chip"]')).not.toBeNull();
+  });
+
+  // The title is the same row in all three editors, so the gap lives in it.
+  it('with a gap between the time and the chip', () => {
+    const title = cssBlock(readStylesheet(), '.editor-modal__title');
+    expect(title).toMatch(/display: flex/);
+    expect(title).toMatch(/gap: 8px/);
   });
 
   it('and draws nothing extra without one', () => {

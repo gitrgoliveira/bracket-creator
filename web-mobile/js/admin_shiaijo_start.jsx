@@ -736,7 +736,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
                         </button>
                     )}
                     {onMoveDown && (
-                        <button type="button" className="btn btn--sm btn--ghost" aria-label="Move down" onClick={onMoveDown} title="Move this match later in the queue"><Icon name="arrow-down" size={14} /></button>
+                        <button type="button" className="btn btn--sm btn--ghost shiaijo-upnext__move" aria-label="Move down" onClick={onMoveDown} title="Move this match later in the queue"><Icon name="arrow-down" size={14} /></button>
                     )}
                 </div>
                 {notice && <div className="shiaijo-upnext__error" role="alert">{notice}</div>}

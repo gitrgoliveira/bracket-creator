@@ -693,6 +693,19 @@ describe('TvIndividualBoard', () => {
     expect(strMany).toContain('"--msb-scale":0.8');
   });
 
+  // The Up next strip can take three lines, and at 0.8 ten rows then do not
+  // all fit on a 4:3 or 5:4 screen: the last one is cut through its names.
+  it('shrinks ten rows further beside the Up next strip', () => {
+    const pool = (name, count) => Array.from({ length: count }, (_, i) => ({
+      id: `Pool ${name}-${i}`, court: 'B', sideA: `${name}a${i}`, sideB: `${name}b${i}`,
+      status: name === 'A' && i === 0 ? 'running' : 'scheduled', ipponsA: [], ipponsB: [],
+    }));
+    const mixed = { name: 'Indiv', kind: 'individual', teamSize: 0, format: 'mixed', poolMatches: [...pool('A', 10), ...pool('B', 3)] };
+    const str = JSON.stringify(TvIndividualBoard({ ...base, promoted: { competition: mixed, match: mixed.poolMatches[0], isBracket: false } }));
+    expect(str).toContain('"data-testid":"tvd-next-pool"');
+    expect(str).toContain('"--msb-scale":0.7');
+  });
+
   // Ten rows and the Up next strip are taller than the board at their natural
   // height, and a row below the edge can hide a called or running match. No
   // layout runs here, so this pins the rules that let a row give up its room.

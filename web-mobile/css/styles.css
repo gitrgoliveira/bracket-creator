@@ -5594,6 +5594,7 @@ tbody .kq-row .kq-name {
      row to 44px tall under coarse pointer, so flooring the picker costs no
      extra row height. */
   .score-edit-row__court--btn {
+    min-width: 44px;
     min-height: 44px;
   }
   .page-head__actions .input {
@@ -8936,7 +8937,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .league-matrix__cell[role="button"]:hover { filter: brightness(0.92); }
 .league-matrix__cell[role="button"]:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-.league-matrix__win { color: var(--ok); }
+.league-matrix__win { color: var(--ok-ink); }
 .league-matrix__loss { color: var(--danger); }
 /* Draw = neutral ippon letters (no win/loss hue). Plain text, never underlined:
    an underline reads as a hyperlink on static data. The draw is already the
@@ -8961,8 +8962,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   border-radius: 3px;
   font-weight: 700;
 }
-.league-matrix__legend-item--win { color: var(--ok); background: var(--ok-a10); }
-.league-matrix__legend-item--loss { color: var(--red-600); background: var(--red-600-a08); }
+.league-matrix__legend-item--win { color: var(--ok-ink); background: var(--ok-a10); }
+.league-matrix__legend-item--loss { color: var(--danger); background: var(--red-600-a08); }
 .league-matrix__legend-item--draw { color: var(--ink-2); background: var(--bg-2); }
 
 /* ---------- FoulCounter (Individual Scoring) ---------- */
@@ -9507,6 +9508,11 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-weight: 600;
 }
 .editor-modal__title {
+  /* The host's chip ("Now") stands clear of the time before it. */
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
@@ -10324,13 +10330,14 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .ann-bell-btn--on { color: var(--white-a95); }
 .ann-bell-btn--denied { opacity: 0.35; cursor: default; }
 /* A touch screen gets 44px targets side by side, reaching into the card's own
-   padding so the card is no taller. */
+   padding, and the bell's into the time left beside it (which takes no tap), so
+   the message keeps its width and the card is no taller, on a narrow phone too. */
 @media (pointer: coarse) {
   .announcement-banner__meta { gap: 0; }
-  .announcement-banner__badge { margin-right: 4px; }
   .announcement-banner__dismiss,
   .ann-bell-btn { min-width: 44px; min-height: 44px; margin: -10px 0; }
-  .announcement-banner__dismiss { margin-right: -10px; }
+  .ann-bell-btn { margin-left: -8px; }
+  .announcement-banner__dismiss { margin-right: -16px; }
 }
 
 @media (max-width: 480px) {
@@ -11625,14 +11632,16 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 /* ↑/↓ reorder arrows: square, monospace-centred glyph so the arrow sits true. */
 .shiaijo-row__move { padding: 2px 7px; font-size: 12px; line-height: 1; min-width: 26px; text-align: center; }
 
-/* Touch devices: the Score / ↑ / ↓ controls must each meet the 44px target
-   (DESIGN.md §6 / Principle 4). The base .btn coarse rule already floors
-   height; we floor width too and widen the gap so the controls don't crowd
-   into a mis-tappable cluster. They sit on their own line, so there's room. */
+/* Touch devices: the Score / ↑ / ↓ controls and the Next card's ↓ must each
+   meet the 44px target (DESIGN.md §6 / Principle 4). The base .btn coarse rule
+   already floors height; we floor width too and widen the gap so the controls
+   don't crowd into a mis-tappable cluster. They sit on their own line, so
+   there's room. */
 @media (pointer: coarse) {
   .shiaijo-qrow__actions { gap: 10px; }
   .shiaijo-row__pick,
-  .shiaijo-row__move {
+  .shiaijo-row__move,
+  .shiaijo-upnext__move {
     min-width: 44px;
     min-height: 44px;
   }

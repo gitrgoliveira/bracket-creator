@@ -60,15 +60,17 @@ const tab = (shiftKey = false) => fireEvent.keyDown(document.activeElement, { ke
 describe('the sign-in dialog keeps the keyboard focus', () => {
   it('takes it into the password box as it opens', async () => {
     opener().focus();
-    // The attribute is written as React commits, before the hook's 0ms timer,
-    // which a busy machine can run before the click returns.
-    const noAutoFocus = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(function writesAttribute() {
-      this.setAttribute('autofocus', '');
+    // React focuses with no options and the hook with preventScroll, so only
+    // React's call is turned into the attribute: the hook's 0ms timer can run
+    // before the click returns on a busy machine, and its focus must go through.
+    const realFocus = HTMLElement.prototype.focus;
+    const noAutoFocus = vi.spyOn(HTMLInputElement.prototype, 'focus').mockImplementation(function writesAttribute(options) {
+      if (options) realFocus.call(this, options);
+      else this.setAttribute('autofocus', '');
     });
     await keyboardClick(opener());
-    noAutoFocus.mockRestore();
-
     await settle();
+    noAutoFocus.mockRestore();
     expect(document.activeElement).toBe(password());
   });
 

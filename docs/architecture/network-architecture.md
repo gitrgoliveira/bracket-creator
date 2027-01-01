@@ -377,7 +377,7 @@ flowchart TB
   After 10 consecutive refusals the header count reads "Not saving" and the match's editor
   offers **Discard held result**, which removes that write alone after a confirm.
 - **401**: parked, no more retries, "Sign in to save"; signing in sends it again.
-- **404 on a removal** (a match lineup's removal, a court call's withdrawal): the thing it
+- **404 on a removal** (a match lineup's removal, a court call announcement's withdrawal): the thing it
   removes is already gone. That is what the write asked for, so it counts as done.
 - **Other 4xx**: a batch of taps is parked, never dropped, and holds back that match's later
   entries until the operator discards it. A whole write (400, 413, a generic 409) can never
@@ -526,7 +526,7 @@ A flush pass sends the entries of each owner strictly in the order they were mad
 - it waits for a sign-in;
 - it waits for an entry it must follow.
 
-That entry ends its turn for the pass. It holds back the later entries of the same match, team, competitor, competition, court call or the tournament settings. So a write made after another on the same device never reaches the server first. The others go on.
+That entry ends its turn for the pass. It holds back the later entries of the same match, team, competitor, competition, court call announcement or the tournament settings. So a write made after another on the same device never reaches the server first. The others go on.
 
 Consecutive taps of one device session go as one batch of at most 64. A tap is idempotent by its event id: sent twice, it is logged once and answered as a duplicate, so a lost answer is harmless.
 
@@ -559,7 +559,7 @@ A later running update never takes the place of a queued Finish or decision. A d
 The outbox writes that are not about a match are judged this way:
 
 - A check-in carries the tap's stamp and the later tap wins (`superseded` otherwise).
-- A court call carries the id the device made, so a resend is answered `recorded`.
+- A court call announcement carries the id the device made, so a resend is answered `recorded`.
 - A settings or awards save carries the version it was made from. A stale one is refused 409 with the current copy, and one whose body is already the stored document is answered 200.
 
 A refusal on replay is always reported, never taken as success.
@@ -570,7 +570,7 @@ Every tab of the app shares the stored outbox. A tab saving its queue merges int
 - it keeps the newer copy where two tabs hold the same entry;
 - it removes only the writes it settled.
 
-Each tab also takes up the writes another tab stores. A write queued in a tab that then closes is therefore still sent by a tab left open. Only one tab sends a match's writes at a time (and likewise a team's lineup, a court call or the tournament settings). A tab takes a lease for that match for the length of its send. It gives the lease up when the send ends or its page closes. The lease takes one of two forms:
+Each tab also takes up the writes another tab stores. A write queued in a tab that then closes is therefore still sent by a tab left open. Only one tab sends a match's writes at a time (and likewise a team's lineup, a court call announcement or the tournament settings). A tab takes a lease for that match for the length of its send. It gives the lease up when the send ends or its page closes. The lease takes one of two forms:
 
 - Where the browser has Web Locks the lease is a lock, which the browser frees as soon as its tab closes or crashes.
 - Elsewhere (an older browser, or the app reached over plain http by its network address) the lease is a timed note in browser storage. The tab renews it every 2 s while it sends, and another tab may take it over 6 s after its last renewal, so a crashed tab gives it up.
@@ -589,7 +589,7 @@ Once a finish or a decision is recorded, a tap or a scoring write made after it 
 
 The first recorded result stands. A later finish or decision from a device that did not see the result in force is held in the same way, whichever arrived first. So is one that would replace a knockout result after the next match was played or started (`heldReason` `downstream_knockout_played` or `downstream_knockout_running`). A representative pick made after its representative bout was removed is moved to the history the same way when the removal arrives. That answer names it in `displacedGroups` with no `heldReason`. Where the outbox folds a queued running update into a later one, the later one names every group either changed.
 
-One writer has the last word on a match's result: the court console of the tablet that runs the match's shiai-jo. In a self-run tournament no write has the court's standing, so this section does not apply there. Only one console tab runs a shiai-jo at a time, and a console that does not run it queues no new writes except the withdrawal of a court call. The holding console stamps each finish and decision with `courtControl: {tabId, deviceId}`, its tab's id and its tablet's. Both are kept in browser storage, and the tablet id is shared by the tablet's tabs, as the outbox is. The stamp stays with the write while the outbox holds it. The server judges the stamp when the write arrives, never when it was made. The write has the court's standing when, at that moment, its tablet runs the shiai-jo the match is on, from any of its court console tabs. It must also not have been made before that tablet took the shiai-jo from another tablet. So a tablet's results queued offline keep the standing after a take between two of its own tabs, and lose it once another tablet has taken the shiai-jo. A result with the standing replaces a result another device recorded that it never saw, in either arrival order. A replaced result that had already been answered as applied is named on every later copy of the match (`replacedResult`, its write id), so the device that sent it tells its operator once. One that arrives after the court's is answered `heldReason: "court_result"`. Other matches may already be built on the result the court's would replace: a later Swiss round paired, a tie-break or representative match added, or the competition finished. The court's result is then held with `heldReason: "downstream_built_on"` and a sentence that points at Correct. A write from any other screen keeps the rules above.
+One writer has the last word on a match's result: the court console of the tablet that runs the match's shiai-jo. In a self-run tournament no write has the court's standing, so this section does not apply there. Only one console tab runs a shiai-jo at a time, and a console that does not run it queues no new writes except the withdrawal of a court call announcement. The holding console stamps each finish and decision with `courtControl: {tabId, deviceId}`, its tab's id and its tablet's. Both are kept in browser storage, and the tablet id is shared by the tablet's tabs, as the outbox is. The stamp stays with the write while the outbox holds it. The server judges the stamp when the write arrives, never when it was made. The write has the court's standing when, at that moment, its tablet runs the shiai-jo the match is on, from any of its court console tabs. It must also not have been made before that tablet took the shiai-jo from another tablet. So a tablet's results queued offline keep the standing after a take between two of its own tabs, and lose it once another tablet has taken the shiai-jo. A result with the standing replaces a result another device recorded that it never saw, in either arrival order. A replaced result that had already been answered as applied is named on every later copy of the match (`replacedResult`, its write id), so the device that sent it tells its operator once. One that arrives after the court's is answered `heldReason: "court_result"`. Other matches may already be built on the result the court's would replace: a later Swiss round paired, a tie-break or representative match added, or the competition finished. The court's result is then held with `heldReason: "downstream_built_on"` and a sentence that points at Correct. A write from any other screen keeps the rules above.
 
 The same holds for the writes that are not score sheets. A device may have followed an older save with a newer one, and the older one then arrives late (an out-of-order delivery after a reconnect). That older save is kept whole in the history as an "older revision of this board". An engi result is ordered by when it was saved, its flags and the winner they decide kept together. A queued decision or finish may have landed on its first send while its answer was lost. When it is sent again, it is answered as recorded: the same write under the same stamp changes nothing. So it is not asked for a correction reason, and nothing is written to the match. The match's history gains a line saying the write arrived and changed nothing.
 
@@ -604,7 +604,7 @@ The server orders a call by its stamp and judges it against the match as stored,
 - `not_callable`: the match is running or finished, has no shiai-jo, has an undecided side or has a barred competitor. An undo is never refused for this.
 - `clock_skew`: the stamp is too far ahead of the server's clock, as for any other stamped write.
 
-Each refusal carries a `message` for the operator, and none is an error status, because sending the same request again would not help. Only a malformed body or a missing stamp (400) and an unknown competition or match (404) are errors. An applied change is pushed as `match_updated`.
+Each refusal carries a `message` for the operator, and none is an error status, because sending the same request again would not help. A malformed body or a missing stamp is 400 and an unknown competition or match is 404. As on any organiser route, a missing or wrong password is 401 and a server failure is 500. An applied change is pushed as `match_updated`.
 
 ## 5. Authentication on the network
 

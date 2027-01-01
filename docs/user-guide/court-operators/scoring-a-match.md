@@ -129,6 +129,8 @@ On the console that made the call, until you reload it or leave the page, the li
 - On the lobby screen.
 - On phones. Refer to [Called to court](../spectators/following.md#called-to-court).
 
+While a competition's draw is [hidden from the public](../organisers/run-tournament.md#keep-the-draw-from-the-public-until-it-is-ready), only the court consoles show its matches as called. The banner still goes out and names the competitors, so **Call to court** asks first.
+
 ### Undo a call
 
 Tap **Undo call** beside the mark. It asks nothing, and it takes down both the mark and the banner. You can do it on whichever court console runs the shiai-jo, not only the one that made the call, and also after a reload or in a new browser. If you undid it by mistake, tap **Call to court** again.

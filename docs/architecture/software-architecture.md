@@ -338,8 +338,8 @@ Every scoring tap and every rule-bound write is stored in the browser's `localSt
 anything is sent, so a score never lives only in the memory of a page. The stored outbox is
 shared by every tab of the app on the device. Each tab merges its own entries into it and takes
 up the entries another tab stored. Entries are sent per owner (a match, a team, a competitor, a
-competition, a court call or the tournament settings) strictly in the order they were made. They
-are retried until they land, and consecutive taps go as one batch.
+competition, a court call announcement or the tournament settings) strictly in the order they
+were made. They are retried until they land, and consecutive taps go as one batch.
 
 The outbox lives in the `api_client_*.jsx` modules, which `api_client.jsx` loads and starts:
 
@@ -367,7 +367,7 @@ that lacks them. So a write goes once, and a closed tab hands its writes over. T
 - starting lineups saved, match lineups saved or removed, team members added, renamed or cleared;
 - reinstatement of a competitor and a pool rank order;
 - check-ins, single and bulk;
-- court calls announced, withdrawn or cleared;
+- court call announcements made, withdrawn or cleared;
 - the **Called** mark on a match, set or undone, sent in that match's order;
 - tournament settings and fighting-spirit awards.
 

@@ -120,7 +120,7 @@ The court operator reads one sentence saying which of these happened, for exampl
 - **It announces the match.** A banner such as "Now calling Aoki and Mori to Shiaijo A." shows on the public viewer for five minutes. Spectators who allow browser notifications receive it too. Display screens, such as the court's TV board and the lobby screen, do not show the banner. A competition that hides names calls the competitors by number.
 - **It marks the match as Called.** The server keeps the mark on the match, so it is still there after a reload, and every court console shows it. It lasts until the match starts, however long that takes.
 
-On the console that made the call, the line under the **Next** card reads "Announced to spectators. Start the match when both are at the line." while the banner's five minutes run. Otherwise it reads "Start the match when both are at the line. Call again if they have not come." The button on a called match reads **Call again**. It sends a new banner, and the match keeps one mark. Calling one match does not undo the call of another.
+On the console that made the call, until you reload it or leave the page, the line under the **Next** card reads "Announced to spectators. Start the match when both are at the line." while the banner's five minutes run. Otherwise it reads "Start the match when both are at the line. Call again if they have not come." The button on a called match reads **Call again**. It sends a new banner, and the match keeps one mark. Calling one match does not undo the call of another.
 
 **Called** shows in these places:
 
@@ -180,7 +180,7 @@ The **Keyboard letter shortcuts** box turns every letter key off. Clear it if yo
 - under the **Queue** heading on the court console
 - at the bottom of a score editor that takes letters: individual matches, kachinuki bouts and Engi
 
-With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. The queue then shows no frame around a match. **Enter**, **Esc** and the arrow keys still work.
+With the box cleared, these keys do nothing: **N**, **P**, **C** and **R**, the point keys and **X**, and the Engi keys **A** and **S**. The queue then shows no frame around a match. **Enter**, **Esc** and the arrow keys still work. In Engi, **Backspace** stays on, but it takes back a flag only after you added one with **A** or **S**. Otherwise use the **−** button.
 
 The box stays as you left it on that device until you change it. A letter typed in a text box, such as a team member's name, never acts as a key, whether the box is ticked or not.
 
@@ -201,7 +201,7 @@ On the court console a tie-breaker waits as Next like any other match, with a li
 !!! tip
     In self-run events, competitors or table helpers can record their own scores without the admin password. Refer to the [Competitor self-run guide](../competitors/self-run.md) and [Operating modes and access control](../organisers/operating-modes.md) for how that works.
 
-On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. The court console has four more keys for its queue (refer to [Keys for the court console queue](#keys-for-the-court-console-queue)). You can [turn the letter keys off](#turn-the-letter-keys-off). On a tablet, use the on-screen buttons.
+On a laptop you can score without the mouse. When scoring an individual match or a kachinuki bout, press **M**, **K**, **D**, **T**, or **H** to award that strike to Shiro (White). Hold **Shift** with the same key to award it to Aka (Red). In an individual match, **X** marks a draw, or takes the mark back. It does nothing where the match needs a winner. In the score editor opened from the **Scores** tab, **Left** and **Right** move to the previous or next match on the court. **Esc** closes a score editor that opens over the page; the editor on the court console has no **Esc**, **Left** or **Right** shortcut. The court console has four more keys for its queue (refer to [Keys for the court console queue](#keys-for-the-court-console-queue)). You can [turn the letter keys off](#turn-the-letter-keys-off). On a tablet, use the on-screen buttons.
 
 Every tap on a running match is sent the moment you make it, on an individual match and on every bout of a team match alike. There is no Save step and no delay. Closing the editor, moving to another match or reloading the page keeps what you entered, even straight after a tap. If the connection is down, the app holds each tap on the device and sends it in order when the connection returns (refer to [Score without a connection](#score-without-a-connection)). On a team match, that includes:
 

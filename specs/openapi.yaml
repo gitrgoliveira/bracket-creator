@@ -14868,9 +14868,11 @@ components:
         side), and always on a send back to the queue, a move to another
         shiaijo and a competitor replaced under another name. Those three leave
         an ended call even on a match never called, with `court` and the side
-        ids empty. Carries no competitor name. Server-owned: a score write's
-        body cannot set it. Absent on a match never called and never touched
-        by those three.
+        ids empty. Rebuilding the knockout, and restoring a backup that brings
+        the competition back, also end a standing call, even where the match
+        looks the same. Carries no competitor name. Server-owned: a score
+        write's body cannot set it. Absent on a match never called and never
+        touched by those three.
       properties:
         on:
           type: boolean

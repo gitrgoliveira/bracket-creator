@@ -185,7 +185,8 @@ export async function courtState(page) {
     return {
       officiating: text(document.querySelector('.shiaijo-officiating__name'))?.trim() || null,
       pickerOptions: picker ? [...picker.options].map((o) => o.textContent.trim()) : null,
-      upNext: card ? { head: text(card.querySelector('.shiaijo-upnext__time')), names: names(card) } : null,
+      // The time piece alone: the line also holds the Called mark's room.
+      upNext: card ? { head: text(card.querySelector('.shiaijo-upnext__time > span')), names: names(card) } : null,
       upcoming: rows(WAITING_ROWS),
       later: rows('.shiaijo-pending .shiaijo-qrow'),
       completed: rows('.shiaijo-completed .shiaijo-qrow').length,

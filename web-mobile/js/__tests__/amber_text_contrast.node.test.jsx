@@ -3,7 +3,7 @@ import { cssBlock, readStylesheet } from './helpers/source.js';
 
 // WCAG 1.4.3 (4.5:1) for the two places amber met a colour it could not be read
 // against: the announcement banner's white text, and a projected time on the
-// navy "Your next match" card.
+// navy "Your next match" card. The banner's bell, an icon, needs 3:1 (1.4.11).
 const css = readStylesheet();
 
 // A colour token's channels and alpha, from its :root declaration.
@@ -45,6 +45,11 @@ describe('the announcement banner', () => {
   it('keeps the time-left badge readable over its own fill', () => {
     const fill = token(tokenOf('.announcement-banner__badge', 'background'));
     expect(contrast(text, over(fill, banner))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the notification bell visible while notifications are off', () => {
+    const bell = token(tokenOf('.ann-bell-btn', 'color'));
+    expect(contrast(over(bell, banner), banner)).toBeGreaterThanOrEqual(3);
   });
 });
 

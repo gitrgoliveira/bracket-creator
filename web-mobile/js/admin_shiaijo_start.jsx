@@ -698,7 +698,7 @@ export function ShiaijoUpNextCard({ upNext, paceLookup, notice, starting, announ
                             </span>
                         )}
                     </span>
-                    <CalledState m={upNext} onUndoCall={onUndoCall} />
+                    <CalledState m={upNext} onUndoCall={onUndoCall} offersCall={!!onCall} />
                 </div>
                 <MatchSides m={upNext} large />
                 <TieBreakerReason m={upNext} className="shiaijo-upnext__hint" />

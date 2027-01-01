@@ -410,10 +410,13 @@ export function TieBreakerReason({ m, className }) {
 
 // CalledState: the Called mark of a match called to this shiaijo, with Undo
 // call beside it, at the right end of the time line of the Next card and of
-// each queue row. Nothing for a match that is not called. `onUndoCall(m, ev)`
-// is not passed on a view-only console, which shows the mark alone.
-export function CalledState({ m, onUndoCall }) {
-    if (!isMatchCalled(m)) return null;
+// each queue row. A match not called that `offersCall` keeps their room,
+// hidden, so calling it adds no line and the buttons below stay put; any other
+// shows nothing. `onUndoCall(m, ev)` is not passed on a view-only console,
+// which shows the mark alone.
+export function CalledState({ m, onUndoCall, offersCall }) {
+    const held = !isMatchCalled(m);
+    if (held && !offersCall) return null;
     const undo = (ev) => {
         ev.stopPropagation();
         // Undo call removes its own button. Pressed from the keyboard (detail
@@ -427,11 +430,12 @@ export function CalledState({ m, onUndoCall }) {
         onUndoCall(m, ev);
     };
     return (
-        <span className="called-state">
-            <CalledMark />
-            {onUndoCall && (
-                <button type="button" className="called-undo" onClick={undo}>Undo call</button>
-            )}
+        <span className={`called-state${held ? " holds-space" : ""}`}>
+            <CalledMark held={held} />
+            {/* The held words are no button: there is nothing to undo. */}
+            {onUndoCall && (held
+                ? <span className="called-undo">Undo call</span>
+                : <button type="button" className="called-undo" onClick={undo}>Undo call</button>)}
         </span>
     );
 }
@@ -479,6 +483,9 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
         (onMoveCourt && courts.length > 1) ||
         (onEnterLineup && team) || onPick || onMove
     );
+    // bc-cse: never on a barred row -- there is nobody to call to the court
+    // for a match the server would refuse to start.
+    const offersCall = showActions && !!onCall && typeof window.API?.sendAnnouncement === "function" && !barred;
     return (
         <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}${keyMarks.framed ? " is-key-target" : ""}`} aria-current={keyMarks.framed ? "true" : undefined}>
             <div className="shiaijo-qrow__top">
@@ -506,7 +513,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                 {/* A called match whose competitor is barred since keeps the
                     mark and Undo call: the bar does not end the call, and the
                     row offers no Call below. */}
-                <CalledState m={m} onUndoCall={onUndoCall} />
+                <CalledState m={m} onUndoCall={onUndoCall} offersCall={offersCall} />
             </div>
             <div className="shiaijo-qrow__match">
                 {/* Side by CELL TINT, not a SHIRO/AKA badge (operator decision
@@ -592,11 +599,8 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                         </>
                     )}
                     {/* Optional announce: mirrors the Next card so any queued match is a
-                        complete view: call it to the floor, or start it directly.
-                        bc-cse: never offered on a barred row -- there is nobody to
-                        call to the court for a match the server would refuse to
-                        start. */}
-                    {onCall && window.API && typeof window.API.sendAnnouncement === "function" && !barred && (
+                        complete view: call it to the floor, or start it directly. */}
+                    {offersCall && (
                         <button type="button" className="btn btn--ghost btn--sm" disabled={callingKey === matchKey(m)} onClick={(ev) => onCall(m, ev)} title="Announce this match to spectators and competitors" aria-keyshortcuts={keyMarks.call ? "C" : undefined}>
                             <CallLabel calling={callingKey === matchKey(m)} called={isMatchCalled(m)} />
                             {keyMarks.call && <KeyCap>C</KeyCap>}

@@ -192,6 +192,17 @@ describe.each(PLACES)('%s', (_name, place, match) => {
     expectNotCalled(place());
   });
 
+  it('holds the room of the mark and Undo call until the match is called', async () => {
+    await open();
+    const line = () => place().querySelector('.called-state');
+    expect(line().classList.contains('holds-space')).toBe(true);
+    expect(line().textContent).toBe('CalledUndo call');
+    expectNotCalled(place());
+    await pointerTap(callButton(place()));
+    expect(line().classList.contains('holds-space')).toBe(false);
+    expectCalled(place());
+  });
+
   it('shows a call and an undo made on another device as they happen', async () => {
     await open();
     // The push asks the console to read the court's feed again.

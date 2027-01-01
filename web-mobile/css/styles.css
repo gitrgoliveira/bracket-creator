@@ -3114,7 +3114,7 @@ a:hover {
 
 /* ---------- Auth modal ---------- */
 .auth {
-  width: 380px;
+  width: min(380px, 100%);
   padding: 32px;
 }
 
@@ -5909,6 +5909,8 @@ tbody .kq-row .kq-name {
 /* ---------- Tournament-wide schedule (court swimlanes) ---------- */
 .tw-sched {
   display: grid;
+  /* Without it a long competition name in the filter widens the whole page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -10309,7 +10311,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .ann-bell-btn {
   background: transparent;
   border: none;
-  color: var(--white-a50);
+  color: var(--white-a85);
   cursor: pointer;
   padding: 4px 6px;
   border-radius: 4px;
@@ -10321,6 +10323,15 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .ann-bell-btn:hover { color: var(--white-a90); background: var(--white-a10); }
 .ann-bell-btn--on { color: var(--white-a95); }
 .ann-bell-btn--denied { opacity: 0.35; cursor: default; }
+/* A touch screen gets 44px targets side by side, reaching into the card's own
+   padding so the card is no taller. */
+@media (pointer: coarse) {
+  .announcement-banner__meta { gap: 0; }
+  .announcement-banner__badge { margin-right: 4px; }
+  .announcement-banner__dismiss,
+  .ann-bell-btn { min-width: 44px; min-height: 44px; margin: -10px 0; }
+  .announcement-banner__dismiss { margin-right: -10px; }
+}
 
 @media (max-width: 480px) {
   .announcement-overlay {
@@ -11545,8 +11556,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 /* The line above the names: the time and competition (one child, so this row
    does not space its words apart), then the Called mark and its undo. It wraps
-   rather than cutting the time off, and is one line tall with and without the
-   mark, so the buttons below do not move under a second tap. */
+   rather than cutting the time off. Where a match can be called, the mark and
+   undo hold their room before the call (CalledState), so a call changes no
+   line and the buttons below do not move under a second tap. */
 .shiaijo-upnext__time {
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
   min-height: 20px;
@@ -11672,8 +11684,8 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   padding: 1px 6px;
 }
 .shiaijo-pending .section-title { color: var(--ink-2); }
-/* As .shiaijo-upnext__time: one line tall with and without the Called mark,
-   wrapping when the two do not fit. */
+/* As .shiaijo-upnext__time: wraps when the time and the Called mark do not
+   fit, the same with and without a call. */
 .shiaijo-qrow__top {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px;
   min-height: 20px;

@@ -293,6 +293,7 @@ const CHECK_MODULES = [
   'tournament_create.jsx',
   'tournament_days.jsx',
   'tournament_form.jsx',
+  'tournament_logo.jsx',
   // bc-dclk FR15: the one owner of the per-tournament storage keys.
   'tournament_scope.jsx',
   'unsaved_entries.jsx',

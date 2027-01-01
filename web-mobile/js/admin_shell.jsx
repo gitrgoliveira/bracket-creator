@@ -23,6 +23,7 @@ import { StopLaunchButton, useStopOffered } from './launch_folder.jsx';
 import { competitionUnseatedTitle } from './unseated_confirm.jsx';
 import { askToRebuildBeforePrinting, leftOutOfExport } from './data_integrity.jsx';
 import { confirmStartHiddenDraw, drawHiddenFromPublic, drawVisibilityCardLine, drawVisibilityIcon, PUBLISH_DRAW_LABEL, UNPUBLISH_DRAW_LABEL } from './draw_visibility.jsx';
+import { TournamentLogo } from './tournament_logo.jsx';
 // Printed QR address safety: the one owner of every judgement and part the
 // dashboard and the Export PDFs dialog show about it (import-only).
 import {
@@ -238,7 +239,7 @@ function AdminTopbar({ onLogout, onViewerMode, tournament, hideRunningStrip, bef
     <div className="topbar-stack" ref={stackRef}>
       <div className="topbar">
         <div className="topbar__brand">
-          <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="topbar__logo" decoding="async" />
+          <TournamentLogo className="topbar__logo" />
           <div className="topbar__text">
             <div className="topbar__title">{tournament?.name || "Bracket Creator"}</div>
             <div className="topbar__sub">Admin console</div>

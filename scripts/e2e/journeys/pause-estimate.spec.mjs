@@ -33,6 +33,7 @@ import { finishMatch, held, ipponButton, notHeld, settled } from '../fixtures/sc
 import { awaitSentBack, recordDecision } from '../fixtures/individual.mjs';
 import { doubleTap, hastyShiaijoConfirm } from '../fixtures/clumsy.mjs';
 import { EXPECT_TIMEOUT_MS } from '../fixtures/devices.mjs';
+import { loadedImage } from '../fixtures/organiser.mjs';
 import { openMatchList, scheduleRow } from '../fixtures/public.mjs';
 import {
   answerPauseQuestion, bracketSlots, estimateIn, liveBout, markPage, operatorDevice, pageMark, pauseQuestion, publicDevice,
@@ -526,6 +527,10 @@ test.describe('a morning match left over after 15 empty minutes', () => {
     const { left, after } = await openLeftover('F');
     const onPhone = await onHome(P, 'F', after);
     expect(onPhone).toMatch(/^~/);
+    // The tablet's two pages are open, pictures included, before its network
+    // goes: this is about a result saved offline, not a page cut off while it
+    // loads.
+    for (const page of [O, S]) await loadedImage(page.locator('.topbar__logo'));
     await O.context().setOffline(true);
     let started;
     try {

@@ -16,6 +16,7 @@ import { isTeamCompetition, competitorCount, TEAMS_ENTERED_BY_ORGANIZER, competi
 import { Icon } from './icon.jsx';
 import { drawHiddenFromPublic } from './draw_visibility.jsx';
 import { OfflineBanner } from './offline_banner.jsx';
+import { TournamentLogo } from './tournament_logo.jsx';
 
 const { useState, useMemo, useRef, useEffect } = React;
 const StatusBadge = window.StatusBadge;
@@ -408,7 +409,7 @@ export function ViewerHome({ tournament, windowCompetitions = null, onSelectComp
     <main className="viewer">
       <div className="viewer__shell">
         <div className="viewer__head viewer__head--hero">
-          <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="topbar__logo viewer__logo" decoding="async" />
+          <TournamentLogo className="topbar__logo viewer__logo" />
           <div className="viewer__title-block">
             <h1 className="viewer__title viewer__title--lg">{t.name}</h1>
             <div className="viewer__sub">

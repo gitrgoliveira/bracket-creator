@@ -10393,12 +10393,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   flex-shrink: 0;
 }
 
+/* Wraps, never cut: the shiaijo to go to is its last word. */
 .match-alert-banner__text {
   font-size: 13px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .match-alert-banner__actions {
@@ -11695,14 +11695,14 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 .shiaijo-pending .section-title { color: var(--ink-2); }
 /* As .shiaijo-upnext__time: wraps when the time and the Called mark do not
-   fit, the same with and without a call. */
+   fit, the same with and without a call. A long competition name wraps too:
+   cutting it would lose the match number after it. */
 .shiaijo-qrow__top {
   display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px;
   min-height: 20px;
   font-size: 12px;
 }
-.shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shiaijo-qrow__state { font-family: var(--font-mono); font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 /* Matchup: two equal name columns flanking the centre "vs", names hug centre. */
 .shiaijo-qrow__match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
 /* Tinted side cells (bc-sccl). The two halves are already equal: the parent

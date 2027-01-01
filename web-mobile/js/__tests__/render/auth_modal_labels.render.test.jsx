@@ -68,6 +68,23 @@ describe('the sign-in dialog', () => {
     expect(dialog.contains(screen.getByLabelText('Password'))).toBe(true);
   });
 
+  // A screen reader hears the red sentence as it appears, and hears it again
+  // from the password box, which keeps the focus.
+  it('announces an error and ties it to the password box until it is typed in', async () => {
+    const input = screen.getByLabelText('Password');
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+    await act(async () => { fireEvent.submit(input.closest('form')); });
+    const error = screen.getByRole('alert');
+    expect(error.textContent).toBe('Enter a password.');
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(input.getAttribute('aria-describedby')).toBe(error.id);
+    await act(async () => { fireEvent.change(input, { target: { value: 'p' } }); });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(input.getAttribute('aria-invalid')).toBeNull();
+    expect(input.getAttribute('aria-describedby')).toBeNull();
+  });
+
   // bc-ofln: on a network that hangs (no answer, no refusal) the check used
   // to stay on "Checking…" until the browser gave up on the connection. It
   // now gives up at the longest request deadline and says the link was too

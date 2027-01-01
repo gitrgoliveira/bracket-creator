@@ -2943,6 +2943,8 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
               type="password"
               id="admin-password"
               aria-required="true"
+              aria-invalid={err ? "true" : undefined}
+              aria-describedby={err ? "admin-password-error" : undefined}
               name="password"
               value={pw}
               onChange={(e) => { setPw(e.target.value); setErr(""); }}
@@ -2950,7 +2952,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
               readOnly={checking}
               aria-disabled={checking}
             />
-            {err && <div className="auth__error">{err}</div>}
+            {err && <div className="auth__error" id="admin-password-error" role="alert">{err}</div>}
             {checking && slow && <div className="auth__sub" role="status">{SIGN_IN_SLOW_MESSAGE}</div>}
           </div>
           <button type="submit" className="btn btn--primary btn--lg btn--full" disabled={checking}>{checking ? "Checking…" : "Sign in"}</button>

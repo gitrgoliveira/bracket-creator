@@ -507,9 +507,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
                     onCorrect (there is no "Score" button on this row; that
                     contrast belongs to the scores list). "Waiting" stays: a
                     blocked row has no other marker. */}
-                <span className="shiaijo-qrow__state">
-                    {pending && <span className="shiaijo-qrow__waiting">Waiting</span>}
-                </span>
+                {pending && <span className="shiaijo-qrow__waiting">Waiting</span>}
                 {/* A called match whose competitor is barred since keeps the
                     mark and Undo call: the bar does not end the call, and the
                     row offers no Call below. */}

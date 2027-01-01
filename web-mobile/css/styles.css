@@ -6091,6 +6091,17 @@ tbody .kq-row .kq-name {
   flex: 0 0 110px;
 }
 
+/* While it holds the time box, that column grows to fit the box; the phase
+   under it takes the column's width and adds none of its own. */
+.tw-match:has(> .tw-match__actions) > .tw-match__meta:has(> form) {
+  flex-basis: auto;
+  min-width: 110px;
+}
+.tw-match__meta:has(> form) > .tw-match__phase {
+  width: 0;
+  min-width: 100%;
+}
+
 /* Takes all the room left over, down to 150px before the third column wraps:
    a number chip and a name of 13 letters. */
 .tw-match:has(> .tw-match__actions) > .tw-match__players {
@@ -7981,9 +7992,11 @@ tbody .kq-row .kq-name {
   text-decoration: underline;
 }
 
-/* The box the row's time opens, small enough for its 110px column. */
+/* The box the row's time opens: as wide as its time needs ("01:45 PM" on a
+   12-hour clock), 80px at least. */
 .tw-match__time-input {
-  width: 80px;
+  width: max-content;
+  min-width: 80px;
   height: 26px;
   padding: 2px 4px;
   font-size: 12px;
@@ -8001,7 +8014,7 @@ tbody .kq-row .kq-name {
   /* A tap that misses the box saves and closes it, and iOS Safari zooms the
      page on a focused field under 16px. */
   .tw-match__time-input {
-    width: 100%;
+    min-width: 100%;
     min-height: 44px;
     font-size: 16px;
   }
@@ -13215,8 +13228,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   padding: 0 7px;
 }
 .cal-pause-band--part .cal-pause-band__label {
-  min-width: 0;
   line-height: 15px;
+}
+/* A word wider than the band's free columns breaks (as pauseWrapLines counts
+   it) rather than run into the next lane, under the block there. */
+.cal-pause-band__label {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -13485,12 +13502,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   white-space: normal;
 }
 
-/* When a competition is now expected to finish, under its planned time. */
+/* When a competition is now expected to finish, under its planned time. No
+   gap between the two, so a block an hour tall keeps both inside its padding. */
 .cal-block__late {
   font-size: 11px;
   line-height: 1.3;
   color: var(--ink-2);
-  margin-top: 2px;
 }
 
 /* A block's expected time can sit on a pause strip's grey, where --warn is

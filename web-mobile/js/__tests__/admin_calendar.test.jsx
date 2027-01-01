@@ -778,6 +778,7 @@ describe('admin_calendar pure layout helper', () => {
       expect(finishLineFits(block(48), { ...tablet, coarse: false })).toBe(true);
       expect(finishLineFits(block(67, 110), tablet)).toBe(false);
       const least = NAME_ROW_PX + FINISH_ROW_PX + MOVE_ROW_PX;
+      expect(least).toBe(84);
       expect(finishLineFits(block(least - 1, 110), tablet)).toBe(false);
       expect(finishLineFits(block(least, 110), tablet)).toBe(true);
       // With no Move button there is no row to keep clear of.
@@ -816,6 +817,10 @@ describe('admin_calendar pure layout helper', () => {
       expect(body).not.toMatch(/height:\s*auto/);
     });
 
+    it('breaks a long word in any pause band\'s name rather than run into the next lane', () => {
+      expect(ruleBody('\\n\\.cal-pause-band__label')).toMatch(/overflow-wrap:\s*anywhere;/);
+    });
+
     it('keeps space between the unused-pause lines on a touch screen', () => {
       const coarse = (css.match(/@media \(pointer: coarse\)\s*\{[\s\S]*?\n\}/g) || []).join('\n');
       expect(coarse).toMatch(/\.cal-unused-pauses\s*\{\s*gap:\s*8px;/);
@@ -849,11 +854,11 @@ describe('admin_calendar pure layout helper', () => {
   describe('fitBlockLines', () => {
     const line = (offsetTop, offsetHeight) => ({ offsetTop, offsetHeight, style: {} });
     it('clamps the line a block\'s foot cuts to the lines that fit, and leaves out the rest', () => {
-      const name = line(6, 15);
-      const time = line(23, 14);
-      const warn = line(39, 42);
-      const meta = line(83, 14);
-      const content = { children: [name, time, warn, meta] };
+      const name = line(0, 15);
+      const time = line(17, 14);
+      const warn = line(33, 42);
+      const meta = line(77, 14);
+      const content = { offsetTop: 6, children: [name, time, warn, meta] };
       const open = { clientHeight: 80, querySelector: () => content };
       const root = { querySelectorAll: () => [open] };
       const saved = globalThis.getComputedStyle;
@@ -888,8 +893,8 @@ describe('admin_calendar pure layout helper', () => {
       }
     });
     it('leaves a block that has no height yet alone', () => {
-      const meta = line(83, 14);
-      const content = { children: [line(6, 15), meta] };
+      const meta = line(77, 14);
+      const content = { offsetTop: 6, children: [line(0, 15), meta] };
       const root = { querySelectorAll: () => [{ clientHeight: 0, querySelector: () => content }] };
       fitBlockLines(root);
       expect(meta.style.display).toBe('');

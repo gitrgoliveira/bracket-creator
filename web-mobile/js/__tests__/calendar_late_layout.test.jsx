@@ -203,8 +203,8 @@ describe('the words of the expected finish', () => {
   });
 
   it('are short too where they would wrap and the second line, with the time, has no height', () => {
-    expect(saysFinishShort({ width: 150, height: 60 })).toBe(true);
-    expect(saysFinishShort({ width: 150, height: 61 })).toBe(false);
+    expect(saysFinishShort({ width: 150, height: 74 })).toBe(true);
+    expect(saysFinishShort({ width: 150, height: 75 })).toBe(false);
     expect(saysFinishShort({ width: 230, height: 50 })).toBe(false);
     // The height a later block drawn over its foot leaves it is what counts.
     expect(saysFinishShort({ width: 150, height: 200, coveredFoot: 140 })).toBe(true);
@@ -218,7 +218,7 @@ describe('fitBlockLines with an expected finish', () => {
   const LATE = 'cal-block__late';
   // Name, overlap warning on three lines, time, expected finish, status: as the organiser's block draws them.
   const fit = (clientHeight, { nameHeight = 15, warn = true, padBottom = 6, coveredFoot = 0 } = {}) => {
-    let at = 6;
+    let at = 0;
     const put = (height, className, margin = 2) => {
       const el = line(at + margin, height, className);
       at += margin + height;
@@ -227,7 +227,8 @@ describe('fitBlockLines with an expected finish', () => {
     const lines = {
       name: put(nameHeight, '', 0), ...(warn ? { warn: put(42) } : {}), time: put(14), late: put(14, LATE), status: put(14),
     };
-    const open = { clientHeight, querySelector: () => ({ children: Object.values(lines) }) };
+    // The lines are measured from the content, under the block's top padding.
+    const open = { clientHeight, querySelector: () => ({ offsetTop: 6, children: Object.values(lines) }) };
     const saved = globalThis.getComputedStyle;
     globalThis.getComputedStyle = (el) => {
       if (el === open) return { paddingBottom: `${padBottom}px`, getPropertyValue: () => `${coveredFoot}px` };

@@ -46,14 +46,14 @@ const TAIL_EDGE_PX = 2;
 // 2 px dashed edge.
 export const TAIL_TIME_PX = 17;
 // "Now expected to finish ~12:20" on one line needs a block this wide, a touch
-// tablet's Move button beside it included; on two lines under a one-line name
-// it needs one this tall.
+// tablet's Move button beside it included; on two lines, under a one-line name
+// and the planned time, it needs one this tall.
 const FINISH_LINE_WIDTH_PX = 230;
-const FINISH_WRAPPED_PX = 61;
+const FINISH_WRAPPED_PX = 75;
 // The least height from a block's top that holds its name and its expected
-// finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 16 px
-// with its margin and the block's border.
-const NAME_AND_FINISH_PX = 40;
+// finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 14 px
+// and the block's borders.
+const NAME_AND_FINISH_PX = 38;
 // A short block's one line (oneLineFinish) keeps 48 px for its name, beside the
 // block's 15 px of border and padding and 6 px of gaps. At 12 px
 // "· 12:20, now ~12:55" is 107 px wide and "· Now ~12:55" 72 px.
@@ -453,7 +453,9 @@ export function fitBlockLines(root) {
       el.style.overflow = '';
     });
     if (open.clientHeight === 0) return;
-    const avail = open.clientHeight - footRoom(getComputedStyle(open));
+    // A line's offsetTop is measured from the content, which starts under the
+    // block's top padding.
+    const avail = open.clientHeight - content.offsetTop - footRoom(getComputedStyle(open));
     const foot = (el) => el.offsetTop + el.offsetHeight;
     const lateAt = lines.findIndex((el) => el.classList?.contains('cal-block__late'));
     const others = lines.filter((_, i) => i !== lateAt);
@@ -973,7 +975,7 @@ export const isNarrowBlock = (block) => wordsWidth(block) < NARROW_BLOCK_PX;
 /**
  * Whether a block says its expected finish as "Now ~11:45" rather than "Now
  * expected to finish ~11:45": it is narrow, or the full words would wrap in a
- * block with no height for the second line, which holds the time.
+ * block with no height for the second line beside the planned time.
  */
 export const saysFinishShort = (block) => isNarrowBlock(block)
   || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && wordsWidth(block) < FINISH_LINE_WIDTH_PX);

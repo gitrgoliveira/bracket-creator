@@ -36,8 +36,8 @@ export const TOUCH_SLOP_PX = 10;
 // (12 px at 1.25) and the block's 1 px border.
 export const MOVE_ROW_PX = 46;
 export const NAME_ROW_PX = 22;
-// The line of an expected finish: 11 px at 1.3 and its 2 px margin.
-export const FINISH_ROW_PX = 17;
+// The line of an expected finish (11 px at 1.3) and the block's other border.
+export const FINISH_ROW_PX = 16;
 
 /**
  * Does a touch tablet's Move button fit in a block this tall? No block is made

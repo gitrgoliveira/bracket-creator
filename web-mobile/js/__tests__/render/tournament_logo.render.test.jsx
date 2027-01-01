@@ -19,9 +19,12 @@ describe('TournamentLogo', () => {
     // The tournament's logo cannot be read.
     fireEvent.error(img);
     expect(img.getAttribute('src')).toBe('/logo.jpeg');
+    expect(img.style.visibility).toBe('');
     // The app's own logo fails too, and keeps failing.
     fireEvent.error(img);
     fireEvent.error(img);
     expect(asked.mock.calls).toEqual([['/logo.jpeg']]);
+    // No broken picture in the header, which keeps its place.
+    expect(img.style.visibility).toBe('hidden');
   });
 });

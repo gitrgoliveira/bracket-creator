@@ -33,8 +33,14 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
   const [editingTime, setEditingTime] = useState(false);
   const [timeVal, setTimeVal] = useState(m.scheduledAt || "");
   const timeFormRef = useRef(null);
+  // The box takes the focus as it opens. Closed by a key, it hands the focus
+  // back to the time's button; left for something else, the focus stays there.
+  const timeButtonRef = useRef(null);
+  const refocusTimeRef = useRef(false);
   useLayoutEffect(() => {
     if (editingTime) timeFormRef.current?.querySelector("input")?.focus();
+    else if (refocusTimeRef.current) timeButtonRef.current?.focus({ preventScroll: true });
+    refocusTimeRef.current = false;
   }, [editingTime]);
   // bc-pnum: sameCompetitor, never a bare `winner.id === side.id` (see
   // bracket.jsx's MatchCard for why the naked equality lights both sides
@@ -59,6 +65,20 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
     timeSentRef.current = true;
     if (onTimeChange && timeEdited(m.scheduledAt, val)) onTimeChange(val);
   };
+  // A time box does not send its form on Enter, so both keys are answered here.
+  // Escape counts the edit as sent, so leaving the box saves nothing.
+  const onTimeKeyDown = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    refocusTimeRef.current = true;
+    if (e.key === "Enter") {
+      submitTime(e);
+    } else {
+      timeSentRef.current = true;
+      setEditingTime(false);
+    }
+  };
   return (
     <div
       className={`tw-match ${m.status === "running" ? "tw-match--running" : ""} ${m.status === "completed" ? "tw-match--done" : ""} ${highlight ? "tw-match--highlight" : ""}`}
@@ -77,15 +97,16 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, on
               value={timeVal}
               onChange={val => setTimeVal(val)}
               onBlur={submitTime}
-              className="input"
+              onKeyDown={onTimeKeyDown}
+              className="input tw-match__time-input"
               aria-label={`Planned time, ${scoreRowMatchName(m)}`}
-              style={{ width: 80, padding: "2px 4px", fontSize: 12, height: 26 }}
               onClick={e => e.stopPropagation()}
             />
           </form>
         ) : (
           <PlanAndEstimate display={pace}>
             <button type="button"
+              ref={timeButtonRef}
               className="tw-match__time tw-match__time--editable"
               onClick={(e) => { e.stopPropagation(); if (onTimeChange) { setTimeVal(m.scheduledAt || ""); timeSentRef.current = false; setEditingTime(true); } }}
               title="Click to set time"

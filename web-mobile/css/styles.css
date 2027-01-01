@@ -6091,9 +6091,10 @@ tbody .kq-row .kq-name {
   flex: 0 0 110px;
 }
 
-/* Takes all the room left over, down to 110px before the third column wraps. */
+/* Takes all the room left over, down to 150px before the third column wraps:
+   a number chip and a name of 13 letters. */
 .tw-match:has(> .tw-match__actions) > .tw-match__players {
-  flex: 999 1 110px;
+  flex: 999 1 150px;
 }
 
 /* As narrow as its widest child beside the names, so the score sits over the
@@ -7980,6 +7981,14 @@ tbody .kq-row .kq-name {
   text-decoration: underline;
 }
 
+/* The box the row's time opens, small enough for its 110px column. */
+.tw-match__time-input {
+  width: 80px;
+  height: 26px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+
 /* The schedule row's time and shiaijo picker, and the choices of every shiaijo
    picker: a small target moves a match to the wrong shiaijo. */
 @media (pointer: coarse) {
@@ -7988,6 +7997,13 @@ tbody .kq-row .kq-name {
   .court-popover button {
     min-width: 44px;
     min-height: 44px;
+  }
+  /* A tap that misses the box saves and closes it, and iOS Safari zooms the
+     page on a focused field under 16px. */
+  .tw-match__time-input {
+    width: 100%;
+    min-height: 44px;
+    font-size: 16px;
   }
   /* Four choices to a row: left to shrink to its button's width, the picker
      stacks them one per row, taller than the screen with many shiaijo. */
@@ -8113,6 +8129,15 @@ tbody .kq-row .kq-name {
   .score-edit-row {
     grid-template-columns: 1fr;
     gap: 6px;
+  }
+}
+
+/* Beside a competition's rail, a tablet's list is too narrow for the names
+   between the other columns: they take a line of their own under them. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .workspace .score-edit-row__sides {
+    grid-column: 1 / -1;
+    order: 1;
   }
 }
 

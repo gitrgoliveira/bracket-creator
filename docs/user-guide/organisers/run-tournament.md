@@ -1005,7 +1005,7 @@ Until the tournament has a date, the calendar shows *Set the tournament date fir
 
 When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.
 
-![Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other on shiai-jo C.](../../screenshots/mobile-calendar-overlap.png)
+![Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other.](../../screenshots/mobile-calendar-overlap.png)
 
 On the day, the calendar also says when a drawn competition is now expected to finish, if that is 5 minutes or more off its plan. Its block reads, for example, *Now expected to finish ~13:50*. Where a block is short of room, it says *Now ~13:50*, or only *~13:50* after a narrow one-line block's name.
 

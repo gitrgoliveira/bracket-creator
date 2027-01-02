@@ -6222,10 +6222,14 @@ paths:
 
           `endsPause: true` (also request-only, never stored under this name)
           is the operator's answer, as they start the match, that the pause on
-          its shiaijo is over. A write that takes the match from waiting to
-          running keeps it as the match's `endedPause`; on any other write it
-          is ignored. A start without it is never refused. An anonymous
-          self-run participant's `endsPause` is ignored, and their start lands.
+          its shiaijo is over. It is also sent, with no question, when a match
+          planned before a pause is started after that pause is already over on
+          the shiaijo, so the pause does not come back if the match that ended
+          it is sent back to the queue. A write that takes the match from
+          waiting to running keeps it as the match's `endedPause`; on any other
+          write it is ignored. A start without it is never refused. An
+          anonymous self-run participant's `endsPause` is ignored, and their
+          start lands.
 
           `confirmLots: true` (also request-only, never stored) is the
           organiser's "Replace the lots": a tie-breaker the organiser's lots
@@ -14123,6 +14127,10 @@ components:
           description: >
             True when the operator, starting this match, answered that the
             pause on its shiaijo was over (`endsPause` on the score write).
+            Also true, with no question asked, when a match planned before a
+            pause is started after that pause is already over on the shiaijo,
+            so the pause does not come back if the match that ended it is sent
+            back to the queue.
             Kept and dropped with `startedAt`; absent otherwise. Settled by the
             server; a value a write carries is ignored.
         groupStamps:
@@ -15617,7 +15625,9 @@ components:
           type: boolean
           description: >
             True when the operator started the match with the answer that the
-            pause on its shiaijo was over. Omitted otherwise.
+            pause on its shiaijo was over. Also true, with no question asked,
+            when a match planned before a pause is started after that pause is
+            already over on the shiaijo. Omitted otherwise.
         noBout:
           type: boolean
           description: >

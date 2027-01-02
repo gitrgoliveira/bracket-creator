@@ -354,9 +354,10 @@ Two groups do not reproduce at all: `late` and `late_question`
 (`recipes/late.mjs`). When a match is expected depends on the time it is now,
 and the server stamps each result with its own clock, so these captures follow
 the real clock and the times in their pictures differ on every run. Expect them
-on the changed list (the pause question's times sit behind its dialog, so it can
-still read `unchanged`), and copy one into `docs/` only when the page it shows
-has changed.
+on the changed list (the pause question's times sit behind its dialog, and the
+dialog shows only how many minutes the shiaijo has been empty, so it still reads
+`unchanged` when that count matches), and copy one into `docs/` only when the
+page it shows has changed.
 
 One caveat, because it is the operator who would hit it. A capture used to
 come back changed on roughly one run in twenty with nothing touched. The box

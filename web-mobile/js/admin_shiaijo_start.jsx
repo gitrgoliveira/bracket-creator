@@ -425,8 +425,8 @@ export function useCourtStart({
     // decision (`after`, its queue key), which is recorded whatever comes of
     // this. A start that ends a pause asks first; Not yet starts nothing. The
     // app holds one dialog at a time, and a second one answers the first with a
-    // no nobody gave, so with one already open nothing starts by itself and
-    // the match waits on the Next card.
+    // no nobody gave, so a start that has to ask waits on the Next card while
+    // one is open; a start with nothing to ask still goes ahead.
     const startNext = async (m, after) => {
         if (refusedNotHeld(controlRef, { quiet: true })) return;
         // A start already out refuses this one (startMatch), so nothing is asked.

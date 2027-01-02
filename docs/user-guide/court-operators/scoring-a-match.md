@@ -177,7 +177,7 @@ Any other match starts without this question.
 
 The same question comes up whether you tap **Start match** on the console or in a score editor. The **Scores** tab and page, the pools and the bracket ask too. So does a tap that starts a waiting match some other way, such as recording a kachinuki bout or adding a representative bout.
 
-The console also asks before it starts the next match by itself, after **Finish + Start Next** or after a kiken, fusenpai or fusensho. The result is already saved by then, so **Not yet** only leaves the next match waiting. If another question is open at that moment, nothing starts by itself, and the match waits on the **Next** card.
+The console also asks before it starts the next match by itself, after **Finish + Start Next** or after a kiken, fusenpai or fusensho. The result is already saved by then, so **Not yet** only leaves the next match waiting. If the start needs this question while another one is open, nothing starts by itself, and the match waits on the **Next** card.
 
 You are not asked when you enter a result for a match you never started, or when you reopen a finished one. If the match you never started was planned after the pause, its result can end the pause on your shiai-jo. A kiken, fusenpai or fusensho does not.
 

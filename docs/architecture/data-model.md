@@ -677,7 +677,9 @@ These fields need explaining:
   the court. The time kept for the result cannot say it, since a finish, the next kachinuki bout
   and a reopen all move that one.
 * `EndedPause` is true when the operator, as they started the match, answered that the pause on
-  the shiai-jo was over. It is true or absent.
+  the shiai-jo was over. It is also set, with no question, when a match planned before a pause
+  is started after that pause is already over on the shiai-jo. That way the pause does not come
+  back if the match that ended it is sent back to the queue. It is true or absent.
 * `Recorded` is set on a kachinuki bout when the operator closes it with Record bout.
 
 `MarkIDs`, `ScoreVersion`, `EventSeqs`, `TurnedAway` and `ReplacedResult` are derived by

@@ -114,7 +114,7 @@ jobs:
         run: echo "$HOME/.cache/ci-tools/golangci-lint-${GOLANGCI_LINT_VERSION}" >> "$GITHUB_PATH"
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
           # Runs the golangci-lint the steps above put on the PATH.
           install-mode: none
@@ -257,7 +257,7 @@ jobs:
           go test $PKGS -timeout=${{ matrix.packages.timeout }} -race -coverprofile=coverage-${{ matrix.packages.name }}.txt -covermode=atomic
 
       - name: Upload coverage to Codecov (${{ matrix.packages.name }})
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage-${{ matrix.packages.name }}.txt
           flags: ${{ matrix.packages.flag }}
@@ -402,7 +402,7 @@ jobs:
         run: go test ./internal/pdf/... -timeout=10m -coverprofile=coverage-pdf.txt -covermode=atomic
 
       - name: Upload coverage to Codecov (pdf)
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           files: ./coverage-pdf.txt
           flags: pdf

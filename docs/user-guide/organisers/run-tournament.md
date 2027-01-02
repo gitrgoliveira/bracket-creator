@@ -1013,7 +1013,7 @@ A competition expected to finish late also has a striped tail from its planned f
 
 The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
 
-![The competition calendar with Men's Individual on shiai-jo A reading Now expected to finish ~14:19, a striped tail from its planned end into the Lunch band, and Women's Individual after Lunch reading ~16:29. The two competitions on shiai-jo B show their planned times only.](../../screenshots/mobile-calendar-late.png)
+![The competition calendar with Men's Individual on shiai-jo A reading Now expected to finish ~13:52, a striped tail from its planned end into the Lunch band, and Women's Individual after Lunch reading ~16:02. The two competitions on shiai-jo B show their planned times only.](../../screenshots/mobile-calendar-late.png)
 
 The calendar can also show the following:
 
@@ -1125,7 +1125,7 @@ On the **Tournament schedule**, the **Court pace** panel tracks today's drift fo
 
 Pauses are part of these times. A shiai-jo that is late when lunch comes is expected to take the whole lunch later, so the matches after it move too. Refer to [A pause on the day](#a-pause-on-the-day).
 
-![The Tournament schedule with the Court pace panel showing Shiaijo A 19m behind and Shiaijo B on track. Below it, the waiting matches on shiai-jo A show the planned time and then the expected one, such as 15:00 ~15:19 after Lunch, while those on shiai-jo B show the planned time alone.](../../screenshots/projected-times-pause.png)
+![The Tournament schedule with the Court pace panel showing Shiaijo A 22m behind and Shiaijo B on track. Below it, the waiting matches on shiai-jo A show the planned time and then the expected one, such as 14:30 ~14:52 after Lunch, while those on shiai-jo B show the planned time alone.](../../screenshots/projected-times-pause.png)
 
 The projected time has a few practical limits:
 

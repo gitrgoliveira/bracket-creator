@@ -350,14 +350,14 @@ What is left is small but not zero: re-run the suite and one or two of the
 thirty come back a grey level or two from the committed file, on a handful of
 pixels. That is why the comparison keeps a tolerance instead of comparing bytes.
 
-Two groups do not reproduce at all: `late` and `late_question`
-(`recipes/late.mjs`). When a match is expected depends on the time it is now,
-and the server stamps each result with its own clock, so these captures follow
-the real clock and the times in their pictures differ on every run. Expect them
-on the changed list, and copy one into `docs/` only when the page it shows has
-changed. The pause question is the exception: its times sit behind its dialog,
-and the dialog shows only how many minutes the shiaijo has been empty. It
-therefore reads `unchanged` when that count matches.
+The `late` group (`recipes/late.mjs`) does not reproduce at all. When a match
+is expected depends on the time it is now, and the server stamps each result
+with its own clock, so these captures follow the real clock and the times in
+their pictures differ on every run. Expect them on the changed list, and copy
+one into `docs/` only when the page it shows has changed. The `late_question`
+group, in the same file, has one capture, the pause question. Its times sit
+behind its dialog, so it changes only when the dialog's count of the minutes
+the shiaijo has been empty differs.
 
 One caveat, because it is the operator who would hit it. A capture used to
 come back changed on roughly one run in twenty with nothing touched. The box

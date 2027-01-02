@@ -255,6 +255,35 @@ describe('the Tournament schedule', () => {
     }
   });
 
+  // With a mouse the picker is small enough to sit under the time, in the room
+  // the names leave there. A row with a score keeps its third column.
+  it('puts the picker of a row with no score under the time with a mouse', () => {
+    const row = '.tw-match:has(> .tw-match__actions > :only-child)';
+    const css = readStylesheet();
+    const start = css.indexOf(`@media (pointer: fine) {\n  ${row}`);
+    expect(start).toBeGreaterThan(-1);
+    const fine = css.slice(start, css.indexOf('\n}', start));
+    expect(fine).toContain(`${row} > .tw-match__players {\n    grid-column: 2;\n    grid-row: 1 / -1;`);
+    expect(fine).toContain(`${row} > .tw-match__actions {\n    grid-column: 1;`);
+  });
+
+  it('Court pace skips a shiaijo shown later than the source when suggesting a move', async () => {
+    vi.setSystemTime(at(13, 20));
+    const c = await show(SCHEDULE, tournamentOf([
+      comp('c1', 'Cup', [
+        ...['13:20', '13:21', '13:22', '13:23', '13:24', '13:25'].map((t, i) => match(`a${i}`, t, { court: 'A' })),
+        match('b0', '12:50', { court: 'B', status: 'completed', startedAt: at(12, 55).getTime(), modifiedAt: at(13, 20).getTime() }),
+        match('b1', '13:00', { court: 'B' }),
+        match('b2', '13:50', { court: 'B' }),
+        match('c1', '13:35', { court: 'C' }),
+      ]),
+    ], { courts: ['A', 'B', 'C'] }));
+    fireEvent.click(screen.getByText('Court pace'));
+    const text = c.querySelector('[data-testid="court-pace-panel"]').textContent;
+    expect(text).toContain('20m behind');
+    expect(text).toContain('Move 3 matches from Shiaijo A to Shiaijo C');
+  });
+
   it('shows the estimate the Court pace panel shows', async () => {
     const c = await show(SCHEDULE, t());
     fireEvent.click(screen.getByText('Court pace'));

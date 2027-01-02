@@ -172,7 +172,7 @@ Any other match starts without this question.
 ![The court console asking "Is Lunch over on Shiaijo A?" before starting a match planned before Lunch, with the buttons Not yet, Start, Lunch comes after, and Lunch is over, start.](../../screenshots/end-pause-question.png)
 
 - **Not yet** starts nothing and saves nothing. Closing the question, pressing **Esc** or tapping outside it does the same.
-- **End Lunch and start** or **Lunch is over, start** starts the match and ends the pause on your shiai-jo. The matches after it are expected earlier on every screen.
+- **End Lunch and start** or **Lunch is over, start** starts the match and ends the pause on your shiai-jo. The matches after it can be expected earlier on every screen.
 - **Start, Lunch comes after** starts the match and keeps the full pause expected after it.
 
 The same question comes up whether you tap **Start match** on the console or in a score editor. The **Scores** tab and page, the pools and the bracket ask too. So does a tap that starts a waiting match some other way, such as recording a kachinuki bout or adding a representative bout.

@@ -51,7 +51,7 @@ describe('a match planned after the pause', () => {
         expect(pauseEndQuestion(start('p1', 'Pool C · Match 1 · Hinata Takahashi vs Haruki Tanaka'), clockAt('12:40'))).toEqual({
             kind: 'ends',
             title: 'End Lunch on Shiaijo A?',
-            message: 'Lunch is expected until about 13:20 here. Starting Pool C · Match 1 · Hinata Takahashi vs Haruki Tanaka ends it now on Shiaijo A, and the matches after it are expected earlier on every screen. Other shiaijo keep their Lunch.',
+            message: 'Lunch is expected until about 13:20 here. Starting Pool C · Match 1 · Hinata Takahashi vs Haruki Tanaka ends it now on Shiaijo A, and the matches after it can be expected earlier on every screen. Other shiaijo keep their Lunch.',
             confirmLabel: 'End Lunch and start',
             cancelLabel: 'Not yet',
         });
@@ -194,7 +194,7 @@ describe('the pause is named as the organiser named it', () => {
         const { ends, ask } = wordsFor('Closing ceremony');
         expect(ends).toMatchObject({
             title: 'End Closing ceremony on Shiaijo A?',
-            message: 'Closing ceremony is expected until about 13:20 here. Starting this match ends it now on Shiaijo A, and the matches after it are expected earlier on every screen. Other shiaijo keep their Closing ceremony.',
+            message: 'Closing ceremony is expected until about 13:20 here. Starting this match ends it now on Shiaijo A, and the matches after it can be expected earlier on every screen. Other shiaijo keep their Closing ceremony.',
             confirmLabel: 'End Closing ceremony and start',
         });
         expect(ask).toMatchObject({
@@ -211,7 +211,7 @@ describe('the pause is named as the organiser named it', () => {
             const { ends, ask } = wordsFor(name);
             expect(ends).toMatchObject({
                 title: 'End the pause on Shiaijo A?',
-                message: 'The pause is expected until about 13:20 here. Starting this match ends it now on Shiaijo A, and the matches after it are expected earlier on every screen. Other shiaijo keep their pause.',
+                message: 'The pause is expected until about 13:20 here. Starting this match ends it now on Shiaijo A, and the matches after it can be expected earlier on every screen. Other shiaijo keep their pause.',
                 confirmLabel: 'End the pause and start',
             });
             expect(ask).toMatchObject({

@@ -2,7 +2,7 @@
 // filterMatchesByCourt, computeCourtPaceStats, CourtPacePanel, suggestRebalances.
 
 import { timeToMinutes } from './admin_schedule_utils.jsx';
-import { courtPaceLookup, paceClockNow, PaceTime, PACE_TICK_MS } from './court_pace.jsx';
+import { courtPaceLookup, paceClockNow, PaceTime, PACE_SHOW_THRESHOLD_MINUTES, PACE_TICK_MS } from './court_pace.jsx';
 import { courtQueueKey } from './court_queue.jsx';
 import { Icon } from './icon.jsx';
 
@@ -89,25 +89,38 @@ export function computeCourtPaceStats(byCourt, perMatchMinutes, nowMinutes) {
   });
 }
 
+// The minutes the panel shows a court behind: 0 when it is done, on track or
+// ahead.
+function shownLateness({ remainingCount, drift = 0 }) {
+  return remainingCount > 0 && drift >= PACE_SHOW_THRESHOLD_MINUTES ? drift : 0;
+}
+
+// Pick the heaviest court with remaining matches (highest positive load delta)
+// and the lightest target (most negative load delta) that is not shown behind
+// as late as, or later than, the source on the Court pace panel.
 export function suggestRebalances(perCourtStats, perMatchMinutes) {
   if (!perCourtStats || perCourtStats.length < 2 || !perMatchMinutes || perMatchMinutes <= 0) return null;
 
   let slowest = null;
-  let fastest = null;
-
   perCourtStats.forEach(stat => {
-    if (stat.remainingCount > 0) {
-      if (!slowest || stat.delta > slowest.delta) {
-        slowest = stat;
-      }
+    if (stat.remainingCount > 0 && (!slowest || stat.delta > slowest.delta)) {
+      slowest = stat;
     }
+  });
+  if (!slowest || slowest.delta <= 0) return null;
+
+  const sourceLate = shownLateness(slowest);
+  let fastest = null;
+  perCourtStats.forEach(stat => {
+    if (stat.court === slowest.court) return;
+    const targetLate = shownLateness(stat);
+    if (targetLate > 0 && targetLate >= sourceLate) return;
     if (!fastest || stat.delta < fastest.delta) {
       fastest = stat;
     }
   });
 
-  if (!slowest || !fastest || slowest.court === fastest.court) return null;
-  if (slowest.delta <= 0 || fastest.delta >= 0) return null;
+  if (!fastest || fastest.delta >= 0) return null;
 
   const n = Math.floor(Math.min(slowest.delta, Math.abs(fastest.delta)) / perMatchMinutes);
   if (n <= 0) return null;
@@ -154,17 +167,22 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tourn
   const populatedStats = stats.filter(s => s.completedCount + s.remainingCount > 0);
   if (populatedStats.length === 0) return null;
 
-  const suggestion = suggestRebalances(populatedStats, safeMatchDuration);
-
   const pace = courtPaceLookup(competitions, { ...clock, tournament, fallbackSlot: safeMatchDuration });
   // A court's pace today: its court-day for today, else its undated one (a
   // competition with no date set).
   const courtDayKey = (court) => [courtQueueKey(clock.today, court), courtQueueKey("", court)]
     .find(k => pace.driftByCourtDay.has(k));
 
+  const statsWithDrift = populatedStats.map(stat => {
+    const key = courtDayKey(stat.court);
+    return { ...stat, drift: key ? pace.driftByCourtDay.get(key) : 0 };
+  });
+
+  const suggestion = suggestRebalances(statsWithDrift, safeMatchDuration);
+
   const badgeStyle = (drift) => {
     const abs = Math.abs(drift);
-    if (abs < 5) return { color: "var(--ok-strong)", fontWeight: 600 };
+    if (abs < PACE_SHOW_THRESHOLD_MINUTES) return { color: "var(--ok-strong)", fontWeight: 600 };
     if (abs <= 20) return { color: "var(--warn)", fontWeight: 600 };
     return { color: "var(--danger)", fontWeight: 700 };
   };
@@ -172,7 +190,7 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tourn
   const statusLabel = (stat, drift) => {
     if (stat.remainingCount === 0) return <span style={{ color: "var(--ink-3)", fontWeight: 500 }}>Done</span>;
     const abs = Math.abs(drift);
-    if (abs < 5) return <span style={badgeStyle(drift)}>On track</span>;
+    if (abs < PACE_SHOW_THRESHOLD_MINUTES) return <span style={badgeStyle(drift)}>On track</span>;
     const dir = drift > 0 ? "behind" : "ahead";
     return <span style={badgeStyle(drift)}>{Math.round(abs)}m {dir}</span>;
   };
@@ -194,9 +212,8 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tourn
       {open && (
         <div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: 8, marginBottom: suggestion ? 12 : 0 }}>
-            {populatedStats.map(stat => {
+            {statsWithDrift.map(stat => {
               const key = courtDayKey(stat.court);
-              const drift = key ? pace.driftByCourtDay.get(key) : 0;
               const display = key ? pace.nextByCourtDay.get(key) : null;
 
               return (
@@ -205,7 +222,7 @@ export function CourtPacePanel({ byCourt, safeMatchDuration, competitions, tourn
                   <div style={{ color: "var(--ink-3)" }}>
                     {stat.completedCount}/{stat.completedCount + stat.remainingCount} done
                   </div>
-                  <div style={{ marginTop: 2 }}>{statusLabel(stat, drift)}</div>
+                  <div style={{ marginTop: 2 }}>{statusLabel(stat, stat.drift)}</div>
                   {display && (
                     <div style={{ marginTop: 2, color: "var(--ink-2)" }}>
                       Next <PaceTime display={display} fallback={display.text} />

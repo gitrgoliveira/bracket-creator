@@ -68,7 +68,7 @@ function endsQuestion({ name, court, label, until, elsewhere }) {
     return {
         kind: 'ends',
         title: `End ${pause} on Shiaijo ${court}?`,
-        message: `${name || 'The pause'} is expected until about ${until} here. Starting ${label || 'this match'} ends it now on Shiaijo ${court}, and the matches after it are expected earlier on every screen.`
+        message: `${name || 'The pause'} is expected until about ${until} here. Starting ${label || 'this match'} ends it now on Shiaijo ${court}, and the matches after it can be expected earlier on every screen.`
             + (elsewhere ? ` Other shiaijo keep their ${name || 'pause'}.` : ''),
         confirmLabel: `End ${pause} and start`,
         cancelLabel: 'Not yet',

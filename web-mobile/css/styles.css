@@ -798,6 +798,31 @@ a:hover {
   font-size: 11px;
 }
 
+@media (max-width: 720px) {
+  .running-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  /* Padding clears the 3px focus-visible ring (2px outline + 1px offset and
+     3px focus-ring shadow) that overflow-x would clip; the equal negative
+     margin keeps the row flush with the label. */
+  .running-strip__chips {
+    align-self: stretch;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+  }
+
+  .running-strip__chip,
+  .running-strip__more {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
 /* ---------- Page container ---------- */
 .page {
   padding: 24px 32px;
@@ -6118,6 +6143,35 @@ tbody .kq-row .kq-name {
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
+}
+
+/* With a mouse, a row with no score puts its shiaijo picker under the time and
+   round, so a narrow column gives it no line of its own. A row with a score, and
+   a touch screen, keep the layout above: stacked there, the row would be taller. */
+@media (pointer: fine) {
+  .tw-match:has(> .tw-match__actions > :only-child) {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 4px;
+  }
+
+  /* The column grows to fit the time box while the row holds it. */
+  .tw-match:has(> .tw-match__actions > :only-child):has(> .tw-match__meta > form) {
+    grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  }
+
+  .tw-match:has(> .tw-match__actions > :only-child) > .tw-match__players {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .tw-match:has(> .tw-match__actions > :only-child) > .tw-match__actions {
+    grid-column: 1;
+    width: auto;
+    align-self: start;
+    justify-content: flex-start;
+  }
 }
 
 .tw-match__court-btn {

@@ -421,6 +421,44 @@ describe('suggestRebalances', () => {
     // Math.min(4, |-3|) = 3. Math.floor(3 / 5) = 0.
     expect(suggestRebalances(stats, 5)).toBeNull();
   });
+
+  it('skips a target shown later than the source and suggests the next best', () => {
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 5 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 15 },
+      { court: 'C', remainingCount: 5, delta: -12, drift: 0 },
+    ], 5)).toEqual({ from: 'A', to: 'C', n: 2 });
+
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 10 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 10 },
+      { court: 'C', remainingCount: 5, delta: -12, drift: 6 },
+    ], 5)).toEqual({ from: 'A', to: 'C', n: 2 });
+  });
+
+  it('returns null when the only lighter target is shown as late as or later than the source', () => {
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 0 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 10 },
+    ], 5)).toBeNull();
+
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 10 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 10 },
+    ], 5)).toBeNull();
+  });
+
+  it('still suggests when both courts are on track or the target is ahead', () => {
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 2 },
+      { court: 'B', remainingCount: 5, delta: -12, drift: 4 },
+    ], 5)).toEqual({ from: 'A', to: 'B', n: 2 });
+
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: -10 },
+      { court: 'B', remainingCount: 5, delta: -12, drift: -5 },
+    ], 5)).toEqual({ from: 'A', to: 'B', n: 2 });
+  });
 });
 
 describe('CourtPacePanel timer', () => {

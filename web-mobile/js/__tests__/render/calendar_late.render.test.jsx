@@ -112,7 +112,9 @@ describe('the words of the expected finish', () => {
   it('are a line of the block, short in a narrow one, and none without an expected finish', () => {
     const line = (block) => drawn(<ExpectedFinishLine block={block} />).querySelector('.cal-block__late');
     expect(seen(line({ width: 265, height: 150, finish: finish(720, 740) }))).toBe('Now expected to finish ~12:20');
-    expect(seen(line({ width: 76, height: 150, finish: finish(715, 705) }))).toBe('Now ~11:45');
+    expect(seen(line({ width: 80, height: 150, finish: finish(715, 705) }))).toBe('Now ~11:45');
+    // A phone's 76 px lane: "Now ~11:45" would take two lines there.
+    expect(seen(line({ width: 76, height: 150, finish: finish(715, 705) }))).toBe('~11:45');
     expect(line({ width: 265, height: 150 })).toBeNull();
   });
 });

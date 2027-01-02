@@ -716,11 +716,11 @@ describe('admin_calendar pure layout helper', () => {
     });
     it('keeps the lines beside a raised block\'s Move button clear of it', () => {
       const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'css', 'styles.css'), 'utf8');
-      const fine = css.match(/@media \(pointer: fine\)\s*\{([\s\S]*?)\n\}/);
-      expect(fine).not.toBeNull();
-      expect(fine[1]).toMatch(/\.cal-block--movable:hover \.cal-block__content::before/);
-      expect(fine[1]).toMatch(/\.cal-block--movable:focus-within \.cal-block__content::before/);
-      expect(fine[1]).toMatch(/float:\s*right/);
+      const fine = [...css.matchAll(/@media \(pointer: fine\)\s*\{([\s\S]*?)\n\}/g)]
+        .map((m) => m[1]).find((body) => body.includes('.cal-block'));
+      expect(fine).toMatch(/\.cal-block--movable:hover \.cal-block__content::before/);
+      expect(fine).toMatch(/\.cal-block--movable:focus-within \.cal-block__content::before/);
+      expect(fine).toMatch(/float:\s*right/);
     });
   });
 

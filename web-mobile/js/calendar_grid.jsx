@@ -7,7 +7,7 @@
 // competition is expected to finish is calendar_pace.jsx's.
 
 import {
-  formatDayDate, isPartPause, laterBandCovers, oneLineFinish, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, withContentKeys,
+  formatDayDate, isPartPause, laterBandCovers, oneLineFinish, pauseBandText, pauseEnd, pauseLaneRuns, pauseLineName, pauseNameFit, pauseStart, runLanes, saysFinishShort, saysFinishTimeOnly, withContentKeys,
 } from './calendar_layout.jsx';
 import { overlaps, windowHolds } from './calendar_rules.jsx';
 import { PaceTime, estimateDisplay } from './court_pace.jsx';
@@ -163,7 +163,9 @@ export function ExpectedFinishLine({ block }) {
   if (!block.finish) return null;
   return (
     <div className="cal-block__late">
-      <ExpectedFinish finish={block.finish} words={saysFinishShort(block) ? 'Now' : undefined} />
+      {saysFinishTimeOnly(block)
+        ? <PaceTime display={estimateDisplay(block.finish.expected)} />
+        : <ExpectedFinish finish={block.finish} words={saysFinishShort(block) ? 'Now' : undefined} />}
     </div>
   );
 }

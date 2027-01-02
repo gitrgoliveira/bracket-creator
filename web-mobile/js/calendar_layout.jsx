@@ -54,6 +54,9 @@ const FINISH_WRAPPED_PX = 75;
 // finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 14 px
 // and the block's borders.
 const NAME_AND_FINISH_PX = 38;
+// The least width in view that holds "Now ~11:45" on one line: 61 px of words
+// beside the block's 19 px of border and padding.
+const NOW_LINE_PX = 80;
 // A short block's one line (oneLineFinish) keeps 48 px for its name, beside the
 // block's 15 px of border and padding and 6 px of gaps. At 12 px
 // "· 12:20, now ~12:55" is 107 px wide and "· Now ~12:55" 72 px.
@@ -979,6 +982,12 @@ export const isNarrowBlock = (block) => wordsWidth(block) < NARROW_BLOCK_PX;
  */
 export const saysFinishShort = (block) => isNarrowBlock(block)
   || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && wordsWidth(block) < FINISH_LINE_WIDTH_PX);
+
+/**
+ * Whether a block's expected-finish line says the time alone ("~11:45"): "Now
+ * ~11:45" would wrap, and a second line has no height in a short phone block.
+ */
+export const saysFinishTimeOnly = (block) => wordsWidth(block) < NOW_LINE_PX;
 
 /**
  * How a short block's one line says its expected finish after the name: 'start'

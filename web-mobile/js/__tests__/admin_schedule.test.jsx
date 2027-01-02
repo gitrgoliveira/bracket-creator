@@ -448,6 +448,23 @@ describe('suggestRebalances', () => {
     ], 5)).toBeNull();
   });
 
+  it('returns null when fractional drifts round to the same shown minutes behind', () => {
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 15.4 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 15.1 },
+    ], 5)).toBeNull();
+
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 15.4 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 14.6 },
+    ], 5)).toBeNull();
+
+    expect(suggestRebalances([
+      { court: 'A', remainingCount: 5, delta: 25, drift: 15.6 },
+      { court: 'B', remainingCount: 5, delta: -20, drift: 15.4 },
+    ], 5)).toEqual({ from: 'A', to: 'B', n: 4 });
+  });
+
   it('still suggests when both courts are on track or the target is ahead', () => {
     expect(suggestRebalances([
       { court: 'A', remainingCount: 5, delta: 25, drift: 2 },

@@ -6541,6 +6541,10 @@ tbody .kq-row .kq-name {
   font-style: italic;
 }
 
+.score-edit-row__notice {
+  grid-column: 1 / -1;
+}
+
 /* Score editor modal */
 /* mp-gmcg adapt (critique P1): the modal is a flex column and only the BODY
    scrolls, so the footer (Cancel / Record bout / End match) is ALWAYS
@@ -8200,9 +8204,11 @@ tbody .kq-row .kq-name {
 }
 
 /* Beside a competition's rail, a tablet's list is too narrow for the names
-   between the other columns: they take a line of their own under them. */
+   between the other columns: they take a line of their own under them, and
+   any barred-match notice keeps the same order so it stays under the names. */
 @media (min-width: 721px) and (max-width: 1000px) {
-  .workspace .score-edit-row__sides {
+  .workspace .score-edit-row__sides,
+  .workspace .score-edit-row__notice {
     grid-column: 1 / -1;
     order: 1;
   }

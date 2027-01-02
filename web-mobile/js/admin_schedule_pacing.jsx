@@ -90,9 +90,9 @@ export function computeCourtPaceStats(byCourt, perMatchMinutes, nowMinutes) {
 }
 
 // The minutes the panel shows a court behind: 0 when it is done, on track or
-// ahead.
+// ahead. Rounded to whole minutes so equal shown lateness compares equal.
 function shownLateness({ remainingCount, drift = 0 }) {
-  return remainingCount > 0 && drift >= PACE_SHOW_THRESHOLD_MINUTES ? drift : 0;
+  return remainingCount > 0 && drift >= PACE_SHOW_THRESHOLD_MINUTES ? Math.round(drift) : 0;
 }
 
 // Pick the heaviest court with remaining matches (highest positive load delta)

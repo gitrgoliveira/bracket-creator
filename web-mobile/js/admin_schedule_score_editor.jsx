@@ -324,7 +324,7 @@ export function AdminScoreEditor({ t, c, onEditScore, onMoveCourt, restrictToCom
                   (BarredMatchNotice, admin_scoring_shared.jsx) on its own full-
                   width row rather than squeezed into the 5-column grid. */}
               {isBarredMatch(m) && (
-                <div style={{ gridColumn: "1 / -1" }}>
+                <div className="score-edit-row__notice">
                   <BarredMatchNotice match={m} password={password} />
                 </div>
               )}

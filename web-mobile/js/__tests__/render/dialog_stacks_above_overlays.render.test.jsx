@@ -30,6 +30,22 @@ describe('DialogHost', () => {
     expect(backdrop).not.toBeNull();
     expect(backdrop.classList.contains('modal-backdrop--dialog')).toBe(true);
   });
+
+  // What a question changes is in its message, so a screen reader reads it with the title.
+  it('is described by its message, and by nothing when it has none', () => {
+    const { getByRole } = render(<DialogHost />);
+    act(() => { confirmDialog({ title: 'End Lunch?', message: 'Other shiaijo keep their pause.' }); });
+    expect(getByRole('dialog')).toHaveAccessibleDescription('Other shiaijo keep their pause.');
+    act(() => { confirmDialog({ title: 'Sure?' }); });
+    expect(getByRole('dialog')).not.toHaveAttribute('aria-describedby');
+  });
+});
+
+// A dialog taller than the screen scrolls instead of losing its title and buttons.
+describe('a tall dialog', () => {
+  it('is capped to the screen, its body shrinking and the card scrolling', () => {
+    expect(cssBlock(css, '.modal')).toMatch(/flex-direction:\s*column;[\s\S]*max-height:\s*calc\(100dvh - 40px\);[\s\S]*overflow:\s*hidden auto;/);
+  });
 });
 
 describe('the stacking order of the overlays', () => {

@@ -29,6 +29,7 @@ import { struckIppons, realIppons } from './result_slot.jsx';
 import { acceptTap, useArmedConfirm } from './tap_guard.jsx';
 import { useLatestRef } from './latest_ref.jsx';
 import { firstResultAsks, confirmFirstResult, firstResultKept } from './first_result_confirm.jsx';
+import { pauseEndFor } from './pause_end_confirm.jsx';
 // bc-evts: the board of a running match (tapBoardOf) is the server's copy with
 // this device's pending taps folded on, by the JS replay port.
 import { applyPending, assignMarks, APPLIED, BOUT_REMOVED, BOUT_REMOVED_MESSAGE } from './score_events.jsx';
@@ -2864,6 +2865,7 @@ export {
   submitDecisionRequest,
   makeSubmitDecision,
   confirmFirstResultFor,
+  pauseEndFor,
   nextEnchoPeriod,
   prevEnchoPeriod,
   initialEnchoPeriodsForMatch,

@@ -798,11 +798,13 @@ func (e *Engine) advanceKachinukiOnce(compID, matchID string) (bool, *KachinukiA
 				// The re-check holds the log equal to the snapshot, so lastIdx
 				// still names the bout Record bout closed.
 				bm.SubResults[lastIdx].Recorded = true
+				was := bracketStartStateOf(bm)
 				if out.Next != nil {
 					appendNextKachinukiBout(bm, *out.Next)
 					stamped = append(stamped, state.BoutGroup(bm.SubResults[lastNumberedBout(bm.SubResults)].Position), state.GroupResult)
 				}
 				bm.StampGroups(stamp, stamped...)
+				was.settleBracket(bm, false)
 				post = &KachinukiAdvance{
 					BoutLog:     append([]state.SubMatchResult(nil), bm.SubResults...),
 					ModifiedAt:  bm.ModifiedAt,
@@ -829,6 +831,7 @@ func (e *Engine) advanceKachinukiOnce(compID, matchID string) (bool, *KachinukiA
 				return errKachinukiAdvanceStale
 			}
 			parent.SubResults[lastIdx].Recorded = true
+			was := startStateOf(parent)
 			if out.Next != nil {
 				// Append the next bout. Appending means the encounter continues: the
 				// parent match must stay running with no match-level winner/decision.
@@ -841,6 +844,7 @@ func (e *Engine) advanceKachinukiOnce(compID, matchID string) (bool, *KachinukiA
 				stamped = append(stamped, state.BoutGroup(out.Next.Position), state.GroupResult)
 			}
 			parent.StampGroups(stamp, stamped...)
+			was.settle(parent, false)
 			post = &KachinukiAdvance{
 				BoutLog:     append([]state.SubMatchResult(nil), parent.SubResults...),
 				ModifiedAt:  parent.ModifiedAt,
@@ -2017,6 +2021,7 @@ func (e *Engine) reopenTargetStatusOfHome(tx state.StoreTx, compID, matchID stri
 }
 
 func reopenPoolMatch(m *state.MatchResult, reason string, targetStatus state.MatchStatus) {
+	was := startStateOf(m)
 	m.Status = targetStatus
 	m.Winner = ""
 	m.WinnerID = ""
@@ -2038,6 +2043,7 @@ func reopenPoolMatch(m *state.MatchResult, reason string, targetStatus state.Mat
 	// stamped with the server's clock, so a write stamped before the reopen
 	// cannot put any of them back.
 	m.StampGroups(serverNowMs(), reopenedPoolGroups...)
+	was.settle(m, false)
 }
 
 // reopenedPoolGroups and reopenedBracketGroups are the groups a reopen
@@ -2088,6 +2094,7 @@ var (
 // write stamped before the reopen is refused as superseded. If you add a
 // match-level verdict field a kachinuki result CAN carry, clear it here too.
 func reopenBracketMatch(bm *state.BracketMatch, reason string, targetStatus state.MatchStatus) {
+	was := bracketStartStateOf(bm)
 	bm.Status = targetStatus
 	bm.Winner = ""
 	bm.WinnerID = "" // bc-brid: the verdict's id half, cleared with the name.
@@ -2109,6 +2116,7 @@ func reopenBracketMatch(bm *state.BracketMatch, reason string, targetStatus stat
 	// here, so a write stamped before the reopen cannot put back any group
 	// it cleared (bc-mrgc).
 	bm.StampGroups(serverNowMs(), reopenedBracketGroups...)
+	was.settleBracket(bm, false)
 }
 
 // reopenBracketMatchKeepingTheFight is reopenBracketMatch for a reopen that
@@ -2916,6 +2924,8 @@ func bracketMatchToTeamResult(bm state.BracketMatch) *state.MatchResult {
 		// ModifiedAt lets MaybeAdvanceKachinuki re-check, under the write's
 		// lock, that the match it read is still the match it writes.
 		ModifiedAt: bm.ModifiedAt,
+		StartedAt:  bm.StartedAt,
+		EndedPause: bm.EndedPause,
 	}
 }
 

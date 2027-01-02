@@ -21,6 +21,7 @@ import {
   holdsUnsaved, confirmDiscardUnsaved,
   OWN_REFUSED,
   confirmFirstResultFor,
+  pauseEndFor,
 } from './admin_scoring_shared.jsx';
 import { firstResultAsks } from './first_result_confirm.jsx';
 import { REP_PICK } from './score_events.jsx';
@@ -484,6 +485,8 @@ export function useTeamSheetWrites({
         subResults,
         ...enchoBlock(),
         ...(opts.kachinukiBoutFinal ? { kachinukiBoutFinal: true } : {}),
+        // The answer about a pause a start carries (pauseEndFor).
+        ...(opts.endsPause === undefined ? {} : { endsPause: opts.endsPause }),
       };
     }
     // mp-gmcg: [End match] carries a context-derived outcome
@@ -680,9 +683,9 @@ export function useTeamSheetWrites({
   // changes the bout log, so the add is judged on a running match and a queued
   // match starts through the score path's court and eligibility checks. Handed
   // to the outbox in this tick, ahead of the add, so it is sent first; nothing
-  // waits for it (bc-evts).
-  const saveRunningSheet = () => {
-    const startPatch = buildPatch("running");
+  // waits for it (bc-evts). `endsPause` is the answer about a pause it carries.
+  const saveRunningSheet = (endsPause) => {
+    const startPatch = buildPatch("running", { endsPause });
     // An own Start like the Start button's (stage 5 review 7): the owner shows
     // it with the bouts it carries and reads its answer, so the move to
     // running it makes is never read as another device's, whatever the add
@@ -738,6 +741,22 @@ export function useTeamSheetWrites({
       }, () => { repFirstResultAskingRef.current = false; });
       return;
     }
+    // bc-late: then whether that start ends a pause, in the same way (the same
+    // ref: one question about this start is open at a time).
+    let { endsPause } = change;
+    if (preSave && endsPause === undefined) {
+      const pause = pauseEndFor(m);
+      if (pause.ask) {
+        if (repFirstResultAskingRef.current) return;
+        repFirstResultAskingRef.current = true;
+        pause.ask().then((answer) => {
+          repFirstResultAskingRef.current = false;
+          if (answer.start && mountedRef.current) runRepBoutChange({ ...change, endsPause: answer.endsPause });
+        }, () => { repFirstResultAskingRef.current = false; });
+        return;
+      }
+      ({ endsPause } = pause);
+    }
     setEditorErr("");
     // The change puts a finished match back to running on this sheet: its own
     // status write, so no draft is kept as if another device had reopened it.
@@ -757,7 +776,7 @@ export function useTeamSheetWrites({
     // change at once; the server's answer is adopted when it comes, unless a
     // later change has been made since (the token), and a refusal puts the
     // server's sheet back.
-    const presaved = preSave ? saveRunningSheet() : null;
+    const presaved = preSave ? saveRunningSheet(endsPause) : null;
     const token = ++repChangeTokenRef.current;
     const current = () => mountedRef.current && repChangeTokenRef.current === token;
     const refused = (msg) => {

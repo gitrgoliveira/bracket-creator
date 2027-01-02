@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect } from '@playwright/test';
+import { hhmm } from '../../screenshots/recipes/midday.mjs';
 import { isCoarse } from './pointer.mjs';
 import { dwell } from './pace.mjs';
 import { escape } from './text.mjs';
@@ -248,3 +249,28 @@ export async function holdAndDrag(page, loc, { dy, steps = 12 }) {
     await cdp.detach();
   }
 }
+
+// Standard 8-competitor names and dojos shared by the live-pace journeys.
+export const FIRST_NAMES = ['Aoi', 'Ben', 'Chie', 'Dan', 'Eri', 'Finn', 'Goro', 'Hana'];
+export const DOJOS = ['Gyokusen', 'Thames', 'Musashi', 'Seishinkan', 'Mumeishi', 'Hizen', 'Nordic', 'Berlin'];
+
+// Minutes after something that happened between two readings of the clock.
+export const after = ({ from, to }, plus) => ({ from: from + plus, to: to + plus });
+
+// What a time in that window may read as, rounded to the nearest minute.
+export function clocks({ from, to }) {
+  const out = [];
+  for (let m = Math.floor(from); m <= Math.ceil(to); m += 1) out.push(hhmm(m));
+  return out;
+}
+
+// What the server holds of the plan: every match's planned time, by competition
+// and match, and the tournament's pauses.
+export const storedPlan = (page) => page.evaluate(async () => {
+  const [comps, tournament] = await Promise.all([window.API.fetchCompetitions(), window.API.fetchTournament()]);
+  const times = {};
+  for (const c of comps) {
+    for (const m of [...(c.poolMatches || []), ...(c.bracket?.rounds || []).flat()]) times[`${c.id} ${m.id}`] = m.scheduledAt;
+  }
+  return { times, pauses: tournament.pauses };
+});

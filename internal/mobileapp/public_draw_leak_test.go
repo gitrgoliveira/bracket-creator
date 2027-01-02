@@ -195,8 +195,18 @@ func pdlView(route, compID string, body []byte) any {
 		// A hidden draft shows at its draw's planned times and shiaijo, so its
 		// windows, courts and whether they run past midnight may move with the
 		// organiser's plan; everything else, its lengthSource "estimate" above
-		// all, reads as before its draw.
+		// all, reads as before its draw. Its rows of today's matches (pace) are
+		// part of the view: before a draw there are none.
 		obj, _ := v.(map[string]any)
+		var rows []any
+		if pace, ok := obj["pace"].(map[string]any); ok {
+			all, _ := pace["rows"].([]any)
+			for _, r := range all {
+				if row, _ := r.(map[string]any); row["competitionId"] == compID {
+					rows = append(rows, row)
+				}
+			}
+		}
 		entries, _ := obj["competitions"].([]any)
 		for _, e := range entries {
 			if entry, _ := e.(map[string]any); entry["id"] == compID {
@@ -205,7 +215,7 @@ func pdlView(route, compID string, body []byte) any {
 					delete(p, "courts")
 					delete(p, "pastMidnight")
 				}
-				return entry
+				return map[string]any{"entry": entry, "pace": rows}
 			}
 		}
 		return "not on the calendar"
@@ -393,6 +403,9 @@ func (w *pdlWorld) lastEvent(t *testing.T, et EventType, compID string) historyE
 func buildPDLWorld(t *testing.T) *pdlWorld {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	// The drafts are on the fixture's day, so a hidden one would have rows on
+	// the public calendar if anything let them through.
+	leakClock(t)
 	store := newTempStore(t)
 	courts := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I"}
 	require.NoError(t, store.SaveTournament(&state.Tournament{
@@ -643,6 +656,32 @@ func TestPublicDrawLeak(t *testing.T) {
 				public := w.lw.viewerRead(t, c.id, nil)
 				assert.Regexp(t, c.numberRe(), public, "the public reads the %s draft %s's numbers", c.state, c.id)
 				assert.NotContains(t, public, `"drawHidden":true`, c.id)
+			}
+		}
+	})
+
+	t.Run("today's matches of a hidden draw are on the organiser's calendar alone", func(t *testing.T) {
+		rows := func(path string, headers map[string]string) map[string]int {
+			rec := w.lw.do(http.MethodGet, path, headers, nil)
+			require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+			var cal struct{ Pace engine.CalendarPace }
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &cal))
+			out := map[string]int{}
+			for _, row := range cal.Pace.Rows {
+				out[row.CompetitionID]++
+			}
+			return out
+		}
+		all := rows("/api/schedule/calendar", organiser)
+		for _, headers := range []map[string]string{nil, w.audiences[1].headers, organiser} {
+			public := rows("/api/viewer/calendar", headers)
+			for _, c := range w.comps {
+				require.NotZero(t, all[c.id], "premise: the organiser's calendar has rows of %s", c.id)
+				if c.state == pdlHidden {
+					assert.Zero(t, public[c.id], "the hidden draft %s has no row", c.id)
+				} else {
+					assert.Equal(t, all[c.id], public[c.id], "the %s draft %s has its rows", c.state, c.id)
+				}
 			}
 		}
 	})

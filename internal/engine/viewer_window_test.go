@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gitrgoliveira/bracket-creator/internal/domain"
 	"github.com/gitrgoliveira/bracket-creator/internal/state"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -477,7 +478,10 @@ type paceFinishedCases struct {
 			CompetitionID string            `json:"competitionId"`
 			Status        state.MatchStatus `json:"status"`
 			ScheduledAt   string            `json:"scheduledAt"`
+			StartedAt     *string           `json:"startedAt"`
 			FinishedAt    *string           `json:"finishedAt"`
+			Decision      string            `json:"decision"`
+			EndedPause    bool              `json:"endedPause"`
 		} `json:"matches"`
 		Kept []string `json:"kept"`
 	} `json:"cases"`
@@ -510,6 +514,10 @@ func TestViewerWindow_PaceFinishedCases(t *testing.T) {
 				if m.FinishedAt != nil {
 					mr.ModifiedAt = vwAt(t, table.Date, *m.FinishedAt).UnixMilli()
 				}
+				if m.StartedAt != nil {
+					mr.StartedAt = vwAt(t, table.Date, *m.StartedAt).UnixMilli()
+				}
+				mr.Decision, mr.EndedPause = m.Decision, m.EndedPause
 				if m.Status != state.MatchStatusRunning && m.Status != state.MatchStatusScheduled {
 					finished[m.CompetitionID+"/"+m.ID] = true
 				}
@@ -572,8 +580,8 @@ func TestViewerWindow_NextThreeCountOnlyListableMatches(t *testing.T) {
 		vwMatch("b5", "B", state.MatchStatusScheduled, "11:30"),
 		vwMatch("b6", "B", state.MatchStatusScheduled, "11:40"),
 	)}, now)
-	assert.Equal(t, []string{"b1", "b3", "b4", "b5"}, vwKept(w, "c1"),
-		"the placeholder match is not one of the next three; the fourth listable one is")
+	assert.Equal(t, []string{"b1", "b2", "b3", "b4", "b5"}, vwKept(w, "c1"),
+		"the placeholder match is not one of the next three; the fourth listable one is, and the placeholder stays for the estimate")
 
 	waiting := vwComp("c2", vwToday, "09:00",
 		vwMatch("d1", "D", state.MatchStatusScheduled, "11:00"))
@@ -600,6 +608,154 @@ func TestViewerWindow_NextThreeCountOnlyListableMatches(t *testing.T) {
 			}
 		})
 	}
+}
+
+// vwPlaceholder is a waiting match on court whose Aka side is still to come.
+func vwPlaceholder(id, court, scheduledAt string) state.MatchResult {
+	m := vwMatch(id, court, state.MatchStatusScheduled, scheduledAt)
+	m.SideA, m.SideAID = "Winner of r1-m0", ""
+	return m
+}
+
+// The estimate walks a court's waiting matches in queue order, each starting
+// no sooner than the one before it ends, so a match the board cannot list but
+// that comes before one it does is kept too (rule 3).
+func TestViewerWindow_KeepsTheMatchesSteppedOverForTheEstimate(t *testing.T) {
+	now := vwAt(t, vwToday, "10:00")
+
+	t.Run("every timed one before the third listed match, and none after it", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwPlaceholder("p1", "A", "11:00"),
+			vwPlaceholder("p2", "A", "11:10"),
+			vwMatch("w1", "A", state.MatchStatusScheduled, "11:20"),
+			vwPlaceholder("p3", "A", "11:30"),
+			vwMatch("w2", "A", state.MatchStatusScheduled, "11:40"),
+			vwMatch("w3", "A", state.MatchStatusScheduled, "11:50"),
+			vwPlaceholder("p4", "A", "12:00"),
+			vwMatch("w4", "A", state.MatchStatusScheduled, "12:10"),
+		)}, now)
+		assert.Equal(t, []string{"p1", "p2", "p3", "w1", "w2", "w3"}, vwKept(w, "c1"))
+	})
+
+	t.Run("one after the last listed match moves nothing the home shows", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwMatch("w1", "A", state.MatchStatusScheduled, "11:00"),
+			vwPlaceholder("p1", "A", "11:10"),
+		)}, now)
+		assert.Equal(t, []string{"w1"}, vwKept(w, "c1"))
+	})
+
+	t.Run("a barred or an untimed one takes no time on the court", func(t *testing.T) {
+		w := ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00",
+			vwBarred(vwPlaceholder("barred", "A", "11:00")),
+			vwMatch("w1", "A", state.MatchStatusScheduled, "11:10"),
+			vwPlaceholder("untimed", "A", ""),
+			vwMatch("w2", "A", state.MatchStatusScheduled, ""),
+		)}, now)
+		assert.Equal(t, []string{"w1", "w2"}, vwKept(w, "c1"))
+	})
+
+	t.Run("one of a competition whose matches are not called yet", func(t *testing.T) {
+		ready := vwComp("ready", vwToday, "09:00", vwMatch("d1", "A", state.MatchStatusScheduled, "11:00"))
+		ready.Comp.Status = state.CompStatusDrawReady
+		w := ViewerWindow([]ViewerWindowCompetition{
+			ready,
+			vwComp("c1", vwToday, "09:00", vwMatch("w1", "A", state.MatchStatusScheduled, "11:10")),
+		}, now)
+		assert.Equal(t, []string{"d1"}, vwKept(w, "ready"))
+		assert.Equal(t, []string{"w1"}, vwKept(w, "c1"))
+	})
+
+	t.Run("a stepped over match brings in no next round of its own", func(t *testing.T) {
+		done, sched := state.MatchStatusCompleted, state.MatchStatusScheduled
+		ko := vwKnockout([4]state.MatchStatus{done, done, done, done}, [4]state.MatchStatus{sched, sched}, sched)
+		w := ViewerWindow([]ViewerWindowCompetition{
+			ko,
+			vwComp("pools", vwToday, "08:00", vwMatch("w1", "B", state.MatchStatusScheduled, "14:20")),
+		}, now)
+		assert.True(t, w.Keeps("ko", "s0"))
+		assert.True(t, w.Keeps("ko", "s1"))
+		assert.False(t, w.Keeps("ko", "f"), "only a match the home can show brings in the round after it")
+		assert.False(t, w.Keeps("ko", "bronze"))
+	})
+}
+
+// Rule 5's two reasons to keep more than the last finish the pace reads, with
+// the exact cut: a kiken, fusenpai or fusensho recorded with no bout never
+// ends the walk back, and a match that ended a pause is always kept.
+func TestViewerWindow_FinishedMatchesThatSayWhetherThePauseIsOver(t *testing.T) {
+	finished := func(id, plannedAt, finishedAt string, with ...func(*state.MatchResult)) state.MatchResult {
+		m := vwMatch(id, "A", state.MatchStatusCompleted, plannedAt)
+		m.ModifiedAt = vwAt(t, vwToday, finishedAt).UnixMilli()
+		for _, f := range with {
+			f(&m)
+		}
+		return m
+	}
+	decided := func(d domain.Decision) func(*state.MatchResult) {
+		return func(m *state.MatchResult) { m.Decision = string(d) }
+	}
+	started := func(m *state.MatchResult) { m.StartedAt = vwAt(t, vwToday, "11:55").UnixMilli() }
+	endedPause := func(m *state.MatchResult) { started(m); m.EndedPause = true }
+	keptOf := func(matches ...state.MatchResult) []string {
+		matches = append(matches, vwMatch("w1", "A", state.MatchStatusScheduled, "15:00"))
+		return vwKept(ViewerWindow([]ViewerWindowCompetition{vwComp("c1", vwToday, "09:00", matches...)}, vwAt(t, vwToday, "13:00")), "c1")
+	}
+
+	for _, d := range []domain.Decision{
+		domain.DecisionKiken, domain.DecisionKikenVoluntary, domain.DecisionKikenInjury, domain.DecisionFusenpai, domain.DecisionFusensho,
+	} {
+		t.Run(string(d)+" never started: the walk goes on to the last bout", func(t *testing.T) {
+			assert.Equal(t, []string{"f2", "f3", "f4", "w1"}, keptOf(
+				finished("f1", "11:30", "11:41"),
+				finished("f2", "11:40", "11:52"),
+				finished("f3", "11:50", "12:10", decided(d)),
+				finished("f4", "12:00", "12:11", decided(d)),
+			))
+		})
+		t.Run(string(d)+" of a started match ends the walk", func(t *testing.T) {
+			assert.Equal(t, []string{"f2", "w1"}, keptOf(
+				finished("f1", "11:30", "11:41"),
+				finished("f2", "11:40", "12:00", started, decided(d)),
+			))
+		})
+	}
+
+	t.Run("a bout entered without a start ends the walk", func(t *testing.T) {
+		assert.Equal(t, []string{"f2", "w1"}, keptOf(
+			finished("f1", "11:30", "11:41"),
+			finished("f2", "11:40", "11:52", decided(domain.DecisionFought)),
+		))
+	})
+
+	t.Run("a match that ended a pause is kept however many finished after it", func(t *testing.T) {
+		assert.Equal(t, []string{"f1", "f4", "w1"}, keptOf(
+			finished("f0", "11:20", "11:31"),
+			finished("f1", "11:30", "12:05", endedPause),
+			finished("f2", "12:00", "12:15"),
+			finished("f3", "12:10", "12:25"),
+			finished("f4", "12:20", "12:35"),
+		))
+	})
+
+	t.Run("a knockout match is judged the same way", func(t *testing.T) {
+		done, sched := state.MatchStatusCompleted, state.MatchStatusScheduled
+		ko := vwKnockout([4]state.MatchStatus{done, done, done, done}, [4]state.MatchStatus{sched, sched}, sched)
+		q := ko.Bracket.Rounds[0]
+		for i, at := range []string{"09:40", "09:50", "10:00", "10:10"} {
+			q[i].ModifiedAt = vwAt(t, vwToday, at).UnixMilli()
+		}
+		q[0].EndedPause, q[0].StartedAt = true, q[0].ModifiedAt
+		q[3].Decision = string(domain.DecisionFusensho)
+		w := ViewerWindow([]ViewerWindowCompetition{
+			ko,
+			vwComp("pools", vwToday, "08:00", vwMatch("w1", "A", state.MatchStatusScheduled, "14:00")),
+		}, vwAt(t, vwToday, "10:30"))
+		assert.True(t, w.Keeps("ko", "q0"), "it ended a pause")
+		assert.False(t, w.Keeps("ko", "q1"))
+		assert.True(t, w.Keeps("ko", "q2"), "the last bout")
+		assert.True(t, w.Keeps("ko", "q3"))
+	})
 }
 
 // competitionUnderWayCases is testdata/competition_under_way_cases.json, which

@@ -2,7 +2,8 @@ import React from 'react';
 import { render, screen, cleanup, act, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
 import '../../ui.jsx';
-import { FIRST_READ_RETRY_MS } from '../../viewer_calendar.jsx';
+import { noteReadSeq } from '../../read_seq.jsx';
+import { FINISH_READ_EVERY_MS, FIRST_READ_RETRY_MS } from '../../viewer_calendar.jsx';
 
 let ViewerSchedule;
 beforeAll(async () => { ({ ViewerSchedule } = await import('../../viewer_schedule.jsx')); });
@@ -342,13 +343,247 @@ describe('the calendar on a wider screen', () => {
   });
 });
 
-describe('keeping the calendar current', () => {
-  it('reads again once for a burst of plan changes, never for a result', async () => {
+// What a competition is now expected to finish at (bc-late). The rule is
+// calendar_pace.jsx's and what the grid draws of it calendar_late.render.test.jsx's.
+describe('a competition running late or early', () => {
+  const DAY = '19-12-2026';
+  const at = (clock) => new Date(2026, 11, 19, ...clock.split(':').map(Number));
+  const row = (competitionId, court, scheduledAt, slotMinutes, more = {}) => ({
+    competitionId, competitionStartTime: scheduledAt, drawIndex: 1, court, scheduledAt, status: 'scheduled', slotMinutes, ...more,
+  });
+  const calendarOf = (competitions, rows, more = {}) => ({
+    available: true, days: [{ day: 1, date: DAY, breaks: [] }], courts: ['A', 'B', 'C'], competitions, pace: { date: DAY, rows }, ...more,
+  });
+  // Planned 09:30 to 12:00, its last match still waiting at 12:10: expected at 12:20.
+  const MEN = comp('m', "Men's Individual", 1, ['A', 'B'], 570, 720);
+  const LAST = row('m', 'A', '11:50', 10);
+  const LATE = calendarOf([MEN], [LAST]);
+  const T = { ...TOURNAMENT, date: DAY, durationDays: 1, courts: ['A', 'B', 'C'] };
+
+  const open = async (calendar, { clock = '12:10', width = 1280, tournament = T } = {}) => {
+    vi.setSystemTime(at(clock));
+    setWidth(width);
+    window.API.fetchViewerCalendar.mockResolvedValue(calendar);
+    const { container } = render(page({ tournament }));
+    await settle();
+    return container;
+  };
+  const seen = (el) => {
+    if (!el) return null;
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('.sr-only').forEach((s) => s.remove());
+    return copy.textContent;
+  };
+  const NOTHING_LATE = '.pubcal-row__late, .cal-block__late, .cal-late-tail, .cal-late-key, .pace-projected';
+
+  it('is said on a line of its own in the phone list, under the plan', async () => {
+    const container = await open(calendarOf([MEN, comp('w', "Women's Individual", 1, ['C'], 780, 840)], [LAST, row('w', 'C', '13:50', 10)]), { width: 390 });
+    const texts = [...container.querySelectorAll('.pubcal-row')].map((r) => [...r.querySelectorAll('.pubcal-row__sub')].map(seen));
+    expect(texts).toEqual([
+      ['Shiaijo A and B, until 12:00', 'Now expected to finish ~12:20'],
+      ['Shiaijo C, until 14:00'],
+    ]);
+    expect(container.querySelector('.pubcal-row__late').textContent).toContain('about 12:20');
+  });
+
+  it('is said in a block of the timetable, with a tail and the key, and the block stays on the plan', async () => {
+    const container = await open(LATE);
+    const block = screen.getByTestId('cal-block');
+    expect(seen(block.querySelector('.cal-block__late'))).toBe('Now expected to finish ~12:20');
+    expect(block.querySelector('.cal-block__time').textContent).toBe('09:30 to 12:00');
+    expect(block.querySelector('.cal-block__time').nextElementSibling.className).toBe('cal-block__late');
+    expect(block.style.height).toBe('150px');
+    expect([...container.querySelectorAll('.cal-late-tail')].map((t) => t.style.height)).toEqual(['20px']);
+    expect(container.querySelector('.cal-late-key')).toHaveTextContent('Expected to finish late');
+  });
+
+  it('is spoken once, straight after the planned times', async () => {
+    await open(LATE);
+    const block = screen.getByTestId('cal-block');
+    const said = [...block.children].filter((c) => c.getAttribute('aria-hidden') !== 'true').map((c) => c.textContent);
+    expect(said).toEqual(["Men's Individual, Sat 19 Dec, Shiaijo A and B, 09:30 to 12:00. Now expected to finish about 12:20."]);
+  });
+
+  it('has the same words early, and no tail or key', async () => {
+    const done = row('m', 'A', '11:40', 10, { drawIndex: 0, status: 'completed', startedAt: at('11:31').getTime(), modifiedAt: at('11:41').getTime() });
+    const container = await open(calendarOf([MEN], [done, LAST]), { clock: '11:41' });
+    expect(seen(container.querySelector('.cal-block__late'))).toBe('Now expected to finish ~11:51');
+    expect(container.querySelector('.cal-late-tail, .cal-late-key')).toBeNull();
+  });
+
+  it('is said in two words in a narrow block', async () => {
+    const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+    const container = await open({ ...calendarOf([comp('m', 'Men', 1, ['A'], 570, 720)], [LAST]), courts });
+    expect(seen(container.querySelector('.cal-block__late'))).toBe('Now ~12:20');
+  });
+
+  it('is said by the tail of a block with room for one line, or in that line when the tail is too short', async () => {
+    const short = calendarOf([comp('v', 'Veterans', 1, ['A'], 680, 720)], [row('v', 'A', '11:50', 10)]);
+    const line = (container) => seen(container.querySelector('.cal-block__name'));
+    const tall = await open(short);
+    expect(seen(tall.querySelector('.cal-late-tail'))).toBe('Now ~12:20');
+    expect(line(tall)).toBe('Veterans · 11:20 to 12:00');
+    expect(tall.querySelector('.cal-block__name').className).not.toContain('cal-block__name--with-finish');
+    cleanup();
+    const low = await open(short, { clock: '12:00' });
+    expect(seen(low.querySelector('.cal-late-tail'))).toBe('');
+    expect(line(low)).toBe('Veterans · 11:20, now ~12:10');
+    expect(low.querySelector('.cal-block__name').className).toContain('cal-block__name--with-finish');
+    expect(low.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+  });
+
+  it('says only the expected time after the name on a narrow short block, keeping the spoken text', async () => {
+    const courts = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'];
+    const short = { ...calendarOf([comp('v', 'Veterans', 1, ['A'], 680, 720)], [row('v', 'A', '11:50', 10)]), courts };
+    const container = await open(short, { clock: '12:00' });
+    const name = container.querySelector('.cal-block__name');
+    expect(name.className).toContain('cal-block__name--with-finish');
+    expect(name.querySelector('.cal-block__name-text').textContent).toBe('Veterans');
+    expect(seen(name)).toBe('Veterans · ~12:10');
+    expect(container.querySelector('[data-testid="cal-block"] > .sr-only').textContent)
+      .toBe('Veterans, Sat 19 Dec, Shiaijo A, 11:20 to 12:00. Now expected to finish about 12:10.');
+    cleanup();
+    const tall = await open(short, { clock: '12:10' });
+    expect(tall.querySelector('.cal-block__name').className).not.toContain('cal-block__name--with-finish');
+  });
+
+  it('allows for the pauses of the tournament', async () => {
+    const calendar = calendarOf([comp('m', 'Men', 1, ['A'], 570, 790)], [LAST, row('m', 'A', '13:00', 10, { drawIndex: 2 })]);
+    const lunch = { name: 'Lunch', day: 0, start: '12:00', length: '1h' };
+    const without = await open(calendar);
+    expect(seen(without.querySelector('.cal-block__late'))).toBeNull();
+    cleanup();
+    const container = await open(calendar, { tournament: { ...T, pauses: [lunch] } });
+    expect(seen(container.querySelector('.cal-block__late'))).toBe('Now expected to finish ~13:30');
+  });
+
+  it.each([390, 1280])('is not said under 5 minutes, of another day or of a hidden draw (%i px wide)', async (width) => {
+    for (const [calendar, clock] of [
+      [LATE, '11:54'],
+      [{ ...LATE, pace: { date: '18-12-2026', rows: [LAST] } }, '12:10'],
+      // The server sends no rows of a hidden draw.
+      [calendarOf([{ ...MEN, placement: { ...MEN.placement, lengthSource: 'estimate' } }], []), '12:10'],
+    ]) {
+      const container = await open(calendar, { clock, width });
+      expect(container.textContent).toContain("Men's Individual");
+      expect(container.querySelector(NOTHING_LATE)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it('moves on with the clock, without a new read', async () => {
+    const container = await open(LATE, { width: 390 });
+    await settle(10 * 60 * 1000);
+    expect(seen(container.querySelector('.pubcal-row__late'))).toBe('Now expected to finish ~12:30');
+    expect(window.API.fetchViewerCalendar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reading again after results', () => {
+  const reads = () => window.API.fetchViewerCalendar.mock.calls.length;
+  const send = (...events) => act(() => events.forEach((e) => onEvent(e)));
+  const match = (seq, status, more = {}) => ({
+    type: 'match_updated', seq, data: { competitionId: 'm', matchId: 'p1', result: { id: 'p1', status, court: 'A', scheduledAt: '11:50', ...more } },
+  });
+  // This page's moment is 30 s into each minute, and a read the gate sends
+  // waits 1150 ms, the middle of its own spread.
+  const MOMENT = FINISH_READ_EVERY_MS / 2;
+  const SENT = 1200;
+  const open = async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
     render(page());
     await settle();
-    expect(window.API.fetchViewerCalendar).toHaveBeenCalledTimes(1);
-    act(() => { for (let i = 1; i <= 5; i++) onEvent({ type: 'match_updated', seq: i }); });
-    await settle(5000);
+    expect(reads()).toBe(1);
+  };
+
+  it('waits for the page\'s own moment of the minute, and reads once for all of them', async () => {
+    await open();
+    send(match(1, 'running'), match(2, 'completed'));
+    await settle(MOMENT - 1);
+    expect(reads()).toBe(1);
+    await settle(SENT);
+    expect(reads()).toBe(2);
+    // Results all through the next minute wait for the same moment of it.
+    send(match(3, 'running'));
+    await settle(10000);
+    send(match(4, 'completed'));
+    await settle(FINISH_READ_EVERY_MS - 10000 - SENT);
+    expect(reads()).toBe(2);
+    await settle(SENT);
+    expect(reads()).toBe(3);
+  });
+
+  it('is another moment on another page', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.1);
+    render(page());
+    await settle();
+    send(match(1, 'running'));
+    await settle(FINISH_READ_EVERY_MS / 10 - 1);
+    expect(reads()).toBe(1);
+    await settle(SENT);
+    expect(reads()).toBe(2);
+  });
+
+  it('reads nothing in a minute with nothing new, nor for the taps of a running match', async () => {
+    await open();
+    await settle(5 * FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(1);
+    send(match(1, 'running'));
+    await settle(FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(2);
+    send(match(2, 'running', { ipponsA: ['M'] }), match(3, 'running', { ipponsA: ['M', 'K'] }));
+    await settle(FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(2);
+  });
+
+  it.each([
+    ['a competition completed', { type: 'competition_completed', seq: 1, data: { competitionId: 'm' } }],
+    ['a competitor barred or let back in', { type: 'competitor_status_updated', seq: 1, data: { competitionId: 'm' } }],
+    ['a change that names no match', { type: 'match_updated', seq: 1, data: { competitionId: 'm' } }],
+    ['several matches in one push', { type: 'match_updated', seq: 1, data: { competitionId: 'm', results: [{ id: 'p1', status: 'completed', court: 'A' }] } }],
+  ])('reads after %s', async (_, event) => {
+    await open();
+    send(event);
+    await settle(MOMENT - 1);
+    expect(reads()).toBe(1);
+    await settle(SENT);
+    expect(reads()).toBe(2);
+  });
+
+  it('reads nothing for a match of a hidden draw', async () => {
+    await open();
+    send({ type: 'match_updated', seq: 1 });
+    await settle(2 * FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(1);
+  });
+
+  it('does not read again when a change to the plan already brought the result', async () => {
+    await open();
+    window.API.fetchViewerCalendar.mockImplementation(async () => noteReadSeq({ ...CALENDAR }, { headers: new Headers({ 'X-Event-Seq': '2' }) }));
+    send(match(1, 'completed'), { type: 'schedule_updated', seq: 2 });
+    await settle(SENT);
+    expect(reads()).toBe(2);
+    await settle(2 * FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(2);
+  });
+
+  it('does not read again for a result the stream\'s own restart already read', async () => {
+    await open();
+    window.API.fetchViewerCalendar.mockImplementation(async () => noteReadSeq({ ...CALENDAR }, { headers: new Headers({ 'X-Event-Seq': '3' }) }));
+    send(match(900, 'completed'));
+    // A restarted server counts its events from 1 again.
+    act(() => { onStatus('error'); onStatus('open'); });
+    await settle(SENT);
+    expect(reads()).toBe(2);
+    await settle(2 * FINISH_READ_EVERY_MS);
+    expect(reads()).toBe(2);
+  });
+});
+
+describe('keeping the calendar current', () => {
+  it('reads again once for a burst of plan changes, within 2 seconds', async () => {
+    render(page());
+    await settle();
     expect(window.API.fetchViewerCalendar).toHaveBeenCalledTimes(1);
     act(() => { for (let i = 6; i <= 9; i++) onEvent({ type: 'schedule_updated', seq: i }); });
     expect(window.API.fetchViewerCalendar).toHaveBeenCalledTimes(1);

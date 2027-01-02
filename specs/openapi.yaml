@@ -6220,6 +6220,17 @@ paths:
           for the court, so a shiaijo running two bouts keeps taking writes
           to both.
 
+          `endsPause: true` (also request-only, never stored under this name)
+          is the operator's answer, as they start the match, that the pause on
+          its shiaijo is over. It is also sent, with no question, when a match
+          planned before a pause is started after that pause is already over on
+          the shiaijo, so the pause does not come back if the match that ended
+          it is sent back to the queue. A write that takes the match from
+          waiting to running keeps it as the match's `endedPause`; on any other
+          write it is ignored. A start without it is never refused. An
+          anonymous self-run participant's `endsPause` is ignored, and their
+          start lands.
+
           `confirmLots: true` (also request-only, never stored) is the
           organiser's "Replace the lots": a tie-breaker the organiser's lots
           settled (the lots are drawn outside the app and entered by the
@@ -10259,6 +10270,12 @@ paths:
         waits for pauses on its own shiaijo and for feeder matches, and it is
         timed from the competition's start without reading the other
         competitions' floors.
+
+        `pace` holds a row, hidden draws included, for each of today's waiting
+        and running matches that are on a shiaijo, and for the finished ones the
+        estimate needs. The rows are for working out when a competition is now
+        expected to finish. A competition whose matches cannot be read has no
+        rows.
       security:
         - TournamentPassword: []
       responses:
@@ -10416,11 +10433,18 @@ paths:
         reaches the answer, but its times can show that the draw is made: they
         can change then, and each shiaijo can get its own finish.
 
+        `pace` holds a row for each of today's waiting and running matches that
+        are on a shiaijo, and for the finished ones the estimate needs, for
+        working out when a competition is now expected to finish. A row names no
+        competitor and no match. A competition whose draw is hidden has no rows,
+        even when the calendar is published. A competition whose matches cannot
+        be read has none either.
+
         Every caller reads the same answer, the organiser included.
 
-        `available` is false, with every list empty, when the tournament has no
-        days, or when the calendar is not published and no competition may be
-        shown.
+        `available` is false, with every list empty and no `pace`, when the
+        tournament has no days, or when the calendar is not published and no
+        competition may be shown.
       parameters:
         - $ref: '#/components/parameters/OptionalTournamentPassword'
         - $ref: '#/components/parameters/RevealKey'
@@ -10696,9 +10720,17 @@ paths:
         planned time is at most 30 minutes from the server's clock, overdue
         ones included; per court of the window's day the next three waiting
         matches in court order that no withdrawal bars and whose sides are both
-        known, of a competition whose matches are called; the next-round
+        known, of a competition whose matches are called, together with the
+        timed matches no withdrawal bars that come before one of them but
+        cannot be listed yet (a "Winner of ..." side, or a competition whose
+        matches are not called), because the home's estimated start times
+        count them; the next-round
         bracket match a kept match feeds, with its "Winner of ..." sides; and
-        per court the finished matches the home's estimated start times read.
+        per court the finished matches the estimated start times read: from
+        the last in court order back to the last one with a bout that finished
+        at or after its planned start and was not started before it, going on
+        past a kiken, fusenpai or fusensho of a match that was never started,
+        and every match with `endedPause`.
         The window's day is the earliest date, today or later, that still
         holds a running or waiting match. When there is none, it is the latest
         date, today or later, that holds a finished match of a competition
@@ -14076,6 +14108,31 @@ components:
             write carries is ignored.
         replacedResult:
           $ref: '#/components/schemas/ReplacedResult'
+        startedAt:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >
+            When the match started (server-relative unix ms): the stamp of the
+            write that put it on the court. A finish, a correction, the next
+            kachinuki bout, a reopen of a started match and a court move of a
+            finished one keep it; a match left waiting has none. Absent on a
+            finished match whose result was entered without being started, on
+            one finished before this field was stored, and on a running one
+            from an old file that held no stamp. Settled by the server; a value
+            a write carries is ignored.
+        endedPause:
+          type: boolean
+          readOnly: true
+          description: >
+            True when the operator, starting this match, answered that the
+            pause on its shiaijo was over (`endsPause` on the score write).
+            Also true, with no question asked, when a match planned before a
+            pause is started after that pause is already over on the shiaijo,
+            so the pause does not come back if the match that ended it is sent
+            back to the queue.
+            Kept and dropped with `startedAt`; absent otherwise. Settled by the
+            server; a value a write carries is ignored.
         groupStamps:
           type: object
           readOnly: true
@@ -14660,6 +14717,15 @@ components:
           description: See MatchResult.turnedAway.
         replacedResult:
           $ref: '#/components/schemas/ReplacedResult'
+        startedAt:
+          type: integer
+          format: int64
+          readOnly: true
+          description: See MatchResult.startedAt.
+        endedPause:
+          type: boolean
+          readOnly: true
+          description: See MatchResult.endedPause.
         placeholderA:
           type: string
           readOnly: true
@@ -15491,6 +15557,85 @@ components:
           items:
             type: string
           description: Ids of competitions whose settings could not be read, so they are not on the calendar.
+        pace:
+          $ref: '#/components/schemas/CalendarPace'
+
+    CalendarPace:
+      type: object
+      description: >
+        Today's matches, as the estimate of when each competition will finish
+        reads them. Worked out when asked for; nothing is stored.
+      required: [date, rows]
+      properties:
+        date:
+          type: string
+          description: The server's today, DD-MM-YYYY. On any other day the rows are out of date.
+        rows:
+          type: array
+          description: >
+            One row for each waiting and running match of the competitions dated
+            today, and for the finished matches the estimate needs, not for all
+            of them. A match with no shiaijo has no row. Empty when there are
+            none.
+          items:
+            $ref: '#/components/schemas/CalendarPaceRow'
+
+    CalendarPaceRow:
+      type: object
+      description: >
+        One match. It holds no name, no match id and no side, and does not say
+        which decision ended the match.
+      required: [competitionId, competitionStartTime, drawIndex, court, scheduledAt, status, slotMinutes]
+      properties:
+        competitionId: { type: string }
+        competitionStartTime:
+          type: string
+          description: The competition's start time, 'HH:MM'. Empty when it has none.
+        drawIndex:
+          type: integer
+          description: The match's place in its competition's draw, from 0.
+        court: { type: string }
+        scheduledAt:
+          type: string
+          description: The planned time, 'HH:MM'. Empty when it has none.
+        status:
+          type: string
+          enum: [scheduled, running, completed]
+        slotMinutes:
+          type: integer
+          description: The minutes the plan gives the match.
+        barred:
+          type: boolean
+          description: >
+            True for a waiting match that cannot be played because a side has
+            withdrawn or is barred. Omitted otherwise.
+        modifiedAt:
+          type: integer
+          format: int64
+          description: >
+            The match's last-write stamp (server-relative unix ms), which for a
+            finished match is when it finished. Omitted when not known.
+        startedAt:
+          type: integer
+          format: int64
+          description: >
+            When the match started (server-relative unix ms). Omitted when none
+            is stored (see MatchResult.startedAt).
+        endedPause:
+          type: boolean
+          description: >
+            True when the operator started the match with the answer that the
+            pause on its shiaijo was over. Also true, with no question asked,
+            when a match planned before a pause is started after that pause is
+            already over on the shiaijo. Omitted otherwise.
+        noBout:
+          type: boolean
+          description: >
+            True for a match that was never started and was decided by a kiken,
+            fusenpai or fusensho, so it took no time. Omitted otherwise.
+        preview:
+          type: boolean
+          description: True for a knockout match still waiting for its pools. Omitted otherwise.
 
     PublicCalendar:
       type: object
@@ -15498,7 +15643,9 @@ components:
       properties:
         available:
           type: boolean
-          description: False when there is no calendar to show; every list is then empty.
+          description: False when there is no calendar to show; every list is then empty and `pace` is absent.
+        pace:
+          $ref: '#/components/schemas/CalendarPace'
         days:
           type: array
           items:

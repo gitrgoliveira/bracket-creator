@@ -224,6 +224,7 @@ async function runRecipe(browser, recipe, ctx) {
   const isVideo = recipe.capture === 'video';
   const context = await browser.newContext({
     ...CONTEXT_DEFAULTS,
+    ...(fixture.timezoneId ? { timezoneId: fixture.timezoneId } : {}),
     viewport: recipe.viewport,
     deviceScaleFactor: recipe.dpr || 1,
     // A phone with a touch screen (`touch: true`): the page matches

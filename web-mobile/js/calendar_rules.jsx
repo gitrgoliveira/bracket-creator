@@ -3,6 +3,7 @@
 // Go owners:
 //   internal/engine:
 //     - skipBreaks, dayClock.skip, dayClock.firstOpen (scheduler_slots.go)
+//     - pausesOnDay, dayBreaks (scheduler_slots.go): tournamentStops
 //     - pastMidnight, Overlaps (calendar.go)
 //     - ParseClockTime, ParseDurationMinutes (scheduler_slots.go)
 //   internal/state:
@@ -15,7 +16,8 @@
 // empty list holds none). The calendar's breaks carry the columns a pause
 // holds, and leave the list out when it holds every column.
 
-import { blockMinutes, parseClock } from './pause_rules.jsx';
+import { blockMinutes, parseClock, pauseHeldCourts, pauseStopsMatches } from './pause_rules.jsx';
+import { deriveTournamentDays } from './tournament_days.jsx';
 
 export { blockMinutes };
 
@@ -101,6 +103,51 @@ export function firstOpen(t, breaks, courts) {
   const list = Array.isArray(courts) ? courts : [];
   if (list.length === 0) return skipBreaks(t, breaks, '');
   return Math.min(...list.map((court) => skipBreaks(t, breaks, court)));
+}
+
+/**
+ * When shiaijo court stands still, from pause windows that may carry a name:
+ * the windows that hold it, by start, those that overlap or touch joined into
+ * one { start, end, name }. A joined stop is named after the pause that ends
+ * last. A time skipBreaks moves on that shiaijo is a time inside a stop, and it
+ * moves to the stop's end.
+ */
+export function courtStops(windows, court) {
+  const held = (Array.isArray(windows) ? windows : [])
+    .filter((w) => windowHolds(w, court))
+    .sort((a, b) => a.start - b.start);
+  const stops = [];
+  for (const { start, end, name = '' } of held) {
+    const last = stops[stops.length - 1];
+    if (!last || start > last.end) {
+      stops.push({ start, end, name });
+    } else if (end > last.end) {
+      last.end = end;
+      last.name = name;
+    }
+  }
+  return stops;
+}
+
+/**
+ * The stops of shiaijo court on the day dated date: the tournament's pauses
+ * that stop matches, apply on that day, can be read and hold the shiaijo, as
+ * Go's dayBreaks and Tournament.PauseHolds choose them, joined by courtStops.
+ */
+export function tournamentStops(tournament, date, court) {
+  const pauses = Array.isArray(tournament?.pauses) ? tournament.pauses : [];
+  const day = pauseDayIndex(deriveTournamentDays(tournament?.date, tournament?.durationDays), date);
+  const windows = [];
+  for (const pause of pauses) {
+    const pauseDay = pause.day ?? 0;
+    if (!pauseStopsMatches(pause) || (pauseDay !== 0 && pauseDay !== day)) continue;
+    if (pauseHeldCourts(pause, [court], tournament.courts).length === 0) continue;
+    const start = parseClockTime(pause.start);
+    const length = blockMinutes(pause.length);
+    if (start === null || length === 0) continue;
+    windows.push({ start, end: start + length, name: (pause.name || '').trim() });
+  }
+  return courtStops(windows, court);
 }
 
 /**

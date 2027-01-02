@@ -38,9 +38,10 @@ type StampedFile struct {
 var FingerprintStampedFiles = []StampedFile{
 	{
 		// A decision re-sent at a new stamp moves all three; a rescore that
-		// changes nothing moves none of them.
+		// changes nothing moves none of them. StartedAt is a stamp too: what
+		// it says of the match, that it has started, its status says as well.
 		Name:   "pool-matches.csv",
-		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion"},
+		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion", "StartedAt"},
 		parse: func(_ string, raw []byte) (any, error) {
 			results, err := parsePoolMatchesBytes(raw)
 			return &results, err
@@ -49,7 +50,7 @@ var FingerprintStampedFiles = []StampedFile{
 	},
 	{
 		Name:   "bracket.json",
-		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion"},
+		Fields: []string{"ModifiedAt", "GroupStamps", "ScoreVersion", "StartedAt"},
 		parse:  func(_ string, raw []byte) (any, error) { return parseBracketBytes(raw) },
 		encode: func(v any) ([]byte, error) { return json.MarshalIndent(v.(*Bracket), "", "  ") },
 	},

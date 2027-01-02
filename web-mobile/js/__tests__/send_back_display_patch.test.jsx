@@ -96,6 +96,18 @@ describe('a queued send back is published on the court\'s channel (bc-stpf)', ()
     warn.mockRestore();
   });
 
+  it('a refused send back puts back the start the scheduled copy cleared', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    global.fetch = reply(400, { error: 'invalid request' });
+    const match = runningBout({ startedAt: 123456, endedPause: true });
+    const res = await API.revertMatchToQueue('c1', 'm1', 'pw', { match });
+    await expect(res.settled).rejects.toThrow(/invalid request/);
+    await flush();
+    const [, , putBack] = patchesFor(publish, 'm1')[1];
+    expect(putBack).toMatchObject({ status: 'running', startedAt: 123456, endedPause: true });
+    warn.mockRestore();
+  });
+
   it('a plain refusal publishes the bout running again', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     global.fetch = reply(400, { error: 'invalid request' });

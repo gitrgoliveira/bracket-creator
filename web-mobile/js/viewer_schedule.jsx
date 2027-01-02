@@ -629,7 +629,7 @@ export function ViewerSchedule({ tournament, onBack, tweaks, paceLookup, waiting
         {hasCalendar && <ScheduleTabs shown={shownTab} onPick={setTab} />}
         <div className="viewer__body" {...panelProps}>
           {shownTab === "calendar" ? (
-            <ViewerCalendar calendar={calendar} failed={calendarFailed} sseConnected={sseConnected} />
+            <ViewerCalendar calendar={calendar} tournament={tournament} failed={calendarFailed} sseConnected={sseConnected} />
           ) : waiting ? (
             <>
               {!sseConnected && <OfflineBanner />}

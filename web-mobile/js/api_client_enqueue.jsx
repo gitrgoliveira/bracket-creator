@@ -178,7 +178,10 @@ export function _isFollowed(key) {
 // RUNNING write takes the place of a running one only: never of a queued
 // Finish or correction. A Finish or correction may take the place of either
 // (a later Finish, or the editor's Retry re-sending the queued one, is the
-// same result restated, not a second one). A LINEUP save joins the queued save
+// same result restated, not a second one), except of a running write that says
+// the pause is over (`endsPause`): only a match going from waiting to running
+// keeps that answer, so a Finish in its place would lose it. A LINEUP save
+// joins the queued save
 // of the same lineup (the base names the lineup): _placeWrite makes the one
 // entry say what both changed. A decision is never replaced,
 // and nothing coalesces across one, nor into an entry already being sent.
@@ -213,6 +216,7 @@ function _coalesceTarget(base, descriptor) {
     if (descriptor.kind !== 'score') return null;
     if (prev.kind !== 'score') return null;
     if (prev.terminal && !descriptor.terminal) return null;
+    if (descriptor.terminal && !prev.terminal && prev.payload && prev.payload.endsPause) return null;
     if (_entryStamp(descriptor) < _entryStamp(prev)) return null;
     return last;
 }
@@ -391,7 +395,8 @@ export function _commitEnqueue(base, descriptor, beforeFlush, { nextTick = false
 // _placeWrite: the key a new write about `base` goes under. When it coalesces
 // (_coalesceTarget), it takes the queued entry's key and carries what that
 // write said that a later write must not lose: the groups a score write
-// changed (_claimingQueuedGroups), a confirmed forceCourt if either carried it,
+// changed (_claimingQueuedGroups), a confirmed forceCourt if either carried it, a
+// yes to "is the pause over?" (endsPause) likewise,
 // and, for a running write, a pending kachinukiBoutFinal (enqueueRunningWrite's
 // comment says why); a lineup save the positions the queued save changed
 // (joinQueuedLineupSave). Otherwise it is a new entry, after the others in
@@ -442,6 +447,11 @@ function _placeWrite(base, descriptor) {
     }
     if ((prev.payload && prev.payload.forceCourt) || (descriptor.payload && descriptor.payload.forceCourt)) {
         payload = { ...payload, forceCourt: true };
+    }
+    // The operator's answer that the pause is over stands for the write that
+    // takes the start's place, which is then the one that starts the match.
+    if ((prev.payload && prev.payload.endsPause) || (descriptor.payload && descriptor.payload.endsPause)) {
+        payload = { ...payload, endsPause: true };
     }
     // The organiser's confirmed correction of a finished league stands for the
     // write that takes its place, like a confirmed forceCourt.

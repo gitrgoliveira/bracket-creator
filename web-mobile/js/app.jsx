@@ -48,6 +48,7 @@ import { goToFolderPage, launcherApi } from './launch_api.jsx';
 import { LaunchNotOpen } from './launch_not_open.jsx';
 // bc-dclk: the tray's "Show court address (QR)" opens /admin?show=court-address.
 import { CourtAddressModal, takeCourtAddressLink } from './court_address.jsx';
+import { TournamentLogo } from './tournament_logo.jsx';
 
 const { useState, useEffect, useLayoutEffect, useRef, useCallback } = React;
 
@@ -1377,8 +1378,8 @@ function App({ launchConfig = null } = {}) {
   // refetch that keeps shared-court pace drift current runs on the same period
   // from the SSE effect below, through its gates and jitter. Built from
   // homeTournament so a watched match outside the home's slim window still
-  // gets its projected time in MatchViewerModal.
-  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null);
+  // gets its projected time in MatchViewerModal. Its pauses move the times too.
+  const viewerPaceLookup = useCourtPaceLookup(mode === "viewer" ? homeTournament?.competitions : null, homeTournament);
   const paceLookup = mode === "viewer" ? viewerPaceLookup : null;
 
   // mp-9ukk Phase 2: display-mode BroadcastChannel consumer.
@@ -2909,7 +2910,7 @@ function AuthModal({ onClose, onSuccess, onForgotPassword, resetEnabled, reauth 
     // dialog could be obscured by chrome or by announcement cards.
     <div className="modal-backdrop" ref={openedRef} onClick={onClose} onClickCapture={onClickCapture} style={{ zIndex: 1000 }}>
       <div className="modal auth" onClick={(e) => e.stopPropagation()}>
-        <img src="/api/branding/logo" onError={(e) => { e.target.onerror = null; e.target.src = "/logo.jpeg"; }} alt="Tournament logo" className="auth__logo" decoding="async" />
+        <TournamentLogo className="auth__logo" />
         <div className="auth__title">{reauth ? "Sign in to save" : "Admin sign in"}</div>
         <div className="auth__sub">
           {reauth

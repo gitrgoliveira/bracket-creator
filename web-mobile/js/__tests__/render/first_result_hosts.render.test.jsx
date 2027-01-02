@@ -309,3 +309,46 @@ describe('every admin host asks before the first knockout match of a knockout th
     expect(screen.getByTestId('barred-match-notice').textContent).toContain(KEPT);
   });
 });
+
+describe('competition page waits for its detail read to settle', () => {
+  // The host records its props on every render, so null is "never mounted":
+  // a page mounted from the list record and then replaced by the spinner loses
+  // what was typed into it.
+  const open = async () => {
+    let read;
+    window.API.fetchCompetitionDetails = vi.fn(() => new Promise((resolve, reject) => { read = { resolve, reject }; }));
+    await act(async () => {
+      render(
+        <AdminApp
+          tournament={{ name: 'Cup', courts: ['A'], competitions: [competition('pools')] }}
+          onUpdate={vi.fn()} onLogout={vi.fn()} onViewerMode={vi.fn()} onPasswordChange={vi.fn()}
+          tweaks={{}} password="pw" view={{ kind: 'competition', id: 'c2', section: 'participants' }}
+          setView={vi.fn()} showToast={vi.fn()} authConfig={{}}
+        />,
+      );
+    });
+    expect(probe.props).toBeNull();
+    return read;
+  };
+  const settle = (fn) => act(async () => {
+    fn();
+    for (let i = 0; i < 12; i++) await Promise.resolve();
+  });
+
+  it('mounts the page once the detail read resolves', async () => {
+    const read = await open();
+    await settle(() => read.resolve({ config: { id: 'c2', name: 'Women', status: 'pools' }, pools: [], poolMatches: [], standings: [], bracket: null }));
+    expect(screen.getByTestId('competition-page')).toBeTruthy();
+  });
+
+  it('mounts the page from the list record after a failed detail read', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const read = await open();
+      await settle(() => read.reject(new Error('offline')));
+      expect(screen.getByTestId('competition-page')).toBeTruthy();
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
+});

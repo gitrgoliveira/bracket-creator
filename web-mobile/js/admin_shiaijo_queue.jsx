@@ -31,6 +31,7 @@ import { winnerSideLR, teamMatchMarks } from './side_marks.jsx';
 // side's name via teamNameMark.
 import { teamNameMark } from './match_scoreboard.jsx';
 import { matchKey } from './admin_shiaijo_feed.jsx';
+import { paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
 
 const { useState, useEffect } = React;
 
@@ -216,12 +217,15 @@ function mixesCompetitions(matches) {
     return matches.some((m) => (m.compId || "") !== first);
 }
 
-export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
+// `paceLookup` (court_pace.jsx) is handed to the Upcoming group, never the
+// Completed one: its rows show the estimated time beside the planned one (the
+// console's Later rows take it too).
+export function ShiaijoQueueGroup({ label, matches, subGroup, scheduled, paceLookup, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, noticeFor, onCall, callingKey, isCalled, startingKey, password }) {
     const renderRow = (m) => (
         <ShiaijoQueueRow
             key={matchKey(m)} m={m}
             notice={noticeFor ? noticeFor(m) : null}
-            scheduled={scheduled}
+            scheduled={scheduled} paceLookup={paceLookup}
             courts={courts} onMoveCourt={onMoveCourt} onMove={onMove} onEnterLineup={onEnterLineup} onPick={onPick} onCorrect={onCorrect}
             onCall={onCall} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
             password={password}
@@ -369,7 +373,7 @@ export function TieBreakerReason({ m, className }) {
     );
 }
 
-export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, callingKey, isCalled, startingKey, pending, slotLabel, emptyNames, password, notice }) {
+export function ShiaijoQueueRow({ m, scheduled, paceLookup, courts, onMoveCourt, onMove, onEnterLineup, onPick, onCorrect, onCall, callingKey, isCalled, startingKey, pending, slotLabel, emptyNames, password, notice }) {
     const isComplete = m.status === "completed";
     // bc-cse: a scheduled match a competitor is barred from. `pending`
     // placeholder finals are excluded on purpose: their sides are still
@@ -409,7 +413,7 @@ export function ShiaijoQueueRow({ m, scheduled, courts, onMoveCourt, onMove, onE
         <div className={`shiaijo-qrow ${isComplete ? "shiaijo-qrow--complete" : ""}`}>
             <div className="shiaijo-qrow__top">
                 <span className="shiaijo-qrow__time">
-                    {m.scheduledAt || "-"}, {m.compName}
+                    <PlanAndEstimate display={paceDisplayOf(paceLookup, m.compId, m.id)}>{m.scheduledAt || "-"}</PlanAndEstimate>, {m.compName}
                     {shiaijoMatchNo(m)}
                     {/* DH-only label (not "-TB-"): see the Next card note. */}
                     {window.isPoolDaihyosenBout && window.isPoolDaihyosenBout(m.id) && (

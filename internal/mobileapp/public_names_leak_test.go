@@ -309,10 +309,20 @@ func leakToken(compTag string, i int, part string) string {
 	return fmt.Sprintf("Zq%s%d%s", compTag, i, part)
 }
 
+// leakClock sets the server's clock, as the window and the calendars read it,
+// to the leak fixtures' day, so today's matches are the fixtures'.
+func leakClock(t *testing.T) {
+	t.Helper()
+	prev := viewerWindowNow
+	viewerWindowNow = func() time.Time { return time.Date(2026, 6, 1, 10, 0, 0, 0, time.Local) }
+	t.Cleanup(func() { viewerWindowNow = prev })
+}
+
 // buildLeakWorld seeds the officiated tournament the leak test walks.
 func buildLeakWorld(t *testing.T) *leakWorld {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
+	leakClock(t)
 	store := newTempStore(t)
 	courts := []string{"A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"}
 	require.NoError(t, store.SaveTournament(&state.Tournament{
@@ -377,7 +387,7 @@ func (w *leakWorld) createLeakComp(t *testing.T, c *leakComp, tag string) {
 	t.Helper()
 	body := map[string]any{
 		"id": c.id, "name": "Leak " + c.id, "courts": []string{c.court},
-		"publicNames": c.option,
+		"publicNames": c.option, "date": "01-06-2026", "startTime": "09:00",
 	}
 	if c.revealUntil != "" {
 		body["revealUntil"] = c.revealUntil
@@ -936,6 +946,54 @@ func TestPublicNamesLeak(t *testing.T) {
 			}
 		}
 		assert.NotZero(t, carried, "the window carries matches of a hiding competition")
+	})
+
+	t.Run("the calendar's rows of today's matches say nothing about who or which match", func(t *testing.T) {
+		rec := w.do(http.MethodGet, "/api/viewer/calendar", nil, nil)
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var body struct {
+			Pace struct {
+				Rows []map[string]any `json:"rows"`
+			} `json:"pace"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		rowsOf := map[string]int{}
+		for _, row := range body.Pace.Rows {
+			for key := range row {
+				assert.Contains(t, paceRowKeys, key)
+			}
+			id, _ := row["competitionId"].(string)
+			rowsOf[id]++
+		}
+		rows, err := json.Marshal(body.Pace.Rows)
+		require.NoError(t, err)
+		absent := func(kind, text string) {
+			if text != "" {
+				assert.NotContains(t, string(rows), `"`+text+`"`, kind)
+			}
+		}
+		for _, c := range w.comps {
+			// The competitions whose names are shown are held to it too.
+			assert.NotZero(t, rowsOf[c.id], "premise: %s has rows", c.id)
+			assert.Empty(t, leaks(string(rows), c.secrets, nil), c.id)
+			for _, p := range c.players {
+				absent("a name", p.Name)
+				absent("a side's id", p.ID)
+				absent("a number", p.Number)
+			}
+			matches, err := w.store.LoadPoolMatches(c.id)
+			require.NoError(t, err)
+			for _, m := range matches {
+				absent("a match id", m.ID)
+			}
+			bracket, err := w.store.LoadBracket(c.id)
+			require.NoError(t, err)
+			for _, m := range state.BracketMatchesInDrawOrder(bracket) {
+				absent("a match id", m.ID)
+				absent("a side", m.SideA)
+				absent("a side", m.SideB)
+			}
+		}
 	})
 
 	t.Run("each reveal key reveals what it unlocks", func(t *testing.T) {

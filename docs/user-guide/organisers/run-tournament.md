@@ -943,6 +943,18 @@ If the settings of one of the competitions cannot be read, the conversion waits:
 
 Repair its `config.md` file, then restart the server, and the conversion runs again.
 
+#### A pause on the day
+
+On the day, a shiai-jo can reach a pause early or late. The [projected start times](#when-a-shiai-jo-runs-ahead-or-behind) follow these rules for every pause that stops matches:
+
+- **A pause is always expected to last its full length.** The matches planned before it on a shiai-jo are played first, then the whole pause, then the rest. If the morning matches are expected to end 20 minutes after lunch is due to start, lunch is expected 20 minutes late. So are the matches after it, until free time in the plan makes up the delay. A morning that ends in time leaves the afternoon on time.
+- **A plan that runs into a pause moves the times after it, even when nobody is late.** A match that starts just before a pause keeps its full length. If the last match before lunch is planned to end 20 minutes into it, the matches after lunch are expected 20 minutes late in the same way. To avoid that, plan that last match earlier, or start the pause later and shorten it by the same amount.
+- **Starting a match during a pause can end it early, on that shiai-jo only.** A match planned after the pause ends it just by starting. A match planned before it ends it only if the operator says the pause is over. The matches that follow then show earlier times on every screen. Other shiai-jo keep their pause, and the saved pause does not change.
+
+The court console and the score editors ask the operator before a start ends a pause. Refer to [Starting a match during a pause](../court-operators/scoring-a-match.md#starting-a-match-during-a-pause). In a self-run tournament, a competitor who starts their own match planned after the pause ends it too, with no question.
+
+A kiken, fusenpai or fusensho recorded for a match that was never started does not end a pause. Any other result entered for such a match can end the pause on that shiai-jo, without asking, when the match was planned after the pause.
+
 #### Staggered lunch
 
 To let the shiai-jo break for lunch one group after another, add one pause for each group. Untick the other shiai-jo in each. For example, give `Lunch` at 12:00 for 1h to **A** and **B**, and a second `Lunch` at 13:00 for 1h to **C** and **D**. Matches go on at C and D while A and B eat, and the reverse after.
@@ -979,7 +991,7 @@ A kachinuki team competition shows the range it could end in. The past-midnight 
 
 ### Competition calendar
 
-Open **Competition calendar** from the dashboard to see every competition on its day and shiai-jo, from its start time to its expected finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.
+Open **Competition calendar** from the dashboard to see every competition on its day and shiai-jo, from its start time to its planned finish. A competition that is already drawn takes its times from the draw. One that is not drawn yet uses the estimate. Click a competition to open it.
 
 Each day runs from 07:00 to 21:00, or longer when a competition or a pause needs it. You can open the calendar before you add any competition: the **Open the calendar** button is on the dashboard of a new tournament.
 
@@ -993,7 +1005,15 @@ Until the tournament has a date, the calendar shows *Set the tournament date fir
 
 When two competitions on the same shiai-jo overlap, both are marked. An overlap on a day that is not on screen is listed above the calendar, with a button to show that day.
 
-![Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other on shiai-jo C.](../../screenshots/mobile-calendar-overlap.png)
+![Kids Individual and Ladies Individual, both starting at 10:00 on shiai-jo C: Ladies Individual is drawn over the right half of Kids Individual, and each block says it overlaps the other.](../../screenshots/mobile-calendar-overlap.png)
+
+On the day, the calendar also says when a drawn competition is now expected to finish, if that is 5 minutes or more off its plan. Its block reads, for example, *Now expected to finish ~13:50*. Where a block is short of room, it says *Now ~13:50*. A very narrow block, such as one on a phone, says only *~13:50*.
+
+A competition expected to finish late also has a striped tail from its planned finish down to a dashed line at the expected one. The day's heading explains it as *Expected to finish late*. If another competition starts on that shiai-jo first, the tail stops there, without the dashed line. If it starts straight after the planned finish, there is no tail. The time in words is always the expected finish. A competition expected to finish early has the words but no tail. The planned times do not change.
+
+The expected finish follows the results, the clock and the [pauses](#a-pause-on-the-day). A competition that is not drawn yet, or has finished, shows its plan alone. While the server cannot be reached, the saved copy of the calendar shows the plans alone too. A Swiss competition is judged on the rounds drawn so far.
+
+![The competition calendar with Men's Individual on shiai-jo A reading Now expected to finish ~13:52, a striped tail from its planned end into the Lunch band, and Women's Individual after Lunch reading ~16:02. The two competitions on shiai-jo B show their planned times only.](../../screenshots/mobile-calendar-late.png)
 
 The calendar can also show the following:
 
@@ -1020,10 +1040,15 @@ Good to know:
 - A competition with nobody registered yet shows a finish time too, estimated for your expected number, or for 10 entries when you set none. If no estimate can be made, it shows its start and says its finish time is not known yet.
 - Every new competition has a start time. A competition saved without one in an earlier version waits under **Not on the calendar** until you give it a time.
 - A public page that is already open follows by itself when you publish, unpublish, move a competition or change a pause.
+- On the day, spectators also see when a competition running late or early is [now expected to finish](#competition-calendar). An open page can be about a minute behind the latest result. A competition whose draw is hidden shows no expected finish.
 - A [pause the schedule skips](#competition-calendar), for example one with no start time, does not show.
 - In a self-run tournament, a competition joins the spectators' calendar as soon as its draw is made. **Publish calendar** works the same way there, and only the organiser can use it. Before you publish, the calendar there reads "Not published. Spectators see only competitions whose draw is made."
 
 ![The public Schedule page on a computer, open on its Calendar tab beside Every match: two days side by side with shiai-jo A and B, and each competition with its start and finish. The opening ceremony is a band across each day, and each shiai-jo's lunch a band over its own column.](../../screenshots/public-calendar.png)
+
+While competitions run late, the same page shows the expected finish:
+
+![The public calendar on a computer on a late day: Men's Individual and Women's Individual on shiai-jo A each read Now expected to finish, with a striped tail under the block, and the competitions on shiai-jo B show their planned times only.](../../screenshots/public-calendar-late.png)
 
 Refer to [The Schedule page](../spectators/following.md#the-schedule-page) for how spectators use it.
 
@@ -1035,7 +1060,7 @@ Drag a competition's block to another day, start time or shiai-jo. An outline on
 - On a computer or a tablet you can also use the block's **Move** button, or press **M** while the block is focused.
 - A phone shows no Move buttons: tap a block to open its competition.
 
-Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. Where a pause needs room for its words, that time is drawn taller across the whole day. The clock, lines, blocks and drag snapping follow, so a short pause can look taller than a longer match. A short block shows only its name and start, and on a touch screen it may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
+Every block starts at its real start time, and its height follows its length. One of under about 20 minutes is drawn a little taller, so you can read its name. Where a pause needs room for its words, that time is drawn taller across the whole day. The clock, lines, blocks and drag snapping follow, so a short pause can look taller than a longer match. A short block shows only its name and start. On the day, its [expected finish](#competition-calendar) can follow the start or replace it. On a touch screen a short block may show only its name. On a tablet, a block too short for its Move button has none. A move that makes two competitions overlap on a shiai-jo is warned about, not refused. A competition that is running or completed cannot be moved, and its block says so. A drawn competition also cannot move to a start that would carry matches past midnight.
 
 Pause times are drawn as bands across each day, over the columns of the shiai-jo the pause holds. A pause for shiai-jo that are not neighbours, such as A and C, is drawn as one band for each run of neighbours, and a click on any of them opens that pause. A click on an empty time beside a band, on a shiai-jo with no pause, offers to add a competition or a pause there, not the pause. A competition's block shows a pause only where the pause holds one of that competition's shiai-jo. A pause that the matches go on through is drawn lighter and marked *matches go on*. The time span in a block reads, for example, *09:30 to about 13:38* for an estimate or *14:15 to 16:02* for a draw. A block built from an expected number says so (*Estimate for 24 expected*).
 
@@ -1094,15 +1119,19 @@ At the table, note what happens after a match finishes. The court console stays 
 
 ### When a shiai-jo runs ahead or behind
 
-Planned start times stored for matches are never rewritten by the app. A shiai-jo can drift 5 or more minutes ahead of or behind its plan. Public screens, the court console, and TV boards then display a projected start time like "~10:52" instead. Refer to [Projected start times](../spectators/following.md#projected-start-times) for details on where these times appear.
+A delay never changes the planned start times stored for matches. A shiai-jo can drift 5 or more minutes ahead of or behind its plan. Public screens, the court console, and TV boards then display a projected start time like "~10:52". The court console's **Upcoming** and **Later** rows show it beside the planned time. Refer to [Projected start times](../spectators/following.md#projected-start-times) for details on where these times appear.
 
-On the **Tournament schedule**, the **Court pace** panel tracks today's drift for every shiai-jo across all competitions running on it. It is the same estimate the public screens show. It shows whether each court is "On track" or "N m behind/ahead", along with the first waiting bout's projected start time. The schedule rows and the **Scores** tab keep showing the original planned times so you can edit the schedule accurately. To change the plan itself, use **Auto-schedule competition** or edit individual match times on the schedule.
+On the **Tournament schedule**, the **Court pace** panel tracks today's drift for every shiai-jo across all competitions running on it. It is the same estimate the public screens show. It shows whether each court is "On track" or "N m behind/ahead", along with the first waiting bout's projected start time. When a match is 5 or more minutes off, the schedule rows and the **Scores** tab show both times, such as "13:00 ~13:20". The planned time stays the one you edit. To change the plan itself, use **Auto-schedule competition** or edit individual match times on the schedule.
+
+Pauses are part of these times. A shiai-jo that is late when lunch comes is expected to take the whole lunch later, so the matches after it move too. Refer to [A pause on the day](#a-pause-on-the-day).
+
+![The Tournament schedule with the Court pace panel showing Shiaijo A 22m behind and Shiaijo B on track. Below it, the waiting matches on shiai-jo A show the planned time and then the expected one, such as 14:30 ~14:52 after Lunch, while those on shiai-jo B show the planned time alone.](../../screenshots/projected-times-pause.png)
 
 The projected time has a few practical limits:
 
 - It is an estimate, not a promise.
 - Correcting the shiai-jo's last finished bout re-stamps that bout and can move the estimate.
-- A bout that starts late after the shiai-jo stood idle shows the next bout at the current time (for example ~10:52 at 10:52) until the running bout ends.
+- A bout counts from when it was started in the app. If **Start match** is tapped some minutes after the bout really began, the later times read that much too late until it ends.
 - A bout that cannot be fought because a competitor withdrew keeps its planned time and does not move the estimate for the bouts after it.
 - It takes the time from the tournament server, so it relies only on each device being set to the venue's time zone. The server's own time zone matters too: refer to [Time zone](../install/hosting.md#time-zone).
 

@@ -76,6 +76,7 @@ import {
   armedFinishLabel,
   editorMetaText,
   confirmFirstResultFor,
+  pauseEndFor,
 } from './admin_scoring_shared.jsx';
 import { firstResultAsks } from './first_result_confirm.jsx';
 import { individualDraftTaps, rebaseIndividualDraft } from './draft_taps.jsx';
@@ -1805,7 +1806,11 @@ export function ScoreEditorModal({ match, onClose, onSubmit: onSubmitProp, onSub
                   // board as it was (Start still offered, the match scheduled)
                   // and nothing is begun. Only when it asks is anything awaited.
                   if (firstResultAsks(m.compId, m.id) && !(await confirmFirstResultFor(m, true))) return;
-                  const startPatch = buildPatch("running");
+                  // bc-late: then whether it ends a pause, in the same way.
+                  let pause = pauseEndFor(m);
+                  if (pause.ask) pause = await pause.ask();
+                  if (!pause.start) return;
+                  const startPatch = buildPatch("running", { endsPause: pause.endsPause });
                   // The owner shows the start at once, with the score it
                   // carries (the draft), and reads its answer as it comes.
                   const token = own.begin(OWN_START, startedScore(startPatch));

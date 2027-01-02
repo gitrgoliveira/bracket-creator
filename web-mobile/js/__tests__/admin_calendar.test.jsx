@@ -4,7 +4,8 @@ import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import {
   MOUSE_SLOP_PX, TOUCH_SLOP_PX, REFRESH_DEBOUNCE_MS, formatUnusedPauseReason, unusedPauseText, coveredPauseText,
-  pauseChangeLabel, unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX,
+  pauseChangeLabel, unreadableCompetitionsText, touchMoveFits, MOVE_ROW_PX, NAME_ROW_PX, FINISH_ROW_PX,
+  showsNameOnly, finishLineFits,
 } from '../admin_calendar.jsx';
 import {
   MIN_LANE_PX,
@@ -26,7 +27,7 @@ import {
   pauseLabelStretch,
   pauseLineName,
   fitBlockLines,
-  fitStripNames,
+  fitPauseStrips,
   calendarLayout,
   withContentKeys,
   coveredPauses,
@@ -630,6 +631,35 @@ describe('admin_calendar pure layout helper', () => {
       const blocks = layout([comp('w', 'Wide', ['A', 'B'], 600, 700), comp('s', 'Later on B', ['B'], 630, 700)]);
       expect(blocks[1].left).toBe(200 + CASCADE_PX);
       expect(blocks[0].coveredRight).toBe(400 - (200 + CASCADE_PX));
+      // The words keep to its left, so they keep their height.
+      expect(blocks[0].coveredFoot).toBe(0);
+    });
+
+    it('records how far up a later block is drawn over the earlier one\'s words', () => {
+      const [first, second] = layout([comp('a', 'First', ['A'], 600, 740), comp('b', 'Later', ['A'], 720, 800)]);
+      expect([first.coveredFoot, second.coveredFoot]).toEqual([20 * PX_PER_MINUTE, 0]);
+      // One that takes the right half from the start leaves the words their height,
+      const beside = layout([comp('a', 'First', ['A'], 600, 700), comp('b', 'Beside', ['A'], 630, 700)]);
+      expect(beside[0].coveredFoot).toBe(0);
+      // as does one further across than any line runs.
+      const far = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 700), comp('s', 'Later on C', ['C'], 630, 700)]);
+      expect(far[0].coveredFoot).toBe(0);
+    });
+
+    it('moves a wide block\'s words beside a later block drawn over its top', () => {
+      const words = (b) => [b.coveredLeft, b.coveredRight, b.coveredFoot];
+      // On its first shiaijo: too little room left of it, so right of it.
+      const [first] = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 750), comp('s', 'Later on A', ['A'], 620, 700)]);
+      expect(words(first)).toEqual([200, 0, 0]);
+      // Further across, a full line still fits left of it, where the words were.
+      const [middle] = layout([comp('w', 'Wide', ['A', 'B', 'C'], 600, 750), comp('s', 'Later on B', ['B'], 620, 700)]);
+      expect(words(middle)).toEqual([0, 600 - 300, 0]);
+      // Over two of them, the words move past both.
+      const [both] = layout([
+        comp('w', 'Wide', ['A', 'B', 'C'], 600, 750),
+        comp('a', 'Later on A', ['A'], 620, 700), comp('b', 'Later on B', ['B'], 630, 700),
+      ]);
+      expect(words(both)).toEqual([400, 0, 0]);
     });
 
     it('steps a third clash further in, and keeps at least half the width', () => {
@@ -679,16 +709,18 @@ describe('admin_calendar pure layout helper', () => {
       const rule = css.match(/\.cal-block:hover,\s*\.cal-block:focus-within\s*\{([^}]*)\}/g) || [];
       const body = rule.join('\n');
       expect(body).toMatch(/--cal-covered:\s*0px\s*!important/);
+      expect(body).toMatch(/--cal-covered-left:\s*0px\s*!important/);
+      expect(body).toMatch(/--cal-covered-foot:\s*0px\s*!important/);
             // The short block still lifts.
       expect(body).toMatch(/min-height:\s*52px/);
     });
     it('keeps the lines beside a raised block\'s Move button clear of it', () => {
       const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'css', 'styles.css'), 'utf8');
-      const fine = css.match(/@media \(pointer: fine\)\s*\{([\s\S]*?)\n\}/);
-      expect(fine).not.toBeNull();
-      expect(fine[1]).toMatch(/\.cal-block--movable:hover \.cal-block__content::before/);
-      expect(fine[1]).toMatch(/\.cal-block--movable:focus-within \.cal-block__content::before/);
-      expect(fine[1]).toMatch(/float:\s*right/);
+      const fine = [...css.matchAll(/@media \(pointer: fine\)\s*\{([\s\S]*?)\n\}/g)]
+        .map((m) => m[1]).find((body) => body.includes('.cal-block'));
+      expect(fine).toMatch(/\.cal-block--movable:hover \.cal-block__content::before/);
+      expect(fine).toMatch(/\.cal-block--movable:focus-within \.cal-block__content::before/);
+      expect(fine).toMatch(/float:\s*right/);
     });
   });
 
@@ -727,6 +759,34 @@ describe('admin_calendar pure layout helper', () => {
     });
   });
 
+  describe('showsNameOnly and finishLineFits', () => {
+    const block = (height, width = 265) => ({ height, width, coveredRight: 0, short: height < 48 });
+    const tablet = { movable: true, coarse: true, phone: false };
+    it('shows only the name where a touch tablet has no room for Move, and on a touch phone\'s short block', () => {
+      expect(showsNameOnly(block(45), tablet)).toBe(true);
+      expect(showsNameOnly(block(46), tablet)).toBe(false);
+      expect(showsNameOnly(block(67, 110), tablet)).toBe(true);
+      expect(showsNameOnly(block(68, 110), tablet)).toBe(false);
+      expect(showsNameOnly({ ...block(60), coveredRight: 150 }, tablet)).toBe(true);
+      expect(showsNameOnly(block(40), { ...tablet, movable: false })).toBe(false);
+      expect(showsNameOnly(block(40), { ...tablet, coarse: false })).toBe(false);
+      expect(showsNameOnly(block(47, 76), { movable: false, coarse: true, phone: true })).toBe(true);
+      expect(showsNameOnly(block(60, 76), { movable: true, coarse: true, phone: true })).toBe(false);
+    });
+    it('gives the expected finish a line unless the block is short, name-only or all name and Move row', () => {
+      expect(finishLineFits(block(47), { ...tablet, coarse: false })).toBe(false);
+      expect(finishLineFits(block(48), { ...tablet, coarse: false })).toBe(true);
+      expect(finishLineFits(block(67, 110), tablet)).toBe(false);
+      const least = NAME_ROW_PX + FINISH_ROW_PX + MOVE_ROW_PX;
+      expect(least).toBe(84);
+      expect(finishLineFits(block(least - 1, 110), tablet)).toBe(false);
+      expect(finishLineFits(block(least, 110), tablet)).toBe(true);
+      // With no Move button there is no row to keep clear of.
+      expect(finishLineFits(block(68, 110), { ...tablet, movable: false })).toBe(true);
+      expect(finishLineFits(block(68, 76), { ...tablet, phone: true })).toBe(true);
+    });
+  });
+
   describe('calendar CSS layering and pause bands', () => {
     const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'css', 'styles.css'), 'utf8');
     const ruleBody = (selectorPattern) => {
@@ -755,6 +815,10 @@ describe('admin_calendar pure layout helper', () => {
       const body = ruleBody('\\.cal-pause-band--edit:focus-visible:has\\(> \\.sr-only\\)');
       expect(body).toMatch(/min-height:\s*max-content;/);
       expect(body).not.toMatch(/height:\s*auto/);
+    });
+
+    it('breaks a long word in any pause band\'s name rather than run into the next lane', () => {
+      expect(ruleBody('\\n\\.cal-pause-band__label')).toMatch(/overflow-wrap:\s*anywhere;/);
     });
 
     it('keeps space between the unused-pause lines on a touch screen', () => {
@@ -790,15 +854,15 @@ describe('admin_calendar pure layout helper', () => {
   describe('fitBlockLines', () => {
     const line = (offsetTop, offsetHeight) => ({ offsetTop, offsetHeight, style: {} });
     it('clamps the line a block\'s foot cuts to the lines that fit, and leaves out the rest', () => {
-      const name = line(6, 15);
-      const time = line(23, 14);
-      const warn = line(39, 42);
-      const meta = line(83, 14);
-      const content = { children: [name, time, warn, meta] };
+      const name = line(0, 15);
+      const time = line(17, 14);
+      const warn = line(33, 42);
+      const meta = line(77, 14);
+      const content = { offsetTop: 6, children: [name, time, warn, meta] };
       const open = { clientHeight: 80, querySelector: () => content };
       const root = { querySelectorAll: () => [open] };
       const saved = globalThis.getComputedStyle;
-      globalThis.getComputedStyle = (el) => (el === open ? { paddingBottom: '6px' } : { lineHeight: '14px' });
+      globalThis.getComputedStyle = (el) => (el === open ? { paddingBottom: '6px', getPropertyValue: () => '' } : { lineHeight: '14px' });
       try {
         fitBlockLines(root);
       } finally {
@@ -817,7 +881,7 @@ describe('admin_calendar pure layout helper', () => {
       const frame = { classList: { contains: (c) => c === 'cal-block--name-only' } };
       const open = { clientHeight: 34, querySelector: () => content, closest: () => frame };
       const saved = globalThis.getComputedStyle;
-      globalThis.getComputedStyle = (el) => (el === open ? { paddingTop: '2px', paddingBottom: '2px' } : { lineHeight: '15px' });
+      globalThis.getComputedStyle = (el) => (el === open ? { paddingTop: '2px', paddingBottom: '2px', getPropertyValue: () => '' } : { lineHeight: '15px', getPropertyValue: () => '' });
       try {
         fitBlockLines({ querySelectorAll: () => [open] });
         expect(name.style.webkitLineClamp).toBe('2');
@@ -829,8 +893,8 @@ describe('admin_calendar pure layout helper', () => {
       }
     });
     it('leaves a block that has no height yet alone', () => {
-      const meta = line(83, 14);
-      const content = { children: [line(6, 15), meta] };
+      const meta = line(77, 14);
+      const content = { offsetTop: 6, children: [line(0, 15), meta] };
       const root = { querySelectorAll: () => [{ clientHeight: 0, querySelector: () => content }] };
       fitBlockLines(root);
       expect(meta.style.display).toBe('');
@@ -838,35 +902,43 @@ describe('admin_calendar pure layout helper', () => {
     });
   });
 
-  describe('fitStripNames', () => {
+  describe('fitPauseStrips', () => {
     // A box is [top, bottom, left, right]; a name sits at the strip's right edge.
     const rect = (top, bottom, left = 0, right = 200) => ({ top, bottom, left, right });
     const child = (top, bottom, offsetHeight = bottom - top, left = 0, right = 200) => ({
       offsetHeight, getBoundingClientRect: () => rect(top, bottom, left, right),
     });
-    const nameAt = (top, bottom, children, left = 100, right = 180, slot = null) => ({
-      style: { visibility: 'hidden' },
-      getBoundingClientRect: () => rect(top, bottom, left, right),
-      closest: () => ({ querySelector: (sel) => (sel === '.cal-block__move-slot' ? slot : { children }) }),
-    });
-    const run = (nameEl) => fitStripNames({ querySelectorAll: () => [nameEl] });
+    const stripAt = ({ top, bottom, left = 0, right = 200, nameRect = null, children = [], slot = null }) => {
+      const nameEl = nameRect ? { style: { visibility: 'hidden' }, getBoundingClientRect: () => nameRect } : null;
+      const strip = {
+        style: { borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+        getBoundingClientRect: () => rect(top, bottom, left, right),
+        querySelector: (sel) => (sel === '.cal-block-pause-strip__name' ? nameEl : null),
+        closest: () => ({ querySelector: (sel) => (sel === '.cal-block__move-slot' ? slot : { children }) }),
+      };
+      return { strip, nameEl };
+    };
+    const nameAt = (top, bottom, children, left = 100, right = 180, slot = null) => (
+      stripAt({ top: 0, bottom: 100, nameRect: rect(top, bottom, left, right), children, slot })
+    );
+    const run = (strip) => fitPauseStrips({ querySelectorAll: () => [strip] });
 
     it('leaves out a name the block\'s lines run through, and shows it where they stop short', () => {
       const lines = [child(0, 15), child(15, 29), child(29, 70)];
       const under = nameAt(40, 55, lines);
-      run(under);
-      expect(under.style.visibility).toBe('hidden');
+      run(under.strip);
+      expect(under.nameEl.style.visibility).toBe('hidden');
       const clear = nameAt(75, 90, lines);
-      run(clear);
-      expect(clear.style.visibility).toBe('');
+      run(clear.strip);
+      expect(clear.nameEl.style.visibility).toBe('');
     });
     it('shows a name at the right of a short line that shares its height', () => {
       const short = nameAt(40, 55, [child(29, 70, 41, 0, 60)]);
-      run(short);
-      expect(short.style.visibility).toBe('');
+      run(short.strip);
+      expect(short.nameEl.style.visibility).toBe('');
       const meets = nameAt(40, 55, [child(29, 70, 41, 0, 120)]);
-      run(meets);
-      expect(meets.style.visibility).toBe('hidden');
+      run(meets.strip);
+      expect(meets.nameEl.style.visibility).toBe('hidden');
     });
     it('measures the words a line draws, not its whole box', () => {
       const words = (...rects) => {
@@ -880,11 +952,11 @@ describe('admin_calendar pure layout helper', () => {
       };
       try {
         const clear = nameAt(40, 55, [words(rect(29, 43, 0, 50))]);
-        run(clear);
-        expect(clear.style.visibility).toBe('');
+        run(clear.strip);
+        expect(clear.nameEl.style.visibility).toBe('');
         const under = nameAt(40, 55, [words(rect(29, 43, 0, 50), rect(43, 57, 90, 150))]);
-        run(under);
-        expect(under.style.visibility).toBe('hidden');
+        run(under.strip);
+        expect(under.nameEl.style.visibility).toBe('hidden');
       } finally {
         delete document.createRange;
       }
@@ -894,25 +966,69 @@ describe('admin_calendar pure layout helper', () => {
         offsetHeight, getBoundingClientRect: () => rect(top, bottom, left, right),
       });
       const under = nameAt(5, 20, [], 100, 180, move(0, 44, 130, 200));
-      run(under);
-      expect(under.style.visibility).toBe('hidden');
+      run(under.strip);
+      expect(under.nameEl.style.visibility).toBe('hidden');
       const below = nameAt(50, 65, [], 100, 180, move(0, 44, 130, 200));
-      run(below);
-      expect(below.style.visibility).toBe('');
+      run(below.strip);
+      expect(below.nameEl.style.visibility).toBe('');
       const gone = nameAt(5, 20, [], 100, 180, move(0, 44, 130, 200, 0));
-      run(gone);
-      expect(gone.style.visibility).toBe('');
+      run(gone.strip);
+      expect(gone.nameEl.style.visibility).toBe('');
     });
     it('ignores a line the block has left out', () => {
       const gone = nameAt(40, 55, [child(0, 15), child(40, 55, 0)]);
-      run(gone);
-      expect(gone.style.visibility).toBe('');
+      run(gone.strip);
+      expect(gone.nameEl.style.visibility).toBe('');
     });
-    it('leaves a name outside any block, and a missing root, alone', () => {
-      const loose = { style: { visibility: '' }, closest: () => null };
+    it('hides a strip\'s top or bottom border when that edge crosses a text line\'s words, and resets it when clear', () => {
+      const line = [child(40, 54)];
+      const bottomCrossed = stripAt({ top: 10, bottom: 47, children: line });
+      run(bottomCrossed.strip);
+      expect(bottomCrossed.strip.style.borderTopColor).toBe('');
+      expect(bottomCrossed.strip.style.borderBottomColor).toBe('transparent');
+
+      const topCrossed = stripAt({ top: 47, bottom: 90, children: line });
+      run(topCrossed.strip);
+      expect(topCrossed.strip.style.borderTopColor).toBe('transparent');
+      expect(topCrossed.strip.style.borderBottomColor).toBe('');
+
+      for (const [top, bottom] of [[60, 90], [54, 90], [10, 40]]) {
+        const clear = stripAt({ top, bottom, children: line });
+        run(clear.strip);
+        expect(clear.strip.style.borderTopColor).toBe('');
+        expect(clear.strip.style.borderBottomColor).toBe('');
+      }
+    });
+    it('keeps a part strip\'s border when the block\'s words stop to its left', () => {
+      const part = stripAt({ top: 10, bottom: 47, left: 120, right: 240, children: [child(40, 54, 14, 0, 80)] });
+      run(part.strip);
+      expect(part.strip.style.borderTopColor).toBe('');
+      expect(part.strip.style.borderBottomColor).toBe('');
+    });
+    it('hides a strip border that crosses the Move button, and works on strips with no name', () => {
+      const move = (offsetHeight) => ({ offsetHeight, getBoundingClientRect: () => rect(0, 44, 130, 200) });
+      const crossed = stripAt({ top: 10, bottom: 60, nameRect: null, slot: move(44) });
+      run(crossed.strip);
+      expect(crossed.strip.style.borderTopColor).toBe('transparent');
+      expect(crossed.strip.style.borderBottomColor).toBe('');
+
+      const hiddenSlot = stripAt({ top: 10, bottom: 60, nameRect: null, slot: move(0) });
+      run(hiddenSlot.strip);
+      expect(hiddenSlot.strip.style.borderTopColor).toBe('');
+      expect(hiddenSlot.strip.style.borderBottomColor).toBe('');
+    });
+    it('leaves a strip outside any block, and a missing root, alone', () => {
+      const nameEl = { style: { visibility: '' } };
+      const loose = {
+        style: { borderTopColor: 'transparent', borderBottomColor: 'transparent' },
+        querySelector: (sel) => (sel === '.cal-block-pause-strip__name' ? nameEl : null),
+        closest: () => null,
+      };
       run(loose);
-      expect(loose.style.visibility).toBe('');
-      expect(() => fitStripNames(null)).not.toThrow();
+      expect(nameEl.style.visibility).toBe('');
+      expect(loose.style.borderTopColor).toBe('');
+      expect(loose.style.borderBottomColor).toBe('');
+      expect(() => fitPauseStrips(null)).not.toThrow();
     });
   });
 

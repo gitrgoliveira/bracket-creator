@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
 import { courtPaceLookup } from '../../court_pace.jsx';
@@ -28,6 +28,9 @@ beforeAll(async () => {
   ({ ViewerSchedule } = await import('../../viewer_schedule.jsx'));
   ({ ViewerCompetition } = await import('../../viewer_competition.jsx'));
   ({ ViewerHome } = await import('../../viewer_home.jsx'));
+  // The Home page's watchlist panel, with the page helpers it reads off window.
+  await import('../../viewer.jsx');
+  await import('../../viewer_watchlist.jsx');
 });
 
 afterAll(() => restoreGlobals());
@@ -40,6 +43,9 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  window.history.replaceState(null, '', '/');
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 const makeComp1 = (finishMinutesLate = 20) => {
@@ -61,6 +67,14 @@ const makeComp1 = (finishMinutesLate = 20) => {
         sideA: { id: 'p1', name: 'Yamada', dojo: 'Tokyo' },
         sideB: { id: 'p2', name: 'Tanaka', dojo: 'Osaka' },
         modifiedAt: finishMs,
+      },
+      {
+        id: 'm1-running',
+        court: 'A',
+        status: 'running',
+        scheduledAt: '09:10',
+        sideA: { id: 'p7', name: 'Ito', dojo: 'Kobe' },
+        sideB: { id: 'p8', name: 'Nakamura', dojo: 'Sendai' },
       },
     ],
   };
@@ -94,7 +108,7 @@ const makeTournament = (c1, c2) => ({
 });
 
 describe('Projected times on public surfaces (bc-pace)', () => {
-  it('case a: ViewerSchedule on shared court shows projected time ~09:50 instead of planned 09:30', () => {
+  it('case a: ViewerSchedule on shared court shows projected time ~09:40 instead of planned 09:30', () => {
     const c1 = makeComp1(20);
     const c2 = makeComp2();
     const tournament = makeTournament(c1, c2);
@@ -104,8 +118,8 @@ describe('Projected times on public surfaces (bc-pace)', () => {
 
     const projected = document.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:40');
 
     // The waiting match's plan text 09:30 must not be shown.
     const timeContainers = [...document.querySelectorAll('.tw-match__time')];
@@ -139,8 +153,8 @@ describe('Projected times on public surfaces (bc-pace)', () => {
 
     const projected = document.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:40');
   });
 
 
@@ -177,18 +191,49 @@ describe('Projected times on public surfaces (bc-pace)', () => {
     const c2 = makeComp2();
     // The window's item shape: the matches cut to the window, the counts beside them.
     const tournament = makeTournament(
-      { ...c1, players: [], matchCounts: { done: 1, total: 1 } },
+      { ...c1, players: [], matchCounts: { done: 1, total: 2 } },
       { ...c2, players: [], matchCounts: { done: 0, total: 1 }, poolMatches: [{ ...c2.poolMatches[0], queuePosition: 1 }] },
     );
     const lookup = courtPaceLookup(tournament.competitions, { now: 9 * 60 + 30, today: '29-10-2026' });
 
     render(<ViewerHome tournament={tournament} windowCompetitions={tournament.competitions} onSelectCompetition={vi.fn()} paceLookup={lookup} />);
 
-    const next = document.querySelector('[data-testid="home-court-A"] .court-slot');
+    const next = [...document.querySelectorAll('[data-testid="home-court-A"] .court-slot')]
+      .find((el) => el.textContent.includes('Sato'));
     expect(next).toBeTruthy();
     const projected = next.querySelector('.pace-projected');
     expect(projected).toBeTruthy();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+  });
+
+  it('case w: a followed match on the Home page shows the same estimate as the board, around a pause that changes', async () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 12, 30, 0));
+    // Sato, whose match is planned for 13:00, is followed through a shared link.
+    window.history.replaceState(null, '', '/?w=p3');
+    const morning = makeComp1();
+    const c1 = {
+      ...morning, players: [], matchCounts: { done: 1, total: 1 },
+      // Finished 20 minutes late, so Lunch is expected from 12:20.
+      poolMatches: [{ ...morning.poolMatches[0], scheduledAt: '11:50', modifiedAt: new Date(2026, 9, 29, 12, 20, 0).getTime() }],
+    };
+    const afternoon = makeComp2();
+    const waiting = { ...afternoon.poolMatches[0], scheduledAt: '13:00', queuePosition: 1 };
+    const c2 = { ...afternoon, players: [waiting.sideA, waiting.sideB], matchCounts: { done: 0, total: 1 }, poolMatches: [waiting] };
+    const page = (length) => {
+      const tournament = { ...makeTournament(c1, c2), durationDays: 1, pauses: [{ name: 'Lunch', start: '12:00', length, day: 0 }] };
+      const lookup = courtPaceLookup(tournament.competitions, { now: 12 * 60 + 30, today: '29-10-2026', tournament });
+      return <ViewerHome tournament={tournament} onSelectCompetition={vi.fn()} paceLookup={lookup} />;
+    };
+    const shown = (selector) => document.querySelector(`${selector} .pace-projected [aria-hidden="true"]`)?.textContent;
+
+    let view;
+    await act(async () => { view = render(page('1h30m')); });
+    expect(shown('.wl-hero'), 'the followed match').toBe('~13:50');
+    expect(shown('[data-testid="home-court-A"]'), 'the board').toBe('~13:50');
+
+    await act(async () => { view.rerender(page('2h')); });
+    expect(shown('.wl-hero')).toBe('~14:20');
+    expect(shown('[data-testid="home-court-A"]')).toBe('~14:20');
   });
 
   it('case c1: with no paceLookup prop, plan text is shown unchanged and no .pace-projected exists', () => {

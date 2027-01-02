@@ -208,6 +208,10 @@ function toBackendMatchResult(patch, match) {
         delete result.ipponsA; delete result.ipponsB;
         delete result.hansokuA; delete result.hansokuB;
     }
+    // bc-late: transient request-only flag, the operator's yes to "is the pause
+    // over here?" (pause_end_confirm.jsx). A no is not sent. The server keeps it
+    // only on the write that takes the match from waiting to running.
+    if (patch.endsPause === true) result.endsPause = true;
     // mp-62vr: rep-player names for a team daihyosen/tiebreaker rep bout. Only
     // forward non-empty values: the engine preserves a prior pick on empty
     // (backfillMatchIdentity), so omitting an unset side never wipes it.

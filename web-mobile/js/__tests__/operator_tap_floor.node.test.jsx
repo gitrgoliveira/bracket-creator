@@ -39,7 +39,8 @@ function coarseBlocks(source) {
 const coarseRule = (selector) => {
   const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   for (const body of coarseBlocks(css)) {
-    const m = new RegExp(`(?:^|\\s)${esc}\\s*\\{([^}]*)\\}`).exec(body);
+    // The selector alone, or anywhere in a rule's selector list.
+    const m = new RegExp(`(?:^|\\s)${esc}\\s*(?:,[^{}]*)?\\{([^}]*)\\}`).exec(body);
     if (m) return m[1];
   }
   return null;
@@ -80,6 +81,17 @@ describe('operator tap floors (bc-tp44)', () => {
     expect(coarse, 'coarse rename rule').not.toBeNull();
     expect(coarse).toMatch(/min-height: var\(--tap-floor\)/);
     expect(coarse).toMatch(/min-width: var\(--tap-floor\)/);
+  });
+
+  it('floors the Tournament schedule row\'s time, shiaijo picker and its choices', () => {
+    for (const selector of ['.tw-match__time--editable', '.tw-match__court-btn', '.court-popover button']) {
+      expect(coarseRule(selector), `coarse rule ${selector}`).toMatch(/min-height: 44px/);
+      expect(coarseRule(selector), `coarse rule ${selector}`).toMatch(/min-width: 44px/);
+    }
+  });
+
+  it('sizes the touch shiaijo picker by its choices, not by its button', () => {
+    expect(coarseRule('.court-popover')).toMatch(/width: max-content;\s*max-width: 204px/);
   });
 
   it('floors the collapse caret button on both axes without widening the gutter', () => {

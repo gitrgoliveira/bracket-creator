@@ -244,19 +244,6 @@ func ownLineup(lineups map[string]domain.TeamLineup, teamID, matchID string) boo
 	return false
 }
 
-// startStamp is the stamp of the write that moved m out of scheduled: the
-// stamp its result group took (the start names the result group alone), else
-// the match's, else the server's now.
-func startStamp(m *state.MatchResult) int64 {
-	if s := m.GroupStamps[state.GroupResult]; s > 0 {
-		return s
-	}
-	if m.ModifiedAt > 0 {
-		return m.ModifiedAt
-	}
-	return serverNowMs()
-}
-
 // pinStartLineups keeps, for each side of a kachinuki match that has just left
 // scheduled, the lineup in force there as the lineup it started with (its pin):
 // a copy marked with the start's stamp and the lineup it came from, an empty

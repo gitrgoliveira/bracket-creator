@@ -798,6 +798,31 @@ a:hover {
   font-size: 11px;
 }
 
+@media (max-width: 720px) {
+  .running-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  /* Padding clears the 3px focus-visible ring (2px outline + 1px offset and
+     3px focus-ring shadow) that overflow-x would clip; the equal negative
+     margin keeps the row flush with the label. */
+  .running-strip__chips {
+    align-self: stretch;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 4px;
+    margin: -4px;
+  }
+
+  .running-strip__chip,
+  .running-strip__more {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
 /* ---------- Page container ---------- */
 .page {
   padding: 24px 32px;
@@ -2217,7 +2242,7 @@ a:hover {
 }
 
 .bc-match-num {
-  color: var(--ink-4);
+  color: var(--ink-3);
   margin-right: 2px;
 }
 
@@ -3053,13 +3078,19 @@ a:hover {
   gap: 8px;
 }
 
+/* Never taller than the screen less the backdrop's padding: the body shrinks
+   and scrolls, and on a screen too short even for that the whole card does. */
 .modal {
+  display: flex;
+  flex-direction: column;
   background: var(--surface);
   border-radius: var(--r-lg);
   width: 100%;
   max-width: 460px;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   box-shadow: var(--shadow-lg);
-  overflow: hidden;
+  overflow: hidden auto;
 }
 
 .modal--lg {
@@ -3082,6 +3113,7 @@ a:hover {
 
 .modal__body {
   padding: 22px;
+  min-height: 4rem;
   max-height: 70vh;
   overflow-y: auto;
 }
@@ -3090,8 +3122,17 @@ a:hover {
   padding: 14px 22px;
   border-top: 1px solid var(--line);
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* A dialog's words can hold a name the organiser typed (a pause, a competition),
+   so one long word breaks instead of running past the dialog on a phone. */
+.modal__title,
+.modal__foot .btn,
+.dialog-msg {
+  overflow-wrap: anywhere;
 }
 
 .modal__close {
@@ -3116,8 +3157,13 @@ a:hover {
 
 /* ---------- Auth modal ---------- */
 .auth {
-  width: 380px;
+  width: min(380px, 100%);
   padding: 32px;
+}
+@media (max-width: 480px) {
+  .auth {
+    padding: 24px 20px;
+  }
 }
 
 .auth__logo {
@@ -6056,9 +6102,76 @@ tbody .kq-row .kq-name {
   text-overflow: ellipsis;
 }
 
+/* The admin schedule's row: time, names, then its score over the shiaijo picker.
+   A narrow shiaijo column leaves the names no room beside those two, so that
+   third column wraps to a line of its own, where it has room for both side by
+   side. Wrapped by flex, not by a container query: a size container around the
+   row traps the picker's choices inside its shiaijo card in older browsers. */
+.tw-match:has(> .tw-match__actions) {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tw-match:has(> .tw-match__actions) > .tw-match__meta {
+  flex: 0 0 110px;
+}
+
+/* While it holds the time box, that column grows to fit the box; the phase
+   under it takes the column's width and adds none of its own. */
+.tw-match:has(> .tw-match__actions) > .tw-match__meta:has(> form) {
+  flex-basis: auto;
+  min-width: 110px;
+}
+.tw-match__meta:has(> form) > .tw-match__phase {
+  width: 0;
+  min-width: 100%;
+}
+
+/* Takes all the room left over, down to 150px before the third column wraps:
+   a number chip and a name of 13 letters. */
+.tw-match:has(> .tw-match__actions) > .tw-match__players {
+  flex: 999 1 150px;
+}
+
+/* As narrow as its widest child beside the names, so the score sits over the
+   picker; grown to the whole line once wrapped, so they sit side by side. */
 .tw-match__actions {
   display: flex;
+  flex-wrap: wrap;
+  flex: 1 0 auto;
+  width: min-content;
+  justify-content: flex-end;
+  align-items: center;
   gap: 4px;
+}
+
+/* With a mouse, a row with no score puts its shiaijo picker under the time and
+   round, so a narrow column gives it no line of its own. A row with a score, and
+   a touch screen, keep the layout above: stacked there, the row would be taller. */
+@media (pointer: fine) {
+  .tw-match:has(> .tw-match__actions > :only-child) {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 4px;
+  }
+
+  /* The column grows to fit the time box while the row holds it. */
+  .tw-match:has(> .tw-match__actions > :only-child):has(> .tw-match__meta > form) {
+    grid-template-columns: minmax(110px, auto) minmax(0, 1fr);
+  }
+
+  .tw-match:has(> .tw-match__actions > :only-child) > .tw-match__players {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .tw-match:has(> .tw-match__actions > :only-child) > .tw-match__actions {
+    grid-column: 1;
+    width: auto;
+    align-self: start;
+    justify-content: flex-start;
+  }
 }
 
 .tw-match__court-btn {
@@ -6321,6 +6434,14 @@ tbody .kq-row .kq-name {
   font-weight: 600;
 }
 
+/* The planned time and the estimate beside it: the estimate wraps under the plan
+   in the 56px column, and stands beside it on a phone's full-width row. */
+.score-edit-row__times {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+
 /* The knockout match number, under the time. Same mono face as the time so the
    two read as one identifying block, but lighter: the number identifies the
    match, it does not compete with the competitors' names. */
@@ -6418,6 +6539,10 @@ tbody .kq-row .kq-name {
   color: var(--ink-3);
   margin-top: 2px;
   font-style: italic;
+}
+
+.score-edit-row__notice {
+  grid-column: 1 / -1;
 }
 
 /* Score editor modal */
@@ -7925,6 +8050,40 @@ tbody .kq-row .kq-name {
   text-decoration: underline;
 }
 
+/* The box the row's time opens: as wide as its time needs ("01:45 PM" on a
+   12-hour clock), 80px at least. */
+.tw-match__time-input {
+  width: max-content;
+  min-width: 80px;
+  height: 26px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+
+/* The schedule row's time and shiaijo picker, and the choices of every shiaijo
+   picker: a small target moves a match to the wrong shiaijo. */
+@media (pointer: coarse) {
+  .tw-match__time--editable,
+  .tw-match__court-btn,
+  .court-popover button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* A tap that misses the box saves and closes it, and iOS Safari zooms the
+     page on a focused field under 16px. */
+  .tw-match__time-input {
+    min-width: 100%;
+    min-height: 44px;
+    font-size: 16px;
+  }
+  /* Four choices to a row: left to shrink to its button's width, the picker
+     stacks them one per row, taller than the screen with many shiaijo. */
+  .court-popover {
+    width: max-content;
+    max-width: 204px;
+  }
+}
+
 
 /* Team header color label */
 .team-header__color {
@@ -8041,6 +8200,17 @@ tbody .kq-row .kq-name {
   .score-edit-row {
     grid-template-columns: 1fr;
     gap: 6px;
+  }
+}
+
+/* Beside a competition's rail, a tablet's list is too narrow for the names
+   between the other columns: they take a line of their own under them, and
+   any barred-match notice keeps the same order so it stays under the names. */
+@media (min-width: 721px) and (max-width: 1000px) {
+  .workspace .score-edit-row__sides,
+  .workspace .score-edit-row__notice {
+    grid-column: 1 / -1;
+    order: 1;
   }
 }
 
@@ -8467,6 +8637,14 @@ svg.icon-lead {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--warn);
+}
+
+/* Beside a planned time set in the mono face, the estimate takes its face and
+   size, so the two read as one pair. */
+.tw-match__meta > .pace-projected,
+.score-edit-row__times > .pace-projected {
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 .field__select {
@@ -11526,6 +11704,9 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   font-size: 12px;
 }
 .shiaijo-qrow__time { font-weight: 600; color: var(--ink-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* With the estimate beside the plan the line is too long for the narrow queue
+   column: it wraps rather than losing the match number to the "...". */
+.shiaijo-qrow__time:has(> .pace-projected) { white-space: normal; overflow-wrap: anywhere; }
 .shiaijo-qrow__state { font-family: var(--font-mono); font-weight: 700; font-size: 13px; color: var(--ink); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 /* Matchup: two equal name columns flanking the centre "vs", names hug centre. */
 .shiaijo-qrow__match { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
@@ -12973,6 +13154,24 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   color: var(--ink-2);
 }
 
+/* Says what the stripes are, under the day's date, where it moves nothing on
+   the grid when a competition starts to run late. */
+.cal-late-key {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.cal-late-key__swatch {
+  flex: none;
+  width: 20px;
+  height: 12px;
+}
+
 .cal-lanes-header {
   display: flex;
   height: var(--cal-lanes-header-h);
@@ -13089,8 +13288,12 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   padding: 0 7px;
 }
 .cal-pause-band--part .cal-pause-band__label {
-  min-width: 0;
   line-height: 15px;
+}
+/* A word wider than the band's free columns breaks (as pauseWrapLines counts
+   it) rather than run into the next lane, under the block there. */
+.cal-pause-band__label {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -13105,6 +13308,47 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 .cal-pause-band--part.cal-pause-band--matches-go-on {
   border-left-style: dashed;
   border-right-style: dashed;
+}
+
+/* From a competition's planned finish down to the expected one, over the pauses
+   and under every block. It takes no clicks: a pause or an empty time under it
+   still opens. Grey, since an amber fill means an overlap in the plan. */
+.cal-late-tail,
+.cal-late-key__swatch {
+  box-sizing: border-box;
+  border: 1px solid var(--line-strong);
+  border-top: none;
+  border-bottom: 2px dashed var(--warn);
+  background-image: repeating-linear-gradient(-45deg, transparent 0 5px, var(--line-strong) 5px 6.5px);
+  /* A pause's name under the stripes keeps its full ink. */
+  mix-blend-mode: multiply;
+}
+.cal-late-tail {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+/* A focused pause rises over the blocks: the tails rise with it, or its fill
+   would hide the expected finish one holds. */
+.cal-day-body:has(> .cal-pause-band--edit:focus-visible) > .cal-late-tail {
+  z-index: 3;
+}
+/* Cut short by the next competition or the grid's foot: no finish line, since
+   this is not where the finish is. */
+.cal-late-tail--cut {
+  border-bottom: none;
+}
+/* A block with no line for its expected finish says it here. */
+.cal-late-tail__time {
+  position: absolute;
+  left: 4px;
+  bottom: 1px;
+  padding: 0 4px;
+  background: var(--surface);
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--ink-2);
+  white-space: nowrap;
 }
 
 .cal-blocks-layer {
@@ -13210,6 +13454,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
 }
 
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__time,
+.cal-block--short:not(:hover):not(:focus-within) .cal-block__late,
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__meta,
 .cal-block--short:not(:hover):not(:focus-within) .cal-block__warn-line,
 .cal-block--short:hover .cal-block__short-start,
@@ -13217,20 +13462,44 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   display: none;
 }
 
-/* The part of a block that a later, cascaded block covers on the right
-   (--cal-covered, set per block): its text wraps inside the part that stays
-   in view, and its Move button sits there too. */
+/* A short block saying its expected finish on that one line: the name gives
+   way, so the finish stays whole. Lifted, it is as any short block. */
+.cal-block--short:not(:hover):not(:focus-within) .cal-block__name--with-finish {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+
+.cal-block__name--with-finish .cal-block__name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-block__name--with-finish .cal-block__short-start {
+  flex: none;
+}
+
+/* The parts of a block's width that later, cascaded blocks cover
+   (--cal-covered-left and --cal-covered on the right, set per block): its text
+   wraps inside the part that stays in view, and its Move button sits there
+   too. */
 .cal-block__content {
   position: relative;
   z-index: 1;
+  margin-left: var(--cal-covered-left, 0px);
   margin-right: var(--cal-covered, 0px);
 }
 
 /* A block raised by hover or focus is drawn over the one that covers it, so
-   it takes its full width back: its lines and its Move button. */
+   it takes its full width back, its lines and its Move button, and its lines
+   may run to its foot. */
 .cal-block:hover,
 .cal-block:focus-within {
+  --cal-covered-left: 0px !important;
   --cal-covered: 0px !important;
+  --cal-covered-foot: 0px !important;
 }
 
 /* With a mouse the Move button shows only on a raised block: the lines beside
@@ -13291,6 +13560,21 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
    less room. A short block shows it only lifted, in one line. */
 .cal-block:not(.cal-block--short) .cal-block__time {
   white-space: normal;
+}
+
+/* When a competition is now expected to finish, under its planned time. No
+   gap between the two, so a block an hour tall keeps both inside its padding. */
+.cal-block__late {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--ink-2);
+}
+
+/* A block's expected time can sit on a pause strip's grey, where --warn is
+   under 4.5:1. The label under a block says the same time in the same ink. */
+.cal-block .pace-projected,
+.cal-late-tail__time .pace-projected {
+  color: var(--warn-ink);
 }
 
 .cal-block__meta {
@@ -13398,6 +13682,7 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
     padding: 2px 5px;
   }
   .cal-block--name-only .cal-block__time,
+  .cal-block--name-only .cal-block__late,
   .cal-block--name-only .cal-block__meta,
   .cal-block--name-only .cal-block__warn-line,
   .cal-block--name-only .cal-block__short-start {
@@ -13471,6 +13756,10 @@ abbr.msb-lab { text-decoration: none; cursor: help; }
   margin-top: 2px;
   font-size: 13px;
   color: var(--ink-3);
+}
+/* When it is now expected to finish, on a line of its own under the plan. */
+.pubcal-row__late {
+  color: var(--ink-2);
 }
 
 /* Move button: shown on hover or focus with a mouse, always under a touch screen. */

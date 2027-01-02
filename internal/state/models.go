@@ -2134,6 +2134,20 @@ type MatchResult struct {
 	// without a write id. Derived by engine.ReplayScoring like TurnedAway;
 	// persisted after TurnedAway.
 	ReplacedResult *ReplacedResult `json:"replacedResult,omitempty" yaml:"-"`
+	// StartedAt is when the match started, unix millis in the frame of
+	// ModifiedAt: the stamp of the write that put it on the court. The result
+	// group's stamp cannot say it, since a finish, a kachinuki bout or a
+	// reopen moves that stamp. A waiting match has none, and a finished one
+	// without it had its result entered without being started. A running match
+	// without it comes from a file that held no stamp at all. Settled by
+	// the engine on every status change (match_started_at.go) and never by a client
+	// (ClearDerivedScoreFields); not a merge group. Persisted after
+	// ReplacedResult in pool-matches.csv and in bracket.json.
+	StartedAt int64 `json:"startedAt,omitempty" yaml:"-"`
+	// EndedPause is the operator's answer, given as they started this match,
+	// that the pause on the shiaijo is over (the request's endsPause). True or
+	// absent. It lives and dies with StartedAt, and has the same owner.
+	EndedPause bool `json:"endedPause,omitempty" yaml:"-"`
 }
 
 // ReplacedResult is MatchResult.ReplacedResult: the write id of the result
@@ -2500,6 +2514,11 @@ type BracketMatch struct {
 	EventSeqs      map[string]int64  `json:"eventSeqs,omitempty"`
 	TurnedAway     map[string]string `json:"turnedAway,omitempty"`
 	ReplacedResult *ReplacedResult   `json:"replacedResult,omitempty"`
+	// StartedAt and EndedPause mirror MatchResult's, persisted in
+	// bracket.json: when the match started, and that the operator said the
+	// pause was over as they started it.
+	StartedAt  int64 `json:"startedAt,omitempty"`
+	EndedPause bool  `json:"endedPause,omitempty"`
 	// PlaceholderA / PlaceholderB / PlaceholderWinner record what SideA / SideB /
 	// Winner held at DRAW time, before any pool resolved. They are written once,
 	// by engine.buildBracketFromDraw, for a pool-fed (mixed) knockout whose
@@ -2632,13 +2651,16 @@ func (m *MatchResult) ClearRequestFields() {
 // ClearDerivedScoreFields drops what only the score replay derives (bc-evts):
 // the mark ids, the match's and every bout's, the event-log version and the
 // highest event seq the log holds per device session, the taps it turned
-// away and the result the court's result replaced. The HTTP doors that
-// bind a whole MatchResult from a body (/score, each bulk-score entry) call it
-// as they bind, so no client can name a mark or claim a version or a seq; the
-// engine stores them only from the replay's own write.
+// away and the result the court's result replaced; and what only the engine
+// settles, when the match started and the answer kept beside it. The HTTP
+// doors that bind a whole MatchResult from a body (/score, each bulk-score
+// entry) call it as they bind, so no client can name a mark, claim a version
+// or a seq, or say when a match started; the engine stores the first group only
+// from the replay's own write, and the start from the match's status.
 func (m *MatchResult) ClearDerivedScoreFields() {
 	m.MarkIDs, m.ScoreVersion, m.EventSeqs, m.TurnedAway = nil, 0, nil, nil
 	m.ReplacedResult = nil
+	m.StartedAt, m.EndedPause = 0, false
 	for i := range m.SubResults {
 		m.SubResults[i].MarkIDs = nil
 	}

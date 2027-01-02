@@ -885,6 +885,32 @@ var poolMatchColumns = []poolMatchColumn{
 			}
 			m.ReplacedResult = &replaced
 		}},
+	// When the match started, unix millis, appended after ReplacedResult;
+	// empty when it has not. A row written before the column reads empty, and
+	// the load-time upgrade gives a running one its start
+	// (upgradeStartedAtLocked). An unreadable value reads as none.
+	{name: "StartedAt",
+		put: func(r *MatchResult) string {
+			if r.StartedAt <= 0 {
+				return ""
+			}
+			return strconv.FormatInt(r.StartedAt, 10)
+		},
+		take: func(m *MatchResult, cell string) {
+			if v, err := strconv.ParseInt(cell, 10, 64); err == nil && v > 0 {
+				m.StartedAt = v
+			}
+		}},
+	// The operator's answer that the pause was over as they started the match:
+	// "true" or empty, appended after StartedAt.
+	{name: "EndedPause",
+		put: func(r *MatchResult) string {
+			if !r.EndedPause {
+				return ""
+			}
+			return "true"
+		},
+		take: func(m *MatchResult, cell string) { m.EndedPause = cell == "true" }},
 }
 
 // poolMatchHeader derives the CSV header row from the table.
@@ -981,6 +1007,7 @@ func asStoredPoolMatch(m *MatchResult) {
 	// Read only when positive.
 	m.FlagsA, m.FlagsB = max(m.FlagsA, 0), max(m.FlagsB, 0)
 	m.ModifiedAt, m.ScoreVersion = max(m.ModifiedAt, 0), max(m.ScoreVersion, 0)
+	m.StartedAt = max(m.StartedAt, 0)
 }
 
 func (s *Store) SavePoolMatches(compID string, results []MatchResult) error {

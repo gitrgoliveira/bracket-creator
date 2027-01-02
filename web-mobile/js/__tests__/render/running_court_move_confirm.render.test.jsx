@@ -634,6 +634,13 @@ describe('running court move confirmation across all doors', () => {
       const panel = utils.container.querySelector('.running-panel__head');
       expect(panel).toBeTruthy();
 
+      // The picker ends the panel's head, so its choices open leftwards: opened
+      // rightwards, they would run off a phone's screen.
+      const trigger = within(panel).getByTitle('Change shiaijo');
+      await act(async () => { trigger.click(); });
+      expect(within(panel).getByRole('listbox').style.right).toBe('0px');
+      await act(async () => { trigger.click(); });
+
       // Cancel branch
       confirmDialogSpy.mockResolvedValueOnce(false);
       await selectCourtInPicker(panel, 'B');

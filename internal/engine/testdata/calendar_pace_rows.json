@@ -1,0 +1,139 @@
+{
+  "about": "The rows of today's matches both calendar answers carry as `pace` (engine.NewCalendarPace), from which the browser works out the expected finishes. Each case is a set of competitions, the server's clock on the day below, and the rows built from them, in competition order and then draw order. The Go test (calendar_pace_test.go) builds the rows from the competitions and compares them key by key; the browser test takes the rows as its input. A row is written as it is sent, with one difference: modifiedAt and startedAt are sent as milliseconds and written here as HH:MM, local to the day below, so both tests turn them into milliseconds in their own time zone. barred, modifiedAt, startedAt, endedPause, noBout and preview are left out when false or absent. A row holds no name, no match id and no side. In the input, slotMinutes is a pool match's length and knockoutSlotMinutes a bracket match's, hidden says the draw is hidden from the audience, and a competition with no date of its own names an empty one.",
+  "date": "05-12-2026",
+  "cases": [
+    {
+      "name": "around a pause: running, finished, barred and waiting matches, and a knockout still waiting for its pools",
+      "now": "12:45",
+      "competitions": [
+        {
+          "id": "c1", "date": "05-12-2026", "startTime": "09:00", "status": "pools", "slotMinutes": 10, "knockoutSlotMinutes": 15,
+          "poolMatches": [
+            { "id": "Pool A-0", "sideA": "Hinata Takahashi", "sideB": "Haruki Tanaka", "court": "A", "status": "completed", "scheduledAt": "11:30", "startedAt": "11:31", "modifiedAt": "11:41" },
+            { "id": "Pool A-1", "sideA": "Riku Tanaka", "sideB": "Haruki Tanaka", "court": "A", "status": "completed", "scheduledAt": "11:40", "startedAt": "11:42", "modifiedAt": "11:52" },
+            { "id": "Pool A-2", "sideA": "Hinata Takahashi", "sideB": "Riku Tanaka", "court": "A", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:30", "modifiedAt": "12:41", "endedPause": true },
+            { "id": "Pool B-0", "sideA": "Sota Yamamoto", "sideB": "Yuto Sato", "court": "A", "status": "running", "scheduledAt": "13:00", "startedAt": "12:43", "modifiedAt": "12:44" },
+            { "id": "Pool B-1", "sideA": "Ren Kobayashi", "sideB": "Yuto Sato", "court": "B", "status": "scheduled", "scheduledAt": "13:00", "barred": true },
+            { "id": "Pool B-2", "sideA": "Sota Yamamoto", "sideB": "Ren Kobayashi", "court": "B", "status": "scheduled", "scheduledAt": "13:10" }
+          ],
+          "bracket": {
+            "preview": true,
+            "rounds": [
+              [
+                { "id": "r1-m1", "sideA": "Pool A-1st", "sideB": "Pool B-2nd", "court": "A", "status": "scheduled", "scheduledAt": "14:00" },
+                { "id": "r1-m2", "sideA": "Pool B-1st", "sideB": "Pool A-2nd", "court": "B", "status": "scheduled", "scheduledAt": "14:00" }
+              ],
+              [
+                { "id": "r2-m1", "sideA": "Winner of r1-m1", "sideB": "Winner of r1-m2", "court": "A", "status": "scheduled", "scheduledAt": "14:30" }
+              ]
+            ],
+            "thirdPlaceMatch": { "id": "bronze", "sideA": "", "sideB": "", "court": "A", "status": "scheduled", "scheduledAt": "14:15" }
+          }
+        },
+        {
+          "id": "c2", "date": "05-12-2026", "startTime": "10:00", "status": "knockout", "slotMinutes": 10, "knockoutSlotMinutes": 20,
+          "bracket": {
+            "rounds": [
+              [
+                { "id": "r1-m1", "sideA": "Aoi Ito", "sideB": "Mei Kato", "court": "A", "status": "completed", "scheduledAt": "11:55", "modifiedAt": "12:20", "decision": "fusensho" }
+              ]
+            ]
+          }
+        }
+      ],
+      "rows": [
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 2, "court": "A", "scheduledAt": "11:50", "status": "completed", "slotMinutes": 10, "modifiedAt": "12:41", "startedAt": "12:30", "endedPause": true },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 3, "court": "A", "scheduledAt": "13:00", "status": "running", "slotMinutes": 10, "modifiedAt": "12:44", "startedAt": "12:43" },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 4, "court": "B", "scheduledAt": "13:00", "status": "scheduled", "barred": true, "slotMinutes": 10 },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 5, "court": "B", "scheduledAt": "13:10", "status": "scheduled", "slotMinutes": 10 },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 6, "court": "A", "scheduledAt": "14:00", "status": "scheduled", "slotMinutes": 15, "preview": true },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 7, "court": "B", "scheduledAt": "14:00", "status": "scheduled", "slotMinutes": 15, "preview": true },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 8, "court": "A", "scheduledAt": "14:15", "status": "scheduled", "slotMinutes": 15, "preview": true },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 9, "court": "A", "scheduledAt": "14:30", "status": "scheduled", "slotMinutes": 15, "preview": true },
+        { "competitionId": "c2", "competitionStartTime": "10:00", "drawIndex": 0, "court": "A", "scheduledAt": "11:55", "status": "completed", "slotMinutes": 20, "modifiedAt": "12:20", "noBout": true }
+      ]
+    },
+    {
+      "name": "the match that ended a pause stays, however many finished after it",
+      "now": "13:30",
+      "competitions": [
+        {
+          "id": "c1", "date": "05-12-2026", "startTime": "09:00", "status": "pools", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [
+            { "id": "Pool A-0", "sideA": "Hinata Takahashi", "sideB": "Haruki Tanaka", "court": "A", "status": "completed", "scheduledAt": "11:50", "startedAt": "12:40", "modifiedAt": "12:50", "endedPause": true },
+            { "id": "Pool A-1", "sideA": "Riku Tanaka", "sideB": "Haruki Tanaka", "court": "A", "status": "completed", "scheduledAt": "13:00", "startedAt": "13:01", "modifiedAt": "13:11" },
+            { "id": "Pool A-2", "sideA": "Hinata Takahashi", "sideB": "Riku Tanaka", "court": "A", "status": "completed", "scheduledAt": "13:10", "startedAt": "13:12", "modifiedAt": "13:22" },
+            { "id": "Pool B-0", "sideA": "Sota Yamamoto", "sideB": "Yuto Sato", "court": "A", "status": "scheduled", "scheduledAt": "13:20" }
+          ]
+        }
+      ],
+      "rows": [
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 0, "court": "A", "scheduledAt": "11:50", "status": "completed", "slotMinutes": 10, "modifiedAt": "12:50", "startedAt": "12:40", "endedPause": true },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 2, "court": "A", "scheduledAt": "13:10", "status": "completed", "slotMinutes": 10, "modifiedAt": "13:22", "startedAt": "13:12" },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 3, "court": "A", "scheduledAt": "13:20", "status": "scheduled", "slotMinutes": 10 }
+      ]
+    },
+    {
+      "name": "a drawn knockout not started yet: the byes its draw resolved are left out",
+      "now": "08:50",
+      "competitions": [
+        {
+          "id": "c1", "date": "05-12-2026", "startTime": "09:00", "status": "draw-ready", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "bracket": {
+            "rounds": [
+              [
+                { "id": "r1-m1", "sideA": "Hinata Takahashi", "sideB": "", "court": "A", "status": "completed", "scheduledAt": "09:00" },
+                { "id": "r1-m2", "sideA": "Riku Tanaka", "sideB": "Haruki Tanaka", "court": "A", "status": "scheduled", "scheduledAt": "09:00" }
+              ],
+              [
+                { "id": "r2-m1", "sideA": "Hinata Takahashi", "sideB": "Winner of r1-m2", "court": "A", "status": "scheduled", "scheduledAt": "09:10" }
+              ]
+            ]
+          }
+        }
+      ],
+      "rows": [
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 1, "court": "A", "scheduledAt": "09:00", "status": "scheduled", "slotMinutes": 10 },
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 2, "court": "A", "scheduledAt": "09:10", "status": "scheduled", "slotMinutes": 10 }
+      ]
+    },
+    {
+      "name": "left out: another day, no date, setup, a hidden draw and a match on no shiaijo",
+      "now": "10:00",
+      "competitions": [
+        {
+          "id": "tomorrow", "date": "06-12-2026", "startTime": "09:00", "status": "pools", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [{ "id": "Pool A-0", "sideA": "Aoi Ito", "sideB": "Mei Kato", "court": "A", "status": "running", "scheduledAt": "09:50", "startedAt": "09:52" }]
+        },
+        {
+          "id": "undated", "date": "", "startTime": "09:00", "status": "pools", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [{ "id": "Pool A-0", "sideA": "Aoi Ito", "sideB": "Mei Kato", "court": "A", "status": "scheduled", "scheduledAt": "10:00" }]
+        },
+        {
+          "id": "setup", "date": "05-12-2026", "startTime": "09:00", "status": "setup", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [{ "id": "Pool A-0", "sideA": "Aoi Ito", "sideB": "Mei Kato", "court": "A", "status": "scheduled", "scheduledAt": "10:00" }]
+        },
+        {
+          "id": "hidden", "date": "05-12-2026", "startTime": "09:00", "status": "draw-ready", "hidden": true, "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [{ "id": "Pool A-0", "sideA": "Aoi Ito", "sideB": "Mei Kato", "court": "A", "status": "scheduled", "scheduledAt": "10:00" }]
+        },
+        {
+          "id": "c1", "date": "05-12-2026", "startTime": "09:00", "status": "pools", "slotMinutes": 10, "knockoutSlotMinutes": 10,
+          "poolMatches": [
+            { "id": "Pool A-0", "sideA": "Hinata Takahashi", "sideB": "Haruki Tanaka", "court": "", "status": "scheduled", "scheduledAt": "10:00" },
+            { "id": "Pool A-1", "sideA": "Riku Tanaka", "sideB": "Haruki Tanaka", "court": "A", "status": "scheduled", "scheduledAt": "10:10" }
+          ]
+        }
+      ],
+      "rows": [
+        { "competitionId": "c1", "competitionStartTime": "09:00", "drawIndex": 1, "court": "A", "scheduledAt": "10:10", "status": "scheduled", "slotMinutes": 10 }
+      ]
+    },
+    {
+      "name": "nothing today: an empty list, never a missing one",
+      "now": "10:00",
+      "competitions": [],
+      "rows": []
+    }
+  ]
+}

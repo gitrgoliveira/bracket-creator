@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { pausesInBlock } from '../calendar_grid.jsx';
-import { laterBandCovers, pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNeeds, pauseWrapLines, timeScale } from '../calendar_layout.jsx';
+import { laterBandCovers, pauseLabelFit, pauseLabelLane, pauseLabelSpan, pauseLabelStretch, pauseNameFit, pauseNeeds, pauseWrapLines, timeScale } from '../calendar_layout.jsx';
 
 const makeBlock = (courts, startMins = 570, endMins = 840) => ({
   startMins,
@@ -142,6 +142,60 @@ describe('pauseLabelFit', () => {
   it('considers every lane when candidates is omitted', () => {
     expect(pauseLabelFit([], 4, 900, 960, undefined, text, 400))
       .toMatchObject({ lane: 0, from: 900, to: 960, span: 4 });
+  });
+});
+
+describe('pauseNameFit', () => {
+  const text = 'Lunch 12:00 to 13:00';
+  const tail = (first, last, startMins = 720, endMins = 740) => ({ startMins, endMins, minCourtIdx: first, maxCourtIdx: last });
+  const fitOf = ({ covers = [], tails = [], start = 720, end = 780, candidates, laneWidth = 265 }) => pauseNameFit({
+    covers, tails, laneCount: 4, start, end, candidates, text, laneWidth, scale: timeScale(420),
+  });
+  it('is pauseLabelFit\'s answer with no tail during the pause', () => {
+    const planned = pauseLabelFit([], 4, 720, 780, undefined, text, 265);
+    expect(fitOf({})).toEqual(planned);
+    // One that stops as the pause starts is not in it.
+    expect(fitOf({ tails: [tail(0, 3, 700, 720)] })).toEqual(planned);
+  });
+  it('moves the name to a shiaijo no tail runs through', () => {
+    expect(fitOf({ tails: [tail(0, 1)] })).toMatchObject({ lane: 2, from: 720, to: 780, span: 2 });
+    expect(fitOf({ tails: [tail(0, 1)], candidates: [1, 2] })).toMatchObject({ lane: 2, span: 1 });
+  });
+  it('keeps its words clear of a tail on the shiaijo beside it', () => {
+    expect(fitOf({ tails: [tail(1, 1)] })).toMatchObject({ lane: 0, span: 1 });
+  });
+  it('moves the name clear of a tail\'s finish edge when a tail runs through every shiaijo', () => {
+    expect(fitOf({ tails: [tail(0, 3, 720, 750)] })).toMatchObject({ lane: 0, from: 750, to: 780, span: 4 });
+    // A one-shiaijo day behaves the same.
+    const one = pauseNameFit({
+      covers: [], tails: [tail(0, 0, 720, 750)], laneCount: 1, start: 720, end: 780, candidates: [0], text, laneWidth: 265, scale: timeScale(420),
+    });
+    expect(one).toMatchObject({ lane: 0, from: 750, to: 780, span: 1 });
+  });
+  it('keeps the name clear of a tail\'s opaque finish chip as well as its finish edge', () => {
+    // The chip covers 17 px above the tail's end (753..770), so the name moves above it.
+    expect(fitOf({ tails: [{ ...tail(0, 3, 720, 770), saysFinish: true }] })).toMatchObject({ lane: 0, from: 720, to: 753, span: 4 });
+    // Without the chip only the 2 px finish edge (768..770) is avoided.
+    expect(fitOf({ tails: [tail(0, 3, 720, 770)] })).toMatchObject({ lane: 0, from: 720, to: 768, span: 4 });
+    // A cut tail that still shows the chip keeps the name clear of the chip.
+    expect(fitOf({ tails: [{ ...tail(0, 3, 720, 750), cut: true, saysFinish: true }] })).toMatchObject({ lane: 0, from: 750, to: 780, span: 4 });
+  });
+  it('leaves the name where the plan puts it when only stripes cross the pause or no free stretch has room', () => {
+    // Tail ends past the pause: only blended stripes cross it.
+    expect(fitOf({ tails: [tail(0, 3, 720, 800)] })).toMatchObject({ lane: 0, from: 720, to: 780, span: 4 });
+    // Cut tail with no chip: no finish edge or chip inside the pause.
+    expect(fitOf({ tails: [{ ...tail(0, 3, 720, 750), cut: true }] })).toMatchObject({ lane: 0, from: 720, to: 780, span: 4 });
+    // Neither stretch (13 px above, 15 px below) reaches the 24 px label height.
+    expect(fitOf({ start: 720, end: 750, tails: [tail(0, 3, 720, 735)] })).toMatchObject({ lane: 0, from: 720, to: 750, span: 4 });
+    // With a chip (738..755), neither stretch (18 px above, 20 px below) reaches 24 px.
+    expect(fitOf({ start: 720, end: 775, tails: [{ ...tail(0, 3, 720, 755), saysFinish: true }] })).toMatchObject({ lane: 0, from: 720, to: 775, span: 4 });
+  });
+  it('leaves it there too when the clear shiaijo are covered, or too short for its words', () => {
+    const block = (endMins) => ({ startMins: 600, endMins, minCourtIdx: 1, maxCourtIdx: 3 });
+    expect(fitOf({ covers: [block(900)], tails: [tail(0, 0)] })).toMatchObject({ lane: 0 });
+    // 15 minutes are free there: a stretch the scale gave no room, since the plan put the name elsewhere.
+    expect(fitOf({ covers: [block(765)], tails: [tail(0, 0)] })).toMatchObject({ lane: 0 });
+    expect(fitOf({ covers: [block(750)], tails: [tail(0, 0)] })).toMatchObject({ lane: 1, from: 750, to: 780 });
   });
 });
 

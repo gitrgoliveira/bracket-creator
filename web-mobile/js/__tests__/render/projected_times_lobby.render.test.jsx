@@ -52,13 +52,14 @@ function localStamp(h, m, s = 0) {
 }
 
 function makeScenario({ drift = 15 } = {}) {
-  const compFinishMinutes = drift === 15 ? localStamp(10, 20) : localStamp(10, 5);
+  // Both finished matches are planned right before the waiting ones: 10:25 to 10:30.
+  const compFinishMinutes = drift === 15 ? localStamp(10, 45) : localStamp(10, 30);
 
   const m1Done = {
     id: 'c1-m1',
     court: 'A',
     status: 'completed',
-    scheduledAt: '10:00',
+    scheduledAt: '10:25',
     modifiedAt: compFinishMinutes,
     sideA: { id: 'p1', name: 'Yamada' },
     sideB: { id: 'p2', name: 'Tanaka' },
@@ -77,7 +78,7 @@ function makeScenario({ drift = 15 } = {}) {
     id: 'c2-m1',
     court: 'A',
     status: 'completed',
-    scheduledAt: '10:00',
+    scheduledAt: '10:25',
     modifiedAt: compFinishMinutes,
     sideA: { id: 'p5', name: 'Takahashi' },
     sideB: { id: 'p6', name: 'Watanabe' },
@@ -171,11 +172,11 @@ const makeComp2 = () => ({
 
 describe('Projected times on standalone lobby display (route /display?court=all)', () => {
   it('renders projected time ~10:50 in the lobby cell for a scheduled match when court is behind schedule', () => {
-    vi.setSystemTime(new Date(2026, 9, 29, 10, 40, 0));
+    vi.setSystemTime(new Date(2026, 9, 29, 10, 45, 0));
     const { c1, c2 } = makeScenario({ drift: 15 });
     const tournament = { name: 'Tournament', courts: ['A'] };
 
-    const lookup = courtPaceLookup([c1, c2], { now: 10 * 60 + 40, today: '29-10-2026' });
+    const lookup = courtPaceLookup([c1, c2], { now: 10 * 60 + 45, today: '29-10-2026' });
     const expected = lookup.byMatch.get(paceKey('c2', 'c2-m2'));
     expect(expected).toBeDefined();
     expect(expected.display.projected).toBe(true);
@@ -196,7 +197,7 @@ describe('Projected times on standalone lobby display (route /display?court=all)
     expect(cell.textContent).not.toContain('10:35');
   });
 
-  it('renders projected time ~09:50 matching public schedule assertion', () => {
+  it('renders projected time ~09:40, the empty time before the match making up part of the delay', () => {
     vi.setSystemTime(new Date(2026, 9, 29, 9, 30, 0));
     const c1 = makeComp1(20);
     const c2 = makeComp2();
@@ -206,8 +207,8 @@ describe('Projected times on standalone lobby display (route /display?court=all)
     const expected = lookup.byMatch.get(paceKey('c2', 'm2'));
     expect(expected).toBeDefined();
     expect(expected.display.projected).toBe(true);
-    expect(expected.display.text).toBe('~09:50');
-    expect(expected.display.ariaLabel).toBe('about 09:50');
+    expect(expected.display.text).toBe('~09:40');
+    expect(expected.display.ariaLabel).toBe('about 09:40');
 
     const { container } = render(
       <DisplayRoute tournament={tournament} competitions={[c1, c2]} />
@@ -215,8 +216,8 @@ describe('Projected times on standalone lobby display (route /display?court=all)
 
     const projected = container.querySelector('.pace-projected');
     expect(projected).not.toBeNull();
-    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:50');
-    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:50');
+    expect(projected.querySelector('[aria-hidden="true"]').textContent).toBe('~09:40');
+    expect(projected.querySelector('.sr-only').textContent).toBe('about 09:40');
 
     const cell = projected.closest('.lobby-cell');
     expect(cell).not.toBeNull();
@@ -224,7 +225,7 @@ describe('Projected times on standalone lobby display (route /display?court=all)
   });
 
   it('shows planned time without pace-projected element when court is on time', () => {
-    vi.setSystemTime(new Date(2026, 9, 29, 10, 25, 0));
+    vi.setSystemTime(new Date(2026, 9, 29, 10, 30, 0));
     const { c1, c2 } = makeScenario({ drift: 0 });
     const tournament = { name: 'Tournament', courts: ['A'] };
 
@@ -257,5 +258,28 @@ describe('Projected times on standalone lobby display (route /display?court=all)
 
     const projAfter = container.querySelector('.pace-projected');
     expect(projAfter).not.toBeNull();
+  });
+
+  // Shiaijo A at 12:30: the last morning match finished 20 minutes late, at
+  // 12:20, so Lunch is expected from 12:20 for its full length. With no pause
+  // the 13:00 match would be on time.
+  it('counts the pause, and a changed pause moves the times without a reload', () => {
+    vi.setSystemTime(new Date(2026, 9, 29, 12, 30, 0));
+    const waiting = { ...makeComp2().poolMatches[0], scheduledAt: '13:00' };
+    const c1 = makeComp1();
+    c1.poolMatches = [{ ...c1.poolMatches[0], scheduledAt: '11:50', startedAt: localStamp(12, 10), modifiedAt: localStamp(12, 20) }];
+    const c2 = { ...makeComp2(), poolMatches: [waiting, { ...waiting, id: 'm3', scheduledAt: '13:10' }] };
+    const lobby = (length) => (
+      <DisplayRoute
+        tournament={{ name: 'Tournament', date: '29-10-2026', durationDays: 1, courts: ['A'], pauses: [{ name: 'Lunch', start: '12:00', length, day: 0 }] }}
+        competitions={[c1, c2]}
+      />
+    );
+    const { container, rerender } = render(lobby('1h30m'));
+    const shown = () => [...container.querySelectorAll('.lobby-cell .pace-projected [aria-hidden="true"]')].map((el) => el.textContent);
+    expect(shown()).toEqual(['~13:50', '~14:00']);
+
+    rerender(lobby('2h'));
+    expect(shown()).toEqual(['~14:20', '~14:30']);
   });
 });

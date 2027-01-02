@@ -672,7 +672,7 @@ function TvDisplay({ court, tournament, competitions, withZekkenName, linkState 
     const running = useMemo(() => findRunningOnCourt(competitions, court), [competitions, court]);
     const upcoming = useMemo(() => findUpcomingOnCourt(competitions, court, running ? 2 : 3), [competitions, court, running]);
     const counts = useMemo(() => countCourtMatches(competitions, court), [competitions, court]);
-    const pace = useCourtPaceLookup(competitions);
+    const pace = useCourtPaceLookup(competitions, tournament);
     const loaded = !!competitions && (competitions.length > 0 || feedAnswered);
     const boardEmpty = loaded && !running && upcoming.length === 0;
     useEffect(() => {

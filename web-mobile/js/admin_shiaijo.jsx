@@ -43,7 +43,7 @@ import {
 // one component that renders the note plus that action across every surface.
 import { isBarredMatch, sideBarredByDecision, involvesCompetitor } from './ineligible_match.jsx';
 import { confirmLeave, leaveThen } from './unsaved_entries.jsx';
-import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
+import { matchKey, readOwnMove, eventMatchCourt, bracketSideName,ownStatusMoveEnded, withOwnStatusMove, finishWinnerOf, propagateBracketWinnerLocal, withOwnBracketAdvances, withOwnTimes, applyBronzeLoserLocal } from './admin_shiaijo_feed.jsx';
 import { sortShiaijoMatches, partitionShiaijoMatches, COMPLETED_PREVIEW, ShiaijoQueueGroup, forgetTieBreakerStandings, ShiaijoQueueRow, shiaijoMatchNo } from './admin_shiaijo_queue.jsx';
 import { ShiaijoContext } from './admin_shiaijo_context.jsx';
 // The start, pick and correct flow, the court calls and the match moves are
@@ -54,6 +54,7 @@ import { useCourtStart, ShiaijoUpNextCard } from './admin_shiaijo_start.jsx';
 import { useCourtCalls } from './admin_shiaijo_calls.jsx';
 import { useCourtMoves, ShiaijoConfirms } from './admin_shiaijo_moves.jsx';
 import { noteFirstResultCompetitions } from './first_result_confirm.jsx';
+import { notePauseEndTournament } from './pause_end_confirm.jsx';
 // One tab runs each shiaijo (bc-sseq FR9): the mark under the top bar, Take
 // control, and the check every console handler below makes before it writes.
 import { useShiaijoControl, ShiaijoControlBar, ShiaijoViewOnlyReason, courtControlIdle, refusedNotHeld } from './admin_shiaijo_control.jsx';
@@ -373,6 +374,15 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // the restore and then sat under the NEXT match (UAT, bc-tmfn). Declared
     // above the feed effect that clears it.
     const [startError, setStartError] = useState(null);
+    // The starts this console made, by match key: { at, startedAt, endsPause },
+    // `at` the stamp of the copy it started from, `endsPause` the operator's
+    // answer that the pause is over (startMatch). They are kept past the next
+    // start, unlike startedFrom, so a pause ended here stays over on a tablet
+    // that is offline; a start refused or discarded goes (forgetOwnStart), and
+    // a draw generated or discarded drops that competition's starts (the feed
+    // effect below). Declared above the feed effect that clears it.
+    const [ownStarts, setOwnStarts] = useState({});
+    const forgetOwnStart = (key) => setOwnStarts(({ [key]: _gone, ...rest }) => rest);
     useEffect(() => {
         if (!court || !window.API || typeof window.API.fetchCourtMatches !== "function") return;
         let cancelled = false;
@@ -498,6 +508,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                         const cid = event.data && event.data.competitionId;
                         setStartError((prev) => (prev && (!cid || prev.compId === cid) ? null : prev));
                     }
+                    if (event.type === "draw_generated" || event.type === "draw_discarded") {
+                        // That competition's match ids may name other matches
+                        // now: the starts made here go with the old ones.
+                        const prefix = `${event.data && event.data.competitionId}:`;
+                        setOwnStarts((starts) => Object.fromEntries(
+                            Object.entries(starts).filter(([key]) => !key.startsWith(prefix))));
+                    }
                     if (event.type === "match_updated") {
                         showRunningPush(event);
                         // A push naming another court takes this console's call down.
@@ -571,7 +588,23 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // match here asks whether to start the competition.
     useEffect(() => { noteFirstResultCompetitions(courtCompetitions, tournament); }, [courtCompetitions, tournament]);
 
-    const paceLookup = useCourtPaceLookup(courtCompetitions);
+    // The console's times, and the question asked before a start ends a pause
+    // (pause_end_confirm.jsx), read the court with what was done here and the
+    // feed does not show yet (withOwnTimes).
+    const timedCompetitions = useMemo(
+        () => withOwnTimes(courtCompetitions, ownStarts, ownMoveOf),
+        [courtCompetitions, ownStarts, ownMoveOf]
+    );
+    useEffect(() => { notePauseEndTournament(tournament, timedCompetitions); }, [tournament, timedCompetitions]);
+    // The console noted this shiaijo's matches alone, so its note goes with
+    // it: admin.jsx notes the whole tournament for another admin page, and a
+    // public page shown after (a refused sign-in) is never asked.
+    useEffect(() => () => notePauseEndTournament(null), []);
+    // The same, noted as the question is about to be asked: a finish made in
+    // this tick is in the outbox before the page has rendered it.
+    const notePauseEndNow = () => notePauseEndTournament(tournament, withOwnTimes(courtCompetitions, ownStarts, readOwnMove));
+
+    const paceLookup = useCourtPaceLookup(timedCompetitions, tournament);
 
     // The key of the start in flight (a pick still deferring the running bout
     // included), for the rendering only (Starting…): the start hook's guards
@@ -954,13 +987,13 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     // called once the court's live bout, the open correction and the selected
     // match are known. It binds latestRef in its own layout effect.
     const {
-        pickingRef, refusalNotice, startNoticeFor, startMatch, tapStart, correctMatch, stopCorrecting,
+        pickingRef, refusalNotice, startNoticeFor, startNext, tapStart, correctMatch, stopCorrecting,
         endCorrectionOf, pendingStartAsk, answerStartAsk,
     } = useCourtStart({
         court, password, showToast, onEditScore, mountedRef, editorUnsavedRef, leaveEditorConfirmed,
         allMatches, courtMatchesRaw, liveHere, liveBout, openCorrection, selectedMatch, isStartedSnapshot,
         startingKey, setStartingKey, startError, setStartError, setPickedKey, setCorrectingKey, setStartedFrom,
-        markSentBackHere, controlRef,
+        setOwnStarts, forgetOwnStart, notePauseEndNow, markSentBackHere, controlRef,
     });
     // Call to court and its withdrawal (useCourtCalls, admin_shiaijo_calls.jsx),
     // which binds withdrawCallRef for the court feed's handler.
@@ -1096,13 +1129,17 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
     const upcomingQueueMatches = upNext
         ? queueList.filter((m) => matchKey(m) !== matchKey(upNext))
         : queueList;
-    // A Start on another competition's match (Next or an Upcoming row)
-    // switches the console to that competition first (FR15), the switch the
-    // competition picker makes by hand, so what the console shows follows the
-    // bout the operator starts. The start itself is the usual tap (tapStart).
-    const startSwitching = (m, ev) => {
-        if (m && m.compId && m.compId !== effectiveCompId) setSelectedCompId(m.compId);
-        tapStart(m, ev);
+    // A Start on another competition's match (Next or an Upcoming row) switches
+    // the console to that competition first (FR15) so what the console shows
+    // follows the bout. If tapStart starts nothing, it switches back unless the
+    // operator picked another competition meanwhile.
+    const startSwitching = async (m, ev) => {
+        if (!m || !m.compId || m.compId === effectiveCompId) return tapStart(m, ev);
+        const from = effectiveCompId;
+        setSelectedCompId(m.compId);
+        if (!(await tapStart(m, ev)) && mountedRef.current) {
+            setSelectedCompId((now) => (now === m.compId ? from : now));
+        }
     };
 
     // "Which pool is next" for the context panel: the first upcoming pool on
@@ -1414,7 +1451,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                     onMove={moveMatch} onEnterLineup={openLineup}
                                     onPick={startSwitching} noticeFor={(m) => startNoticeFor(matchKey(m))}
                                     onCall={callToCourt} callingKey={callingKey} isCalled={isCalled} startingKey={startingKey}
-                                    scheduled={queueList}
+                                    scheduled={queueList} paceLookup={paceLookup}
                                     password={password}
                                 />
                             )}
@@ -1440,7 +1477,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                             const bronze = m.id === BRONZE_MATCH_ID;
                                             return (
                                                 <ShiaijoQueueRow key={matchKey(m)} m={m} pending
-                                                    slotLabel={slotLabelFor(m.compId)}
+                                                    paceLookup={paceLookup} slotLabel={slotLabelFor(m.compId)}
                                                     emptyNames={bronze ? bronzeLabelsFor(m.compId) : undefined} />
                                             );
                                         })}
@@ -1629,7 +1666,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                             if (next) {
                                                 // Queued after the finish (X1): the server never
                                                 // sees this start while the finish is still out.
-                                                await startMatch(next, { after: writeQueueKey(res) });
+                                                await startNext(next, writeQueueKey(res));
                                             }
                                         } catch (_e) { /* keep panel */ }
                                         // The finish write's answer, as the editor needs it (a partial
@@ -1663,7 +1700,7 @@ function AdminShiaijoPage({ tournament, court: routeCourt, onBack, onEditScore, 
                                         const next = nextToStartAfter(selectedMatch, sideBarredByDecision(result, selectedMatch));
                                         if (next) {
                                             // Queued after the decision (X1).
-                                            await startMatch(next, { after: writeQueueKey(result) });
+                                            await startNext(next, writeQueueKey(result));
                                         }
                                     }}
                                     password={password}

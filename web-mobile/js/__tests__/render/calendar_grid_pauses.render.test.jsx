@@ -4,13 +4,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { CalendarGrid } from '../../calendar_grid.jsx';
 import { calendarLayout } from '../../calendar_layout.jsx';
 
-function buildGrid({ courts, breaks, competitions = [], onPause }) {
+function buildGrid({ courts, breaks, competitions = [], onPause, finishes = {} }) {
   const calendar = {
     courts,
     days: [{ day: 1, date: '16-05-2026', breaks }],
     competitions,
   };
-  const layout = calendarLayout({ calendar, width: 1280 });
+  const layout = calendarLayout({ calendar, width: 1280, finishes: new Map(Object.entries(finishes)) });
   const result = render(
     <CalendarGrid
       courts={courts}
@@ -198,5 +198,52 @@ describe('CalendarGrid per-shiaijo pause bands', () => {
     const band = allCovered.container.querySelector('.cal-pause-band');
     expect(band.querySelector('.cal-pause-band__label')).toBeNull();
     expect(band.querySelector('.sr-only')?.textContent).toContain('Lunch 12:00 to 13:00');
+  });
+
+  describe('under the tail of a late competition', () => {
+    const lunch = { name: 'Lunch', start: '12:00', end: '13:00', startMins: 720, endMins: 780 };
+    const men = (courts) => ({
+      id: 'men', name: 'Men', placement: {
+        placed: true, day: 1, courts, lengthSource: 'draw', windows: Object.fromEntries(courts.map((c) => [c, { start: 570, end: 720 }])),
+      },
+    });
+    const late = { men: { planned: 720, expected: 740, late: true } };
+    const draw = (courts, finishes, pause = lunch, props = {}) => {
+      const { container, layout } = buildGrid({ courts: ['A', 'B', 'C', 'D'], breaks: [pause], competitions: [men(courts)], finishes, ...props });
+      return { container, layout, band: container.querySelector('.cal-pause-band'), label: container.querySelector('.cal-pause-band__label') };
+    };
+
+    it('moves the name to a shiaijo no tail runs through, and leaves the band as it was', () => {
+      const plain = draw(['A', 'B'], {});
+      expect(plain.label.style.marginLeft).toBe('0px');
+      const { band, label, layout } = draw(['A', 'B'], late);
+      expect(label.style.marginLeft).toBe(`${2 * layout.laneWidth}px`);
+      expect(label.style.maxWidth).toBe(`${2 * layout.laneWidth - 16}px`);
+      expect(label.textContent).toContain('Lunch 12:00 to 13:00');
+      expect(band.style.cssText).toBe(plain.band.style.cssText);
+    });
+
+    it('moves it inside the shiaijo the pause holds', () => {
+      const { label, layout } = draw(['A', 'B'], late, { ...lunch, courts: ['B', 'C'] });
+      expect(label.style.marginLeft).toBe(`${layout.laneWidth}px`);
+    });
+
+    it('moves the name clear of the finish edge when a tail runs through every shiaijo, and keeps it put under stripes alone', () => {
+      const { label } = draw(['A', 'B', 'C', 'D'], late);
+      expect(label.style.marginLeft).toBe('0px');
+      expect(label.style.marginTop).toBe('20px');
+      expect(label.textContent).toContain('Lunch 12:00 to 13:00');
+      const past = draw(['A', 'B', 'C', 'D'], { men: { planned: 720, expected: 800, late: true } });
+      expect(past.label.style.marginLeft).toBe('0px');
+      expect(past.label.style.marginTop).toBe('');
+      expect(past.label.textContent).toContain('Lunch 12:00 to 13:00');
+    });
+
+    it('still opens the pause', () => {
+      const onPause = vi.fn();
+      const { band } = draw(['A', 'B'], late, lunch, { onPause });
+      fireEvent.click(band);
+      expect(onPause).toHaveBeenCalledWith(lunch);
+    });
   });
 });

@@ -17,17 +17,31 @@ import { sameCompetitor } from './competitor_identity.jsx';
 import { SideCell } from './side_cell.jsx';
 import { NumberedName } from './numbered_name.jsx';
 import { matchShowsScore } from './match_shows_score.jsx';
+import { useCourtPaceLookup, paceDisplayOf, PlanAndEstimate } from './court_pace.jsx';
+import { scoreRowMatchName } from './pool_ids.jsx';
 
-const { useState, useMemo } = React;
+const { useState, useMemo, useLayoutEffect, useRef } = React;
 
 const AdminTopbar = window.AdminTopbar;
 const Breadcrumbs = window.Breadcrumbs;
 const CourtPicker = window.CourtPicker;
 const hasBothSides = window.hasBothSides;
 
-export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeChange }) => {
+// `pace` is the match's projected time (paceDisplayOf), shown after the planned
+// one. It stays outside the time's button, which is named by the plan and opens it.
+export const AdminTWMatch = React.memo(({ m, highlight, courts, pace, onMove, onTimeChange }) => {
   const [editingTime, setEditingTime] = useState(false);
   const [timeVal, setTimeVal] = useState(m.scheduledAt || "");
+  const timeFormRef = useRef(null);
+  // The box takes the focus as it opens. Closed by a key, it hands the focus
+  // back to the time's button; left for something else, the focus stays there.
+  const timeButtonRef = useRef(null);
+  const refocusTimeRef = useRef(false);
+  useLayoutEffect(() => {
+    if (editingTime) timeFormRef.current?.querySelector("input")?.focus();
+    else if (refocusTimeRef.current) timeButtonRef.current?.focus({ preventScroll: true });
+    refocusTimeRef.current = false;
+  }, [editingTime]);
   // bc-pnum: sameCompetitor, never a bare `winner.id === side.id` (see
   // bracket.jsx's MatchCard for why the naked equality lights both sides
   // once both are id-less).
@@ -51,6 +65,20 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeCh
     timeSentRef.current = true;
     if (onTimeChange && timeEdited(m.scheduledAt, val)) onTimeChange(val);
   };
+  // A time box does not send its form on Enter, so both keys are answered here.
+  // Escape counts the edit as sent, so leaving the box saves nothing.
+  const onTimeKeyDown = (e) => {
+    if (e.key !== "Enter" && e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    refocusTimeRef.current = true;
+    if (e.key === "Enter") {
+      submitTime(e);
+    } else {
+      timeSentRef.current = true;
+      setEditingTime(false);
+    }
+  };
   return (
     <div
       className={`tw-match ${m.status === "running" ? "tw-match--running" : ""} ${m.status === "completed" ? "tw-match--done" : ""} ${highlight ? "tw-match--highlight" : ""}`}
@@ -63,27 +91,30 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeCh
     >
       <div className="tw-match__meta">
         {editingTime ? (
-          <form onSubmit={submitTime} style={{ display: "flex", gap: 2 }}>
+          <form ref={timeFormRef} onSubmit={submitTime} style={{ display: "flex", gap: 2 }}>
             <window.StableInput
-              autoFocus
               type="time"
               value={timeVal}
               onChange={val => setTimeVal(val)}
               onBlur={submitTime}
-              className="input"
-              style={{ width: 80, padding: "2px 4px", fontSize: 12, height: 26 }}
+              onKeyDown={onTimeKeyDown}
+              className="input tw-match__time-input"
+              aria-label={`Planned time, ${scoreRowMatchName(m)}`}
               onClick={e => e.stopPropagation()}
             />
           </form>
         ) : (
-          <button type="button"
-            className="tw-match__time tw-match__time--editable"
-            onClick={(e) => { e.stopPropagation(); if (onTimeChange) { setTimeVal(m.scheduledAt || ""); timeSentRef.current = false; setEditingTime(true); } }}
-            title="Click to set time"
-          >
-            {m.scheduledAt || <span style={{ color: "var(--ink-4)", fontWeight: 400 }}>-</span>}
-            {onTimeChange && <span style={{ color: "var(--ink-4)", marginLeft: 2 }}><Icon name="pen" size={9} /></span>}
-          </button>
+          <PlanAndEstimate display={pace}>
+            <button type="button"
+              ref={timeButtonRef}
+              className="tw-match__time tw-match__time--editable"
+              onClick={(e) => { e.stopPropagation(); if (onTimeChange) { setTimeVal(m.scheduledAt || ""); timeSentRef.current = false; setEditingTime(true); } }}
+              title="Click to set time"
+            >
+              {m.scheduledAt || <span style={{ color: "var(--ink-4)", fontWeight: 400 }}>-</span>}
+              {onTimeChange && <span style={{ color: "var(--ink-4)", marginLeft: 2 }}><Icon name="pen" size={9} /></span>}
+            </button>
+          </PlanAndEstimate>
         )}
         <div className="tw-match__phase">
           {m.phase === "pool" ? window.poolLabel(m) : m.round}
@@ -124,9 +155,9 @@ export const AdminTWMatch = React.memo(({ m, highlight, courts, onMove, onTimeCh
           Gated on the VALUE, not just the status: matchScoreStr is "" for a
           just-started match, and an empty div would still draw this column's
           4px gap. */}
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
+      <div className="tw-match__actions">
         {scoreStr && (
-          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre-line", textAlign: "center", lineHeight: 1.3 }}>{scoreStr}</div>
+          <div style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 13, whiteSpace: "pre", textAlign: "center", lineHeight: 1.3 }}>{scoreStr}</div>
         )}
         {/* No centre "●" dot: a running match is signalled by the row's
             .tw-match--running highlight (accent border + ring). The labelled
@@ -244,6 +275,11 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
       paceByCourt[court].push(m);
     }
   });
+
+  // Every row's projected time, over the whole tournament: a filter narrows the
+  // rows, never what holds a shiaijo up.
+  const paceLookup = useCourtPaceLookup(tournament.competitions, tournament);
+  const paceOf = (m) => paceDisplayOf(paceLookup, m.compId, m.id);
 
   const matchHasFilter = (m) => window.matchHighlightedBy(m, picked, dojoText);
   const hasAnyFilter = picked.length > 0 || dojoText || compFilter !== "all";
@@ -370,7 +406,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
           </div>
         </div>
 
-        <CourtPacePanel byCourt={paceByCourt} safeMatchDuration={safeMatchMinutes} competitions={tournament.competitions} />
+        <CourtPacePanel byCourt={paceByCourt} safeMatchDuration={safeMatchMinutes} competitions={tournament.competitions} tournament={tournament} />
 
         <div className="tw-sched">
           <div className="tw-sched__filters" data-testid="admin-schedule-court-filter">
@@ -444,6 +480,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
                         m={m}
                         highlight={matchHasFilter(m)}
                         courts={courts}
+                        pace={paceOf(m)}
                         onMove={(toCourt) => onMoveCourt(m.compId, m.id, toCourt, { shown: m })}
                         onTimeChange={(newTime) => saveMatchTime(m, newTime)}
                       />
@@ -467,6 +504,7 @@ export function AdminSchedulePage({ tournament, onBack, onMoveCourt, onLogout, o
                       m={m}
                       highlight={matchHasFilter(m)}
                       courts={courts}
+                      pace={paceOf(m)}
                       onMove={(toCourt) => onMoveCourt(m.compId, m.id, toCourt, { shown: m })}
                       onTimeChange={(newTime) => saveMatchTime(m, newTime)}
                     />

@@ -12,6 +12,7 @@ import (
 // overtime, bouts, flags, rep-bout fighters; operator ruling 2026-09-26,
 // bc-sbq). Shared by RevertMatchToQueue and a confirmed running court move.
 func requeuePoolMatch(r *state.MatchResult, stamp int64) {
+	was := startStateOf(r)
 	// Any non-completed match (running, or an already-scheduled match that
 	// still carries a stale verdict or audit note from an earlier partial
 	// write) goes back to the queue WITH ITS SCORE: points, penalties,
@@ -43,6 +44,7 @@ func requeuePoolMatch(r *state.MatchResult, stamp int64) {
 	// verdict is stamped (bc-mrgc): the score stays, and so does the
 	// stamp each part of it was last changed at.
 	r.StampGroups(stamp, state.GroupResult)
+	was.settle(r, false)
 }
 
 // requeueBracketMatch sends a bracket match back to the queue: scheduled, no
@@ -59,6 +61,7 @@ func requeuePoolMatch(r *state.MatchResult, stamp int64) {
 // carry on from where it stopped", reopen is "this match finished and its
 // verdict no longer stands". Both keep what was scored.
 func requeueBracketMatch(m *state.BracketMatch, stamp int64) {
+	was := bracketStartStateOf(m)
 	m.Status = state.MatchStatusScheduled
 	m.Winner = ""
 	m.WinnerID = "" // bc-brid: the verdict's id half, cleared with the name.
@@ -81,6 +84,7 @@ func requeueBracketMatch(m *state.BracketMatch, stamp int64) {
 	// match and that entry never disagree by the sub-millisecond gap a
 	// second serverNowMs() call here would introduce.
 	m.StampGroups(stamp, state.GroupResult)
+	was.settleBracket(m, false)
 }
 
 // CourtMove is how a court move was asked for.

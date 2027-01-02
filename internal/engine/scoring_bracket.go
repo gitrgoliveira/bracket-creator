@@ -26,12 +26,12 @@ import (
 // beside the reopen lines (recordRepPickClears), in the same transaction; a
 // restore (matchWriteRestore) is not a door and records none.
 func (e *Engine) recordBracketMatchResult(h state.StoreTx, compId string, matchId string, result *state.MatchResult, policy matchWritePolicy, force bool, comp *state.Competition) ([]ReopenedMatch, bool, error) {
-	return e.recordBracketMatchResultLog(h, compId, matchId, result, policy, force, comp, e.snapshotScoreLog(h, compId, matchId, result, policy))
+	return e.recordBracketMatchResultLog(h, compId, matchId, result, policy, ForceOptions{Force: force}, comp, e.snapshotScoreLog(h, compId, matchId, result, policy))
 }
 
 // recordBracketMatchResultLog is recordBracketMatchResult with the match's
 // score event log already read (snapshotScoreLog).
-func (e *Engine) recordBracketMatchResultLog(h state.StoreTx, compId string, matchId string, result *state.MatchResult, policy matchWritePolicy, force bool, comp *state.Competition, lines []state.ScoreLogLine) ([]ReopenedMatch, bool, error) {
+func (e *Engine) recordBracketMatchResultLog(h state.StoreTx, compId string, matchId string, result *state.MatchResult, policy matchWritePolicy, fo ForceOptions, comp *state.Competition, lines []state.ScoreLogLine) ([]ReopenedMatch, bool, error) {
 	var (
 		reopened  []ReopenedMatch
 		inherited bool
@@ -39,7 +39,7 @@ func (e *Engine) recordBracketMatchResultLog(h state.StoreTx, compId string, mat
 	)
 	err := h.UpdateBracket(compId, func(bracket *state.Bracket) error {
 		var ierr error
-		reopened, inherited, clears, ierr = e.applyBracketResultIn(bracket, compId, matchId, result, policy, force, comp, lines)
+		reopened, inherited, clears, ierr = e.applyBracketResultIn(bracket, compId, matchId, result, policy, fo, comp, lines)
 		return ierr
 	})
 	if err == nil {
@@ -99,6 +99,13 @@ func sidesBeforeMerge(bm *state.BracketMatch, result *state.MatchResult, policy 
 }
 
 func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, policy matchWritePolicy) (applied bool, err error) {
+	return applyBracketMatchResultEndingPause(bm, result, policy, false)
+}
+
+// applyBracketMatchResultEndingPause is applyBracketMatchResult with the
+// operator's answer that the pause is over (ForceOptions.EndsPause), kept when
+// the write starts the match.
+func applyBracketMatchResultEndingPause(bm *state.BracketMatch, result *state.MatchResult, policy matchWritePolicy, endsPause bool) (applied bool, err error) {
 	// A knockout match is playable only once both sides are resolved competitors
 	// (feeder pools/matches finished). This replaces the old bracket-wide Preview
 	// gate so the knockout fills in incrementally as pools qualify.
@@ -185,6 +192,7 @@ func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, 
 	if err := validateBracketCompletion(bm, status, result.Winner); err != nil {
 		return false, err
 	}
+	was := bracketStartStateOf(bm)
 	bm.Winner = result.Winner
 	bm.WinnerID = result.WinnerID
 	bm.Status = status
@@ -210,6 +218,15 @@ func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, 
 	// exactly (restore, nil included: a match never stamped goes back to
 	// unstamped, as ModifiedAt does above).
 	bm.GroupStamps = state.CloneGroupStamps(result.GroupStamps)
+	// When the match started, as applyPoolWrite settles it: the snapshot's
+	// under restore, else by the status this write leaves, and echoed so the
+	// answer and the push say what is stored.
+	if policy == matchWriteRestore {
+		bm.StartedAt, bm.EndedPause = result.StartedAt, result.EndedPause
+	} else {
+		was.settleBracket(bm, endsPause)
+		result.StartedAt, result.EndedPause = bm.StartedAt, bm.EndedPause
+	}
 	// The mark ids and the event-log version, the replay's alone (bc-evts),
 	// as applyPoolWrite settles them: the snapshot's under restore, the
 	// derived write's (DoorEvent, the version only growing), and for any
@@ -320,7 +337,7 @@ func applyBracketMatchResult(bm *state.BracketMatch, result *state.MatchResult, 
 // correction and its propagation have landed, requeues the ONE downstream
 // match the correction would otherwise have silently repainted; its id is
 // returned so the caller can broadcast match_updated for it.
-func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID string, result *state.MatchResult, policy matchWritePolicy, force bool, comp *state.Competition, lines []state.ScoreLogLine) ([]ReopenedMatch, bool, []repPickClear, error) {
+func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID string, result *state.MatchResult, policy matchWritePolicy, fo ForceOptions, comp *state.Competition, lines []state.ScoreLogLine) ([]ReopenedMatch, bool, []repPickClear, error) {
 	if bracket == nil {
 		return nil, false, nil, notFoundErrorf("bracket not found for competition %s", compID)
 	}
@@ -368,7 +385,7 @@ func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID st
 			inherited := preserveWithdrawalRuling(rulingOfBracketMatch(bm), result, policy)
 			// The guard runs forced too: force gets past a played later
 			// match, never a running one (bc-rfsw).
-			if err := guardDownstreamKnockoutCorrection(bracket, rIdx, mIdx, bm, result, policy, force); err != nil {
+			if err := guardDownstreamKnockoutCorrection(bracket, rIdx, mIdx, bm, result, policy, fo.Force); err != nil {
 				return nil, false, nil, err
 			}
 			// Captured BEFORE the write, so the force branch below can tell a
@@ -388,7 +405,7 @@ func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID st
 			if policy == matchWriteForward {
 				before = repPickSnapshot(bracket, matchID)
 			}
-			if _, err := applyBracketMatchResult(bm, result, policy); err != nil {
+			if _, err := applyBracketMatchResultEndingPause(bm, result, policy, fo.EndsPause); err != nil {
 				return nil, false, nil, err
 			}
 			// Propagate only a genuinely completed result. A "running" update is
@@ -400,7 +417,7 @@ func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID st
 			var reopened []ReopenedMatch
 			if bracket.Rounds[rIdx][mIdx].Status == state.MatchStatusCompleted {
 				e.propagateBracketWinner(bracket, rIdx, mIdx)
-				if force && policy == matchWriteForward &&
+				if fo.Force && policy == matchWriteForward &&
 					winnerActuallyChanged(priorWinner, priorWinnerID, bm) {
 					reopened = forceReopenDownstreamChain(bracket, rIdx, mIdx, bm.ID)
 				}
@@ -423,7 +440,7 @@ func (e *Engine) applyBracketResultIn(bracket *state.Bracket, compID, matchID st
 			return nil, false, nil, ErrMatchSuperseded
 		}
 		inherited := preserveWithdrawalRuling(rulingOfBracketMatch(bracket.ThirdPlaceMatch), result, policy)
-		if _, err := applyBracketMatchResult(bracket.ThirdPlaceMatch, result, policy); err != nil {
+		if _, err := applyBracketMatchResultEndingPause(bracket.ThirdPlaceMatch, result, policy, fo.EndsPause); err != nil {
 			return nil, false, nil, err
 		}
 		return nil, inherited, nil, nil

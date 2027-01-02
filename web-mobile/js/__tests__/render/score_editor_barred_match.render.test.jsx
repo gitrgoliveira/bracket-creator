@@ -8,6 +8,7 @@ import React from 'react';
 import { render, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { installWindowStubs } from '../helpers/stub_globals.js';
+import { readStylesheet, cssBlock } from '../helpers/source.js';
 
 const side = (id, name) => ({ id, name });
 
@@ -148,5 +149,25 @@ describe('the Scores tab and a barred match (bc-cse)', () => {
     expect(notice.textContent).toContain('Not sent yet');
     await act(async () => { btn.click(); });
     expect(window.API.recordDecision).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the barred-match notice under the names on tablets', async () => {
+    let utils;
+    await act(async () => { utils = mount(); });
+    const notice = utils.getByTestId('barred-match-notice');
+    const wrapper = notice.parentElement;
+    expect(wrapper.classList.contains('score-edit-row__notice')).toBe(true);
+
+    // Equal `order` keeps the DOM order, so the notice must follow the names.
+    const sides = wrapper.closest('.score-edit-row').querySelector('.score-edit-row__sides');
+    expect(sides.compareDocumentPosition(wrapper) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    const css = readStylesheet();
+    const start = css.indexOf('@media (min-width: 721px) and (max-width: 1000px) {');
+    expect(start).toBeGreaterThan(-1);
+    // Dedented, so cssBlock finds a rule inside the media query.
+    const tablet = css.slice(start, css.indexOf('\n}', start)).replace(/^ {2}/gm, '');
+    expect(cssBlock(tablet, '.workspace .score-edit-row__sides')).toMatch(/order:\s*1;/);
+    expect(cssBlock(tablet, '.workspace .score-edit-row__notice')).toMatch(/order:\s*1;/);
   });
 });

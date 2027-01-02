@@ -41,7 +41,10 @@ export const CAPTURE_COURT_TAB = {
 // field or a 12/24-hour clock the page formats through the browser reads the
 // same on every machine rather than following the host's (a time field read
 // "10:23 AM" under one). British English, as the docs are written. The
-// runner opens its contexts with these, and so does withAdminPage below.
+// runner opens its contexts with these, and so does withAdminPage below. A
+// group whose server runs in another time zone returns it as its fixture's
+// `timezoneId`, which the runner opens that group's captures in, and its seed
+// passes to withAdminPage.
 export const CONTEXT_DEFAULTS = { locale: 'en-GB', timezoneId: 'Europe/London' };
 
 // Sign a context in as the operator, without the login form. The SPA renders
@@ -83,9 +86,9 @@ export async function courtConsoleRuns(scope, { timeout = 15000 } = {}) {
 
 // A signed-in page for a seed to drive, on a context of its own that is closed
 // when fn returns or throws. Pass a viewport when the driven surface lays out
-// by width; the editors do.
-export async function withAdminPage(browser, viewport, fn) {
-  const context = await browser.newContext({ ...CONTEXT_DEFAULTS, ...(viewport ? { viewport } : {}) });
+// by width; the editors do. `options` are context options over the defaults.
+export async function withAdminPage(browser, viewport, fn, options = {}) {
+  const context = await browser.newContext({ ...CONTEXT_DEFAULTS, ...options, ...(viewport ? { viewport } : {}) });
   await authAdmin(context);
   try {
     return await fn(await context.newPage());

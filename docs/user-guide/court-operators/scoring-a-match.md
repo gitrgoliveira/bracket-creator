@@ -158,6 +158,33 @@ To take back a strike, tap the scored mark itself in the centre of the board. Th
 
 While a competition's draw is still ready and nothing has been recorded, the app asks whether to start the competition before it records the first result, for example "Start Men's Individual?", and names the match. The first result is whichever comes first: a match started on a shiai-jo, a finished match or a decision. If the draw is still [hidden from the public](../organisers/run-tournament.md#keep-the-draw-from-the-public-until-it-is-ready), the question also says that starting makes it public at once. **Start the competition** goes ahead and fixes the draw, so competitors can no longer be swapped. **Not yet** sends nothing: the match stays as it was, still waiting in the shiai-jo's queue. In a score editor of the admin console the app also says "Not recorded: the competition was not started." If the organiser asked you to wait, choose **Not yet**. Once you have answered **Start the competition** for a competition, the app does not ask again for it, unless its draw is swapped, discarded or generated again first. The question is described in [Before the first result](../organisers/run-tournament.md#before-the-first-result).
 
+### Starting a match during a pause
+
+The app expects each [pause](../organisers/run-tournament.md#pauses), such as lunch, to last its full length on your shiai-jo. Starting a match during a pause can end it early there, so the app asks first. The question uses the pause's own name, and other shiai-jo keep their pause.
+
+| You start | The app asks | Buttons |
+| --- | --- | --- |
+| A match planned after the pause, while the pause is still on and expected to last at least 5 more minutes | "End Lunch on Shiaijo B?" | **Not yet**, **End Lunch and start** |
+| A match planned before the pause, after your shiai-jo has stood empty for 15 minutes or more of it | "Is Lunch over on Shiaijo A?" | **Not yet**, **Start, Lunch comes after**, **Lunch is over, start** |
+
+Any other match starts without this question.
+
+![The court console asking "Is Lunch over on Shiaijo A?" before starting a match planned before Lunch, with the buttons Not yet, Start, Lunch comes after, and Lunch is over, start.](../../screenshots/end-pause-question.png)
+
+- **Not yet** starts nothing and saves nothing. Closing the question, pressing **Esc** or tapping outside it does the same.
+- **End Lunch and start** or **Lunch is over, start** starts the match and ends the pause on your shiai-jo. The matches after it can be expected earlier on every screen.
+- **Start, Lunch comes after** starts the match and keeps the full pause expected after it.
+
+The same question comes up whether you tap **Start match** on the console or in a score editor. The **Scores** tab and page, the pools and the bracket ask too. So does a tap that starts a waiting match some other way, such as recording a kachinuki bout or adding a representative bout.
+
+The console also asks before it starts the next match by itself, after **Finish + Start Next** or after a kiken, fusenpai or fusensho. The result is already saved by then, so **Not yet** only leaves the next match waiting. If the start needs this question while another one is open, nothing starts by itself, and the match waits on the **Next** card.
+
+You are not asked when you enter a result for a match you never started, or when you reopen a finished one. If the match you never started was planned after the pause, its result can end the pause on your shiai-jo. A kiken, fusenpai or fusensho does not.
+
+With no connection the question works as usual, and your answer is sent with the start.
+
+If you answered wrongly, tap [**Send back to queue**](#send-a-match-back-to-the-queue) on the match while it is still running. The answer is dropped with the start, and starting the match again asks again. Once the match has finished, it keeps the answer, also after a correction. A wrong answer only changes the [projected times](#projected-start-times), which catch up as later matches are played.
+
 ### Match history
 
 Every score editor has a **History** button under the board. It is closed until you open it, and opening it changes nothing on the match. It lists every save and every tap that reached the match, oldest first, in the order the changes were made. Each line shows:
@@ -279,9 +306,19 @@ You cannot start a match that has no confirmed competitors. The Later heading le
 
 ## Projected start times
 
-When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The app estimates this from how far the shiai-jo has drifted from its plan, measuring every competition on the court. It compares when the last finished bout on that shiai-jo ended against its planned finish. When no bout is running, it uses how long the first waiting bout has been overdue instead. When neither applies, or the difference is under 5 minutes, the planned time shows as usual. The planned times stored on the Tournament schedule and the **Scores** tab remain unchanged.
+When a shiai-jo runs 5 or more minutes ahead of or behind schedule, the court console's **Next** card shows a projected start time such as "~10:52" instead of the planned time. The **Upcoming** and **Later** rows, the **Scores** tab and page, and the rows of the organiser's **Tournament schedule** show both times, such as "10:40 ~10:52". The first is the plan, the time you edit.
 
-The projected time is an estimate. Correcting the last finished bout re-stamps that bout and can move the estimate. Correct a result whenever it is wrong all the same. If a bout starts late after the shiai-jo stood idle, the next bout shows the current time (for example ~10:52 at 10:52) until the running bout finishes.
+The app estimates the projected time from how far the shiai-jo has drifted from its plan, measuring every competition on the court:
+
+- It compares when the last finished bout on that shiai-jo ended against its planned finish.
+- A running bout that was started late delays the bouts after it too.
+- When no bout is running, it uses how long the first waiting bout has been overdue.
+
+A time under 5 minutes off the plan shows as planned. Free time in the plan makes up a delay: a bout planned after an empty gap shows late only if the shiai-jo is not expected to be free by then. A delay never changes the planned times.
+
+A pause is always expected to last its full length. If your shiai-jo is late when lunch comes, lunch is expected to start later, and the matches after it move with it. A plan that runs into a pause does the same, even when nobody is late. If that happens, tell the organiser, who can plan the last match before the pause earlier, or start the pause later and shorten it by the same amount. To end a pause early, refer to [Starting a match during a pause](#starting-a-match-during-a-pause).
+
+The projected time is an estimate. Correcting the last finished bout re-stamps that bout and can move the estimate. Correct a result whenever it is wrong all the same. A bout counts from when you tap **Start match**, so tap it as the bout begins. A late tap makes the later times read that much too late until the bout finishes.
 
 ## Refresh the court view
 

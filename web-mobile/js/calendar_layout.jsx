@@ -32,6 +32,36 @@ export const NEAR_START_PX = 60;
 // One minute of the day is one pixel of the grid, except where a pause's words
 // need more room (timeScale).
 export const PX_PER_MINUTE = 1;
+// Under this much width in view a block has little room for words: its expected
+// finish is said in two ("Now ~11:45"), and a touch tablet's 44 px Move button
+// does not fit beside a readable name, so it goes on a row of its own under it.
+export const NARROW_BLOCK_PX = 120;
+// The least height any block is drawn at (styles.css, .cal-block).
+const BLOCK_MIN_PX = 22;
+// A tail shorter than this is only a smudge under its block, so it is left out.
+const TAIL_MIN_PX = 2;
+// The 2 px dashed finish edge of a tail (styles.css, .cal-late-tail).
+const TAIL_EDGE_PX = 2;
+// The least tail that holds "Now ~15:40": its 14 px line, 1 px under it and the
+// 2 px dashed edge.
+export const TAIL_TIME_PX = 17;
+// "Now expected to finish ~12:20" on one line needs a block this wide, a touch
+// tablet's Move button beside it included; on two lines, under a one-line name
+// and the planned time, it needs one this tall.
+const FINISH_LINE_WIDTH_PX = 230;
+const FINISH_WRAPPED_PX = 75;
+// The least height from a block's top that holds its name and its expected
+// finish (fitBlockLines): 6 px of padding, a 15 px name line, the finish's 14 px
+// and the block's borders.
+const NAME_AND_FINISH_PX = 38;
+// The least width in view that holds "Now ~11:45" on one line: 61 px of words
+// beside the block's 19 px of border and padding.
+const NOW_LINE_PX = 80;
+// A short block's one line (oneLineFinish) keeps 48 px for its name, beside the
+// block's 15 px of border and padding and 6 px of gaps. At 12 px
+// "· 12:20, now ~12:55" is 107 px wide and "· Now ~12:55" 72 px.
+const ONE_LINE_START_PX = 176;
+const ONE_LINE_NOW_PX = 141;
 
 /**
  * Where each minute of a day sits down the grid, from the top of its first
@@ -103,11 +133,14 @@ export function formatOverlapDuration(durationMins) {
   return `${durationMins} min`;
 }
 
+const NO_FINISHES = new Map();
+
 /**
  * Computes whole-hour range: DAY_START_HOUR to DAY_END_HOUR, widened to the
- * earliest block start less 1 h and the latest end plus 1 h.
+ * earliest block start less 1 h and the latest end plus 1 h. finishes
+ * (calendar_pace.jsx, expectedFinishes) widen it as a planned end does.
  */
-export function computeHourRange(calendar) {
+export function computeHourRange(calendar, finishes = NO_FINISHES) {
   let earliestStart = null;
   let latestEnd = null;
 
@@ -124,6 +157,8 @@ export function computeHourRange(calendar) {
         if (latestEnd === null || e > latestEnd) latestEnd = e;
       }
     }
+    const expected = finishes.get(c.id)?.expected;
+    if (expected > latestEnd) latestEnd = expected;
   }
 
   const days = calendar?.days || [];
@@ -385,12 +420,21 @@ export function computeBlocksLayout({ calendar, visibleDays, courts, laneWidth, 
  * minutes (22 px at least), so its text can run past its foot; the line the foot would cut is
  * clamped to the lines that fit and the lines after it are left out. The
  * name always stays, and a short block is left alone (it shows one line at
- * rest and lifts on hover or focus). A block that shows its name only (too
+ * rest and lifts on hover or focus). The expected finish (.cal-block__late) is
+ * kept whole wherever it stands: its room is set aside first, the other lines
+ * give way from the last one up, then the name down to one line. Only where it
+ * does not fit under that one line is it left out. A block that shows its name only (too
  * short for a touch screen's Move button) keeps the whole name lines that fit,
- * one at least. Their aria-label still says it all.
+ * one at least. Their aria-label still says it all. A later block drawn over
+ * the foot (--cal-covered-foot, cascadeBlocks' coveredFoot) takes that room
+ * from the lines as the block's own foot does.
  */
 export function fitBlockLines(root) {
   if (!root) return;
+  const footRoom = (style) => Math.max(
+    parseFloat(style.paddingBottom) || 0,
+    parseFloat(style.getPropertyValue('--cal-covered-foot')) || 0,
+  );
   root.querySelectorAll('.cal-block:not(.cal-block--short) .cal-block__open, .cal-block--name-only .cal-block__open').forEach((open) => {
     const content = open.querySelector('.cal-block__content');
     if (!content) return;
@@ -399,7 +443,7 @@ export function fitBlockLines(root) {
       lines.forEach((el) => { el.style.display = 'none'; });
       if (!name || open.clientHeight === 0) return;
       const pad = getComputedStyle(open);
-      const avail = open.clientHeight - (parseFloat(pad.paddingTop) || 0) - (parseFloat(pad.paddingBottom) || 0);
+      const avail = open.clientHeight - (parseFloat(pad.paddingTop) || 0) - footRoom(pad);
       const lineH = parseFloat(getComputedStyle(name).lineHeight) || 15;
       name.style.webkitLineClamp = String(Math.max(1, Math.floor(avail / lineH)));
       return;
@@ -412,15 +456,37 @@ export function fitBlockLines(root) {
       el.style.overflow = '';
     });
     if (open.clientHeight === 0) return;
-    const avail = open.clientHeight - (parseFloat(getComputedStyle(open).paddingBottom) || 0);
+    // A line's offsetTop is measured from the content, which starts under the
+    // block's top padding.
+    const avail = open.clientHeight - content.offsetTop - footRoom(getComputedStyle(open));
+    const foot = (el) => el.offsetTop + el.offsetHeight;
+    const lateAt = lines.findIndex((el) => el.classList?.contains('cal-block__late'));
+    const others = lines.filter((_, i) => i !== lateAt);
+    let aside = 0;
+    if (lateAt !== -1) {
+      const late = lines[lateAt];
+      const lateHeight = foot(late) - foot(lateAt === 0 ? name : lines[lateAt - 1]);
+      if (foot(name) + lateHeight <= avail) {
+        aside = lateHeight;
+      } else {
+        const nameLines = Math.floor((avail - lateHeight - name.offsetTop) / (parseFloat(getComputedStyle(name).lineHeight) || 15));
+        if (nameLines >= 1) {
+          // Less than a line is left over, so no other line has room.
+          name.style.webkitLineClamp = String(nameLines);
+          others.forEach((el) => { el.style.display = 'none'; });
+          return;
+        }
+        late.style.display = 'none';
+      }
+    }
     let cut = false;
-    lines.forEach((el) => {
+    others.forEach((el, i) => {
       if (cut) { el.style.display = 'none'; return; }
-      const bottom = el.offsetTop + el.offsetHeight;
-      if (bottom <= avail) return;
+      const room = avail - (lateAt !== -1 && i < lateAt ? aside : 0);
+      if (foot(el) <= room) return;
       cut = true;
       const lineH = parseFloat(getComputedStyle(el).lineHeight) || 14;
-      const fit = Math.floor((avail - el.offsetTop) / lineH);
+      const fit = Math.floor((room - el.offsetTop) / lineH);
       if (fit < 1) { el.style.display = 'none'; return; }
       el.style.display = '-webkit-box';
       el.style.webkitLineClamp = String(fit);
@@ -445,34 +511,50 @@ function wordRects(el) {
 }
 
 /**
- * Leaves out the name of a pause strip inside a block where the block's own
- * words run, or its Move button sits: the name sits at the strip's right edge,
- * so it is left out only where a word of a line (or the button) is printed
- * under it, across and down. Measured as drawn, since how far a block's text
- * runs down depends on its width.
+ * Keeps each pause strip inside a block clear of the block's own words and its
+ * Move button: hides the strip's name where a word or the button sits under it,
+ * and hides its top or bottom border where that 1 px edge would cross a word or
+ * the button (keeping the strip's grey fill in place by time). Measured as
+ * drawn and reset on every refit, since how far a block's text runs down
+ * depends on its width and hover state.
  */
-export function fitStripNames(root) {
+export function fitPauseStrips(root) {
   if (!root) return;
   const meets = (r, mine) => r.top < mine.bottom && r.bottom > mine.top
     && r.left < mine.right && r.right > mine.left;
-  root.querySelectorAll('.cal-block-pause-strip__name').forEach((nameEl) => {
-    nameEl.style.visibility = '';
-    const block = nameEl.closest('.cal-block');
+  root.querySelectorAll('.cal-block-pause-strip').forEach((strip) => {
+    strip.style.borderTopColor = '';
+    strip.style.borderBottomColor = '';
+    const nameEl = strip.querySelector('.cal-block-pause-strip__name');
+    if (nameEl) nameEl.style.visibility = '';
+    const block = strip.closest('.cal-block');
     const content = block?.querySelector('.cal-block__content');
     if (!content) return;
-    const mine = nameEl.getBoundingClientRect();
     const slot = block.querySelector('.cal-block__move-slot');
-    const under = Array.from(content.children).some((el) => el.offsetHeight > 0
-      && wordRects(el).some((r) => meets(r, mine)))
-      || (slot?.offsetHeight > 0 && meets(slot.getBoundingClientRect(), mine));
-    if (under) nameEl.style.visibility = 'hidden';
+    const obstacles = [
+      ...Array.from(content.children)
+        .filter((el) => el.offsetHeight > 0)
+        .flatMap((el) => wordRects(el)),
+      ...(slot?.offsetHeight > 0 ? [slot.getBoundingClientRect()] : []),
+    ];
+    const hit = (mine) => obstacles.some((r) => meets(r, mine));
+    if (nameEl && hit(nameEl.getBoundingClientRect())) nameEl.style.visibility = 'hidden';
+    const box = strip.getBoundingClientRect();
+    if (box.right > box.left && box.bottom > box.top) {
+      if (hit({ top: box.top, bottom: box.top + 1, left: box.left, right: box.right })) {
+        strip.style.borderTopColor = 'transparent';
+      }
+      if (hit({ top: box.bottom - 1, bottom: box.bottom, left: box.left, right: box.right })) {
+        strip.style.borderBottomColor = 'transparent';
+      }
+    }
   });
 }
 
-/** A block's lines kept to whole lines (fitBlockLines), then the pause names clear of them. */
+/** A block's lines kept to whole lines (fitBlockLines), then pause strips kept clear of them. */
 export function fitBlockText(root) {
   fitBlockLines(root);
-  fitStripNames(root);
+  fitPauseStrips(root);
 }
 
 // The minutes a block's box covers: its own, and for a placeholder its least
@@ -612,6 +694,45 @@ export function pauseLabelFit(blocks, laneCount, start, end, candidates, text, l
   const lines = pauseWrapLines(text, room);
   const pad = lines > 1 ? 2 * PAUSE_WRAP_PAD_PX : 0;
   return { lane, from, to, span, lines, height: Math.max(PAUSE_TOUCH_PX, lines * PAUSE_LINE_PX + PAUSE_BORDER_PX + pad) };
+}
+
+// The opaque parts of a tail that cannot cross a pause's name: its finish edge
+// and, when it says the finish, the chip above it. The stripes above those are
+// blended, so the name may stay under them.
+function tailEdgeCovers(tails, scale) {
+  return (tails || []).flatMap((t) => {
+    const px = t.saysFinish ? TAIL_TIME_PX : (!t.cut ? TAIL_EDGE_PX : 0);
+    if (!px) return [];
+    const from = Math.max(t.startMins, scale.minutes(scale.px(t.endMins) - px));
+    return [{ startMins: from, endMins: t.endMins, minCourtIdx: t.minCourtIdx, maxCourtIdx: t.maxCourtIdx }];
+  });
+}
+
+/**
+ * Where a pause band's words go once a delay is drawn: first in a lane no tail
+ * (lateTails) runs through during the pause, clear of tails beside it. When a
+ * tail runs through every lane, or the clear lanes have no stretch tall enough,
+ * the words may stay under blended stripes and move to free band space clear of
+ * any tail's finish edge and time chip when there is room; otherwise they stay
+ * where the plan puts them. The scale gives a pause room from the plan alone
+ * (pauseNeeds), since a delay never stretches the hours.
+ */
+export function pauseNameFit({ covers, tails, laneCount, start, end, candidates, text, laneWidth, scale }) {
+  const lanes = candidateLanes(laneCount, candidates);
+  const planned = () => pauseLabelFit(covers, laneCount, start, end, lanes, text, laneWidth);
+  if (!tails || tails.length === 0) return planned();
+  const fits = (fit) => fit.lane !== null && scale.px(fit.to) - scale.px(fit.from) >= fit.height;
+  const clear = lanes.filter((lane) => !tails.some((t) => coversPause(t, start, end, [lane])));
+  if (clear.length > 0) {
+    const fit = pauseLabelFit([...covers, ...tails], laneCount, start, end, clear, text, laneWidth);
+    if (fits(fit)) return fit;
+  }
+  const edges = tailEdgeCovers(tails, scale);
+  if (edges.length > 0) {
+    const fit = pauseLabelFit([...covers, ...edges], laneCount, start, end, lanes, text, laneWidth);
+    if (fits(fit)) return fit;
+  }
+  return planned();
 }
 
 // A pause on some shiaijo only: the calendar's data names them only then.
@@ -760,6 +881,24 @@ export function coveredPauses(calendar, hourRange) {
 }
 
 /**
+ * The part of a block's width, from `from` to `to`, that no block in `covering`
+ * is drawn over: the first a full line of words fits in, else the widest.
+ */
+function clearPart(block, covering) {
+  const right = block.left + block.width;
+  const room = (part) => Math.min(part.to - part.from, FINISH_LINE_WIDTH_PX);
+  let best = { from: block.left, to: block.left };
+  let from = block.left;
+  // The block's right side ends the last part, as a covering block would.
+  for (const c of [...covering].sort((a, b) => a.left - b.left).concat({ left: right, width: 0 })) {
+    const part = { from, to: c.left };
+    if (room(part) > room(best)) best = part;
+    from = Math.max(from, c.left + c.width);
+  }
+  return best;
+}
+
+/**
  * Cascades blocks that overlap on a lane, as the approved calendar draws a
  * clash: the later block sits over the earlier one, inset from the left, so
  * the earlier one's name and time stay readable beside it. Blocks come back in
@@ -794,21 +933,126 @@ export function cascadeBlocks(blocks, laneWidth) {
     // second; a quarter of the block always stays.
     const maxInset = Math.min(Math.floor(b.width / 2) + Math.max(0, depth - 1) * step, Math.floor((b.width * 3) / 4));
     const inset = Math.min(Math.max(depth * step, minLeft - b.left), maxInset);
-    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredRight: 0 });
+    placed.push({ ...b, cascadeDepth: depth, left: b.left + inset, width: b.width - inset, coveredLeft: 0, coveredRight: 0, coveredFoot: 0 });
   }
-  // The part of each block a later one covers on the right: its text and its
-  // Move button keep to the part that stays in view.
+  // A block's text and its Move button keep to the part of its width that later
+  // ones leave in view: coveredLeft and coveredRight are left out on its sides.
+  // coveredFoot is how far up from its foot a later one is drawn over that text
+  // all the same: its lines stop above it (fitBlockLines).
   for (let i = 0; i < placed.length; i++) {
     const b = placed[i];
-    for (let j = i + 1; j < placed.length; j++) {
-      const p = placed[j];
+    const right = b.left + b.width;
+    const later = placed.slice(i + 1);
+    for (const p of later) {
       if (!clashes(b, p) || p.left <= b.left) continue;
-      const covered = Math.max(0, Math.min(b.left + b.width, p.left + p.width) - p.left);
-      if (p.left + p.width >= b.left + b.width) b.coveredRight = Math.max(b.coveredRight, covered);
+      const covered = Math.max(0, Math.min(right, p.left + p.width) - p.left);
+      if (p.left + p.width >= right) b.coveredRight = Math.max(b.coveredRight, covered);
     }
     b.coveredRight = Math.min(b.coveredRight, b.width - Math.floor(b.width / 2));
+    // One drawn over the top of the block leaves its lines no room above it, so
+    // they go beside it, where a part wide enough for them stays clear.
+    const high = later.filter((p) => clashes(b, p) && p.top - b.top < TWO_LINES_PX);
+    const clear = high.length ? clearPart(b, high) : null;
+    if (clear && clear.to - clear.from >= NARROW_BLOCK_PX) {
+      b.coveredLeft = clear.from - b.left;
+      b.coveredRight = right - clear.to;
+    }
+    // No line of a block runs further across than the expected finish's.
+    const textLeft = b.left + b.coveredLeft;
+    const textRight = textLeft + Math.min(wordsWidth(b), FINISH_LINE_WIDTH_PX);
+    for (const p of later) {
+      if (p.day === b.day && p.left < textRight && p.left + p.width > textLeft) {
+        b.coveredFoot = Math.max(b.coveredFoot, b.top + b.height - p.top);
+      }
+    }
   }
   return placed;
+}
+
+// The width of a block its text has, between what later blocks cover.
+const wordsWidth = (block) => block.width - (block.coveredLeft || 0) - (block.coveredRight || 0);
+
+/** Whether a block has too little width in view for a full line of words (NARROW_BLOCK_PX). */
+export const isNarrowBlock = (block) => wordsWidth(block) < NARROW_BLOCK_PX;
+
+/**
+ * Whether a block says its expected finish as "Now ~11:45" rather than "Now
+ * expected to finish ~11:45": it is narrow, or the full words would wrap in a
+ * block with no height for the second line beside the planned time.
+ */
+export const saysFinishShort = (block) => isNarrowBlock(block)
+  || (block.height - (block.coveredFoot || 0) < FINISH_WRAPPED_PX && wordsWidth(block) < FINISH_LINE_WIDTH_PX);
+
+/**
+ * Whether a block's expected-finish line says the time alone ("~11:45"): "Now
+ * ~11:45" would wrap, and a second line has no height in a short phone block.
+ */
+export const saysFinishTimeOnly = (block) => wordsWidth(block) < NOW_LINE_PX;
+
+/**
+ * How a short block's one line says its expected finish after the name: 'start'
+ * ("12:20, now ~12:55"), 'now' ("Now ~12:55") or 'time' ("~12:55"). The name
+ * gives way to it, but not below a few letters, so the line says less as the
+ * words in view get narrower.
+ */
+export const oneLineFinish = (block) => {
+  const width = wordsWidth(block);
+  if (width >= ONE_LINE_START_PX) return 'start';
+  return width >= ONE_LINE_NOW_PX ? 'now' : 'time';
+};
+
+/**
+ * The tails of the competitions now expected to finish late (block.finish): on
+ * each shiaijo a competition holds, from its planned finish down to the expected
+ * one. A tail stops where the next competition on that shiaijo starts, or at the
+ * grid's foot, and `cut` says so: its end is then not the expected finish.
+ * Neighbouring shiaijo that stop at the same time share one tail.
+ *
+ * Each is { block, day, minCourtIdx, maxCourtIdx, startMins, endMins, left,
+ * width, top, height, cut }: its lanes and minutes are named as a block's are,
+ * so it counts among a pause's covers (pauseNameFit). blocks are the placed
+ * blocks in the order they are drawn, and nothing here changes them.
+ */
+export function lateTails({ blocks, courts, laneWidth, endHour, scale }) {
+  return blocks.flatMap((block, at) => {
+    if (!block.finish?.late) return [];
+    const { expected } = block.finish;
+    const planned = block.effectiveEnd;
+    const goal = Math.min(expected, endHour * 60);
+    // A block that ends before this one hides none of the tail. Of two that end
+    // together, the one drawn on top keeps it.
+    const [, blockEnd] = blockMinutes(block);
+    const next = blocks.filter((o, i) => {
+      const [, end] = blockMinutes(o);
+      return i !== at && o.day === block.day && (end > blockEnd || (end === blockEnd && i > at));
+    });
+    const held = block.comp.placement.courts || [];
+    const runs = [];
+    courts.forEach((court, lane) => {
+      if (!held.includes(court)) return;
+      const stop = Math.min(goal, ...next
+        .filter((o) => o.minCourtIdx <= lane && lane <= o.maxCourtIdx).map((o) => o.startMins));
+      const open = runs[runs.length - 1];
+      if (open && open.last === lane - 1 && open.stop === stop) open.last = lane;
+      else runs.push({ first: lane, last: lane, stop });
+    });
+    const top = Math.max(scale.px(planned), block.top + BLOCK_MIN_PX);
+    return runs
+      .map(({ first, last, stop }) => ({
+        block,
+        day: block.day,
+        minCourtIdx: first,
+        maxCourtIdx: last,
+        startMins: planned,
+        endMins: stop,
+        left: first * laneWidth,
+        width: (last - first + 1) * laneWidth,
+        top,
+        height: scale.px(stop) - top,
+        cut: stop < expected,
+      }))
+      .filter((t) => t.height >= TAIL_MIN_PX);
+  });
 }
 
 /**
@@ -816,8 +1060,18 @@ export function cascadeBlocks(blocks, laneWidth) {
  * which decides the phone layout; frameWidth, when known, is the inside of the
  * grid's frame, which the lanes share (the page's padding and the frame's
  * border are not theirs, or lanes that fit would still scroll sideways).
+ *
+ * finishes (calendar_pace.jsx, expectedFinishes) adds what a delay draws and
+ * moves nothing that is planned: the hours grow to hold an expected finish, a
+ * block carries its own as `finish`, and `tails` are lateTails'. A block with no
+ * line for its finish (finishLineFits; a short one, unless the page says more),
+ * or with a later block drawn too high over it for that line, has it said once
+ * in the first of its tails tall enough: that tail has `saysFinish` and the
+ * block `finishInTail`.
  */
-export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, phone = false }) {
+export function calendarLayout({
+  calendar, width = 1024, frameWidth, page = 0, phone = false, finishes = NO_FINISHES, finishLineFits = (block) => !block.short,
+}) {
   const courts = calendar?.courts || [];
   const days = calendar?.days || [];
   const shiaijoCount = courts.length;
@@ -840,7 +1094,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     ? (shiaijoCount * PHONE_LANE_PX > gridWidth)
     : (dayGridWidth > gridWidth / daysShown);
 
-  const hourRange = computeHourRange(calendar);
+  const hourRange = computeHourRange(calendar, finishes);
   const paging = computePaging({ days, daysShown, page });
   const offScreenOverlaps = detectOffScreenOverlaps({ calendar, currentPageDays: paging.visibleDays });
 
@@ -857,7 +1111,16 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
   const scale = timeScale(hourRange.startHour * 60, pauseNeeds({
     days: paging.visibleDays, blocks: computeBlocksLayout(blockArgs), courts, laneWidth,
   }));
-  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale });
+  const placedBlocks = computeBlocksLayout({ ...blockArgs, scale })
+    .map((b) => (finishes.has(b.comp.id) ? { ...b, finish: finishes.get(b.comp.id) } : b));
+  const tails = lateTails({ blocks: placedBlocks, courts, laneWidth, endHour: hourRange.endHour, scale });
+  for (const tail of tails) {
+    const { block } = tail;
+    if (tail.height < TAIL_TIME_PX || block.finishInTail) continue;
+    if (block.height - block.coveredFoot >= NAME_AND_FINISH_PX && finishLineFits(block)) continue;
+    tail.saysFinish = true;
+    block.finishInTail = true;
+  }
 
   return {
     isPhone,
@@ -870,6 +1133,7 @@ export function calendarLayout({ calendar, width = 1024, frameWidth, page = 0, p
     paging,
     offScreenOverlaps,
     placedBlocks,
+    tails,
   };
 }
 
